@@ -1,0 +1,160 @@
+// apps/storefront/app/categories/[slug]/page.tsx
+//
+// Storefront category landing page. Reuses the same store-by-host
+// resolution and pricing helpers as the catalogue page; the only
+// difference is the category-slug filter passed to listProducts.
+
+import Link from "next/link";
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+
+import { fetchStoreBySlug } from "@/lib/api/platform-api";
+import {
+  listProducts,
+  type StorefrontProduct,
+} from "@/lib/api/marketplace-api";
+import { slugFromHost } from "@/lib/slug";
+import { StorefrontNav } from "@/components/StorefrontNav";
+
+export const dynamic = "force-dynamic";
+
+interface PageProps {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ slug?: string; page?: string }>;
+}
+
+async function resolveStoreSlug(query: { slug?: string }): Promise<string> {
+  const h = await headers();
+  const host = h.get("host");
+  return (
+    query.slug ||
+    slugFromHost(host) ||
+    process.env.DEFAULT_STORE_SLUG ||
+    ""
+  );
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { slug: categorySlug } = await params;
+  return {
+    title: `${prettify(categorySlug)} — Shop`,
+  };
+}
+
+export default async function CategoryLandingPage({
+  params,
+  searchParams,
+}: PageProps) {
+  const { slug: categorySlug } = await params;
+  const sp = await searchParams;
+  const storeSlug = await resolveStoreSlug(sp);
+  const page = sp.page ? Number.parseInt(sp.page, 10) || 1 : 1;
+
+  const store = storeSlug ? await fetchStoreBySlug(storeSlug) : null;
+  if (!store) notFound();
+
+  const response = await listProducts(storeSlug, {
+    categorySlug,
+    page,
+    pageSize: 24,
+  });
+  const products = response?.data ?? [];
+
+  return (
+    <main id="main" className="min-h-screen bg-[color:var(--paper-200)]">
+      <div className="mx-auto max-w-6xl px-6 py-8 sm:px-8">
+        <StorefrontNav storeName={store.name} />
+        <header className="mb-10 flex flex-col gap-2 border-b border-[color:var(--ink-900)] border-opacity-10 pb-6">
+          <Link
+            href="/products"
+            className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--ink-900)] opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
+          >
+            ← Shop all
+          </Link>
+          <h1 className="font-[family-name:var(--font-source-serif),'Source_Serif_4',serif] text-5xl text-[color:var(--ink-900)]">
+            {prettify(categorySlug)}
+          </h1>
+          <p className="text-sm text-[color:var(--ink-900)] opacity-60">
+            {products.length === 0
+              ? "Nothing in this category yet."
+              : `${products.length} ${products.length === 1 ? "product" : "products"}`}
+          </p>
+        </header>
+
+        {products.length > 0 && (
+          <ul className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+            {products.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function ProductCard({ product }: { product: StorefrontProduct }) {
+  const cover = product.media[0];
+  const min = formatPrice(
+    product.price_range.min,
+    product.price_range.currency_code,
+  );
+  const isRange = product.price_range.min !== product.price_range.max;
+  return (
+    <li>
+      <Link
+        href={`/products/${encodeURIComponent(product.handle)}`}
+        className="group block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
+      >
+        <div className="relative aspect-square overflow-hidden rounded-md bg-[color:var(--paper-200)]">
+          {cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={cover.url}
+              alt={cover.alt ?? product.title}
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-xs uppercase tracking-widest text-[color:var(--ink-900)] opacity-30">
+              No image
+            </div>
+          )}
+        </div>
+        <div className="mt-4 flex items-start justify-between gap-3">
+          <h2 className="font-[family-name:var(--font-source-serif),'Source_Serif_4',serif] text-lg text-[color:var(--ink-900)] group-hover:underline">
+            {product.title}
+          </h2>
+          <span
+            className="text-sm text-[color:var(--ink-900)] opacity-80"
+            style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}
+          >
+            {isRange ? `from ${min}` : min}
+          </span>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+function formatPrice(amount: string, currencyCode: string): string {
+  const n = Number.parseFloat(amount);
+  if (!Number.isFinite(n)) return `${currencyCode} ${amount}`;
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: currencyCode,
+    }).format(n);
+  } catch {
+    return `${currencyCode} ${amount}`;
+  }
+}
+
+function prettify(slug: string): string {
+  return slug
+    .split("-")
+    .map((s) => (s.length > 0 ? s[0]!.toUpperCase() + s.slice(1) : s))
+    .join(" ");
+}

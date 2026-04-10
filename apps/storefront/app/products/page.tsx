@@ -13,6 +13,7 @@ import { fetchStoreBySlug, type PublicStore } from "@/lib/api/platform-api";
 import { listProducts, type StorefrontProduct } from "@/lib/api/marketplace-api";
 import { slugFromHost } from "@/lib/slug";
 import { makeTenantMetadata } from "@/lib/seo";
+import { StorefrontNav } from "@/components/StorefrontNav";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,8 @@ export default async function StoreProductsPage({ searchParams }: PageProps) {
 
   return (
     <main id="main" className="min-h-screen bg-[color:var(--paper-200)]">
-      <div className="mx-auto max-w-6xl px-6 py-12 sm:px-8">
+      <div className="mx-auto max-w-6xl px-6 py-8 sm:px-8">
+        <StorefrontNav storeName={store.name} />
         <header className="mb-10 flex flex-col gap-2 border-b border-[color:var(--ink-900)] border-opacity-10 pb-6">
           <Link
             href="/"

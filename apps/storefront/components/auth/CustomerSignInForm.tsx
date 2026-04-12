@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { customerSignIn } from "@/app/sign-in/actions";
 
 interface GipConfig {
@@ -177,6 +178,16 @@ export function CustomerSignInForm({
       >
         {pending ? "Signing in..." : "Sign in"}
       </button>
+
+      <p className="text-center text-xs text-[color:var(--ink-900)] opacity-60">
+        Don&apos;t have an account?{" "}
+        <Link
+          href="/create-account"
+          className="text-[color:var(--moss-700)] underline underline-offset-4"
+        >
+          Create one
+        </Link>
+      </p>
     </form>
   );
 }

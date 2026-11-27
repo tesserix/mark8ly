@@ -59,6 +59,11 @@ func (h *WatermarkSourceHandler) Get(c *gin.Context) {
 		fail()
 		return
 	}
+	// The storefront 404s inactive stores; do not hand out their sources.
+	if store.Status != stores.StatusActive {
+		notFound()
+		return
+	}
 	policy, err := watermark.LoadPolicy(ctx, h.db, store)
 	if err != nil {
 		fail()

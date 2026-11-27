@@ -131,6 +131,11 @@ func TestWatermarkSourceMockup200(t *testing.T) {
 	var body map[string]any
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 	require.Equal(t, wmMediaBase+"/mock/m.png", body["source_url"])
+	st, err := stores.NewRepository(db).GetBySlug(t.Context(), "wm-mock")
+	require.NoError(t, err)
+	pol, err := watermark.LoadPolicy(t.Context(), db, st)
+	require.NoError(t, err)
+	require.Equal(t, pol.VersionFor(key), body["version"])
 }
 
 func TestWatermarkSourceMockupWithoutKey404(t *testing.T) {
@@ -171,4 +176,29 @@ func TestWatermarkSourceRejects404(t *testing.T) {
 	} {
 		require.Equal(t, http.StatusNotFound, wmGet(db, "", "", path).Code, name)
 	}
+}
+
+func TestWatermarkSourceInactiveStore404(t *testing.T) {
+	for _, status := range []string{"suspended", "archived"} {
+		t.Run(status, func(t *testing.T) {
+			db := testdb.NewDB(t, wmTables...)
+			s := seedStoreFixture(t, db, "wm-"+status)
+			seedWMBranding(t, db, s, true, nil)
+			mid := seedWMMedia(t, db, seedWMProduct(t, db, s), "k.jpg", "image")
+			require.Equal(t, http.StatusOK, wmGet(db, "", "", "wm-"+status+"/p/"+mid.String()).Code)
+			require.NoError(t, db.Exec(`UPDATE stores SET status = ? WHERE id = ?`, status, s.storeID).Error)
+			require.Equal(t, http.StatusNotFound, wmGet(db, "", "", "wm-"+status+"/p/"+mid.String()).Code)
+		})
+	}
+}
+
+func TestWatermarkSourceOtherStoresMockup404(t *testing.T) {
+	db := testdb.NewDB(t, wmTables...)
+	a := seedStoreFixture(t, db, "wm-ma")
+	b := seedStoreFixture(t, db, "wm-mb")
+	seedWMBranding(t, db, a, true, nil)
+	seedWMBranding(t, db, b, true, nil)
+	key := "mock/b.png"
+	fid := seedWMMockup(t, db, b, seedWMProduct(t, db, b), &key)
+	require.Equal(t, http.StatusNotFound, wmGet(db, "", "", "wm-ma/m/"+fid.String()).Code)
 }

@@ -1,15 +1,6 @@
 import sharp from "sharp";
 import { buildWatermarkSvg, type WatermarkPlacement, type WatermarkSize } from "@repo/ui/watermark";
 
-export const WATERMARK_WIDTHS = [256, 640, 1080, 1600] as const;
-
-/** Snap a requested width up to the next allowed bucket; unknown/invalid/oversize -> largest. */
-export function snapWidth(w: string | null): number {
-  const n = Number(w);
-  if (!w || !Number.isFinite(n) || n <= 0) return 1600;
-  return WATERMARK_WIDTHS.find((x) => x >= n) ?? 1600;
-}
-
 // Scripts the bundled Noto fonts cover.
 const SUPPORTED = /^[\p{Script=Latin}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Thai}\p{Script=Common}\p{Script=Inherited}]*$/u;
 

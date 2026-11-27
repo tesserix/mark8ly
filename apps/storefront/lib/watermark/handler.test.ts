@@ -55,7 +55,7 @@ const req = (o: Partial<Parameters<typeof handleWatermarkRequest>[0]> = {}) => (
   kind: "p",
   id: ID,
   version: "aaaaaaaaaaa2",
-  w: null,
+  w: "640",
   ...o,
 });
 
@@ -78,6 +78,22 @@ describe("handleWatermarkRequest", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(`/media/p/${ID}/aaaaaaaaaaa2?w=640`);
     expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(fetched).toEqual([]);
+  });
+
+  it.each([
+    ["missing", null, 1600],
+    ["off-bucket", "700", 1080],
+    ["oversize", "5000", 1600],
+    ["padded", "0640", 640],
+    ["garbage", "abc", 1600],
+  ])("302 a %s w to the canonical width before any lookup", async (_, w, want) => {
+    const { d, fetched } = deps(source());
+    const res = await handleWatermarkRequest(req({ w }), d);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(`/media/p/${ID}/aaaaaaaaaaa2?w=${want}`);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(d.lookup).not.toHaveBeenCalled();
     expect(fetched).toEqual([]);
   });
 
@@ -161,7 +177,7 @@ describe("handleWatermarkRequest", () => {
   it("name mark uses slug for uncovered script", async () => {
     vi.mocked(renderWatermarked).mockClear();
     const { d } = deps(source({ store_name: "甜蜜外衣" }));
-    const res = await handleWatermarkRequest(req({ w: "300" }), d);
+    const res = await handleWatermarkRequest(req({ w: "640" }), d);
     expect(res.status).toBe(200);
     expect(vi.mocked(renderWatermarked).mock.calls[0]![1]).toMatchObject({
       width: 640,

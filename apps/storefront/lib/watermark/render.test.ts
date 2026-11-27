@@ -23,18 +23,6 @@ beforeAll(async () => {
 const opts = { placement: "bottom-right", size: "large", opacity: 1 } as const;
 const text = { kind: "text", text: "Sugarcoat" } as const;
 
-describe("snapWidth", () => {
-  it.each([
-    [null, 1600],
-    ["abc", 1600],
-    ["0", 1600],
-    ["100", 256],
-    ["256", 256],
-    ["700", 1080],
-    ["5000", 1600],
-  ])("%s -> %s", (w, want) => expect(r.snapWidth(w)).toBe(want));
-});
-
 describe("pickMarkText", () => {
   it("keeps supported scripts, falls back to slug otherwise", () => {
     expect(r.pickMarkText("सुगरकोट", "slug")).toBe("सुगरकोट");

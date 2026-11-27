@@ -2,7 +2,8 @@ import type { WatermarkPlacement, WatermarkSize } from "@repo/ui/watermark";
 
 import { resolveStoreSlug } from "@/lib/slug";
 
-import { pickMarkText, prepareLogo, renderWatermarked, snapWidth } from "./render";
+import { pickMarkText, prepareLogo, renderWatermarked } from "./render";
+import { snapWidth } from "./widths";
 
 /** GET /internal/watermark-source/:slug/:kind/:id (marketplace-api internalsvc/watermark_source.go). */
 export type WatermarkSource = {
@@ -78,14 +79,16 @@ export async function handleWatermarkRequest(
 ): Promise<Response> {
   // Validate before any network call: an id like ".." would otherwise reshape the internal lookup URL.
   if (!KINDS.has(r.kind) || !UUID.test(r.id) || !VERSION.test(r.version)) return empty(404, 60);
+  // Only the four bucket widths are served, so raw srcset widths cannot multiply cache variants.
+  const w = snapWidth(r.w);
+  if (r.w !== String(w)) return empty(302, 300, { Location: `/media/${r.kind}/${r.id}/${r.version}?w=${w}` });
   try {
     const slug = await resolveStoreSlug(r.host);
     const src = await deps.lookup(slug, r.kind, r.id);
     if (!src) return empty(404, 60);
 
     if (r.version !== src.version) {
-      const q = r.w === null ? "" : `?w=${encodeURIComponent(r.w)}`;
-      const loc = `/media/${r.kind}/${encodeURIComponent(r.id)}/${encodeURIComponent(src.version)}${q}`;
+      const loc = `/media/${r.kind}/${r.id}/${encodeURIComponent(src.version)}?w=${w}`;
       return empty(302, 300, { Location: loc });
     }
 
@@ -100,7 +103,7 @@ export async function handleWatermarkRequest(
 
     const bytes = await deps.fetchBytes(src.source_url, SOURCE_MAX_BYTES, SOURCE_TIMEOUT_MS);
     const out = await renderWatermarked(bytes, {
-      width: snapWidth(r.w),
+      width: w,
       placement: src.placement,
       size: src.size,
       opacity: src.opacity,

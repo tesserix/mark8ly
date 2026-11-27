@@ -64,4 +64,28 @@ describe("buildWatermarkSvg", () => {
     const fs = Number(/font-size="([\d.]+)"/.exec(svg)![1]);
     expect(fs * 60 * 0.6).toBeLessThanOrEqual(800);
   });
+
+  it("coerces string and zero dimensions and clamps opacity", () => {
+    const svg = buildWatermarkSvg({
+      ...base,
+      width: '1" onload="x' as unknown as number,
+      height: 0,
+      opacity: 999,
+      placement: "centre",
+      mark: logo,
+    });
+    expect(svg).toContain('width="1" height="1" viewBox="0 0 1 1"');
+    expect(svg).toContain('opacity="0.6"');
+    expect(svg).not.toMatch(/NaN|Infinity|onload/);
+  });
+
+  it("unknown placement and size fall back to bottom-right medium", () => {
+    const svg = buildWatermarkSvg({
+      ...base,
+      placement: "nope" as never,
+      size: "huge" as never,
+      mark: logo,
+    });
+    expect(svg).toContain('x="808" y="608" width="160" height="160"');
+  });
 });

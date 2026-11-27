@@ -18,6 +18,15 @@ export type WatermarkMarkInput =
   | { kind: "logo"; href: string }
   | { kind: "text"; text: string };
 
+const PLACEMENTS: readonly WatermarkPlacement[] = [
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right",
+  "centre",
+  "repeated",
+];
+
 const ESC: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -36,9 +45,15 @@ export function buildWatermarkSvg(i: {
   opacity: number;
   mark: WatermarkMarkInput;
 }): string {
-  const { width: w, height: h, placement, mark } = i;
+  const { mark } = i;
+  // Output is injected as HTML in admin: coerce numbers, never print raw input.
+  const w = Math.max(1, r(Number(i.width)) || 1);
+  const h = Math.max(1, r(Number(i.height)) || 1);
+  const opacity = Math.min(60, Math.max(10, r(Number(i.opacity)) || 10));
+  const placement: WatermarkPlacement = PLACEMENTS.includes(i.placement) ? i.placement : "bottom-right";
+  const size: WatermarkSize = i.size in WATERMARK_SIZE_FRACTION ? i.size : "medium";
   const s = Math.min(w, h);
-  const box = r(s * WATERMARK_SIZE_FRACTION[i.size]);
+  const box = r(s * WATERMARK_SIZE_FRACTION[size]);
   const margin = r(s * 0.04);
 
   const chars = mark.kind === "text" ? [...mark.text].length : 0;
@@ -85,5 +100,5 @@ export function buildWatermarkSvg(i: {
     body = renderMark(w, h, placement);
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><g opacity="${i.opacity / 100}">${body}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><g opacity="${opacity / 100}">${body}</g></svg>`;
 }

@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
   // a pre-built CJS/ESM entrypoint.
   transpilePackages: ["@tesserix/otto-widget"],
   images: {
+    // Route addresses (/media/*) must bypass /_next/image; see lib/image-loader.ts.
+    loader: "custom",
+    loaderFile: "./lib/image-loader.ts",
     // Remote hosts the storefront is allowed to load product media from.
     // GCS (production), local fake-gcs-server (dev), and localhost for
     // any quick smoke-test blob server.

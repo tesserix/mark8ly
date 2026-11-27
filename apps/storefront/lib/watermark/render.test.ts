@@ -133,6 +133,19 @@ describe("prepareLogo safety", () => {
     await expect(r.prepareLogo(Buffer.from('<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/hosts">]><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>'))).rejects.toThrow("unsafe logo svg");
   });
 
+  it("rejects a gzipped SVG (svgz) so compression cannot hide an external ref", async () => {
+    const { gzipSync } = await import("node:zlib");
+    const gz = gzipSync(svg('width="20" height="20"', '<image href="http://example.invalid/x.png" width="10" height="10"/>'));
+    await expect(r.prepareLogo(gz)).rejects.toThrow("unsafe logo svg");
+  });
+
+  it("rejects logos over 2,000,000 bytes so padding cannot push a ref past the scan", async () => {
+    const pad = `<!--${"x".repeat(2_000_000)}-->`;
+    const big = svg('width="20" height="20"', `${pad}<image href="http://example.invalid/x.png" width="10" height="10"/>`);
+    expect(big.length).toBeGreaterThan(2_000_000);
+    await expect(r.prepareLogo(big)).rejects.toThrow("unsafe logo svg");
+  });
+
   it("allows fragment refs", async () => {
     await expect(r.prepareLogo(svg('width="20" height="20"', '<defs><rect id="a" width="5" height="5"/></defs><use href="#a"/>'))).resolves.toBeInstanceOf(Buffer);
   });

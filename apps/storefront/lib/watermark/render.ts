@@ -19,7 +19,9 @@ export function pickMarkText(storeName: string, storeSlug: string): string {
 
 // Fail closed on SVG features that can load external data (entities, doctype, non-data/fragment refs).
 function assertSafeLogo(bytes: Buffer) {
-  const t = bytes.subarray(0, 2_000_000).toString("utf8");
+  // gzip (svgz) and oversize input would hide content from the text scan below.
+  if (bytes.length > 2_000_000 || (bytes[0] === 0x1f && bytes[1] === 0x8b)) throw new Error("unsafe logo svg");
+  const t = bytes.toString("utf8");
   if (!/<svg[\s>]/i.test(t)) return;
   if (/<!(ENTITY|DOCTYPE)/i.test(t)) throw new Error("unsafe logo svg");
   for (const m of t.matchAll(/href\s*=\s*(["'])(.*?)\1/gis)) {

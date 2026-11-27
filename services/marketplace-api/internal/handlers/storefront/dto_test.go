@@ -71,7 +71,7 @@ func TestToStorefrontProductResponse_PriceRange_MinMax(t *testing.T) {
 		{ID: "v2", Price: decFromInt(20), CurrencyCode: "USD"},
 		{ID: "v3", Price: decFromInt(15), CurrencyCode: "USD"},
 	})
-	out := storefront.ToStorefrontProductResponse(a, nil)
+	out := storefront.ToStorefrontProductResponse(a, nil, nil)
 	if !out.PriceRange.Min.Equal(decFromInt(10)) {
 		t.Errorf("min: got %s want 10", out.PriceRange.Min.String())
 	}
@@ -87,7 +87,7 @@ func TestToStorefrontProductResponse_PriceRange_SinglePrice(t *testing.T) {
 	a := makeAggregate([]product.Variant{
 		{ID: "v1", Price: decFromInt(42), CurrencyCode: "USD"},
 	})
-	out := storefront.ToStorefrontProductResponse(a, nil)
+	out := storefront.ToStorefrontProductResponse(a, nil, nil)
 	if !out.PriceRange.Min.Equal(out.PriceRange.Max) || !out.PriceRange.Min.Equal(decFromInt(42)) {
 		t.Errorf("single: got min=%s max=%s", out.PriceRange.Min, out.PriceRange.Max)
 	}
@@ -97,7 +97,7 @@ func TestToStorefrontProductResponse_InStock_PositiveQty_True(t *testing.T) {
 	a := makeAggregate([]product.Variant{
 		{ID: "v1", Price: decFromInt(10), CurrencyCode: "USD", InventoryQuantity: 5},
 	})
-	out := storefront.ToStorefrontProductResponse(a, nil)
+	out := storefront.ToStorefrontProductResponse(a, nil, nil)
 	if !out.Variants[0].InStock {
 		t.Errorf("expected in_stock=true")
 	}
@@ -107,7 +107,7 @@ func TestToStorefrontProductResponse_InStock_ZeroQty_False(t *testing.T) {
 	a := makeAggregate([]product.Variant{
 		{ID: "v1", Price: decFromInt(10), CurrencyCode: "USD", InventoryQuantity: 0},
 	})
-	out := storefront.ToStorefrontProductResponse(a, nil)
+	out := storefront.ToStorefrontProductResponse(a, nil, nil)
 	if out.Variants[0].InStock {
 		t.Errorf("expected in_stock=false")
 	}
@@ -117,7 +117,7 @@ func TestToStorefrontProductResponse_LowStock_BelowThreshold_True(t *testing.T) 
 	a := makeAggregate([]product.Variant{
 		{ID: "v1", Price: decFromInt(10), CurrencyCode: "USD", InventoryQuantity: 2, LowStockThreshold: pint(5)},
 	})
-	out := storefront.ToStorefrontProductResponse(a, nil)
+	out := storefront.ToStorefrontProductResponse(a, nil, nil)
 	if !out.Variants[0].LowStock {
 		t.Errorf("expected low_stock=true")
 	}
@@ -127,7 +127,7 @@ func TestToStorefrontProductResponse_LowStock_NoThreshold_False(t *testing.T) {
 	a := makeAggregate([]product.Variant{
 		{ID: "v1", Price: decFromInt(10), CurrencyCode: "USD", InventoryQuantity: 2, LowStockThreshold: nil},
 	})
-	out := storefront.ToStorefrontProductResponse(a, nil)
+	out := storefront.ToStorefrontProductResponse(a, nil, nil)
 	if out.Variants[0].LowStock {
 		t.Errorf("expected low_stock=false")
 	}
@@ -146,7 +146,7 @@ func TestToStorefrontProductResponse_OmitsAuditFields(t *testing.T) {
 			{ID: "v1", Price: decFromInt(10), CurrencyCode: "USD", InventoryQuantity: 7, CostPrice: &cost},
 		},
 	}
-	out := storefront.ToStorefrontProductResponse(a, nil)
+	out := storefront.ToStorefrontProductResponse(a, nil, nil)
 	b, err := json.Marshal(out)
 	if err != nil {
 		t.Fatal(err)

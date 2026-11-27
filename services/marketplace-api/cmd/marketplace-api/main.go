@@ -1857,7 +1857,8 @@ func main() {
 		storefrontHandler := storefront.NewStorefrontHandler(productRepoSF, categoryRepoSF, storesRepoSF, log).
 			// Public base for the merchant mockup behind the 2D composite
 			// (#966). Same value product_media.url is already built with.
-			WithMediaBaseURL(cfg.MediaPublicBaseURL)
+			WithMediaBaseURL(cfg.MediaPublicBaseURL).
+			WithWatermarks(conn)
 
 		// Orders M5 — public checkout endpoint. Storefront mode does not
 		// run the outbox publisher (admin mode owns that), but it DOES

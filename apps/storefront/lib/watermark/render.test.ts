@@ -41,6 +41,8 @@ describe("pickMarkText", () => {
     expect(r.pickMarkText("ชูก้าร์โค้ท", "slug")).toBe("ชูก้าร์โค้ท");
     expect(r.pickMarkText("Café Noël", "slug")).toBe("Café Noël");
     expect(r.pickMarkText("糖衣", "slug")).toBe("slug");
+    expect(r.pickMarkText("   ", "slug")).toBe("slug");
+    expect(r.pickMarkText("", "slug")).toBe("slug");
   });
 });
 
@@ -85,5 +87,45 @@ describe("renderWatermarked", () => {
     const src = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#fff" } }).jpeg().toBuffer();
     const out = await r.renderWatermarked(src, { ...opts, width: 640, mark: { kind: "logo", png } });
     expect(out.contentType).toBe("image/jpeg");
+  });
+
+  it("portrait is capped on height too", async () => {
+    const src = await sharp({ create: { width: 1000, height: 3000, channels: 3, background: "#888" } }).jpeg().toBuffer();
+    const m = await sharp((await r.renderWatermarked(src, { ...opts, width: 640, mark: text })).body).metadata();
+    expect(m.height).toBe(640);
+  });
+
+  it("encodes JPEG once (output equals a single mozjpeg q82 encode of the resized pixels)", async () => {
+    const noise = Buffer.alloc(800 * 600 * 3);
+    for (let i = 0; i < noise.length; i++) noise[i] = (i * 2654435761) >>> 24;
+    const src = await sharp(noise, { raw: { width: 800, height: 600, channels: 3 } }).jpeg({ quality: 95 }).toBuffer();
+    const out = await r.renderWatermarked(src, { ...opts, width: 800, mark: { kind: "text", text: " " } });
+    // Top-left is far from the bottom-right mark: compare against a single-encode reference.
+    const ref = await sharp(src).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+    const region = { left: 0, top: 0, width: 200, height: 150 };
+    const a = await sharp(out.body).extract(region).raw().toBuffer();
+    const b = await sharp(ref).extract(region).raw().toBuffer();
+    let d = 0;
+    for (let i = 0; i < a.length; i++) d += Math.abs(a[i]! - b[i]!);
+    expect(d / a.length).toBeLessThan(1);
+  });
+});
+
+describe("prepareLogo safety", () => {
+  const svg = (attrs: string, body = "") => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ${attrs}>${body}</svg>`);
+
+  it("rejects an oversize SVG before rasterising", async () => {
+    await expect(r.prepareLogo(svg('width="16000" height="16000"', '<rect width="10" height="10"/>'))).rejects.toThrow();
+  });
+
+  it("rejects external references and entities", async () => {
+    for (const body of ['<image href="file:///etc/hosts" width="10" height="10"/>', '<image xlink:href="http://example.invalid/x.png" width="10" height="10"/>']) {
+      await expect(r.prepareLogo(svg('width="20" height="20"', body))).rejects.toThrow("unsafe logo svg");
+    }
+    await expect(r.prepareLogo(Buffer.from('<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/hosts">]><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>'))).rejects.toThrow("unsafe logo svg");
+  });
+
+  it("allows fragment refs", async () => {
+    await expect(r.prepareLogo(svg('width="20" height="20"', '<defs><rect id="a" width="5" height="5"/></defs><use href="#a"/>'))).resolves.toBeInstanceOf(Buffer);
   });
 });

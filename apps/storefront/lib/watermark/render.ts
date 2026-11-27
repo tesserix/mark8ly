@@ -14,11 +14,23 @@ export function snapWidth(w: string | null): number {
 const SUPPORTED = /^[\p{Script=Latin}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Thai}\p{Script=Common}\p{Script=Inherited}]*$/u;
 
 export function pickMarkText(storeName: string, storeSlug: string): string {
-  return SUPPORTED.test(storeName) ? storeName : storeSlug;
+  return storeName.trim() && SUPPORTED.test(storeName) ? storeName : storeSlug;
+}
+
+// Fail closed on SVG features that can load external data (entities, doctype, non-data/fragment refs).
+function assertSafeLogo(bytes: Buffer) {
+  const t = bytes.subarray(0, 2_000_000).toString("utf8");
+  if (!/<svg[\s>]/i.test(t)) return;
+  if (/<!(ENTITY|DOCTYPE)/i.test(t)) throw new Error("unsafe logo svg");
+  for (const m of t.matchAll(/href\s*=\s*(["'])(.*?)\1/gis)) {
+    const v = m[2]!.trim();
+    if (!v.startsWith("#") && !/^data:/i.test(v)) throw new Error("unsafe logo svg");
+  }
 }
 
 export async function prepareLogo(bytes: Buffer): Promise<Buffer> {
-  return sharp(bytes).resize(512, 512, { fit: "inside" }).png().toBuffer();
+  assertSafeLogo(bytes);
+  return sharp(bytes, { limitInputPixels: 16_000_000 }).resize(512, 512, { fit: "inside" }).png().toBuffer();
 }
 
 export async function renderWatermarked(
@@ -37,6 +49,7 @@ export async function renderWatermarked(
   const { data, info } = await input()
     .rotate()
     .resize({ width: o.width, height: o.width, fit: "inside", withoutEnlargement: true })
+    .raw() // raw intermediate: avoids a second lossy JPEG encode
     .toBuffer({ resolveWithObject: true });
 
   const svg = buildWatermarkSvg({
@@ -50,7 +63,7 @@ export async function renderWatermarked(
         ? { kind: "logo", href: `data:image/png;base64,${o.mark.png.toString("base64")}` }
         : o.mark,
   });
-  const marked = sharp(data).composite([{ input: Buffer.from(svg) }]);
+  const marked = sharp(data, { raw: info }).composite([{ input: Buffer.from(svg) }]);
   return format === "png"
     ? { body: await marked.png().toBuffer(), contentType: "image/png" }
     : { body: await marked.jpeg({ quality: 82, mozjpeg: true }).toBuffer(), contentType: "image/jpeg" };

@@ -47,12 +47,17 @@ func (h *StorefrontHandler) WithWatermarks(db *gorm.DB) *StorefrontHandler {
 // loadWatermarkPolicy returns the store's policy (nil when off). On error it
 // has already responded 500: never fall back to unwatermarked originals.
 func (h *StorefrontHandler) loadWatermarkPolicy(c *gin.Context, store *stores.Store) (*wmpolicy.Policy, bool) {
-	if h.wmDB == nil {
+	return loadWatermarkPolicy(c, h.wmDB, store, h.logger)
+}
+
+// loadWatermarkPolicy is the shared form: a nil db means off.
+func loadWatermarkPolicy(c *gin.Context, db *gorm.DB, store *stores.Store, logger *slog.Logger) (*wmpolicy.Policy, bool) {
+	if db == nil {
 		return nil, true
 	}
-	wm, err := wmpolicy.LoadPolicy(c.Request.Context(), h.wmDB, store)
+	wm, err := wmpolicy.LoadPolicy(c.Request.Context(), db, store)
 	if err != nil {
-		respondInternal(c, h.logger, err)
+		respondInternal(c, logger, err)
 		return nil, false
 	}
 	return wm, true

@@ -1921,7 +1921,7 @@ func main() {
 
 		// C4 — Wishlists.
 		wishlistRepo := wishlist.NewRepository(conn)
-		wishlistHandler := storefront.NewWishlistHandler(wishlistRepo, log)
+		wishlistHandler := storefront.NewWishlistHandler(wishlistRepo, log).WithWatermarks(conn)
 
 		// B1 — Storefront Branding (public endpoint).
 		brandingRepoSF := branding.NewRepository()
@@ -2087,7 +2087,7 @@ func main() {
 			TicketsHandler:        sfTicketsHandler,
 			CustomerPortalHandler: customerPortalHandler,
 			ReceiptsHandler: storefront.NewReceiptsHandler(
-				instore.NewReceiptService(conn, orderDocSvcSF, cfg.StorefrontBaseURLTemplate), log),
+				instore.NewReceiptService(conn, orderDocSvcSF, cfg.StorefrontBaseURLTemplate), log).WithWatermarks(conn),
 			Logger: log,
 		}
 	}

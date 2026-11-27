@@ -89,6 +89,14 @@ describe("renderWatermarked", () => {
     expect(out.contentType).toBe("image/jpeg");
   });
 
+  it("flattens transparent non-PNG sources onto white", async () => {
+    const src = await sharp({ create: { width: 400, height: 300, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).webp().toBuffer();
+    const out = await r.renderWatermarked(src, { ...opts, width: 400, mark: { kind: "text", text: " " } });
+    expect(out.contentType).toBe("image/jpeg");
+    const { data } = await sharp(out.body).extract({ left: 0, top: 0, width: 50, height: 50 }).raw().toBuffer({ resolveWithObject: true });
+    expect(data[0]).toBeGreaterThan(240);
+  });
+
   it("portrait is capped on height too", async () => {
     const src = await sharp({ create: { width: 1000, height: 3000, channels: 3, background: "#888" } }).jpeg().toBuffer();
     const m = await sharp((await r.renderWatermarked(src, { ...opts, width: 640, mark: text })).body).metadata();

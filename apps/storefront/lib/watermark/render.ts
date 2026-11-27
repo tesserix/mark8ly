@@ -66,5 +66,5 @@ export async function renderWatermarked(
   const marked = sharp(data, { raw: info }).composite([{ input: Buffer.from(svg) }]);
   return format === "png"
     ? { body: await marked.png().toBuffer(), contentType: "image/png" }
-    : { body: await marked.jpeg({ quality: 82, mozjpeg: true }).toBuffer(), contentType: "image/jpeg" };
+    : { body: await marked.flatten({ background: "#fff" }).jpeg({ quality: 82, mozjpeg: true }).toBuffer(), contentType: "image/jpeg" };
 }

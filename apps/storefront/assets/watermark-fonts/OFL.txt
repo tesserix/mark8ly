@@ -1,3 +1,17 @@
+Bundled font copyright notices (all licensed under the SIL OFL 1.1 below):
+Noto Sans: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+Noto Sans devanagari: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
+Noto Sans bengali: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/bengali)
+Noto Sans tamil: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/tamil)
+Noto Sans telugu: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/telugu)
+Noto Sans kannada: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/kannada)
+Noto Sans malayalam: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/malayalam)
+Noto Sans gujarati: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/gujarati)
+Noto Sans gurmukhi: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/gurmukhi)
+Noto Sans thai: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai)
+
+----
+
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

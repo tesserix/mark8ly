@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import sharp from "sharp";
@@ -8,6 +8,12 @@ vi.mock("./render", async (orig) => {
   return { ...actual, renderWatermarked: vi.fn(actual.renderWatermarked) };
 });
 
+vi.mock("@/lib/slug", async (orig) => {
+  const actual = await orig<typeof import("@/lib/slug")>();
+  return { ...actual, resolveStoreSlug: vi.fn(actual.resolveStoreSlug) };
+});
+
+import { resolveStoreSlug } from "@/lib/slug";
 import { renderWatermarked } from "./render";
 import { fetchBytes, handleWatermarkRequest, isAllowedLogoUrl, type WatermarkDeps, type WatermarkSource } from "./handler";
 
@@ -19,7 +25,7 @@ beforeAll(async () => {
 });
 
 const source = (o: Partial<WatermarkSource> = {}): WatermarkSource => ({
-  version: "v2",
+  version: "aaaaaaaaaaa2",
   source_url: "https://storage.googleapis.com/bucket/a.jpg",
   placement: "bottom-right",
   opacity: 40,
@@ -48,7 +54,7 @@ const req = (o: Partial<Parameters<typeof handleWatermarkRequest>[0]> = {}) => (
   host: "sugarcoat.mark8ly.com",
   kind: "p",
   id: ID,
-  version: "v2",
+  version: "aaaaaaaaaaa2",
   w: null,
   ...o,
 });
@@ -68,9 +74,9 @@ describe("handleWatermarkRequest", () => {
 
   it("302 on stale version keeps w", async () => {
     const { d, fetched } = deps(source());
-    const res = await handleWatermarkRequest(req({ version: "v1", w: "640" }), d);
+    const res = await handleWatermarkRequest(req({ version: "aaaaaaaaaaa1", w: "640" }), d);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe(`/media/p/${ID}/v2?w=640`);
+    expect(res.headers.get("location")).toBe(`/media/p/${ID}/aaaaaaaaaaa2?w=640`);
     expect(res.headers.get("cache-control")).toBe("public, max-age=300");
     expect(fetched).toEqual([]);
   });
@@ -89,6 +95,24 @@ describe("handleWatermarkRequest", () => {
     expect(res.status).toBe(404);
     expect(res.headers.get("cache-control")).toBe("public, max-age=60");
     expect(d.lookup).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["dot-dot id", { id: ".." }],
+    ["dot id", { id: "." }],
+    ["non-uuid id", { id: "abc" }],
+    ["short version", { version: "aaaa" }],
+    ["uppercase version", { version: "AAAAAAAAAAA2" }],
+    ["traversal version", { version: ".." }],
+  ])("404 on %s before any network call", async (_, o) => {
+    vi.mocked(resolveStoreSlug).mockClear();
+    const { d, fetched } = deps(source());
+    const res = await handleWatermarkRequest(req(o), d);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=60");
+    expect(resolveStoreSlug).not.toHaveBeenCalled();
+    expect(d.lookup).not.toHaveBeenCalled();
+    expect(fetched).toEqual([]);
   });
 
   it("503 when lookup throws", async () => {
@@ -150,6 +174,8 @@ describe("handleWatermarkRequest", () => {
 });
 
 describe("isAllowedLogoUrl", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it.each([
     ["https://storage.googleapis.com/b/x.png", true],
     ["https://bucket.storage.googleapis.com/x.png", true],
@@ -169,7 +195,6 @@ describe("isAllowedLogoUrl", () => {
     vi.stubEnv("NODE_ENV", "production");
     expect(isAllowedLogoUrl("http://localhost:4443/x.png")).toBe(false);
     expect(isAllowedLogoUrl("http://fake-gcs-server:4443/x.png")).toBe(false);
-    vi.unstubAllEnvs();
   });
 });
 

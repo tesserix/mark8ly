@@ -31,6 +31,8 @@ const SOURCE_TIMEOUT_MS = 5000;
 const LOGO_MAX_BYTES = 2_000_000;
 const LOGO_TIMEOUT_MS = 3000;
 const KINDS = new Set(["p", "m"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VERSION = /^[0-9a-f]{12}$/; // watermark.Version: 12 hex chars of a sha256
 
 export function isAllowedLogoUrl(u: string): boolean {
   let url: URL;
@@ -74,7 +76,8 @@ export async function handleWatermarkRequest(
   r: { host: string | null; kind: string; id: string; version: string; w: string | null },
   deps: WatermarkDeps,
 ): Promise<Response> {
-  if (!KINDS.has(r.kind)) return empty(404, 60);
+  // Validate before any network call: an id like ".." would otherwise reshape the internal lookup URL.
+  if (!KINDS.has(r.kind) || !UUID.test(r.id) || !VERSION.test(r.version)) return empty(404, 60);
   try {
     const slug = await resolveStoreSlug(r.host);
     const src = await deps.lookup(slug, r.kind, r.id);

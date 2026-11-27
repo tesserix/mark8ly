@@ -77,3 +77,7 @@ func (p *Policy) VersionFor(sourceKey string) string {
 	}
 	return Version(p.settings, p.mark, sourceKey)
 }
+
+// Settings and Mark expose the on-state to the internal source endpoint.
+func (p *Policy) Settings() Settings { return p.settings }
+func (p *Policy) Mark() Mark         { return p.mark }

@@ -3003,6 +3003,8 @@ func main() {
 		// 301 to the merchant's verified custom domain.
 		internalsvc.NewStoreActiveDomainHandler(conn).
 			Register(r.Group("/internal"), cfg.AuditIngestSecret)
+		internalsvc.NewWatermarkSourceHandler(conn, cfg.MediaPublicBaseURL).
+			Register(r.Group("/internal"), cfg.InternalAuthSecret)
 		// OpenPanel CORS reconciler reads this — no wildcard covers a
 		// merchant's own domain, so the list has to be enumerated.
 		internalsvc.NewActiveDomainsHandler(conn).
@@ -3218,6 +3220,9 @@ func main() {
 			// to the merchant's verified custom domain.
 			internalsvc.NewStoreActiveDomainHandler(conn).
 				Register(engine.Group("/internal"), cfg.AuditIngestSecret)
+			// Storefront image route reads the watermark source + version here.
+			internalsvc.NewWatermarkSourceHandler(conn, cfg.MediaPublicBaseURL).
+				Register(engine.Group("/internal"), cfg.InternalAuthSecret)
 		}
 		srv = newHTTPServer(cfg.HTTPPort, engine)
 	}

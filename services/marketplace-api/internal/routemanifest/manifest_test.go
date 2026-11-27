@@ -354,6 +354,7 @@ var mountsOutsideManifest = map[string]string{
 	"internalsvc.NewActiveDomainsHandler.Register":                            "/internal active domains list — read by the OpenPanel CORS reconciler",
 	"internalsvc.NewTenantPurgeHandler.Register":                              "/internal tenant hard-delete — posted by platform-api's outbox drainer",
 	"internalsvc.NewTenantCountHandler.Register":                              "/internal tenant purge-preview counts — called by platform-api before a self-serve delete",
+	"internalsvc.NewWatermarkSourceHandler.Register":                          "/internal watermark source — read server-side by the storefront image route (auth-gated, X-Internal-Auth)",
 }
 
 // directRoutesOutsideManifest are routes registered STRAIGHT onto a router

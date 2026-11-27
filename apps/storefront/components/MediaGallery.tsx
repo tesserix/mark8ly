@@ -15,7 +15,7 @@
 //     changes, so screen readers follow the slideshow
 
 import { useCallback, useState, type KeyboardEvent } from "react";
-import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
 import { Pause, Play } from "lucide-react";
 import type { StorefrontMedia } from "@/lib/api/marketplace-api";
 import { useCarouselRotation } from "@/lib/useCarouselRotation";
@@ -84,7 +84,7 @@ export function MediaGallery({ media, productTitle }: MediaGalleryProps) {
         onMouseLeave={() => setHovered(false)}
       >
         {media.map((m, i) => (
-          <Image
+          <ProductImage
             key={`${m.url}-${i}`}
             src={m.url}
             alt={m.alt ?? productTitle}
@@ -160,7 +160,7 @@ export function MediaGallery({ media, productTitle }: MediaGalleryProps) {
                   : "opacity-50 hover:opacity-100",
               ].join(" ")}
             >
-              <Image
+              <ProductImage
                 src={m.url}
                 alt={m.alt ?? `${productTitle} — thumbnail ${i + 1}`}
                 fill

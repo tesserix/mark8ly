@@ -18,6 +18,7 @@
 
 import type { CSSProperties } from "react";
 import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
 
 import { CurvedText } from "@/components/personalisation/CurvedText";
 import { personalisationFontStyle } from "@/lib/personalisation-fonts";
@@ -73,7 +74,7 @@ export function MockupPreview({
         {/* The mockup sets the box's aspect ratio by flowing naturally;
             everything else is positioned against it. Unoptimized is not
             needed here — the mockup is ordinary public product media. */}
-        <Image
+        <ProductImage
           src={mockupUrl}
           alt=""
           width={400}

@@ -3,6 +3,10 @@ import { describe, it, expect } from "vitest";
 import { buildWatermarkSvg } from "./watermark";
 
 const base = { width: 1000, height: 800, size: "medium", opacity: 50 } as const;
+const clean = (svg: string) => {
+  expect(svg).not.toMatch(/NaN|Infinity|undefined/);
+  return svg;
+};
 const logo = { kind: "logo", href: "https://cdn.example/logo.png" } as const;
 
 describe("buildWatermarkSvg", () => {
@@ -87,5 +91,19 @@ describe("buildWatermarkSvg", () => {
       mark: logo,
     });
     expect(svg).toContain('x="808" y="608" width="160" height="160"');
+  });
+
+  it("rejects non-finite dimensions and opacity", () => {
+    const svg = clean(
+      buildWatermarkSvg({ ...base, width: Infinity, height: -Infinity, opacity: Infinity, placement: "bottom-right", mark: logo }),
+    );
+    expect(svg).toContain('width="1" height="1"');
+  });
+
+  it("inherited size keys fall back to medium", () => {
+    for (const size of ["toString", "__proto__", "constructor"]) {
+      const svg = clean(buildWatermarkSvg({ ...base, size: size as never, placement: "bottom-right", mark: logo }));
+      expect(svg).toContain('width="160" height="160"');
+    }
   });
 });

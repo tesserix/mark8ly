@@ -47,11 +47,15 @@ export function buildWatermarkSvg(i: {
 }): string {
   const { mark } = i;
   // Output is injected as HTML in admin: coerce numbers, never print raw input.
-  const w = Math.max(1, r(Number(i.width)) || 1);
-  const h = Math.max(1, r(Number(i.height)) || 1);
-  const opacity = Math.min(60, Math.max(10, r(Number(i.opacity)) || 10));
+  const dim = (v: unknown) => {
+    const n = r(Number(v));
+    return Number.isFinite(n) ? Math.max(1, n) : 1;
+  };
+  const w = dim(i.width);
+  const h = dim(i.height);
+  const opacity = Math.min(60, Math.max(10, (Number.isFinite(r(Number(i.opacity))) ? r(Number(i.opacity)) : 10)));
   const placement: WatermarkPlacement = PLACEMENTS.includes(i.placement) ? i.placement : "bottom-right";
-  const size: WatermarkSize = i.size in WATERMARK_SIZE_FRACTION ? i.size : "medium";
+  const size: WatermarkSize = Object.hasOwn(WATERMARK_SIZE_FRACTION, i.size) ? i.size : "medium";
   const s = Math.min(w, h);
   const box = r(s * WATERMARK_SIZE_FRACTION[size]);
   const margin = r(s * 0.04);

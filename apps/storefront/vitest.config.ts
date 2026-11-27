@@ -14,6 +14,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "."),
+      "@repo/ui/watermark": path.resolve(__dirname, "../../packages/ui/src/watermark.ts"),
     },
   },
 });

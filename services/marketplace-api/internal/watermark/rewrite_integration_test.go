@@ -58,6 +58,16 @@ func TestOriginalsForRoutesIgnoresOtherStoresMedia(t *testing.T) {
 	require.Nil(t, urls[0])
 }
 
+func TestOriginalsForRoutesNullsMockupRoutes(t *testing.T) {
+	db := testdb.NewTx(t)
+	store, mediaID, _ := seedMedia(t, db)
+
+	// Even an id that names a real product media row: a mockup route is never stored.
+	urls := []*string{ptr(watermark.RoutePath(watermark.KindMockup, mediaID, "0123456789ab"))}
+	require.NoError(t, watermark.OriginalsForRoutes(context.Background(), db, store, urls))
+	require.Nil(t, urls[0])
+}
+
 func TestRewriteOriginalsWatermarkedStore(t *testing.T) {
 	db := testdb.NewTx(t)
 	store, mediaID, url := seedMedia(t, db)

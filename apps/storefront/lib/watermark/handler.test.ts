@@ -117,6 +117,7 @@ describe("handleWatermarkRequest", () => {
     ["dot-dot id", { id: ".." }],
     ["dot id", { id: "." }],
     ["non-uuid id", { id: "abc" }],
+    ["uppercase id", { id: "AAAAAAAA-1111-4111-8111-11111111111A" }],
     ["short version", { version: "aaaa" }],
     ["uppercase version", { version: "AAAAAAAAAAA2" }],
     ["traversal version", { version: ".." }],

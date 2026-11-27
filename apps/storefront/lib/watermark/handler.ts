@@ -32,7 +32,7 @@ const SOURCE_TIMEOUT_MS = 5000;
 const LOGO_MAX_BYTES = 2_000_000;
 const LOGO_TIMEOUT_MS = 3000;
 const KINDS = new Set(["p", "m"]);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; // lowercase only, as marketplace-api emits
 const VERSION = /^[0-9a-f]{12}$/; // watermark.Version: 12 hex chars of a sha256
 
 export function isAllowedLogoUrl(u: string): boolean {

@@ -29,7 +29,7 @@ export default async function ThemesSettingsPage() {
       listCategories(currentStore.id, session).catch(() => []),
       listProducts(currentStore.id, { status: "active", pageSize: 1 }, session).catch(() => null),
     ]);
-    previewImageUrl = products?.data[0]?.media[0]?.url ?? null;
+    previewImageUrl = products?.data[0]?.media.find((m) => m.media_type === "image")?.url ?? null;
   }
 
   return (

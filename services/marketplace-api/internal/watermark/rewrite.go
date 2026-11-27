@@ -10,7 +10,8 @@ import (
 
 // OriginalsForRoutes turns product route URLs back into the media's original
 // URL, so an order stores the clean file rather than a render address. A
-// route URL naming media outside storeID becomes nil. Results are written
+// route URL naming media outside storeID, or any non-product route (e.g. a
+// mockup), becomes nil: a relative route is never stored. Results are written
 // into urls; callers copy them back to their fields.
 func OriginalsForRoutes(ctx context.Context, db *gorm.DB, storeID string, urls []*string) error {
 	idAt := map[int]string{}
@@ -19,10 +20,16 @@ func OriginalsForRoutes(ctx context.Context, db *gorm.DB, storeID string, urls [
 		if u == nil {
 			continue
 		}
-		if kind, id, _, ok := ParseRoutePath(*u); ok && kind == KindProduct {
-			idAt[i] = id
-			ids = append(ids, id)
+		kind, id, _, ok := ParseRoutePath(*u)
+		if !ok {
+			continue
 		}
+		if kind != KindProduct {
+			urls[i] = nil
+			continue
+		}
+		idAt[i] = id
+		ids = append(ids, id)
 	}
 	if len(ids) == 0 {
 		return nil

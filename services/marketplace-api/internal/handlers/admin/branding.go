@@ -93,6 +93,11 @@ type BrandingResponse struct {
 	SeoLlmsTxt            *string         `json:"seo_llms_txt,omitempty"`
 	ReturnPolicy          *string         `json:"return_policy,omitempty"`
 	SupportEmail          string          `json:"support_email"`
+	WatermarkEnabled      bool            `json:"watermark_enabled"`
+	WatermarkMark         string          `json:"watermark_mark"`
+	WatermarkPlacement    string          `json:"watermark_placement"`
+	WatermarkSize         string          `json:"watermark_size"`
+	WatermarkOpacity      int             `json:"watermark_opacity"`
 	HomepageContent       json.RawMessage `json:"homepage_content"`
 	CreatedAt             string          `json:"created_at"`
 	UpdatedAt             string          `json:"updated_at"`
@@ -138,6 +143,11 @@ func toBrandingResponse(b branding.StoreBranding) BrandingResponse {
 		SeoLlmsTxt:            b.SeoLlmsTxt,
 		ReturnPolicy:          b.ReturnPolicy,
 		SupportEmail:          b.SupportEmail,
+		WatermarkEnabled:      b.WatermarkEnabled,
+		WatermarkMark:         b.WatermarkMark,
+		WatermarkPlacement:    b.WatermarkPlacement,
+		WatermarkSize:         b.WatermarkSize,
+		WatermarkOpacity:      b.WatermarkOpacity,
 		CreatedAt:             b.CreatedAt.Format("2006-01-02T15:04:05Z"),
 		UpdatedAt:             b.UpdatedAt.Format("2006-01-02T15:04:05Z"),
 	}
@@ -208,6 +218,11 @@ type UpdateBrandingRequest struct {
 	SeoLlmsTxt            *string                   `json:"seo_llms_txt"`
 	ReturnPolicy          *string                   `json:"return_policy"`
 	SupportEmail          *string                   `json:"support_email"`
+	WatermarkEnabled      *bool                     `json:"watermark_enabled"`
+	WatermarkMark         *string                   `json:"watermark_mark"`
+	WatermarkPlacement    *string                   `json:"watermark_placement"`
+	WatermarkSize         *string                   `json:"watermark_size"`
+	WatermarkOpacity      *int                      `json:"watermark_opacity"`
 	HomepageContent       *json.RawMessage          `json:"homepage_content"`
 }
 
@@ -292,6 +307,11 @@ func (h *BrandingHandler) Update(c *gin.Context) {
 		SeoLlmsTxt:            req.SeoLlmsTxt,
 		ReturnPolicy:          req.ReturnPolicy,
 		SupportEmail:          req.SupportEmail,
+		WatermarkEnabled:      req.WatermarkEnabled,
+		WatermarkMark:         req.WatermarkMark,
+		WatermarkPlacement:    req.WatermarkPlacement,
+		WatermarkSize:         req.WatermarkSize,
+		WatermarkOpacity:      req.WatermarkOpacity,
 	})
 	if err != nil {
 		RespondErr(c, err, h.logger)

@@ -276,9 +276,9 @@ type CheckoutExtRequest struct {
 	RedeemPoints    *int                    `json:"redeem_points"`
 }
 
-// maxClientAmount bounds any money a client sends; no real cart line or
-// total is near it.
-var maxClientAmount = decimal.NewFromInt(1_000_000_000)
+// maxClientAmount is the exclusive bound on any money a client sends: the
+// NUMERIC(12,2) columns it lands in top out at 9,999,999,999.99.
+var maxClientAmount = decimal.NewFromInt(10_000_000_000)
 
 // saneClientAmounts reports whether every client-supplied decimal is a
 // plausible amount. It must run before any comparison or addition: decimal
@@ -288,7 +288,7 @@ var maxClientAmount = decimal.NewFromInt(1_000_000_000)
 func saneClientAmounts(items []CheckoutItemRequest, totals ...decimal.Decimal) bool {
 	ok := func(d decimal.Decimal) bool {
 		e := d.Exponent()
-		return e >= -12 && e <= 12 && d.Sign() >= 0 && d.LessThanOrEqual(maxClientAmount)
+		return e >= -12 && e <= 12 && d.Sign() >= 0 && d.Round(2).LessThan(maxClientAmount)
 	}
 	for _, d := range totals {
 		if !ok(d) {

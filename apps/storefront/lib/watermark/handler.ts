@@ -1,4 +1,10 @@
-import { isAllowedLogoUrl, type WatermarkPlacement, type WatermarkSize } from "@repo/ui/watermark";
+import {
+  isAllowedLogoUrl,
+  type WatermarkColor,
+  type WatermarkDirection,
+  type WatermarkPlacement,
+  type WatermarkSize,
+} from "@repo/ui/watermark";
 
 import { resolveStoreSlug } from "@/lib/slug";
 
@@ -12,6 +18,8 @@ export type WatermarkSource = {
   placement: WatermarkPlacement;
   opacity: number;
   size: WatermarkSize;
+  color: WatermarkColor;
+  direction: WatermarkDirection;
   mark_kind: "logo" | "name";
   logo_url?: string;
   store_name: string;
@@ -93,6 +101,8 @@ export async function handleWatermarkRequest(
       placement: src.placement,
       size: src.size,
       opacity: src.opacity,
+      color: src.color,
+      direction: src.direction,
       mark,
     });
     return new Response(new Uint8Array(out.body), {

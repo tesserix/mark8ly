@@ -11,10 +11,12 @@ import (
 )
 
 func baseInputs() (Settings, Mark) {
-	s := Settings{Mark: "logo", Placement: "centre", Size: "medium", Opacity: 40}
+	s := Settings{Mark: "logo", Placement: "centre", Size: "medium", Color: "original", Direction: "diagonal", Opacity: 40}
 	m := Mark{Kind: "logo", Value: "https://cdn.example.com/logo.png"}
 	return s, m
 }
+
+func with(s Settings, f func(*Settings)) Settings { f(&s); return s }
 
 func TestVersionChangesWithEachInput(t *testing.T) {
 	s, m := baseInputs()
@@ -23,9 +25,11 @@ func TestVersionChangesWithEachInput(t *testing.T) {
 	require.Equal(t, base, Version(s, m, "src-1"), "identical inputs must give identical versions")
 
 	cases := map[string]string{
-		"opacity":    Version(Settings{s.Mark, s.Placement, s.Size, 41}, m, "src-1"),
-		"placement":  Version(Settings{s.Mark, "repeated", s.Size, s.Opacity}, m, "src-1"),
-		"size":       Version(Settings{s.Mark, s.Placement, "large", s.Opacity}, m, "src-1"),
+		"opacity":    Version(with(s, func(x *Settings) { x.Opacity = 41 }), m, "src-1"),
+		"placement":  Version(with(s, func(x *Settings) { x.Placement = "repeated" }), m, "src-1"),
+		"size":       Version(with(s, func(x *Settings) { x.Size = "large" }), m, "src-1"),
+		"color":      Version(with(s, func(x *Settings) { x.Color = "dark" }), m, "src-1"),
+		"direction":  Version(with(s, func(x *Settings) { x.Direction = "vertical" }), m, "src-1"),
 		"mark kind":  Version(s, Mark{Kind: "name", Value: "Sugarcoat"}, "src-1"),
 		"logo url":   Version(s, Mark{Kind: "logo", Value: "https://cdn.example.com/other.png"}, "src-1"),
 		"source key": Version(s, m, "src-2"),

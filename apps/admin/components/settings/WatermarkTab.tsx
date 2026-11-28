@@ -4,6 +4,8 @@ import { useState } from "react";
 import {
   buildWatermarkSvg,
   isAllowedLogoUrl,
+  type WatermarkColor,
+  type WatermarkDirection,
   type WatermarkMarkInput,
   type WatermarkPlacement,
   type WatermarkSize,
@@ -23,6 +25,16 @@ const SIZES: [WatermarkSize, string][] = [
   ["small", "Small"],
   ["medium", "Medium"],
   ["large", "Large"],
+];
+const COLORS: [WatermarkColor, string][] = [
+  ["original", "Original colours"],
+  ["white", "White"],
+  ["dark", "Dark"],
+];
+const DIRECTIONS: [WatermarkDirection, string][] = [
+  ["diagonal", "Diagonal"],
+  ["horizontal", "Horizontal"],
+  ["vertical", "Vertical"],
 ];
 
 
@@ -63,6 +75,8 @@ export function WatermarkTab({
     placement: form.watermark_placement,
     size: form.watermark_size,
     opacity: form.watermark_opacity,
+    color: form.watermark_color,
+    direction: form.watermark_direction,
     mark,
   });
   const off = !editable;
@@ -103,6 +117,26 @@ export function WatermarkTab({
             <div className="grid grid-cols-2 gap-2">
               {PLACEMENTS.map(([v, l]) => (
                 <Radio key={v} name="wm-placement" label={l} value={v} checked={form.watermark_placement === v} disabled={off} onSelect={() => patch({ watermark_placement: v })} />
+              ))}
+            </div>
+          </fieldset>
+
+          {form.watermark_placement === "repeated" && (
+            <fieldset className="space-y-2" disabled={off}>
+              <legend className="text-sm font-medium text-foreground">Direction</legend>
+              <div className="flex gap-4">
+                {DIRECTIONS.map(([v, l]) => (
+                  <Radio key={v} name="wm-direction" label={l} value={v} checked={form.watermark_direction === v} disabled={off} onSelect={() => patch({ watermark_direction: v })} />
+                ))}
+              </div>
+            </fieldset>
+          )}
+
+          <fieldset className="space-y-2" disabled={off}>
+            <legend className="text-sm font-medium text-foreground">Colour</legend>
+            <div className="flex gap-4">
+              {COLORS.map(([v, l]) => (
+                <Radio key={v} name="wm-color" label={l} value={v} checked={form.watermark_color === v} disabled={off} onSelect={() => patch({ watermark_color: v })} />
               ))}
             </div>
           </fieldset>

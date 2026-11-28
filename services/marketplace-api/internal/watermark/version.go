@@ -25,8 +25,8 @@ const (
 var versionPattern = regexp.MustCompile(`^[0-9a-f]{12}$`)
 
 type Settings struct {
-	Mark, Placement, Size string
-	Opacity               int
+	Mark, Placement, Size, Color, Direction string
+	Opacity                                 int
 }
 
 func SettingsFrom(b *branding.StoreBranding) Settings {
@@ -35,6 +35,8 @@ func SettingsFrom(b *branding.StoreBranding) Settings {
 		Placement: b.WatermarkPlacement,
 		Size:      b.WatermarkSize,
 		Opacity:   b.WatermarkOpacity,
+		Color:     b.WatermarkColor,
+		Direction: b.WatermarkDirection,
 	}
 }
 
@@ -52,7 +54,7 @@ func EffectiveMark(b *branding.StoreBranding, storeName string) Mark {
 }
 
 func Version(s Settings, m Mark, sourceKey string) string {
-	fields := []string{RendererVersion, s.Mark, s.Placement, strconv.Itoa(s.Opacity), s.Size, m.Kind, m.Value, sourceKey}
+	fields := []string{RendererVersion, s.Mark, s.Placement, strconv.Itoa(s.Opacity), s.Size, s.Color, s.Direction, m.Kind, m.Value, sourceKey}
 	sum := sha256.Sum256([]byte(strings.Join(fields, "\n")))
 	return hex.EncodeToString(sum[:])[:12]
 }

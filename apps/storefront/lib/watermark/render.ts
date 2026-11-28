@@ -1,5 +1,11 @@
 import sharp from "sharp";
-import { buildWatermarkSvg, type WatermarkPlacement, type WatermarkSize } from "@repo/ui/watermark";
+import {
+  buildWatermarkSvg,
+  type WatermarkColor,
+  type WatermarkDirection,
+  type WatermarkPlacement,
+  type WatermarkSize,
+} from "@repo/ui/watermark";
 
 // Scripts the bundled Noto fonts cover.
 const SUPPORTED = /^[\p{Script=Latin}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Thai}\p{Script=Common}\p{Script=Inherited}]*$/u;
@@ -33,6 +39,8 @@ export async function renderWatermarked(
     placement: WatermarkPlacement;
     size: WatermarkSize;
     opacity: number;
+    color?: WatermarkColor;
+    direction?: WatermarkDirection;
     mark: { kind: "logo"; png: Buffer } | { kind: "text"; text: string };
   },
 ): Promise<{ body: Buffer; contentType: "image/png" | "image/jpeg" }> {
@@ -51,6 +59,8 @@ export async function renderWatermarked(
     placement: o.placement,
     size: o.size,
     opacity: o.opacity,
+    color: o.color,
+    direction: o.direction,
     mark:
       o.mark.kind === "logo"
         ? { kind: "logo", href: `data:image/png;base64,${o.mark.png.toString("base64")}` }

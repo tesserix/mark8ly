@@ -21,12 +21,12 @@ package storefront
 
 import (
 	"encoding/json"
-	"strings"
 
 	"github.com/shopspring/decimal"
 	"gorm.io/datatypes"
 
 	"github.com/mark8ly/marketplace-api/internal/product"
+	"github.com/mark8ly/marketplace-api/internal/watermark"
 )
 
 // decodePrintArea reads the stored rectangle.
@@ -114,6 +114,7 @@ type StorefrontPersonalisationField struct {
 func ToStorefrontPersonalisationFields(
 	fields []product.PersonalisationField,
 	mediaBaseURL string,
+	wm *watermark.Policy,
 ) []StorefrontPersonalisationField {
 	if len(fields) == 0 {
 		return nil
@@ -145,7 +146,7 @@ func ToStorefrontPersonalisationFields(
 		if f.MockupStorageKey != nil && *f.MockupStorageKey != "" &&
 			f.PrintArea != nil && mediaBaseURL != "" {
 			if rect := decodePrintArea(f.PrintArea); rect != nil {
-				url := strings.TrimRight(mediaBaseURL, "/") + "/" + *f.MockupStorageKey
+				url := wm.MockupURL(f.ID, *f.MockupStorageKey, mediaBaseURL)
 				item.MockupURL = &url
 				item.PrintArea = rect
 			}

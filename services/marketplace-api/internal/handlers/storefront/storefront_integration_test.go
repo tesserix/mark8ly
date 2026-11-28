@@ -79,7 +79,7 @@ func setupStorefrontRouter(t *testing.T, opts setupOpts) (*gin.Engine, *gorm.DB)
 	slugCache := stores.NewSlugCache(storesRepo, fakeStoresClient{}, &singleflight.Group{}, 5*time.Minute)
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	handler := storefront.NewStorefrontHandler(productRepo, categoryRepo, storesRepo, logger)
+	handler := storefront.NewStorefrontHandler(productRepo, categoryRepo, storesRepo, logger).WithWatermarks(db)
 
 	r := gin.New()
 	grp := r.Group("/api/v1")

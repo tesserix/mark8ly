@@ -43,7 +43,8 @@ type ActivePromotionResponse struct {
 // Relative to branding.StoreBranding it withholds the row's identifiers
 // and timestamps (ID, TenantID, StoreID, CreatedAt, UpdatedAt),
 // ReturnPolicy, which only the admin DTO carries
-// (handlers/admin/branding.go), and SupportEmail.
+// (handlers/admin/branding.go), SupportEmail, and the Watermark* settings
+// (applied server-side at upload; nothing for a shopper to read).
 //
 // SupportEmail is withheld because nothing on the storefront renders it
 // and this endpoint is unauthenticated — carrying it would make every

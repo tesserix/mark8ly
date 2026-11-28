@@ -26,6 +26,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/product"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/internal/tax"
+	wmpolicy "github.com/mark8ly/marketplace-api/internal/watermark"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
@@ -361,6 +362,17 @@ func (h *OrderDetailHandler) GetOrder(c *gin.Context) {
 	// basis and stays so; a signed URL to an image of someone's child is
 	// a higher bar.
 	artworkOwner := pid != "" && orderMatchesCaller(o, pid, "")
+
+	wm, ok := loadWatermarkPolicy(c, h.db, store, h.logger)
+	if !ok {
+		return
+	}
+	urls := itemImageURLs(items)
+	if err := wmpolicy.RewriteOriginals(c.Request.Context(), h.db, wm, store.ID, urls); err != nil {
+		respondInternal(c, h.logger, err)
+		return
+	}
+	setItemImageURLs(items, urls)
 
 	shipment := h.loadShipment(c.Request.Context(), orderID)
 	timeline := h.loadTimeline(c.Request.Context(), orderID)

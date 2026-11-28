@@ -3,7 +3,7 @@
 // /orders/[id] page but rendered inside the account shell and with
 // "Back to orders" nav instead of the store header.
 
-import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies, headers } from "next/headers";
@@ -287,7 +287,7 @@ function OrderItemRow({ item }: { item: OrderItem }) {
     <li className="flex items-start gap-4 py-4">
       <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-[color:var(--storefront-background,var(--paper-200))]">
         {item.image_url ? (
-          <Image
+          <ProductImage
             src={item.image_url}
             alt={item.title_snapshot}
             fill

@@ -4,7 +4,7 @@
 // and renders up to 8 cards as a "Featured" grid. Degrades to nothing
 // when the store has no products yet.
 
-import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
 
 import { listProducts, type StorefrontProduct } from "@/lib/api/marketplace-api";
@@ -68,7 +68,7 @@ function ProductCard({ product, priority }: { product: StorefrontProduct; priori
       >
         <div className="relative aspect-square overflow-hidden rounded-md bg-[color:var(--storefront-background,var(--paper-200))]">
           {cover ? (
-            <Image
+            <ProductImage
               src={cover.url}
               alt={cover.alt ?? product.title}
               fill

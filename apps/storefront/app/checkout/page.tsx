@@ -10,7 +10,7 @@
 import { rateEstimate, rateLabel } from "@/lib/shipping-display";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
 import { HoldCountdown } from "@/components/HoldCountdown";
 import { useCart } from "@/components/CartProvider";
@@ -834,7 +834,7 @@ export default function CheckoutPage() {
                 >
                   {item.imageUrl ? (
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-[color:var(--storefront-background,var(--paper-200))]">
-                      <Image
+                      <ProductImage
                         src={item.imageUrl}
                         alt={item.title}
                         fill

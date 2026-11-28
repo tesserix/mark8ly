@@ -6,6 +6,7 @@
 package storefront
 
 import (
+	"context"
 	"errors"
 	"github.com/mark8ly/marketplace-api/internal/checkoutcore"
 	"log/slog"
@@ -24,6 +25,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/order"
 	"github.com/mark8ly/marketplace-api/internal/stockhold"
 	"github.com/mark8ly/marketplace-api/internal/stores"
+	wmpolicy "github.com/mark8ly/marketplace-api/internal/watermark"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
@@ -202,6 +204,12 @@ func (h *CheckoutHandler) Checkout(c *gin.Context) {
 		}
 	}
 
+	items := checkoutToServiceItems(req.Items)
+	if err := originalItemImages(c.Request.Context(), h.db, store.ID, items); err != nil {
+		h.respondErr(c, err)
+		return
+	}
+
 	// Sequence allocation happens inside Service.Create's transaction
 	// (C6 fix: atomic with order insert to prevent burned numbers).
 	in := order.CreateInput{
@@ -213,7 +221,7 @@ func (h *CheckoutHandler) Checkout(c *gin.Context) {
 		CustomerID:     customerID,
 		CustomerEmail:  req.CustomerEmail,
 		CustomerName:   req.CustomerName,
-		Items:          checkoutToServiceItems(req.Items),
+		Items:          items,
 		Shipping:       checkoutToServiceAddress(req.Shipping),
 		Billing:        checkoutToServiceAddress(req.Billing),
 		Subtotal:       req.Subtotal,
@@ -381,6 +389,31 @@ func checkoutToServiceItems(items []CheckoutItemRequest) []order.OrderItem {
 		out = append(out, row)
 	}
 	return out
+}
+
+// originalItemImages snapshots a line's original image, never a watermark
+// route URL: the order outlives the store's watermark settings.
+func originalItemImages(ctx context.Context, db *gorm.DB, storeID string, items []order.OrderItem) error {
+	urls := itemImageURLs(items)
+	if err := wmpolicy.OriginalsForRoutes(ctx, db, storeID, urls); err != nil {
+		return err
+	}
+	setItemImageURLs(items, urls)
+	return nil
+}
+
+func itemImageURLs(items []order.OrderItem) []*string {
+	urls := make([]*string, len(items))
+	for i := range items {
+		urls[i] = items[i].ImageURL
+	}
+	return urls
+}
+
+func setItemImageURLs(items []order.OrderItem, urls []*string) {
+	for i := range items {
+		items[i].ImageURL = urls[i]
+	}
 }
 
 func checkoutToServiceAddress(a CheckoutAddressRequest) order.OrderAddress {

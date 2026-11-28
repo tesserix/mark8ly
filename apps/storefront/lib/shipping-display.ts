@@ -29,3 +29,35 @@ export function trackingHref(shipment: { tracking_url?: string }): string | null
   const u = shipment.tracking_url;
   return u && u.startsWith("https://") ? u : null;
 }
+
+/** A rate that costs nothing, e.g. once the free-shipping threshold is met. */
+export function isFreeRate(rate: { price: string }): boolean {
+  return Number.parseFloat(rate.price) === 0;
+}
+
+/**
+ * True for a store in Own delivery mode: /shipping-options then returns one
+ * "own" entry listing the seller's option names, and checkout must not talk
+ * about carriers or live rates.
+ */
+export function isOwnDelivery(options: readonly { carrier: string }[]): boolean {
+  return options.some((o) => o.carrier === "own");
+}
+
+// prettyCarrier maps a lowercase carrier slug (shipengine, delhivery, …)
+// to the display name the carrier uses in its own marketing. Falls
+// back to a capitalized version for unknown providers.
+export function prettyCarrier(slug: string): string {
+  const map: Record<string, string> = {
+    shipengine: "ShipEngine",
+    delhivery: "Delhivery",
+    ninjavan: "Ninja Van",
+    fedex: "FedEx",
+    dhl: "DHL",
+    ups: "UPS",
+    usps: "USPS",
+    auspost: "Australia Post",
+  };
+  if (map[slug]) return map[slug];
+  return slug.charAt(0).toUpperCase() + slug.slice(1);
+}

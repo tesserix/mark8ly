@@ -6,6 +6,7 @@ package storefront
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
+	"github.com/mark8ly/marketplace-api/internal/checkoutcore"
 	"github.com/mark8ly/marketplace-api/internal/country"
 	"github.com/mark8ly/marketplace-api/internal/crypto"
 	"github.com/mark8ly/marketplace-api/internal/delivery"
@@ -106,6 +108,42 @@ type shippingRateAddressRequest struct {
 type shippingRatesRequest struct {
 	Items  []shippingRateItemRequest  `json:"items"   binding:"required,min=1"`
 	ShipTo shippingRateAddressRequest `json:"ship_to" binding:"required"`
+}
+
+// reachesFreeShipping is the free-shipping rule shared by the rates endpoint
+// and checkout: a configured, non-zero minimum that the subtotal meets.
+func reachesFreeShipping(min *decimal.Decimal, subtotal decimal.Decimal) bool {
+	return min != nil && !min.IsZero() && subtotal.GreaterThanOrEqual(*min)
+}
+
+// cartReachesFreeShipping applies reachesFreeShipping to the rate request's
+// lines priced from the catalog, as checkout prices them (store-scoped),
+// never a client total. A line with no or an unknown variant adds 0: the
+// rates endpoint accepts such lines (see rateItemsToOriginLines) and
+// checkout rejects them, so understating only hides a free label.
+// Personalisation surcharges are not in rate requests, so right at the
+// threshold the label can say paid where checkout charges free; the charge
+// is authoritative.
+func (h *ShippingRatesHandler) cartReachesFreeShipping(ctx context.Context, storeID string, items []shippingRateItemRequest, min *decimal.Decimal) bool {
+	if min == nil || min.IsZero() {
+		return false
+	}
+	pricer := checkoutcore.NewDBCatalogPricer(h.db)
+	subtotal := decimal.Zero
+	for _, it := range items {
+		if it.VariantID == "" {
+			continue
+		}
+		price, err := pricer.PriceFor(ctx, storeID, it.VariantID)
+		if err != nil {
+			if !errors.Is(err, checkoutcore.ErrCatalogItemNotFound) && h.logger != nil {
+				h.logger.Warn("shipping_rates: pricing line for free shipping failed", "store_id", storeID, "err", err)
+			}
+			continue
+		}
+		subtotal = subtotal.Add(price.Amount.Mul(decimal.NewFromInt(int64(it.Quantity))))
+	}
+	return reachesFreeShipping(min, subtotal)
 }
 
 // shippingRateResponse is a single rate option in the response.
@@ -268,13 +306,18 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		return
 	}
 	if settings.Mode == ownMode {
+		free := h.cartReachesFreeShipping(ctx, store.ID, req.Items, settings.FreeShippingMin)
 		result := []shippingRateResponse{}
 		for _, o := range settings.Options {
 			if !o.Enabled {
 				continue
 			}
+			price := o.Price
+			if free {
+				price = decimal.Zero
+			}
 			row := shippingRateResponse{Service: ownServicePrefix + o.ID, Carrier: ownCarrier, Name: o.Name,
-				Price: o.Price.StringFixed(2), CurrencyCode: store.CurrencyCode}
+				Price: price.StringFixed(2), CurrencyCode: store.CurrencyCode}
 			if o.Estimate != nil {
 				row.Estimate = *o.Estimate
 			}
@@ -365,6 +408,8 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		return
 	}
 
+	free := h.cartReachesFreeShipping(ctx, store.ID, req.Items, cfg.FreeShippingMin)
+
 	// Allow tests to substitute a stub Carrier without a live provider or
 	// an HTTPS test server. Nil override → use the resolved production
 	// carrier.
@@ -423,7 +468,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 			result = append(result, shippingRateResponse{
 				Service:       r.Service,
 				Carrier:       r.Carrier,
-				Price:         r.Price.Add(cfg.HandlingFee).StringFixed(2),
+				Price:         carrierRatePrice(r.Price, cfg.HandlingFee, free).StringFixed(2),
 				CurrencyCode:  r.CurrencyCode,
 				EstimatedDays: r.EstimatedDays,
 				ShipmentCount: len(groups),
@@ -478,40 +523,32 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		return
 	}
 
-	// Calculate cart subtotal for free-shipping threshold check.
-	cartSubtotal := decimal.Zero
-	// We don't have prices in the rate request, so free-shipping is based on
-	// whether the caller has already exceeded the threshold. For now, we
-	// apply handling fee to all rates; the checkout handler will re-check.
-	_ = cartSubtotal
-
 	// Same currency guard as the split-origin branch above (#1007).
 	rates = h.dropForeignCurrencyRates(rates, store.CurrencyCode, cfg.Provider)
 
 	// Apply handling fee and free-shipping threshold.
 	result := make([]shippingRateResponse, 0, len(rates))
 	for _, r := range rates {
-		price := r.Price.Add(cfg.HandlingFee)
-
-		// If free shipping threshold is configured and the rate base is at
-		// or below the threshold, zero out. The storefront sends the subtotal
-		// at checkout time; here we just expose the rates with handling.
-		if cfg.FreeShippingMin != nil && !cfg.FreeShippingMin.IsZero() {
-			// Free shipping is evaluated at checkout when the subtotal is
-			// known. At the rates endpoint we include the handling fee so
-			// the customer sees worst-case pricing.
-		}
-
 		result = append(result, shippingRateResponse{
 			Service:       r.Service,
 			Carrier:       r.Carrier,
-			Price:         price.StringFixed(2),
+			Price:         carrierRatePrice(r.Price, cfg.HandlingFee, free).StringFixed(2),
 			CurrencyCode:  r.CurrencyCode,
 			EstimatedDays: r.EstimatedDays,
 		})
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": result})
+}
+
+// carrierRatePrice is what checkout will charge for a carrier rate: the
+// quote plus the handling fee, or zero once the cart reaches the config's
+// free-shipping minimum (as selectShippingPrice does).
+func carrierRatePrice(quote, handlingFee decimal.Decimal, free bool) decimal.Decimal {
+	if free {
+		return decimal.Zero
+	}
+	return quote.Add(handlingFee)
 }
 
 // maybeRewrapRow rewrites legacy inline references on the

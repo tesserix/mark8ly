@@ -1,8 +1,8 @@
 "use client";
 
-// Own-delivery shipping panel: the seller picks a saved courier, pastes a
-// tracking number and marks the order shipped. Carrier orders use
-// ShippingLabelPanel instead.
+// Own-delivery shipping panel: Mark as shipped opens a form where the seller
+// picks a saved courier and pastes a tracking number; only Save ships.
+// Carrier orders use ShippingLabelPanel instead.
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
@@ -64,6 +64,7 @@ export function MarkShippedPanel({
   );
   const [courierId, setCourierId] = useState(couriers[0]?.id ?? "");
   const [tracking, setTracking] = useState("");
+  // Shipping form open: a first shipment, or editing the existing one's tracking.
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -169,23 +170,7 @@ export function MarkShippedPanel({
         </button>
       </>
     );
-  } else if (shipment) {
-    body = (
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        {courierSelect}
-        {trackingInput}
-        {errorEl}
-        <div className="flex gap-2">
-          <button type="submit" className={btnCls} disabled={pending || !tracking.trim()}>
-            Save
-          </button>
-          <button type="button" className={btnCls} onClick={() => setEditing(false)}>
-            Cancel
-          </button>
-        </div>
-      </form>
-    );
-  } else if (couriers.length === 0) {
+  } else if (!shipment && couriers.length === 0) {
     body = (
       <p className="text-sm text-foreground-tertiary">
         Add a courier in{" "}
@@ -195,16 +180,35 @@ export function MarkShippedPanel({
         to mark this order shipped.
       </p>
     );
-  } else {
+  } else if (editing) {
     body = (
       <form onSubmit={submit} className="flex flex-col gap-3">
         {courierSelect}
         {trackingInput}
         {errorEl}
-        <button type="submit" className={btnCls} disabled={pending}>
-          Mark as shipped
-        </button>
+        <div className="flex gap-2">
+          {/* Tracking is optional when first shipping, but an edit must keep a number. */}
+          <button type="submit" className={btnCls} disabled={pending || (!!shipment && !tracking.trim())}>
+            Save
+          </button>
+          <button type="button" className={btnCls} onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+        </div>
       </form>
+    );
+  } else {
+    body = (
+      <button
+        type="button"
+        className={btnCls}
+        onClick={() => {
+          setError(null);
+          setEditing(true);
+        }}
+      >
+        Mark as shipped
+      </button>
     );
   }
 

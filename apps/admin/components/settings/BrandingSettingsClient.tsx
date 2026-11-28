@@ -126,7 +126,11 @@ export function BrandingSettingsClient({
   // Defaults true so the Save button isn't blocked before the homepage tab is visited.
   const [heroValid, setHeroValid] = useState(true);
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  // What the server holds. Starts as the prop and moves to the submitted form
+  // on a successful save; comparing against the prop kept the page dirty (and
+  // the leave-site prompt armed) after every save.
+  const [saved, setSaved] = useState<StoreBranding>(initial);
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
 
   useUnsavedGuard(dirty, isPending);
 
@@ -136,15 +140,16 @@ export function BrandingSettingsClient({
   }, []);
 
   function handleReset() {
-    setForm(initial);
+    setForm(saved);
     setStatus({ type: "idle" });
   }
 
   function handleSave() {
     setStatus({ type: "idle" });
+    const submitted = form;
     startTransition(async () => {
       const input: UpdateBrandingInput = {};
-      const keys = Object.keys(form) as (keyof StoreBranding)[];
+      const keys = Object.keys(submitted) as (keyof StoreBranding)[];
       for (const key of keys) {
         if (
           key === "id" ||
@@ -153,12 +158,13 @@ export function BrandingSettingsClient({
           key === "updated_at"
         )
           continue;
-        if (form[key] !== initial[key]) {
-          (input as Record<string, unknown>)[key] = form[key];
+        if (submitted[key] !== saved[key]) {
+          (input as Record<string, unknown>)[key] = submitted[key];
         }
       }
       const result = await updateBrandingAction(input);
       if (result.ok) {
+        setSaved(submitted);
         setStatus({ type: "saved" });
         toast.success("Branding saved", "Changes are live on your storefront.");
         setTimeout(() => setStatus({ type: "idle" }), 3000);

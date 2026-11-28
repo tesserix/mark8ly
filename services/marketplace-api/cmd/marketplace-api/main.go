@@ -1952,7 +1952,8 @@ func main() {
 		shippingRatesHandler := storefront.NewShippingRatesHandler(conn, apiKeyEncryptor, log).
 			WithSecretStore(carrierSecretStore).
 			WithDelivery(delivery.NewService(conn))
-		shippingOptionsHandler := storefront.NewShippingOptionsHandler(conn, log)
+		shippingOptionsHandler := storefront.NewShippingOptionsHandler(conn, log).
+			WithDelivery(delivery.NewService(conn))
 		webhookHandler := storefront.NewWebhookHandler(conn, orderSvcSF, log).
 			WithEncryptor(apiKeyEncryptor).
 			WithSecretStore(carrierSecretStore).

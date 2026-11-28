@@ -179,6 +179,10 @@ func (h *CheckoutHandler) Checkout(c *gin.Context) {
 		h.respondErr(c, apperrors.ValidationFailed("body", err.Error()))
 		return
 	}
+	if !saneClientAmounts(req.Items, req.Subtotal, req.ShippingTotal, req.TaxTotal, req.DiscountTotal, req.GrandTotal) {
+		h.respondErr(c, apperrors.ValidationFailed("body", "an amount is out of range"))
+		return
+	}
 
 	// Currency must match the store. We do not let storefront callers
 	// invent a currency — that's a misconfigured frontend, not a real

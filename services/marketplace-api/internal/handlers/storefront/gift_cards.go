@@ -220,6 +220,13 @@ func (h *GiftCardStorefrontHandler) Purchase(c *gin.Context) {
 		})
 		return
 	}
+	// Before the service compares it with zero (see saneClientAmounts).
+	if !saneClientAmounts(nil, req.Amount) {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{
+			"error": "validation_failed", "message": "amount is out of range",
+		})
+		return
+	}
 
 	var expiresAt *time.Time
 	if req.ExpiresAt != nil && *req.ExpiresAt != "" {

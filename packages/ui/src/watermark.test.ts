@@ -1,6 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
-import { buildWatermarkSvg } from "./watermark";
+import { buildWatermarkSvg, isAllowedLogoUrl } from "./watermark";
 
 const base = { width: 1000, height: 800, size: "medium", opacity: 50 } as const;
 const clean = (svg: string) => {
@@ -105,5 +105,30 @@ describe("buildWatermarkSvg", () => {
       const svg = clean(buildWatermarkSvg({ ...base, size: size as never, placement: "bottom-right", mark: logo }));
       expect(svg).toContain('width="160" height="160"');
     }
+  });
+});
+
+describe("isAllowedLogoUrl", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ["https://storage.googleapis.com/b/x.png", true],
+    ["https://bucket.storage.googleapis.com/x.png", true],
+    ["https://cdn.mark8ly.com/x.png", true],
+    ["http://cdn.mark8ly.com/x.png", false],
+    ["https://cdn.mark8ly.com:8443/x.png", false],
+    ["https://evilstorage.googleapis.com/x.png", false],
+    ["https://storage.googleapis.com@evil.test/x.png", false],
+    ["http://169.254.169.254/x.png", false],
+    ["not a url", false],
+  ])("%s -> %s", (u, want) => expect(isAllowedLogoUrl(u)).toBe(want));
+
+  it("allows local dev hosts only outside production", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(isAllowedLogoUrl("http://localhost:4443/x.png")).toBe(true);
+    expect(isAllowedLogoUrl("http://fake-gcs-server:4443/x.png")).toBe(true);
+    vi.stubEnv("NODE_ENV", "production");
+    expect(isAllowedLogoUrl("http://localhost:4443/x.png")).toBe(false);
+    expect(isAllowedLogoUrl("http://fake-gcs-server:4443/x.png")).toBe(false);
   });
 });

@@ -9,6 +9,11 @@ export type WatermarkPlacement =
   | "centre"
   | "repeated";
 export type WatermarkSize = "small" | "medium" | "large";
+export type WatermarkColor = "original" | "white" | "dark";
+export type WatermarkDirection = "diagonal" | "horizontal" | "vertical";
+// null = the mark's own colours (logo as-is, white text with a dark stroke).
+const COLOR_FILL: Record<WatermarkColor, string | null> = { original: null, white: "#ffffff", dark: "#1a1a1a" };
+const DIRECTION_ROTATE: Record<WatermarkDirection, number> = { diagonal: -30, horizontal: 0, vertical: -90 };
 export const WATERMARK_SIZE_FRACTION: Record<WatermarkSize, number> = {
   small: 0.12,
   medium: 0.2,
@@ -44,6 +49,8 @@ export function buildWatermarkSvg(i: {
   size: WatermarkSize;
   opacity: number;
   mark: WatermarkMarkInput;
+  color?: WatermarkColor;
+  direction?: WatermarkDirection;
 }): string {
   const { mark } = i;
   // Output is injected as HTML in admin: coerce numbers, never print raw input.
@@ -56,6 +63,8 @@ export function buildWatermarkSvg(i: {
   const opacity = Math.min(60, Math.max(10, (Number.isFinite(r(Number(i.opacity))) ? r(Number(i.opacity)) : 10)));
   const placement: WatermarkPlacement = PLACEMENTS.includes(i.placement) ? i.placement : "bottom-right";
   const size: WatermarkSize = Object.hasOwn(WATERMARK_SIZE_FRACTION, i.size) ? i.size : "medium";
+  const fill = COLOR_FILL[i.color && Object.hasOwn(COLOR_FILL, i.color) ? i.color : "original"];
+  const rotate = DIRECTION_ROTATE[i.direction && Object.hasOwn(DIRECTION_ROTATE, i.direction) ? i.direction : "diagonal"];
   const s = Math.min(w, h);
   const box = r(s * WATERMARK_SIZE_FRACTION[size]);
   const margin = r(s * 0.04);
@@ -78,7 +87,7 @@ export function buildWatermarkSvg(i: {
       const x = left ? margin : right ? cw - margin - box : r((cw - box) / 2);
       const y = top ? margin : bottom ? ch - margin - box : r((ch - box) / 2);
       const par = `x${left ? "Min" : right ? "Max" : "Mid"}Y${top ? "Min" : bottom ? "Max" : "Mid"}`;
-      return `<image href="${esc(mark.href)}" x="${x}" y="${y}" width="${box}" height="${box}" preserveAspectRatio="${par} meet"/>`;
+      return `<image href="${esc(mark.href)}" x="${x}" y="${y}" width="${box}" height="${box}" preserveAspectRatio="${par} meet"${fill ? ' filter="url(#wmc)"' : ""}/>`;
     }
     const x = left ? margin : right ? cw - margin : r(cw / 2);
     const anchor = left ? "start" : right ? "end" : "middle";
@@ -88,7 +97,10 @@ export function buildWatermarkSvg(i: {
         ? r(ch - margin - fontSize * 0.2)
         : r(ch / 2 + fontSize * 0.35);
     const sw = Math.round(fontSize * 0.05 * 100) / 100;
-    return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Noto Sans" font-weight="600" font-size="${fontSize}" fill="#fff" stroke="#000" stroke-opacity="0.5" stroke-width="${sw}" paint-order="stroke">${esc(mark.text)}</text>`;
+    const paint = fill
+      ? `fill="${fill}"`
+      : `fill="#fff" stroke="#000" stroke-opacity="0.5" stroke-width="${sw}" paint-order="stroke"`;
+    return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Noto Sans" font-weight="600" font-size="${fontSize}" ${paint}>${esc(mark.text)}</text>`;
   };
 
   let body: string;
@@ -97,14 +109,19 @@ export function buildWatermarkSvg(i: {
     const tw = r(Math.max(box * 2.2, textW + box * 0.6));
     const th = r(box * 1.6);
     body =
-      `<defs><pattern id="wm" patternUnits="userSpaceOnUse" width="${tw}" height="${th}" patternTransform="rotate(-30)">` +
+      `<defs><pattern id="wm" patternUnits="userSpaceOnUse" width="${tw}" height="${th}" ${rotate ? ` patternTransform="rotate(${rotate})"` : ""}>` +
       renderMark(tw, th, "tile") +
       `</pattern></defs><rect width="100%" height="100%" fill="url(#wm)"/>`;
   } else {
     body = renderMark(w, h, placement);
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><g opacity="${opacity / 100}">${body}</g></svg>`;
+  // Silhouette recolour: flood the colour, keep only the logo's alpha. librsvg (sharp) and browsers both support it.
+  const filter =
+    fill && mark.kind === "logo"
+      ? `<defs><filter id="wmc" color-interpolation-filters="sRGB"><feFlood flood-color="${fill}"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>`
+      : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${filter}<g opacity="${opacity / 100}">${body}</g></svg>`;
 }
 
 // Shared so the storefront's logo fetch (SSRF guard) and the admin preview

@@ -107,6 +107,59 @@ describe("renderWatermarked", () => {
   });
 });
 
+describe("renderWatermarked colour and direction", () => {
+  const centrePixel = async (body: Buffer) => {
+    const m = await sharp(body).metadata();
+    const { data } = await sharp(body)
+      .extract({ left: Math.floor(m.width! / 2) - 2, top: Math.floor(m.height! / 2) - 2, width: 4, height: 4 })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return [data[0]!, data[1]!, data[2]!] as const;
+  };
+  const redLogo = () =>
+    r.prepareLogo(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="red"/></svg>'));
+  const mk = (background: string) => sharp({ create: { width: 400, height: 400, channels: 3, background } }).png().toBuffer();
+  const o = { placement: "centre", size: "large", opacity: 60, width: 400 } as const;
+
+  it("dark silhouettes the logo charcoal; original keeps its colour", async () => {
+    const png = await redLogo();
+    const src = await mk("#ffffff");
+    const [or, og] = await centrePixel((await r.renderWatermarked(src, { ...o, mark: { kind: "logo", png } })).body);
+    expect(or).toBeGreaterThan(240);
+    expect(og).toBeLessThan(140);
+    const [dr, dg, db] = await centrePixel((await r.renderWatermarked(src, { ...o, color: "dark", mark: { kind: "logo", png } })).body);
+    expect(dr).toBeLessThan(140);
+    expect(Math.abs(dr - dg) + Math.abs(dg - db)).toBeLessThan(6);
+  });
+
+  it("white lightens a black source, as a neutral silhouette", async () => {
+    const png = await redLogo();
+    const [wr, wg, wb] = await centrePixel((await r.renderWatermarked(await mk("#000000"), { ...o, color: "white", mark: { kind: "logo", png } })).body);
+    expect(wr).toBeGreaterThan(120);
+    expect(Math.abs(wr - wg) + Math.abs(wg - wb)).toBeLessThan(6);
+  });
+
+  it("dark text darkens a white source", async () => {
+    const src = await mk("#ffffff");
+    const mean = async (color?: "dark" | "original") => {
+      const out = await r.renderWatermarked(src, { ...o, color, mark: { kind: "text", text: "Sugarcoat" } });
+      const { data } = await sharp(out.body).raw().toBuffer({ resolveWithObject: true });
+      return data.reduce((a, v) => a + v, 0) / data.length;
+    };
+    expect(await mean("dark")).toBeLessThan((await mean("original")) - 1);
+  });
+
+  it("each direction renders differently", async () => {
+    const src = await mk("#808080");
+    const outs = await Promise.all(
+      (["diagonal", "horizontal", "vertical"] as const).map(async (direction) =>
+        (await r.renderWatermarked(src, { ...o, placement: "repeated", direction, mark: { kind: "text", text: "Sugarcoat" } })).body.toString("base64"),
+      ),
+    );
+    expect(new Set(outs).size).toBe(3);
+  });
+});
+
 describe("prepareLogo safety", () => {
   const svg = (attrs: string, body = "") => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ${attrs}>${body}</svg>`);
 

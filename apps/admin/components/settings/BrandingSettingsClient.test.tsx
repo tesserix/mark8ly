@@ -27,6 +27,8 @@ const branding = {
   watermark_placement: "bottom-right",
   watermark_size: "medium",
   watermark_opacity: 30,
+  watermark_color: "original",
+  watermark_direction: "diagonal",
 } as unknown as StoreBranding;
 
 function renderClient() {

@@ -75,6 +75,8 @@ type StoreBranding struct {
 	WatermarkPlacement string `gorm:"column:watermark_placement;type:varchar(20);not null"`
 	WatermarkOpacity   int    `gorm:"column:watermark_opacity;not null"`
 	WatermarkSize      string `gorm:"column:watermark_size;type:varchar(10);not null"`
+	WatermarkColor     string `gorm:"column:watermark_color;type:varchar(10);not null"`
+	WatermarkDirection string `gorm:"column:watermark_direction;type:varchar(12);not null"`
 
 	// Policies
 	ReturnPolicy *string   `gorm:"column:return_policy"`
@@ -107,6 +109,8 @@ var (
 	WatermarkMarks      = map[string]bool{"logo": true, "name": true}
 	WatermarkPlacements = map[string]bool{"top-left": true, "top-right": true, "bottom-left": true, "bottom-right": true, "centre": true, "repeated": true}
 	WatermarkSizes      = map[string]bool{"small": true, "medium": true, "large": true}
+	WatermarkColors     = map[string]bool{"original": true, "white": true, "dark": true}
+	WatermarkDirections = map[string]bool{"diagonal": true, "horizontal": true, "vertical": true}
 )
 
 // FooterSection is the parsed shape of an element of the

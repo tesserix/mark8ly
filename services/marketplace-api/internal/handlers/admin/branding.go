@@ -98,6 +98,8 @@ type BrandingResponse struct {
 	WatermarkPlacement    string          `json:"watermark_placement"`
 	WatermarkSize         string          `json:"watermark_size"`
 	WatermarkOpacity      int             `json:"watermark_opacity"`
+	WatermarkColor        string          `json:"watermark_color"`
+	WatermarkDirection    string          `json:"watermark_direction"`
 	HomepageContent       json.RawMessage `json:"homepage_content"`
 	CreatedAt             string          `json:"created_at"`
 	UpdatedAt             string          `json:"updated_at"`
@@ -148,6 +150,8 @@ func toBrandingResponse(b branding.StoreBranding) BrandingResponse {
 		WatermarkPlacement:    b.WatermarkPlacement,
 		WatermarkSize:         b.WatermarkSize,
 		WatermarkOpacity:      b.WatermarkOpacity,
+		WatermarkColor:        b.WatermarkColor,
+		WatermarkDirection:    b.WatermarkDirection,
 		CreatedAt:             b.CreatedAt.Format("2006-01-02T15:04:05Z"),
 		UpdatedAt:             b.UpdatedAt.Format("2006-01-02T15:04:05Z"),
 	}
@@ -223,6 +227,8 @@ type UpdateBrandingRequest struct {
 	WatermarkPlacement    *string                   `json:"watermark_placement"`
 	WatermarkSize         *string                   `json:"watermark_size"`
 	WatermarkOpacity      *int                      `json:"watermark_opacity"`
+	WatermarkColor        *string                   `json:"watermark_color"`
+	WatermarkDirection    *string                   `json:"watermark_direction"`
 	HomepageContent       *json.RawMessage          `json:"homepage_content"`
 }
 
@@ -312,6 +318,8 @@ func (h *BrandingHandler) Update(c *gin.Context) {
 		WatermarkPlacement:    req.WatermarkPlacement,
 		WatermarkSize:         req.WatermarkSize,
 		WatermarkOpacity:      req.WatermarkOpacity,
+		WatermarkColor:        req.WatermarkColor,
+		WatermarkDirection:    req.WatermarkDirection,
 	})
 	if err != nil {
 		RespondErr(c, err, h.logger)

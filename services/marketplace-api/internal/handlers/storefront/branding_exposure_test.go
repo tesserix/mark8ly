@@ -49,6 +49,8 @@ func TestPublicBrandingExposureIsExactlyWhatTheCommentClaims(t *testing.T) {
 		"WatermarkPlacement": {},
 		"WatermarkSize":      {},
 		"WatermarkOpacity":   {},
+		"WatermarkColor":     {},
+		"WatermarkDirection": {},
 	}
 
 	public := map[string]struct{}{}

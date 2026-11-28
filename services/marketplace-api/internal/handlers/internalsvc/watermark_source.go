@@ -21,6 +21,8 @@ type WatermarkSourceResponse struct {
 	Placement string `json:"placement"`
 	Opacity   int    `json:"opacity"`
 	Size      string `json:"size"`
+	Color     string `json:"color"`
+	Direction string `json:"direction"`
 	MarkKind  string `json:"mark_kind"`
 	LogoURL   string `json:"logo_url,omitempty"`
 	StoreName string `json:"store_name"`
@@ -106,6 +108,8 @@ func (h *WatermarkSourceHandler) Get(c *gin.Context) {
 		Placement: s.Placement,
 		Opacity:   s.Opacity,
 		Size:      s.Size,
+		Color:     s.Color,
+		Direction: s.Direction,
 		MarkKind:  m.Kind,
 		StoreName: store.Name,
 		StoreSlug: store.Slug,

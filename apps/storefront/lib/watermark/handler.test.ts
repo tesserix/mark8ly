@@ -30,6 +30,8 @@ const source = (o: Partial<WatermarkSource> = {}): WatermarkSource => ({
   placement: "bottom-right",
   opacity: 40,
   size: "medium",
+  color: "dark",
+  direction: "vertical",
   mark_kind: "name",
   store_name: "Sugarcoat",
   store_slug: "sugarcoat",
@@ -185,6 +187,8 @@ describe("handleWatermarkRequest", () => {
       placement: "bottom-right",
       size: "medium",
       opacity: 40,
+      color: "dark",
+      direction: "vertical",
       mark: { kind: "text", text: "sugarcoat" },
     });
   });

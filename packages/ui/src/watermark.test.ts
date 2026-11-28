@@ -106,6 +106,43 @@ describe("buildWatermarkSvg", () => {
       expect(svg).toContain('width="160" height="160"');
     }
   });
+
+  it("original colour keeps today's look", () => {
+    const text = clean(buildWatermarkSvg({ ...base, placement: "centre", color: "original", mark: { kind: "text", text: "Shop" } }));
+    expect(text).toContain('fill="#fff" stroke="#000"');
+    const img = clean(buildWatermarkSvg({ ...base, placement: "centre", color: "original", mark: logo }));
+    expect(img).not.toContain("filter");
+    expect(buildWatermarkSvg({ ...base, placement: "centre", mark: logo })).toBe(img);
+  });
+
+  it("white and dark recolour text without a stroke and silhouette the logo", () => {
+    for (const [color, hex] of [["white", "#ffffff"], ["dark", "#1a1a1a"]] as const) {
+      const text = clean(buildWatermarkSvg({ ...base, placement: "repeated", color, mark: { kind: "text", text: "Shop" } }));
+      expect(text).toContain(`fill="${hex}"`);
+      expect(text).not.toContain("stroke");
+      const img = clean(buildWatermarkSvg({ ...base, placement: "centre", color, mark: logo }));
+      expect(img).toContain(`<feFlood flood-color="${hex}"/><feComposite in2="SourceAlpha" operator="in"/>`);
+      expect(img).toContain('filter="url(#wmc)"');
+    }
+  });
+
+  it("direction sets the repeated pattern rotation", () => {
+    const rep = (direction?: unknown) =>
+      clean(buildWatermarkSvg({ ...base, placement: "repeated", direction: direction as never, mark: { kind: "text", text: "Shop" } }));
+    expect(rep("diagonal")).toContain('patternTransform="rotate(-30)"');
+    expect(rep("horizontal")).not.toContain("patternTransform");
+    expect(rep("vertical")).toContain('patternTransform="rotate(-90)"');
+    expect(rep()).toBe(rep("diagonal"));
+  });
+
+  it("unknown or inherited colour and direction fall back to defaults", () => {
+    for (const bad of ["toString", "__proto__", "red", 7]) {
+      const svg = clean(
+        buildWatermarkSvg({ ...base, placement: "repeated", color: bad as never, direction: bad as never, mark: logo }),
+      );
+      expect(svg).toBe(buildWatermarkSvg({ ...base, placement: "repeated", mark: logo }));
+    }
+  });
 });
 
 describe("isAllowedLogoUrl", () => {

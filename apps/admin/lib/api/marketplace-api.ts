@@ -2311,6 +2311,8 @@ export interface StoreBranding {
     | "repeated";
   watermark_size: "small" | "medium" | "large";
   watermark_opacity: number;
+  watermark_color: "original" | "white" | "dark";
+  watermark_direction: "diagonal" | "horizontal" | "vertical";
   created_at: string;
   updated_at: string;
 }

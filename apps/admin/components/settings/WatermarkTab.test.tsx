@@ -10,6 +10,8 @@ const base = {
   watermark_placement: "bottom-right",
   watermark_size: "medium",
   watermark_opacity: 30,
+  watermark_color: "original",
+  watermark_direction: "diagonal",
 } as StoreBranding;
 
 function setup(over: Partial<StoreBranding> = {}, editable = true) {
@@ -86,8 +88,30 @@ describe("WatermarkTab", () => {
     expect(container.innerHTML).toContain("storage.googleapis.com/b/logo.png");
   });
 
-  it("read-only when not editable", () => {
-    setup({}, false);
+  it("colour radios patch and recolour the preview", () => {
+    const { patch, container, rerender } = setup({ watermark_mark: "name" });
+    expect(container.innerHTML).toContain('stroke="#000"');
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(patch).toHaveBeenCalledWith({ watermark_color: "dark" });
+    rerender(
+      <WatermarkTab form={{ ...base, watermark_mark: "name", watermark_color: "dark" }} patch={vi.fn()} editable previewImageUrl={null} storeName="Acme" />,
+    );
+    expect(container.innerHTML).toContain('fill="#1a1a1a"');
+    expect(container.innerHTML).not.toContain("stroke");
+  });
+
+  it("direction shows only for repeated, patches and drives the preview", () => {
+    setup();
+    expect(screen.queryByRole("radio", { name: "Vertical" })).toBeNull();
+    const { patch, container } = setup({ watermark_placement: "repeated", watermark_direction: "vertical" });
+    expect(container.innerHTML).toContain('patternTransform="rotate(-90)"');
+    fireEvent.click(screen.getAllByRole("radio", { name: "Horizontal" })[0]!);
+    expect(patch).toHaveBeenCalledWith({ watermark_direction: "horizontal" });
+  });
+
+  it("read-only when not editable (including direction)", () => {
+    setup({ watermark_placement: "repeated" }, false);
+    expect(screen.getByRole("radio", { name: "Vertical" })).toBeTruthy();
     const controls = [...screen.getAllByRole("radio"), screen.getByRole("slider"), screen.getByRole("switch")];
     expect(controls.length).toBeGreaterThan(10);
     for (const c of controls) expect((c as HTMLInputElement).disabled).toBe(true);

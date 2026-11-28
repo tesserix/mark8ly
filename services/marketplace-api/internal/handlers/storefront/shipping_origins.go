@@ -387,7 +387,7 @@ func selectShippingPrice(
 			break
 		}
 	}
-	if freeShippingMin != nil && !freeShippingMin.IsZero() && subtotal.GreaterThanOrEqual(*freeShippingMin) {
+	if reachesFreeShipping(freeShippingMin, subtotal) {
 		return decimal.Zero, true
 	}
 	return chosen.Price.Add(handlingFee), true

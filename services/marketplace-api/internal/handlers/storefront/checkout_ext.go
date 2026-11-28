@@ -1046,7 +1046,7 @@ func (h *CheckoutExtHandler) calculateShipping(
 	}
 	price := opt.Price
 	// Same rule as the carrier free_shipping_min: subtotal at or over it, zero = off.
-	if m := settings.FreeShippingMin; m != nil && !m.IsZero() && req.Subtotal.GreaterThanOrEqual(*m) {
+	if reachesFreeShipping(settings.FreeShippingMin, req.Subtotal) {
 		price = decimal.Zero
 	}
 	return price, shippingChoice{Carrier: ownCarrier, OptionName: &opt.Name, OptionEstimate: opt.Estimate}, nil
@@ -1246,8 +1246,7 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 			price := r.Price.Add(cfg.HandlingFee)
 
 			// Apply free shipping threshold.
-			if cfg.FreeShippingMin != nil && !cfg.FreeShippingMin.IsZero() &&
-				req.Subtotal.GreaterThanOrEqual(*cfg.FreeShippingMin) {
+			if reachesFreeShipping(cfg.FreeShippingMin, req.Subtotal) {
 				return decimal.Zero, cfg.Provider, nil
 			}
 
@@ -1258,8 +1257,7 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	// If the requested service is not found, use the first rate.
 	if len(rates) > 0 {
 		price := rates[0].Price.Add(cfg.HandlingFee)
-		if cfg.FreeShippingMin != nil && !cfg.FreeShippingMin.IsZero() &&
-			req.Subtotal.GreaterThanOrEqual(*cfg.FreeShippingMin) {
+		if reachesFreeShipping(cfg.FreeShippingMin, req.Subtotal) {
 			return decimal.Zero, cfg.Provider, nil
 		}
 		return price, cfg.Provider, nil

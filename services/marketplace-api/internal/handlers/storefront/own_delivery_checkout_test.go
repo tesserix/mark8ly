@@ -190,6 +190,48 @@ func TestGetRates_CarrierModeIgnoresOwnOptions(t *testing.T) {
 	require.False(t, hasName, "carrier rows carry no own-option name")
 }
 
+// The rates endpoint shows the price checkout will charge: free once the
+// cart subtotal reaches the threshold (same >= rule as order creation).
+func TestGetRates_OwnModeFreeShippingThreshold(t *testing.T) {
+	r := setupOwnRig(t)
+	r.seedOwnOptions(t, r.store, ownDec("100"))
+	r.setMode(t, r.store, "own")
+	e := r.router(t, true)
+
+	for _, tc := range []struct{ subtotal, want string }{
+		{"", "100.00"}, // old client sends no subtotal
+		{"99.99", "100.00"},
+		{"100.00", "0.00"},
+		{"135.00", "0.00"},
+	} {
+		body := rateRequestBody(r.variantID, 1)
+		if tc.subtotal != "" {
+			body["subtotal"] = tc.subtotal
+		}
+		data := ratesData(t, ownPost(t, e, "/rates", body))
+		require.Len(t, data, 1)
+		require.Equal(t, tc.want, data[0]["price"], "subtotal %q", tc.subtotal)
+	}
+}
+
+func TestGetRates_CarrierModeFreeShippingThreshold(t *testing.T) {
+	r := setupOwnRig(t)
+	require.NoError(t, r.db.Exec(`UPDATE shipping_carrier_configs SET handling_fee = 2, free_shipping_min = 50 WHERE store_id = ?`, r.store.ID).Error)
+	e := r.router(t, true)
+
+	for _, tc := range []struct{ subtotal, want string }{
+		{"49.99", "7.00"}, // quote 5 + handling 2
+		{"50", "0.00"},
+		{"80", "0.00"},
+	} {
+		body := rateRequestBody(r.variantID, 1)
+		body["subtotal"] = tc.subtotal
+		data := ratesData(t, ownPost(t, e, "/rates", body))
+		require.Len(t, data, 1)
+		require.Equal(t, tc.want, data[0]["price"], "subtotal %q", tc.subtotal)
+	}
+}
+
 func TestCheckout_OwnOptionPricedFromServer(t *testing.T) {
 	r := setupOwnRig(t)
 	std, _ := r.seedOwnOptions(t, r.store, nil)

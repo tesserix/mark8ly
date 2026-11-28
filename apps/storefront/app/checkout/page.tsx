@@ -7,7 +7,7 @@
 // the order via the extended checkout endpoint. On success redirects
 // to /orders/[id].
 
-import { rateEstimate, rateLabel } from "@/lib/shipping-display";
+import { isFreeRate, rateEstimate, rateLabel } from "@/lib/shipping-display";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ProductImage } from "@/components/ProductImage";
@@ -398,6 +398,9 @@ export default function CheckoutPage() {
         postal_code: address.postal_code.trim() || undefined,
         country_code: address.country_code.trim().toUpperCase(),
       },
+      // Lets the server show a rate as free once the threshold is met;
+      // checkout re-prices the cart, so this only affects display.
+      subtotal: subtotal.toFixed(2),
     });
     setShippingRates(rates);
     if (rates.length === 1) setSelectedShipping(rates[0]!.service);
@@ -409,7 +412,7 @@ export default function CheckoutPage() {
     // guess, and a wrong one costs you the difference on every order"
     // comment above warns about. Including it re-creates fetchRates when
     // the options land, and the debounced effect below re-quotes.
-  }, [address, items, storeSlug, fallbackWeightGrams]);
+  }, [address, items, storeSlug, fallbackWeightGrams, subtotal]);
 
   useEffect(() => {
     if (isAddressFilled(address)) {
@@ -1102,7 +1105,7 @@ export default function CheckoutPage() {
                       className="text-sm text-[color:var(--storefront-text,var(--ink-900))]"
                       style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}
                     >
-                      {formatPrice(Number.parseFloat(rate.price), rate.currency_code)}
+                      {isFreeRate(rate) ? "Free" : formatPrice(Number.parseFloat(rate.price), rate.currency_code)}
                     </span>
                   </label>
                 ))}

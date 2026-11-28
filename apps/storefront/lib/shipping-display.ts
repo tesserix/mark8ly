@@ -29,3 +29,9 @@ export function trackingHref(shipment: { tracking_url?: string }): string | null
   const u = shipment.tracking_url;
   return u && u.startsWith("https://") ? u : null;
 }
+
+/** A rate that costs nothing, e.g. once the free-shipping threshold is met. */
+export function isFreeRate(rate: { price: string }): boolean {
+  return Number.parseFloat(rate.price) === 0;
+}
+

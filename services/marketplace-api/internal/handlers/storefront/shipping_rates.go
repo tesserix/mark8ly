@@ -106,6 +106,17 @@ type shippingRateAddressRequest struct {
 type shippingRatesRequest struct {
 	Items  []shippingRateItemRequest  `json:"items"   binding:"required,min=1"`
 	ShipTo shippingRateAddressRequest `json:"ship_to" binding:"required"`
+	// Subtotal is the cart subtotal as the storefront shows it. It only
+	// decides whether a quoted rate displays as free; checkout re-prices the
+	// cart and re-applies the threshold, so a wrong value cannot change what
+	// an order is charged. Omitted (old clients) means no free shipping shown.
+	Subtotal decimal.Decimal `json:"subtotal"`
+}
+
+// reachesFreeShipping is the free-shipping rule shared by the rates endpoint
+// and checkout: a configured, non-zero minimum that the subtotal meets.
+func reachesFreeShipping(min *decimal.Decimal, subtotal decimal.Decimal) bool {
+	return min != nil && !min.IsZero() && subtotal.GreaterThanOrEqual(*min)
 }
 
 // shippingRateResponse is a single rate option in the response.
@@ -268,13 +279,18 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		return
 	}
 	if settings.Mode == ownMode {
+		free := reachesFreeShipping(settings.FreeShippingMin, req.Subtotal)
 		result := []shippingRateResponse{}
 		for _, o := range settings.Options {
 			if !o.Enabled {
 				continue
 			}
+			price := o.Price
+			if free {
+				price = decimal.Zero
+			}
 			row := shippingRateResponse{Service: ownServicePrefix + o.ID, Carrier: ownCarrier, Name: o.Name,
-				Price: o.Price.StringFixed(2), CurrencyCode: store.CurrencyCode}
+				Price: price.StringFixed(2), CurrencyCode: store.CurrencyCode}
 			if o.Estimate != nil {
 				row.Estimate = *o.Estimate
 			}
@@ -423,7 +439,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 			result = append(result, shippingRateResponse{
 				Service:       r.Service,
 				Carrier:       r.Carrier,
-				Price:         r.Price.Add(cfg.HandlingFee).StringFixed(2),
+				Price:         carrierRatePrice(r.Price, cfg, req.Subtotal).StringFixed(2),
 				CurrencyCode:  r.CurrencyCode,
 				EstimatedDays: r.EstimatedDays,
 				ShipmentCount: len(groups),
@@ -478,40 +494,32 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		return
 	}
 
-	// Calculate cart subtotal for free-shipping threshold check.
-	cartSubtotal := decimal.Zero
-	// We don't have prices in the rate request, so free-shipping is based on
-	// whether the caller has already exceeded the threshold. For now, we
-	// apply handling fee to all rates; the checkout handler will re-check.
-	_ = cartSubtotal
-
 	// Same currency guard as the split-origin branch above (#1007).
 	rates = h.dropForeignCurrencyRates(rates, store.CurrencyCode, cfg.Provider)
 
 	// Apply handling fee and free-shipping threshold.
 	result := make([]shippingRateResponse, 0, len(rates))
 	for _, r := range rates {
-		price := r.Price.Add(cfg.HandlingFee)
-
-		// If free shipping threshold is configured and the rate base is at
-		// or below the threshold, zero out. The storefront sends the subtotal
-		// at checkout time; here we just expose the rates with handling.
-		if cfg.FreeShippingMin != nil && !cfg.FreeShippingMin.IsZero() {
-			// Free shipping is evaluated at checkout when the subtotal is
-			// known. At the rates endpoint we include the handling fee so
-			// the customer sees worst-case pricing.
-		}
-
 		result = append(result, shippingRateResponse{
 			Service:       r.Service,
 			Carrier:       r.Carrier,
-			Price:         price.StringFixed(2),
+			Price:         carrierRatePrice(r.Price, cfg, req.Subtotal).StringFixed(2),
 			CurrencyCode:  r.CurrencyCode,
 			EstimatedDays: r.EstimatedDays,
 		})
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": result})
+}
+
+// carrierRatePrice is what checkout will charge for a carrier rate: the
+// quote plus the handling fee, or zero once the subtotal reaches the
+// config's free-shipping minimum (as selectShippingPrice does).
+func carrierRatePrice(quote decimal.Decimal, cfg carrierConfigRow, subtotal decimal.Decimal) decimal.Decimal {
+	if reachesFreeShipping(cfg.FreeShippingMin, subtotal) {
+		return decimal.Zero
+	}
+	return quote.Add(cfg.HandlingFee)
 }
 
 // maybeRewrapRow rewrites legacy inline references on the

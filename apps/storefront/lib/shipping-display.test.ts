@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rateEstimate, rateLabel, trackingHref } from "./shipping-display";
+import { isFreeRate, rateEstimate, rateLabel, trackingHref } from "./shipping-display";
 
 const carrier = { service: "two_day", estimated_days: 2 };
 
@@ -34,5 +34,13 @@ describe("trackingHref", () => {
     expect(trackingHref({ tracking_url: "javascript:alert(1)" })).toBeNull();
     expect(trackingHref({})).toBeNull();
     expect(trackingHref({ tracking_url: "" })).toBeNull();
+  });
+});
+
+describe("isFreeRate", () => {
+  it("is true only for a zero price", () => {
+    expect(isFreeRate({ price: "0.00" })).toBe(true);
+    expect(isFreeRate({ price: "10.00" })).toBe(false);
+    expect(isFreeRate({ price: "0.01" })).toBe(false);
   });
 });

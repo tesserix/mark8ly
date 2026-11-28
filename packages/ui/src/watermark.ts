@@ -109,7 +109,7 @@ export function buildWatermarkSvg(i: {
     const tw = r(Math.max(box * 2.2, textW + box * 0.6));
     const th = r(box * 1.6);
     body =
-      `<defs><pattern id="wm" patternUnits="userSpaceOnUse" width="${tw}" height="${th}" ${rotate ? ` patternTransform="rotate(${rotate})"` : ""}>` +
+      `<defs><pattern id="wm" patternUnits="userSpaceOnUse" width="${tw}" height="${th}"${rotate ? ` patternTransform="rotate(${rotate})"` : ""}>` +
       renderMark(tw, th, "tile") +
       `</pattern></defs><rect width="100%" height="100%" fill="url(#wm)"/>`;
   } else {

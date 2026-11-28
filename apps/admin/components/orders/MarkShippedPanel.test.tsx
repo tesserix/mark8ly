@@ -47,20 +47,38 @@ describe("MarkShippedPanel", () => {
     expect(screen.getByText("Buyer chose: Express")).toBeInTheDocument();
   });
 
-  it("shows courier select, tracking input and button; defaults to last used courier", async () => {
+  it("Mark as shipped opens the courier and tracking form without shipping", async () => {
     localStorage.setItem("m8.lastCourier.st1", "c2");
     render(<MarkShippedPanel {...base} />);
+    expect(screen.queryByLabelText(/tracking number/i)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Mark as shipped" }));
+    expect(markShippedAction).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/tracking number/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mark as shipped" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText(/courier/i)).toHaveValue("c2"));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Mark as shipped" })).toBeInTheDocument();
+    expect(markShippedAction).not.toHaveBeenCalled();
+  });
+
+  it("Save sends the chosen courier and tracking number", async () => {
+    markShippedAction.mockResolvedValue({ ok: true, data: { ...shipped, courier_id: "c2", courier_name: "Local rider" } });
+    render(<MarkShippedPanel {...base} />);
+    await userEvent.click(screen.getByRole("button", { name: "Mark as shipped" }));
+    await userEvent.selectOptions(screen.getByLabelText(/courier/i), "c2");
+    await userEvent.type(screen.getByLabelText(/tracking number/i), "LR-77");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(markShippedAction).toHaveBeenCalledTimes(1);
+    expect(markShippedAction).toHaveBeenCalledWith("st1", "o1", { courierId: "c2", trackingNumber: "LR-77" });
+    expect(await screen.findByText("Local rider")).toBeInTheDocument();
   });
 
   it("submits once, disables while pending, then shows the shipment", async () => {
     let resolve!: (v: unknown) => void;
     markShippedAction.mockReturnValue(new Promise((r) => (resolve = r)));
     render(<MarkShippedPanel {...base} />);
+    await userEvent.click(screen.getByRole("button", { name: "Mark as shipped" }));
     await userEvent.type(screen.getByLabelText(/tracking number/i), "AB123");
-    const btn = screen.getByRole("button", { name: "Mark as shipped" });
+    const btn = screen.getByRole("button", { name: "Save" });
     await userEvent.click(btn);
     await waitFor(() => expect(btn).toBeDisabled());
     await userEvent.click(btn);
@@ -81,6 +99,7 @@ describe("MarkShippedPanel", () => {
     markShippedAction.mockResolvedValue({ ok: false, error: { code: "already_shipped", message: "Already shipped." } });
     render(<MarkShippedPanel {...base} />);
     await userEvent.click(screen.getByRole("button", { name: "Mark as shipped" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Already shipped.")).toBeInTheDocument();
   });
 

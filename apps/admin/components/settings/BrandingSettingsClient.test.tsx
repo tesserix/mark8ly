@@ -1,0 +1,99 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { StoreBranding } from "@/lib/api/marketplace-api";
+
+const updateBrandingAction = vi.fn();
+vi.mock("@/app/(admin)/settings/themes/actions", () => ({
+  updateBrandingAction: (...a: unknown[]) => updateBrandingAction(...a),
+}));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams("tab=watermark"),
+}));
+const success = vi.fn();
+vi.mock("@/components/feedback/Toaster", () => ({
+  useToast: () => ({ toast: { success, error: vi.fn() } }),
+}));
+
+import { BrandingSettingsClient } from "./BrandingSettingsClient";
+
+const branding = {
+  id: "b1",
+  store_id: "st1",
+  logo_url: null,
+  updated_at: "2026-11-28T00:00:00Z",
+  watermark_enabled: false,
+  watermark_mark: "name",
+  watermark_placement: "bottom-right",
+  watermark_size: "medium",
+  watermark_opacity: 30,
+} as unknown as StoreBranding;
+
+function renderClient() {
+  return render(
+    <BrandingSettingsClient
+      branding={branding}
+      editable
+      store={{ name: "Bondi", slug: "bondi", countryCode: "AU" }}
+    />,
+  );
+}
+
+function beforeUnloadBlocked(): boolean {
+  const e = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(e);
+  return e.defaultPrevented;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  updateBrandingAction.mockResolvedValue({ ok: true });
+});
+
+describe("BrandingSettingsClient save", () => {
+  it("one click saves the watermark changes, opacity as a number, and leaves the form clean", async () => {
+    renderClient();
+    const save = screen.getByRole("button", { name: "Save changes" });
+    expect(save).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("switch", { name: "Watermark product images" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Repeated" }));
+    fireEvent.change(screen.getByLabelText("Opacity"), { target: { value: "40" } });
+    expect(beforeUnloadBlocked()).toBe(true);
+
+    await userEvent.click(save);
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Branding saved", "Changes are live on your storefront."));
+    expect(updateBrandingAction).toHaveBeenCalledTimes(1);
+    expect(updateBrandingAction).toHaveBeenCalledWith({
+      watermark_enabled: true,
+      watermark_placement: "repeated",
+      watermark_opacity: 40,
+    });
+
+    // Clean: no leave-site prompt, Save disabled, no Reset.
+    expect(beforeUnloadBlocked()).toBe(false);
+    expect(screen.getByRole("button", { name: /saved|save changes/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+  });
+
+  it("a later edit diffs against what was saved, not the page's first load", async () => {
+    renderClient();
+    await userEvent.click(screen.getByRole("switch", { name: "Watermark product images" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(success).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText("Opacity"), { target: { value: "50" } });
+    await userEvent.click(screen.getByRole("button", { name: /saved|save changes/i }));
+    await waitFor(() => expect(updateBrandingAction).toHaveBeenCalledTimes(2));
+    expect(updateBrandingAction).toHaveBeenLastCalledWith({ watermark_opacity: 50 });
+  });
+
+  it("stays dirty when the save fails", async () => {
+    updateBrandingAction.mockResolvedValue({ ok: false, message: "Nope." });
+    renderClient();
+    await userEvent.click(screen.getByRole("switch", { name: "Watermark product images" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nope.");
+    expect(beforeUnloadBlocked()).toBe(true);
+  });
+});

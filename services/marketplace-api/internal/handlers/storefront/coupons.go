@@ -74,6 +74,10 @@ func (h *CouponValidateHandler) Validate(c *gin.Context) {
 		h.respondErr(c, apperrors.ValidationFailed("body", err.Error()))
 		return
 	}
+	if !saneClientAmounts(nil, req.Subtotal) {
+		h.respondErr(c, apperrors.ValidationFailed("subtotal", "an amount is out of range"))
+		return
+	}
 
 	result, err := h.svc.Validate(c.Request.Context(), coupon.ValidateInput{
 		TenantID:      tenantID,

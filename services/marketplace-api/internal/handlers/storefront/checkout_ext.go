@@ -276,6 +276,33 @@ type CheckoutExtRequest struct {
 	RedeemPoints    *int                    `json:"redeem_points"`
 }
 
+// maxClientAmount bounds any money a client sends; no real cart line or
+// total is near it.
+var maxClientAmount = decimal.NewFromInt(1_000_000_000)
+
+// saneClientAmounts reports whether every client-supplied decimal is a
+// plausible amount. It must run before any comparison or addition: decimal
+// rescales to a common exponent, so "1e999999999" pins a CPU for minutes.
+// The exponent is checked first because it is free; the bound and the sign
+// are then cheap.
+func saneClientAmounts(items []CheckoutItemRequest, totals ...decimal.Decimal) bool {
+	ok := func(d decimal.Decimal) bool {
+		e := d.Exponent()
+		return e >= -12 && e <= 12 && d.Sign() >= 0 && d.LessThanOrEqual(maxClientAmount)
+	}
+	for _, d := range totals {
+		if !ok(d) {
+			return false
+		}
+	}
+	for _, it := range items {
+		if !ok(it.UnitPrice) || !ok(it.LineTotal) || (it.TaxRateOverride != nil && !ok(*it.TaxRateOverride)) {
+			return false
+		}
+	}
+	return true
+}
+
 // CheckoutExtResponse is the extended checkout response including payment
 // token and computed totals.
 //
@@ -345,6 +372,13 @@ func (h *CheckoutExtHandler) TaxPreview(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{
 			"error":   "validation_failed",
 			"message": err.Error(),
+		})
+		return
+	}
+	if !saneClientAmounts(req.Items, req.Subtotal, req.ShippingTotal, req.DiscountTotal) {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{
+			"error":   "validation_failed",
+			"message": "an amount is out of range",
 		})
 		return
 	}
@@ -425,6 +459,10 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 	var req CheckoutExtRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		h.respondErr(c, apperrors.ValidationFailed("body", err.Error()))
+		return
+	}
+	if !saneClientAmounts(req.Items, req.Subtotal, req.DiscountTotal) {
+		h.respondErr(c, apperrors.ValidationFailed("body", "an amount is out of range"))
 		return
 	}
 
@@ -1046,7 +1084,7 @@ func (h *CheckoutExtHandler) calculateShipping(
 	}
 	price := opt.Price
 	// Same rule as the carrier free_shipping_min: subtotal at or over it, zero = off.
-	if m := settings.FreeShippingMin; m != nil && !m.IsZero() && req.Subtotal.GreaterThanOrEqual(*m) {
+	if reachesFreeShipping(settings.FreeShippingMin, req.Subtotal) {
 		price = decimal.Zero
 	}
 	return price, shippingChoice{Carrier: ownCarrier, OptionName: &opt.Name, OptionEstimate: opt.Estimate}, nil
@@ -1246,8 +1284,7 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 			price := r.Price.Add(cfg.HandlingFee)
 
 			// Apply free shipping threshold.
-			if cfg.FreeShippingMin != nil && !cfg.FreeShippingMin.IsZero() &&
-				req.Subtotal.GreaterThanOrEqual(*cfg.FreeShippingMin) {
+			if reachesFreeShipping(cfg.FreeShippingMin, req.Subtotal) {
 				return decimal.Zero, cfg.Provider, nil
 			}
 
@@ -1258,8 +1295,7 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	// If the requested service is not found, use the first rate.
 	if len(rates) > 0 {
 		price := rates[0].Price.Add(cfg.HandlingFee)
-		if cfg.FreeShippingMin != nil && !cfg.FreeShippingMin.IsZero() &&
-			req.Subtotal.GreaterThanOrEqual(*cfg.FreeShippingMin) {
+		if reachesFreeShipping(cfg.FreeShippingMin, req.Subtotal) {
 			return decimal.Zero, cfg.Provider, nil
 		}
 		return price, cfg.Provider, nil

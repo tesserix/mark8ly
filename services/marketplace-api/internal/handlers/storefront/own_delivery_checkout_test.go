@@ -14,6 +14,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -84,14 +85,18 @@ func (r *ownRig) router(t *testing.T, wired bool) *gin.Engine {
 	rates := NewShippingRatesHandler(r.db, crypto.NewNoopEncryptor(), logger).WithCarrierFactory(factory)
 	co := NewCheckoutExtHandler(r.db, order.NewService(r.db, order.NewRepository(), outbox.NewRepository(r.db)),
 		nil, nil, crypto.NewNoopEncryptor(), logger).WithCarrierFactory(factory)
+	opts := NewShippingOptionsHandler(r.db, logger)
 	if wired {
 		rates.WithDelivery(r.dsvc)
 		co.WithDelivery(r.dsvc)
+		opts.WithDelivery(r.dsvc)
 	}
 	e := gin.New()
 	e.Use(func(c *gin.Context) { c.Set("store", r.store); c.Next() })
 	e.POST("/rates", rates.GetRates)
 	e.POST("/checkout", co.Checkout)
+	e.GET("/options", opts.GetOptions)
+	e.POST("/tax-preview", co.TaxPreview)
 	return e
 }
 
@@ -188,6 +193,123 @@ func TestGetRates_CarrierModeIgnoresOwnOptions(t *testing.T) {
 	require.Equal(t, "5.00", data[0]["price"])
 	_, hasName := data[0]["name"]
 	require.False(t, hasName, "carrier rows carry no own-option name")
+}
+
+// The rates endpoint shows the price checkout will charge: free once the
+// cart, priced from the catalog (variant 10.00 each), reaches the threshold.
+// A client-sent subtotal is ignored.
+func TestGetRates_OwnModeFreeShippingThreshold(t *testing.T) {
+	r := setupOwnRig(t)
+	r.seedOwnOptions(t, r.store, ownDec("100"))
+	r.setMode(t, r.store, "own")
+	e := r.router(t, true)
+
+	for _, tc := range []struct {
+		qty  int
+		want string
+	}{{9, "100.00"}, {10, "0.00"}, {14, "0.00"}} {
+		data := ratesData(t, ownPost(t, e, "/rates", rateRequestBody(r.variantID, tc.qty)))
+		require.Len(t, data, 1)
+		require.Equal(t, tc.want, data[0]["price"], "qty %d", tc.qty)
+	}
+
+	body := rateRequestBody(r.variantID, 1)
+	body["subtotal"] = "1000.00"
+	require.Equal(t, "100.00", ratesData(t, ownPost(t, e, "/rates", body))[0]["price"], "client subtotal must not price rates")
+
+	unknown := rateRequestBody(uuid.NewString(), 100)
+	require.Equal(t, "100.00", ratesData(t, ownPost(t, e, "/rates", unknown))[0]["price"], "an unknown variant adds nothing")
+}
+
+func TestGetRates_CarrierModeFreeShippingThreshold(t *testing.T) {
+	r := setupOwnRig(t)
+	require.NoError(t, r.db.Exec(`UPDATE shipping_carrier_configs SET handling_fee = 2, free_shipping_min = 50 WHERE store_id = ?`, r.store.ID).Error)
+	e := r.router(t, true)
+
+	for _, tc := range []struct {
+		qty  int
+		want string
+	}{{4, "7.00"}, {5, "0.00"}, {8, "0.00"}} { // quote 5 + handling 2
+		data := ratesData(t, ownPost(t, e, "/rates", rateRequestBody(r.variantID, tc.qty)))
+		require.Len(t, data, 1)
+		require.Equal(t, tc.want, data[0]["price"], "qty %d", tc.qty)
+	}
+}
+
+// A decimal with a huge exponent costs nothing to parse but minutes to
+// compare (rescaling). Public endpoints must refuse it before comparing,
+// and /shipping-rates must not read a client amount at all.
+func TestHugeExponentAmountsAreRefusedQuickly(t *testing.T) {
+	r := setupOwnRig(t)
+	std, _ := r.seedOwnOptions(t, r.store, ownDec("100"))
+	r.setMode(t, r.store, "own")
+	e := r.router(t, true)
+	const huge = "1e999999999"
+
+	timed := func(path string, body map[string]any) *httptest.ResponseRecorder {
+		t.Helper()
+		start := time.Now()
+		rec := ownPost(t, e, path, body)
+		require.Less(t, time.Since(start), time.Second, path)
+		return rec
+	}
+
+	for _, tc := range []struct {
+		name   string
+		mutate func(map[string]any)
+	}{
+		{"subtotal", func(b map[string]any) { b["subtotal"] = huge }},
+		{"discount_total", func(b map[string]any) { b["discount_total"] = huge }},
+		{"negative", func(b map[string]any) { b["subtotal"] = "-1" }},
+		{"line_total", func(b map[string]any) { b["items"].([]map[string]any)[0]["line_total"] = huge }},
+	} {
+		name, mutate := tc.name, tc.mutate
+		body := ownCheckoutBody(r.variantID, "own:"+std, 1)
+		mutate(body)
+		rec := timed("/checkout", body)
+		require.Equal(t, http.StatusBadRequest, rec.Code, name+": "+rec.Body.String())
+		require.Contains(t, rec.Body.String(), "out of range", name)
+
+		body = ownCheckoutBody(r.variantID, "own:"+std, 1)
+		mutate(body)
+		rec = timed("/tax-preview", body)
+		require.Equal(t, http.StatusBadRequest, rec.Code, name+": "+rec.Body.String())
+	}
+
+	body := rateRequestBody(r.variantID, 1)
+	body["subtotal"] = huge
+	require.Equal(t, "100.00", ratesData(t, timed("/rates", body))[0]["price"])
+}
+
+// Checkout's pre-address hint reads /shipping-options. An own-mode store
+// must be described by its enabled options, never by a carrier config it
+// still has on file.
+func TestGetOptions_OwnModeListsOwnOptionsNotCarriers(t *testing.T) {
+	r := setupOwnRig(t)
+	r.seedOwnOptions(t, r.store, nil)
+	e := r.router(t, true)
+	get := func() []map[string]any {
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/options", nil))
+		return ratesData(t, rec)
+	}
+
+	data := get()
+	require.Len(t, data, 1)
+	require.Equal(t, "delhivery", data[0]["carrier"], "carrier mode is unchanged")
+
+	r.setMode(t, r.store, "own")
+	data = get()
+	require.Len(t, data, 1)
+	require.Equal(t, "own", data[0]["carrier"])
+	require.Equal(t, []any{"Standard"}, data[0]["services"], "enabled options only")
+	require.Equal(t, []any{r.store.CountryCode}, data[0]["supported_countries"])
+	keys := make([]string, 0, len(data[0]))
+	for k := range data[0] {
+		keys = append(keys, k)
+	}
+	require.ElementsMatch(t, []string{"carrier", "services", "supported_countries", "default_parcel_weight_grams"}, keys,
+		"public response: no other field may appear")
 }
 
 func TestCheckout_OwnOptionPricedFromServer(t *testing.T) {

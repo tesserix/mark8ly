@@ -234,6 +234,14 @@
       ]
     },
     {
+      "name": "internal-watermark-source",
+      "registrar": "internalsvc.NewWatermarkSourceHandler.Register",
+      "mount": "/internal",
+      "routes": [
+        "GET /internal/watermark-source/:slug/:kind/:id"
+      ]
+    },
+    {
       "name": "mobile-admin",
       "registrar": "admin.RegisterAdminMobile",
       "mount": "/api/v1",

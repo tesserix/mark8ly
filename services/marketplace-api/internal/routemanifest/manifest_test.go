@@ -137,6 +137,19 @@ func buildSurfaces(t *testing.T) []routemanifest.Surface {
 					Register(g, "route-manifest-unused-secret")
 			}, internalMount, keepInternal),
 		},
+		{
+			// apps/storefront/app/media/[kind]/[id]/[version]/route.ts GETs
+			// /internal/watermark-source/:slug/:kind/:id; the image route
+			// fails closed (503) on a non-2xx, so a deletion would silently
+			// stop every watermarked image rather than break a build.
+			Name:      "internal-watermark-source",
+			Registrar: "internalsvc.NewWatermarkSourceHandler.Register",
+			Mount:     internalMount,
+			Routes: collect(t, func(g *gin.RouterGroup) {
+				internalsvc.NewWatermarkSourceHandler(&gorm.DB{}, "").
+					Register(g, "route-manifest-unused-secret")
+			}, internalMount, keepInternal),
+		},
 	}
 
 	sort.Slice(surfaces, func(i, j int) bool { return surfaces[i].Name < surfaces[j].Name })

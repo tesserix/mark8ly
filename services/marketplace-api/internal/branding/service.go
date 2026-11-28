@@ -103,6 +103,12 @@ type UpdateInput struct {
 	// SupportEmail: nil = leave unchanged; non-nil = write this value,
 	// where "" (or whitespace) clears it.
 	SupportEmail *string
+
+	WatermarkEnabled   *bool
+	WatermarkMark      *string
+	WatermarkPlacement *string
+	WatermarkSize      *string
+	WatermarkOpacity   *int
 }
 
 // Update validates and persists branding changes.
@@ -305,6 +311,35 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (*StoreBranding, e
 		b.SupportEmail = normalised
 	}
 
+	// Watermark.
+	if in.WatermarkEnabled != nil {
+		b.WatermarkEnabled = *in.WatermarkEnabled
+	}
+	if in.WatermarkMark != nil {
+		if !WatermarkMarks[*in.WatermarkMark] {
+			return nil, apperrors.ValidationFailed("watermark_mark", "must be logo or name")
+		}
+		b.WatermarkMark = *in.WatermarkMark
+	}
+	if in.WatermarkPlacement != nil {
+		if !WatermarkPlacements[*in.WatermarkPlacement] {
+			return nil, apperrors.ValidationFailed("watermark_placement", "must be top-left, top-right, bottom-left, bottom-right, centre or repeated")
+		}
+		b.WatermarkPlacement = *in.WatermarkPlacement
+	}
+	if in.WatermarkSize != nil {
+		if !WatermarkSizes[*in.WatermarkSize] {
+			return nil, apperrors.ValidationFailed("watermark_size", "must be small, medium or large")
+		}
+		b.WatermarkSize = *in.WatermarkSize
+	}
+	if in.WatermarkOpacity != nil {
+		if *in.WatermarkOpacity < 10 || *in.WatermarkOpacity > 60 {
+			return nil, apperrors.ValidationFailed("watermark_opacity", "must be between 10 and 60")
+		}
+		b.WatermarkOpacity = *in.WatermarkOpacity
+	}
+
 	// Policies.
 	if in.ReturnPolicy != nil {
 		trimmed := strings.TrimSpace(*in.ReturnPolicy)
@@ -338,6 +373,11 @@ func defaultBranding(storeID uuid.UUID) *StoreBranding {
 		BodyFont:        "source-sans-3",
 		LayoutVariant:   "classic-shop",
 		ShowPoweredBy:   true,
+
+		WatermarkMark:      "logo",
+		WatermarkPlacement: "bottom-right",
+		WatermarkOpacity:   30,
+		WatermarkSize:      "medium",
 	}
 }
 

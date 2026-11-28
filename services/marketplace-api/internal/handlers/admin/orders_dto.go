@@ -204,7 +204,8 @@ type AdminOrderResponse struct {
 // AdminOrderTaxLineResponse is one row from order_tax_lines in the
 // admin wire shape.
 type AdminOrderTaxLineResponse struct {
-	Description  string          `json:"description"`
+	Description string `json:"description"`
+	// Rate is the stored fraction at full precision ("0.0825" = 8.25%).
 	Rate         decimal.Decimal `json:"rate"`
 	Amount       decimal.Decimal `json:"amount"`
 	Jurisdiction string          `json:"jurisdiction,omitempty"`

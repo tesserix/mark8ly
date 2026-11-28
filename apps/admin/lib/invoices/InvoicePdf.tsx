@@ -429,11 +429,12 @@ function TaxBreakdownBlock({
   );
 }
 
-function formatRate(rate: string): string {
+/** `rate` is the API's fraction ("0.0825"); renders "8.25%", up to 3 decimals. */
+export function formatRate(rate: string): string {
   const n = Number.parseFloat(rate);
   if (Number.isNaN(n)) return rate;
-  // Canonical: percentage with up to 2 decimals, no trailing zero noise.
-  return `${n.toFixed(2).replace(/\.?0+$/, "")}%`;
+  // toFixed(3) absorbs float noise (0.07 * 100 = 7.000000000000001); Number() trims zeros.
+  return `${Number((n * 100).toFixed(3))}%`;
 }
 
 // ─────────────────────────────────────────────────────────────────────────

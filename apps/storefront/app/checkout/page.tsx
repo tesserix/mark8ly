@@ -398,9 +398,6 @@ export default function CheckoutPage() {
         postal_code: address.postal_code.trim() || undefined,
         country_code: address.country_code.trim().toUpperCase(),
       },
-      // Lets the server show a rate as free once the threshold is met;
-      // checkout re-prices the cart, so this only affects display.
-      subtotal: subtotal.toFixed(2),
     });
     setShippingRates(rates);
     if (rates.length === 1) setSelectedShipping(rates[0]!.service);
@@ -412,7 +409,7 @@ export default function CheckoutPage() {
     // guess, and a wrong one costs you the difference on every order"
     // comment above warns about. Including it re-creates fetchRates when
     // the options land, and the debounced effect below re-quotes.
-  }, [address, items, storeSlug, fallbackWeightGrams, subtotal]);
+  }, [address, items, storeSlug, fallbackWeightGrams]);
 
   useEffect(() => {
     if (isAddressFilled(address)) {

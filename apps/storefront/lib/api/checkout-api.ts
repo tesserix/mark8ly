@@ -78,8 +78,6 @@ export interface ShippingRateAddress {
 export interface ShippingRatesBody {
   items: ShippingRateItem[];
   ship_to: ShippingRateAddress;
-  /** Cart subtotal; only decides whether a rate is shown as free. */
-  subtotal?: string;
 }
 
 export interface ShippingRate {

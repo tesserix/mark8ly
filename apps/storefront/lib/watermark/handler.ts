@@ -81,7 +81,7 @@ export async function handleWatermarkRequest(
     let mark: { kind: "logo"; png: Buffer } | { kind: "text"; text: string };
     if (src.mark_kind === "logo") {
       // A disallowed logo is an error, not a fallback to the name mark.
-      if (!src.logo_url || !isAllowedLogoUrl(src.logo_url)) throw new Error("logo url not allowed");
+      if (!src.logo_url || !isAllowedLogoUrl(src.logo_url, process.env.NODE_ENV !== "production")) throw new Error("logo url not allowed");
       mark = { kind: "logo", png: await prepareLogo(await deps.fetchBytes(src.logo_url, LOGO_MAX_BYTES, LOGO_TIMEOUT_MS)) };
     } else {
       mark = { kind: "text", text: pickMarkText(src.store_name, src.store_slug) };

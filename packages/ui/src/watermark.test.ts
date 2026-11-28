@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 
 import { buildWatermarkSvg, isAllowedLogoUrl } from "./watermark";
 
@@ -109,8 +109,6 @@ describe("buildWatermarkSvg", () => {
 });
 
 describe("isAllowedLogoUrl", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
   it.each([
     ["https://storage.googleapis.com/b/x.png", true],
     ["https://bucket.storage.googleapis.com/x.png", true],
@@ -123,11 +121,9 @@ describe("isAllowedLogoUrl", () => {
     ["not a url", false],
   ])("%s -> %s", (u, want) => expect(isAllowedLogoUrl(u)).toBe(want));
 
-  it("allows local dev hosts only outside production", () => {
-    vi.stubEnv("NODE_ENV", "development");
-    expect(isAllowedLogoUrl("http://localhost:4443/x.png")).toBe(true);
-    expect(isAllowedLogoUrl("http://fake-gcs-server:4443/x.png")).toBe(true);
-    vi.stubEnv("NODE_ENV", "production");
+  it("allows local dev hosts only when the caller allows them", () => {
+    expect(isAllowedLogoUrl("http://localhost:4443/x.png", true)).toBe(true);
+    expect(isAllowedLogoUrl("http://fake-gcs-server:4443/x.png", true)).toBe(true);
     expect(isAllowedLogoUrl("http://localhost:4443/x.png")).toBe(false);
     expect(isAllowedLogoUrl("http://fake-gcs-server:4443/x.png")).toBe(false);
   });

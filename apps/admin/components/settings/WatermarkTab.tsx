@@ -55,7 +55,7 @@ export function WatermarkTab({
   const [natural, setNatural] = useState({ width: 800, height: 600 });
   const hasLogo = !!form.logo_url;
   const mark: WatermarkMarkInput =
-    form.watermark_mark === "logo" && form.logo_url && isAllowedLogoUrl(form.logo_url)
+    form.watermark_mark === "logo" && form.logo_url && isAllowedLogoUrl(form.logo_url, process.env.NODE_ENV !== "production")
       ? { kind: "logo", href: form.logo_url }
       : { kind: "text", text: storeName };
   const svg = buildWatermarkSvg({

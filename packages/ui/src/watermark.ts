@@ -112,7 +112,9 @@ export function buildWatermarkSvg(i: {
 const LOGO_HOSTS = ["storage.googleapis.com", "cdn.mark8ly.com"];
 const DEV_LOGO_HOSTS = ["localhost", "fake-gcs-server"];
 
-export function isAllowedLogoUrl(u: string): boolean {
+// The caller decides `allowDevHosts` (process.env.NODE_ENV !== "production") so
+// this shared package reads no env of its own.
+export function isAllowedLogoUrl(u: string, allowDevHosts = false): boolean {
   let url: URL;
   try {
     url = new URL(u);
@@ -123,7 +125,7 @@ export function isAllowedLogoUrl(u: string): boolean {
   const h = url.hostname;
   if (url.protocol === "https:" && !url.port && (LOGO_HOSTS.includes(h) || h.endsWith(".storage.googleapis.com"))) return true;
   return (
-    process.env.NODE_ENV !== "production" &&
+    allowDevHosts &&
     (url.protocol === "http:" || url.protocol === "https:") &&
     DEV_LOGO_HOSTS.includes(h)
   );

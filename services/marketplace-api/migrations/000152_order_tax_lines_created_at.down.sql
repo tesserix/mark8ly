@@ -1,7 +1,6 @@
--- Lossy: rate rounds back to 2 decimals (0.08875 -> 0.09), and the varchar
--- narrowing errors if any description/jurisdiction exceeds 100 chars.
-ALTER TABLE order_tax_lines
-    DROP COLUMN created_at,
-    ALTER COLUMN rate TYPE NUMERIC(5,2),
-    ALTER COLUMN description TYPE VARCHAR(100),
-    ALTER COLUMN jurisdiction TYPE VARCHAR(100);
+-- Intentionally a no-op. Production had created_at before 000152 ran (added
+-- outside the migrations), so dropping it here would break the running API,
+-- and narrowing rate back to NUMERIC(5,2) would round stored fractions
+-- (0.08875 -> 0.09). Rolling back past 152 leaves the widened table as is,
+-- which the 151 code reads and writes fine.
+SELECT 1;

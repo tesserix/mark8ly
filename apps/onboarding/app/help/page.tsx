@@ -75,6 +75,12 @@ const CATEGORIES: ReadonlyArray<FaqCategory> = [
         answer:
           "No. The 90-day trial starts with just an email and doesn’t ask for a card. You’ll only be asked to choose a plan once the trial is ending, or earlier if you decide to upgrade.",
       },
+      {
+        // Mirrors SUPPORTED_SHIPPING_COUNTRY_CODES in app/onboarding/page.tsx.
+        question: "Which countries can I sell from?",
+        answer:
+          "You can open a Mark8ly store if your business is in Australia, New Zealand, the UK, Ireland, the US, Canada, India, France, Germany, Italy, the Netherlands or Spain. For now, your store sells to buyers in the same country as your business.",
+      },
     ],
   },
   {

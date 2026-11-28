@@ -7,3 +7,7 @@
 9589cc67e4b101fad3f4714a872ac5c8a8d99362:apps/admin/components/settings/WatermarkTab.tsx:generic-api-key:29
 dcc10ef3b2eb7f0164d0c182727db51246cffd08:apps/storefront/lib/watermark/handler.ts:generic-api-key:26
 111c64aed3bc20e444e5faf25f380be064a66157:docs/superpowers/plans/2026-11-27-product-image-watermark.md:generic-api-key:295
+# Same false positive as above, at the squash-merge commit of #1166.
+cdc1ca5adab5cf4814f503482a609a09921503e6:apps/admin/components/settings/WatermarkTab.tsx:generic-api-key:29
+cdc1ca5adab5cf4814f503482a609a09921503e6:apps/storefront/lib/watermark/handler.ts:generic-api-key:27
+cdc1ca5adab5cf4814f503482a609a09921503e6:docs/superpowers/plans/2026-11-27-product-image-watermark.md:generic-api-key:295

@@ -7,7 +7,7 @@
 // the order via the extended checkout endpoint. On success redirects
 // to /orders/[id].
 
-import { isFreeRate, rateEstimate, rateLabel } from "@/lib/shipping-display";
+import { isFreeRate, isOwnDelivery, prettyCarrier, rateEstimate, rateLabel } from "@/lib/shipping-display";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ProductImage } from "@/components/ProductImage";
@@ -1038,17 +1038,21 @@ export default function CheckoutPage() {
           {!isAddressFilled(address) ? (
             <div className="mt-4 space-y-2">
               <p className="text-sm text-[color:var(--storefront-text,var(--ink-900))] opacity-60">
-                Enter your shipping address above to see live rates.
+                {isOwnDelivery(shippingOptions)
+                  ? "Enter your address to see delivery options."
+                  : "Enter your shipping address above to see live rates."}
               </p>
               {shippingOptions.length > 0 && (
                 <div className="rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/10 bg-[color:var(--storefront-background,var(--paper-200))] px-4 py-3 text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-80">
                   <p className="mb-1 font-semibold uppercase tracking-wider opacity-70">
-                    This store ships via
+                    {isOwnDelivery(shippingOptions) ? "Delivery options" : "This store ships via"}
                   </p>
                   <ul className="space-y-1">
                     {shippingOptions.map((o) => (
                       <li key={o.carrier} className="flex flex-wrap items-baseline gap-1.5">
-                        <span className="font-medium">{prettyCarrier(o.carrier)}</span>
+                        {o.carrier !== "own" && (
+                          <span className="font-medium">{prettyCarrier(o.carrier)}</span>
+                        )}
                         <span className="opacity-60">
                           ({o.services.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(" / ")})
                         </span>
@@ -1700,24 +1704,6 @@ function SavedAddressPicker({
   );
 }
 
-// prettyCarrier maps a lowercase carrier slug (shipengine, delhivery, …)
-// to the display name the carrier uses in its own marketing. Falls
-// back to a capitalized version for unknown providers.
-function prettyCarrier(slug: string): string {
-  const map: Record<string, string> = {
-    shipengine: "ShipEngine",
-    delhivery: "Delhivery",
-    ninjavan: "Ninja Van",
-    fedex: "FedEx",
-    dhl: "DHL",
-    ups: "UPS",
-    usps: "USPS",
-    auspost: "Australia Post",
-  };
-  if (map[slug]) return map[slug];
-  return slug.charAt(0).toUpperCase() + slug.slice(1);
-}
-
 // NoShippingFallback — renders when /shipping-rates comes back empty.
 // If the merchant has any carriers configured, surface them (and the
 // countries they cover) so the customer understands why their address
@@ -1758,12 +1744,14 @@ function NoShippingFallback({
       </p>
       <div className="space-y-1.5 text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-80">
         <p className="font-semibold uppercase tracking-wider opacity-70">
-          This store ships via
+          {isOwnDelivery(options) ? "Delivery options" : "This store ships via"}
         </p>
         <ul className="space-y-1">
           {options.map((o) => (
             <li key={o.carrier} className="flex flex-wrap items-baseline gap-1.5">
-              <span className="font-medium">{prettyCarrier(o.carrier)}</span>
+              {o.carrier !== "own" && (
+                <span className="font-medium">{prettyCarrier(o.carrier)}</span>
+              )}
               <span className="opacity-60">
                 ({o.services.map(serviceLabel).join(" / ")})
               </span>

@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/delivery"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 )
@@ -22,13 +23,21 @@ import (
 // ShippingOptionsHandler serves the public "what does this store ship?"
 // summary. Instantiated in main wire-up alongside ShippingRatesHandler.
 type ShippingOptionsHandler struct {
-	db     *gorm.DB
-	logger *slog.Logger
+	db       *gorm.DB
+	logger   *slog.Logger
+	delivery *delivery.Service
 }
 
 // NewShippingOptionsHandler constructs a ShippingOptionsHandler.
 func NewShippingOptionsHandler(db *gorm.DB, logger *slog.Logger) *ShippingOptionsHandler {
 	return &ShippingOptionsHandler{db: db, logger: logger}
+}
+
+// WithDelivery wires the own-delivery settings so an own-mode store is
+// described by its own options, not by carrier configs it no longer uses.
+func (h *ShippingOptionsHandler) WithDelivery(svc *delivery.Service) *ShippingOptionsHandler {
+	h.delivery = svc
+	return h
 }
 
 // shippingOptionResponse is one configured-carrier entry.
@@ -75,6 +84,32 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
+	storeCountry := strings.ToUpper(strings.TrimSpace(store.CountryCode))
+
+	// Own delivery: one "own" entry naming the enabled options (the same
+	// names /shipping-rates already returns), never a carrier.
+	settings, err := deliverySettings(ctx, h.delivery, store)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.Error("shipping_options: delivery settings lookup failed", "store_id", store.ID, "err", err)
+		}
+		c.JSON(http.StatusOK, gin.H{"data": []shippingOptionResponse{}})
+		return
+	}
+	if settings.Mode == ownMode {
+		names := []string{}
+		for _, o := range settings.Options {
+			if o.Enabled {
+				names = append(names, o.Name)
+			}
+		}
+		out := []shippingOptionResponse{}
+		if len(names) > 0 {
+			out = append(out, shippingOptionResponse{Carrier: ownCarrier, Services: names, SupportedCountries: []string{storeCountry}})
+		}
+		c.JSON(http.StatusOK, gin.H{"data": out})
+		return
+	}
 
 	// Pull every active carrier config for this store. We project the
 	// full shipping.CarrierConfig here; only Provider + Mode are
@@ -91,8 +126,6 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"data": []shippingOptionResponse{}})
 		return
 	}
-
-	storeCountry := strings.ToUpper(strings.TrimSpace(store.CountryCode))
 
 	out := make([]shippingOptionResponse, 0, len(cfgs))
 	for _, cfg := range cfgs {

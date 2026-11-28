@@ -84,14 +84,17 @@ func (r *ownRig) router(t *testing.T, wired bool) *gin.Engine {
 	rates := NewShippingRatesHandler(r.db, crypto.NewNoopEncryptor(), logger).WithCarrierFactory(factory)
 	co := NewCheckoutExtHandler(r.db, order.NewService(r.db, order.NewRepository(), outbox.NewRepository(r.db)),
 		nil, nil, crypto.NewNoopEncryptor(), logger).WithCarrierFactory(factory)
+	opts := NewShippingOptionsHandler(r.db, logger)
 	if wired {
 		rates.WithDelivery(r.dsvc)
 		co.WithDelivery(r.dsvc)
+		opts.WithDelivery(r.dsvc)
 	}
 	e := gin.New()
 	e.Use(func(c *gin.Context) { c.Set("store", r.store); c.Next() })
 	e.POST("/rates", rates.GetRates)
 	e.POST("/checkout", co.Checkout)
+	e.GET("/options", opts.GetOptions)
 	return e
 }
 
@@ -230,6 +233,31 @@ func TestGetRates_CarrierModeFreeShippingThreshold(t *testing.T) {
 		require.Len(t, data, 1)
 		require.Equal(t, tc.want, data[0]["price"], "subtotal %q", tc.subtotal)
 	}
+}
+
+// Checkout's pre-address hint reads /shipping-options. An own-mode store
+// must be described by its enabled options, never by a carrier config it
+// still has on file.
+func TestGetOptions_OwnModeListsOwnOptionsNotCarriers(t *testing.T) {
+	r := setupOwnRig(t)
+	r.seedOwnOptions(t, r.store, nil)
+	e := r.router(t, true)
+	get := func() []map[string]any {
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/options", nil))
+		return ratesData(t, rec)
+	}
+
+	data := get()
+	require.Len(t, data, 1)
+	require.Equal(t, "delhivery", data[0]["carrier"], "carrier mode is unchanged")
+
+	r.setMode(t, r.store, "own")
+	data = get()
+	require.Len(t, data, 1)
+	require.Equal(t, "own", data[0]["carrier"])
+	require.Equal(t, []any{"Standard"}, data[0]["services"], "enabled options only")
+	require.Equal(t, []any{r.store.CountryCode}, data[0]["supported_countries"])
 }
 
 func TestCheckout_OwnOptionPricedFromServer(t *testing.T) {

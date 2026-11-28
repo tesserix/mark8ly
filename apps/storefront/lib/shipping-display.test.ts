@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFreeRate, rateEstimate, rateLabel, trackingHref } from "./shipping-display";
+import { isFreeRate, isOwnDelivery, rateEstimate, rateLabel, trackingHref } from "./shipping-display";
 
 const carrier = { service: "two_day", estimated_days: 2 };
 
@@ -42,5 +42,13 @@ describe("isFreeRate", () => {
     expect(isFreeRate({ price: "0.00" })).toBe(true);
     expect(isFreeRate({ price: "10.00" })).toBe(false);
     expect(isFreeRate({ price: "0.01" })).toBe(false);
+  });
+});
+
+describe("isOwnDelivery", () => {
+  it("spots the own entry /shipping-options returns in own mode", () => {
+    expect(isOwnDelivery([{ carrier: "own" }])).toBe(true);
+    expect(isOwnDelivery([{ carrier: "shipengine" }])).toBe(false);
+    expect(isOwnDelivery([])).toBe(false);
   });
 });

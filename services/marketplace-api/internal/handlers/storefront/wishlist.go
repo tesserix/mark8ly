@@ -9,9 +9,11 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/customer"
 	"github.com/mark8ly/marketplace-api/internal/stores"
+	wmpolicy "github.com/mark8ly/marketplace-api/internal/watermark"
 	"github.com/mark8ly/marketplace-api/internal/wishlist"
 )
 
@@ -19,6 +21,13 @@ import (
 type WishlistHandler struct {
 	repo   wishlist.Repository
 	logger *slog.Logger
+	wmDB   *gorm.DB // nil means watermarks off
+}
+
+// WithWatermarks shows watermark route URLs for product images when the store turns them on.
+func (h *WishlistHandler) WithWatermarks(db *gorm.DB) *WishlistHandler {
+	h.wmDB = db
+	return h
 }
 
 // NewWishlistHandler constructs a WishlistHandler.
@@ -58,6 +67,28 @@ func (h *WishlistHandler) List(c *gin.Context) {
 			"message": "Failed to list wishlist",
 		})
 		return
+	}
+
+	if h.wmDB != nil {
+		store := h.resolveStore(c)
+		if store == nil {
+			return
+		}
+		wm, ok := loadWatermarkPolicy(c, h.wmDB, store, h.logger)
+		if !ok {
+			return
+		}
+		urls := make([]*string, len(items))
+		for i := range items {
+			urls[i] = items[i].ProductImageURL
+		}
+		if err := wmpolicy.RewriteOriginals(c.Request.Context(), h.wmDB, wm, store.ID, urls); err != nil {
+			respondInternal(c, h.logger, err)
+			return
+		}
+		for i := range items {
+			items[i].ProductImageURL = urls[i]
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{

@@ -183,6 +183,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./internal/ticket/... \
 	    ./internal/vendor/... \
 	    ./internal/warehouse/... \
+	    ./internal/watermark/... \
 	    ./internal/webhook/... \
 	    ./internal/webhookevents/... \
 	    ./internal/webhookprune/... \

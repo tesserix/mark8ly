@@ -7,7 +7,7 @@
 // CartProvider's slug scoping.
 
 import { lineKey, type CartItemPersonalisation } from "@/lib/cart";
-import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
 import { StorefrontNav } from "@/components/StorefrontNav";
@@ -163,7 +163,7 @@ function CartRow({ item, previews = emptyPreviewLookup, onQtyChange, onRemove }:
     <li className="flex gap-4 py-6">
       {item.imageUrl ? (
         <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-[color:var(--storefront-background,var(--paper-200))]">
-          <Image
+          <ProductImage
             src={item.imageUrl}
             alt={item.title}
             fill

@@ -6,6 +6,7 @@
 // payment status, and totals breakdown.
 
 import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
@@ -209,7 +210,7 @@ function OrderItemRow({ item }: { item: OrderItem }) {
     <li className="flex gap-4 py-4">
       {item.image_url ? (
         <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-[color:var(--storefront-background,var(--paper-200))]">
-          <Image
+          <ProductImage
             src={item.image_url}
             alt={item.title_snapshot}
             fill

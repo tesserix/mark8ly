@@ -8,9 +8,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/instore"
 	"github.com/mark8ly/marketplace-api/internal/stores"
+	wmpolicy "github.com/mark8ly/marketplace-api/internal/watermark"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
@@ -27,6 +29,13 @@ type ReceiptReader interface {
 type ReceiptsHandler struct {
 	receipts ReceiptReader
 	logger   *slog.Logger
+	wmDB     *gorm.DB // nil means watermarks off
+}
+
+// WithWatermarks shows watermark route URLs for line images when the store turns them on.
+func (h *ReceiptsHandler) WithWatermarks(db *gorm.DB) *ReceiptsHandler {
+	h.wmDB = db
+	return h
 }
 
 func NewReceiptsHandler(r ReceiptReader, logger *slog.Logger) *ReceiptsHandler {
@@ -65,6 +74,22 @@ func (h *ReceiptsHandler) Get(c *gin.Context) {
 	if err != nil {
 		h.fail(c, err)
 		return
+	}
+	store, _ := c.Get("store")
+	wm, ok := loadWatermarkPolicy(c, h.wmDB, store.(*stores.Store), h.logger)
+	if !ok {
+		return
+	}
+	urls := make([]*string, len(r.Lines))
+	for i := range r.Lines {
+		urls[i] = r.Lines[i].ImageURL
+	}
+	if err := wmpolicy.RewriteOriginals(c.Request.Context(), h.wmDB, wm, sid.String(), urls); err != nil {
+		h.fail(c, err)
+		return
+	}
+	for i := range r.Lines {
+		r.Lines[i].ImageURL = urls[i]
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, r)

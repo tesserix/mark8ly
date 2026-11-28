@@ -8,10 +8,12 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/category"
 	"github.com/mark8ly/marketplace-api/internal/product"
 	"github.com/mark8ly/marketplace-api/internal/stores"
+	wmpolicy "github.com/mark8ly/marketplace-api/internal/watermark"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
@@ -32,6 +34,33 @@ type StorefrontHandler struct {
 	// mediaBaseURL turns a mockup storage key into a fetchable URL for
 	// the 2D composite (#966). Empty simply omits the mockup.
 	mediaBaseURL string
+	// wmDB reads the store's image-watermark settings. Nil means off.
+	wmDB *gorm.DB
+}
+
+// WithWatermarks enables watermark route URLs for stores that turn them on.
+func (h *StorefrontHandler) WithWatermarks(db *gorm.DB) *StorefrontHandler {
+	h.wmDB = db
+	return h
+}
+
+// loadWatermarkPolicy returns the store's policy (nil when off). On error it
+// has already responded 500: never fall back to unwatermarked originals.
+func (h *StorefrontHandler) loadWatermarkPolicy(c *gin.Context, store *stores.Store) (*wmpolicy.Policy, bool) {
+	return loadWatermarkPolicy(c, h.wmDB, store, h.logger)
+}
+
+// loadWatermarkPolicy is the shared form: a nil db means off.
+func loadWatermarkPolicy(c *gin.Context, db *gorm.DB, store *stores.Store, logger *slog.Logger) (*wmpolicy.Policy, bool) {
+	if db == nil {
+		return nil, true
+	}
+	wm, err := wmpolicy.LoadPolicy(c.Request.Context(), db, store)
+	if err != nil {
+		respondInternal(c, logger, err)
+		return nil, false
+	}
+	return wm, true
 }
 
 // WithMediaBaseURL sets the public base for merchant media. Returns the
@@ -87,12 +116,16 @@ func (h *StorefrontHandler) List(c *gin.Context) {
 		respondInternal(c, h.logger, err)
 		return
 	}
-	if checkIfNoneMatch(c, store, watermark) {
+	wm, ok := h.loadWatermarkPolicy(c, store)
+	if !ok {
+		return
+	}
+	if checkIfNoneMatch(c, store, watermark, wm.Tag()) {
 		return
 	}
 
 	if rawSlugs := c.Query("slugs"); rawSlugs != "" {
-		h.listBySlugs(c, store, watermark, rawSlugs)
+		h.listBySlugs(c, store, watermark, wm, rawSlugs)
 		return
 	}
 
@@ -123,10 +156,10 @@ func (h *StorefrontHandler) List(c *gin.Context) {
 	out := make([]StorefrontProductResponse, 0, len(aggs))
 	for i := range aggs {
 		refs := resolveStorefrontCategoryRefs(&aggs[i], catByID)
-		out = append(out, ToStorefrontProductResponse(&aggs[i], refs))
+		out = append(out, ToStorefrontProductResponse(&aggs[i], refs, wm))
 	}
 
-	setCacheHeaders(c, store, watermark)
+	setCacheHeaders(c, store, watermark, wm.Tag())
 	c.JSON(http.StatusOK, gin.H{
 		"data": out,
 		"meta": gin.H{"page": q.Page, "page_size": q.PageSize},
@@ -136,7 +169,7 @@ func (h *StorefrontHandler) List(c *gin.Context) {
 // listBySlugs resolves the ?slugs=a,b,c batch path. Duplicate and
 // empty tokens are dropped; the set is capped at maxStorefrontSlugBatch.
 // Missing handles silently drop from the response (no 404).
-func (h *StorefrontHandler) listBySlugs(c *gin.Context, store *stores.Store, watermark time.Time, rawSlugs string) {
+func (h *StorefrontHandler) listBySlugs(c *gin.Context, store *stores.Store, watermark time.Time, wm *wmpolicy.Policy, rawSlugs string) {
 	parts := strings.Split(rawSlugs, ",")
 	slugs := make([]string, 0, len(parts))
 	for _, p := range parts {
@@ -165,10 +198,10 @@ func (h *StorefrontHandler) listBySlugs(c *gin.Context, store *stores.Store, wat
 	out := make([]StorefrontProductResponse, 0, len(aggs))
 	for i := range aggs {
 		refs := resolveStorefrontCategoryRefs(&aggs[i], catByID)
-		out = append(out, ToStorefrontProductResponse(&aggs[i], refs))
+		out = append(out, ToStorefrontProductResponse(&aggs[i], refs, wm))
 	}
 
-	setCacheHeaders(c, store, watermark)
+	setCacheHeaders(c, store, watermark, wm.Tag())
 	c.JSON(http.StatusOK, gin.H{"data": out})
 }
 
@@ -185,7 +218,11 @@ func (h *StorefrontHandler) GetByHandle(c *gin.Context) {
 		respondInternal(c, h.logger, err)
 		return
 	}
-	if checkIfNoneMatch(c, store, watermark) {
+	wm, ok := h.loadWatermarkPolicy(c, store)
+	if !ok {
+		return
+	}
+	if checkIfNoneMatch(c, store, watermark, wm.Tag()) {
 		return
 	}
 	agg, err := h.productRepo.GetPublishedByHandle(c.Request.Context(), store.ID, handle)
@@ -204,7 +241,7 @@ func (h *StorefrontHandler) GetByHandle(c *gin.Context) {
 	}
 	refs := resolveStorefrontCategoryRefs(agg, catByID)
 
-	resp := ToStorefrontProductResponse(agg, refs)
+	resp := ToStorefrontProductResponse(agg, refs, wm)
 
 	// Personalisation fields, detail-only (#965). Loaded separately
 	// because they are deliberately not part of product.Aggregate — see
@@ -222,10 +259,10 @@ func (h *StorefrontHandler) GetByHandle(c *gin.Context) {
 			"storefront: personalisation fields unreadable; rendering product without them",
 			"product_id", agg.Product.ID, "err", fErr)
 	} else {
-		resp.Personalisation = ToStorefrontPersonalisationFields(fields, h.mediaBaseURL)
+		resp.Personalisation = ToStorefrontPersonalisationFields(fields, h.mediaBaseURL, wm)
 	}
 
-	setCacheHeaders(c, store, watermark)
+	setCacheHeaders(c, store, watermark, wm.Tag())
 	c.JSON(http.StatusOK, resp)
 }
 

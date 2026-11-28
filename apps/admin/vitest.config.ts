@@ -58,6 +58,7 @@ export default defineConfig({
       "@repo/ui/image-crop-dialog": path.resolve(__dirname, "../../packages/ui/src/image-crop-dialog.tsx"),
       "@repo/ui/personalisation-fonts": path.resolve(__dirname, "../../packages/ui/src/personalisation-fonts.ts"),
       "@repo/ui/crop-image": path.resolve(__dirname, "../../packages/ui/src/crop-image.ts"),
+      "@repo/ui/watermark": path.resolve(__dirname, "../../packages/ui/src/watermark.ts"),
       "@repo/ui/google-mark": path.resolve(__dirname, "../../packages/ui/src/google-mark.tsx"),
       "@repo/ui/apple-mark": path.resolve(__dirname, "../../packages/ui/src/apple-mark.tsx"),
       "@repo/ui": path.resolve(__dirname, "../../packages/ui/src/index.ts"),

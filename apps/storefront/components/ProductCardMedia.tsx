@@ -9,7 +9,7 @@
 // (WCAG 2.2.2). All timers share a module-level ticker so a grid of
 // 8 product cards runs one interval, not eight.
 
-import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
 import { memo, useState } from "react";
 import type { StorefrontMedia } from "@/lib/api/marketplace-api";
 import { useCarouselRotation } from "@/lib/useCarouselRotation";
@@ -49,7 +49,7 @@ function ProductCardMediaImpl({ media, alt }: Props) {
       onBlur={() => setFocused(false)}
     >
       {media.map((m, i) => (
-        <Image
+        <ProductImage
           key={`${m.url}-${i}`}
           src={m.url}
           alt={m.alt ?? alt}

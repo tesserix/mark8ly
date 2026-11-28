@@ -68,6 +68,14 @@ type StoreBranding struct {
 	// and fail the whole branding save. "" is both the zero value and a
 	// legal one.
 	SupportEmail string `gorm:"column:support_email;type:varchar(255);not null"`
+	// Product-image watermark. No gorm `default:` tags: Upsert uses Select("*")
+	// (see ShowPoweredBy, #394), so defaultBranding() supplies the defaults.
+	WatermarkEnabled   bool   `gorm:"column:watermark_enabled;not null"`
+	WatermarkMark      string `gorm:"column:watermark_mark;type:varchar(10);not null"`
+	WatermarkPlacement string `gorm:"column:watermark_placement;type:varchar(20);not null"`
+	WatermarkOpacity   int    `gorm:"column:watermark_opacity;not null"`
+	WatermarkSize      string `gorm:"column:watermark_size;type:varchar(10);not null"`
+
 	// Policies
 	ReturnPolicy *string   `gorm:"column:return_policy"`
 	CreatedAt    time.Time `gorm:"column:created_at;not null;default:now()"`
@@ -93,6 +101,13 @@ var AllowedLayouts = map[string]bool{
 	"minimal":      true,
 	"hero-focus":   true,
 }
+
+// Allowed watermark settings.
+var (
+	WatermarkMarks      = map[string]bool{"logo": true, "name": true}
+	WatermarkPlacements = map[string]bool{"top-left": true, "top-right": true, "bottom-left": true, "bottom-right": true, "centre": true, "repeated": true}
+	WatermarkSizes      = map[string]bool{"small": true, "medium": true, "large": true}
+)
 
 // FooterSection is the parsed shape of an element of the
 // footer_sections JSONB column. Use branding.ParseFooterSections to

@@ -6,7 +6,7 @@ import {
   canEditSettings,
   getServerSessionContext,
 } from "@/lib/auth/serverSession";
-import { getBranding, listPages, listCategories, type AdminCategory, type SessionHeaders } from "@/lib/api/marketplace-api";
+import { getBranding, listPages, listProducts, listCategories, type AdminCategory, type SessionHeaders } from "@/lib/api/marketplace-api";
 
 export default async function ThemesSettingsPage() {
   const { tenantName, userId, role, memberships, tenantId, currentStore } =
@@ -19,13 +19,17 @@ export default async function ThemesSettingsPage() {
   let branding = null;
   let pages: Awaited<ReturnType<typeof listPages>> = [];
   let categories: AdminCategory[] = [];
+  let previewImageUrl: string | null = null;
   if (currentStore) {
     const session: SessionHeaders = { userId, tenantId };
-    [branding, pages, categories] = await Promise.all([
+    let products: Awaited<ReturnType<typeof listProducts>> = null;
+    [branding, pages, categories, products] = await Promise.all([
       getBranding(currentStore.id, session),
       listPages(currentStore.id, session).catch(() => []),
       listCategories(currentStore.id, session).catch(() => []),
+      listProducts(currentStore.id, { status: "active", pageSize: 1 }, session).catch(() => null),
     ]);
+    previewImageUrl = products?.data[0]?.media.find((m) => m.media_type === "image")?.url ?? null;
   }
 
   return (
@@ -41,6 +45,7 @@ export default async function ThemesSettingsPage() {
             editable={editable}
             pages={pages}
             categories={categories}
+            previewImageUrl={previewImageUrl}
             store={{
               name: currentStore.name,
               slug: currentStore.slug,

@@ -51,3 +51,24 @@ func TestUpsert_ShowPoweredByFalseSurvivesFirstWrite(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, again.ShowPoweredBy)
 }
+
+func TestUpsertFirstSaveKeepsWatermarkDefaults(t *testing.T) {
+	tx := testdb.NewTx(t)
+	repo := NewRepository()
+	ctx := context.Background()
+
+	tenantID, storeID := uuid.New(), uuid.New()
+	testdb.SeedStore(t, tx, tenantID, storeID)
+
+	b := defaultBranding(storeID)
+	b.TenantID = tenantID
+	tag := "hello"
+	b.Tagline = &tag
+	require.NoError(t, repo.Upsert(ctx, tx, b))
+
+	got, err := repo.GetByStoreID(ctx, tx, storeID)
+	require.NoError(t, err)
+	require.Equal(t, 30, got.WatermarkOpacity)
+	require.Equal(t, "bottom-right", got.WatermarkPlacement)
+	require.False(t, got.WatermarkEnabled)
+}

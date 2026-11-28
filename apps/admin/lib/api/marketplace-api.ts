@@ -2300,6 +2300,17 @@ export interface StoreBranding {
   // the column is NOT NULL DEFAULT '' and "" means "not set", in which
   // case replies go to the Mark8ly platform address instead.
   support_email: string;
+  watermark_enabled: boolean;
+  watermark_mark: "logo" | "name";
+  watermark_placement:
+    | "top-left"
+    | "top-right"
+    | "bottom-left"
+    | "bottom-right"
+    | "centre"
+    | "repeated";
+  watermark_size: "small" | "medium" | "large";
+  watermark_opacity: number;
   created_at: string;
   updated_at: string;
 }

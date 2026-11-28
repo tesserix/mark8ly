@@ -710,6 +710,10 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 	// in-transaction hook: CreateInTx fills in each row's ID, and the
 	// hook needs those ids to attach the buyer's answers.
 	serviceItems := checkoutToServiceItems(req.Items)
+	if err := originalItemImages(ctx, h.db, store.ID, serviceItems); err != nil {
+		h.respondErr(c, err)
+		return
+	}
 
 	consumeDiscounts := func(tx *gorm.DB, o *order.Order) error {
 		// Snapshot the answers and claim the uploads, in the SAME

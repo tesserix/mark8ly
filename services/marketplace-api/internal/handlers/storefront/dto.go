@@ -10,6 +10,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/mark8ly/marketplace-api/internal/product"
+	"github.com/mark8ly/marketplace-api/internal/watermark"
 )
 
 // StorefrontProductResponse is the public wire DTO for a product. It
@@ -112,7 +113,8 @@ type StorefrontPriceRange struct {
 //
 // Derives per-variant InStock/LowStock from the raw InventoryQuantity and
 // LowStockThreshold; the raw counts are NEVER placed on the DTO.
-func ToStorefrontProductResponse(a *product.Aggregate, categories []StorefrontCategoryRef) StorefrontProductResponse {
+// A non-nil wm swaps image URLs for watermark route paths.
+func ToStorefrontProductResponse(a *product.Aggregate, categories []StorefrontCategoryRef, wm *watermark.Policy) StorefrontProductResponse {
 	// Option value lookup for variant option refs.
 	type ovInfo struct{ optionName, value string }
 	lookup := make(map[string]ovInfo)
@@ -174,7 +176,7 @@ func ToStorefrontProductResponse(a *product.Aggregate, categories []StorefrontCa
 	media := make([]StorefrontMediaResponse, 0, len(a.Media))
 	for _, m := range a.Media {
 		media = append(media, StorefrontMediaResponse{
-			URL:       m.URL,
+			URL:       wm.MediaURL(m),
 			Alt:       m.Alt,
 			Position:  m.Position,
 			MediaType: m.MediaType,

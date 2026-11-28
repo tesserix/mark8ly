@@ -89,10 +89,13 @@ USER 10001:10001
 WORKDIR /app
 
 ENV PORT=4203
+# libvips reads fontconfig for sharp text rendering (product-image watermarks).
+ENV FONTCONFIG_FILE=/app/apps/storefront/assets/watermark-fonts/fonts.conf
 
 COPY --from=builder --chown=10001:10001 /src/apps/storefront/.next/standalone ./
 COPY --from=builder --chown=10001:10001 /src/apps/storefront/.next/static ./apps/storefront/.next/static
 COPY --from=builder --chown=10001:10001 /src/apps/storefront/public ./apps/storefront/public
+COPY --from=builder --chown=10001:10001 /src/apps/storefront/assets ./apps/storefront/assets
 
 EXPOSE 4203
 # base-node-runtime-24's ENTRYPOINT is already `tini --`.

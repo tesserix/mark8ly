@@ -2,6 +2,8 @@ import { defineConfig } from "vitest/config";
 import path from "node:path";
 
 export default defineConfig({
+  // tsconfig says jsx "preserve" (Next compiles it); tests need it compiled.
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "node",
     globals: false,
@@ -14,6 +16,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "."),
+      "@repo/ui/watermark": path.resolve(__dirname, "../../packages/ui/src/watermark.ts"),
     },
   },
 });

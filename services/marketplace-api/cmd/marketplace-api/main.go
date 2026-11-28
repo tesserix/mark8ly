@@ -1857,7 +1857,8 @@ func main() {
 		storefrontHandler := storefront.NewStorefrontHandler(productRepoSF, categoryRepoSF, storesRepoSF, log).
 			// Public base for the merchant mockup behind the 2D composite
 			// (#966). Same value product_media.url is already built with.
-			WithMediaBaseURL(cfg.MediaPublicBaseURL)
+			WithMediaBaseURL(cfg.MediaPublicBaseURL).
+			WithWatermarks(conn)
 
 		// Orders M5 — public checkout endpoint. Storefront mode does not
 		// run the outbox publisher (admin mode owns that), but it DOES
@@ -1920,7 +1921,7 @@ func main() {
 
 		// C4 — Wishlists.
 		wishlistRepo := wishlist.NewRepository(conn)
-		wishlistHandler := storefront.NewWishlistHandler(wishlistRepo, log)
+		wishlistHandler := storefront.NewWishlistHandler(wishlistRepo, log).WithWatermarks(conn)
 
 		// B1 — Storefront Branding (public endpoint).
 		brandingRepoSF := branding.NewRepository()
@@ -2086,7 +2087,7 @@ func main() {
 			TicketsHandler:        sfTicketsHandler,
 			CustomerPortalHandler: customerPortalHandler,
 			ReceiptsHandler: storefront.NewReceiptsHandler(
-				instore.NewReceiptService(conn, orderDocSvcSF, cfg.StorefrontBaseURLTemplate), log),
+				instore.NewReceiptService(conn, orderDocSvcSF, cfg.StorefrontBaseURLTemplate), log).WithWatermarks(conn),
 			Logger: log,
 		}
 	}
@@ -3002,6 +3003,8 @@ func main() {
 		// 301 to the merchant's verified custom domain.
 		internalsvc.NewStoreActiveDomainHandler(conn).
 			Register(r.Group("/internal"), cfg.AuditIngestSecret)
+		internalsvc.NewWatermarkSourceHandler(conn, cfg.MediaPublicBaseURL).
+			Register(r.Group("/internal"), cfg.InternalAuthSecret)
 		// OpenPanel CORS reconciler reads this — no wildcard covers a
 		// merchant's own domain, so the list has to be enumerated.
 		internalsvc.NewActiveDomainsHandler(conn).
@@ -3217,6 +3220,9 @@ func main() {
 			// to the merchant's verified custom domain.
 			internalsvc.NewStoreActiveDomainHandler(conn).
 				Register(engine.Group("/internal"), cfg.AuditIngestSecret)
+			// Storefront image route reads the watermark source + version here.
+			internalsvc.NewWatermarkSourceHandler(conn, cfg.MediaPublicBaseURL).
+				Register(engine.Group("/internal"), cfg.InternalAuthSecret)
 		}
 		srv = newHTTPServer(cfg.HTTPPort, engine)
 	}

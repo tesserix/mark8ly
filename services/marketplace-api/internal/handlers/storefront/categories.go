@@ -17,7 +17,7 @@ func (h *StorefrontHandler) ListCategories(c *gin.Context) {
 		respondInternal(c, h.logger, err)
 		return
 	}
-	if checkIfNoneMatch(c, store, watermark) {
+	if checkIfNoneMatch(c, store, watermark, "") {
 		return
 	}
 	cats, err := h.categoryRepo.ListActiveByStoreID(c.Request.Context(), store.ID)
@@ -34,7 +34,7 @@ func (h *StorefrontHandler) ListCategories(c *gin.Context) {
 			Featured: cat.Featured,
 		})
 	}
-	setCacheHeaders(c, store, watermark)
+	setCacheHeaders(c, store, watermark, "")
 	c.JSON(http.StatusOK, gin.H{"data": out})
 }
 
@@ -52,7 +52,11 @@ func (h *StorefrontHandler) ListByCategorySlug(c *gin.Context) {
 		respondInternal(c, h.logger, err)
 		return
 	}
-	if checkIfNoneMatch(c, store, watermark) {
+	wm, ok := h.loadWatermarkPolicy(c, store)
+	if !ok {
+		return
+	}
+	if checkIfNoneMatch(c, store, watermark, wm.Tag()) {
 		return
 	}
 
@@ -83,10 +87,10 @@ func (h *StorefrontHandler) ListByCategorySlug(c *gin.Context) {
 	out := make([]StorefrontProductResponse, 0, len(aggs))
 	for i := range aggs {
 		refs := resolveStorefrontCategoryRefs(&aggs[i], catByID)
-		out = append(out, ToStorefrontProductResponse(&aggs[i], refs))
+		out = append(out, ToStorefrontProductResponse(&aggs[i], refs, wm))
 	}
 
-	setCacheHeaders(c, store, watermark)
+	setCacheHeaders(c, store, watermark, wm.Tag())
 	c.JSON(http.StatusOK, gin.H{
 		"data": out,
 		"meta": gin.H{"page": q.Page, "page_size": q.PageSize},

@@ -4,7 +4,7 @@
 // resolution and pricing helpers as the catalogue page; filters
 // products by category slug and includes pagination.
 
-import Image from "next/image";
+import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -129,7 +129,7 @@ function ProductCard({ product }: { product: StorefrontProduct }) {
       >
         <div className="relative aspect-square overflow-hidden rounded-md bg-[color:var(--storefront-background,var(--paper-200))]">
           {cover ? (
-            <Image
+            <ProductImage
               src={cover.url}
               alt={cover.alt ?? product.title}
               fill

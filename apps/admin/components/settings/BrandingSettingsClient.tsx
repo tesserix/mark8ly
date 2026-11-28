@@ -12,6 +12,7 @@ import {
   FileText,
   Search,
   Scroll,
+  Stamp,
 } from "lucide-react";
 
 import type {
@@ -22,6 +23,7 @@ import type {
 } from "@/lib/api/marketplace-api";
 import { HomepageTab } from "./HomepageTab";
 import { SeoTab } from "./SeoTab";
+import { WatermarkTab } from "./WatermarkTab";
 import type { StoreInfo } from "./HomepageTab.helpers";
 import { FooterSectionsEditor } from "./FooterSectionsEditor";
 import { ImageUploadInput } from "./ImageUploadInput";
@@ -47,6 +49,8 @@ interface BrandingSettingsClientProps {
   // list (not the trimmed summaries used for the footer editor), so
   // the parent server component owns the data fetch + render.
   pagesContent?: ReactNode;
+  // Clean original of the first active product, for the Watermark preview.
+  previewImageUrl?: string | null;
 }
 
 type Tab =
@@ -57,6 +61,7 @@ type Tab =
   | "footer"
   | "seo"
   | "policies"
+  | "watermark"
   | "advanced";
 
 const TABS: { key: Tab; label: string; icon: typeof Image }[] = [
@@ -67,6 +72,7 @@ const TABS: { key: Tab; label: string; icon: typeof Image }[] = [
   { key: "footer", label: "Footer", icon: Link2 },
   { key: "seo", label: "SEO", icon: Search },
   { key: "policies", label: "Policies", icon: Scroll },
+  { key: "watermark", label: "Watermark", icon: Stamp },
   { key: "advanced", label: "Advanced", icon: Code },
 ];
 
@@ -88,6 +94,7 @@ export function BrandingSettingsClient({
   store,
   themeContent,
   pagesContent,
+  previewImageUrl = null,
 }: BrandingSettingsClientProps) {
   const { toast } = useToast();
   const searchParams = useSearchParams();
@@ -104,6 +111,7 @@ export function BrandingSettingsClient({
       "footer",
       "seo",
       "policies",
+      "watermark",
       "advanced",
     ];
     return valid.includes(param as Tab) ? (param as Tab) : "identity";
@@ -229,6 +237,15 @@ export function BrandingSettingsClient({
         )}
         {tab === "policies" && (
           <PoliciesTab form={form} patch={patch} editable={editable} />
+        )}
+        {tab === "watermark" && (
+          <WatermarkTab
+            form={form}
+            patch={patch}
+            editable={editable}
+            previewImageUrl={previewImageUrl}
+            storeName={store.name}
+          />
         )}
         {tab === "advanced" && (
           <AdvancedTab form={form} patch={patch} editable={editable} />
@@ -697,15 +714,18 @@ export function ToggleSwitch({
   checked,
   onChange,
   disabled,
+  label,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  label?: string;
 }) {
   return (
     <button
       type="button"
       role="switch"
+      aria-label={label}
       aria-checked={checked}
       onClick={() => !disabled && onChange(!checked)}
       disabled={disabled}

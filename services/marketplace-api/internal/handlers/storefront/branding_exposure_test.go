@@ -41,6 +41,14 @@ func TestPublicBrandingExposureIsExactlyWhatTheCommentClaims(t *testing.T) {
 		// #749: merchant contact address. Withheld from this
 		// unauthenticated endpoint — see the PublicBrandingResponse doc.
 		"SupportEmail": {},
+
+		// Product-image watermark settings: applied server-side at upload,
+		// nothing for a shopper to read.
+		"WatermarkEnabled":   {},
+		"WatermarkMark":      {},
+		"WatermarkPlacement": {},
+		"WatermarkSize":      {},
+		"WatermarkOpacity":   {},
 	}
 
 	public := map[string]struct{}{}

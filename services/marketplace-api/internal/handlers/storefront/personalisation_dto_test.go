@@ -19,8 +19,8 @@ func strp(s string) *string { return &s }
 func intp(i int) *int       { return &i }
 
 func TestToStorefrontPersonalisationFields_NothingIsNil(t *testing.T) {
-	require.Nil(t, storefront.ToStorefrontPersonalisationFields(nil, testMediaBase))
-	require.Nil(t, storefront.ToStorefrontPersonalisationFields([]product.PersonalisationField{}, testMediaBase))
+	require.Nil(t, storefront.ToStorefrontPersonalisationFields(nil, testMediaBase, nil))
+	require.Nil(t, storefront.ToStorefrontPersonalisationFields([]product.PersonalisationField{}, testMediaBase, nil))
 }
 
 // The buyer's view is narrower than the merchant's, and the things it
@@ -36,7 +36,7 @@ func TestToStorefrontPersonalisationFields_WithholdsMerchantOnlyData(t *testing.
 		PrintArea:        &area,
 	}}
 
-	out := storefront.ToStorefrontPersonalisationFields(in, testMediaBase)
+	out := storefront.ToStorefrontPersonalisationFields(in, testMediaBase, nil)
 	require.Len(t, out, 1)
 
 	blob, err := json.Marshal(out[0])
@@ -81,7 +81,7 @@ func TestToStorefrontPersonalisationFields_CarriesThePriceImpact(t *testing.T) {
 			},
 		},
 		{ID: "f2", Kind: product.PersonalisationKindCheckbox, Label: "Gift wrap", PriceDelta: &wrap},
-	}, testMediaBase)
+	}, testMediaBase, nil)
 
 	require.Len(t, out[0].Options, 2)
 	require.Equal(t, "Gloss", out[0].Options[1].Label)
@@ -99,7 +99,7 @@ func TestToStorefrontPersonalisationFields_SendsOptionIdAndLabelOnly(t *testing.
 		Options: []product.PersonalisationOption{
 			{ID: "o1", Value: "matte_internal", Label: "Matte"},
 		},
-	}}, testMediaBase)
+	}}, testMediaBase, nil)
 	blob, err := json.Marshal(out[0])
 	require.NoError(t, err)
 	require.NotContains(t, string(blob), "matte_internal")
@@ -149,7 +149,7 @@ func TestToStorefrontPersonalisationFields_MockupIsAllOrNothing(t *testing.T) {
 				[]product.PersonalisationField{{
 					ID: "f1", Kind: product.PersonalisationKindImage,
 					MockupStorageKey: tc.key, PrintArea: tc.area,
-				}}, tc.base)
+				}}, tc.base, nil)
 			require.Len(t, out, 1)
 			if tc.want {
 				require.NotNil(t, out[0].MockupURL)
@@ -170,7 +170,7 @@ func TestToStorefrontPersonalisationFields_MockupURLJoinsCleanly(t *testing.T) {
 		[]product.PersonalisationField{{
 			ID: "f1", Kind: product.PersonalisationKindImage,
 			MockupStorageKey: strp("tenants/t1/m/a.jpg"), PrintArea: &area,
-		}}, "https://cdn.mark8ly.com/")
+		}}, "https://cdn.mark8ly.com/", nil)
 	require.NotNil(t, out[0].MockupURL)
 	require.Equal(t, "https://cdn.mark8ly.com/tenants/t1/m/a.jpg", *out[0].MockupURL)
 }
@@ -181,7 +181,7 @@ func TestToStorefrontPersonalisationFields_CurvedSurface(t *testing.T) {
 	out := storefront.ToStorefrontPersonalisationFields([]product.PersonalisationField{{
 		ID: "f1", ProductID: "p1", Key: "name", Label: "Name", Kind: product.PersonalisationKindImage,
 		MockupStorageKey: strp("tenants/t1/mockups/abc/mug.jpg"), PrintArea: &area,
-	}}, testMediaBase)
+	}}, testMediaBase, nil)
 	blob, err := json.Marshal(out[0])
 	require.NoError(t, err)
 	require.Contains(t, string(blob), `"print_area":{"x":10,"y":10,"w":50,"h":50,"surface":"curved"}`)

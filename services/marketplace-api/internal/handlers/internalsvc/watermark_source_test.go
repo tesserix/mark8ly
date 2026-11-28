@@ -27,8 +27,8 @@ func seedWMBranding(t *testing.T, db *gorm.DB, s seedStore, enabled bool, logo *
 	t.Helper()
 	require.NoError(t, db.Exec(`
 		INSERT INTO store_branding (tenant_id, store_id, logo_url, watermark_enabled, watermark_mark,
-			watermark_placement, watermark_opacity, watermark_size)
-		VALUES (?, ?, ?, ?, 'logo', 'centre', 40, 'large')`, s.tenantID, s.storeID, logo, enabled).Error)
+			watermark_placement, watermark_opacity, watermark_size, watermark_color, watermark_direction)
+		VALUES (?, ?, ?, ?, 'logo', 'centre', 40, 'large', 'dark', 'vertical')`, s.tenantID, s.storeID, logo, enabled).Error)
 }
 
 func seedWMProduct(t *testing.T, db *gorm.DB, s seedStore) uuid.UUID {
@@ -90,6 +90,8 @@ func TestWatermarkSource200(t *testing.T) {
 	require.Equal(t, "centre", body["placement"])
 	require.EqualValues(t, 40, body["opacity"])
 	require.Equal(t, "large", body["size"])
+	require.Equal(t, "dark", body["color"])
+	require.Equal(t, "vertical", body["direction"])
 	require.Equal(t, "logo", body["mark_kind"])
 	require.Equal(t, logo, body["logo_url"])
 	require.Equal(t, "Acme Roasters", body["store_name"])

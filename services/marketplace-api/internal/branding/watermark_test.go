@@ -61,4 +61,21 @@ func TestDefaultBrandingWatermarkDefaults(t *testing.T) {
 	require.Equal(t, "bottom-right", b.WatermarkPlacement)
 	require.Equal(t, 30, b.WatermarkOpacity)
 	require.Equal(t, "medium", b.WatermarkSize)
+	require.Equal(t, "original", b.WatermarkColor)
+	require.Equal(t, "diagonal", b.WatermarkDirection)
+}
+
+func TestUpdateValidatesWatermarkColorAndDirection(t *testing.T) {
+	err := wmField(t, UpdateInput{WatermarkColor: ptr("red")})
+	require.Error(t, err)
+	requireField(t, err, "watermark_color")
+	err = wmField(t, UpdateInput{WatermarkDirection: ptr("spiral")})
+	require.Error(t, err)
+	requireField(t, err, "watermark_direction")
+	for _, c := range []string{"original", "white", "dark"} {
+		require.NoError(t, wmField(t, UpdateInput{WatermarkColor: ptr(c)}))
+	}
+	for _, d := range []string{"diagonal", "horizontal", "vertical"} {
+		require.NoError(t, wmField(t, UpdateInput{WatermarkDirection: ptr(d)}))
+	}
 }

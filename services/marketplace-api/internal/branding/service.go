@@ -109,6 +109,8 @@ type UpdateInput struct {
 	WatermarkPlacement *string
 	WatermarkSize      *string
 	WatermarkOpacity   *int
+	WatermarkColor     *string
+	WatermarkDirection *string
 }
 
 // Update validates and persists branding changes.
@@ -339,6 +341,18 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (*StoreBranding, e
 		}
 		b.WatermarkOpacity = *in.WatermarkOpacity
 	}
+	if in.WatermarkColor != nil {
+		if !WatermarkColors[*in.WatermarkColor] {
+			return nil, apperrors.ValidationFailed("watermark_color", "must be original, white or dark")
+		}
+		b.WatermarkColor = *in.WatermarkColor
+	}
+	if in.WatermarkDirection != nil {
+		if !WatermarkDirections[*in.WatermarkDirection] {
+			return nil, apperrors.ValidationFailed("watermark_direction", "must be diagonal, horizontal or vertical")
+		}
+		b.WatermarkDirection = *in.WatermarkDirection
+	}
 
 	// Policies.
 	if in.ReturnPolicy != nil {
@@ -378,6 +392,8 @@ func defaultBranding(storeID uuid.UUID) *StoreBranding {
 		WatermarkPlacement: "bottom-right",
 		WatermarkOpacity:   30,
 		WatermarkSize:      "medium",
+		WatermarkColor:     "original",
+		WatermarkDirection: "diagonal",
 	}
 }
 

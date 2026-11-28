@@ -38,7 +38,7 @@ func TestBrandingPutRoundTripsWatermark(t *testing.T) {
 		return rec
 	}
 
-	rec := do(http.MethodPut, `{"watermark_enabled":true,"watermark_placement":"repeated","watermark_opacity":45}`)
+	rec := do(http.MethodPut, `{"watermark_enabled":true,"watermark_placement":"repeated","watermark_opacity":45,"watermark_color":"dark","watermark_direction":"vertical"}`)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
 	// Persisted state is what GET reads back.
@@ -52,8 +52,14 @@ func TestBrandingPutRoundTripsWatermark(t *testing.T) {
 	require.EqualValues(t, 45, resp["watermark_opacity"])
 	require.Equal(t, "logo", resp["watermark_mark"])
 	require.Equal(t, "medium", resp["watermark_size"])
+	require.Equal(t, "dark", resp["watermark_color"])
+	require.Equal(t, "vertical", resp["watermark_direction"])
 
 	rec = do(http.MethodPut, `{"watermark_opacity":61}`)
 	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
 	require.Contains(t, rec.Body.String(), "watermark_opacity")
+
+	rec = do(http.MethodPut, `{"watermark_color":"red"}`)
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+	require.Contains(t, rec.Body.String(), "watermark_color")
 }

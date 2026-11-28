@@ -139,6 +139,12 @@ export function WatermarkTab({
                 <Radio key={v} name="wm-color" label={l} value={v} checked={form.watermark_color === v} disabled={off} onSelect={() => patch({ watermark_color: v })} />
               ))}
             </div>
+            {form.watermark_mark === "logo" && form.watermark_color !== "original" && (
+              // White/Dark recolour the logo's whole shape, so an opaque logo becomes a solid box.
+              <p className="text-xs text-foreground-secondary">
+                White and Dark work best with a logo that has a transparent background. Otherwise use Shop name.
+              </p>
+            )}
           </fieldset>
 
           <fieldset className="space-y-2" disabled={off}>

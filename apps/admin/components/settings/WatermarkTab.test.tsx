@@ -42,6 +42,19 @@ describe("WatermarkTab", () => {
     expect(screen.getByText("Add a shop logo on the Identity tab to use it here.")).toBeTruthy();
   });
 
+  it("hints at transparent logos only for a logo mark in White or Dark", () => {
+    const hint = "White and Dark work best with a logo that has a transparent background. Otherwise use Shop name.";
+    const { rerender } = setup({ watermark_color: "dark" });
+    expect(screen.getByText(hint)).toBeTruthy();
+    const props = { patch: vi.fn(), editable: true, previewImageUrl: null, storeName: "Acme" };
+    rerender(<WatermarkTab form={{ ...base, watermark_color: "white" }} {...props} />);
+    expect(screen.getByText(hint)).toBeTruthy();
+    rerender(<WatermarkTab form={{ ...base, watermark_color: "original" }} {...props} />);
+    expect(screen.queryByText(hint)).toBeNull();
+    rerender(<WatermarkTab form={{ ...base, watermark_mark: "name", watermark_color: "dark" }} {...props} />);
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+
   it("changing opacity patches watermark_opacity", () => {
     const { patch } = setup();
     fireEvent.change(screen.getByRole("slider", { name: /opacity/i }), { target: { value: "40" } });

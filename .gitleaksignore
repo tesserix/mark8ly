@@ -3,3 +3,7 @@
 57713b3bbb6e199dab6179d26b30fa6f16954896:.github/workflows/mobile-admin-build.yml:generic-api-key:15
 # Historical mocked test call contains only a GitHub secret variable name and repository identifier.
 1ba845f366320320b34d2e2a39099626cbb6d661:scripts/ops/tests/test_sync_secret_openbao.py:generic-api-key:44
+# Watermark logo host allowlist (storage.googleapis.com, cdn.mark8ly.com) — public hostnames, not a key.
+9589cc67e4b101fad3f4714a872ac5c8a8d99362:apps/admin/components/settings/WatermarkTab.tsx:generic-api-key:29
+dcc10ef3b2eb7f0164d0c182727db51246cffd08:apps/storefront/lib/watermark/handler.ts:generic-api-key:26
+111c64aed3bc20e444e5faf25f380be064a66157:docs/superpowers/plans/2026-11-27-product-image-watermark.md:generic-api-key:295

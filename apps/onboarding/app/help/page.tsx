@@ -79,7 +79,7 @@ const CATEGORIES: ReadonlyArray<FaqCategory> = [
         // Mirrors SUPPORTED_SHIPPING_COUNTRY_CODES in app/onboarding/page.tsx.
         question: "Which countries can I sell from?",
         answer:
-          "You can open a Mark8ly store if your business is in Australia, New Zealand, the UK, Ireland, the US, Canada, India, France, Germany, Italy, the Netherlands or Spain. Your buyers can be anywhere your shipping reaches.",
+          "You can open a Mark8ly store if your business is in Australia, New Zealand, the UK, Ireland, the US, Canada, India, France, Germany, Italy, the Netherlands or Spain. For now, your store sells to buyers in the same country as your business.",
       },
     ],
   },

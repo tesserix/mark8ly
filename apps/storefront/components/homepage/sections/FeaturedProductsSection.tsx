@@ -8,6 +8,7 @@ import Link from "next/link";
 import type { HomepageSection, StorefrontProduct } from "@/lib/api/marketplace-api";
 import type { StorefrontTheme } from "@repo/ui/storefront-theme";
 import { fetchProductsBySlugs, listProducts } from "@/lib/api/marketplace-api";
+import { isMediaRoute, mediaLoader } from "@/lib/media-image";
 
 const MAX_SLUGS = 6;
 
@@ -74,7 +75,8 @@ export async function FeaturedProductsSection({
               // render-path clean without blocking layout.
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={p.media[0].url}
+                // ~800px card: ask for the canonical 1080 bucket instead of 302ing to 1600.
+                src={isMediaRoute(p.media[0].url) ? mediaLoader({ src: p.media[0].url, width: 1080 }) : p.media[0].url}
                 alt={p.media[0].alt ?? p.title}
                 width={800}
                 height={800}

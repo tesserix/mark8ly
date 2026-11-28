@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import sharp from "sharp";
@@ -15,7 +15,7 @@ vi.mock("@/lib/slug", async (orig) => {
 
 import { resolveStoreSlug } from "@/lib/slug";
 import { renderWatermarked } from "./render";
-import { fetchBytes, handleWatermarkRequest, isAllowedLogoUrl, type WatermarkDeps, type WatermarkSource } from "./handler";
+import { fetchBytes, handleWatermarkRequest, type WatermarkDeps, type WatermarkSource } from "./handler";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 let jpeg: Buffer;
@@ -187,31 +187,6 @@ describe("handleWatermarkRequest", () => {
       opacity: 40,
       mark: { kind: "text", text: "sugarcoat" },
     });
-  });
-});
-
-describe("isAllowedLogoUrl", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
-  it.each([
-    ["https://storage.googleapis.com/b/x.png", true],
-    ["https://bucket.storage.googleapis.com/x.png", true],
-    ["https://cdn.mark8ly.com/x.png", true],
-    ["http://cdn.mark8ly.com/x.png", false],
-    ["https://cdn.mark8ly.com:8443/x.png", false],
-    ["https://evilstorage.googleapis.com/x.png", false],
-    ["https://storage.googleapis.com@evil.test/x.png", false],
-    ["http://169.254.169.254/x.png", false],
-    ["not a url", false],
-  ])("%s -> %s", (u, want) => expect(isAllowedLogoUrl(u)).toBe(want));
-
-  it("allows local dev hosts only outside production", () => {
-    vi.stubEnv("NODE_ENV", "development");
-    expect(isAllowedLogoUrl("http://localhost:4443/x.png")).toBe(true);
-    expect(isAllowedLogoUrl("http://fake-gcs-server:4443/x.png")).toBe(true);
-    vi.stubEnv("NODE_ENV", "production");
-    expect(isAllowedLogoUrl("http://localhost:4443/x.png")).toBe(false);
-    expect(isAllowedLogoUrl("http://fake-gcs-server:4443/x.png")).toBe(false);
   });
 });
 

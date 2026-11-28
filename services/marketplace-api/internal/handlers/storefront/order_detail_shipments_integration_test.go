@@ -20,9 +20,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/tax"
 	"github.com/mark8ly/marketplace-api/pkg/testdb"
 )
 
@@ -164,4 +166,21 @@ func TestLoadShipments_OwnCourierExposesNameAndHTTPSLinkOnly(t *testing.T) {
 	b, err := json.Marshal(got[2])
 	require.NoError(t, err)
 	require.NotContains(t, string(b), "tracking_url")
+}
+
+// Rates are stored as fractions; StringFixed(2) used to turn 0.04875 into "0.05".
+func TestLoadTaxLines_SendsTheFractionAtFullPrecision(t *testing.T) {
+	db := testdb.NewTx(t)
+	_, orderID := seedShipmentsOrder(t, db)
+	oid := uuid.MustParse(orderID)
+	require.NoError(t, tax.NewRepository().SaveTaxLines(context.Background(), db, oid, []tax.TaxLine{
+		{Description: "IGST 18%", Rate: decimal.RequireFromString("0.18"), Amount: decimal.RequireFromString("1.80")},
+		{Description: "State", Rate: decimal.RequireFromString("0.0825"), Amount: decimal.RequireFromString("0.83")},
+		{Description: "City", Rate: decimal.RequireFromString("0.04875"), Amount: decimal.RequireFromString("0.49")},
+	}))
+
+	got := (&OrderDetailHandler{db: db}).loadTaxLines(context.Background(), oid)
+
+	require.Len(t, got, 3)
+	require.Equal(t, []string{"0.18", "0.0825", "0.04875"}, []string{got[0].Rate, got[1].Rate, got[2].Rate})
 }

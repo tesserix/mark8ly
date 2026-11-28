@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   buildWatermarkSvg,
+  isAllowedLogoUrl,
   type WatermarkMarkInput,
   type WatermarkPlacement,
   type WatermarkSize,
@@ -24,26 +25,6 @@ const SIZES: [WatermarkSize, string][] = [
   ["large", "Large"],
 ];
 
-// Mirrors the storefront's isAllowedLogoUrl (apps/storefront/lib/watermark/handler.ts).
-// The preview injects the SVG as HTML and the builder does not check the href scheme.
-const LOGO_HOSTS = ["storage.googleapis.com", "cdn.mark8ly.com"];
-const DEV_LOGO_HOSTS = ["localhost", "fake-gcs-server"];
-function isAllowedLogoUrl(u: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(u);
-  } catch {
-    return false;
-  }
-  if (url.username || url.password) return false;
-  const h = url.hostname;
-  if (url.protocol === "https:" && !url.port && (LOGO_HOSTS.includes(h) || h.endsWith(".storage.googleapis.com"))) return true;
-  return (
-    process.env.NODE_ENV !== "production" &&
-    (url.protocol === "http:" || url.protocol === "https:") &&
-    DEV_LOGO_HOSTS.includes(h)
-  );
-}
 
 function Radio({
   name, label, value, checked, disabled, onSelect,
@@ -74,7 +55,7 @@ export function WatermarkTab({
   const [natural, setNatural] = useState({ width: 800, height: 600 });
   const hasLogo = !!form.logo_url;
   const mark: WatermarkMarkInput =
-    form.watermark_mark === "logo" && form.logo_url && isAllowedLogoUrl(form.logo_url)
+    form.watermark_mark === "logo" && form.logo_url && isAllowedLogoUrl(form.logo_url, process.env.NODE_ENV !== "production")
       ? { kind: "logo", href: form.logo_url }
       : { kind: "text", text: storeName };
   const svg = buildWatermarkSvg({

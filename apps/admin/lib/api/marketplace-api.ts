@@ -1112,7 +1112,7 @@ export interface AdminOrderAddress {
 
 export interface AdminOrderTaxLine {
   description: string; // "CGST 9%", "IGST 18%", "VAT 20%", "CA State Tax"
-  rate: string;        // decimal as string
+  rate: string;        // fraction as a decimal string ("0.0825" = 8.25%)
   amount: string;      // decimal as string
   jurisdiction?: string;
 }

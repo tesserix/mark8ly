@@ -26,13 +26,22 @@
 # NOT widen this to cover `public/**` or all `.txt` files; a real secret
 # committed there should still fail the build.
 
+# SECOND ENTRY: the watermark logo-host allowlist (`["storage.googleapis.com",
+# "cdn.mark8ly.com"]`, packages/ui/src/watermark.ts) trips generic-api-key,
+# which takes `cdn.mark8ly.com` as the "secret". It is a public hostname. The
+# regex is anchored to that exact secret (allowlist regexes test the extracted
+# secret, not the line), so nothing longer or different can match it. This
+# replaces per-commit fingerprints in .gitleaksignore, which every squash-merge
+# invalidated.
+
 [extend]
 useDefault = true
 
 [allowlist]
-description = "IndexNow ownership key — public by protocol (see lib/seo/indexnow.ts)"
+description = "IndexNow ownership key and the watermark logo hostname — both public"
 regexes = [
   '''e34fd3ce8f958568aee4d51b05b53271''',
+  '''^cdn\.mark8ly\.com$''',
 ]
 paths = [
   '''apps/onboarding/public/[0-9a-f]{32}\.txt''',

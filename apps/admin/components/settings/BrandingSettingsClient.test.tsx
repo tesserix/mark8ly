@@ -70,9 +70,10 @@ describe("BrandingSettingsClient save", () => {
       watermark_opacity: 40,
     });
 
-    // Clean: no leave-site prompt, Save disabled, no Reset.
+    // Clean: no leave-site prompt, Save disabled, no Reset. The toast fires inside the
+    // transition, so the button can still read "Saving..." for a render: wait it out.
+    expect(await screen.findByRole("button", { name: /saved|save changes/i })).toBeDisabled();
     expect(beforeUnloadBlocked()).toBe(false);
-    expect(screen.getByRole("button", { name: /saved|save changes/i })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
   });
 
@@ -83,7 +84,7 @@ describe("BrandingSettingsClient save", () => {
     await waitFor(() => expect(success).toHaveBeenCalled());
 
     fireEvent.change(screen.getByLabelText("Opacity"), { target: { value: "50" } });
-    await userEvent.click(screen.getByRole("button", { name: /saved|save changes/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /saved|save changes/i }));
     await waitFor(() => expect(updateBrandingAction).toHaveBeenCalledTimes(2));
     expect(updateBrandingAction).toHaveBeenLastCalledWith({ watermark_opacity: 50 });
   });
@@ -94,6 +95,8 @@ describe("BrandingSettingsClient save", () => {
     await userEvent.click(screen.getByRole("switch", { name: "Watermark product images" }));
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Nope.");
+    // The alert can render while the transition is still pending, and the guard is off while pending.
+    await screen.findByRole("button", { name: "Save changes" });
     expect(beforeUnloadBlocked()).toBe(true);
   });
 });

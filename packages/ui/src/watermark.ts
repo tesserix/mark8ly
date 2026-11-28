@@ -106,3 +106,27 @@ export function buildWatermarkSvg(i: {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><g opacity="${opacity / 100}">${body}</g></svg>`;
 }
+
+// Shared so the storefront's logo fetch (SSRF guard) and the admin preview
+// (which injects the href as HTML) accept exactly the same urls.
+const LOGO_HOSTS = ["storage.googleapis.com", "cdn.mark8ly.com"];
+const DEV_LOGO_HOSTS = ["localhost", "fake-gcs-server"];
+
+// The caller decides `allowDevHosts` (process.env.NODE_ENV !== "production") so
+// this shared package reads no env of its own.
+export function isAllowedLogoUrl(u: string, allowDevHosts = false): boolean {
+  let url: URL;
+  try {
+    url = new URL(u);
+  } catch {
+    return false;
+  }
+  if (url.username || url.password) return false;
+  const h = url.hostname;
+  if (url.protocol === "https:" && !url.port && (LOGO_HOSTS.includes(h) || h.endsWith(".storage.googleapis.com"))) return true;
+  return (
+    allowDevHosts &&
+    (url.protocol === "http:" || url.protocol === "https:") &&
+    DEV_LOGO_HOSTS.includes(h)
+  );
+}

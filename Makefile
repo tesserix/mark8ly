@@ -179,6 +179,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./internal/subscription/planchange/... \
 	    ./internal/subscription/readonly/... \
 	    ./internal/subscription/statemachine/... \
+	    ./internal/tax/... \
 	    ./internal/tenantpurge/... \
 	    ./internal/ticket/... \
 	    ./internal/vendor/... \

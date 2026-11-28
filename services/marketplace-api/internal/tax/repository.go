@@ -81,7 +81,8 @@ func (gormRepository) SaveTaxLines(ctx context.Context, db *gorm.DB, orderID uui
 		}
 
 		rows := make([]OrderTaxLine, 0, len(lines))
-		for _, l := range lines {
+		now := time.Now()
+		for i, l := range lines {
 			rows = append(rows, OrderTaxLine{
 				ID:           uuid.New(),
 				OrderID:      orderID,
@@ -89,6 +90,8 @@ func (gormRepository) SaveTaxLines(ctx context.Context, db *gorm.DB, orderID uui
 				Rate:         l.Rate,
 				Amount:       l.Amount,
 				Jurisdiction: l.Jurisdiction,
+				// 1µs apart (Postgres resolution) so GetTaxLines' created_at order is the calculator's order.
+				CreatedAt: now.Add(time.Duration(i) * time.Microsecond),
 			})
 		}
 

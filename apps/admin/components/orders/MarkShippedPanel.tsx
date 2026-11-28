@@ -6,6 +6,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@tesserix/web";
 
 import {
   markShippedAction,
@@ -103,20 +104,21 @@ export function MarkShippedPanel({
   };
 
   const courierSelect = (
-    <label className="flex flex-col gap-1 text-sm">
-      Courier
-      <select
-        className={inputCls}
-        value={courierId}
-        onChange={(e) => setCourierId(e.target.value)}
-      >
-        {couriers.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="flex flex-col gap-1 text-sm">
+      <span id="ship-courier-label">Courier</span>
+      <Select value={courierId} onValueChange={setCourierId}>
+        <SelectTrigger aria-labelledby="ship-courier-label" className="w-full">
+          <SelectValue placeholder="Choose a courier" />
+        </SelectTrigger>
+        <SelectContent>
+          {couriers.map((c) => (
+            <SelectItem key={c.id} value={c.id}>
+              {c.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 
   const trackingInput = (

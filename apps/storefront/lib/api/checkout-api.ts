@@ -245,7 +245,7 @@ export interface OrderShipment {
 
 export interface OrderTaxLine {
   description: string;
-  rate: string;
+  rate: string; // fraction as a decimal string ("0.0825" = 8.25%)
   amount: string;
   jurisdiction?: string;
 }

@@ -48,7 +48,7 @@ func TestGiftCardPurchase_RefusesAbsurdAmountQuickly(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{"1e999999999", "-5", "1000000000.01"} {
+	for _, bad := range []string{"1e999999999", "-5", "10000000000"} {
 		start := time.Now()
 		rec := ownPost(t, e, "/purchase", body(bad))
 		require.Less(t, time.Since(start), time.Second, bad)

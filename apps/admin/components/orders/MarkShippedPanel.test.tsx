@@ -9,6 +9,20 @@ vi.mock("@/app/(admin)/orders/[id]/shipping-actions", () => ({
   updateTrackingAction: (...a: unknown[]) => updateTrackingAction(...a),
 }));
 
+// The house Select is a Radix popover; stand in a native <select> for JSDOM,
+// labelled by the trigger's aria-labelledby, as TaxIdForm.test does.
+vi.mock("@tesserix/web", () => ({
+  Select: ({ value, onValueChange, children }: { value: string; onValueChange: (v: string) => void; children: React.ReactNode }) => (
+    <select aria-labelledby="ship-courier-label" value={value} onChange={(e) => onValueChange(e.target.value)}>
+      {children}
+    </select>
+  ),
+  SelectTrigger: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  SelectValue: () => null,
+  SelectContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  SelectItem: ({ value, children }: { value: string; children: React.ReactNode }) => <option value={value}>{children}</option>,
+}));
+
 import { MarkShippedPanel } from "./MarkShippedPanel";
 
 const couriers = [

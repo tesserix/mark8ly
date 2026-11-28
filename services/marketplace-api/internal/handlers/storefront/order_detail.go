@@ -182,7 +182,9 @@ type storefrontOrderResponse struct {
 // storefrontTaxLineResponse is the public view of one persisted
 // order_tax_lines row.
 type storefrontTaxLineResponse struct {
-	Description  string `json:"description"`
+	Description string `json:"description"`
+	// Rate is the fraction at full precision ("0.0825" = 8.25%), the same
+	// contract as the admin order endpoint. Renderers multiply by 100.
 	Rate         string `json:"rate"`
 	Amount       string `json:"amount"`
 	Jurisdiction string `json:"jurisdiction,omitempty"`
@@ -411,7 +413,7 @@ func (h *OrderDetailHandler) loadTaxLines(ctx context.Context, orderID uuid.UUID
 	for _, r := range rows {
 		out = append(out, storefrontTaxLineResponse{
 			Description:  r.Description,
-			Rate:         r.Rate.StringFixed(2),
+			Rate:         r.Rate.String(),
 			Amount:       r.Amount.StringFixed(2),
 			Jurisdiction: r.Jurisdiction,
 		})

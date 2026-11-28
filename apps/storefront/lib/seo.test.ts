@@ -23,13 +23,13 @@ describe("buildProductJsonLd images", () => {
     if (saved !== undefined) process.env.STOREFRONT_BASE_DOMAIN = saved;
   });
 
-  it("absolutises route urls and leaves absolute ones alone", () => {
+  it("absolutises route urls at the canonical width and leaves absolute ones alone", () => {
     const ld = buildProductJsonLd(
       { slug: "sugarcoat" } as never,
       product(["/media/p/abc/0123456789ab", "https://storage.googleapis.com/b/k.jpg"]),
     );
     expect(ld.image).toEqual([
-      "https://sugarcoat.mark8ly.com/media/p/abc/0123456789ab",
+      "https://sugarcoat.mark8ly.com/media/p/abc/0123456789ab?w=1600",
       "https://storage.googleapis.com/b/k.jpg",
     ]);
   });

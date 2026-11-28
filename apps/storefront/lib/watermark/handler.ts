@@ -1,4 +1,4 @@
-import type { WatermarkPlacement, WatermarkSize } from "@repo/ui/watermark";
+import { isAllowedLogoUrl, type WatermarkPlacement, type WatermarkSize } from "@repo/ui/watermark";
 
 import { resolveStoreSlug } from "@/lib/slug";
 
@@ -24,8 +24,6 @@ export type WatermarkDeps = {
   fetchBytes(url: string, maxBytes: number, timeoutMs: number): Promise<Buffer>;
 };
 
-export const LOGO_HOSTS = ["storage.googleapis.com", "cdn.mark8ly.com"];
-const DEV_LOGO_HOSTS = ["localhost", "fake-gcs-server"];
 
 const SOURCE_MAX_BYTES = 25_000_000;
 const SOURCE_TIMEOUT_MS = 5000;
@@ -35,18 +33,6 @@ const KINDS = new Set(["p", "m"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; // lowercase only, as marketplace-api emits
 const VERSION = /^[0-9a-f]{12}$/; // watermark.Version: 12 hex chars of a sha256
 
-export function isAllowedLogoUrl(u: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(u);
-  } catch {
-    return false;
-  }
-  if (url.username || url.password) return false;
-  const h = url.hostname;
-  if (url.protocol === "https:" && !url.port && (LOGO_HOSTS.includes(h) || h.endsWith(".storage.googleapis.com"))) return true;
-  return process.env.NODE_ENV !== "production" && (url.protocol === "http:" || url.protocol === "https:") && DEV_LOGO_HOSTS.includes(h);
-}
 
 /** Fetch with a byte cap enforced while streaming and a whole-request timeout. Rejects non-2xx. */
 export async function fetchBytes(url: string, maxBytes: number, timeoutMs: number): Promise<Buffer> {
@@ -95,7 +81,7 @@ export async function handleWatermarkRequest(
     let mark: { kind: "logo"; png: Buffer } | { kind: "text"; text: string };
     if (src.mark_kind === "logo") {
       // A disallowed logo is an error, not a fallback to the name mark.
-      if (!src.logo_url || !isAllowedLogoUrl(src.logo_url)) throw new Error("logo url not allowed");
+      if (!src.logo_url || !isAllowedLogoUrl(src.logo_url, process.env.NODE_ENV !== "production")) throw new Error("logo url not allowed");
       mark = { kind: "logo", png: await prepareLogo(await deps.fetchBytes(src.logo_url, LOGO_MAX_BYTES, LOGO_TIMEOUT_MS)) };
     } else {
       mark = { kind: "text", text: pickMarkText(src.store_name, src.store_slug) };

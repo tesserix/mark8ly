@@ -41,7 +41,7 @@ export interface DocumentStore {
 // totals strip (CGST / SGST / IGST / VAT / state+county+city splits).
 export interface DocumentTaxLine {
   description: string;
-  rate: string; // decimal as string, e.g. "9.00"
+  rate: string; // fraction as a decimal string, e.g. "0.09" = 9%
   amount: string; // decimal as string
   jurisdiction?: string;
 }

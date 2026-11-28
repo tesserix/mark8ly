@@ -5,6 +5,7 @@ import type {
   StorefrontBranding,
   StorefrontProduct,
 } from "@/lib/api/marketplace-api";
+import { isMediaRoute, mediaLoader } from "@/lib/media-image";
 
 /**
  * Per-tenant metadata helper.
@@ -145,7 +146,9 @@ export function buildProductJsonLd(
   const url = `${canonicalUrl(store.slug)}/products/${product.handle}`;
   const images = product.media
     .filter((m) => m.media_type === "image")
-    .map((m) => new URL(m.url, canonicalUrl(store.slug)).toString());
+    // Route srcs carry the canonical width so crawlers get the image, not a 302.
+    .map((m) => isMediaRoute(m.url) ? mediaLoader({ src: m.url, width: 1600 }) : m.url)
+    .map((u) => new URL(u, canonicalUrl(store.slug)).toString());
   const { min, max, currency_code } = product.price_range;
   const availability = product.variants.some((v) => v.in_stock)
     ? "https://schema.org/InStock"

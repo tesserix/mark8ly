@@ -1377,7 +1377,7 @@ func (h *CheckoutExtHandler) QuoteTax(
 		}
 	}
 
-	calc, err := tax.NewCalculator(sc.TaxStrategy, sc.TaxRate, taxjarAPIKey, taxjarMode)
+	calc, err := tax.NewCalculator(sc.TaxStrategy, sc.TaxRate, store.CountryCode, taxjarAPIKey, taxjarMode)
 	if err != nil {
 		return nil, fmt.Errorf("tax calculator init: %w", err)
 	}

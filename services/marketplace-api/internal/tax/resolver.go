@@ -2,6 +2,7 @@ package tax
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/shopspring/decimal"
 )
@@ -13,7 +14,7 @@ import (
 //   - "india_gst" — IndiaGSTCalculator; rate and taxjarAPIKey are ignored
 //   - "taxjar"    — TaxJarCalculator; taxjarAPIKey is required, taxjarMode
 //     selects live vs sandbox
-func NewCalculator(strategy string, rate *float64, taxjarAPIKey string, taxjarMode string) (Calculator, error) {
+func NewCalculator(strategy string, rate *float64, countryCode string, taxjarAPIKey string, taxjarMode string) (Calculator, error) {
 	switch strategy {
 	case "flat":
 		if rate == nil {
@@ -29,8 +30,9 @@ func NewCalculator(strategy string, rate *float64, taxjarAPIKey string, taxjarMo
 		// being taxed at 10× (1000%) and dropping a ~$130 phantom
 		// shipping tax onto every order.
 		r := decimal.NewFromFloat(*rate).Div(decimal.NewFromInt(100))
-		desc := fmt.Sprintf("Tax %s%%", decimal.NewFromFloat(*rate).String())
-		return NewFlatCalculator(r, desc), nil
+		// The name only: FlatCalculator appends "N% on items", so putting the
+		// rate here too printed "Tax 10% 10% on items" on invoices.
+		return NewFlatCalculator(r, TaxName(countryCode)), nil
 
 	case "india_gst":
 		return NewIndiaGSTCalculator(), nil
@@ -43,5 +45,18 @@ func NewCalculator(strategy string, rate *float64, taxjarAPIKey string, taxjarMo
 
 	default:
 		return nil, fmt.Errorf("tax: unknown strategy %q", strategy)
+	}
+}
+
+// TaxName is the name buyers know their sales tax by, used as the label on
+// flat-rate tax lines ("GST 10% on items"). Unlisted countries get "Tax".
+func TaxName(countryCode string) string {
+	switch strings.ToUpper(strings.TrimSpace(countryCode)) {
+	case "AU", "NZ", "IN", "SG":
+		return "GST"
+	case "GB", "IE", "FR", "DE", "IT", "NL", "ES":
+		return "VAT"
+	default:
+		return "Tax"
 	}
 }

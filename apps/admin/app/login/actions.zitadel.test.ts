@@ -222,7 +222,9 @@ describe("signInWithZitadel", () => {
 
   it("maps an AuthBffError to {ok: false, code, message} via fail(), without leaking the password", async () => {
     zitadelLoginMock.mockRejectedValue(
-      new AuthBffError(401, "invalid_credentials", "Wrong login name or password"),
+      // What auth-bff really sends: {"error":"invalid_credentials"} and no
+      // message, so auth-bff.ts falls back to "HTTP 401".
+      new AuthBffError(401, "invalid_credentials", "HTTP 401"),
     );
 
     const result = await signInWithZitadel(input);
@@ -230,9 +232,21 @@ describe("signInWithZitadel", () => {
     expect(result).toEqual({
       ok: false,
       code: "invalid_credentials",
-      message: "Wrong login name or password",
+      message: "Incorrect email or password.",
     });
     expect(JSON.stringify(result)).not.toContain(SUBMITTED_PASSWORD);
+  });
+
+  it("never shows the bare HTTP status fallback for a code it has no copy for", async () => {
+    zitadelLoginMock.mockRejectedValue(new AuthBffError(503, "zitadel_unavailable", "HTTP 503"));
+
+    const result = await signInWithZitadel(input);
+
+    expect(result).toEqual({
+      ok: false,
+      code: "zitadel_unavailable",
+      message: "Something went wrong. Please try again.",
+    });
   });
 
   it("passes the User-Agent and X-Forwarded-For from the incoming request to zitadelLogin, not empty strings", async () => {

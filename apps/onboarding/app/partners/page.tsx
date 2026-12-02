@@ -10,7 +10,7 @@ import {
 export const metadata = {
   title: "Agency partners",
   description:
-    "The Mark8ly Agency Partner Programme: 20% of the subscription fees we collect from every store you refer, for as long as it pays.",
+    "The Mark8ly Agency Partner Programme: your own partner code that gives your clients a longer free trial on their Mark8ly store.",
   alternates: { canonical: "/partners" },
   robots: { index: false, follow: false },
 };
@@ -19,19 +19,14 @@ export default function PartnersPage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Agency Partner Programme · October 2026"
+        eyebrow="Agency Partner Programme · December 2026"
         title={<>Partner with Mark8ly.</>}
-        lede="For studios and freelancers who build brands for independent sellers. Set your clients up with their own store, keep billing for your work, and earn a share of every subscription you bring in."
+        lede="For studios and freelancers who build brands for independent sellers. Set your clients up with their own store, give them a longer start with your partner code, and keep billing for your work."
       />
 
       <Prose>
         <h2>What you get</h2>
         <ul>
-          <li>
-            <strong>20% of the subscription fees we collect</strong> from each
-            store you refer, for as long as that store keeps paying for
-            Mark8ly.
-          </li>
           <li>
             <strong>Your own partner code and link</strong>, for example{" "}
             <code>mark8ly.com/onboarding?promo=YOURCODE</code>. Clients who
@@ -39,9 +34,17 @@ export default function PartnersPage() {
             standard 90.
           </li>
           <li>
+            <strong>Your work stays yours.</strong> You set your own prices
+            and bill clients directly. We don&rsquo;t take a cut.
+          </li>
+          <li>
             <strong>No fee to join</strong> and no targets to hit.
           </li>
         </ul>
+        <p>
+          We don&rsquo;t pay commission or referral fees. The code is a
+          benefit for your clients.
+        </p>
         <p>
           To join, email <MailLink email="partners@mark8ly.com" /> with your
           studio&rsquo;s name and website, and we&rsquo;ll send your code.
@@ -55,66 +58,25 @@ export default function PartnersPage() {
           (&ldquo;you&rdquo;).
         </p>
 
-        <h3>What counts as a referred store</h3>
+        <h3>Partner codes</h3>
         <ul>
           <li>
-            The store signed up with your code or your link, <strong>or</strong>{" "}
-            you tell us about it within 30 days of its signup.
-          </li>
-          <li>
-            One partner per store. If two partners claim the same store, the
-            code used at signup wins.
-          </li>
-          <li>
-            Your own stores, and stores of your own business, don&rsquo;t earn
-            commission.
+            A code&rsquo;s benefit applies to a store when the store signs up
+            with your code or your link.
           </li>
           <li>
             The store owner creates and owns their account. You can build and
             run it for them with their permission.
           </li>
-        </ul>
-
-        <h3>How commission is worked out</h3>
-        <ul>
           <li>
-            20% of the subscription fees we actually receive from the store,
-            excluding GST or other sales taxes and payment processing fees.
-          </li>
-          <li>
-            No commission on the free trial, refunds, chargebacks or unpaid
-            invoices. If a payment we paid commission on is later refunded,
-            we deduct it from your next payout.
-          </li>
-          <li>
-            Commission is on Mark8ly subscription fees only. It doesn&rsquo;t
-            apply to the store&rsquo;s own sales.
-          </li>
-        </ul>
-
-        <h3>How you get paid</h3>
-        <ul>
-          <li>
-            Quarterly by bank transfer, within 30 days of the end of each
-            quarter (March, June, September, December).
-          </li>
-          <li>
-            We pay once you&rsquo;re owed at least A$50. Anything less carries
-            over to the next quarter.
-          </li>
-          <li>Each payout comes with a statement listing the stores and amounts.</li>
-          <li>
-            You&rsquo;re responsible for your own taxes. Australian partners
-            registered for GST send us a tax invoice for each payout.
+            We can change what a code gives new signups with 30 days&rsquo;
+            notice by email. Stores that already signed up keep what they
+            were given.
           </li>
         </ul>
 
         <h3>Your work with clients</h3>
         <ul>
-          <li>
-            You set your own prices for your services and bill clients
-            directly. We don&rsquo;t take a cut of that.
-          </li>
           <li>
             We don&rsquo;t build custom features or integrations for partners
             at this stage. Support for the stores comes through our normal
@@ -131,25 +93,13 @@ export default function PartnersPage() {
           </li>
         </ul>
 
-        <h3>Changes and ending</h3>
+        <h3>Ending</h3>
         <ul>
-          <li>
-            <strong>Stores you&rsquo;ve referred keep earning 20% for as long
-            as they pay</strong>, even if we later change these terms or close
-            the programme to new referrals.
-          </li>
-          <li>
-            We can change other terms, or the rate for future referrals, with
-            90 days&rsquo; notice by email.
-          </li>
-          <li>
-            Either side can leave at any time by email. Commission already
-            earned is still paid.
-          </li>
+          <li>Either side can leave at any time by email.</li>
           <li>
             If a partner breaks these terms (for example spam, fake signups
-            or misleading claims), we can end the partnership straight away
-            and withhold commission on the affected stores.
+            or misleading claims), we can end the partnership and deactivate
+            their code straight away.
           </li>
         </ul>
         <p>

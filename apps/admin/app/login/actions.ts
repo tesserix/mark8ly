@@ -73,9 +73,21 @@ type Result<T> =
   | { ok: true; data: T }
   | { ok: false; code: string; message: string };
 
+// auth-bff answers a rejected sign-in with a bare code and no message, so
+// without this the client fallback "HTTP 401" is what the merchant read.
+const AUTH_ERROR_COPY: Record<string, string> = {
+  invalid_credentials: "Incorrect email or password.",
+  invalid_totp: "That code didn't work. Check it and try again.",
+};
+
 function fail(err: unknown): { ok: false; code: string; message: string } {
   if (err instanceof PlatformApiError || err instanceof AuthBffError) {
-    return { ok: false, code: err.code, message: err.message };
+    const message =
+      AUTH_ERROR_COPY[err.code] ??
+      (/^HTTP \d+$/.test(err.message)
+        ? "Something went wrong. Please try again."
+        : err.message);
+    return { ok: false, code: err.code, message };
   }
   // An error we didn't anticipate (e.g. a thrown LoginResponseError from
   // parseLoginResponse) must never surface as user-facing copy — that

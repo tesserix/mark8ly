@@ -11,7 +11,7 @@
 # the repo root.
 
 # ─── deps ──────────────────────────────────────────────────────────────
-FROM ghcr.io/tesserix/base-node-builder-24:20261121@sha256:d943de643648e72c791e8224559d2669145230ae7d45ac93bd6b1bc228ba344b AS deps
+FROM ghcr.io/tesserix/base-node-builder-24:20261202@sha256:06cf29df1f17687a20de75edea5f6447aeb49384f8192e98e489254f2415339f AS deps
 USER 0:0
 WORKDIR /src
 
@@ -33,7 +33,7 @@ COPY packages/ui/package.json ./packages/ui/
 RUN npm ci --no-audit --no-fund
 
 # ─── builder ───────────────────────────────────────────────────────────
-FROM ghcr.io/tesserix/base-node-builder-24:20261121@sha256:d943de643648e72c791e8224559d2669145230ae7d45ac93bd6b1bc228ba344b AS builder
+FROM ghcr.io/tesserix/base-node-builder-24:20261202@sha256:06cf29df1f17687a20de75edea5f6447aeb49384f8192e98e489254f2415339f AS builder
 USER 0:0
 WORKDIR /src
 COPY --from=deps /src/node_modules ./node_modules
@@ -93,7 +93,7 @@ RUN --mount=type=secret,id=APPLICATION_BUILD_SECRET \
 # Next.js standalone output for a workspace ends up at
 # apps/onboarding/.next/standalone/ with the monorepo directory layout
 # preserved, so the entrypoint is apps/onboarding/server.js.
-FROM ghcr.io/tesserix/base-node-runtime-24:20261121@sha256:61c6894a3d4872acd7a9a8890d22bb28432d7acf988c819470650b1f8cf7fb5d AS runtime
+FROM ghcr.io/tesserix/base-node-runtime-24:20261202@sha256:236ede3bc55c2ddf3a109c03bbe6658989019093812c24ad048c24ac7da4eebd AS runtime
 USER 0:0
 RUN apk add --no-cache 'zlib>=1.3.2-r1' \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx

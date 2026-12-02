@@ -10,7 +10,7 @@ import {
 export const metadata = {
   title: "Agency partners",
   description:
-    "The Mark8ly Agency Partner Programme: your own partner code that gives your clients a longer free trial on their Mark8ly store.",
+    "The Mark8ly Agency Partner Programme: a longer free trial for your clients, a free store for your studio, and help with your first client.",
   alternates: { canonical: "/partners" },
   robots: { index: false, follow: false },
 };
@@ -38,12 +38,19 @@ export default function PartnersPage() {
             and bill clients directly. We don&rsquo;t take a cut.
           </li>
           <li>
+            <strong>A free store for your studio</strong>, for demos and
+            practice builds, for as long as you&rsquo;re a partner.
+          </li>
+          <li>
+            <strong>Help with your first client.</strong> We&rsquo;ll set up
+            your first client&rsquo;s store alongside you, at no cost.
+          </li>
+          <li>
             <strong>No fee to join</strong> and no targets to hit.
           </li>
         </ul>
         <p>
-          We don&rsquo;t pay commission or referral fees. The code is a
-          benefit for your clients.
+          We don&rsquo;t pay commission or referral fees.
         </p>
         <p>
           To join, email <MailLink email="partners@mark8ly.com" /> with your
@@ -72,6 +79,19 @@ export default function PartnersPage() {
             We can change what a code gives new signups with 30 days&rsquo;
             notice by email. Stores that already signed up keep what they
             were given.
+          </li>
+        </ul>
+
+        <h3>Your studio store</h3>
+        <ul>
+          <li>
+            One store per partner, for your own demos and practice builds.
+            It isn&rsquo;t for running a client&rsquo;s business or for
+            reselling.
+          </li>
+          <li>
+            It stays free while you&rsquo;re a partner. If you leave, we&rsquo;ll
+            give you 30 days to export it or move it onto a paid plan.
           </li>
         </ul>
 

@@ -8,9 +8,6 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return NextResponse.json(
     {
-      clientId: process.env.OPENPANEL_CLIENT_ID || null,
-      apiUrl: process.env.OPENPANEL_API_URL || null,
-      scriptUrl: process.env.OPENPANEL_SCRIPT_URL || null,
       posthogKey: process.env.POSTHOG_KEY || null,
       posthogHost: process.env.POSTHOG_HOST || null,
     },

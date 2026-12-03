@@ -30,7 +30,7 @@ export function buildCsp(nonce: string, env = process.env.NODE_ENV): string {
     // static.cloudflareinsights.com: Cloudflare Web Analytics injects its
     // beacon at the edge, outside our source, so lib/csp/allowlist.test.ts
     // cannot see it.
-    `script-src 'self' 'nonce-${nonce}'${devEval} https://*.razorpay.com https://analytics.tesserix.app https://static.cloudflareinsights.com`,
+    `script-src 'self' 'nonce-${nonce}'${devEval} https://*.razorpay.com https://static.cloudflareinsights.com`,
     // Merchants inject branded CSS via <style> (sanitizeCss in app/layout.tsx).
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",

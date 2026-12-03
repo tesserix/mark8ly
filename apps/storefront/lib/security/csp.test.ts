@@ -24,7 +24,7 @@ describe("buildCsp", () => {
     const scriptSrc = directives(buildCsp("n")).get("script-src")!;
     expect(scriptSrc).not.toContain("'strict-dynamic'");
     expect(scriptSrc).toContain("https://*.razorpay.com");
-    expect(scriptSrc).toContain("https://analytics.tesserix.app");
+    expect(scriptSrc).not.toContain("analytics.tesserix.app");
   });
 
   // Injected by Cloudflare at the edge without our nonce, so only the host

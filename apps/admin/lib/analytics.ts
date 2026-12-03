@@ -11,7 +11,13 @@ export type AdminEvent =
   | "product_create_failed"
   | "storefront_theme_saved"
   | "domain_added"
-  | "payment_provider_saved";
+  | "payment_provider_saved"
+  // Lifecycle: why sellers leave or change plan. Properties carry enum codes
+  // only (exit/survey reason, plan, role), never the free-text feedback.
+  | "account_deleted"
+  | "subscription_cancelled"
+  | "cancellation_save_offer_accepted"
+  | "plan_changed";
 
 type OpenPanelQueue = (method: string, ...args: unknown[]) => void;
 
@@ -19,10 +25,25 @@ function op(): OpenPanelQueue | undefined {
   return (window as unknown as { op?: OpenPanelQueue }).op;
 }
 
-/** Records an admin action. A no-op for each tool that isn't configured or loaded. */
-export function trackEvent(name: AdminEvent, properties?: Record<string, string | number | boolean>) {
+/**
+ * Records an admin action. A no-op for each tool that isn't configured or loaded.
+ * Pass `beforeRedirect` when a full page navigation follows (logout after
+ * account deletion): PostHog then sends at once over a beacon instead of
+ * batching, so the event isn't lost with the page.
+ */
+export function trackEvent(
+  name: AdminEvent,
+  properties?: Record<string, string | number | boolean>,
+  options?: { beforeRedirect?: boolean },
+) {
   op()?.("track", name, properties);
-  if (posthog.__loaded) posthog.capture(name, properties);
+  if (posthog.__loaded) {
+    posthog.capture(
+      name,
+      properties,
+      options?.beforeRedirect ? { send_instantly: true, transport: "sendBeacon" } : undefined,
+    );
+  }
 }
 
 /**

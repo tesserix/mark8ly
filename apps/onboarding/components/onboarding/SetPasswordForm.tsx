@@ -31,6 +31,7 @@ import {
   validateNewPassword,
 } from "@/lib/auth/password-policy";
 import { useOnboardingStore } from "@/lib/store/onboarding-store";
+import { captureSignupCompleted } from "@/lib/posthog";
 
 interface Props {
   sessionId: string;
@@ -124,6 +125,7 @@ export function SetPasswordForm({ sessionId, email }: Props) {
         setSubmitError(r.message);
         return;
       }
+      captureSignupCompleted(r.data.tenantId);
       if (r.data.slug) {
         setSubmitted({ email, sessionId, businessName: "", slug: r.data.slug, countryCode: "", currencyCode: "", timezone: "", taxId: "", migrationType: "new", whoisUrl: "", screenshotUrl: "" });
       }

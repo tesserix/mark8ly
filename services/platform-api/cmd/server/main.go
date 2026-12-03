@@ -221,7 +221,7 @@ func main() {
 	}
 	onboardingRepo := onboarding.NewRepository(conn)
 	onboardingSvc := onboarding.NewService(onboarding.Config{
-		RocketChatEnabled: cfg.RocketChatEnabled,
+		RocketChatEnabled: operatorNoticesEnabled(cfg),
 		DB:                conn,
 		Repo:              onboardingRepo,
 		Classifier: onboarding.NewClassifier(
@@ -351,7 +351,7 @@ func main() {
 	// that function's doc and newAccountService's doc for the trap this
 	// avoids.
 	accountSvc := newAccountService(conn, tenantRepo, fga, accountDeleter, outbox.EnqueueAfter, log)
-	if cfg.RocketChatEnabled {
+	if operatorNoticesEnabled(cfg) {
 		accountSvc.EnableDeletedNotice(vendorClient)
 	}
 	deletedNotice, err := deletedNoticeHandler(cfg)

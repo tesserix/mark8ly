@@ -17,11 +17,29 @@ describe("analytics config route", () => {
     vi.stubEnv("OPENPANEL_SCRIPT_URL", "https://analytics.tesserix.app/op1.js");
 
     const { GET } = await import("./route");
-    await expect(GET().json()).resolves.toEqual({
+    await expect(GET().json()).resolves.toMatchObject({
       clientId: "a-client-id",
       apiUrl: "https://analytics.tesserix.app/api",
       scriptUrl: "https://analytics.tesserix.app/op1.js",
     });
+  });
+
+  it("serves the PostHog key and host supplied at runtime", async () => {
+    vi.stubEnv("POSTHOG_KEY", "phc_test");
+    vi.stubEnv("POSTHOG_HOST", "https://eu.i.posthog.com");
+
+    const { GET } = await import("./route");
+    await expect(GET().json()).resolves.toMatchObject({
+      posthogKey: "phc_test",
+      posthogHost: "https://eu.i.posthog.com",
+    });
+  });
+
+  it("reports a null PostHog key when PostHog is not configured", async () => {
+    vi.stubEnv("POSTHOG_KEY", "");
+
+    const { GET } = await import("./route");
+    await expect(GET().json()).resolves.toMatchObject({ posthogKey: null });
   });
 
   it("reports a null client id when analytics is not configured", async () => {

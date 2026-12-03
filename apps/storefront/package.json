@@ -23,6 +23,7 @@
     "@tesserix/web": "^2.4.2",
     "next": "^16.4.2",
     "postcss": "^8.5.8",
+    "posthog-js": "1.456.7",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "react-markdown": "^10.1.0",

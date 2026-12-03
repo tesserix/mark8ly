@@ -18,6 +18,11 @@ type Config struct {
 	RocketChatToken   string `envconfig:"ROCKETCHAT_AUTH_TOKEN"`
 	RocketChatRoomID  string `envconfig:"ROCKETCHAT_ONBOARDING_ROOM_ID"`
 
+	// Slack takes over the signup and store-deleted notices from Rocket.Chat
+	// when enabled. The webhook URL is a credential and comes from OpenBao.
+	SlackNoticesEnabled bool   `envconfig:"SLACK_NOTICES_ENABLED" default:"false"`
+	SlackWebhookURL     string `envconfig:"SLACK_WEBHOOK_URL"`
+
 	Env         string `envconfig:"ENV" default:"dev"`
 	HTTPPort    int    `envconfig:"HTTP_PORT" default:"8086"`
 	DatabaseURL string `envconfig:"DATABASE_URL" required:"true"`

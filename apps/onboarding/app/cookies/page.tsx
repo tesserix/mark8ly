@@ -16,7 +16,7 @@ export default function CookiePolicyPage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Last updated · April 2026"
+        eyebrow="Last updated · December 2026"
         title={<>Cookies.</>}
         lede="The small text files we use, why, and how to turn them off."
       />
@@ -58,12 +58,22 @@ export default function CookiePolicyPage() {
 
         <h3>Analytics</h3>
         <p>
-          We are working toward using a single, privacy-respecting analytics
-          cookie so we can understand how the product is used in aggregate
-          and make it better. Where consent is required by law (EU, UK, and
-          other regions with similar rules), no analytics cookie is set
-          until you opt in. A consent banner for those regions is rolling
-          out in 2026.
+          We do not use analytics cookies. Our product analytics
+          (PostHog, hosted in the EU) and Cloudflare Web Analytics run in
+          cookieless mode: they store nothing in your browser and count
+          visits with an anonymous identifier that changes every day.
+          Because nothing is stored on your device, there is no analytics
+          cookie to consent to.
+        </p>
+        <p>
+          On mark8ly.com we keep one small first-party record in your
+          browser&rsquo;s local storage: the campaign link that brought you
+          here (its UTM tags, the page you landed on and the referring site,
+          with any other URL parameters removed). It is sent with your
+          sign-up so we can tell which campaign led to it and holds no
+          personal details. After 90 days it is no longer used, and your
+          next visit replaces it with a fresh record. You can remove it at
+          any time by clearing site data for mark8ly.com in your browser.
         </p>
 
         <h2>2. Third-party cookies</h2>
@@ -96,10 +106,10 @@ export default function CookiePolicyPage() {
         <h2>4. Consent posture</h2>
         <p>
           Strictly-necessary cookies are set without consent because the
-          service cannot run without them. Analytics cookies — when we enable
-          them — require consent where applicable law (GDPR, UK GDPR, ePrivacy
-          Directive) requires it. Functional cookies ride on your continued
-          use of the service.
+          service cannot run without them. We set no analytics cookies (see
+          above). If we ever introduce one, we will ask for consent first
+          where applicable law (GDPR, UK GDPR, ePrivacy Directive) requires
+          it. Functional cookies ride on your continued use of the service.
         </p>
 
         <h2>5. Changes</h2>

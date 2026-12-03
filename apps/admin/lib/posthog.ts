@@ -78,6 +78,11 @@ export function initPostHog(key: string, host: string): void {
     disable_surveys: true,
     // Everything ships in our bundle, so the CSP has nothing extra to allow.
     disable_external_dependency_loading: true,
+    // No cookies or browser storage: the cookie policy promises no analytics
+    // cookie without consent, and there is no consent banner. PostHog counts
+    // visitors with a daily-salted server-side hash instead. Requires
+    // "Enable cookieless tracking" in the PostHog project settings, which is on.
+    cookieless_mode: "always",
     before_send: scrubEvent,
   });
 }

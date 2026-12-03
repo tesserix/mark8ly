@@ -5,9 +5,26 @@ vi.mock("posthog-js", () => ({ default: ph }));
 
 import { initPostHog } from "./posthog";
 
+// These apps test in Node; initPostHog only ever runs in a browser, so give
+// it the little of window/document that clearing old PostHog storage needs.
+const cookies: string[] = [];
+const removed: string[] = [];
+vi.stubGlobal("document", {
+  set cookie(value: string) {
+    cookies.push(value);
+  },
+});
+vi.stubGlobal("window", {
+  location: { hostname: "store.mark8ly.com" },
+  localStorage: { removeItem: (k: string) => removed.push(k) },
+  sessionStorage: { removeItem: (k: string) => removed.push(k) },
+});
+
 afterEach(() => {
   ph.__loaded = false;
   vi.clearAllMocks();
+  cookies.length = 0;
+  removed.length = 0;
 });
 
 describe("initPostHog", () => {
@@ -23,6 +40,13 @@ describe("initPostHog", () => {
       disable_session_recording: true,
       disable_external_dependency_loading: true,
     });
+  });
+
+  it("clears the pre-cookieless PostHog cookie and storage first", () => {
+    initPostHog("phc_test", "https://eu.i.posthog.com");
+    expect(removed).toEqual(["ph_phc_test_posthog", "ph_phc_test_posthog"]);
+    expect(cookies).toContain("ph_phc_test_posthog=; Max-Age=0; Path=/; SameSite=Lax; Domain=.mark8ly.com");
+    expect(cookies).toContain("ph_phc_test_posthog=; Max-Age=0; Path=/; SameSite=Lax; Domain=.store.mark8ly.com");
   });
 
   it("does not start twice", () => {

@@ -1,4 +1,10 @@
-# Otto support chat — currently hidden from the UI
+# Otto support chat — hidden and being shut down
+
+**3 Dec 2026:** Otto is being shut down to cut hosting cost (tesserix-k8s
+`docs/cost-consolidation-plan-2026-12-03.md`, Step 2). Every Otto surface is
+hidden first (table below); then the `support-platform` Otto service and the
+legacy `mark8ly-otto` deployment are removed in tesserix-k8s. Re-enabling
+means restoring the service as well as un-commenting these surfaces.
 
 Otto is the real-time customer↔staff support chat service. As of this
 doc the backend is fully implemented + deployed, but both the
@@ -16,6 +22,8 @@ surgical change.
 | Admin nav — Audit log | Nav entry commented out | same file |
 | Admin route `/support/live-chat` | Returns `notFound()` so direct URL hits also 404 | `apps/admin/app/(admin)/support/live-chat/page.tsx` |
 | Admin route `/support/audit-log` | Returns `notFound()` | `apps/admin/app/(admin)/support/audit-log/page.tsx` |
+| Admin — Platform support chat | `PlatformChat` section removed; ticket form and list stay | `apps/admin/app/(admin)/support/platform/page.tsx` |
+| Admin — notification bell | Live-chat notification kinds no longer link to `/support/live-chat` | `apps/admin/components/shell/NotificationBell.tsx` |
 
 ## What's still running
 

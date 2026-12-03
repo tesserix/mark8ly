@@ -82,10 +82,11 @@ function hrefFor(n: NotificationItem): string | null {
       return "/customers/reviews";
     case "low_stock":
       return id ? `/products/${id}` : "/products";
+    // Live chat is off while Otto is shut down (docs/otto-disabled.md).
     case "new_support_message":
     case "support_chat_pending":
     case "support_escalated":
-      return "/support/live-chat";
+      return null;
     case "new_ticket":
     case "ticket_reply":
       return id ? `/support/tickets/${id}` : "/support/tickets";

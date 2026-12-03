@@ -64,9 +64,34 @@ export function scrubEvent(
   return event;
 }
 
+/**
+ * Removes the cookie and storage PostHog wrote before it ran cookieless.
+ * cookieless_mode stops new writes but leaves the old ph_<key>_posthog
+ * cookie (365-day expiry, set on the parent domain) and its localStorage
+ * twin, which the cookie policy says we do not keep.
+ */
+export function clearLegacyPostHogStorage(key: string): void {
+  const name = `ph_${key}_posthog`;
+  try {
+    window.localStorage.removeItem(name);
+    window.sessionStorage.removeItem(name);
+  } catch {
+    // Storage unavailable; nothing to clear.
+  }
+  const expired = `${name}=; Max-Age=0; Path=/; SameSite=Lax`;
+  document.cookie = expired;
+  // The cookie was set for the parent domain (e.g. .mark8ly.com), so try
+  // every parent of this host; the browser ignores the ones that don't apply.
+  const parts = window.location.hostname.split(".");
+  for (let i = 0; i < parts.length - 1; i++) {
+    document.cookie = `${expired}; Domain=.${parts.slice(i).join(".")}`;
+  }
+}
+
 /** Starts PostHog once. A no-op when already started. */
 export function initPostHog(key: string, host: string): void {
   if (posthog.__loaded) return;
+  clearLegacyPostHogStorage(key);
   posthog.init(key, {
     api_host: host,
     person_profiles: "identified_only",

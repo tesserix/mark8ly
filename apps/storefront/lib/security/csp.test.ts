@@ -27,6 +27,14 @@ describe("buildCsp", () => {
     expect(scriptSrc).toContain("https://analytics.tesserix.app");
   });
 
+  // Injected by Cloudflare at the edge without our nonce, so only the host
+  // allowlist lets it run.
+  it("allows the Cloudflare Web Analytics beacon", () => {
+    expect(directives(buildCsp("n")).get("script-src")).toContain(
+      "https://static.cloudflareinsights.com",
+    );
+  });
+
   it("no longer allowlists the retired GIP sign-in SDK host", () => {
     const d = directives(buildCsp("n"));
     expect(d.get("script-src")).not.toContain("accounts.google.com");

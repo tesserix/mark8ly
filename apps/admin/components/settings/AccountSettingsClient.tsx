@@ -17,6 +17,7 @@ import {
   deleteTenantAccountAction,
 } from "@/app/(admin)/settings/actions";
 import { useToast } from "@/components/feedback/Toaster";
+import { trackEvent } from "@/lib/analytics";
 
 interface AccountSettingsClientProps {
   profile: AccountProfile | null;
@@ -666,6 +667,12 @@ export function DeleteAccountSection({ isOwner }: { isOwner: boolean }) {
       if (!result.ok) {
         toast.error("Couldn't delete account", result.message);
       } else {
+        // The reason code only; the free-text detail can name people.
+        trackEvent(
+          "account_deleted",
+          { role: isOwner ? "owner" : "member", reason: reason || "none" },
+          { beforeRedirect: true },
+        );
         window.location.href = "/logout";
       }
     });

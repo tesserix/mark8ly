@@ -28,6 +28,7 @@ import {
 } from '@/lib/api/subscription/hooks/usePlanChange'
 import { useToast } from '@/components/feedback/Toaster'
 import { subscriptionCopy } from '@/lib/copy/subscription'
+import { trackEvent } from '@/lib/analytics'
 import { formatBillingDate } from '@/lib/format/date'
 import {
   isImmediateChange,
@@ -351,6 +352,12 @@ export function PlanChangeClient({ storeId }: PlanChangeClientProps) {
 
       const isScheduled =
         result.result === 'downgrade_scheduled'
+
+      trackEvent('plan_changed', {
+        plan: selectedPlan,
+        period: selectedPeriod,
+        scheduled: isScheduled,
+      })
 
       if (isScheduled) {
         toast.success(copy.toastScheduled)

@@ -81,3 +81,15 @@ export function initPostHog(key: string, host: string): void {
     before_send: scrubEvent,
   });
 }
+
+/**
+ * Marks the end of signup and ties this anonymous visit (with its UTM
+ * campaign) to the new tenant, by ID only. Admin identifies by the same
+ * tenant ID, so signup and activation join into one person in PostHog.
+ * A no-op when PostHog isn't running.
+ */
+export function captureSignupCompleted(tenantId: string): void {
+  if (!posthog.__loaded || !tenantId) return;
+  posthog.identify(tenantId);
+  posthog.capture("signup_completed", { tenant_id: tenantId });
+}

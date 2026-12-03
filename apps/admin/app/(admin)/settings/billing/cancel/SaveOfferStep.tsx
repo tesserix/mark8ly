@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation'
 import { useRevertCancellation } from '@/lib/api/subscription/hooks/useCancellation'
 import { useToast } from '@/components/feedback/Toaster'
 import { cancellationCopy } from '@/lib/copy/cancellation'
+import { trackEvent } from '@/lib/analytics'
 
 const copy = cancellationCopy.saveOfferStep
 const toastReverted = cancellationCopy.toastReverted
@@ -34,6 +35,7 @@ export function SaveOfferStep({ storeId, onDecline }: SaveOfferStepProps) {
   function handleAccept() {
     revert.mutate(undefined, {
       onSuccess: () => {
+        trackEvent('cancellation_save_offer_accepted')
         toast.success(toastReverted)
         router.push('/settings/billing')
       },

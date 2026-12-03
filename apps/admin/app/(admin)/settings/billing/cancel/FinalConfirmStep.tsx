@@ -14,6 +14,7 @@ import { useSubmitCancellation } from '@/lib/api/subscription/hooks/useCancellat
 import { useToast } from '@/components/feedback/Toaster'
 import { cancellationCopy } from '@/lib/copy/cancellation'
 import { formatBillingDate } from '@/lib/format/date'
+import { trackEvent } from '@/lib/analytics'
 
 const copy = cancellationCopy.finalStep
 
@@ -40,6 +41,8 @@ export function FinalConfirmStep({ storeId, reason, feedback }: FinalConfirmStep
       { survey_reason: reason || undefined, accept_save_offer: false },
       {
         onSuccess: () => {
+          // The survey reason code only; the free-text feedback stays out.
+          trackEvent('subscription_cancelled', { reason: reason || 'none' })
           toast.success(cancellationCopy.toastCancelled)
         },
         onError: () => {

@@ -29,7 +29,17 @@ describe("PostHog", () => {
   it("captures the event once PostHog has started", () => {
     ph.__loaded = true;
     trackEvent("payment_provider_saved", { provider: "stripe" });
-    expect(ph.capture).toHaveBeenCalledWith("payment_provider_saved", { provider: "stripe" });
+    expect(ph.capture).toHaveBeenCalledWith("payment_provider_saved", { provider: "stripe" }, undefined);
+  });
+
+  it("sends at once over a beacon when a full page redirect follows", () => {
+    ph.__loaded = true;
+    trackEvent("account_deleted", { role: "owner" }, { beforeRedirect: true });
+    expect(ph.capture).toHaveBeenCalledWith(
+      "account_deleted",
+      { role: "owner" },
+      { send_instantly: true, transport: "sendBeacon" },
+    );
   });
 
   it("identifies by tenant ID and registers tenant/store, once, without OpenPanel", () => {

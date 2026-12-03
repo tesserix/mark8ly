@@ -34,8 +34,7 @@ function devEval(env: string | undefined): string {
 
 // static.cloudflareinsights.com: Cloudflare Web Analytics injects its beacon
 // at the edge without our nonce, so only this host entry lets it run.
-const SCRIPT_HOSTS =
-  "https://analytics.tesserix.app https://static.cloudflareinsights.com";
+const SCRIPT_HOSTS = "https://static.cloudflareinsights.com";
 
 function policy(scriptSrc: string): string {
   return [

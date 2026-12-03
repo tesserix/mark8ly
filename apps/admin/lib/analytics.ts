@@ -19,14 +19,8 @@ export type AdminEvent =
   | "cancellation_save_offer_accepted"
   | "plan_changed";
 
-type OpenPanelQueue = (method: string, ...args: unknown[]) => void;
-
-function op(): OpenPanelQueue | undefined {
-  return (window as unknown as { op?: OpenPanelQueue }).op;
-}
-
 /**
- * Records an admin action. A no-op for each tool that isn't configured or loaded.
+ * Records an admin action. A no-op until PostHog is configured and loaded.
  * Pass `beforeRedirect` when a full page navigation follows (logout after
  * account deletion): PostHog then sends at once over a beacon instead of
  * batching, so the event isn't lost with the page.
@@ -36,7 +30,6 @@ export function trackEvent(
   properties?: Record<string, string | number | boolean>,
   options?: { beforeRedirect?: boolean },
 ) {
-  op()?.("track", name, properties);
   if (posthog.__loaded) {
     posthog.capture(
       name,
@@ -49,28 +42,21 @@ export function trackEvent(
 /**
  * Ties this browser's analytics to the tenant (and current store) by ID only,
  * so sessions can be grouped per seller without sending an email or name.
- * Both tools start after a config fetch, so this waits for each of them.
+ * PostHog starts after a config fetch, so this waits for it.
  */
 export function useAnalyticsTenant(tenantId: string | undefined, storeId: string | undefined) {
   useEffect(() => {
     if (!tenantId) return;
     const props = { tenant_id: tenantId, store_id: storeId ?? "" };
-    let sentOp = false;
-    let sentPh = false;
     let tries = 0;
     const timer = setInterval(() => {
-      const send = op();
-      if (send && !sentOp) {
-        send("identify", { profileId: tenantId });
-        send("setGlobalProperties", props);
-        sentOp = true;
-      }
-      if (posthog.__loaded && !sentPh) {
+      if (posthog.__loaded) {
         posthog.identify(tenantId);
         posthog.register(props);
-        sentPh = true;
+        clearInterval(timer);
+      } else if (++tries >= 20) {
+        clearInterval(timer);
       }
-      if ((sentOp && sentPh) || ++tries >= 20) clearInterval(timer);
     }, 500);
     return () => clearInterval(timer);
   }, [tenantId, storeId]);

@@ -77,13 +77,20 @@ const SUB_PROCESSORS: ReadonlyArray<SubProcessor> = [
     location: "United States",
     transfer: "Standard Contractual Clauses via GitHub DPA",
   },
+  {
+    vendor: "PostHog",
+    purpose: "Product analytics for mark8ly.com, merchant admin and storefronts: page views, sign-up and setup steps, campaign (UTM) attribution",
+    data: "Page path and campaign tags (other URL parameters removed before sending), referrer, browser and device type, merchant account ID for signed-in merchants. Cookieless: nothing is stored in the visitor's browser; the IP address is used only for a daily-rotating anonymous hash and is not stored. No names, emails, order or payment data.",
+    location: "European Union (AWS eu-central-1, Frankfurt)",
+    transfer: "Processed in the EU; Standard Contractual Clauses via PostHog DPA",
+  },
 ];
 
 export default function SubProcessorsPage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Last updated · April 2026"
+        eyebrow="Last updated · December 2026"
         title={<>Sub-processors.</>}
         lede="The vendors we use to run Mark8ly, what they do, and where your data sits."
       />

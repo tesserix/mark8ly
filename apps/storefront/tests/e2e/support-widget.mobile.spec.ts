@@ -32,7 +32,10 @@ async function boxOf(locator: Locator): Promise<Box> {
   return box as Box;
 }
 
-test("compact launcher keeps clear of the hero and nav; panel fits the screen", async ({
+// The Otto chat widget is unmounted while Otto is shut down
+// (docs/otto-disabled.md). Un-skip with the widget, and add the spec back
+// to the --grep pin in .github/workflows/e2e-storefront.yml.
+test.skip("compact launcher keeps clear of the hero and nav; panel fits the screen", async ({
   page,
   request,
 }) => {

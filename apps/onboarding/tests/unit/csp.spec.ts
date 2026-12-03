@@ -35,7 +35,7 @@ test("the static policy still needs unsafe-inline", () => {
 test("both policies allow the same external scripts", () => {
   const strict = directives(buildCsp("n", "sha256-x")).get("script-src")!;
   const relaxed = directives(buildStaticCsp()).get("script-src")!;
-  for (const host of ["https://analytics.tesserix.app"]) {
+  for (const host of ["https://static.cloudflareinsights.com"]) {
     expect(strict, `strict policy must allow ${host}`).toContain(host);
     expect(relaxed, `static policy must allow ${host}`).toContain(host);
   }

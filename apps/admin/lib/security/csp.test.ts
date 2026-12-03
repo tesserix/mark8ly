@@ -18,9 +18,9 @@ describe("buildCsp", () => {
     expect(scriptSrc).not.toContain("'unsafe-inline'");
   });
 
-  it("keeps the analytics host as the CSP2 fallback", () => {
+  it("no longer allowlists the retired OpenPanel host", () => {
     const scriptSrc = directives(buildCsp("abc123")).get("script-src")!;
-    expect(scriptSrc).toContain("https://analytics.tesserix.app");
+    expect(scriptSrc).not.toContain("analytics.tesserix.app");
   });
 
   it("no longer allowlists the retired GIP sign-in SDK hosts", () => {

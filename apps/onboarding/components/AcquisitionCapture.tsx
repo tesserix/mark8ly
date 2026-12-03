@@ -11,7 +11,7 @@ import { captureCurrentArrival } from "@/lib/acquisition";
 //
 // Runs after hydration only: there is no DOM on the server and the
 // capture reads window.location, document.referrer and localStorage.
-// Nothing here touches OpenPanel — page views are already its job.
+// Nothing here sends analytics — page views are PostHog's job.
 export function AcquisitionCapture() {
   useEffect(() => {
     captureCurrentArrival();

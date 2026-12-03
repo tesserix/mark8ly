@@ -47,6 +47,7 @@
     "next": "^16.4.2",
     "papaparse": "^5.5.3",
     "postcss": "^8.5.8",
+    "posthog-js": "1.456.7",
     "react": "19.2.8",
     "react-dom": "19.2.7",
     "react-easy-crop": "^6.0.2",

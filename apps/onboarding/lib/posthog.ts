@@ -1,0 +1,83 @@
+"use client";
+
+import posthog, { type CaptureResult } from "posthog-js";
+
+// Campaign attribution is the only query data worth keeping. Every other
+// parameter on these apps can carry a credential or personal data (token,
+// authRequest, state, customer_email, ...), so it is dropped in the browser
+// before the event is sent.
+const KEEP_PARAMS = new Set([
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+  "gclid",
+  "fbclid",
+  "ref",
+]);
+
+const URL_KEY = /url|pathname|referrer/i;
+
+function scrubPath(path: string): string {
+  // Storefront receipt links carry their access token in the path.
+  return path.replace(/^\/r\/[^/?#]+/, "/r/:token");
+}
+
+/** Drops non-attribution query parameters and masks token path segments. */
+export function scrubUrl(value: string, origin: string): string {
+  if (value.startsWith("/")) {
+    const url = new URL(value, origin);
+    return scrubUrl(url.toString(), origin).slice(origin.length);
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return value;
+  }
+  if (url.origin !== origin) return value;
+  for (const key of [...url.searchParams.keys()]) {
+    if (!KEEP_PARAMS.has(key)) url.searchParams.delete(key);
+  }
+  url.pathname = scrubPath(url.pathname);
+  url.hash = "";
+  return url.toString();
+}
+
+function scrubProps(props: Record<string, unknown> | undefined, origin: string): void {
+  if (!props) return;
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value === "string" && URL_KEY.test(key)) props[key] = scrubUrl(value, origin);
+  }
+}
+
+/** before_send hook: scrubs every URL-like property, including $set/$set_once. */
+export function scrubEvent(
+  event: CaptureResult | null,
+  origin: string = window.location.origin,
+): CaptureResult | null {
+  if (!event) return event;
+  scrubProps(event.properties, origin);
+  scrubProps(event.$set, origin);
+  scrubProps(event.$set_once, origin);
+  return event;
+}
+
+/** Starts PostHog once. A no-op when already started. */
+export function initPostHog(key: string, host: string): void {
+  if (posthog.__loaded) return;
+  posthog.init(key, {
+    api_host: host,
+    person_profiles: "identified_only",
+    capture_pageview: "history_change",
+    capture_pageleave: true,
+    // Element text can carry shopper and seller names; custom events only.
+    autocapture: false,
+    disable_session_recording: true,
+    disable_surveys: true,
+    // Everything ships in our bundle, so the CSP has nothing extra to allow.
+    disable_external_dependency_loading: true,
+    before_send: scrubEvent,
+  });
+}

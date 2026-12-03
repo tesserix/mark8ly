@@ -3,15 +3,20 @@
 import { useEffect, useState } from "react";
 import { OpenPanelComponent } from "@openpanel/nextjs";
 
+import { initPostHog } from "@/lib/posthog";
+
 interface AnalyticsConfig {
   clientId: string | null;
   apiUrl: string | null;
   scriptUrl: string | null;
+  posthogKey: string | null;
+  posthogHost: string | null;
 }
 
-// Self-hosted OpenPanel at analytics.tesserix.app. Pages are prerendered at
-// build time, so the config the Helm chart injects into the pod has to be read
-// from the route handler at runtime. No client ID means no-op.
+// Self-hosted OpenPanel at analytics.tesserix.app, with PostHog Cloud (EU)
+// running alongside while it takes over. Pages are prerendered at build time,
+// so the config the Helm chart injects into the pod has to be read from the
+// route handler at runtime. A missing key leaves that tool off.
 export function Analytics() {
   const [config, setConfig] = useState<AnalyticsConfig | null>(null);
 
@@ -27,6 +32,12 @@ export function Analytics() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (config?.posthogKey && config.posthogHost) {
+      initPostHog(config.posthogKey, config.posthogHost);
+    }
+  }, [config]);
 
   if (!config?.clientId) {
     return null;

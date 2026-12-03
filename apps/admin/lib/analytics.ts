@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import posthog from "posthog-js";
 
 // Key merchant actions, so analytics can show where a new seller stops (page
 // views alone can't: a deleted tenant's rows are purged, so the only record of
@@ -18,27 +19,37 @@ function op(): OpenPanelQueue | undefined {
   return (window as unknown as { op?: OpenPanelQueue }).op;
 }
 
-/** Records an admin action. A no-op when analytics isn't configured or loaded. */
+/** Records an admin action. A no-op for each tool that isn't configured or loaded. */
 export function trackEvent(name: AdminEvent, properties?: Record<string, string | number | boolean>) {
   op()?.("track", name, properties);
+  if (posthog.__loaded) posthog.capture(name, properties);
 }
 
 /**
  * Ties this browser's analytics to the tenant (and current store) by ID only,
  * so sessions can be grouped per seller without sending an email or name.
- * The OpenPanel script loads after a config fetch, so this waits for it.
+ * Both tools start after a config fetch, so this waits for each of them.
  */
 export function useAnalyticsTenant(tenantId: string | undefined, storeId: string | undefined) {
   useEffect(() => {
     if (!tenantId) return;
+    const props = { tenant_id: tenantId, store_id: storeId ?? "" };
+    let sentOp = false;
+    let sentPh = false;
     let tries = 0;
     const timer = setInterval(() => {
       const send = op();
-      if (send) {
+      if (send && !sentOp) {
         send("identify", { profileId: tenantId });
-        send("setGlobalProperties", { tenant_id: tenantId, store_id: storeId ?? "" });
+        send("setGlobalProperties", props);
+        sentOp = true;
       }
-      if (send || ++tries >= 20) clearInterval(timer);
+      if (posthog.__loaded && !sentPh) {
+        posthog.identify(tenantId);
+        posthog.register(props);
+        sentPh = true;
+      }
+      if ((sentOp && sentPh) || ++tries >= 20) clearInterval(timer);
     }, 500);
     return () => clearInterval(timer);
   }, [tenantId, storeId]);

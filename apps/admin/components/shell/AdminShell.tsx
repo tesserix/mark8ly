@@ -172,7 +172,8 @@ const navigation: NavSection[] = [
       // Otto real-time support: the staff inbox for customer live chats
       // (and its audit trail). Routes + components live under
       // app/(admin)/support/{live-chat,audit-log}.
-      { label: "Live chat", href: "/support/live-chat" },
+      // Live chat is off while Otto is shut down — see docs/otto-disabled.md.
+      // { label: "Live chat", href: "/support/live-chat" },
       // Audit log route still returns notFound() — see docs/otto-disabled.md.
       // { label: "Audit log", href: "/support/audit-log" },
       { label: "Tickets", href: "/support/tickets" },

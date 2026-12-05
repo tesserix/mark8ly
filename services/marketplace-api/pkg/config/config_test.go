@@ -759,4 +759,17 @@ func TestConfig_AuthRoutes(t *testing.T) {
 			t.Fatalf("err = %v, want ErrAuthRoutesMisconfigured", err)
 		}
 	})
+
+	// The shoppers pool is needed only under Cognito (storefront /auth/customer/*).
+	t.Run("cognito needs the shoppers pool", func(t *testing.T) {
+		t.Setenv("IDENTITY_PROVIDER", "cognito")
+		if _, err := Load(); !errors.Is(err, ErrAuthRoutesMisconfigured) {
+			t.Fatalf("err = %v, want ErrAuthRoutesMisconfigured", err)
+		}
+		t.Setenv("COGNITO_SHOPPER_POOL_ID", "ap-south-1_shoppers")
+		t.Setenv("COGNITO_SHOPPER_CLIENT_ID", "shopper-client")
+		if _, err := Load(); err != nil {
+			t.Fatalf("with shoppers pool: %v", err)
+		}
+	})
 }

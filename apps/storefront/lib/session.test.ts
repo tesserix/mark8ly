@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   encodeSession,
   decodeSession,
+  decodeSessionForScope,
   SESSION_TTL_SECONDS,
 } from "./session";
 
@@ -22,6 +23,13 @@ afterEach(() => {
 });
 
 describe("customer session cookie", () => {
+  it("customer session for another store is refused", () => {
+    const cookie = encodeSession(session);
+    expect(decodeSessionForScope(cookie, { storeSlug: "demo-store" })).not.toBeNull();
+    expect(decodeSessionForScope(cookie, { storeSlug: "other-store" })).toBeNull();
+    expect(decodeSessionForScope(cookie, { storeId: "store-2" })).toBeNull();
+  });
+
   it("round-trips a signed session", () => {
     const decoded = decodeSession(encodeSession(session));
     expect(decoded).toMatchObject(session);

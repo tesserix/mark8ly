@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	mpaudit "github.com/mark8ly/marketplace-api/internal/audit"
+	"github.com/mark8ly/marketplace-api/internal/auth/customer"
 	"github.com/mark8ly/marketplace-api/internal/auth/session"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/adminhandoff"
@@ -85,6 +86,17 @@ func setupAuthRoutes(cfg *config.Config, conn *gorm.DB, roles authz.Client, send
 		auditIngest: ingest,
 		log:         log,
 	})
+}
+
+// setupCustomerAuthRoutes builds the storefront's /auth/customer/* on the
+// Cognito shoppers pool, gated by the internal secret like auth-bff's were.
+func setupCustomerAuthRoutes(cfg *config.Config, log *slog.Logger) (func(*gin.Engine), error) {
+	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	customerAuth := customer.NewHandler(cip.NewFromConfig(awsCfg), cfg.CognitoShopperPoolID, cfg.CognitoShopperClientID, cfg.InternalAuthSecret, log)
+	return func(e *gin.Engine) { customerAuth.Register(e.Group("/auth")) }, nil
 }
 
 // buildAuthRoutes builds every sign-in handler and returns the function that

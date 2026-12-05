@@ -2924,6 +2924,16 @@ func main() {
 		}
 		log.Info("auth: seller sign-in routes mounted")
 	}
+	// Shopper sign-in on the Cognito shoppers pool. Storefront engine only.
+	var mountCustomerAuthRoutes func(*gin.Engine)
+	if cfg.AuthRoutesEnabled && cfg.IdentityProvider == "cognito" && (m == mode.Storefront || m == mode.Both) {
+		mountCustomerAuthRoutes, err = setupCustomerAuthRoutes(cfg, log)
+		if err != nil {
+			log.Error("customer auth routes", "err", err)
+			os.Exit(1)
+		}
+		log.Info("auth: shopper sign-in routes mounted")
+	}
 
 	// Construct Gin engine(s) per MODE.
 	healthHandler := health.New(conn)
@@ -3012,6 +3022,9 @@ func main() {
 			PriceCatalog:            newServingCatalogResolver(cfg, log),
 			CatalogMode:             cfg.ConsoleCatalogMode,
 		})
+		if mountCustomerAuthRoutes != nil {
+			mountCustomerAuthRoutes(r)
+		}
 		storefront.RegisterStorefront(r.Group("/api/v1"), storefrontDeps)
 		public.RegisterPublic(r.Group("/api/v1"), public.PublicDeps{
 			SSOLoginHandler:           ssoLoginHandler,
@@ -3302,6 +3315,9 @@ func main() {
 			}
 		}
 		if m == mode.Storefront {
+			if mountCustomerAuthRoutes != nil {
+				mountCustomerAuthRoutes(engine)
+			}
 			storefront.RegisterStorefront(engine.Group("/api/v1"), storefrontDeps)
 			// Custom-domain takeover — storefront middleware queries
 			// this on every slug-host request to decide whether to 301

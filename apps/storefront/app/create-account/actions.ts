@@ -199,7 +199,7 @@ export async function verifyCustomerEmail(
       };
     }
 
-    const outcome = await verifyCustomerEmailCode({ uid: input.uid, code: input.code });
+    const outcome = await verifyCustomerEmailCode({ uid: input.uid, email, code: input.code });
     if (outcome.kind !== "verified") {
       return {
         ok: false,

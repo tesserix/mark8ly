@@ -377,3 +377,29 @@ func TestMobileSessionPathNeverCreatesMembership(t *testing.T) {
 func containsFold(haystack, needle string) bool {
 	return strings.Contains(strings.ToLower(haystack), strings.ToLower(needle))
 }
+
+// TestCustomerSessionForAnotherStoreIsRefused: a shopper signed in on store
+// one carries no identity onto store two (Task 7 of the AWS Phase 2 plan).
+func TestCustomerSessionForAnotherStoreIsRefused(t *testing.T) {
+	svc := &tripwireService{t: t}
+	r := sessionRouter(t, svc) // serves store-two
+	storeOne := &stores.Store{
+		ID:       uuid.NewString(),
+		TenantID: uuid.NewString(),
+		Slug:     "store-one",
+		Status:   stores.StatusActive,
+	}
+
+	w := doAuthedGet(t, r, signedCookie(t, storeOne, "shopper@example.com"))
+
+	var body struct {
+		Member   bool   `json:"member"`
+		Identity string `json:"identity"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Member || body.Identity != "" {
+		t.Fatalf("a store-one session was accepted on store-two: %+v", body)
+	}
+}

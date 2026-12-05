@@ -539,7 +539,7 @@ export function SignInForm({
 
         <div className="-mt-2 flex justify-end">
           <Link
-            href="/forgot-password"
+            href={returnUrl ? `/forgot-password?returnUrl=${encodeURIComponent(returnUrl)}` : "/forgot-password"}
             className="text-xs text-foreground-secondary underline underline-offset-4 decoration-border-subtle transition-colors hover:text-foreground hover:decoration-foreground-tertiary"
           >
             Forgot password?

@@ -56,8 +56,8 @@ type VendorEnsurer interface {
 // OwnerProvisioner makes the onboarding merchant a sign-in-capable
 // identity in the identity provider and returns their provider user id.
 //
-// Non-nil ONLY on the Zitadel path (see cmd/server/provider_wiring.go's
-// newOwnerProvisioner). Nil selects the GIP path, whose behaviour is
+// Non-nil ONLY on the Zitadel and Cognito paths (see cmd/server/provider_wiring.go's
+// selectIdentityProvider). Nil selects the GIP path, whose behaviour is
 // unchanged: under GIP the set-password form creates the account
 // client-side before it ever calls platform-api, so there is nothing to
 // provision server-side and the caller-supplied owner_user_id is already

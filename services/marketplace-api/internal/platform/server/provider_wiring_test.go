@@ -5,89 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mark8ly/marketplace-api/internal/platform/identity"
 	"github.com/mark8ly/marketplace-api/internal/platform/pkg/config"
 	"github.com/mark8ly/marketplace-api/internal/platform/zitadeladmin"
 )
-
-// --- selectAccountProviders: which client backs reset/delete ----------
-
-// TestSelectAccountProviders_FlagUnset_NoProvider pins the flag-off
-// shape after #791 deleted the GIP admin client: there is no second
-// provider to fall back to, so both return values are a GENUINELY nil
-// interface — not a non-nil interface wrapping a nil pointer.
-//
-// Callers branch on that nil (cmd/server/main.go skips auth.NewService
-// and the merchant teardown route), and account.Service's
-// `if s.gip != nil` guard would otherwise pass and panic on a nil
-// receiver AFTER the teardown transaction committed. See
-// account_wiring.go's newAccountService doc for that incident.
-func TestSelectAccountProviders_FlagUnset_NoProvider(t *testing.T) {
-	cfg := &config.Config{ZitadelEnabled: false}
-
-	reset, del, err := selectAccountProviders(cfg)
-	if err != nil {
-		t.Fatalf("selectAccountProviders() error = %v, want nil", err)
-	}
-	if reset != nil {
-		t.Fatalf("reset provider = %v, want a genuinely nil interface with Zitadel disabled", reset)
-	}
-	if del != nil {
-		t.Fatalf("deleter = %v, want a genuinely nil interface with Zitadel disabled", del)
-	}
-}
-
-// TestSelectAccountProviders_FlagSet_SelectsZitadel pins that a fully
-// configured, enabled Zitadel deployment gets a *zitadeladmin.Client for
-// BOTH the reset provider and the deleter.
-func TestSelectAccountProviders_FlagSet_SelectsZitadel(t *testing.T) {
-	cfg := &config.Config{
-		ZitadelEnabled:          true,
-		ZitadelIssuer:           "https://login.mark8ly.zitadel.cloud",
-		ZitadelLoginClientToken: "pat",
-		ZitadelOrgID:            "339070697432875523",
-		ZitadelAdminProjectID:   "389070376568619523",
-		ZitadelStaffRoleKey:     "mark8ly.staff",
-	}
-
-	reset, del, err := selectAccountProviders(cfg)
-	if err != nil {
-		t.Fatalf("selectAccountProviders() error = %v, want nil", err)
-	}
-	if _, ok := reset.(*zitadeladmin.Client); !ok {
-		t.Fatalf("reset provider = %T, want *zitadeladmin.Client", reset)
-	}
-	if _, ok := del.(*zitadeladmin.Client); !ok {
-		t.Fatalf("deleter = %T, want *zitadeladmin.Client", del)
-	}
-}
-
-// TestSelectAccountProviders_FlagSet_Misconfigured_FailsClearly pins that a
-// misconfigured Zitadel deployment refuses with an error wrapping
-// config.ErrZitadelNotConfigured — the deleter/reset provider must both
-// come back nil so nothing downstream can mistake a misconfigured
-// deployment for a working one.
-func TestSelectAccountProviders_FlagSet_Misconfigured_FailsClearly(t *testing.T) {
-	cfg := &config.Config{
-		ZitadelEnabled: true,
-		// ZitadelIssuer, ZitadelLoginClientToken, ZitadelOrgID all unset.
-	}
-
-	reset, del, err := selectAccountProviders(cfg)
-	if err == nil {
-		t.Fatal("selectAccountProviders() error = nil, want a misconfiguration error")
-	}
-	if !errors.Is(err, config.ErrZitadelNotConfigured) {
-		t.Fatalf("err = %v, want it to wrap config.ErrZitadelNotConfigured", err)
-	}
-	if reset != nil {
-		t.Fatal("reset provider must be nil on misconfiguration, never a silent fallback")
-	}
-	if del != nil {
-		t.Fatal("deleter must be nil on misconfiguration, never a silent fallback")
-	}
-}
-
-// --- newStaffProvisioner: invite-accept provisioning selection --------
 
 // zitadelStaffConfig is a fully configured, Zitadel-enabled config.
 func zitadelStaffConfig() *config.Config {
@@ -101,43 +22,54 @@ func zitadelStaffConfig() *config.Config {
 	}
 }
 
-// TestNewStaffProvisioner_FlagUnset_StaysGenuinelyNil pins the GIP path:
-// with ZITADEL_ENABLED unset, invitation.Service must receive a truly nil
-// StaffProvisioner. A non-nil interface wrapping a nil pointer would flip
-// invitation.Accept onto the Zitadel branch and panic on first accept.
-func TestNewStaffProvisioner_FlagUnset_StaysGenuinelyNil(t *testing.T) {
-	p, err := newStaffProvisioner(&config.Config{ZitadelEnabled: false})
+func cognitoConfig() *config.Config {
+	return &config.Config{
+		IdentityProvider:      "cognito",
+		CognitoSellerPoolID:   "ap-south-1_pool",
+		CognitoSellerClientID: "client",
+	}
+}
+
+// --- selectIdentityProvider: provisioning and account deletion ---------
+
+// TestSelectIdentityProvider_ZitadelDisabled_StaysGenuinelyNil pins the GIP
+// path: onboarding and invitations must receive a truly nil provisioner, and
+// the merchant teardown route must stay off. A non-nil interface wrapping a
+// nil pointer would flip onboarding.Complete and invitation.Accept onto the
+// Zitadel branch and panic on first use, and let account.Service call
+// DeleteAccount on a nil receiver AFTER the teardown transaction committed.
+func TestSelectIdentityProvider_ZitadelDisabled_StaysGenuinelyNil(t *testing.T) {
+	p, err := selectIdentityProvider(&config.Config{ZitadelEnabled: false}, nil)
 	if err != nil {
-		t.Fatalf("newStaffProvisioner() error = %v, want nil", err)
+		t.Fatalf("selectIdentityProvider() error = %v, want nil", err)
 	}
 	if p != nil {
-		t.Fatal("provisioner must be a genuinely nil interface when Zitadel is disabled")
+		t.Fatal("provider must be a genuinely nil interface when Zitadel is disabled")
 	}
 }
 
-// TestNewStaffProvisioner_FlagSet_BuildsZitadelProvisioner pins that an
-// enabled, fully configured deployment gets the Zitadel provisioner.
-func TestNewStaffProvisioner_FlagSet_BuildsZitadelProvisioner(t *testing.T) {
-	p, err := newStaffProvisioner(zitadelStaffConfig())
+// TestSelectIdentityProvider_Zitadel_BuildsStaffProvisioner pins that GKE
+// keeps the same provisioner for the merchant, invited teammates and account
+// deletion. The mark8ly-admin project has exactly one role and the grant only
+// gates access to the project; the owner/staff distinction lives in FGA.
+func TestSelectIdentityProvider_Zitadel_BuildsStaffProvisioner(t *testing.T) {
+	p, err := selectIdentityProvider(zitadelStaffConfig(), nil)
 	if err != nil {
-		t.Fatalf("newStaffProvisioner() error = %v, want nil", err)
+		t.Fatalf("selectIdentityProvider() error = %v, want nil", err)
 	}
 	if _, ok := p.(*zitadeladmin.StaffProvisioner); !ok {
-		t.Fatalf("provisioner = %T, want *zitadeladmin.StaffProvisioner", p)
+		t.Fatalf("provider = %T, want *zitadeladmin.StaffProvisioner", p)
 	}
 }
 
-// TestNewStaffProvisioner_MissingProjectID_FailsClearly pins that the new
-// REQUIRED variable fails startup rather than provisioning teammates who
-// hold no grant on the admin project and therefore cannot sign in.
-func TestNewStaffProvisioner_MissingProjectID_FailsClearly(t *testing.T) {
+// TestSelectIdentityProvider_MissingProjectID_FailsClearly pins that a
+// misconfigured deployment fails startup rather than provisioning accounts
+// that hold no grant on the admin project and therefore cannot sign in.
+func TestSelectIdentityProvider_MissingProjectID_FailsClearly(t *testing.T) {
 	cfg := zitadelStaffConfig()
 	cfg.ZitadelAdminProjectID = ""
 
-	p, err := newStaffProvisioner(cfg)
-	if err == nil {
-		t.Fatal("newStaffProvisioner() = nil error, want a misconfiguration error")
-	}
+	p, err := selectIdentityProvider(cfg, nil)
 	if !errors.Is(err, config.ErrZitadelNotConfigured) {
 		t.Fatalf("err = %v, want it to wrap config.ErrZitadelNotConfigured", err)
 	}
@@ -145,56 +77,97 @@ func TestNewStaffProvisioner_MissingProjectID_FailsClearly(t *testing.T) {
 		t.Errorf("err = %q, want it to name ZITADEL_ADMIN_PROJECT_ID", err.Error())
 	}
 	if p != nil {
-		t.Fatal("provisioner must be nil on misconfiguration")
+		t.Fatal("provider must be nil on misconfiguration")
 	}
 }
 
-// --- newOwnerProvisioner: onboarding-completion provisioning (#685) ----
-
-// TestNewOwnerProvisioner_FlagUnset_StaysGenuinelyNil pins the GIP path
-// for onboarding, for the same reason its invite-accept twin above does:
-// a non-nil interface wrapping a nil pointer would flip
-// onboarding.Complete onto the Zitadel branch and panic on the first
-// merchant to finish the wizard.
-func TestNewOwnerProvisioner_FlagUnset_StaysGenuinelyNil(t *testing.T) {
-	p, err := newOwnerProvisioner(&config.Config{ZitadelEnabled: false})
+func TestSelectIdentityProvider_Cognito(t *testing.T) {
+	p, err := selectIdentityProvider(cognitoConfig(), nil)
 	if err != nil {
-		t.Fatalf("newOwnerProvisioner() error = %v, want nil", err)
+		t.Fatalf("selectIdentityProvider() error = %v, want nil", err)
+	}
+	if _, ok := p.(*identity.Cognito); !ok {
+		t.Fatalf("provider = %T, want *identity.Cognito", p)
+	}
+	// Zitadel settings left over in the environment do not bring the
+	// Zitadel-only SSO routes back.
+	cfg := zitadelStaffConfig()
+	cfg.IdentityProvider, cfg.CognitoSellerPoolID, cfg.CognitoSellerClientID = "cognito", "pool", "client"
+	if z, err := buildZitadelProvisioner(cfg); z != nil || err != nil {
+		t.Fatalf("buildZitadelProvisioner under cognito = %v, %v; want nil, nil", z, err)
+	}
+}
+
+func TestSelectIdentityProvider_CognitoMissingPool_FailsClearly(t *testing.T) {
+	cfg := cognitoConfig()
+	cfg.CognitoSellerPoolID = ""
+	p, err := selectIdentityProvider(cfg, nil)
+	if !errors.Is(err, config.ErrIdentityProviderInvalid) || !strings.Contains(err.Error(), "COGNITO_SELLER_POOL_ID") {
+		t.Fatalf("err = %v, want ErrIdentityProviderInvalid naming COGNITO_SELLER_POOL_ID", err)
 	}
 	if p != nil {
-		t.Fatal("provisioner must be a genuinely nil interface when Zitadel is disabled")
+		t.Fatal("provider must be nil on misconfiguration")
+	}
+	if _, err := selectIdentityProvider(&config.Config{IdentityProvider: "okta"}, nil); !errors.Is(err, config.ErrIdentityProviderInvalid) {
+		t.Fatalf("unknown provider: err = %v", err)
 	}
 }
 
-// TestNewOwnerProvisioner_FlagSet_BuildsZitadelProvisioner pins that the
-// merchant is provisioned by the SAME type an invited teammate is. The
-// mark8ly-admin project has exactly one role and the grant only gates
-// access to the project; the owner/staff distinction lives in FGA.
-func TestNewOwnerProvisioner_FlagSet_BuildsZitadelProvisioner(t *testing.T) {
-	p, err := newOwnerProvisioner(zitadelStaffConfig())
-	if err != nil {
-		t.Fatalf("newOwnerProvisioner() error = %v, want nil", err)
-	}
-	if _, ok := p.(*zitadeladmin.StaffProvisioner); !ok {
-		t.Fatalf("provisioner = %T, want *zitadeladmin.StaffProvisioner", p)
+// --- selectPasswordReset: which flow backs /internal/auth/password-reset ----
+
+// TestSelectPasswordReset_ZitadelDisabled_NoProvider pins that both returns
+// are a GENUINELY nil interface, which main reads as "leave the endpoints
+// unmounted".
+func TestSelectPasswordReset_ZitadelDisabled_NoProvider(t *testing.T) {
+	link, codes, err := selectPasswordReset(&config.Config{ZitadelEnabled: false}, nil)
+	if err != nil || link != nil || codes != nil {
+		t.Fatalf("got %v, %v, %v; want all nil", link, codes, err)
 	}
 }
 
-// TestNewOwnerProvisioner_MissingProjectID_FailsClearly pins that a
-// misconfigured deployment crashloops rather than onboarding merchants
-// who hold no grant on the admin project and therefore cannot sign in.
-func TestNewOwnerProvisioner_MissingProjectID_FailsClearly(t *testing.T) {
+// TestSelectPasswordReset_Zitadel_KeepsLinkFlow pins that GKE keeps the
+// branded reset-link flow on a *zitadeladmin.Client.
+func TestSelectPasswordReset_Zitadel_KeepsLinkFlow(t *testing.T) {
 	cfg := zitadelStaffConfig()
-	cfg.ZitadelAdminProjectID = ""
-
-	p, err := newOwnerProvisioner(cfg)
-	if err == nil {
-		t.Fatal("newOwnerProvisioner() = nil error, want a misconfiguration error")
+	idp, err := selectIdentityProvider(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
+	link, codes, err := selectPasswordReset(cfg, idp)
+	if err != nil {
+		t.Fatalf("selectPasswordReset() error = %v", err)
+	}
+	if _, ok := link.(*zitadeladmin.Client); !ok {
+		t.Fatalf("link provider = %T, want *zitadeladmin.Client", link)
+	}
+	if codes != nil {
+		t.Fatalf("code provider = %T, want nil on Zitadel", codes)
+	}
+}
+
+// TestSelectPasswordReset_ZitadelMisconfigured_FailsClearly pins that a
+// misconfigured Zitadel refuses with config.ErrZitadelNotConfigured and no
+// provider, never a silent fallback.
+func TestSelectPasswordReset_ZitadelMisconfigured_FailsClearly(t *testing.T) {
+	link, codes, err := selectPasswordReset(&config.Config{ZitadelEnabled: true}, nil)
 	if !errors.Is(err, config.ErrZitadelNotConfigured) {
 		t.Fatalf("err = %v, want it to wrap config.ErrZitadelNotConfigured", err)
 	}
-	if p != nil {
-		t.Fatal("provisioner must be nil on misconfiguration")
+	if link != nil || codes != nil {
+		t.Fatal("providers must be nil on misconfiguration")
+	}
+}
+
+func TestSelectPasswordReset_Cognito_UsesCodeFlow(t *testing.T) {
+	idp, err := selectIdentityProvider(cognitoConfig(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link, codes, err := selectPasswordReset(cognitoConfig(), idp)
+	if err != nil || link != nil {
+		t.Fatalf("got link %v, err %v; want nil, nil", link, err)
+	}
+	if _, ok := codes.(*identity.Cognito); !ok {
+		t.Fatalf("code provider = %T, want *identity.Cognito", codes)
 	}
 }

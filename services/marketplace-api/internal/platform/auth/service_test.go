@@ -105,7 +105,7 @@ func TestPasswordResetProvider_GuardedConstructionStaysGenuinelyNil(t *testing.T
 // must be populated with a genuinely non-nil PasswordResetProvider — never a
 // possibly-nil *zitadeladmin.Client assigned straight through — mirroring
 // how cmd/server/main.go only calls auth.NewService inside the branch where
-// selectAccountProviders returned a real client.
+// selectPasswordReset returned a real client.
 func TestNewService_AdminSetOnlyWhenRealClientExists(t *testing.T) {
 	fake := &fakeProvider{sendCode: "oob-abc"}
 	svc := newTestService(fake)
@@ -152,7 +152,7 @@ func TestConfirmPasswordReset_DelegatesToProvider(t *testing.T) {
 	fake := &fakeProvider{}
 	svc := newTestService(fake)
 
-	if err := svc.ConfirmPasswordReset(context.Background(), " oob-xyz ", "correct horse battery staple"); err != nil {
+	if err := svc.ConfirmPasswordReset(context.Background(), "", " oob-xyz ", "correct horse battery staple"); err != nil {
 		t.Fatalf("ConfirmPasswordReset: %v", err)
 	}
 	if fake.resetOob != "oob-xyz" {
@@ -167,7 +167,7 @@ func TestConfirmPasswordReset_WeakPasswordRejectedBeforeProvider(t *testing.T) {
 	fake := &fakeProvider{}
 	svc := newTestService(fake)
 
-	err := svc.ConfirmPasswordReset(context.Background(), "oob-xyz", "short")
+	err := svc.ConfirmPasswordReset(context.Background(), "", "oob-xyz", "short")
 	if !errors.Is(err, idperr.ErrWeakPassword) {
 		t.Fatalf("err = %v, want ErrWeakPassword", err)
 	}
@@ -179,7 +179,59 @@ func TestConfirmPasswordReset_WeakPasswordRejectedBeforeProvider(t *testing.T) {
 func TestConfirmPasswordReset_MissingOobCodeRejected(t *testing.T) {
 	svc := newTestService(&fakeProvider{})
 
-	if err := svc.ConfirmPasswordReset(context.Background(), "  ", "correct horse battery staple"); err == nil {
+	if err := svc.ConfirmPasswordReset(context.Background(), "", "  ", "correct horse battery staple"); err == nil {
 		t.Fatal("expected error for empty oob code")
+	}
+}
+
+// fakeCodes is an in-memory double for CodeResetProvider.
+type fakeCodes struct {
+	sendErr, resetErr     error
+	sentEmail             string
+	resetEmail, resetCode string
+	resetPass             string
+}
+
+func (f *fakeCodes) SendPasswordResetCode(_ context.Context, email string) error {
+	f.sentEmail = email
+	return f.sendErr
+}
+
+func (f *fakeCodes) ResetPassword(_ context.Context, email, code, newPassword string) error {
+	f.resetEmail, f.resetCode, f.resetPass = email, code, newPassword
+	return f.resetErr
+}
+
+// recordingSender fails the test if the code flow sends our own email:
+// the provider emails the code.
+type recordingSender struct{ sent int }
+
+func (r *recordingSender) Send(context.Context, notification.Email) error { r.sent++; return nil }
+
+func TestCodeFlow_RequestAndConfirm(t *testing.T) {
+	codes, sender := &fakeCodes{}, &recordingSender{}
+	svc := NewService(Config{Codes: codes, Sender: sender, Logger: testLogger()})
+
+	if err := svc.RequestPasswordReset(context.Background(), " Merchant@Example.com "); err != nil {
+		t.Fatal(err)
+	}
+	if codes.sentEmail != "merchant@example.com" || sender.sent != 0 {
+		t.Fatalf("sent to %q, own emails %d", codes.sentEmail, sender.sent)
+	}
+	if err := svc.ConfirmPasswordReset(context.Background(), "Merchant@Example.com", " 123456 ", "correct horse battery staple"); err != nil {
+		t.Fatal(err)
+	}
+	if codes.resetEmail != "merchant@example.com" || codes.resetCode != "123456" || codes.resetPass != "correct horse battery staple" {
+		t.Fatalf("reset got %+v", codes)
+	}
+	if err := svc.ConfirmPasswordReset(context.Background(), " ", "123456", "correct horse battery staple"); err == nil {
+		t.Fatal("confirm without email must fail in the code flow")
+	}
+}
+
+func TestCodeFlow_UnknownEmailSuppressesEnumeration(t *testing.T) {
+	svc := NewService(Config{Codes: &fakeCodes{sendErr: idperr.ErrUserNotFound}, Logger: testLogger()})
+	if err := svc.RequestPasswordReset(context.Background(), "nobody@example.com"); err != nil {
+		t.Fatalf("got %v, want nil", err)
 	}
 }

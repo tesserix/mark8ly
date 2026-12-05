@@ -221,9 +221,9 @@ func main() {
 	}
 	onboardingRepo := onboarding.NewRepository(conn)
 	onboardingSvc := onboarding.NewService(onboarding.Config{
-		RocketChatEnabled: operatorNoticesEnabled(cfg),
-		DB:                conn,
-		Repo:              onboardingRepo,
+		NoticesEnabled: cfg.SlackNoticesEnabled,
+		DB:             conn,
+		Repo:           onboardingRepo,
 		Classifier: onboarding.NewClassifier(
 			cfg.OnboardingInternalEmailDomains,
 			cfg.OnboardingDemoEmails,
@@ -351,7 +351,7 @@ func main() {
 	// that function's doc and newAccountService's doc for the trap this
 	// avoids.
 	accountSvc := newAccountService(conn, tenantRepo, fga, accountDeleter, outbox.EnqueueAfter, log)
-	if operatorNoticesEnabled(cfg) {
+	if cfg.SlackNoticesEnabled {
 		accountSvc.EnableDeletedNotice(vendorClient)
 	}
 	deletedNotice, err := deletedNoticeHandler(cfg)
@@ -367,7 +367,7 @@ func main() {
 
 	// ─── Outbox drainer ────────────────────────────────────────────────
 	drainer := outbox.NewDrainer(conn, log, outbox.Config{})
-	drainer.Register(onboarding.RocketChatOutboxKind, chatHandler)
+	drainer.Register(onboarding.SignupNoticeOutboxKind, chatHandler)
 	if fga != nil {
 		drainer.Register(onboarding.FGAOutboxKind, onboarding.NewFGAOutboxHandler(fga))
 	}
@@ -459,8 +459,12 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	drainer.Start(ctx)
-	defer drainer.Stop()
+	if cfg.RunWorkers {
+		drainer.Start(ctx)
+		defer drainer.Stop()
+	} else {
+		log.Warn("RUN_WORKERS=false: outbox drainer not started in this process; another process must run it")
+	}
 
 	if err := httpserver.Run(ctx, cfg.HTTPPort, r, log); err != nil {
 		log.Error("http server", "err", err)

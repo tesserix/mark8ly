@@ -15,10 +15,10 @@ import (
 	"github.com/mark8ly/platform-api/pkg/testdb"
 )
 
-func TestIntegration_RocketChatSignupCommitsOnceWithoutSecrets(t *testing.T) {
+func TestIntegration_SignupNoticeCommitsOnceWithoutSecrets(t *testing.T) {
 	db := testdb.NewDB(t, "outbox_events", "onboarding_sessions", "stores", "tenants")
 	repo := NewRepository(db)
-	svc := NewService(Config{DB: db, Repo: repo, TenantRepo: tenant.NewRepository(db), StoreRepo: store.NewRepository(db), RocketChatEnabled: true, AdminURLTemplate: "https://{slug}-admin.mark8ly.com", StorefrontURLTemplate: "https://{slug}.mark8ly.com"})
+	svc := NewService(Config{DB: db, Repo: repo, TenantRepo: tenant.NewRepository(db), StoreRepo: store.NewRepository(db), NoticesEnabled: true, AdminURLTemplate: "https://{slug}-admin.mark8ly.com", StorefrontURLTemplate: "https://{slug}.mark8ly.com"})
 	now := time.Now()
 	draftCanary := uuid.NewString()
 	draft, err := json.Marshal(map[string]string{"password": draftCanary})
@@ -35,7 +35,7 @@ func TestIntegration_RocketChatSignupCommitsOnceWithoutSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	var events []outbox.Event
-	if err := db.Where("kind = ?", RocketChatOutboxKind).Find(&events).Error; err != nil {
+	if err := db.Where("kind = ?", SignupNoticeOutboxKind).Find(&events).Error; err != nil {
 		t.Fatal(err)
 	}
 	if len(events) != 1 {
@@ -57,7 +57,7 @@ func TestIntegration_RocketChatSignupCommitsOnceWithoutSecrets(t *testing.T) {
 		t.Fatal("repeated completion accepted")
 	}
 	var count int64
-	db.Model(&outbox.Event{}).Where("kind = ?", RocketChatOutboxKind).Count(&count)
+	db.Model(&outbox.Event{}).Where("kind = ?", SignupNoticeOutboxKind).Count(&count)
 	if count != 1 {
 		t.Fatalf("repeat created %d events", count)
 	}
@@ -71,7 +71,7 @@ func TestIntegration_RocketChatSignupCommitsOnceWithoutSecrets(t *testing.T) {
 	if _, err := svc.Complete(t.Context(), req); err == nil {
 		t.Fatal("duplicate slug accepted")
 	}
-	db.Model(&outbox.Event{}).Where("kind = ?", RocketChatOutboxKind).Count(&count)
+	db.Model(&outbox.Event{}).Where("kind = ?", SignupNoticeOutboxKind).Count(&count)
 	if count != 1 {
 		t.Fatal("rolled-back signup left a chat event")
 	}

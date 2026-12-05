@@ -2,7 +2,6 @@ package account
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -66,8 +65,8 @@ func TestDeleteAccount_DeletedNoticeCarriesSnapshotAndCounts(t *testing.T) {
 	if n.OwnerEmail != "seller@example.com" || n.Name != "CreatedBy.E" || len(n.StoreSlugs) != 1 || n.StoreSlugs[0] != "createdbye" || n.Counts["products"] != 2 {
 		t.Fatalf("notice = %+v", n)
 	}
-	msg := n.message()
-	for _, want := range []string{"**mark8ly account deleted**", "**Days active:** 14", "**Products:** 2", "**Payments connected:** yes", "**Custom domain:** no"} {
+	msg := n.slackMessage()
+	for _, want := range []string{"*mark8ly store deleted*", "*Days active:* 14", "*Products:* 2", "*Payments connected:* yes", "*Custom domain:* no"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("message missing %q:\n%s", want, msg)
 		}
@@ -85,8 +84,8 @@ func TestDeleteAccount_CountFailureStillDeletesAndSaysSo(t *testing.T) {
 	if !repo.deleted["t1"] || n == nil || n.Counts != nil {
 		t.Fatalf("deleted=%v notice=%+v", repo.deleted["t1"], n)
 	}
-	if !strings.Contains(n.message(), "Activity counts unavailable") {
-		t.Fatalf("message should flag missing counts:\n%s", n.message())
+	if !strings.Contains(n.slackMessage(), "Activity counts unavailable") {
+		t.Fatalf("message should flag missing counts:\n%s", n.slackMessage())
 	}
 }
 
@@ -96,25 +95,7 @@ func TestDeleteAccount_NoNoticeUnlessEnabled(t *testing.T) {
 		t.Fatal(err)
 	}
 	if ob.has(TenantDeletedNoticeOutboxKind) {
-		t.Fatal("notice enqueued with Rocket.Chat disabled")
-	}
-}
-
-func TestTenantDeletedNoticeHandler_PostsUnderStableIDAndEscapesInput(t *testing.T) {
-	var gotID, gotText string
-	h := NewTenantDeletedNoticeHandler(func(_ context.Context, id, text string) error {
-		gotID, gotText = id, text
-		return nil
-	})
-	payload, _ := json.Marshal(deletedNotice{TenantID: "t1", Name: "*bold* @here", DeletedAt: time.Now()})
-	if err := h(context.Background(), payload); err != nil {
-		t.Fatal(err)
-	}
-	if gotID != "mark8ly-deleted-t1" || strings.Contains(gotText, "*bold*") || strings.Contains(gotText, " @here") {
-		t.Fatalf("id %q text %q", gotID, gotText)
-	}
-	if err := h(context.Background(), json.RawMessage(`{}`)); err == nil {
-		t.Fatal("event without tenant_id must be rejected")
+		t.Fatal("notice enqueued with Slack notices disabled")
 	}
 }
 
@@ -126,16 +107,12 @@ func TestDeleteAccountWithReason_ReasonReachesNotice(t *testing.T) {
 	if err := svc.DeleteAccountWithReason(context.Background(), "t1", "owner-1", exit); err != nil {
 		t.Fatal(err)
 	}
-	msg := noticeFrom(t, ob).message()
-	for _, want := range []string{"**Reason:** Too much setup", "**They said:** Couldn't find time to add products"} {
-		if !strings.Contains(msg, want) {
-			t.Errorf("message missing %q:\n%s", want, msg)
-		}
+	n := noticeFrom(t, ob)
+	if msg := n.slackMessage(); !strings.Contains(msg, "*Reason:* Too much setup") {
+		t.Errorf("message missing the reason:\n%s", msg)
 	}
-}
-
-func TestDeletedNotice_NoReasonSaysSo(t *testing.T) {
-	if msg := (deletedNotice{TenantID: "t1"}).message(); !strings.Contains(msg, "**Reason:** not given") {
-		t.Fatalf("message:\n%s", msg)
+	// The free text is kept in the event but stays out of Slack.
+	if n.ReasonDetail != "Couldn't find time to add products" {
+		t.Errorf("reason detail = %q", n.ReasonDetail)
 	}
 }

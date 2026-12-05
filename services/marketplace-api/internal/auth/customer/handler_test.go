@@ -103,7 +103,8 @@ func (f *fakeCognito) AdminGetUser(_ context.Context, in *cip.AdminGetUserInput,
 	if !ok || *in.UserPoolId != testPool {
 		return nil, &types.UserNotFoundException{}
 	}
-	return &cip.AdminGetUserOutput{UserStatus: u.status}, nil
+	sub := u.sub
+	return &cip.AdminGetUserOutput{UserStatus: u.status, UserAttributes: []types.AttributeType{{Name: strPtr("sub"), Value: &sub}}}, nil
 }
 
 func (f *fakeCognito) AdminDeleteUser(_ context.Context, in *cip.AdminDeleteUserInput, _ ...func(*cip.Options)) (*cip.AdminDeleteUserOutput, error) {
@@ -257,5 +258,39 @@ func TestInternalSecretRequired(t *testing.T) {
 	// An unconfigured secret fails closed.
 	if code, _ := post(t, router(newFake(), ""), "login", map[string]string{}, ""); code != http.StatusServiceUnavailable {
 		t.Errorf("empty secret: %d, want 503", code)
+	}
+}
+
+// TestVerifyEmailBindsTheRegisteredAccount: the owner registers, an attacker
+// re-registers the same unconfirmed email with their own password (which
+// replaces the owner's account), and the owner then enters the emailed code
+// in their own tab. The code must not confirm the attacker's account.
+func TestVerifyEmailBindsTheRegisteredAccount(t *testing.T) {
+	f := newFake()
+	r := router(f, testSecret)
+
+	if code, body := post(t, r, "register", map[string]string{"email": "owner@example.com", "password": "owner-password"}, testSecret); code != http.StatusOK {
+		t.Fatalf("owner register: %d %v", code, body)
+	}
+	f.nextSub = "sub-attacker"
+	if code, body := post(t, r, "register", map[string]string{"email": "owner@example.com", "password": "attacker-password"}, testSecret); code != http.StatusOK {
+		t.Fatalf("attacker register: %d %v", code, body)
+	}
+
+	// The owner's tab still holds uid sub-1.
+	code, body := post(t, r, "verify-email", map[string]string{"uid": "sub-1", "email": "owner@example.com", "code": "123456"}, testSecret)
+	if code != http.StatusBadRequest || errCode(body) != "invalid_verification_code" {
+		t.Fatalf("verify with a replaced uid: %d %v", code, body)
+	}
+	if f.users["owner@example.com"].status != types.UserStatusTypeUnconfirmed {
+		t.Fatal("the attacker's account was confirmed by the owner's code")
+	}
+	if code, body := post(t, r, "login", map[string]string{"login_name": "owner@example.com", "password": "attacker-password"}, testSecret); code != http.StatusUnauthorized || errCode(body) != "not_confirmed" {
+		t.Fatalf("attacker login: %d %v", code, body)
+	}
+
+	// A verify without a uid is refused before Cognito is asked.
+	if code, _ := post(t, r, "verify-email", map[string]string{"email": "owner@example.com", "code": "123456"}, testSecret); code != http.StatusBadRequest {
+		t.Fatalf("verify without uid: %d", code)
 	}
 }

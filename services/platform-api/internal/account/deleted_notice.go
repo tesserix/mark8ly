@@ -2,18 +2,13 @@ package account
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
-	"strconv"
 	"strings"
 	"time"
-
-	"github.com/mark8ly/platform-api/internal/outbox"
-	"github.com/mark8ly/platform-api/internal/rocketchat"
 )
 
-// TenantDeletedNoticeOutboxKind is the operator Rocket.Chat notice for a
-// merchant self-serve delete — the counterpart of the onboarding notice.
+// TenantDeletedNoticeOutboxKind is the operator Slack notice for a merchant
+// self-serve delete. The value predates the move off Rocket.Chat; it stays so
+// queued rows still drain.
 const TenantDeletedNoticeOutboxKind = "rocketchat.tenant_deleted"
 
 // tenantCounter is the subset of marketplaceapi.VendorClient that reports
@@ -67,69 +62,6 @@ func NewExitReason(code, detail string) ExitReason {
 		d = d[:500]
 	}
 	return ExitReason{Code: code, Detail: string(d)}
-}
-
-// NewTenantDeletedNoticeHandler posts the notice under a per-tenant message
-// ID, so an outbox replay is verified rather than posted twice.
-func NewTenantDeletedNoticeHandler(post rocketchat.Poster) outbox.Handler {
-	return func(ctx context.Context, payload json.RawMessage) error {
-		var n deletedNotice
-		if json.Unmarshal(payload, &n) != nil || n.TenantID == "" {
-			return errors.New("rocketchat: invalid tenant deleted event")
-		}
-		return post(ctx, "mark8ly-deleted-"+n.TenantID, n.message())
-	}
-}
-
-func (n deletedNotice) message() string {
-	var b strings.Builder
-	b.WriteString("**mark8ly account deleted**\n")
-	days := ""
-	if !n.SignedUpAt.IsZero() {
-		days = strconv.Itoa(int(n.DeletedAt.Sub(n.SignedUpAt).Hours() / 24))
-	}
-	for _, f := range [][2]string{
-		{"Business", n.Name}, {"Email", n.OwnerEmail}, {"Store slug", strings.Join(n.StoreSlugs, ", ")},
-		{"Signed up (UTC)", utc(n.SignedUpAt)}, {"Deleted (UTC)", utc(n.DeletedAt)}, {"Days active", days},
-		{"Tenant ID", n.TenantID},
-	} {
-		if f[1] != "" {
-			b.WriteString("\n**" + f[0] + ":** " + rocketchat.Text(f[1]))
-		}
-	}
-	if n.Reason != "" || n.ReasonDetail != "" {
-		reason := exitReasonLabels[n.Reason]
-		if reason == "" {
-			reason = "Not given"
-		}
-		b.WriteString("\n\n**Reason:** " + rocketchat.Text(reason))
-		if n.ReasonDetail != "" {
-			b.WriteString("\n**They said:** " + rocketchat.Text(n.ReasonDetail))
-		}
-	} else {
-		b.WriteString("\n\n**Reason:** not given")
-	}
-	if n.Counts == nil {
-		b.WriteString("\n\n_Activity counts unavailable (pre-delete count failed)._")
-		return b.String()
-	}
-	yes := func(table string) string {
-		if n.Counts[table] > 0 {
-			return "yes"
-		}
-		return "no"
-	}
-	var total int64
-	for _, c := range n.Counts {
-		total += c
-	}
-	b.WriteString("\n\n**Products:** " + strconv.FormatInt(n.Counts["products"], 10) +
-		" · **Orders:** " + strconv.FormatInt(n.Counts["orders"], 10) +
-		" · **Customers:** " + strconv.FormatInt(n.Counts["customer_profiles"], 10))
-	b.WriteString("\n**Payments connected:** " + yes("payment_gateway_configs") +
-		" · **Custom domain:** " + yes("custom_domains") + " · **Branding saved:** " + yes("store_branding"))
-	b.WriteString("\n**Total rows:** " + strconv.FormatInt(total, 10))
-	return b.String()
 }
 
 func utc(t time.Time) string {

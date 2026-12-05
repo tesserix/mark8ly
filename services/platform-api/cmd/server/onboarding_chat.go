@@ -8,16 +8,9 @@ import (
 	"github.com/mark8ly/platform-api/internal/account"
 	"github.com/mark8ly/platform-api/internal/onboarding"
 	"github.com/mark8ly/platform-api/internal/outbox"
-	"github.com/mark8ly/platform-api/internal/rocketchat"
 	"github.com/mark8ly/platform-api/internal/slack"
 	"github.com/mark8ly/platform-api/pkg/config"
 )
-
-// operatorNoticesEnabled reports whether signup and store-deleted notices
-// are queued at all. Slack wins when both channels are configured.
-func operatorNoticesEnabled(cfg *config.Config) bool {
-	return cfg.SlackNoticesEnabled || cfg.RocketChatEnabled
-}
 
 // notDelivered keeps an event retryable on a replica that cannot deliver it,
 // e.g. briefly during a rolling enablement.
@@ -33,11 +26,6 @@ func onboardingChatHandler(cfg *config.Config) (outbox.Handler, error) {
 			return nil, err
 		}
 		return onboarding.NewSlackSignupHandler(post), nil
-	case cfg.RocketChatEnabled:
-		return onboarding.NewRocketChatHandler(onboarding.RocketChatConfig{
-			URL: cfg.RocketChatURL, UserID: cfg.RocketChatUserID,
-			Token: cfg.RocketChatToken, RoomID: cfg.RocketChatRoomID,
-		})
 	default:
 		return notDelivered, nil
 	}
@@ -53,15 +41,6 @@ func deletedNoticeHandler(cfg *config.Config) (outbox.Handler, error) {
 			return nil, err
 		}
 		return account.NewSlackTenantDeletedNoticeHandler(post), nil
-	case cfg.RocketChatEnabled:
-		post, err := rocketchat.NewPoster(rocketchat.Config{
-			URL: cfg.RocketChatURL, UserID: cfg.RocketChatUserID,
-			Token: cfg.RocketChatToken, RoomID: cfg.RocketChatRoomID,
-		})
-		if err != nil {
-			return nil, err
-		}
-		return account.NewTenantDeletedNoticeHandler(post), nil
 	default:
 		return notDelivered, nil
 	}

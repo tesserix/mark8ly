@@ -92,7 +92,7 @@ type Service struct {
 	outbox outboxEnqueuer
 	log    *slog.Logger
 	// counter is non-nil only when the "account deleted" operator notice is
-	// enabled (Rocket.Chat configured); see EnableDeletedNotice.
+	// enabled (Slack notices on); see EnableDeletedNotice.
 	counter tenantCounter
 	now     func() time.Time
 }
@@ -109,9 +109,9 @@ func NewService(db *gorm.DB, repo TenantRepo, fga authz.Client, gip gipDeleter, 
 }
 
 // EnableDeletedNotice makes merchant self-serve deletes enqueue a
-// rocketchat.tenant_deleted notice alongside tenant.deleted. Left off when
-// Rocket.Chat isn't configured, mirroring the onboarding notice, so no event
-// is enqueued that no replica could deliver.
+// store-deleted notice alongside tenant.deleted. Left off when Slack notices
+// aren't enabled, mirroring the onboarding notice, so no event is enqueued
+// that no replica could deliver.
 func (s *Service) EnableDeletedNotice(counter tenantCounter) *Service {
 	s.counter = counter
 	return s

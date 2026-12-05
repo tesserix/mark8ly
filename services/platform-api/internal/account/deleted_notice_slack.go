@@ -12,8 +12,7 @@ import (
 )
 
 // NewSlackTenantDeletedNoticeHandler posts the store-deleted notice to Slack.
-// It reads the same payload as the Rocket.Chat handler but leaves out the
-// owner's email and the merchant's free-text reason: Slack is a third party.
+// It leaves out the owner's email and the merchant's free-text reason: Slack is a third party.
 // The reason code is kept, since it is a fixed label.
 func NewSlackTenantDeletedNoticeHandler(post slack.Poster) outbox.Handler {
 	return func(ctx context.Context, payload json.RawMessage) error {

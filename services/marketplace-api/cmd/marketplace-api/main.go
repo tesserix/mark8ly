@@ -39,6 +39,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/auth"
 	"github.com/mark8ly/marketplace-api/internal/authbffclient"
 	"github.com/mark8ly/marketplace-api/internal/authz"
+	authzpg "github.com/mark8ly/marketplace-api/internal/authz/pg"
 	"github.com/mark8ly/marketplace-api/internal/bao"
 	"github.com/mark8ly/marketplace-api/internal/billing/appaddon"
 	appcredspkg "github.com/mark8ly/marketplace-api/internal/billing/appcreds"
@@ -586,23 +587,36 @@ func main() {
 	_ = carrierSecretStoreDegraded // readiness wiring is a downstream concern; flag kept in scope so future health-check hooks can read it.
 
 	// OpenFGA client — read-only per spec §13.1.1.
-	discoverCtx, discoverCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	storeID, err := authz.DiscoverStoreID(discoverCtx, cfg.FGAAPIURL, authz.FGAStoreName)
-	discoverCancel()
-	if err != nil {
-		log.Error("authz: discover store", "err", err, "api_url", cfg.FGAAPIURL)
-		os.Exit(1)
-	}
-	if storeID == "" {
-		log.Error("authz: store not found — bring up openfga-seed first",
-			"store_name", authz.FGAStoreName, "api_url", cfg.FGAAPIURL)
-		os.Exit(1)
-	}
-	log.Info("authz: discovered openfga store", "store_id", storeID)
-	fgaClient, err := authz.New(authz.Config{APIURL: cfg.FGAAPIURL, StoreID: storeID})
-	if err != nil {
-		log.Error("authz: new client", "err", err)
-		os.Exit(1)
+	// AUTHZ_BACKEND=postgres answers the same model from tenant_members /
+	// store_members (internal/authz/pg), so there is no OpenFGA store to discover.
+	var fgaClient authz.Client
+	if cfg.AuthzBackend == "postgres" {
+		sqlDB, err := conn.DB()
+		if err != nil {
+			log.Error("authz: postgres roles", "err", err)
+			os.Exit(1)
+		}
+		fgaClient = authzpg.New(sqlDB).Admin()
+		log.Info("authz: postgres roles")
+	} else {
+		discoverCtx, discoverCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		storeID, err := authz.DiscoverStoreID(discoverCtx, cfg.FGAAPIURL, authz.FGAStoreName)
+		discoverCancel()
+		if err != nil {
+			log.Error("authz: discover store", "err", err, "api_url", cfg.FGAAPIURL)
+			os.Exit(1)
+		}
+		if storeID == "" {
+			log.Error("authz: store not found — bring up openfga-seed first",
+				"store_name", authz.FGAStoreName, "api_url", cfg.FGAAPIURL)
+			os.Exit(1)
+		}
+		log.Info("authz: discovered openfga store", "store_id", storeID)
+		fgaClient, err = authz.New(authz.Config{APIURL: cfg.FGAAPIURL, StoreID: storeID})
+		if err != nil {
+			log.Error("authz: new client", "err", err)
+			os.Exit(1)
+		}
 	}
 	authzMW := authz.NewMiddleware(fgaClient, log)
 

@@ -25,9 +25,11 @@ type Config struct {
 	// drains with the default true.
 	RunWorkers bool `envconfig:"RUN_WORKERS" default:"true"`
 
-	// OpenFGA
-	FGAAPIURL  string `envconfig:"FGA_API_URL" default:"http://openfga:8080"`
-	FGAStoreID string `envconfig:"FGA_STORE_ID"`
+	// OpenFGA. AUTHZ_BACKEND=postgres replaces it with the tenant_members/store_members
+	// tables; marketplace-api's config, loaded first in the same process, rejects other values.
+	AuthzBackend string `envconfig:"AUTHZ_BACKEND" default:"fga"`
+	FGAAPIURL    string `envconfig:"FGA_API_URL" default:"http://openfga:8080"`
+	FGAStoreID   string `envconfig:"FGA_STORE_ID"`
 
 	// Notification — two providers, order picked by EMAIL_PRIMARY_PROVIDER
 	// ("sendgrid" or "resend"); the other becomes the per-message fallback.

@@ -116,6 +116,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	  TEST_DATABASE_URL='postgres://dev:dev@localhost:5432/marketplace_db?sslmode=disable' \
 	  go test -tags=integration -p 1 \
 	    . \
+	    ./cmd/authz-import/... \
 	    ./cmd/backfill-email/... \
 	    ./cmd/backfill-trial-start/... \
 	    ./cmd/carrier-secrets-backfill/... \

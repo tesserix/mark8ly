@@ -60,6 +60,28 @@ func TestLoad_Defaults(t *testing.T) {
 	if cfg.HTTPPort != 8087 {
 		t.Errorf("HTTPPort = %d, want 8087", cfg.HTTPPort)
 	}
+	// GKE never sets AUTHZ_BACKEND and must stay on OpenFGA.
+	if cfg.AuthzBackend != "fga" {
+		t.Errorf("AuthzBackend = %q, want fga by default", cfg.AuthzBackend)
+	}
+}
+
+func TestLoad_AuthzBackend(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x/y")
+	t.Setenv("MARKETPLACE_FGA_API_URL", "")
+
+	t.Setenv("AUTHZ_BACKEND", "postgres")
+	if cfg, err := Load(); err != nil || cfg.AuthzBackend != "postgres" {
+		t.Fatalf("postgres without an FGA URL: err=%v, want it to load as postgres", err)
+	}
+	t.Setenv("AUTHZ_BACKEND", "fga")
+	if _, err := Load(); !errors.Is(err, ErrFGAAPIURLRequired) {
+		t.Errorf("fga without an FGA URL: err = %v, want ErrFGAAPIURLRequired", err)
+	}
+	t.Setenv("AUTHZ_BACKEND", "spicedb")
+	if _, err := Load(); !errors.Is(err, ErrAuthzBackendUnknown) {
+		t.Errorf("unknown backend: err = %v, want ErrAuthzBackendUnknown", err)
+	}
 }
 
 func TestLoad_LoadsShippingCarrierCredentials(t *testing.T) {

@@ -28,6 +28,7 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 
 	"github.com/gin-gonic/gin"
+	authzpg "github.com/mark8ly/marketplace-api/internal/authz/pg"
 	platformapi "github.com/mark8ly/marketplace-api/internal/platform"
 	"github.com/mark8ly/marketplace-api/internal/platform/account"
 	"github.com/mark8ly/marketplace-api/internal/platform/audit"
@@ -148,31 +149,44 @@ func Setup() (http.Handler, func(context.Context), error) {
 	// server — it started it without authorisation, and GET /tenants/:id/me
 	// answered "owner" to anyone. Serving no authz is worse than not
 	// serving: marketplace-api exits here for the same reason.
-	storeID := cfg.FGAStoreID
-	if storeID == "" {
-		discoverCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		discovered, derr := authz.DiscoverStoreID(discoverCtx, cfg.FGAAPIURL, authz.FGAStoreName)
-		cancel()
+	// AUTHZ_BACKEND=postgres answers the same model from public.tenant_members /
+	// public.store_members, so there is no OpenFGA store to discover.
+	var fga authz.Client
+	if cfg.AuthzBackend == "postgres" {
+		sqlDB, derr := conn.DB()
 		if derr != nil {
-			log.Error("authz: discover store", "err", derr, "api_url", cfg.FGAAPIURL)
+			log.Error("authz: postgres roles", "err", derr)
 			os.Exit(1)
 		}
-		if discovered == "" {
-			log.Error("authz: store not found — bring up openfga-seed first",
-				"store_name", authz.FGAStoreName, "api_url", cfg.FGAAPIURL)
-			os.Exit(1)
+		fga = authzpg.New(sqlDB)
+		log.Info("authz: postgres roles")
+	} else {
+		storeID := cfg.FGAStoreID
+		if storeID == "" {
+			discoverCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			discovered, derr := authz.DiscoverStoreID(discoverCtx, cfg.FGAAPIURL, authz.FGAStoreName)
+			cancel()
+			if derr != nil {
+				log.Error("authz: discover store", "err", derr, "api_url", cfg.FGAAPIURL)
+				os.Exit(1)
+			}
+			if discovered == "" {
+				log.Error("authz: store not found — bring up openfga-seed first",
+					"store_name", authz.FGAStoreName, "api_url", cfg.FGAAPIURL)
+				os.Exit(1)
+			}
+			storeID = discovered
+			log.Info("authz: discovered openfga store", "store_id", storeID)
 		}
-		storeID = discovered
-		log.Info("authz: discovered openfga store", "store_id", storeID)
-	}
 
-	fga, err := authz.New(authz.Config{
-		APIURL:  cfg.FGAAPIURL,
-		StoreID: storeID,
-	})
-	if err != nil {
-		log.Error("authz: openfga client", "err", err)
-		os.Exit(1)
+		fga, err = authz.New(authz.Config{
+			APIURL:  cfg.FGAAPIURL,
+			StoreID: storeID,
+		})
+		if err != nil {
+			log.Error("authz: openfga client", "err", err)
+			os.Exit(1)
+		}
 	}
 
 	// ─── Domains ───────────────────────────────────────────────────────

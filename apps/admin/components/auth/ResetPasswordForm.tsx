@@ -5,7 +5,7 @@
 // with the oobCode already in the URL, so the form only collects the
 // new password + confirmation and posts both back.
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -19,7 +19,7 @@ import {
   PASSWORD_REQUIREMENTS_TEXT,
   validateNewPassword,
 } from "@/lib/auth/password-policy";
-import { signInHref } from "@/lib/auth/sign-in-href";
+import { adminBaseDomain, resetSuccessSignInHref, signInHref } from "@/lib/auth/sign-in-href";
 import { isCognito } from "@/lib/config";
 
 // Zitadel's real policy (12 + upper/lower/number/symbol) is layered on
@@ -74,7 +74,12 @@ export function ResetPasswordForm({ oobCode, email = "" }: ResetPasswordFormProp
   const router = useRouter();
   // Canonical /login 404s without a valid returnUrl, so only link when
   // the page carries one we can hand straight back. See signInHref.
-  const backHref = signInHref(useSearchParams().get("returnUrl"));
+  const returnUrl = useSearchParams().get("returnUrl");
+  const backHref = signInHref(returnUrl);
+  // Read after mount so the server render and hydration agree.
+  const [host, setHost] = useState("");
+  useEffect(() => setHost(window.location.hostname), []);
+  const adminDomain = adminBaseDomain(host);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -155,6 +160,7 @@ export function ResetPasswordForm({ oobCode, email = "" }: ResetPasswordFormProp
   }
 
   if (done) {
+    const doneHref = resetSuccessSignInHref(returnUrl, host);
     return (
       <div className="w-full space-y-6">
         <div className="space-y-3">
@@ -166,12 +172,12 @@ export function ResetPasswordForm({ oobCode, email = "" }: ResetPasswordFormProp
             You can now sign in with your new password.
           </p>
         </div>
-        {backHref ? (
-          <Link href={backHref} className="inline-flex h-10 items-center rounded-md bg-[color:var(--ink-900)] px-5 text-sm font-medium text-white transition-colors hover:bg-[color:var(--ink-800)]">
-            Go to sign in
+        {doneHref ? (
+          <Link href={doneHref} className="inline-flex h-10 items-center rounded-md bg-[color:var(--ink-900)] px-5 text-sm font-medium text-white transition-colors hover:bg-[color:var(--ink-800)]">
+            Sign in
           </Link>
         ) : (
-          <p className="max-w-md text-xs leading-relaxed text-foreground-secondary">Sign in from your store&rsquo;s own admin address &mdash; the one ending in <span className="whitespace-nowrap">-admin.mark8ly.com</span>.</p>
+          <p className="max-w-md text-xs leading-relaxed text-foreground-secondary">Sign in from your store&rsquo;s own admin address &mdash; the one ending in <span className="whitespace-nowrap">-admin.{adminDomain}</span>.</p>
         )}
       </div>
     );
@@ -272,7 +278,7 @@ export function ResetPasswordForm({ oobCode, email = "" }: ResetPasswordFormProp
               Back to sign in
             </Link>
           ) : (
-            <p className="max-w-md text-xs leading-relaxed text-foreground-secondary">Sign in from your store&rsquo;s own admin address &mdash; the one ending in <span className="whitespace-nowrap">-admin.mark8ly.com</span>.</p>
+            <p className="max-w-md text-xs leading-relaxed text-foreground-secondary">Sign in from your store&rsquo;s own admin address &mdash; the one ending in <span className="whitespace-nowrap">-admin.{adminDomain}</span>.</p>
           )}
         </div>
       </form>

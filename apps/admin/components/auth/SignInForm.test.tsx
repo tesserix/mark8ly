@@ -371,3 +371,19 @@ describe("SignInForm — Cognito (NEXT_PUBLIC_AUTH_PROVIDER=cognito)", () => {
     expect(signInWithZitadel).not.toHaveBeenCalled();
   });
 });
+
+describe("SignInForm — forgot password link", () => {
+  // The reset flow can only send the user back to their store's sign-in
+  // when the returnUrl travels with them.
+  it("carries the returnUrl to /forgot-password", () => {
+    render(<SignInForm returnUrl="https://bondi-admin.dev.mark8ly.com/dashboard" />);
+    expect(screen.getByRole("link", { name: /forgot password/i }).getAttribute("href")).toBe(
+      "/forgot-password?returnUrl=https%3A%2F%2Fbondi-admin.dev.mark8ly.com%2Fdashboard",
+    );
+  });
+
+  it("links to bare /forgot-password without a returnUrl", () => {
+    render(<SignInForm />);
+    expect(screen.getByRole("link", { name: /forgot password/i }).getAttribute("href")).toBe("/forgot-password");
+  });
+});

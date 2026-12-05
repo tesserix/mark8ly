@@ -1,4 +1,5 @@
-import { isValidSlugReturnUrl } from "./host-policy";
+import { canonicalLoginOriginForHost, isValidSlugReturnUrl } from "./host-policy";
+import { splitMark8lyHost } from "./mark8ly-host";
 
 /**
  * signInHref builds the "back to sign in" target for the password-reset
@@ -21,4 +22,24 @@ import { isValidSlugReturnUrl } from "./host-policy";
 export function signInHref(returnUrl: string | null | undefined): string | null {
   if (!isValidSlugReturnUrl(returnUrl)) return null;
   return `/login?returnUrl=${encodeURIComponent(returnUrl as string)}`;
+}
+
+/**
+ * Sign-in target for the "Password updated." screen. Prefers the returnUrl
+ * the user came with; otherwise, on a slug-admin host, the canonical login
+ * of the same base domain bouncing back to this store's dashboard. Null on
+ * the canonical host with no returnUrl: there is no store to return to and
+ * canonical /login would 404.
+ */
+export function resetSuccessSignInHref(returnUrl: string | null | undefined, host: string): string | null {
+  const back = signInHref(returnUrl);
+  if (back) return back;
+  const canonical = canonicalLoginOriginForHost(host);
+  if (!canonical) return null;
+  return `${canonical}/login?returnUrl=${encodeURIComponent(`https://${host}/dashboard`)}`;
+}
+
+/** The mark8ly base domain the current admin host sits under (dev.mark8ly.com on dev). */
+export function adminBaseDomain(host: string): string {
+  return splitMark8lyHost(host)?.base ?? "mark8ly.com";
 }

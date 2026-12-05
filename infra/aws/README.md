@@ -6,9 +6,11 @@ come from `aws-foundation`. Secrets rules are in `/AGENTS.md`.
 | Piece | Runs as |
 |---|---|
 | marketplace-api admin and storefront (the former platform-api is served by the same binary under `/platform`) | Lambda (Go binary behind the Lambda Web Adapter), `RUN_WORKERS=false`, IAM-only function URLs |
-| Background loops, crons, both outbox drainers, OpenFGA | One Fargate task, `Backend` (two containers) |
-| Migrations | One-off Fargate tasks: `MarketplaceMigrate`, `PlatformMigrate`, `OpenfgaMigrate` |
-| Onboarding (`<base>`) and storefront (`*.<base>`) | SST `Nextjs` (OpenNext on Lambda + CloudFront). Servers sign calls to the API function URLs with their own role and read secrets through `SSM_ENV` (`packages/aws-runtime`) |
+| Background loops, crons, both outbox drainers (and OpenFGA until `rollout = 3`) | One Fargate task, `Backend` |
+| Migrations and one-off jobs | Fargate tasks: `MarketplaceMigrate`, `PlatformMigrate`; until `rollout = 3` also `OpenfgaMigrate` and `AuthzImport` |
+| Onboarding (`<base>`), storefront (`*.<base>`) and admin (`admin.<base>`, `{slug}-admin.<base>`) | SST `Nextjs` (OpenNext on Lambda + CloudFront). Storefront and admin share the `Web` Router, which owns `*.<base>` (see below). Servers sign calls to the API function URLs with their own role and read secrets through `SSM_ENV` (`packages/aws-runtime`) |
+| Sign-in | Cognito pools `Sellers` and `Shoppers` (username = email, `USER_PASSWORD_AUTH`, app clients without a secret). `IDENTITY_PROVIDER=cognito`, `AUTH_ROUTES_ENABLED=true`, roles in Postgres (`AUTHZ_BACKEND=postgres`) |
+| Mail | SES identity `<base>` (DKIM and DMARC in the zone), bounces and complaints to the `MailEvents` SNS topic. marketplace-api sends with `EMAIL_PROVIDER=ses` from `noreply@<base>`, and Cognito sends its codes through the same identity. The account is in the SES sandbox: only verified recipients get mail |
 | Media | S3 `Media` (served at `cdn.<base>`) and `MediaPrivate` (presigned URLs only), `MARKETPLACE_MEDIA_STORE=s3` |
 | Postgres | RDS t4g.micro, Postgres 17. Databases `mark8ly_marketplace_api` (platform tables in its `platform` schema) and `openfga` |
 
@@ -51,6 +53,8 @@ The config refuses any other account than the one mapped to the stage.
    | `marketplace-api/database-url`, `openfga/datastore-uri` | `postgres://<role>:<password>@<dbHost>:5432/<db>?sslmode=require` |
    | `internal-auth-secret`, `platform-internal-auth-secret`, `audit-ingest-secret`, `storefront-key`, `marketplace-api/customer-session-secret` | random |
    | `marketplace-api/encryption-key` | 32 random bytes, base64. **With a copy of prod data this must be prod's key**, or encrypted columns can't be read |
+   | `auth/session-encrypt-key` | **Exactly 32 characters**, used as raw AES-256 key bytes (not base64-decoded; 16 or 24 also work, a 44-character base64 of 32 bytes does not): `openssl rand -base64 24 \| tr -d '\n'` |
+   | `auth/email-otp-pepper` | random, at least 16 bytes: `openssl rand -base64 32 \| tr -d '\n'` |
 
    `db/marketplace-migrator-url` is written by SST.
 4. **Migrate.** Run `OpenfgaMigrate`, `MarketplaceMigrate` and `PlatformMigrate` (`aws ecs run-task`
@@ -70,6 +74,34 @@ The config refuses any other account than the one mapped to the stage.
    configs and merchant webhooks), `scripts/copy-media.sh` (reads prod GCS) and
    `scripts/rewrite-media-urls.sql -v to=https://cdn.<base>`.
 
+## Phase 2 rollout (sign-in, admin, no OpenFGA)
+
+`rollout` at the top of `run()` in `sst.config.ts` stages the change on a stage that still has
+OpenFGA. Deploy once per step, bumping the number in between:
+
+1. **Before deploying:** create `auth/session-encrypt-key` and `auth/email-otp-pepper` (table
+   above); the API Lambdas and Backend fail to boot without them. Optionally list your test
+   addresses in `dev-recipients.json` (gitignored; copy `dev-recipients.example.json`), never in git.
+2. **`rollout = 1`, deploy.** Creates the Cognito pools, the SES identity and the `AuthzImport`
+   task, and switches the APIs to Cognito, Postgres roles and SES. The storefront gives up
+   `*.<base>`, because CloudFront refuses an alias that another distribution still holds; its
+   hostnames are down until `rollout = 2`. Each recipient gets an SES confirmation link to click.
+3. **Right after that deploy**, run `MarketplaceMigrate` (migrations 154 to 156; the new API code
+   refuses to start until they ran) and then `AuthzImport` (copies the OpenFGA role tuples into
+   `tenant_members`/`store_members`; idempotent, safe to rerun). Until both have run, the API
+   is down or answers without roles.
+4. **`rollout = 2`, deploy.** The `Web` Router takes `*.<base>` and serves the storefront and the
+   admin app. Sign in at `https://admin.<base>`.
+5. **`rollout = 3`, deploy**, once sign-in and roles are checked. Removes the OpenFGA container,
+   `OpenfgaMigrate` and `AuthzImport`. The `openfga` database and its parameter stay until retired
+   by hand.
+
+**Admin host routing.** CloudFront lets only one distribution hold the `*.<base>` alias, and
+admin hosts sit under it, so storefront and admin share one Router. The Router turns each
+route's host pattern into a regex (`*` becomes `.*`) and the longest matching pattern wins:
+admin's `*admin.<base>` beats the storefront's `*.<base>`. The catch: a store slug ending in
+`admin` without a hyphen (`sysadmin.<base>`) also lands on the admin app.
+
 ## Calling the APIs
 
 The function URLs are IAM-only until the CloudFront/auth front door exists:
@@ -81,4 +113,4 @@ curl --aws-sigv4 "aws:amz:ap-south-1:lambda" --user "$AWS_ACCESS_KEY_ID:$AWS_SEC
 
 ## Not here yet
 
-Admin app and sign-in (Phase 2), EventBridge crons (they still run in-process in Backend), Pub/Sub→SNS/SQS, the carrier-secret store (`SHIPPING_SECRET_STORE=inline`), Zitadel (off), alarms.
+Leaving the SES sandbox, EventBridge crons (they still run in-process in Backend), Pub/Sub→SNS/SQS, the carrier-secret store (`SHIPPING_SECRET_STORE=inline`), Zitadel (off), alarms.

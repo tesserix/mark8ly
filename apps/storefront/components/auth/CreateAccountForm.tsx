@@ -60,8 +60,9 @@ export function CreateAccountForm({
       setError("Email is required.");
       return;
     }
-    if (!password || password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    // Must match the Shoppers Cognito pool's minimumLength (infra/aws/sst.config.ts).
+    if (!password || password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
 
@@ -184,7 +185,7 @@ export function CreateAccountForm({
           className="w-full rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/20 bg-[color:var(--storefront-surface)] px-3 py-2.5 text-base text-[color:var(--storefront-text,var(--ink-900))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--storefront-accent,var(--moss-700))]"
         />
         <p className="text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-50">
-          At least 6 characters.
+          At least 8 characters.
         </p>
       </div>
 

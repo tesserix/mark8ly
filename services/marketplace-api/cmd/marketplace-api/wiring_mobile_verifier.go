@@ -45,6 +45,10 @@ func selectMobileTokenVerifier(
 	log *slog.Logger,
 	newZitadel func(ctx context.Context, issuer, audience string) (auth.TokenVerifier, error),
 ) auth.TokenVerifier {
+	if cfg.IdentityProvider == "cognito" {
+		log.Info("mobile admin routes disabled: IDENTITY_PROVIDER=cognito (mobile apps are out of scope until after the AWS migration)")
+		return nil
+	}
 	if !cfg.ZitadelEnabled {
 		log.Info("zitadel: ZITADEL_ENABLED is false; mobile admin routes disabled (no fallback issuer since #786)")
 		return nil

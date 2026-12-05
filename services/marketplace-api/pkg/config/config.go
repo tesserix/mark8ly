@@ -409,6 +409,9 @@ type Config struct {
 	// GKE, which still runs auth-bff, is unchanged. ValidateAuthRoutes lists
 	// what turning it on requires.
 	AuthRoutesEnabled bool `envconfig:"AUTH_ROUTES_ENABLED" default:"false"`
+	// IdentityProvider is zitadel (GKE) or cognito (AWS). Under cognito the
+	// mobile sign-in routes answer 503 and per-tenant SSO stays unmounted.
+	IdentityProvider string `envconfig:"IDENTITY_PROVIDER" default:"zitadel"`
 	// Session cookie, the same format and settings auth-bff reads.
 	// SessionEncryptKey is the raw AES key (16, 24 or 32 bytes); it also
 	// encrypts TOTP secrets and signs admin handoff codes.

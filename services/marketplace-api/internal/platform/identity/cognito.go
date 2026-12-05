@@ -23,7 +23,12 @@ type CognitoAPI interface {
 	AdminDeleteUser(ctx context.Context, in *cip.AdminDeleteUserInput, optFns ...func(*cip.Options)) (*cip.AdminDeleteUserOutput, error)
 	ForgotPassword(ctx context.Context, in *cip.ForgotPasswordInput, optFns ...func(*cip.Options)) (*cip.ForgotPasswordOutput, error)
 	ConfirmForgotPassword(ctx context.Context, in *cip.ConfirmForgotPasswordInput, optFns ...func(*cip.Options)) (*cip.ConfirmForgotPasswordOutput, error)
+	InitiateAuth(ctx context.Context, in *cip.InitiateAuthInput, optFns ...func(*cip.Options)) (*cip.InitiateAuthOutput, error)
 }
+
+// ErrNotLinked means Cognito accepted the password but the account maps to
+// no mark8ly user, so it must not get a session.
+var ErrNotLinked = errors.New("cognito: account is not linked to a mark8ly user")
 
 // Cognito is the Provider for one Cognito user pool (the seller pool). Users
 // are created with their email as the username. Every account is recorded in
@@ -160,6 +165,66 @@ func (c *Cognito) DeleteAccount(ctx context.Context, userID string) error {
 	return c.ids.delete(ctx, sub)
 }
 
+// SignIn checks email and password with Cognito (USER_PASSWORD_AUTH) and
+// returns the mark8ly user id and email auth_identities holds for the
+// account's sub. Failures are idperr's sign-in sentinels; an account with
+// no mapping is ErrNotLinked.
+func (c *Cognito) SignIn(ctx context.Context, email, password string) (userID, mappedEmail string, err error) {
+	email = strings.TrimSpace(email)
+	out, err := c.api.InitiateAuth(ctx, &cip.InitiateAuthInput{
+		ClientId:       &c.clientID,
+		AuthFlow:       types.AuthFlowTypeUserPasswordAuth,
+		AuthParameters: map[string]string{"USERNAME": email, "PASSWORD": password},
+	})
+	if err != nil {
+		return "", "", mapSignInError(err)
+	}
+	if out.AuthenticationResult == nil {
+		if out.ChallengeName == types.ChallengeNameTypeNewPasswordRequired {
+			return "", "", fmt.Errorf("cognito: %w", idperr.ErrPasswordResetRequired)
+		}
+		return "", "", fmt.Errorf("cognito: unexpected challenge %s: %w", out.ChallengeName, idperr.ErrUnavailable)
+	}
+	got, err := c.api.AdminGetUser(ctx, &cip.AdminGetUserInput{UserPoolId: &c.poolID, Username: &email})
+	if err != nil {
+		return "", "", mapCognitoError(err)
+	}
+	sub := attribute(got.UserAttributes, "sub")
+	if sub == "" {
+		return "", "", fmt.Errorf("cognito: account has no sub: %w", idperr.ErrUnavailable)
+	}
+	userID, mappedEmail, err = c.ids.userBySub(ctx, c.poolID, sub)
+	if err == nil && userID == "" {
+		return "", "", ErrNotLinked
+	}
+	return userID, mappedEmail, err
+}
+
+// mapSignInError classifies an InitiateAuth failure. Cognito reports a
+// locked-out account as NotAuthorizedException with this message only.
+func mapSignInError(err error) error {
+	var (
+		notAuth     *types.NotAuthorizedException
+		notFound    *types.UserNotFoundException
+		unconfirmed *types.UserNotConfirmedException
+		reset       *types.PasswordResetRequiredException
+	)
+	switch {
+	case errors.As(err, &notAuth):
+		if strings.Contains(strings.ToLower(notAuth.ErrorMessage()), "attempts exceeded") {
+			return fmt.Errorf("cognito: %w", idperr.ErrTooManyAttempts)
+		}
+		return fmt.Errorf("cognito: %w", idperr.ErrInvalidCredentials)
+	case errors.As(err, &notFound):
+		return fmt.Errorf("cognito: %w", idperr.ErrInvalidCredentials)
+	case errors.As(err, &unconfirmed):
+		return fmt.Errorf("cognito: %w", idperr.ErrNotConfirmed)
+	case errors.As(err, &reset):
+		return fmt.Errorf("cognito: %w", idperr.ErrPasswordResetRequired)
+	}
+	return mapCognitoError(err)
+}
+
 func attribute(attrs []types.AttributeType, name string) string {
 	for _, a := range attrs {
 		if aws.ToString(a.Name) == name {
@@ -218,6 +283,8 @@ func mapCognitoError(err error) error {
 type identities interface {
 	// userIDByEmail returns "" when the email is not mapped.
 	userIDByEmail(ctx context.Context, pool, email string) (string, error)
+	// userBySub returns "" when the sub is not mapped in pool.
+	userBySub(ctx context.Context, pool, sub string) (userID, email string, err error)
 	// subByUserID returns "" when the user id is not mapped.
 	subByUserID(ctx context.Context, pool, userID string) (string, error)
 	// insert does nothing when the sub or the email is already mapped.
@@ -240,6 +307,15 @@ func (s sqlIdentities) one(ctx context.Context, query string, args ...any) (stri
 
 func (s sqlIdentities) userIDByEmail(ctx context.Context, pool, email string) (string, error) {
 	return s.one(ctx, `SELECT user_id FROM public.auth_identities WHERE pool = $1 AND lower(email) = lower($2)`, pool, email)
+}
+
+func (s sqlIdentities) userBySub(ctx context.Context, pool, sub string) (string, string, error) {
+	var userID, email string
+	err := s.db.QueryRowContext(ctx, `SELECT user_id, email FROM public.auth_identities WHERE cognito_sub = $1 AND pool = $2`, sub, pool).Scan(&userID, &email)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	return userID, email, err
 }
 
 func (s sqlIdentities) subByUserID(ctx context.Context, pool, userID string) (string, error) {

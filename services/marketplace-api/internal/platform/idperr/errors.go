@@ -34,6 +34,16 @@ var (
 	ErrUnauthenticated = errors.New("idp: admin credentials unavailable")
 	// ErrTooManyAttempts means the provider rate-limited the request.
 	ErrTooManyAttempts = errors.New("idp: too many attempts, try again later")
+	// ErrInvalidCredentials means a sign-in's email and password do not
+	// match an account. A wrong password and an unknown email are the same
+	// answer so the login cannot be used to enumerate accounts.
+	ErrInvalidCredentials = errors.New("idp: invalid email or password")
+	// ErrNotConfirmed means the account exists but its email was never
+	// confirmed.
+	ErrNotConfirmed = errors.New("idp: account not confirmed")
+	// ErrPasswordResetRequired means the account must set a new password
+	// before it can sign in.
+	ErrPasswordResetRequired = errors.New("idp: password reset required")
 	// ErrUnavailable means the provider was unreachable or answered
 	// unintelligibly. Distinct from ErrUnauthenticated: retrying may work.
 	ErrUnavailable = errors.New("idp: upstream unavailable")

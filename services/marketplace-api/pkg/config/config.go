@@ -20,11 +20,20 @@ import (
 // internal/mode. Default is "both" for local dev. Knative Services in
 // the infra repo set this explicitly per service.
 type Config struct {
-	Env         string `envconfig:"ENV" default:"dev"`
-	Mode        string `envconfig:"MODE" default:"both"`
-	HTTPPort    int    `envconfig:"HTTP_PORT" default:"8087"`
-	DatabaseURL string `envconfig:"DATABASE_URL" required:"true"`
-	FGAAPIURL   string `envconfig:"MARKETPLACE_FGA_API_URL" required:"true"`
+	Env  string `envconfig:"ENV" default:"dev"`
+	Mode string `envconfig:"MODE" default:"both"`
+	// RunWorkers starts the background loops and crons. On AWS the HTTP API runs on
+	// Lambda with RUN_WORKERS=false (a frozen Lambda cannot run loops) and one
+	// always-on task runs them with the default true.
+	RunWorkers bool `envconfig:"RUN_WORKERS" default:"true"`
+
+	// PlatformEnabled serves the former platform-api (signup, tenants, stores, staff) from this
+	// process under /platform, with its tables in the "platform" schema of this database. Off by
+	// default so GKE, which still runs platform-api separately, is unchanged.
+	PlatformEnabled bool   `envconfig:"PLATFORM_ENABLED" default:"false"`
+	HTTPPort        int    `envconfig:"HTTP_PORT" default:"8087"`
+	DatabaseURL     string `envconfig:"DATABASE_URL" required:"true"`
+	FGAAPIURL       string `envconfig:"MARKETPLACE_FGA_API_URL" required:"true"`
 	// InternalAuthSecret guards the internal-trust header auth used by the
 	// admin route group. Empty disables the shared-secret check — fine for
 	// local dev and test; production wiring sets this via ExternalSecret.
@@ -55,6 +64,13 @@ type Config struct {
 	// signing will fail with "signedURL: cannot sign…" if no key is
 	// embedded in credentials. Set to the SA the workload runs as.
 	GCSSignerSAEmail string `envconfig:"MARKETPLACE_GCS_SIGNER_SA_EMAIL" default:""`
+	// MediaStore picks the object store behind both media buckets: "gcs"
+	// (GKE) or "s3" (AWS, with MARKETPLACE_S3_BUCKET and
+	// MARKETPLACE_PRIVATE_S3_BUCKET). The private-bucket rules above apply
+	// to either store.
+	MediaStore      string `envconfig:"MARKETPLACE_MEDIA_STORE" default:"gcs"`
+	S3Bucket        string `envconfig:"MARKETPLACE_S3_BUCKET" default:""`
+	PrivateS3Bucket string `envconfig:"MARKETPLACE_PRIVATE_S3_BUCKET" default:""`
 	// MediaPublicBaseURL is the externally-reachable URL prefix that the
 	// service prepends to a storage_key when persisting product_media.url.
 	// Examples:
@@ -446,6 +462,9 @@ var (
 // Load reads .env (if present) and binds environment variables into Config.
 func Load() (*Config, error) {
 	_ = godotenv.Load() // .env is optional
+	if err := loadSSMEnv(); err != nil {
+		return nil, err
+	}
 
 	var cfg Config
 	if err := envconfig.Process("", &cfg); err != nil {
@@ -510,6 +529,9 @@ func Load() (*Config, error) {
 // empty, so an unset env var would ship an open service rather than a
 // broken one — the failure mode we can least afford to discover in prod.
 func (c *Config) Validate() error {
+	if err := c.validateMediaStore(); err != nil {
+		return err
+	}
 	// Checked in every environment, including dev — a SHIPPING_SECRET_STORE
 	// typo (or selecting bao without the settings it needs) is a
 	// misconfiguration, not a security posture that dev gets to relax.
@@ -620,6 +642,23 @@ func (c *Config) validateShippingSecretStore() error {
 // internal/auth/zitadel_verifier.go's doc comment for the escalation this
 // prevents. Defaulting either would make an opt-in feature quietly a
 // security hole instead of a startup failure.
+// validateMediaStore rejects an unknown store and an S3 store missing either
+// bucket, which would otherwise fall back to the fake uploader. "" is the
+// zero value tests build Config with, and means gcs like the default.
+func (c *Config) validateMediaStore() error {
+	switch c.MediaStore {
+	case "", "gcs":
+		return nil
+	case "s3":
+		if c.S3Bucket == "" || c.PrivateS3Bucket == "" {
+			return fmt.Errorf("config: MARKETPLACE_MEDIA_STORE=s3 needs MARKETPLACE_S3_BUCKET and MARKETPLACE_PRIVATE_S3_BUCKET")
+		}
+		return nil
+	default:
+		return fmt.Errorf("config: MARKETPLACE_MEDIA_STORE must be gcs or s3, got %q", c.MediaStore)
+	}
+}
+
 func (c *Config) ValidateZitadel() error {
 	if !c.ZitadelEnabled {
 		return nil

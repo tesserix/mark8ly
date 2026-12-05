@@ -38,6 +38,8 @@ RUN go build -trimpath -ldflags="-s -w" \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/migrate ./cmd/migrate \
  && go build -trimpath -ldflags="-s -w" \
+      -o /out/platform-migrate ./cmd/platform-migrate \
+ && go build -trimpath -ldflags="-s -w" \
       -o /out/refund-sweep-cron ./cmd/refund-sweep-cron \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/stock-hold-sweep-cron ./cmd/stock-hold-sweep-cron \
@@ -73,6 +75,8 @@ CMD ["/usr/local/bin/migrate"]
 FROM ghcr.io/tesserix/base-distroless-static:20261128@sha256:c7ba23ce02ba48bdcf081d45369099502e84ce588b25b523cd4e1a70d24028c4 AS runtime
 COPY --from=builder --chown=10001:10001 /out/marketplace-api /usr/local/bin/marketplace-api
 COPY --from=builder --chown=10001:10001 /out/migrate /usr/local/bin/migrate
+# platform-migrate: the former platform-api's migrations, into the "platform" schema.
+COPY --from=builder --chown=10001:10001 /out/platform-migrate /usr/local/bin/platform-migrate
 COPY --from=builder --chown=10001:10001 /out/refund-sweep-cron /usr/local/bin/refund-sweep-cron
 COPY --from=builder --chown=10001:10001 /out/stock-hold-sweep-cron /usr/local/bin/stock-hold-sweep-cron
 COPY --from=builder --chown=10001:10001 /out/webhook-delivery-prune-cron /usr/local/bin/webhook-delivery-prune-cron

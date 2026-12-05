@@ -114,3 +114,6 @@ __pycache__/
 
 # Local design-check tool config
 .impeccable/
+
+# OpenNext build output (SST Nextjs)
+.open-next/

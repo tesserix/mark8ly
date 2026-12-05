@@ -13,6 +13,9 @@ package main
 import (
 	"context"
 	"errors"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	platformserver "github.com/mark8ly/marketplace-api/internal/platform/server"
 	"log/slog"
 	"net/http"
 	"os"
@@ -337,7 +340,12 @@ func main() {
 		log.Error("invalid MODE", "err", err)
 		os.Exit(2)
 	}
-	log.Info("boot", slog.String("mode", string(m)), slog.Int("port", cfg.HTTPPort))
+	log.Info("boot", slog.String("mode", string(m)), slog.Int("port", cfg.HTTPPort), slog.Bool("run_workers", cfg.RunWorkers))
+	if !cfg.RunWorkers {
+		// Loud on purpose: a deployment where nothing runs the workers looks healthy
+		// while outbox, webhooks, CSV imports and every cron silently stop.
+		log.Warn("RUN_WORKERS=false: background loops and crons are NOT running in this process; a separate workers deployment must")
+	}
 
 	// Verify schema version. Refuse to start on mismatch.
 	mig, err := migrate.New(marketplaceapi.MigrationsFS, "migrations", cfg.DatabaseURL)
@@ -368,6 +376,27 @@ func main() {
 	// (#968). Nil when MARKETPLACE_PRIVATE_GCS_BUCKET is unset.
 	var privateArtworkUploader media.Uploader
 
+	// Bucket names for the configured media store. GKE uses GCS; AWS sets
+	// MARKETPLACE_MEDIA_STORE=s3. Everything below reads these two names.
+	mediaBucket, privateMediaBucket := cfg.GCSBucket, cfg.PrivateGCSBucket
+	var s3Client *s3.Client
+	var s3Presign *s3.PresignClient
+	switch cfg.MediaStore {
+	case "", "gcs":
+	case "s3":
+		mediaBucket, privateMediaBucket = cfg.S3Bucket, cfg.PrivateS3Bucket
+		awsCfg, aErr := awsconfig.LoadDefaultConfig(context.Background())
+		if aErr != nil {
+			log.Error("media: aws config", "err", aErr)
+			os.Exit(1)
+		}
+		s3Client = s3.NewFromConfig(awsCfg)
+		s3Presign = s3.NewPresignClient(s3Client)
+	default:
+		log.Error("media: MARKETPLACE_MEDIA_STORE must be gcs or s3", "value", cfg.MediaStore)
+		os.Exit(1)
+	}
+
 	// Buyer artwork lives in a SEPARATE, PRIVATE bucket (#960/#963).
 	//
 	// This deliberately does NOT reuse `uploader`. That one writes to
@@ -382,30 +411,34 @@ func main() {
 	// WRITE side (storefront, #963) and the merchant READ side (admin,
 	// #968) must sign against the same bucket with the same signer. Two
 	// constructions would be two chances to diverge.
-	if cfg.PrivateGCSBucket != "" {
-		if cfg.PrivateGCSBucket == cfg.GCSBucket {
+	if privateMediaBucket != "" {
+		if privateMediaBucket == mediaBucket {
 			log.Error("personalisation uploads: MARKETPLACE_PRIVATE_GCS_BUCKET must not be the public media bucket",
-				"bucket", cfg.PrivateGCSBucket)
+				"bucket", privateMediaBucket)
 			os.Exit(1)
 		}
-		privCtx, privCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		privClient, pErr := storage.NewClient(privCtx)
-		privCancel()
-		if pErr != nil {
-			log.Error("personalisation uploads: private gcs client", "err", pErr)
-			os.Exit(1)
-		}
-		privateArtworkUploader = media.NewGCSUploader(privClient, cfg.PrivateGCSBucket)
-		if cfg.GCSSignerSAEmail != "" {
-			signCtx, signCancel := context.WithTimeout(context.Background(), 5*time.Second)
-			signed, sErr := media.NewGCSUploaderWithIAMSigner(
-				signCtx, privClient, cfg.PrivateGCSBucket, cfg.GCSSignerSAEmail)
-			signCancel()
-			if sErr != nil {
-				log.Error("personalisation uploads: private gcs iam signer", "err", sErr)
+		if s3Client != nil {
+			privateArtworkUploader = media.NewS3Uploader(s3Client, s3Presign, privateMediaBucket)
+		} else {
+			privCtx, privCancel := context.WithTimeout(context.Background(), 5*time.Second)
+			privClient, pErr := storage.NewClient(privCtx)
+			privCancel()
+			if pErr != nil {
+				log.Error("personalisation uploads: private gcs client", "err", pErr)
 				os.Exit(1)
 			}
-			privateArtworkUploader = signed
+			privateArtworkUploader = media.NewGCSUploader(privClient, privateMediaBucket)
+			if cfg.GCSSignerSAEmail != "" {
+				signCtx, signCancel := context.WithTimeout(context.Background(), 5*time.Second)
+				signed, sErr := media.NewGCSUploaderWithIAMSigner(
+					signCtx, privClient, privateMediaBucket, cfg.GCSSignerSAEmail)
+				signCancel()
+				if sErr != nil {
+					log.Error("personalisation uploads: private gcs iam signer", "err", sErr)
+					os.Exit(1)
+				}
+				privateArtworkUploader = signed
+			}
 		}
 	}
 
@@ -835,7 +868,10 @@ func main() {
 		// FakeUploader otherwise so `make dev` works without credentials.
 		var uploader media.Uploader
 		var gcsClient *storage.Client
-		if cfg.GCSBucket != "" {
+		if mediaBucket != "" && s3Client != nil {
+			uploader = media.NewS3Uploader(s3Client, s3Presign, mediaBucket)
+			log.Info("media: using S3 uploader", "bucket", mediaBucket)
+		} else if mediaBucket != "" {
 			gcsCtx, gcsCancel := context.WithTimeout(context.Background(), 5*time.Second)
 			sc, err := storage.NewClient(gcsCtx)
 			gcsCancel()
@@ -846,7 +882,7 @@ func main() {
 			gcsClient = sc
 			if cfg.GCSSignerSAEmail != "" {
 				signCtx, signCancel := context.WithTimeout(context.Background(), 5*time.Second)
-				gcsUploader, err := media.NewGCSUploaderWithIAMSigner(signCtx, sc, cfg.GCSBucket, cfg.GCSSignerSAEmail)
+				gcsUploader, err := media.NewGCSUploaderWithIAMSigner(signCtx, sc, mediaBucket, cfg.GCSSignerSAEmail)
 				signCancel()
 				if err != nil {
 					log.Error("media: gcs iam signer", "err", err)
@@ -854,10 +890,10 @@ func main() {
 				}
 				uploader = gcsUploader
 				log.Info("media: using real GCS uploader with IAM signer",
-					"bucket", cfg.GCSBucket, "signer", cfg.GCSSignerSAEmail)
+					"bucket", mediaBucket, "signer", cfg.GCSSignerSAEmail)
 			} else {
-				uploader = media.NewGCSUploader(sc, cfg.GCSBucket)
-				log.Info("media: using real GCS uploader", "bucket", cfg.GCSBucket)
+				uploader = media.NewGCSUploader(sc, mediaBucket)
+				log.Info("media: using real GCS uploader", "bucket", mediaBucket)
 			}
 		} else {
 			uploader = media.NewFakeUploader()
@@ -881,9 +917,9 @@ func main() {
 		// No targets at all keeps a purge SQL-only and makes it report
 		// every reference as skipped rather than showing a clean zero.
 		var reapTargets []blobreap.Target
-		if d, ok := uploader.(media.Deleter); ok && cfg.GCSBucket != "" {
+		if d, ok := uploader.(media.Deleter); ok && mediaBucket != "" {
 			reapTargets = append(reapTargets, blobreap.Target{
-				Bucket:   cfg.GCSBucket,
+				Bucket:   mediaBucket,
 				Deleter:  d,
 				Prefixes: media.ProductPrefixes,
 			})
@@ -891,13 +927,13 @@ func main() {
 		if privateArtworkUploader != nil {
 			if d, ok := privateArtworkUploader.(media.Deleter); ok {
 				reapTargets = append(reapTargets, blobreap.Target{
-					Bucket:   cfg.PrivateGCSBucket,
+					Bucket:   privateMediaBucket,
 					Deleter:  d,
 					Prefixes: media.ArtworkPrefixes,
 				})
 			} else {
 				log.Warn("tenantpurge: private artwork uploader cannot delete — buyer artwork will outlive a purge",
-					"bucket", cfg.PrivateGCSBucket)
+					"bucket", privateMediaBucket)
 			}
 		}
 		if len(reapTargets) > 0 {
@@ -906,7 +942,7 @@ func main() {
 		} else {
 			log.Warn("tenantpurge: no GCS bucket — rows will be purged but objects will not")
 		}
-		if privateArtworkUploader == nil && cfg.GCSBucket != "" {
+		if privateArtworkUploader == nil && mediaBucket != "" {
 			// Worth saying out loud: artwork references will be collected
 			// and then reported as not-ours, which is correct but is not
 			// the same as "there was none".
@@ -973,7 +1009,7 @@ func main() {
 					NewOrderPersonalisationHandler(conn, signer, log).
 					WithAudit(auditEmitter)
 				log.Info("order artwork: merchant downloads enabled",
-					"bucket", cfg.PrivateGCSBucket)
+					"bucket", privateMediaBucket)
 			} else {
 				log.Warn("order artwork: private uploader cannot sign reads — merchant downloads disabled")
 			}
@@ -1043,7 +1079,7 @@ func main() {
 		// failure mode that made import look functional and do nothing
 		// (#897).
 		if gcsClient != nil {
-			csvStore = csvjob.NewGCSStore(gcsClient, cfg.GCSBucket)
+			csvStore = csvjob.NewGCSStore(gcsClient, mediaBucket)
 		} else {
 			log.Warn("csvjob: no GCS bucket configured, CSV import is disabled")
 		}
@@ -1250,7 +1286,9 @@ func main() {
 		// Runs on its own ticker rather than on any request path, so a slow or
 		// unreachable console cannot touch a customer payment — BACKLOG §P's
 		// invariant. Unconfigured, nothing is started at all.
-		startCatalogParityRun(cfg, log)
+		if cfg.RunWorkers {
+			startCatalogParityRun(cfg, log)
+		}
 
 		// tesserix-home#328 phase B — exercise the Cache's READ PATH.
 		//
@@ -1275,7 +1313,9 @@ func main() {
 		// starts identically and promo_codes is left alone. It carries its
 		// own m.RunsAdmin() gate for the same reason the resolve above does.
 		// See promo_ingest.go.
-		startPromoCatalogIngest(m, cfg, conn, log)
+		if cfg.RunWorkers {
+			startPromoCatalogIngest(m, cfg, conn, log)
+		}
 
 		subscriptionSvc := subscription.NewService(subscription.ServiceConfig{
 			DB:     conn,
@@ -1458,7 +1498,7 @@ func main() {
 			artworkDeleter, _ = privateArtworkUploader.(media.Deleter)
 		}
 		customerEraser, err = newCustomerEraser(
-			conn, log, blobDeleter, cfg.GCSBucket, artworkDeleter, cfg.PrivateGCSBucket)
+			conn, log, blobDeleter, mediaBucket, artworkDeleter, privateMediaBucket)
 		if err != nil {
 			log.Error("marketplace-api: customer erasure executor could not be built", "err", err)
 			os.Exit(1)
@@ -2044,11 +2084,11 @@ func main() {
 				Repo:     personalisationupload.NewRepository(conn),
 				Products: product.NewRepository(conn),
 				Uploader: privateArtworkUploader,
-				Bucket:   cfg.PrivateGCSBucket,
+				Bucket:   privateMediaBucket,
 				Logger:   log,
 			})
 			personalisationUploadsHandler = storefront.NewPersonalisationUploadsHandler(uploadSvc, log)
-			log.Info("personalisation uploads: enabled", "bucket", cfg.PrivateGCSBucket)
+			log.Info("personalisation uploads: enabled", "bucket", privateMediaBucket)
 		} else {
 			log.Info("personalisation uploads: disabled (MARKETPLACE_PRIVATE_GCS_BUCKET is empty)")
 		}
@@ -2103,8 +2143,24 @@ func main() {
 	// always describing.
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	defer workerCancel()
+
+	// The former platform-api, served under /platform in every mode: the storefront reads
+	// store lookups from it too. Its outbox drainer is a worker like the others.
+	var platformHandler http.Handler
+	if cfg.PlatformEnabled {
+		h, startPlatformWorkers, perr := platformserver.Setup()
+		if perr != nil {
+			log.Error("platform: setup", "err", perr)
+			os.Exit(1)
+		}
+		platformHandler = h
+		if cfg.RunWorkers {
+			startPlatformWorkers(workerCtx)
+		}
+		log.Info("platform: serving under /platform", slog.Bool("run_workers", cfg.RunWorkers))
+	}
 	var workerDone <-chan struct{}
-	if m == mode.Admin || m == mode.Both {
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers {
 		csvRepo := csvjob.NewRepository(conn)
 
 		// Recovery scan on startup.
@@ -2135,7 +2191,7 @@ func main() {
 
 	// Loyalty point expiry worker — runs daily, admin/both modes only.
 	var expiryWorkerDone <-chan struct{}
-	if m == mode.Admin || m == mode.Both {
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers {
 		loyaltyRepoWorker := loyalty.NewRepository()
 		expiryWorker := loyalty.NewExpiryWorker(conn, loyaltyRepoWorker, log)
 		expiryWorkerDone = expiryWorker.Start(workerCtx, 24*time.Hour)
@@ -2146,7 +2202,7 @@ func main() {
 	// On startup, recover stuck campaigns (stale heartbeat > 15 min → paused).
 	// Then poll for sendable campaigns every 5s.
 	var campaignWorkerDone <-chan struct{}
-	if m == mode.Admin || m == mode.Both {
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers {
 		campaignRepo := campaign.NewRepository(conn)
 
 		// Recovery scan on startup.
@@ -2204,7 +2260,7 @@ func main() {
 	publisherCtx, publisherCancel := context.WithCancel(context.Background())
 	defer publisherCancel()
 	var publisherDone <-chan struct{}
-	if m == mode.Admin || m == mode.Both {
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers {
 		pub := outbox.New(outbox.Config{
 			Repo:      outbox.NewRepository(conn),
 			DB:        conn,
@@ -2233,7 +2289,7 @@ func main() {
 	webhookCtx, webhookCancel := context.WithCancel(context.Background())
 	defer webhookCancel()
 	var webhookDispatcherDone, webhookWorkerDone <-chan struct{}
-	if m == mode.Admin || m == mode.Both {
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers {
 		whSubs := webhook.NewSubscriptionRepo(conn)
 		whDeliveries := webhook.NewDeliveryRepo(conn)
 		whSender := webhook.NewSender(ssrfguard.New(nil), nil)
@@ -2334,7 +2390,9 @@ func main() {
 			Interval:       cfg.OrphanRetryInterval,
 			MaxRetries:     cfg.OrphanRetryMaxCount,
 		})
-		if err := orphanCron.Start(workerCtx); err != nil {
+		if !cfg.RunWorkers {
+			log.Info("stripe billing: orphan cron not started (RUN_WORKERS=false)")
+		} else if err := orphanCron.Start(workerCtx); err != nil {
 			log.Error("orphan cron failed to start", "err", err)
 		} else {
 			defer orphanCron.Stop()
@@ -2344,7 +2402,7 @@ func main() {
 		log.Warn("STRIPE_BILLING_WEBHOOK_SECRET not set — /webhooks/stripe-billing not mounted")
 	}
 
-	if downgradeCron != nil {
+	if downgradeCron != nil && cfg.RunWorkers {
 		if err := downgradeCron.Start(workerCtx); err != nil {
 			log.Error("downgrade-recheck cron failed to start", "err", err)
 		} else {
@@ -2505,7 +2563,9 @@ func main() {
 		log.Warn("reconciliation cron not registered — no Stripe client configured")
 	}
 
-	trialScheduler.Start()
+	if cfg.RunWorkers {
+		trialScheduler.Start()
+	}
 	defer trialScheduler.Stop()
 	log.Info("P5 crons started", "count", 6)
 
@@ -3021,7 +3081,7 @@ func main() {
 		if stripeBillingWebhookHandler != nil {
 			r.POST("/webhooks/stripe-billing", stripeBillingWebhookHandler)
 		}
-		srv = newHTTPServer(cfg.HTTPPort, r)
+		srv = newHTTPServer(cfg.HTTPPort, withPlatform(r, platformHandler))
 	case mode.Admin, mode.Storefront:
 		e := httpserver.New(cfg.Env, m, log)
 		engine := e.Admin
@@ -3217,7 +3277,7 @@ func main() {
 			internalsvc.NewWatermarkSourceHandler(conn, cfg.MediaPublicBaseURL).
 				Register(engine.Group("/internal"), cfg.InternalAuthSecret)
 		}
-		srv = newHTTPServer(cfg.HTTPPort, engine)
+		srv = newHTTPServer(cfg.HTTPPort, withPlatform(engine, platformHandler))
 	}
 
 	// Start the server in a goroutine so we can signal-handle on the main.

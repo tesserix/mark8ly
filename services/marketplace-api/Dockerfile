@@ -52,7 +52,9 @@ RUN go build -trimpath -ldflags="-s -w" \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/backfill-trial-start ./cmd/backfill-trial-start \
  && go build -trimpath -ldflags="-s -w" \
-      -o /out/webhook-replay ./cmd/webhook-replay
+      -o /out/webhook-replay ./cmd/webhook-replay \
+ && go build -trimpath -ldflags="-s -w" \
+      -o /out/authz-import ./cmd/authz-import
 
 # ─── migrate ────────────────────────────────────────────────────────────
 # Standalone image used by the K8s Job pattern.
@@ -114,5 +116,8 @@ COPY --from=builder --chown=10001:10001 /out/backfill-trial-start /usr/local/bin
 # needs the database, so it belongs in-cluster under the real ServiceAccount
 # rather than on a laptop with production credentials forwarded to it.
 COPY --from=builder --chown=10001:10001 /out/webhook-replay /usr/local/bin/webhook-replay
+# authz-import: ONE-OFF copy of OpenFGA role tuples into tenant_members/store_members
+# before AUTHZ_BACKEND=postgres (the AWS AuthzImport task). Here for the reason above.
+COPY --from=builder --chown=10001:10001 /out/authz-import /usr/local/bin/authz-import
 EXPOSE 8091
 CMD ["/usr/local/bin/marketplace-api"]

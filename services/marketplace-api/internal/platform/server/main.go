@@ -118,10 +118,11 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 	// mail. In dev with no keys, emails log to stdout (so devs can grab
 	// the OTP for testing). New providers plug in here: add the key to
 	// this map after registering the adapter in internal/notification.
-	sender := notification.NewFromConfig(map[string]string{
-		notification.ProviderSendGrid: cfg.SendGridAPIKey,
-		notification.ProviderResend:   cfg.ResendAPIKey,
-	}, cfg.EmailPrimaryProvider, log)
+	// EMAIL_PROVIDER=ses replaces the chain with SES (selectEmailSender).
+	sender, err := selectEmailSender(cfg, log)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 
 	// ─── Notification template loader ───────────────────────────────────
 	// DB-backed templates with embedded fallback. tesserix-home authors

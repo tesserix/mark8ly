@@ -38,7 +38,10 @@ type Config struct {
 	SendGridAPIKey       string `envconfig:"SENDGRID_API_KEY"`
 	ResendAPIKey         string `envconfig:"RESEND_API_KEY"`
 	EmailPrimaryProvider string `envconfig:"EMAIL_PRIMARY_PROVIDER" default:"sendgrid"`
-	EmailFrom            string `envconfig:"EMAIL_FROM" default:"noreply@mark8ly.local"`
+	// EmailProvider=ses sends through Amazon SES with the process's IAM role
+	// instead of the keyed chain above (AWS). Empty keeps the chain.
+	EmailProvider string `envconfig:"EMAIL_PROVIDER"`
+	EmailFrom     string `envconfig:"EMAIL_FROM" default:"noreply@mark8ly.local"`
 	// SupportEmail is the "Contact us" address in email footers. Never EMAIL_FROM:
 	// that is a no-reply mailbox, so replies to it go nowhere.
 	SupportEmail string `envconfig:"SUPPORT_EMAIL" default:"hello@mark8ly.com"`

@@ -3,12 +3,16 @@ package server
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"log/slog"
 
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	cip "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 
 	"github.com/mark8ly/marketplace-api/internal/platform/auth"
 	"github.com/mark8ly/marketplace-api/internal/platform/identity"
+	"github.com/mark8ly/marketplace-api/internal/platform/notification"
 	"github.com/mark8ly/marketplace-api/internal/platform/pkg/config"
 	"github.com/mark8ly/marketplace-api/internal/platform/zitadeladmin"
 )
@@ -115,3 +119,25 @@ func buildZitadelProvisioner(cfg *config.Config) (*zitadeladmin.StaffProvisioner
 // *zitadeladmin.StaffProvisioner is the Zitadel identity.Provider; checked here
 // because identity imports zitadeladmin.
 var _ identity.Provider = (*zitadeladmin.StaffProvisioner)(nil)
+
+// selectEmailSender picks the notification sender: EMAIL_PROVIDER=ses sends
+// through SES with the process's IAM role (AWS); empty keeps the keyed
+// SendGrid/Resend chain (GKE), which logs instead when no key is set. Any
+// other value fails the boot rather than silently dropping mail.
+func selectEmailSender(cfg *config.Config, log *slog.Logger) (notification.Sender, error) {
+	switch cfg.EmailProvider {
+	case "":
+		return notification.NewFromConfig(map[string]string{
+			notification.ProviderSendGrid: cfg.SendGridAPIKey,
+			notification.ProviderResend:   cfg.ResendAPIKey,
+		}, cfg.EmailPrimaryProvider, log), nil
+	case notification.ProviderSES:
+		awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
+		if err != nil {
+			return nil, err
+		}
+		return notification.NewSESSender(sesv2.NewFromConfig(awsCfg)), nil
+	default:
+		return nil, fmt.Errorf("EMAIL_PROVIDER must be empty or %q, got %q", notification.ProviderSES, cfg.EmailProvider)
+	}
+}

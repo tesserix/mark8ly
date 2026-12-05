@@ -89,7 +89,31 @@ OpenFGA. Deploy once per step, bumping the number in between:
 3. **Right after that deploy**, run `MarketplaceMigrate` (migrations 154 to 156; the new API code
    refuses to start until they ran) and then `AuthzImport` (copies the OpenFGA role tuples into
    `tenant_members`/`store_members`; idempotent, safe to rerun). Until both have run, the API
-   is down or answers without roles.
+   is down or answers without roles. Check AuthzImport's log: it must find `platform.stores`
+   (its `DATABASE_URL` has no `search_path=platform`); a "relation does not exist" error means
+   the import did not run.
+
+   Then make sure the Backend runs the **newest** task definition. Rollout 1 turns off the ECS
+   circuit-breaker rollback, but if an earlier attempt rolled back, ECS stays on the old revision
+   (which now fails the schema check too), and neither `--force-new-deployment` nor a re-run of
+   `sst deploy` (no diff) moves it:
+
+   ```sh
+   C=mark8ly-development-ClusterCluster-hetksbrd
+   aws ecs describe-services --cluster $C --services Backend --query 'services[0].taskDefinition' --output text
+   aws ecs list-task-definitions --family-prefix $C-Backend --sort DESC --max-items 1 --query 'taskDefinitionArns[0]' --output text
+   # if the two differ:
+   aws ecs update-service --cluster $C --service Backend --task-definition <newest ARN from above>
+   ```
+
+   **Checks before going further:**
+   - Cognito sends its codes through the SES identity (DEVELOPER mode). If sign-up or reset codes
+     never arrive and Cognito reports an SES authorization error, add an
+     `aws.sesv2.EmailIdentityPolicy` on the `Mail` identity allowing `cognito-idp.amazonaws.com`
+     `ses:SendEmail`/`ses:SendRawEmail`.
+   - In the SES sandbox the new-device email OTP and Cognito codes only reach verified
+     addresses: the test account you sign in with (the-bondi-store's) must be in
+     `dev-recipients.json`, with its confirmation link clicked, or sign-in stops at the OTP step.
 4. **`rollout = 2`, deploy.** The `Web` Router takes `*.<base>` and serves the storefront and the
    admin app. Sign in at `https://admin.<base>`.
 5. **`rollout = 3`, deploy**, once sign-in and roles are checked. Removes the OpenFGA container,

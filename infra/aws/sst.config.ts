@@ -312,6 +312,12 @@ export default $config({
       architecture: "arm64",
       cpu: "0.5 vCPU",
       memory: "1 GB",
+      // Rollout 1's tasks fail until MarketplaceMigrate runs (exact schema version); a rollback
+      // would leave ECS on the old revision, which then fails too. Keep the new one.
+      transform:
+        rollout === 1 && !prod
+          ? { service: { deploymentCircuitBreaker: { enable: true, rollback: false } } }
+          : undefined,
       // ECS SSM injection goes through the execution role; SST grants it from the ssm maps.
       containers: [
         ...(keepOpenfga

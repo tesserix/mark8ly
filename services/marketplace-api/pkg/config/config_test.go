@@ -36,10 +36,20 @@ func TestLoad_Defaults(t *testing.T) {
 	os.Unsetenv("ENV")
 	os.Unsetenv("MODE")
 	os.Unsetenv("HTTP_PORT")
+	os.Unsetenv("RUN_WORKERS")
+	os.Unsetenv("MARKETPLACE_MEDIA_STORE")
 
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load: %v", err)
+	}
+	// Deployments that never set RUN_WORKERS (GKE today) must keep their workers.
+	if !cfg.RunWorkers {
+		t.Errorf("RunWorkers = false, want true by default")
+	}
+	// GKE never sets MARKETPLACE_MEDIA_STORE and must stay on GCS.
+	if cfg.MediaStore != "gcs" {
+		t.Errorf("MediaStore = %q, want gcs by default", cfg.MediaStore)
 	}
 	if cfg.Env != "dev" {
 		t.Errorf("Env = %q, want dev", cfg.Env)
@@ -664,5 +674,27 @@ func TestLoad_TrimsStripeBillingSecretKey(t *testing.T) {
 	}
 	if cfg.StripeBillingWebhookSecret != "stripe-webhook-probe" {
 		t.Errorf("StripeBillingWebhookSecret = %q, want trimmed", cfg.StripeBillingWebhookSecret)
+	}
+}
+
+// AWS stages select S3; with no bucket the API would quietly fall back to the
+// fake uploader and accept uploads that go nowhere.
+func TestValidateMediaStore(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		cfg     Config
+		wantErr bool
+	}{
+		{"gcs default needs nothing", Config{MediaStore: "gcs"}, false},
+		{"s3 with both buckets", Config{MediaStore: "s3", S3Bucket: "m", PrivateS3Bucket: "p"}, false},
+		{"s3 without the media bucket", Config{MediaStore: "s3", PrivateS3Bucket: "p"}, true},
+		{"s3 without the private bucket", Config{MediaStore: "s3", S3Bucket: "m"}, true},
+		{"unknown store", Config{MediaStore: "azure"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.cfg.validateMediaStore(); (err != nil) != tc.wantErr {
+				t.Fatalf("validateMediaStore() = %v, wantErr %v", err, tc.wantErr)
+			}
+		})
 	}
 }

@@ -33,7 +33,10 @@ type Config struct {
 	PlatformEnabled bool   `envconfig:"PLATFORM_ENABLED" default:"false"`
 	HTTPPort        int    `envconfig:"HTTP_PORT" default:"8087"`
 	DatabaseURL     string `envconfig:"DATABASE_URL" required:"true"`
-	FGAAPIURL       string `envconfig:"MARKETPLACE_FGA_API_URL" required:"true"`
+	// AuthzBackend picks where roles live: "fga" (OpenFGA, GKE) or "postgres" (the
+	// tenant_members/store_members tables, AWS). MARKETPLACE_FGA_API_URL is required only for fga.
+	AuthzBackend string `envconfig:"AUTHZ_BACKEND" default:"fga"`
+	FGAAPIURL    string `envconfig:"MARKETPLACE_FGA_API_URL"`
 	// InternalAuthSecret guards the internal-trust header auth used by the
 	// admin route group. Empty disables the shared-secret check — fine for
 	// local dev and test; production wiring sets this via ExternalSecret.
@@ -457,6 +460,11 @@ var (
 		"marketplace config: ZITADEL_ISSUER must be set when ZITADEL_ENABLED=true")
 	ErrZitadelAdminProjectIDRequired = errors.New(
 		"marketplace config: ZITADEL_ADMIN_PROJECT_ID must be set when ZITADEL_ENABLED=true (required as the token audience — see auth.NewZitadelVerifier)")
+
+	ErrAuthzBackendUnknown = errors.New(
+		"marketplace config: AUTHZ_BACKEND must be \"fga\" or \"postgres\"")
+	ErrFGAAPIURLRequired = errors.New(
+		"marketplace config: MARKETPLACE_FGA_API_URL must be set when AUTHZ_BACKEND=fga")
 )
 
 // Load reads .env (if present) and binds environment variables into Config.
@@ -517,6 +525,17 @@ func Load() (*Config, error) {
 	cfg.ZitadelIssuer = strings.TrimSpace(cfg.ZitadelIssuer)
 	cfg.ZitadelAdminProjectID = strings.TrimSpace(cfg.ZitadelAdminProjectID)
 
+	// Here rather than in Validate, where envconfig's required tag enforced the URL before
+	// AUTHZ_BACKEND existed: Validate also runs on hand-built Configs that never set it.
+	switch cfg.AuthzBackend {
+	case "fga":
+		if cfg.FGAAPIURL == "" {
+			return nil, ErrFGAAPIURLRequired
+		}
+	case "postgres":
+	default:
+		return nil, ErrAuthzBackendUnknown
+	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -698,7 +717,7 @@ type CarrierSecretJobConfig struct {
 // carrierSecretJobEnv is the envconfig-tagged struct LoadCarrierSecretJob
 // binds env vars into. Kept separate from Config so envconfig's
 // required-field enforcement only applies to DATABASE_URL, not to
-// Config's MARKETPLACE_FGA_API_URL (required unconditionally) or its
+// Config's MARKETPLACE_FGA_API_URL (required for AUTHZ_BACKEND=fga) or its
 // prod-only auth secrets (see Validate) — none of which a carrier-secret
 // job has any use for.
 type carrierSecretJobEnv struct {
@@ -717,7 +736,7 @@ type carrierSecretJobEnv struct {
 // OPENBAO_ROLE, OPENBAO_KV_MOUNT, ENCRYPTION_MODE, ENCRYPTION_KEY.
 //
 // It deliberately does NOT call Load(): Load's envconfig.Process(Config{})
-// requires MARKETPLACE_FGA_API_URL unconditionally and, outside
+// requires MARKETPLACE_FGA_API_URL under the default AUTHZ_BACKEND=fga and, outside
 // ENV=dev, MARKETPLACE_INTERNAL_AUTH_SECRET / CUSTOMER_SESSION_SECRET /
 // ENCRYPTION_MODE=aes+ENCRYPTION_KEY (see Validate) — none of which a job
 // that only builds a carrier secret Store and talks to Postgres has any

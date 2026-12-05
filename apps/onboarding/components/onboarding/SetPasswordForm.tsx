@@ -4,9 +4,9 @@
 //
 // Shown after the merchant clicks the magic link and the session has
 // been marked email-verified. The merchant picks a name and a password;
-// completeOnboardingWithZitadel hands both to platform-api, which
-// provisions the Zitadel user, the admin project grant and both FGA
-// owner tuples, then we redirect to /welcome.
+// completeOnboarding hands both to platform-api, which
+// provisions the account through its identity provider (Zitadel on GKE,
+// Cognito on AWS) and writes the owner role, then we redirect to /welcome.
 //
 // The name lives on this step rather than the first-page signup form
 // because this is where the account is actually created — collecting it
@@ -25,7 +25,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input, Label } from "@tesserix/web";
 
-import { completeOnboardingWithZitadel } from "@/app/onboarding/actions";
+import { completeOnboarding } from "@/app/onboarding/actions";
 import {
   PASSWORD_REQUIREMENTS_TEXT,
   validateNewPassword,
@@ -101,14 +101,14 @@ export function SetPasswordForm({ sessionId, email }: Props) {
    * both FGA owner tuples — so there is nothing for the browser to create
    * first.
    *
-   * No session is minted here. See completeOnboardingWithZitadel's doc
+   * No session is minted here. See completeOnboarding's doc
    * for why: the admin is on a different origin and Zitadel's
    * login-client model has no session this page could mint. The merchant
    * signs in once, on the admin, with the password they just chose.
    */
-  function completeWithZitadel(values: FormValues) {
+  function finishOnboarding(values: FormValues) {
     startTransition(async () => {
-      const r = await completeOnboardingWithZitadel({
+      const r = await completeOnboarding({
         sessionId,
         password: values.password,
         name: values.name,
@@ -141,7 +141,7 @@ export function SetPasswordForm({ sessionId, email }: Props) {
       setError("password", { type: "validate", message: policyError });
       return;
     }
-    completeWithZitadel(values);
+    finishOnboarding(values);
   }
 
   const disabled = pending;

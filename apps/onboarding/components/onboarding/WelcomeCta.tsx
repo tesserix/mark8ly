@@ -49,7 +49,7 @@ export function WelcomeCta() {
   );
 }
 
-function resolveAdminUrl(template: string, slug: string): string {
+export function resolveAdminUrl(template: string, slug: string): string {
   if (!slug) return template;
   return template.replace("{slug}", slug);
 }

@@ -10,7 +10,7 @@ import { WelcomeCta } from "@/components/onboarding/WelcomeCta";
 // On the Zitadel path it has NOT: the admin is on a different origin and
 // Zitadel's login-client model has no session this app could mint for
 // it, so the merchant signs in there once with the password they just
-// chose (see completeOnboardingWithZitadel's doc). The copy below must
+// chose (see completeOnboarding's doc). The copy below must
 // not claim otherwise — telling someone they are signed in and then
 // showing them a login screen is the same class of misleading message
 // #685 exists to remove.

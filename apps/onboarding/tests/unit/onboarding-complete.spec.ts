@@ -9,7 +9,7 @@ import { test, expect } from "@playwright/test";
 // neither would one that mocked the platform-api client module — the
 // mismatch lives in the JSON body.
 
-import { completeOnboardingWithZitadel } from "../../app/onboarding/actions";
+import { completeOnboarding } from "../../app/onboarding/actions";
 
 interface RecordedCall {
   url: string;
@@ -75,13 +75,13 @@ function installFetch(
   return calls;
 }
 
-test("the Zitadel path sends a password and no owner_user_id", async () => {
+test("completion sends the password and both names, and no owner_user_id", async () => {
   const calls = installFetch({
     [SESSION_URL]: () => ({ json: SESSION_BODY }),
     [COMPLETE_URL]: () => ({ json: COMPLETE_BODY }),
   });
 
-  const result = await completeOnboardingWithZitadel({
+  const result = await completeOnboarding({
     sessionId: SESSION_ID,
     password: PASSWORD,
     name: "Ada Lovelace",
@@ -98,13 +98,13 @@ test("the Zitadel path sends a password and no owner_user_id", async () => {
   expect(complete!.body.last_name).toBe("Lovelace");
 });
 
-test("the Zitadel path lowercases the owner email it sends", async () => {
+test("completion lowercases the owner email it sends", async () => {
   const calls = installFetch({
     [SESSION_URL]: () => ({ json: SESSION_BODY }),
     [COMPLETE_URL]: () => ({ json: COMPLETE_BODY }),
   });
 
-  await completeOnboardingWithZitadel({
+  await completeOnboarding({
     sessionId: SESSION_ID,
     password: PASSWORD,
     name: "Ada Lovelace",
@@ -121,13 +121,13 @@ test("the Zitadel path lowercases the owner email it sends", async () => {
 test("completion never calls auth-bff", async () => {
   // Only the two platform-api URLs are routed, so any other call would
   // throw here rather than silently failing in production. Onboarding
-  // mints no session at all — see completeOnboardingWithZitadel's doc.
+  // mints no session at all — see completeOnboarding's doc.
   const calls = installFetch({
     [SESSION_URL]: () => ({ json: SESSION_BODY }),
     [COMPLETE_URL]: () => ({ json: COMPLETE_BODY }),
   });
 
-  const result = await completeOnboardingWithZitadel({
+  const result = await completeOnboarding({
     sessionId: SESSION_ID,
     password: PASSWORD,
     name: "Ada Lovelace",
@@ -137,13 +137,13 @@ test("completion never calls auth-bff", async () => {
   expect(calls.map((c) => c.url)).toEqual([SESSION_URL, COMPLETE_URL]);
 });
 
-test("a single-word name still fills both Zitadel profile fields", async () => {
+test("a single-word name still fills both profile name fields", async () => {
   const calls = installFetch({
     [SESSION_URL]: () => ({ json: SESSION_BODY }),
     [COMPLETE_URL]: () => ({ json: COMPLETE_BODY }),
   });
 
-  await completeOnboardingWithZitadel({
+  await completeOnboarding({
     sessionId: SESSION_ID,
     password: PASSWORD,
     name: "Ada",
@@ -168,7 +168,7 @@ test("a password_policy rejection reaches the caller with its own code", async (
     }),
   });
 
-  const result = await completeOnboardingWithZitadel({
+  const result = await completeOnboarding({
     sessionId: SESSION_ID,
     password: "short",
     name: "Ada Lovelace",
@@ -180,4 +180,13 @@ test("a password_policy rejection reaches the caller with its own code", async (
   // so the code has to survive the round trip intact.
   expect(result.code).toBe("password_policy");
   expect(result.message).toContain("12 characters");
+});
+
+test("the welcome CTA sends the merchant to their admin from NEXT_PUBLIC_ADMIN_URL_TEMPLATE", async () => {
+  // After completion the form pushes /welcome; its CTA is the only hand-off
+  // to the admin, where the merchant signs in with the password just chosen.
+  const { resolveAdminUrl } = await import("../../components/onboarding/WelcomeCta");
+  expect(resolveAdminUrl("https://{slug}-admin.dev.mark8ly.com/dashboard", "bondi-surf")).toBe(
+    "https://bondi-surf-admin.dev.mark8ly.com/dashboard",
+  );
 });

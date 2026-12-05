@@ -14,13 +14,14 @@
 //                                 and returns its id. The verify page
 //                                 then redirects to /onboarding/set-password.
 //
-//   4. completeOnboardingWithZitadel(...)
+//   4. completeOnboarding(...)
 //                               → called from the set-password page once
 //                                 the merchant picks a password. Reads
 //                                 the draft and calls platform-api
-//                                 complete, which provisions the Zitadel
-//                                 user, the admin project grant and both
-//                                 FGA owner tuples.
+//                                 complete, which provisions the account
+//                                 through its identity provider (Zitadel
+//                                 on GKE, Cognito on AWS) and writes the
+//                                 owner role.
 
 import { headers } from "next/headers";
 
@@ -220,7 +221,7 @@ export async function verifyToken(
   }
 }
 
-// ─── completeOnboardingWithZitadel: set-password submit → tenant ───────
+// ─── completeOnboarding: set-password submit → tenant ───────
 //
 // Issue #685. Two things it deliberately does NOT do:
 //
@@ -236,7 +237,7 @@ export async function verifyToken(
 // platform-api's own ensureOwnerEmailAvailable — which runs on Complete,
 // not only on Create — is the enforcement point for "this email already
 // owns a store", backed by the tenants_owner_email_unique index.
-interface CompleteWithZitadelInput {
+interface CompleteOnboardingInput {
   sessionId: string;
   password: string;
   /** Free-text name from the form; split into the givenName/familyName
@@ -264,8 +265,8 @@ interface CompleteWithZitadelInput {
  * the password to replay it across an origin boundary — is not a trade
  * worth making.
  */
-export async function completeOnboardingWithZitadel(
-  input: CompleteWithZitadelInput,
+export async function completeOnboarding(
+  input: CompleteOnboardingInput,
 ): Promise<Result<{ tenantId: string; slug: string }>> {
   try {
     const sess = await onboarding.getSession(input.sessionId);

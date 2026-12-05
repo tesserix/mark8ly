@@ -4,6 +4,10 @@ import { AwsClient } from "aws4fetch";
 // are signed with the function's own role; every other request is untouched.
 let original: typeof fetch | null = null;
 
+// The function-URL front end rewrites or appends these before verifying the signature, so signing them yields a 403.
+// They are still sent, just not covered by the signature.
+const UNSIGNED = /^(x-forwarded-(for|proto|port|host)|forwarded|x-amzn-.*)$/;
+
 export function installSignedFetch(hosts: string | undefined = process.env.API_SIGV4_HOSTS): void {
   if (original) return;
   const signed = new Set(
@@ -37,7 +41,10 @@ export function installSignedFetch(hosts: string | undefined = process.env.API_S
     const digest = await crypto.subtle.digest("SHA-256", body ?? new ArrayBuffer(0));
     const headers = new Headers(req.headers);
     headers.set("x-amz-content-sha256", Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join(""));
+    const unsigned = [...headers].filter(([name]) => UNSIGNED.test(name));
+    for (const [name] of unsigned) headers.delete(name);
     const signedReq = await aws.sign(req.url, { method: req.method, headers, body });
+    for (const [name, value] of unsigned) signedReq.headers.set(name, value);
     const res = await base(signedReq, { signal: req.signal, redirect: req.redirect, cache: req.cache });
     if (res.status === 401 || res.status === 403) {
       // AWS's refusal text says whether it was the signature or the permission; it holds no secret.

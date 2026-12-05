@@ -93,4 +93,16 @@ describe("installSignedFetch", () => {
     await fetch(`${API}/x`);
     expect(seen[0]!.headers.get("authorization")).toBeNull();
   });
+
+  it.each([
+    ["x-forwarded-for", "203.0.113.9"],
+    ["x-amzn-trace-id", "Root=1-abc"],
+  ])("does not sign %s but still sends it", async (name, value) => {
+    installSignedFetch("abc.lambda-url.ap-south-1.on.aws");
+    await fetch(`${API}/auth/login`, { method: "POST", body: "{}", headers: { [name]: value, "x-internal-auth": "k" } });
+    expect(seen[0]!.headers.get(name)).toBe(value);
+    const signedHeaders = /SignedHeaders=([^,]+)/.exec(seen[0]!.headers.get("authorization") ?? "")?.[1]?.split(";");
+    expect(signedHeaders).toContain("x-internal-auth");
+    expect(signedHeaders).not.toContain(name);
+  });
 });

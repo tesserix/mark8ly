@@ -48,6 +48,7 @@ import {
 } from "@tesserix/web";
 
 import { RoleBadge } from "@repo/ui/role-badge";
+import { publicConfig } from "@/lib/config";
 
 import type { Membership, Store, TenantRole } from "@/lib/api/platform-api";
 import { UserMenu } from "./UserMenu";
@@ -178,7 +179,9 @@ const navigation: NavSection[] = [
       // { label: "Audit log", href: "/support/audit-log" },
       { label: "Tickets", href: "/support/tickets" },
       { label: "Help Center", href: "/support/help" },
-      { label: "Platform support", href: "/support/platform" },
+      ...(publicConfig.platformSupportEnabled
+        ? [{ label: "Platform support", href: "/support/platform" }]
+        : []),
     ],
   },
 ];

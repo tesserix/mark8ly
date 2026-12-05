@@ -639,9 +639,12 @@ export type ConfirmPasswordResetResult =
       message: string;
     };
 
+// With `email`, the Cognito contract: {email, code, new_password}. Without,
+// the Zitadel oob-link contract: {oob_code, new_password}.
 export async function confirmPasswordReset(
   oobCode: string,
   newPassword: string,
+  email?: string,
 ): Promise<ConfirmPasswordResetResult> {
   try {
     const res = await fetch(
@@ -649,7 +652,11 @@ export async function confirmPasswordReset(
       internalInit({
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ oob_code: oobCode, new_password: newPassword }),
+        body: JSON.stringify(
+          email
+            ? { email, code: oobCode, new_password: newPassword }
+            : { oob_code: oobCode, new_password: newPassword },
+        ),
       }),
     );
     if (res.status === 204) return { ok: true };

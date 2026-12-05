@@ -17,9 +17,10 @@ import {
   zitadelTotp,
   zitadelIdpFinish,
   zitadelIdpComplete,
+  passwordLogin,
   AuthBffError,
 } from "@/lib/auth/auth-bff";
-import type { LoginOutcome } from "@/lib/auth/login-response";
+import { loginErrorMessage, type LoginOutcome } from "@/lib/auth/login-response";
 import {
   listMemberTenants,
   PlatformApiError,
@@ -73,17 +74,12 @@ type Result<T> =
   | { ok: true; data: T }
   | { ok: false; code: string; message: string };
 
-// auth-bff answers a rejected sign-in with a bare code and no message, so
-// without this the client fallback "HTTP 401" is what the merchant read.
-const AUTH_ERROR_COPY: Record<string, string> = {
-  invalid_credentials: "Incorrect email or password.",
-  invalid_totp: "That code didn't work. Check it and try again.",
-};
-
 function fail(err: unknown): { ok: false; code: string; message: string } {
   if (err instanceof PlatformApiError || err instanceof AuthBffError) {
+    // auth-bff / marketplace-api answer a refused sign-in with a bare code and
+    // no message, so without this the fallback "HTTP 401" is what the merchant read.
     const message =
-      AUTH_ERROR_COPY[err.code] ??
+      loginErrorMessage(err.code) ??
       (/^HTTP \d+$/.test(err.message)
         ? "Something went wrong. Please try again."
         : err.message);
@@ -237,6 +233,48 @@ export async function signInWithZitadel(
     });
 
     return await mapZitadelOutcome(outcome, primary.tenant_id, multipleTenants);
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/**
+ * signInWithPassword is the NEXT_PUBLIC_AUTH_PROVIDER=cognito sign-in:
+ * email + password straight to marketplace-api's POST /auth/login, which
+ * checks the password with Cognito and mints the session itself — there is
+ * no Zitadel auth request, callback_url or handoff on this path.
+ *
+ * No workspace_tenant is sent: tenant membership is keyed by user id, which
+ * is unknown until the password is checked, so marketplace-api picks the
+ * account's first tenant and the middleware switches to the slug host's
+ * tenant on arrival. The browser's user agent, IP and country headers are
+ * forwarded for the device guard (see signInWithZitadel).
+ */
+export interface SignInWithPasswordInput {
+  email: string;
+  password: string;
+}
+
+export async function signInWithPassword(
+  input: SignInWithPasswordInput,
+): Promise<Result<SignInSuccess>> {
+  try {
+    const h = await headers();
+    const outcome = await passwordLogin({
+      email: input.email,
+      password: input.password,
+      userAgent: h.get("user-agent") ?? undefined,
+      forwardedFor: h.get("x-forwarded-for") ?? undefined,
+      viewerCountry: h.get("cloudfront-viewer-country") ?? undefined,
+      cfIpCountry: h.get("cf-ipcountry") ?? undefined,
+    });
+    // Only the picker-vs-dashboard choice rides on this; a failed lookup
+    // must not fail a sign-in whose cookie is already minted.
+    const tenants = outcome.uid
+      ? await listMemberTenants(outcome.uid).catch(() => [])
+      : [];
+    const tenantId = outcome.kind === "complete" ? (outcome.tenantId ?? "") : "";
+    return await mapZitadelOutcome(outcome, tenantId, tenants.length > 1);
   } catch (err) {
     return fail(err);
   }

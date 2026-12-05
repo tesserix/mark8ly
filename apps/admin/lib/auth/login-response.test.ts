@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseLoginResponse } from "./login-response";
+import { loginErrorMessage, parseLoginResponse } from "./login-response";
 
 describe("parseLoginResponse", () => {
   it("reads the nested success envelope", () => {
@@ -191,5 +191,20 @@ describe("parseLoginResponse", () => {
       expect(() => parseLoginResponse({})).toThrow();
       expect(() => parseLoginResponse({ something: "else" })).toThrow();
     });
+  });
+});
+
+describe("loginErrorMessage", () => {
+  it.each([
+    ["invalid_credentials", "Incorrect email or password."],
+    ["not_confirmed", "Your email address isn't confirmed yet. Check your inbox for the confirmation email, then sign in."],
+    ["reset_required", "You need to reset your password before you can sign in. Use “Forgot password?” to choose a new one."],
+    ["too_many_attempts", "Too many sign-in attempts. Wait a few minutes, then try again."],
+  ])("gives %s its own message", (code, message) => {
+    expect(loginErrorMessage(code)).toBe(message);
+  });
+
+  it("returns undefined for a code it does not know", () => {
+    expect(loginErrorMessage("something_else")).toBeUndefined();
   });
 });

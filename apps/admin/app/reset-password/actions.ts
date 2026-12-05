@@ -12,9 +12,12 @@ export type ResetPasswordResult =
   | { ok: true }
   | { ok: false; message: string; code?: string };
 
+// `email` is set only by the Cognito code-entry form: Cognito resets by
+// email + the code it emailed, not by a link's oob code.
 export async function confirmPasswordResetAction(
   oobCode: string,
   newPassword: string,
+  email?: string,
 ): Promise<ResetPasswordResult> {
   const trimmedCode = oobCode.trim();
   const trimmedPassword = newPassword.trim();
@@ -36,7 +39,10 @@ export async function confirmPasswordResetAction(
     return { ok: false, code: "weak_password", message: policyError };
   }
 
-  const result = await confirmPasswordReset(trimmedCode, trimmedPassword);
+  const trimmedEmail = email?.trim().toLowerCase();
+  const result = trimmedEmail
+    ? await confirmPasswordReset(trimmedCode, trimmedPassword, trimmedEmail)
+    : await confirmPasswordReset(trimmedCode, trimmedPassword);
   if (result.ok) {
     return { ok: true };
   }

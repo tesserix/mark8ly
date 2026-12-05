@@ -310,6 +310,70 @@ interface ZitadelLoginRequest {
   forwardedFor?: string;
 }
 
+interface PasswordLoginRequest {
+  email: string;
+  password: string;
+  /** Omitted lets marketplace-api pick the account's first tenant. */
+  workspaceTenant?: string;
+  /** See ZitadelLoginRequest.userAgent. */
+  userAgent?: string;
+  forwardedFor?: string;
+  /** The browser's CloudFront-Viewer-Country / CF-IPCountry; the new-device guard reads them. */
+  viewerCountry?: string;
+  cfIpCountry?: string;
+}
+
+/**
+ * passwordLogin signs in with email + password at marketplace-api's
+ * POST /auth/login (Cognito). A completed sign-in answers
+ * {data:{uid,email,tenant_id}} with the session cookie and no callback_url;
+ * a step-up answers the same envelope with mfa_required / email_otp_required
+ * and only a pending cookie. `uid` is returned on both so the caller can
+ * look up the account's other tenants.
+ */
+export async function passwordLogin(
+  req: PasswordLoginRequest,
+): Promise<LoginOutcome & { uid: string; setCookies: string[] }> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...internalAuthHeader(),
+  };
+  if (req.userAgent) headers["User-Agent"] = req.userAgent;
+  if (req.forwardedFor) headers["X-Forwarded-For"] = req.forwardedFor;
+  if (req.viewerCountry) headers["CloudFront-Viewer-Country"] = req.viewerCountry;
+  if (req.cfIpCountry) headers["CF-IPCountry"] = req.cfIpCountry;
+
+  const res = await fetch(`${base}/auth/login`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      email: req.email,
+      password: req.password,
+      ...(req.workspaceTenant ? { workspace_tenant: req.workspaceTenant } : {}),
+    }),
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    let body: { error?: string; message?: string } = {};
+    try {
+      body = await res.json();
+    } catch {
+      // ignore
+    }
+    throw new AuthBffError(
+      res.status,
+      body.error ?? "auth_bff_error",
+      body.message ?? `HTTP ${res.status}`,
+    );
+  }
+
+  const body = (await res.json()) as { data?: { uid?: unknown } };
+  const outcome = parseLoginResponse(body);
+  const uid = typeof body.data?.uid === "string" ? body.data.uid : "";
+  return { ...outcome, uid, setCookies: readAllSetCookies(res) };
+}
+
 interface ZitadelTotpRequest {
   authRequestId: string;
   sessionId: string;

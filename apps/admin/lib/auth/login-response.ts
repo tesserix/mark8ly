@@ -107,3 +107,21 @@ export function parseLoginResponse(body: unknown): LoginOutcome {
     ...(callbackUrl ? { callbackUrl } : {}),
   };
 }
+
+// marketplace-api answers a refused sign-in with a bare code and no message.
+const LOGIN_ERROR_COPY: Record<string, string> = {
+  invalid_credentials: "Incorrect email or password.",
+  invalid_totp: "That code didn't work. Check it and try again.",
+  not_confirmed:
+    "Your email address isn't confirmed yet. Check your inbox for the confirmation email, then sign in.",
+  reset_required:
+    "You need to reset your password before you can sign in. Use “Forgot password?” to choose a new one.",
+  too_many_attempts: "Too many sign-in attempts. Wait a few minutes, then try again.",
+  // marketplace-api's /auth/login: the password was right but the account has no store.
+  forbidden: "We couldn't find a store for this account. Did you finish onboarding?",
+};
+
+/** The user-facing message for a sign-in error code, or undefined when the code has none. */
+export function loginErrorMessage(code: string): string | undefined {
+  return LOGIN_ERROR_COPY[code];
+}

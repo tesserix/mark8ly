@@ -10,6 +10,7 @@ import { platformInternalHeaders } from "./lib/api/server/platformInternal";
 import { isCrossOriginStateChange } from "@repo/ui/auth/csrf";
 import { buildCsp, newNonce } from "./lib/security/csp";
 import { cashierPath } from "./lib/auth/cashier";
+import { slugAdminHost } from "./lib/auth/mark8ly-host";
 import type { TenantRole } from "./lib/api/platform-api";
 
 /**
@@ -78,6 +79,10 @@ interface SessionResponse {
 }
 
 export async function middleware(req: NextRequest) {
+  if (process.env.SSM_ENV || process.env.API_SIGV4_HOSTS) {
+    const { ensureAwsRuntime } = await import("@repo/aws-runtime");
+    await ensureAwsRuntime();
+  }
   // The nonce is per request, so the CSP can only be issued here — a
   // static next.config header cannot carry one.
   const nonce = newNonce();
@@ -473,11 +478,7 @@ async function handleRequest(
       // Hardcoding "admin.mark8ly.com" would punt every UAT user back
       // to prod after sign-in.
       const currentHost = (req.headers.get("host") ?? "").split(":")[0]?.toLowerCase() ?? "";
-      const parts = currentHost.split(".");
-      const first = parts[0] ?? "";
-      const tld = parts.slice(-2).join(".");
-      const adminPrefix = first === "admin-uat" ? "admin-uat" : "admin";
-      target.host = `${slug}-${adminPrefix}.${tld}`;
+      target.host = slugAdminHost(currentHost, slug);
       target.protocol = "https:";
       target.port = "";
       return NextResponse.redirect(target);

@@ -13,3 +13,17 @@ export function splitMark8lyHost(host: string): { base: string; labels: string[]
   }
   return null;
 }
+
+/**
+ * The slug-scoped admin host to send a signed-in user to from a canonical
+ * admin host, keeping its environment: admin.dev.mark8ly.com →
+ * {slug}-admin.dev.mark8ly.com, admin-uat.mark8ly.com → {slug}-admin-uat.mark8ly.com.
+ */
+export function slugAdminHost(host: string, slug: string): string {
+  const own = splitMark8lyHost(host);
+  const parts = host.split(".");
+  const first = own?.labels[0] ?? parts[0] ?? "";
+  const base = own?.base ?? parts.slice(-2).join(".");
+  const adminPrefix = first === "admin-uat" ? "admin-uat" : "admin";
+  return `${slug}-${adminPrefix}.${base}`;
+}

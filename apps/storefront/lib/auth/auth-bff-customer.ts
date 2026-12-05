@@ -427,6 +427,8 @@ interface RegisterCustomerAccountArgs {
   password: string;
   givenName?: string;
   familyName?: string;
+  /** Names the store in the verification email (Cognito CustomMessage). */
+  storeName?: string;
 }
 
 /** Outcome of POST /auth/customer/register. */
@@ -461,6 +463,7 @@ export async function registerCustomerAccount(
   };
   if (args.givenName) body.given_name = args.givenName;
   if (args.familyName) body.family_name = args.familyName;
+  if (args.storeName) body.store_name = args.storeName;
 
   const res = await postToCustomerEndpoint("/auth/customer/register", body);
 
@@ -559,8 +562,12 @@ export type CustomerPasswordResetOutcome =
 
 export async function requestCustomerPasswordReset(
   email: string,
+  /** Names the store in the reset email (Cognito CustomMessage). */
+  storeName?: string,
 ): Promise<CustomerPasswordResetOutcome> {
-  const res = await postToCustomerEndpoint("/auth/customer/forgot", { email });
+  const body: Record<string, string> = { email };
+  if (storeName) body.store_name = storeName;
+  const res = await postToCustomerEndpoint("/auth/customer/forgot", body);
   return res.ok ? { kind: "ok" } : { kind: "failed", code: await readErrorCode(res) };
 }
 

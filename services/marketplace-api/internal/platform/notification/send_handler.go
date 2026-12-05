@@ -11,11 +11,23 @@ package notification
 // sign-in code and the new-device alert.
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
+
+// Send renders key for to with vars and delivers it: the send endpoint's
+// work, for in-process callers (sign-in codes and new-device alerts).
+func (h *Handler) Send(ctx context.Context, key, to string, vars any) error {
+	msg, err := h.Loader.Render(ctx, key, to, h.From, "", vars)
+	if err != nil {
+		return fmt.Errorf("notification: render %s: %w", key, err)
+	}
+	return h.Sender.Send(ctx, msg)
+}
 
 type sendBody struct {
 	Key      string          `json:"key"`

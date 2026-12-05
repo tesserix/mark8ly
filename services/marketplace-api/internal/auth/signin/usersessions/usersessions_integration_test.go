@@ -1,0 +1,73 @@
+//go:build integration
+
+package usersessions_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/deviceguard"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/usersessions"
+	"github.com/mark8ly/marketplace-api/pkg/testdb"
+)
+
+// The session registry against the real user_sessions table: create, list,
+// revoke scoped to the owner, revoke-all, and the device history
+// deviceguard reads from the same rows.
+func TestRegistryAgainstUserSessions(t *testing.T) {
+	ctx := context.Background()
+	gdb := testdb.NewDB(t, "public.user_sessions")
+	db, err := gdb.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := usersessions.NewRepository(db)
+	devices := deviceguard.NewSessionStore(db)
+	fp := deviceguard.Fingerprint("Mozilla/5.0")
+
+	if seen, err := devices.HasSeen(ctx, "u-1", fp); err != nil || seen {
+		t.Fatalf("empty history: %v, %v", seen, err)
+	}
+	a, err := repo.Create(ctx, usersessions.CreateParams{UserID: "u-1", TenantID: "t-1", Device: "Mac", IPAddress: "203.0.113.7", UserAgent: "Mozilla/5.0", Fingerprint: fp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Create(ctx, usersessions.CreateParams{UserID: "u-1", TenantID: "t-1", Device: "iPhone"}); err != nil {
+		t.Fatal(err)
+	}
+	other, err := repo.Create(ctx, usersessions.CreateParams{UserID: "u-2", TenantID: "t-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if seen, err := devices.HasSeen(ctx, "u-1", fp); err != nil || !seen {
+		t.Fatalf("after login: %v, %v", seen, err)
+	}
+	if seen, _ := devices.HasSeen(ctx, "u-2", fp); seen {
+		t.Fatal("device history leaked across users")
+	}
+
+	rows, err := repo.ListForUser(ctx, "u-1")
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("list: %d rows, %v", len(rows), err)
+	}
+	if err := repo.Revoke(ctx, other, "u-1"); !errors.Is(err, usersessions.ErrNotOwned) {
+		t.Fatalf("revoking another user's session: %v, want ErrNotOwned", err)
+	}
+	if err := repo.Revoke(ctx, a, "u-1"); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := repo.ListForUser(ctx, "u-1"); len(rows) != 1 {
+		t.Fatalf("after revoke: %d rows, want 1", len(rows))
+	}
+	if err := repo.RevokeAllForUser(ctx, "u-1"); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := repo.ListForUser(ctx, "u-1"); len(rows) != 0 {
+		t.Fatalf("after revoke-all: %d rows", len(rows))
+	}
+	if rows, _ := repo.ListForUser(ctx, "u-2"); len(rows) != 1 {
+		t.Fatal("revoke-all touched another user")
+	}
+}

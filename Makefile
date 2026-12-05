@@ -124,6 +124,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./internal/arbitrage/... \
 	    ./internal/attestation/... \
 	    ./internal/audit/... \
+	    ./internal/auth/... \
 	    ./internal/authz/... \
 	    ./internal/billing/appaddon/... \
 	    ./internal/billing/attestations/... \

@@ -21,6 +21,7 @@ COPY services/auth-bff/package.json ./services/auth-bff/
 COPY packages/eslint-config/package.json ./packages/eslint-config/
 COPY packages/typescript-config/package.json ./packages/typescript-config/
 COPY packages/ui/package.json ./packages/ui/
+COPY packages/aws-runtime/package.json ./packages/aws-runtime/
 
 # @tesserix/* now comes from the public npm registry, so this needs no
 # credential. The scoped-registry .npmrc and its PACKAGE_READ_TOKEN

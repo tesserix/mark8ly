@@ -44,6 +44,10 @@ import {
 const jsonLdHash = sha256Source(SITE_JSON_LD)
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
+  if (process.env.SSM_ENV || process.env.API_SIGV4_HOSTS) {
+    const { ensureAwsRuntime } = await import("@repo/aws-runtime");
+    await ensureAwsRuntime();
+  }
   const nonce = newNonce()
   const strict = usesNonce(request.nextUrl.pathname)
   const csp = strict ? buildCsp(nonce, await jsonLdHash) : buildStaticCsp()

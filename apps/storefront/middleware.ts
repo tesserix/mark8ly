@@ -21,6 +21,10 @@ const HOST_GATE_BYPASS = [
 ];
 
 export async function middleware(req: NextRequest) {
+  if (process.env.SSM_ENV || process.env.API_SIGV4_HOSTS) {
+    const { ensureAwsRuntime } = await import("@repo/aws-runtime");
+    await ensureAwsRuntime();
+  }
   // The nonce is per request, so the CSP can only be issued here — a
   // static next.config header cannot carry one.
   const nonce = newNonce();

@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   // includes the right node_modules for monorepo builds inside Docker.
   outputFileTracingRoot: path.join(__dirname, "../.."),
   reactStrictMode: true,
+  transpilePackages: ["@repo/aws-runtime"],
   // Pricing lives on the homepage; /pricing is the URL people guess and
   // paste into DMs. Temporary so a real /pricing page can replace it later.
   async redirects() {

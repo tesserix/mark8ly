@@ -141,3 +141,22 @@ describe("classifyStorefrontHost", () => {
     });
   });
 });
+
+describe("classifyStorefrontHost on the development base domain", () => {
+  it("treats dev.mark8ly.com as its own apex, not a store called dev", () => {
+    expect(classifyStorefrontHost("dev.mark8ly.com")).toEqual({ kind: "marketing", redirectTo: null });
+    expect(classifyStorefrontHost("www.dev.mark8ly.com")).toEqual({
+      kind: "marketing",
+      redirectTo: "dev.mark8ly.com",
+    });
+  });
+
+  it("reads the slug from the label left of the development base", () => {
+    expect(classifyStorefrontHost("sugarcoat.dev.mark8ly.com")).toEqual({ kind: "slug", slug: "sugarcoat" });
+  });
+
+  it("rejects admin hosts and extra labels under the development base", () => {
+    expect(classifyStorefrontHost("sugarcoat-admin.dev.mark8ly.com")).toEqual({ kind: "unknown" });
+    expect(classifyStorefrontHost("a.b.dev.mark8ly.com")).toEqual({ kind: "unknown" });
+  });
+});

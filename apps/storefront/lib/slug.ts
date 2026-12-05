@@ -11,9 +11,10 @@
  * `slugFromHost` returns null and the caller should try
  * `resolveCustomDomain` to look up the slug via the marketplace API.
  */
+import { splitMark8lyHost } from "./mark8ly-host";
+
 const RESERVED_SUBDOMAINS = new Set(["www", "api", "api-v1"]);
 
-const MARK8LY_TLDS = new Set(["mark8ly.com", "mark8ly.dev", "lvh.me"]);
 
 export function slugFromHost(host: string | null): string | null {
   if (!host) return null;
@@ -22,15 +23,12 @@ export function slugFromHost(host: string | null): string | null {
   if (withoutPort === "localhost" || withoutPort === "127.0.0.1") {
     return null;
   }
-  const parts = withoutPort.split(".");
-  if (parts.length < 2) return null;
   // Only treat the first label as a slug when the host lives under a
-  // mark8ly-controlled TLD. Custom domains (like primasyss.com) must
-  // fall through to the resolveCustomDomain API lookup — returning
-  // "primasyss" here would send users to a "Store not found" page.
-  const parent = parts.slice(-2).join(".");
-  if (!MARK8LY_TLDS.has(parent)) return null;
-  const sub = parts[0] ?? "";
+  // mark8ly-controlled base. Custom domains (like primasyss.com) must
+  // fall through to the resolveCustomDomain API lookup.
+  const own = splitMark8lyHost(withoutPort);
+  if (!own || own.labels.length !== 1) return null;
+  const sub = own.labels[0] ?? "";
   if (!sub || RESERVED_SUBDOMAINS.has(sub)) return null;
   if (sub.endsWith("-admin")) return null;
   // Admin UAT subdomain ({slug}-admin-uat) is the admin app's host —
@@ -59,10 +57,8 @@ export function isCustomDomain(host: string | null): boolean {
   if (!withoutPort || withoutPort === "localhost" || withoutPort === "127.0.0.1") {
     return false;
   }
-  const parts = withoutPort.split(".");
-  if (parts.length < 2) return false;
-  const tld = parts.slice(-2).join(".");
-  return !MARK8LY_TLDS.has(tld);
+  if (!withoutPort.includes(".")) return false;
+  return splitMark8lyHost(withoutPort) === null;
 }
 
 const MARKETPLACE_API_URL =

@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "storage.googleapis.com" },
       { protocol: "https", hostname: "*.storage.googleapis.com" },
       { protocol: "https", hostname: "cdn.mark8ly.com" },
+      { protocol: "https", hostname: "cdn.dev.mark8ly.com" },
       { protocol: "http", hostname: "localhost" },
     ],
   },

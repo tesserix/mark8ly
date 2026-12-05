@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { applyGeoCookie } from "./lib/geo/geoMiddleware";
 import {
+  canonicalLoginOriginForHost,
   classifyAdminHost,
   isCanonicalAllowedPath,
   isValidSlugReturnUrl,
@@ -546,16 +547,7 @@ function isRscPrefetch(req: NextRequest): boolean {
 function deriveCanonicalLoginOrigin(req: NextRequest): string | null {
   const host = (req.headers.get("host") ?? "").split(":")[0]?.toLowerCase() ?? "";
   if (!host) return null;
-  const parts = host.split(".");
-  if (parts.length < 2) return null;
-  const tld = parts.slice(-2).join(".");
-  if (tld !== "mark8ly.com" && tld !== "mark8ly.dev") return null;
-  const first = parts[0] ?? "";
-  // Canonical hosts host the sign-in form themselves — don't loop.
-  if (first === "admin" || first === "admin-uat") return null;
-  if (first.endsWith("-admin-uat")) return `https://admin-uat.${tld}`;
-  if (first.endsWith("-admin")) return `https://admin.${tld}`;
-  return null;
+  return canonicalLoginOriginForHost(host);
 }
 
 function redirectToLogin(req: NextRequest): NextResponse {

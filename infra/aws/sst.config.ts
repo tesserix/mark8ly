@@ -499,7 +499,18 @@ export default $config({
         path: `../../apps/${app}`,
         openNextVersion: "4.2.2", // 3.x image optimizer breaks on Next >=16.2.6 (sst#6867)
         ...(where.domain ? { domain: { ...where.domain, dns } } : where),
-        server: { architecture: "arm64", layers: [ssmLayer], install: app === "storefront" ? ["sharp"] : undefined },
+        // SST ignores server.install for Next.js (the bundle is prebuilt), so the storefront's
+        // watermark route had no sharp. Install the linux-arm64 build into a temp dir and merge it
+        // in without overwriting (rsync: BSD cp -n exits 1 on a skip): npm --prefix on the bundle itself prunes every other package.
+        ...(app === "storefront"
+          ? {
+              buildCommand:
+                "npx --yes @opennextjs/aws@4.2.2 build && T=$(mktemp -d) && " +
+                "npm install --no-save --no-package-lock --prefix $T --os=linux --cpu=arm64 --libc=glibc sharp@0.35.5 && " +
+                "rsync -a --ignore-existing $T/node_modules/ .open-next/server-functions/default/node_modules/ && rm -rf $T",
+            }
+          : {}),
+        server: { architecture: "arm64", layers: [ssmLayer] },
         environment: { ...env, API_SIGV4_HOSTS: apiHosts, ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}) },
         permissions: [invokeApis, ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
       });

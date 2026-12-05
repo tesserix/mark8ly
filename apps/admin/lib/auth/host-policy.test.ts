@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canonicalLoginOriginForHost,
   classifyAdminHost,
   isCanonicalAllowedPath,
   isValidSlugReturnUrl,
@@ -223,5 +224,25 @@ describe("isValidSlugReturnUrl", () => {
     // The bare admin-uat host (no slug prefix) isn't a slug bounce
     // target — slug-existence check assumes a slug is present.
     expect(isValidSlugReturnUrl("https://admin-uat.mark8ly.com/")).toBe(false);
+  });
+});
+
+describe("admin hosts on the development base domain", () => {
+  it("classifies canonical and slug admin hosts under dev.mark8ly.com", () => {
+    expect(classifyAdminHost("admin.dev.mark8ly.com")).toEqual({ kind: "canonical" });
+    expect(classifyAdminHost("sugarcoat-admin.dev.mark8ly.com")).toEqual({ kind: "slug", slug: "sugarcoat" });
+    expect(classifyAdminHost("a.b.dev.mark8ly.com")).toEqual({ kind: "unknown" });
+  });
+
+  it("sends a development slug admin to the development login, never prod's", () => {
+    expect(canonicalLoginOriginForHost("sugarcoat-admin.dev.mark8ly.com")).toBe("https://admin.dev.mark8ly.com");
+    expect(canonicalLoginOriginForHost("sugarcoat-admin.mark8ly.com")).toBe("https://admin.mark8ly.com");
+    expect(canonicalLoginOriginForHost("admin.dev.mark8ly.com")).toBeNull();
+    expect(canonicalLoginOriginForHost("shop.example.com")).toBeNull();
+  });
+
+  it("accepts a development slug admin as a returnUrl", () => {
+    expect(isValidSlugReturnUrl("https://sugarcoat-admin.dev.mark8ly.com/orders")).toBe(true);
+    expect(isValidSlugReturnUrl("https://admin.dev.mark8ly.com/orders")).toBe(false);
   });
 });

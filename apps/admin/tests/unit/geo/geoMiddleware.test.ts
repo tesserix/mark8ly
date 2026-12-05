@@ -50,6 +50,15 @@ describe("applyGeoCookie", () => {
     expect(res.cookies.get("mk8_currency")?.value).toBe("EUR");
   });
 
+  it("reads CloudFront-Viewer-Country when CF-IPCountry is absent", () => {
+    const req = new NextRequest("https://admin.dev.mark8ly.com/pricing", {
+      headers: { "CloudFront-Viewer-Country": "IN" },
+    });
+    const res = NextResponse.next();
+    applyGeoCookie(req, res);
+    expect(res.cookies.get("mk8_currency")?.value).toBe("INR");
+  });
+
   it("defaults to USD when CF-IPCountry header is missing", () => {
     const req = makeRequest("/pricing");
     const res = NextResponse.next();

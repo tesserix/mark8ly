@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   // @tesserix/otto-widget ships raw TypeScript source (no dist/) — Next.js
   // must compile it like first-party app code instead of trying to resolve
   // a pre-built CJS/ESM entrypoint.
-  transpilePackages: ["@tesserix/otto-widget"],
+  transpilePackages: ["@tesserix/otto-widget", "@repo/aws-runtime"],
   images: {
     // No global custom loader: Next 16 404s /_next/image unless images.loader is "default".
     // /media/* watermark routes opt out per image via components/ProductImage.tsx.
@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "storage.googleapis.com" },
       { protocol: "https", hostname: "*.storage.googleapis.com" },
       { protocol: "https", hostname: "cdn.mark8ly.com" },
+      { protocol: "https", hostname: "cdn.dev.mark8ly.com" },
       { protocol: "https", hostname: "images.unsplash.com" },
       { protocol: "http", hostname: "localhost" },
       { protocol: "http", hostname: "fake-gcs-server" },

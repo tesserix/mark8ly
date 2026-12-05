@@ -21,7 +21,9 @@ import { mintAdminHandoffCode } from "@repo/ui/auth/admin-handoff-code";
 import { config } from "@/lib/config";
 
 const SESSION_COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? "m8_session";
-const SESSION_ENCRYPT_KEY = process.env.SESSION_ENCRYPT_KEY ?? "";
+function sessionEncryptKey(): string {
+  return process.env.SESSION_ENCRYPT_KEY ?? "";
+}
 const HANDOFF_TTL_SECONDS = 30;
 
 const MARKETPLACE_API_URL =
@@ -48,7 +50,7 @@ export type CrossDomainNavigationResult =
 export async function prepareCrossDomainNavigation(
   input: CrossDomainNavigationInput,
 ): Promise<CrossDomainNavigationResult> {
-  if (!SESSION_ENCRYPT_KEY) {
+  if (!sessionEncryptKey()) {
     return {
       kind: "error",
       code: "session_key_missing",
@@ -123,7 +125,7 @@ export async function prepareCrossDomainNavigation(
         store_id: session.store_id,
         target_host: targetHost,
       },
-      SESSION_ENCRYPT_KEY,
+      sessionEncryptKey(),
       HANDOFF_TTL_SECONDS,
     );
   } catch (err) {

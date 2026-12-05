@@ -2,15 +2,17 @@
 import type { Receipt } from "@/lib/receipt";
 
 const MARKETPLACE_API_URL = process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
-const STOREFRONT_KEY = process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+function storefrontKey(): string {
+  return process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+}
 
 function receiptUrl(slug: string, token: string): string {
   return `${MARKETPLACE_API_URL}/api/v1/storefront/stores/${encodeURIComponent(slug)}/receipts/${encodeURIComponent(token)}`;
 }
 
 function headers(): HeadersInit {
-  return STOREFRONT_KEY
-    ? { Accept: "application/json", "X-Storefront-Key": STOREFRONT_KEY }
+  return storefrontKey()
+    ? { Accept: "application/json", "X-Storefront-Key": storefrontKey() }
     : { Accept: "application/json" };
 }
 

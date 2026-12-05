@@ -38,7 +38,9 @@ const PLATFORM_API_URL =
 
 // Same HMAC key every other short-lived admin handoff/exchange code in
 // this app signs with (see cross-domain-handoff.ts, auth/handoff/route.ts).
-const SESSION_ENCRYPT_KEY = process.env.SESSION_ENCRYPT_KEY ?? "";
+function sessionEncryptKey(): string {
+  return process.env.SESSION_ENCRYPT_KEY ?? "";
+}
 
 // Long enough for a user to fetch a code from their authenticator app,
 // short enough to be useless if it leaked anywhere afterward.
@@ -322,7 +324,7 @@ export async function confirmZitadelTotp(
 
     let claims: { tenant_id: string; multiple_tenants: boolean };
     try {
-      claims = verifyZitadelTotpCode(input.zitadelTenantCode, SESSION_ENCRYPT_KEY);
+      claims = verifyZitadelTotpCode(input.zitadelTenantCode, sessionEncryptKey());
     } catch (err) {
       const code = err instanceof ZitadelTotpCodeError ? err.code : "invalid_tenant_code";
       return {
@@ -459,7 +461,7 @@ async function mapZitadelOutcome(
     case "totp_required": {
       const zitadelTenantCode = mintZitadelTotpCode(
         { tenant_id: tenantId, multiple_tenants: multipleTenants },
-        SESSION_ENCRYPT_KEY,
+        sessionEncryptKey(),
         ZITADEL_TOTP_CODE_TTL_SECONDS,
       );
       return {

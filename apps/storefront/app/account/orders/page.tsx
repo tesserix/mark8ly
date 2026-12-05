@@ -35,7 +35,9 @@ interface OrdersResponse {
 
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
-const STOREFRONT_KEY = process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+function storefrontKey(): string {
+  return process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+}
 
 function statusLabel(status: string): string {
   const labels: Record<string, string> = {
@@ -136,8 +138,8 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
       Accept: "application/json",
       Cookie: `mp_customer_session=${sessionCookie}`,
     };
-    if (STOREFRONT_KEY) {
-      apiHeaders["X-Storefront-Key"] = STOREFRONT_KEY;
+    if (storefrontKey()) {
+      apiHeaders["X-Storefront-Key"] = storefrontKey();
     }
 
     const res = await fetch(

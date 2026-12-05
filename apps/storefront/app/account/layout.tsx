@@ -7,7 +7,9 @@ import { decodeSessionForScope } from "@/lib/session";
 import { resolveStoreSlug } from "@/lib/slug";
 import { enrollCustomer } from "@/lib/api/loyalty";
 
-const STOREFRONT_KEY = process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+function storefrontKey(): string {
+  return process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+}
 
 interface AccountLayoutProps {
   children: ReactNode;
@@ -30,7 +32,7 @@ export default async function AccountLayout({ children }: AccountLayoutProps) {
     const referralCode = cookieStore.get("mp_referral")?.value;
     await enrollCustomer(
       storeSlug,
-      STOREFRONT_KEY,
+      storefrontKey(),
       session.email,
       undefined,
       referralCode,

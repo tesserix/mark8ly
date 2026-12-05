@@ -25,10 +25,12 @@ import { config } from "@/lib/config";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const SESSION_ENCRYPT_KEY = process.env.SESSION_ENCRYPT_KEY ?? "";
+function sessionEncryptKey(): string {
+  return process.env.SESSION_ENCRYPT_KEY ?? "";
+}
 
 export async function GET(req: Request): Promise<Response> {
-  if (!SESSION_ENCRYPT_KEY) {
+  if (!sessionEncryptKey()) {
     return errorResponse(req, "session_key_missing");
   }
 
@@ -42,7 +44,7 @@ export async function GET(req: Request): Promise<Response> {
   // reject so we don't even hop to the BFF for an obviously bad code).
   let claims;
   try {
-    claims = verifyAdminHandoffCode(code, SESSION_ENCRYPT_KEY);
+    claims = verifyAdminHandoffCode(code, sessionEncryptKey());
   } catch (err) {
     if (err instanceof AdminHandoffError) {
       return errorResponse(req, err.code);

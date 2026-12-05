@@ -17,7 +17,9 @@ import { pdfResponseHeaders, renderOrderDocumentPDF } from "@/lib/invoices/rende
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const INTERNAL_SECRET = process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+function internalSecret(): string {
+  return process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+}
 
 export async function GET(
   req: Request,
@@ -26,7 +28,7 @@ export async function GET(
   // Constant-time-ish header check — Node's strict equality is plenty
   // safe for a same-cluster service boundary protected by Istio mTLS.
   const provided = req.headers.get("x-internal-auth") ?? "";
-  if (!INTERNAL_SECRET || provided !== INTERNAL_SECRET) {
+  if (!internalSecret() || provided !== internalSecret()) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 

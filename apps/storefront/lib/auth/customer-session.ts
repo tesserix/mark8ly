@@ -38,7 +38,9 @@ import type { CustomerSignInResult as Result } from "@/lib/auth/customer-sign-in
 
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
-const STOREFRONT_KEY = process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+function storefrontKey(): string {
+  return process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+}
 
 /**
  * resolveStore looks up a store's tenant_id/store_id by slug via
@@ -97,7 +99,7 @@ async function checkStoreMembership(
       Accept: "application/json",
       Cookie: `mp_customer_session=${cookieValue}`,
     };
-    if (STOREFRONT_KEY) headers["X-Storefront-Key"] = STOREFRONT_KEY;
+    if (storefrontKey()) headers["X-Storefront-Key"] = storefrontKey();
 
     const res = await fetch(
       `${MARKETPLACE_API_URL}/api/v1/storefront/stores/${encodeURIComponent(storeSlug)}/account/membership`,
@@ -133,7 +135,7 @@ async function joinStoreWithSession(
       "Content-Type": "application/json",
       Cookie: `mp_customer_session=${cookieValue}`,
     };
-    if (STOREFRONT_KEY) headers["X-Storefront-Key"] = STOREFRONT_KEY;
+    if (storefrontKey()) headers["X-Storefront-Key"] = storefrontKey();
 
     res = await fetch(
       `${MARKETPLACE_API_URL}/api/v1/storefront/stores/${encodeURIComponent(storeSlug)}/account/join`,
@@ -183,7 +185,7 @@ async function ensureLoyaltyEnrollment(
       Accept: "application/json",
       "Content-Type": "application/json",
     };
-    if (STOREFRONT_KEY) headers["X-Storefront-Key"] = STOREFRONT_KEY;
+    if (storefrontKey()) headers["X-Storefront-Key"] = storefrontKey();
 
     const body: Record<string, unknown> = { email };
     if (referralCode) body.referral_code = referralCode;

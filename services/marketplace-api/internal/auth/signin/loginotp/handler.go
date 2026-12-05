@@ -142,7 +142,7 @@ func (h *Handler) resend(c *gin.Context) {
 // and returning nil when there isn't one.
 func (h *Handler) requirePending(c *gin.Context) *session.Pending {
 	p, err := h.sessions.ReadPending(c.Request)
-	if err != nil || p == nil || p.Email == "" {
+	if err != nil || p == nil || p.Email == "" || p.Kind != session.PendingKindEmailOTP {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"error":   "no_pending_login",
 			"message": "start a sign-in before submitting a code",

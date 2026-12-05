@@ -28,6 +28,11 @@ const PendingTTL = 5 * time.Minute
 // carries just enough to complete the challenge without re-running
 // the provider's credential verification.
 type Pending struct {
+	// Kind is the second factor this pending login was issued for. Each
+	// challenge endpoint accepts only its own kind, so a TOTP challenge
+	// cannot be completed with an emailed code.
+	Kind string `json:"k"`
+
 	UID       string    `json:"uid"`
 	Email     string    `json:"email"`
 	TenantID  string    `json:"tenant_id"`
@@ -58,6 +63,12 @@ type Pending struct {
 	ZitadelSessionToken string `json:"zst,omitempty"`
 	IPAddress           string `json:"ip,omitempty"`
 }
+
+// Pending kinds.
+const (
+	PendingKindTOTP     = "totp"
+	PendingKindEmailOTP = "email_otp"
+)
 
 // IsExpired reports whether the pending challenge has timed out.
 func (p *Pending) IsExpired() bool { return time.Now().After(p.ExpiresAt) }

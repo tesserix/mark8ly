@@ -33,6 +33,7 @@ const Issuer = "Mark8ly"
 var (
 	ErrNotEnrolled      = errors.New("usermfa: no enrollment row for user")
 	ErrInvalidCode      = errors.New("usermfa: invalid verification code")
+	ErrLocked           = errors.New("usermfa: too many failed attempts")
 	ErrAlreadyEnabled   = errors.New("usermfa: already enabled")
 	ErrEncryptKeyWrong  = errors.New("usermfa: encrypt key must be 16, 24, or 32 bytes")
 	ErrCipherCorruption = errors.New("usermfa: stored secret is corrupted")
@@ -169,6 +170,48 @@ func (r *Repository) markEnabled(ctx context.Context, userID string) error {
 		return ErrNotEnrolled
 	}
 	return nil
+}
+
+// MaxFailedAttempts wrong codes lock TOTP verification for LockoutWindow.
+const (
+	MaxFailedAttempts = 5
+	LockoutWindow     = 15 * time.Minute
+)
+
+// reserveAttempt counts one verification attempt before the code is
+// checked, in a single statement so parallel guesses cannot slip past the
+// limit. It returns ErrLocked while a lockout is in force. An expired
+// lockout starts a fresh count.
+func (r *Repository) reserveAttempt(ctx context.Context, userID string) error {
+	if r == nil || r.db == nil {
+		return nil
+	}
+	const q = `
+		UPDATE user_mfa
+		SET failed_attempts = CASE WHEN locked_until IS NULL THEN failed_attempts + 1 ELSE 1 END,
+		    locked_until = CASE
+		        WHEN (CASE WHEN locked_until IS NULL THEN failed_attempts + 1 ELSE 1 END) >= $2
+		        THEN NOW() + make_interval(secs => $3)
+		        ELSE NULL END
+		WHERE user_id = $1 AND (locked_until IS NULL OR locked_until <= NOW())
+	`
+	res, err := r.db.ExecContext(ctx, q, userID, MaxFailedAttempts, LockoutWindow.Seconds())
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrLocked
+	}
+	return nil
+}
+
+func (r *Repository) resetAttempts(ctx context.Context, userID string) error {
+	if r == nil || r.db == nil {
+		return nil
+	}
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE user_mfa SET failed_attempts = 0, locked_until = NULL WHERE user_id = $1`, userID)
+	return err
 }
 
 func (r *Repository) delete(ctx context.Context, userID string) error {
@@ -309,12 +352,18 @@ func (s *Service) Verify(ctx context.Context, userID, code string) error {
 		}
 		return fmt.Errorf("usermfa: get: %w", err)
 	}
+	if err := s.repo.reserveAttempt(ctx, userID); err != nil {
+		return err
+	}
 	secret, err := s.crypter.Decrypt(e.SecretEnc)
 	if err != nil {
 		return err
 	}
 	if !totp.Validate(code, string(secret)) {
 		return ErrInvalidCode
+	}
+	if err := s.repo.resetAttempts(ctx, userID); err != nil {
+		return fmt.Errorf("usermfa: reset attempts: %w", err)
 	}
 	return s.repo.markEnabled(ctx, userID)
 }

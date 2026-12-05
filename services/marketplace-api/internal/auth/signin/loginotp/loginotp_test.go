@@ -172,6 +172,7 @@ func (h *harness) pendingCookie(t *testing.T, email string) *http.Cookie {
 	err := h.mgr.MintPending(w, session.Pending{
 		UID: "user-1", Email: email, TenantID: "tenant-1",
 		Fingerprint: "fp-abc", Device: "Chrome on macOS", IPAddress: "203.0.113.9",
+		Kind: session.PendingKindEmailOTP,
 	})
 	if err != nil {
 		t.Fatalf("MintPending: %v", err)
@@ -429,5 +430,54 @@ func TestGate_MailerFailurePropagates(t *testing.T) {
 
 	if err := gate.IssueChallenge(context.Background(), "u@e.com", ""); err == nil {
 		t.Fatal("expected the mailer failure to surface")
+	}
+}
+
+// totpPendingCookie mints the cookie autologin issues for a TOTP challenge.
+func (h *harness) totpPendingCookie(t *testing.T, email string) *http.Cookie {
+	t.Helper()
+	w := httptest.NewRecorder()
+	if err := h.mgr.MintPending(w, session.Pending{
+		UID: "user-1", Email: email, TenantID: "tenant-1", Kind: session.PendingKindTOTP,
+	}); err != nil {
+		t.Fatalf("MintPending: %v", err)
+	}
+	for _, c := range w.Result().Cookies() {
+		if c.Name == session.PendingCookieName {
+			return c
+		}
+	}
+	t.Fatal("no pending cookie minted")
+	return nil
+}
+
+// A TOTP challenge must not be completable with an emailed code: holding
+// the password and the inbox is not holding the authenticator.
+func TestVerify_RefusesTOTPPending(t *testing.T) {
+	h := newHarness(t)
+	_ = h.gate.IssueChallenge(context.Background(), "u@e.com", "")
+
+	w := h.post(t, "/auth/otp/verify", `{"code":"`+h.mailer.last()+`"}`, h.totpPendingCookie(t, "u@e.com"))
+
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", w.Code)
+	}
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "m8_test" && c.Value != "" {
+			t.Fatal("an emailed code completed a TOTP challenge")
+		}
+	}
+}
+
+func TestResend_RefusesTOTPPending(t *testing.T) {
+	h := newHarness(t)
+
+	w := h.post(t, "/auth/otp/resend", `{}`, h.totpPendingCookie(t, "u@e.com"))
+
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", w.Code)
+	}
+	if h.mailer.last() != "" {
+		t.Error("a code was mailed for a TOTP challenge")
 	}
 }

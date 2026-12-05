@@ -12,13 +12,14 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input } from "@tesserix/web";
 import { Field } from "@repo/ui/field";
 import { signInHref } from "@/lib/auth/sign-in-href";
+import { isCognito } from "@/lib/config";
 
 import { requestPasswordResetAction } from "@/app/forgot-password/actions";
 
@@ -34,7 +35,9 @@ type FormValues = z.infer<typeof schema>;
 export function ForgotPasswordForm() {
   // Canonical /login 404s without a valid returnUrl, so only link when
   // the page carries one we can hand straight back. See signInHref.
-  const backHref = signInHref(useSearchParams().get("returnUrl"));
+  const searchParams = useSearchParams();
+  const backHref = signInHref(searchParams.get("returnUrl"));
+  const router = useRouter();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -56,6 +59,14 @@ export function ForgotPasswordForm() {
         values.email.trim().toLowerCase(),
       );
       if (result.ok) {
+        if (isCognito) {
+          // Cognito emails a code, not a link: go straight to the code-entry form.
+          const next = new URLSearchParams({ email: values.email.trim().toLowerCase() });
+          const returnUrl = searchParams.get("returnUrl");
+          if (returnUrl) next.set("returnUrl", returnUrl);
+          router.push(`/reset-password?${next.toString()}`);
+          return;
+        }
         setSent(true);
         return;
       }
@@ -96,8 +107,8 @@ export function ForgotPasswordForm() {
           Forgot your password?
         </h1>
         <p className="max-w-md text-[15px] leading-relaxed text-foreground-secondary">
-          Enter the email you used to sign up and we&rsquo;ll send you a link
-          to choose a new one.
+          Enter the email you used to sign up and we&rsquo;ll send you a{" "}
+          {isCognito ? "code" : "link"} to choose a new one.
         </p>
       </div>
 
@@ -128,7 +139,7 @@ export function ForgotPasswordForm() {
           disabled={pending}
           className="inline-flex h-12 w-full items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-ink-600"
         >
-          {pending ? "Sending…" : "Send reset link"}
+          {pending ? "Sending…" : isCognito ? "Send reset code" : "Send reset link"}
         </button>
 
         <div className="flex justify-center">

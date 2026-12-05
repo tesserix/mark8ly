@@ -7,6 +7,7 @@ import { SignInForm } from "@/components/auth/SignInForm";
 import { sanitizeReturnUrl } from "@/lib/auth/sanitize-return-url";
 import { RECOVERY_AUTH_REQUEST_SENTINEL } from "@/lib/auth/google-sign-in-admin";
 import { ZITADEL_LOGIN_ERROR_COOKIE } from "@/lib/auth/zitadel-oidc";
+import { isCognito } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -53,8 +54,9 @@ export default async function LoginPage({ searchParams }: PageProps) {
   // mint a fresh one but keep my message". Treating it as a real id is
   // what put a dead auth request behind the form and turned the password
   // fallback into raw provider JSON.
+  // Cognito sign-in posts straight to marketplace-api: no Zitadel auth request.
   const needsFreshAuthRequest =
-    !authRequest || authRequest === RECOVERY_AUTH_REQUEST_SENTINEL;
+    !isCognito && (!authRequest || authRequest === RECOVERY_AUTH_REQUEST_SENTINEL);
 
   if (needsFreshAuthRequest) {
     // Zitadel's login-client model needs an auth_request_id, which

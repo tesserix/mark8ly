@@ -20,6 +20,7 @@ import {
   validateNewPassword,
 } from "@/lib/auth/password-policy";
 import { signInHref } from "@/lib/auth/sign-in-href";
+import { isCognito } from "@/lib/config";
 
 // Zitadel's real policy (12 + upper/lower/number/symbol) is layered on
 // below via superRefine. #695: this form previously claimed 8 and then
@@ -38,8 +39,19 @@ const schema = z
       .min(1, "Password is required")
       .max(128, "Password is too long"),
     confirm: z.string().min(1, "Please confirm your password"),
+    // Cognito only: the address the code was sent to and the code itself.
+    email: z.string(),
+    code: z.string(),
   })
   .superRefine((v, ctx) => {
+    if (isCognito) {
+      if (!z.string().email().safeParse(v.email.trim()).success) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid email address", path: ["email"] });
+      }
+      if (!v.code.trim()) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter the code we emailed you", path: ["code"] });
+      }
+    }
     const err = validateNewPassword(v.password);
     if (err) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: err, path: ["password"] });
@@ -54,9 +66,11 @@ type FormValues = z.infer<typeof schema>;
 
 interface ResetPasswordFormProps {
   oobCode: string;
+  /** Prefills the Cognito code-entry form. */
+  email?: string;
 }
 
-export function ResetPasswordForm({ oobCode }: ResetPasswordFormProps) {
+export function ResetPasswordForm({ oobCode, email = "" }: ResetPasswordFormProps) {
   const router = useRouter();
   // Canonical /login 404s without a valid returnUrl, so only link when
   // the page carries one we can hand straight back. See signInHref.
@@ -73,11 +87,12 @@ export function ResetPasswordForm({ oobCode }: ResetPasswordFormProps) {
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     mode: "onTouched",
-    defaultValues: { password: "", confirm: "" },
+    defaultValues: { password: "", confirm: "", email, code: "" },
   });
 
-  // Missing code means the user landed here without a valid link.
-  if (!oobCode) {
+  // Missing code means the user landed here without a valid link. Under
+  // Cognito the code is typed into the form instead.
+  if (!oobCode && !isCognito) {
     return (
       <div className="w-full space-y-6">
         <div className="space-y-3">
@@ -103,7 +118,9 @@ export function ResetPasswordForm({ oobCode }: ResetPasswordFormProps) {
   function onValid(values: FormValues) {
     setSubmitError(null);
     startTransition(async () => {
-      const result = await confirmPasswordResetAction(oobCode, values.password);
+      const result = isCognito
+        ? await confirmPasswordResetAction(values.code, values.password, values.email)
+        : await confirmPasswordResetAction(oobCode, values.password);
       if (result.ok) {
         setDone(true);
         // Only bounce when we have a sign-in target middleware accepts.
@@ -123,6 +140,14 @@ export function ResetPasswordForm({ oobCode }: ResetPasswordFormProps) {
       // server is authoritative, so render whatever rule it names.
       if (result.code === "password_policy" || result.code === "weak_password") {
         setError("password", { type: "server", message: result.message });
+        return;
+      }
+      // platform-api's expired-code copy talks about a link; Cognito sent a code.
+      if (isCognito && result.code === "invalid_oob_code") {
+        setError("code", {
+          type: "server",
+          message: "That code is wrong or has expired. Request a new one from the forgot-password page.",
+        });
         return;
       }
       setSubmitError(result.message);
@@ -160,6 +185,7 @@ export function ResetPasswordForm({ oobCode }: ResetPasswordFormProps) {
           Choose a new password.
         </h1>
         <p className="max-w-md text-[15px] leading-relaxed text-foreground-secondary">
+          {isCognito && "Enter the code we emailed you, then choose a new password. "}
           {PASSWORD_REQUIREMENTS_TEXT}
         </p>
       </div>
@@ -169,6 +195,33 @@ export function ResetPasswordForm({ oobCode }: ResetPasswordFormProps) {
         noValidate
         className="space-y-5"
       >
+        {isCognito && (
+          <>
+            <Field id="email" label="Email address" error={errors.email?.message}>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                disabled={pending}
+                aria-invalid={errors.email ? true : undefined}
+                {...register("email")}
+              />
+            </Field>
+
+            <Field id="code" label="Reset code" error={errors.code?.message}>
+              <Input
+                id="code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                disabled={pending}
+                aria-invalid={errors.code ? true : undefined}
+                {...register("code")}
+              />
+            </Field>
+          </>
+        )}
+
         <Field
           id="password"
           label="New password"

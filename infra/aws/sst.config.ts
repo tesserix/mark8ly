@@ -224,14 +224,25 @@ export default $config({
         },
         transform: {
           userPool: {
-            passwordPolicy: {
-              minimumLength: 12,
-              requireLowercase: true,
-              requireUppercase: true,
-              requireNumbers: true,
-              requireSymbols: true,
-              temporaryPasswordValidityDays: 7,
-            },
+            // Sellers guard a store and its money; shoppers abandon checkout over strict rules.
+            passwordPolicy:
+              kind === "sellers"
+                ? {
+                    minimumLength: 12,
+                    requireLowercase: true,
+                    requireUppercase: true,
+                    requireNumbers: true,
+                    requireSymbols: true,
+                    temporaryPasswordValidityDays: 7,
+                  }
+                : {
+                    minimumLength: 8,
+                    requireLowercase: false,
+                    requireUppercase: false,
+                    requireNumbers: false,
+                    requireSymbols: false,
+                    temporaryPasswordValidityDays: 7,
+                  },
             emailConfiguration: {
               emailSendingAccount: "DEVELOPER",
               sourceArn: mail.nodes.identity.arn,

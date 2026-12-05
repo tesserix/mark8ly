@@ -142,6 +142,11 @@ func (f *fakeIdentities) insert(ctx context.Context, sub, pool, userID, email st
 	if id, _ := f.userIDByEmail(ctx, pool, email); id != "" {
 		return nil
 	}
+	for _, r := range f.rows {
+		if r.sub == sub {
+			return nil
+		}
+	}
 	f.rows = append(f.rows, identityRow{sub, pool, userID, email})
 	return nil
 }
@@ -348,5 +353,22 @@ func TestResolveUserIDByEmail(t *testing.T) {
 	}
 	if _, err := c.ResolveUserIDByEmail(context.Background(), "x@example.com"); !errors.Is(err, idperr.ErrUserNotFound) {
 		t.Fatalf("unknown email -> %v", err)
+	}
+}
+
+// The sub is already mapped under another email (the account's email changed
+// outside mark8ly): the insert is a no-op and there is no id for this email.
+// That must be an error, never ("", nil), or callers write roles for user "".
+func TestProvisionStaff_SubMappedUnderOtherEmailFails(t *testing.T) {
+	c, api, ids := newTestCognito()
+	api.users["new@example.com"] = &fakeUser{sub: "sub-x", status: types.UserStatusTypeConfirmed}
+	ids.rows = []identityRow{{"sub-x", testPool, "u-x", "old@example.com"}}
+
+	id, err := c.ProvisionStaff(context.Background(), "new@example.com", "", "", "Str0ng!Passw0rd")
+	if err == nil || id != "" {
+		t.Fatalf("got %q, %v; want an error and no id", id, err)
+	}
+	if !errors.Is(err, idperr.ErrUnavailable) {
+		t.Fatalf("err = %v, want idperr.ErrUnavailable", err)
 	}
 }

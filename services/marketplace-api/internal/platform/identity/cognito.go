@@ -109,7 +109,13 @@ func (c *Cognito) ProvisionStaff(ctx context.Context, email, first, last, passwo
 		return "", err
 	}
 	// Re-read: a concurrent provision of the same email may have mapped it first.
-	return c.ids.userIDByEmail(ctx, c.poolID, email)
+	id, err := c.ids.userIDByEmail(ctx, c.poolID, email)
+	if err == nil && id == "" {
+		// The insert hit the sub key: this Cognito account is mapped under
+		// another email. Never hand back an empty user id.
+		return "", fmt.Errorf("cognito: account is mapped under a different email: %w", idperr.ErrUnavailable)
+	}
+	return id, err
 }
 
 // ResolveUserIDByEmail answers from auth_identities.

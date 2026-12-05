@@ -15,6 +15,7 @@ import (
 	"errors"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/notify"
 	platformserver "github.com/mark8ly/marketplace-api/internal/platform/server"
 	"log/slog"
 	"net/http"
@@ -2161,13 +2162,15 @@ func main() {
 	// The former platform-api, served under /platform in every mode: the storefront reads
 	// store lookups from it too. Its outbox drainer is a worker like the others.
 	var platformHandler http.Handler
+	var platformSend notify.SendFunc
 	if cfg.PlatformEnabled {
-		h, startPlatformWorkers, perr := platformserver.Setup()
+		h, startPlatformWorkers, send, perr := platformserver.Setup()
 		if perr != nil {
 			log.Error("platform: setup", "err", perr)
 			os.Exit(1)
 		}
 		platformHandler = h
+		platformSend = send
 		if cfg.RunWorkers {
 			startPlatformWorkers(workerCtx)
 		}
@@ -2910,6 +2913,17 @@ func main() {
 		log.Warn("tenant discount service not available — tenant discounts cannot be applied or removed (routes unmounted)")
 	}
 
+	// Seller sign-in (the auth-bff port). Admin engine only.
+	var mountAuthRoutes func(*gin.Engine)
+	if cfg.AuthRoutesEnabled && (m == mode.Admin || m == mode.Both) {
+		mountAuthRoutes, err = setupAuthRoutes(cfg, conn, fgaClient, platformSend, auditEmitter, domainStoresRepo, log)
+		if err != nil {
+			log.Error("auth routes", "err", err)
+			os.Exit(1)
+		}
+		log.Info("auth: seller sign-in routes mounted")
+	}
+
 	// Construct Gin engine(s) per MODE.
 	healthHandler := health.New(conn)
 
@@ -2923,6 +2937,9 @@ func main() {
 		r.Use(otelgin.Middleware(otelServiceName))
 		r.MaxMultipartMemory = 100 << 20 // 100 MB for CSV uploads
 		healthHandler.Register(r)
+		if mountAuthRoutes != nil {
+			mountAuthRoutes(r)
+		}
 		admin.RegisterAdmin(r.Group("/api/v1"), adminDeps)
 		admin.RegisterAdminMobile(r.Group("/api/v1"), mobileDeps)
 		var tenantDirectoryClient platformadmin.TenantDirectory
@@ -3106,6 +3123,9 @@ func main() {
 		engine.MaxMultipartMemory = 100 << 20 // 100 MB for CSV uploads
 		healthHandler.Register(engine)
 		if m == mode.Admin {
+			if mountAuthRoutes != nil {
+				mountAuthRoutes(engine)
+			}
 			admin.RegisterAdmin(engine.Group("/api/v1"), adminDeps)
 			admin.RegisterAdminMobile(engine.Group("/api/v1"), mobileDeps)
 			var tenantDirectoryClient platformadmin.TenantDirectory

@@ -75,16 +75,17 @@ func WithSearchPath(dbURL string) (string, error) {
 }
 
 // Setup builds the platform handler and returns it with a function that starts the outbox
-// drainer (call it only where RUN_WORKERS is true). It reads the platform settings from the
+// drainer (call it only where RUN_WORKERS is true) and the notification sender's Send, for
+// in-process callers (seller sign-in codes and new-device alerts). It reads the platform settings from the
 // environment as platform-api did; DATABASE_URL is the marketplace database, used with the
 // platform schema. Startup failures exit, as they did in the standalone service.
-func Setup() (http.Handler, func(context.Context), error) {
+func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key, to string, vars any) error, error) {
 	cfg, err := config.Load()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if cfg.DatabaseURL, err = WithSearchPath(cfg.DatabaseURL); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	log := logger.New(cfg.Env).With("component", "platform")
 	// Inboxes show "Mark8ly" rather than the bare no-reply address.
@@ -440,6 +441,7 @@ func Setup() (http.Handler, func(context.Context), error) {
 	// Handlers that also mount on /api/v1 are wrapped so that both halves
 	// stay at their original call sites; MountInternal only decides which
 	// /internal guard each one sits behind.
+	notificationHandler := notification.NewHandler(templateLoader, sender, emailFrom)
 	routes.MountInternal(r, cfg.InternalAuthSecret, routes.InternalHandlers{
 		TenantDirectory:     tenantHandler.RegisterDirectory,
 		TenantLifecycle:     tenantHandler.RegisterLifecycle,
@@ -455,7 +457,7 @@ func Setup() (http.Handler, func(context.Context), error) {
 		Invitation:      func(g *gin.RouterGroup) { invitationHandler.Register(v1, g) },
 		Auth:            authInternalRegistrar(authHandler),
 		MerchantAccount: merchantAccountRegistrar(merchantAccountRoutes, accountHandler),
-		Notification:    notification.NewHandler(templateLoader, sender, emailFrom).Register,
+		Notification:    notificationHandler.Register,
 	})
 
 	locationHandler.Register(v1)
@@ -477,7 +479,7 @@ func Setup() (http.Handler, func(context.Context), error) {
 		drainer.Start(ctx)
 		go func() { <-ctx.Done(); drainer.Stop() }()
 	}
-	return r, startWorkers, nil
+	return r, startWorkers, notificationHandler.Send, nil
 }
 
 // authInternalRegistrar returns nil when the auth handler is not

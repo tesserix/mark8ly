@@ -217,3 +217,26 @@ func TestGetProfile_ExistingRow_SkipsLookup(t *testing.T) {
 		t.Errorf("name lookup called %d times on an existing row, want 0", lookup.Calls)
 	}
 }
+
+// The proxy names the user in X-User-ID; marketplace-api's own sign-in
+// routes believe that header only alongside the internal secret.
+func TestProxyToAuthBFF_SendsInternalAuth(t *testing.T) {
+	got := make(chan http.Header, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- r.Header.Clone()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	h := NewAccountHandler(userprofile.NewFakeStore(), srv.URL, "s3cret", nil)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(withHeaderIdentity("u-1", "t1", "pat@example.com"))
+	r.GET("/sessions", h.ListSessions)
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/sessions", nil))
+
+	hdr := <-got
+	if hdr.Get("X-User-ID") != "u-1" || hdr.Get("X-Internal-Auth") != "s3cret" {
+		t.Fatalf("proxied headers = %v", hdr)
+	}
+}

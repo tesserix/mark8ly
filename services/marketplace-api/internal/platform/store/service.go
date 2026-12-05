@@ -53,7 +53,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Store, error) {
 	if tenantID == "" {
 		return nil, apperrors.BadRequest("invalid_tenant_id", "tenant id is required")
 	}
-	if err := validateSlug(slug); err != nil {
+	if err := ValidateNewSlug(slug); err != nil {
 		return nil, err
 	}
 	if name == "" {
@@ -121,7 +121,7 @@ func (s *Service) GetBySlug(ctx context.Context, slug string) (*Store, error) {
 // is well-formed and not yet taken by any store across all tenants.
 func (s *Service) IsSlugAvailable(ctx context.Context, slug string) (bool, error) {
 	slug = strings.TrimSpace(slug)
-	if err := validateSlug(slug); err != nil {
+	if err := ValidateNewSlug(slug); err != nil {
 		return false, err
 	}
 	taken, err := s.repo.SlugExists(ctx, slug)
@@ -207,6 +207,20 @@ func validateSlug(slug string) error {
 	if !slugPattern.MatchString(slug) {
 		return apperrors.BadRequest("invalid_slug",
 			"slug must be 3-63 lowercase alphanumeric characters and hyphens, not starting or ending with a hyphen")
+	}
+	return nil
+}
+
+// ValidateNewSlug is validateSlug plus the slugs a new store may not take:
+// one ending in "admin" would be served the admin app, which owns
+// *admin.<base> (AWS Web router). Existing stores keep theirs; lookups use
+// validateSlug.
+func ValidateNewSlug(slug string) error {
+	if err := validateSlug(slug); err != nil {
+		return err
+	}
+	if strings.HasSuffix(slug, "admin") {
+		return apperrors.BadRequest("invalid_slug", `store URL must not end in "admin"`)
 	}
 	return nil
 }

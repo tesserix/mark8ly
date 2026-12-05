@@ -260,3 +260,13 @@ func TestComplete_GIPPathNeverProvisions(t *testing.T) {
 		t.Fatalf("expected the unchanged GIP validation error, got %v", err)
 	}
 }
+
+// Sign-up must refuse a slug ending in "admin": *admin.<base> is the admin app.
+func TestValidateCompleteRequest_RejectsSlugEndingInAdmin(t *testing.T) {
+	req := zitadelRequest()
+	req.Slug = "sysadmin"
+	ae, ok := apperrors.As(validateCompleteRequest(req, false))
+	if !ok || ae.Code != "invalid_slug" {
+		t.Fatalf("slug %q accepted (%v)", req.Slug, ae)
+	}
+}

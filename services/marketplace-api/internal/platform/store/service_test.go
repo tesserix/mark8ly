@@ -87,3 +87,27 @@ func TestServiceUpdateAppliesStorefrontThemePatch(t *testing.T) {
 		t.Fatalf("unexpected theme payload: got %s want %s", string(got), string(theme))
 	}
 }
+
+// A slug ending in "admin" would be served the admin app (*admin.<base>), so
+// no new store may take one; existing stores still resolve.
+func TestNewSlugsMayNotEndInAdmin(t *testing.T) {
+	svc := NewService(&fakeStoreRepo{}, nil)
+	for _, slug := range []string{"sysadmin", "shop-admin", "admin"} {
+		if ok, err := svc.IsSlugAvailable(context.Background(), slug); ok || err == nil {
+			t.Errorf("IsSlugAvailable(%q) = %v, %v; want an error", slug, ok, err)
+		} else if ae, _ := apperrors.As(err); ae == nil || ae.Code != "invalid_slug" {
+			t.Errorf("IsSlugAvailable(%q) error = %v, want invalid_slug", slug, err)
+		}
+		if _, err := svc.Create(context.Background(), CreateInput{TenantID: "t", Slug: slug, Name: "n", CountryCode: "AU", CurrencyCode: "AUD"}); err == nil {
+			t.Errorf("Create(%q) succeeded", slug)
+		}
+	}
+	for _, slug := range []string{"admin-shop", "administer", "bondi-store"} {
+		if ok, err := svc.IsSlugAvailable(context.Background(), slug); !ok || err != nil {
+			t.Errorf("IsSlugAvailable(%q) = %v, %v; want available", slug, ok, err)
+		}
+	}
+	if _, err := svc.GetBySlug(context.Background(), "sysadmin"); err != nil {
+		t.Errorf("existing store lookup: %v", err)
+	}
+}

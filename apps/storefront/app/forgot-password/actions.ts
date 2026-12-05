@@ -8,6 +8,7 @@ import {
   resetCustomerPassword,
 } from "@/lib/auth/auth-bff-customer";
 import { normalizeCustomerEmail } from "@/lib/auth/normalize-customer-email";
+import { currentStoreName } from "@/lib/auth/current-store-name";
 
 export type PasswordResetResult = { ok: true } | { ok: false; message: string };
 
@@ -27,7 +28,7 @@ export async function requestPasswordReset(input: { email: string }): Promise<Pa
   const email = normalizeCustomerEmail(input.email);
   if (!email) return { ok: false, message: "Email is required." };
   try {
-    const outcome = await requestCustomerPasswordReset(email);
+    const outcome = await requestCustomerPasswordReset(email, await currentStoreName());
     return outcome.kind === "ok" ? { ok: true } : failed(outcome.code);
   } catch (err) {
     console.error("requestPasswordReset failed", err);

@@ -207,10 +207,17 @@ export default $config({
     // ─── Sign-in: Cognito ───────────────────────────────────────────────
     // Username is the email; the API checks passwords server-side with USER_PASSWORD_AUTH through
     // an app client without a secret. Policy = Zitadel's (12, upper, lower, number, symbol).
-    // Cognito's own codes (sign-up, reset) go out through SES from the same sender.
-    const userPool = (name: string) => {
+    // Cognito's own codes (sign-up, reset) go out through SES from the same sender, as
+    // mark8ly-branded HTML from the CustomMessage trigger (packages/aws-runtime).
+    const userPool = (name: string, kind: "sellers" | "shoppers") => {
       const pool = new sst.aws.CognitoUserPool(name, {
         usernames: ["email"],
+        triggers: {
+          customMessage: {
+            handler: "functions/cognito-custom-message.handler",
+            environment: { COGNITO_POOL: kind },
+          },
+        },
         verify: {
           emailSubject: "Your Mark8ly verification code",
           emailMessage: "Your Mark8ly verification code is {####}",
@@ -252,8 +259,8 @@ export default $config({
       });
       return { pool, client };
     };
-    const sellers = userPool("Sellers");
-    const shoppers = userPool("Shoppers");
+    const sellers = userPool("Sellers", "sellers");
+    const shoppers = userPool("Shoppers", "shoppers");
     // SignUp, InitiateAuth and the other client calls are unauthenticated Cognito APIs; only
     // the Admin* calls need IAM. The API uses every Admin* call on sellers, two on shoppers.
     const authPermissions = [

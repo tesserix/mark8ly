@@ -45,6 +45,10 @@ vi.mock("@/lib/auth/auth-bff-customer", async () => {
   };
 });
 
+vi.mock("@/lib/auth/current-store-name", () => ({
+  currentStoreName: vi.fn(async () => "The Bondi Store"),
+}));
+
 vi.mock("@/lib/api/server/platformInternal", () => ({
   platformInternalFetch: vi.fn(),
 }));
@@ -147,7 +151,7 @@ describe("registerCustomer", () => {
     });
 
     expect(registerCustomerAccountMock).toHaveBeenCalledWith(
-      expect.objectContaining({ email: "shopper@example.com" }),
+      expect.objectContaining({ email: "shopper@example.com", storeName: "The Bondi Store" }),
     );
     expect(result.ok).toBe(true);
     if (result.ok) {

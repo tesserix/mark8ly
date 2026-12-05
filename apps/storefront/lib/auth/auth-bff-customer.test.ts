@@ -455,6 +455,12 @@ describe("registerCustomerAccount", () => {
     });
   });
 
+  it("passes the store name for the branded verification email", async () => {
+    const fetchMock = stubFetch(200, { data: { uid: "u-new", email: registerArgs.email } });
+    await registerCustomerAccount({ ...registerArgs, storeName: "The Bondi Store" });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string).store_name).toBe("The Bondi Store");
+  });
+
   it("maps a 2xx identity response to the created outcome", async () => {
     stubFetch(200, { data: { uid: "u-new", email: registerArgs.email } });
 
@@ -645,6 +651,16 @@ describe("under NEXT_PUBLIC_AUTH_PROVIDER=cognito", () => {
       uid: "sub-1",
       email: "c@example.com",
       code: SECRET_TEST_CODE,
+    });
+  });
+
+  it("passes the store name for the branded reset email", async () => {
+    cognito();
+    const fetchMock = stubFetch(200, { data: { sent: true } });
+    await requestCustomerPasswordReset("c@example.com", "The Bondi Store");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({
+      email: "c@example.com",
+      store_name: "The Bondi Store",
     });
   });
 

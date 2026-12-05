@@ -42,6 +42,7 @@ import { customerSignupErrorMessage } from "@/lib/auth/customer-signup-messages"
 import type { RegisterCustomerResult } from "@/lib/auth/create-account-flow";
 import { completeCustomerSignIn, resolveStore } from "@/lib/auth/customer-session";
 import { normalizeCustomerEmail } from "@/lib/auth/normalize-customer-email";
+import { currentStoreName } from "@/lib/auth/current-store-name";
 import type { CustomerSignInResult as Result } from "@/lib/auth/customer-sign-in-result";
 import { signPendingSignup, verifyPendingSignup } from "@/lib/auth/pending-signup-token";
 import { headers } from "next/headers";
@@ -81,6 +82,7 @@ export async function registerCustomer(
     const outcome = await registerCustomerAccount({
       email,
       password: input.password,
+      storeName: await currentStoreName(),
     });
     if (outcome.kind === "created") {
       const normalizedEmail = normalizeCustomerEmail(outcome.email);

@@ -31,7 +31,8 @@ type fakeUser struct {
 type fakeCognito struct {
 	users   map[string]*fakeUser // by email
 	nextSub string
-	sent    []string // emails a code was sent to
+	sent    []string            // emails a code was sent to
+	meta    []map[string]string // ClientMetadata of each SignUp/ForgotPassword
 	deleted []string
 }
 
@@ -47,6 +48,7 @@ func (f *fakeCognito) SignUp(_ context.Context, in *cip.SignUpInput, _ ...func(*
 	if len(*in.Password) < 8 {
 		return nil, &types.InvalidPasswordException{Message: strPtr("Password not long enough")}
 	}
+	f.meta = append(f.meta, in.ClientMetadata)
 	f.users[*in.Username] = &fakeUser{sub: f.nextSub, password: *in.Password, code: "123456", status: types.UserStatusTypeUnconfirmed}
 	f.sent = append(f.sent, *in.Username)
 	sub := f.nextSub
@@ -79,6 +81,7 @@ func (f *fakeCognito) InitiateAuth(_ context.Context, in *cip.InitiateAuthInput,
 }
 
 func (f *fakeCognito) ForgotPassword(_ context.Context, in *cip.ForgotPasswordInput, _ ...func(*cip.Options)) (*cip.ForgotPasswordOutput, error) {
+	f.meta = append(f.meta, in.ClientMetadata)
 	if _, ok := f.users[*in.Username]; !ok {
 		return nil, &types.UserNotFoundException{}
 	}
@@ -292,5 +295,28 @@ func TestVerifyEmailBindsTheRegisteredAccount(t *testing.T) {
 	// A verify without a uid is refused before Cognito is asked.
 	if code, _ := post(t, r, "verify-email", map[string]string{"email": "owner@example.com", "code": "123456"}, testSecret); code != http.StatusBadRequest {
 		t.Fatalf("verify without uid: %d", code)
+	}
+}
+
+// TestStoreNameReachesTheEmail: the CustomMessage trigger brands the code
+// email with the store's name, which Cognito hands it from ClientMetadata.
+func TestStoreNameReachesTheEmail(t *testing.T) {
+	f := newFake()
+	r := router(f, testSecret)
+
+	post(t, r, "register", map[string]string{"email": "a@example.com", "password": "longenough1", "store_name": " The Bondi Store "}, testSecret)
+	post(t, r, "forgot", map[string]string{"email": "a@example.com", "store_name": "The Bondi Store"}, testSecret)
+	post(t, r, "forgot", map[string]string{"email": "a@example.com"}, testSecret)
+
+	if len(f.meta) != 3 {
+		t.Fatalf("calls = %d, want 3", len(f.meta))
+	}
+	for i, want := range []string{"The Bondi Store", "The Bondi Store"} {
+		if got := f.meta[i]["store_name"]; got != want {
+			t.Errorf("call %d store_name = %q, want %q", i, got, want)
+		}
+	}
+	if f.meta[2] != nil {
+		t.Errorf("no store name: ClientMetadata = %v, want nil", f.meta[2])
 	}
 }

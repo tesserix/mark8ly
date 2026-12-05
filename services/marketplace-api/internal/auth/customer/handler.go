@@ -87,6 +87,8 @@ type request struct {
 	FamilyName  string `json:"family_name"`
 	Code        string `json:"code"`
 	NewPassword string `json:"new_password"`
+	// StoreName brands the Cognito code email (CustomMessage trigger).
+	StoreName string `json:"store_name"`
 }
 
 // bind decodes the body and normalises the email the way the storefront
@@ -117,6 +119,14 @@ func password(r *request) string    { return r.Password }
 func code(r *request) string        { return r.Code }
 func uid(r *request) string         { return r.UID }
 func newPassword(r *request) string { return r.NewPassword }
+
+// clientMetadata hands the store name to the CustomMessage trigger; nil without one.
+func clientMetadata(r *request) map[string]string {
+	if n := strings.TrimSpace(r.StoreName); n != "" {
+		return map[string]string{"store_name": n}
+	}
+	return nil
+}
 
 // outcome is the answer for one idperr sentinel.
 type outcome struct {
@@ -253,6 +263,7 @@ func (h *Handler) signUp(ctx context.Context, req *request) (*cip.SignUpOutput, 
 		Username:       &req.Email,
 		Password:       &req.Password,
 		UserAttributes: attrs,
+		ClientMetadata: clientMetadata(req),
 	})
 }
 
@@ -297,7 +308,11 @@ func (h *Handler) forgot(c *gin.Context) {
 	if !ok {
 		return
 	}
-	_, err := h.api.ForgotPassword(c.Request.Context(), &cip.ForgotPasswordInput{ClientId: &h.clientID, Username: &req.Email})
+	_, err := h.api.ForgotPassword(c.Request.Context(), &cip.ForgotPasswordInput{
+		ClientId:       &h.clientID,
+		Username:       &req.Email,
+		ClientMetadata: clientMetadata(req),
+	})
 	// An unconfirmed account has no verified email to send to: also silent.
 	var unverified *types.InvalidParameterException
 	if err != nil && !errors.Is(identity.MapCognitoError(err), idperr.ErrUserNotFound) && !errors.As(err, &unverified) {

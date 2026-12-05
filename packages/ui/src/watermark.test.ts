@@ -150,6 +150,8 @@ describe("isAllowedLogoUrl", () => {
     ["https://storage.googleapis.com/b/x.png", true],
     ["https://bucket.storage.googleapis.com/x.png", true],
     ["https://cdn.mark8ly.com/x.png", true],
+    ["https://cdn.dev.mark8ly.com/x.png", true],
+    ["https://evil.dev.mark8ly.com/x.png", false],
     ["http://cdn.mark8ly.com/x.png", false],
     ["https://cdn.mark8ly.com:8443/x.png", false],
     ["https://evilstorage.googleapis.com/x.png", false],

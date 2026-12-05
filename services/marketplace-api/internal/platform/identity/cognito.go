@@ -54,25 +54,47 @@ func NewCognito(api CognitoAPI, db *sql.DB, poolID, clientID string) *Cognito {
 // ProvisionStaff returns the mapped id for an email that already has one.
 // Otherwise it creates the account (no Cognito email: onboarding and
 // invitations have already proven the address), sets its password, and maps
-// it. A previous attempt that created the account but failed on the password
-// is finished rather than refused; an unmapped account that already has its
-// own password is mapped and keeps it.
+// it (see ensureAccount for retries and accounts that already exist).
 func (c *Cognito) ProvisionStaff(ctx context.Context, email, first, last, password string) (string, error) {
 	email = strings.TrimSpace(email)
 	if id, err := c.ids.userIDByEmail(ctx, c.poolID, email); err != nil || id != "" {
 		return id, err
 	}
 
-	attrs := []types.AttributeType{
-		{Name: aws.String("email"), Value: aws.String(email)},
-		{Name: aws.String("email_verified"), Value: aws.String("true")},
-	}
+	attrs := []types.AttributeType{}
 	if first != "" {
 		attrs = append(attrs, types.AttributeType{Name: aws.String("given_name"), Value: aws.String(first)})
 	}
 	if last != "" {
 		attrs = append(attrs, types.AttributeType{Name: aws.String("family_name"), Value: aws.String(last)})
 	}
+	sub, err := c.ensureAccount(ctx, email, password, attrs)
+	if err != nil {
+		return "", err
+	}
+
+	if err := c.ids.insert(ctx, sub, c.poolID, sub, email); err != nil {
+		return "", err
+	}
+	// Re-read: a concurrent provision of the same email may have mapped it first.
+	id, err := c.ids.userIDByEmail(ctx, c.poolID, email)
+	if err == nil && id == "" {
+		// The insert hit the sub key: this Cognito account is mapped under
+		// another email. Never hand back an empty user id.
+		return "", fmt.Errorf("cognito: account is mapped under a different email: %w", idperr.ErrUnavailable)
+	}
+	return id, err
+}
+
+// ensureAccount creates the Cognito account for email (verified, no Cognito
+// email) with password set permanently, and returns its sub. A previous
+// attempt that created the account but failed on the password is finished
+// rather than refused; an account that already has its own password keeps it.
+func (c *Cognito) ensureAccount(ctx context.Context, email, password string, extra []types.AttributeType) (string, error) {
+	attrs := append([]types.AttributeType{
+		{Name: aws.String("email"), Value: aws.String(email)},
+		{Name: aws.String("email_verified"), Value: aws.String("true")},
+	}, extra...)
 	var sub string
 	needsPassword := true
 	created, err := c.api.AdminCreateUser(ctx, &cip.AdminCreateUserInput{
@@ -109,18 +131,51 @@ func (c *Cognito) ProvisionStaff(ctx context.Context, email, first, last, passwo
 			return "", MapCognitoError(err)
 		}
 	}
+	return sub, nil
+}
 
-	if err := c.ids.insert(ctx, sub, c.poolID, sub, email); err != nil {
-		return "", err
-	}
-	// Re-read: a concurrent provision of the same email may have mapped it first.
+// ErrLinkConflict means the email or the user id is already linked to
+// something else in the pool.
+var ErrLinkConflict = errors.New("cognito: already linked elsewhere")
+
+// LinkExisting gives the existing mark8ly user userID a sign-in account for
+// email, mapped to userID rather than to the new sub (moving users off
+// Zitadel). password is set permanently, so the account is never left in
+// FORCE_CHANGE_PASSWORD, where Cognito refuses ForgotPassword. Idempotent: an
+// existing account or mapping for this email and user is reused. The email
+// mapped to another user, or the user mapped under another email or account,
+// is ErrLinkConflict.
+func (c *Cognito) LinkExisting(ctx context.Context, email, userID, password string) error {
+	email = strings.TrimSpace(email)
 	id, err := c.ids.userIDByEmail(ctx, c.poolID, email)
-	if err == nil && id == "" {
-		// The insert hit the sub key: this Cognito account is mapped under
-		// another email. Never hand back an empty user id.
-		return "", fmt.Errorf("cognito: account is mapped under a different email: %w", idperr.ErrUnavailable)
+	if err != nil {
+		return err
 	}
-	return id, err
+	if id != "" && id != userID {
+		return fmt.Errorf("email is linked to another user: %w", ErrLinkConflict)
+	}
+	if id == "" {
+		// One login per user: DeleteAccount removes only one mapping.
+		if mapped, err := c.ids.subByUserID(ctx, c.poolID, userID); err != nil {
+			return err
+		} else if mapped != "" {
+			return fmt.Errorf("user is linked under another email: %w", ErrLinkConflict)
+		}
+	}
+	sub, err := c.ensureAccount(ctx, email, password, nil)
+	if err != nil {
+		return err
+	}
+	if err := c.ids.insert(ctx, sub, c.poolID, userID, email); err != nil {
+		return err
+	}
+	// The insert is a no-op when the sub is already mapped: make sure it is ours.
+	if id, _, err := c.ids.userBySub(ctx, c.poolID, sub); err != nil {
+		return err
+	} else if id != userID {
+		return fmt.Errorf("account is linked to another user: %w", ErrLinkConflict)
+	}
+	return nil
 }
 
 // ResolveUserIDByEmail answers from auth_identities.

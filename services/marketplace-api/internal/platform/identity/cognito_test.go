@@ -457,3 +457,74 @@ func TestSignIn_NewPasswordChallengeIsResetRequired(t *testing.T) {
 		t.Fatalf("err = %v, want ErrPasswordResetRequired", err)
 	}
 }
+
+func TestLinkExisting_CreatesVerifiedAccountWithPermanentPasswordMappedToOldID(t *testing.T) {
+	c, api, ids := newTestCognito()
+
+	if err := c.LinkExisting(context.Background(), " Owner@Example.com ", "zitadel-123", "Rand0m!Passw0rd"); err != nil {
+		t.Fatal(err)
+	}
+	u := api.users["Owner@Example.com"]
+	if u == nil || u.messageAction != types.MessageActionTypeSuppress || attr(u.attrs, "email_verified") != "true" {
+		t.Fatalf("account = %+v, want a suppressed, verified account", u)
+	}
+	// CONFIRMED, not FORCE_CHANGE_PASSWORD: Cognito refuses ForgotPassword there.
+	if u.status != types.UserStatusTypeConfirmed || u.password != "Rand0m!Passw0rd" {
+		t.Fatalf("password not set permanently: %+v", u)
+	}
+	want := identityRow{"sub-new", testPool, "zitadel-123", "Owner@Example.com"}
+	if len(ids.rows) != 1 || ids.rows[0] != want {
+		t.Fatalf("auth_identities = %+v, want %+v", ids.rows, want)
+	}
+
+	// A rerun reuses the account and mapping and keeps the password.
+	api.calls = nil
+	if err := c.LinkExisting(context.Background(), "owner@example.com", "zitadel-123", "Other!Passw0rd1"); err != nil {
+		t.Fatalf("rerun: %v", err)
+	}
+	if len(ids.rows) != 1 || u.password != "Rand0m!Passw0rd" {
+		t.Fatalf("rerun changed state: rows %+v, password reset: %v", ids.rows, u.password != "Rand0m!Passw0rd")
+	}
+}
+
+func TestLinkExisting_FinishesAccountLeftInForceChangePassword(t *testing.T) {
+	c, api, ids := newTestCognito()
+	api.users["a@example.com"] = &fakeUser{sub: "sub-a", status: types.UserStatusTypeForceChangePassword}
+
+	if err := c.LinkExisting(context.Background(), "a@example.com", "u-a", "Rand0m!Passw0rd"); err != nil {
+		t.Fatal(err)
+	}
+	if api.users["a@example.com"].status != types.UserStatusTypeConfirmed {
+		t.Fatal("account left in FORCE_CHANGE_PASSWORD")
+	}
+	if len(ids.rows) != 1 || ids.rows[0].sub != "sub-a" || ids.rows[0].userID != "u-a" {
+		t.Fatalf("auth_identities = %+v", ids.rows)
+	}
+}
+
+func TestLinkExisting_Conflicts(t *testing.T) {
+	for name, rows := range map[string][]identityRow{
+		"email mapped to another user":  {{"sub-x", testPool, "u-other", "a@example.com"}},
+		"user mapped under other email": {{"sub-x", testPool, "u-a", "old@example.com"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, api, ids := newTestCognito()
+			ids.rows = rows
+			err := c.LinkExisting(context.Background(), "a@example.com", "u-a", "Rand0m!Passw0rd")
+			if !errors.Is(err, ErrLinkConflict) {
+				t.Fatalf("err = %v, want ErrLinkConflict", err)
+			}
+			if len(api.users) != 0 || len(ids.rows) != 1 {
+				t.Fatalf("conflict changed state: users %v, rows %+v", api.users, ids.rows)
+			}
+		})
+	}
+
+	// The Cognito account already exists and its sub is mapped to someone else.
+	c, api, ids := newTestCognito()
+	api.users["a@example.com"] = &fakeUser{sub: "sub-x", status: types.UserStatusTypeConfirmed}
+	ids.rows = []identityRow{{"sub-x", testPool, "u-other", "renamed@example.com"}}
+	if err := c.LinkExisting(context.Background(), "a@example.com", "u-a", "Rand0m!Passw0rd"); !errors.Is(err, ErrLinkConflict) {
+		t.Fatalf("sub mapped elsewhere: err = %v, want ErrLinkConflict", err)
+	}
+}

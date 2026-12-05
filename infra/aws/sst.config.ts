@@ -390,6 +390,17 @@ export default $config({
         },
       });
     }
+    // Gives an existing user a Cognito sign-in mapped to their old id and emails them a reset
+    // code: --email <login email> --user-id <mark8ly user id> (README, "Linking existing users").
+    new sst.aws.Task("LinkUser", {
+      cluster,
+      architecture: "arm64",
+      image: marketplaceImage,
+      command: ["/usr/local/bin/link-user"],
+      permissions: [{ actions: ["cognito-idp:Admin*", "cognito-idp:ForgotPassword"], resources: [sellers.pool.arn] }],
+      environment: { COGNITO_SELLER_POOL_ID: sellers.pool.id, COGNITO_SELLER_CLIENT_ID: sellers.client.id },
+      ssm: { DATABASE_URL: paramArn(marketplaceSecrets.DATABASE_URL) },
+    });
 
     // ─── HTTP APIs on Lambda ────────────────────────────────────────────
     // The Go server runs unchanged as the Lambda bootstrap; the Lambda Web Adapter layer turns

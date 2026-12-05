@@ -1842,7 +1842,7 @@ func main() {
 		var myTenantsHandler *admin.MobileMyTenantsHandler
 		var mobileLoginHandler *admin.MobileLoginHandler
 		var mobileIDPHandler *admin.MobileIDPHandler
-		if cfg.PlatformAPIURL != "" {
+		if cfg.PlatformAPIURL != "" && cfg.IdentityProvider != "cognito" {
 			teamClient := teamproxy.NewClient(cfg.PlatformAPIURL, cfg.PlatformAPISecret, nil)
 			teamHandler = admin.NewTeamHandler(teamClient, log)
 			mobileAccountHandler = admin.NewMobileAccountHandler(teamClient, log)
@@ -1872,9 +1872,10 @@ func main() {
 		}
 
 		mobileDeps = admin.MobileDeps{
-			Deps:             adminDeps,
-			TokenVerifier:    tokenVerifier,
-			PushTokenHandler: pushTokenHandler,
+			Deps:              adminDeps,
+			TokenVerifier:     tokenVerifier,
+			SignInUnavailable: cfg.IdentityProvider == "cognito",
+			PushTokenHandler:  pushTokenHandler,
 			// Merchant→platform support chat (#119) — bridges to otto's
 			// platform tenant. Nil otto client => routes return 503.
 			PlatformSupportHandler: admin.NewPlatformSupportHandler(ottoChatClient, cfg.OttoWSPublicBase, log),

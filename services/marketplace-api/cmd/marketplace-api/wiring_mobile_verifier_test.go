@@ -94,3 +94,28 @@ func TestSelectMobileTokenVerifier_ZitadelConstructionFails_DisablesRoutes(t *te
 	_, found := capture.find("zitadel")
 	require.True(t, found, "the failure must be logged clearly, not swallowed")
 }
+
+// Under cognito the Zitadel verifier is never built, even with Zitadel enabled.
+func TestSelectMobileTokenVerifier_Cognito_DisablesRoutes(t *testing.T) {
+	cfg := &config.Config{IdentityProvider: "cognito", ZitadelEnabled: true}
+	log, _ := captureLogger()
+
+	got := selectMobileTokenVerifier(context.Background(), cfg, log,
+		func(context.Context, string, string) (auth.TokenVerifier, error) {
+			t.Fatal("Zitadel factory must not run under cognito")
+			return nil, nil
+		},
+	)
+	require.Nil(t, got)
+}
+
+// Under cognito SSO stays unmounted even with every other precondition set.
+func TestBuildSSO_Cognito_Unmounted(t *testing.T) {
+	log, _ := captureLogger()
+	cfg, login := buildSSO(ssoDeps{
+		cfg: &config.Config{IdentityProvider: "cognito", PlatformAPIURL: "http://p", AuthBFFURL: "http://a"},
+		log: log,
+	})
+	require.Nil(t, cfg)
+	require.Nil(t, login)
+}

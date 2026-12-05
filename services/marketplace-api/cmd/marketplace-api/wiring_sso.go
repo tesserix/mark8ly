@@ -56,6 +56,9 @@ type ssoDeps struct {
 // absent.
 func buildSSO(d ssoDeps) (*admin.SSOConfigHandler, *public.SSOLoginHandler) {
 	switch {
+	case d.cfg.IdentityProvider == "cognito":
+		d.log.Info("sso: IDENTITY_PROVIDER=cognito — SSO routes stay unmounted")
+		return nil, nil
 	case d.cfg.PlatformAPIURL == "":
 		d.log.Error("sso: MARKETPLACE_PLATFORM_API_URL is unset — SSO routes stay unmounted; " +
 			"identity resolution needs platform-api")

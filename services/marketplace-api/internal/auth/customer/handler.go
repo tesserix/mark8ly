@@ -79,6 +79,7 @@ func (h *Handler) requireInternal(c *gin.Context) {
 }
 
 type request struct {
+	UID         string `json:"uid"`
 	Email       string `json:"email"`
 	LoginName   string `json:"login_name"`
 	Password    string `json:"password"`
@@ -101,6 +102,7 @@ func bind(c *gin.Context, required ...func(*request) string) (*request, bool) {
 	}
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
 	req.Code = strings.TrimSpace(req.Code)
+	req.UID = strings.TrimSpace(req.UID)
 	for _, f := range required {
 		if f(&req) == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request"})
@@ -113,6 +115,7 @@ func bind(c *gin.Context, required ...func(*request) string) (*request, bool) {
 func email(r *request) string       { return r.Email }
 func password(r *request) string    { return r.Password }
 func code(r *request) string        { return r.Code }
+func uid(r *request) string         { return r.UID }
 func newPassword(r *request) string { return r.NewPassword }
 
 // outcome is the answer for one idperr sentinel.
@@ -254,17 +257,29 @@ func (h *Handler) signUp(ctx context.Context, req *request) (*cip.SignUpOutput, 
 }
 
 // verifyEmail confirms the sign-up with the emailed code. Cognito confirms
-// by username, so it takes the email; a uid in the body is ignored.
+// by username (the email), so the account behind the email must still be the
+// one register returned uid for: register replaces an unconfirmed account,
+// and without this check the owner's code would confirm an account someone
+// else re-registered with their own password. A mismatch answers like a
+// wrong code.
 func (h *Handler) verifyEmail(c *gin.Context) {
-	req, ok := bind(c, email, code)
+	req, ok := bind(c, uid, email, code)
 	if !ok {
 		return
 	}
-	_, err := h.api.ConfirmSignUp(c.Request.Context(), &cip.ConfirmSignUpInput{
-		ClientId:         &h.clientID,
-		Username:         &req.Email,
-		ConfirmationCode: &req.Code,
-	})
+	ctx := c.Request.Context()
+	got, err := h.api.AdminGetUser(ctx, &cip.AdminGetUserInput{UserPoolId: &h.poolID, Username: &req.Email})
+	if err == nil && subOf(got.UserAttributes) != req.UID {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_verification_code"})
+		return
+	}
+	if err == nil {
+		_, err = h.api.ConfirmSignUp(ctx, &cip.ConfirmSignUpInput{
+			ClientId:         &h.clientID,
+			Username:         &req.Email,
+			ConfirmationCode: &req.Code,
+		})
+	}
 	if err != nil {
 		h.fail(c, "verify-email", identity.MapCognitoError(err),
 			outcome{idperr.ErrInvalidOobCode, http.StatusBadRequest, "invalid_verification_code"},
@@ -313,4 +328,13 @@ func (h *Handler) reset(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{"reset": true}})
+}
+
+func subOf(attrs []types.AttributeType) string {
+	for _, a := range attrs {
+		if aws.ToString(a.Name) == "sub" {
+			return aws.ToString(a.Value)
+		}
+	}
+	return ""
 }

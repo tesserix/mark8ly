@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/audit"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/usermfa"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/usersessions"
 )
 
@@ -207,7 +208,7 @@ func (h *Handler) mfaChallenge(c *gin.Context) {
 		})
 		return
 	}
-	if pending == nil {
+	if pending == nil || pending.Kind != PendingKindTOTP {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"error":   "no_pending",
 			"message": "no sign-in is in progress",
@@ -225,6 +226,13 @@ func (h *Handler) mfaChallenge(c *gin.Context) {
 	}
 
 	if err := h.mfa.Verify(c.Request.Context(), pending.UID, req.Code); err != nil {
+		if errors.Is(err, usermfa.ErrLocked) {
+			c.JSON(http.StatusTooManyRequests, gin.H{
+				"error":   "too_many_attempts",
+				"message": "too many wrong codes — wait 15 minutes and sign in again",
+			})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":   "invalid_code",
 			"message": "that code is not valid — please try again",

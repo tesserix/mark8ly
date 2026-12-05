@@ -154,6 +154,11 @@ func (h *Handler) verify(c *gin.Context) {
 			"error":   "not_enrolled",
 			"message": "start enrolment before verifying",
 		})
+	case errors.Is(err, ErrLocked):
+		c.JSON(http.StatusTooManyRequests, gin.H{
+			"error":   "too_many_attempts",
+			"message": "too many wrong codes — wait 15 minutes and try again",
+		})
 	case errors.Is(err, ErrInvalidCode):
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":   "invalid_code",

@@ -268,6 +268,7 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 		}
 		if enabled {
 			if err := s.sessions.MintPending(w, session.Pending{
+				Kind:     session.PendingKindTOTP,
 				UID:      id.UID,
 				Email:    id.Email,
 				TenantID: req.WorkspaceTenant,
@@ -344,6 +345,7 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 			return nil, fmt.Errorf("%w: %w", ErrChallengeSendFail, err)
 		}
 		if err := s.sessions.MintPending(w, session.Pending{
+			Kind:        session.PendingKindEmailOTP,
 			UID:         id.UID,
 			Email:       id.Email,
 			TenantID:    req.WorkspaceTenant,

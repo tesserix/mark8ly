@@ -1,0 +1,12 @@
+{
+  "name": "@mark8ly/infra-aws",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "diff:development": "sst diff --stage development",
+    "deploy:development": "sst deploy --stage development"
+  },
+  "devDependencies": {
+    "sst": "4.17.2"
+  }
+}

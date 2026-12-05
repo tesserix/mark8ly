@@ -2,10 +2,13 @@ package server
 
 import (
 	"errors"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
 
 	"github.com/mark8ly/marketplace-api/internal/platform/identity"
+	"github.com/mark8ly/marketplace-api/internal/platform/notification"
 	"github.com/mark8ly/marketplace-api/internal/platform/pkg/config"
 	"github.com/mark8ly/marketplace-api/internal/platform/zitadeladmin"
 )
@@ -169,5 +172,26 @@ func TestSelectPasswordReset_Cognito_UsesCodeFlow(t *testing.T) {
 	}
 	if _, ok := codes.(*identity.Cognito); !ok {
 		t.Fatalf("code provider = %T, want *identity.Cognito", codes)
+	}
+}
+
+// --- selectEmailSender ---------------------------------------------------
+
+func TestSelectEmailSender(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	t.Setenv("AWS_REGION", "ap-south-1")
+	if s, err := selectEmailSender(&config.Config{EmailProvider: "ses"}, log); err != nil {
+		t.Fatalf("ses: %v", err)
+	} else if _, ok := s.(*notification.SESSender); !ok {
+		t.Errorf("ses gave %T, want *notification.SESSender", s)
+	}
+	// Empty keeps the keyed chain; with no keys that is the log sender (GKE dev).
+	if s, err := selectEmailSender(&config.Config{}, log); err != nil {
+		t.Fatalf("default: %v", err)
+	} else if _, ok := s.(*notification.SESSender); ok {
+		t.Error("empty EMAIL_PROVIDER must not select SES")
+	}
+	if _, err := selectEmailSender(&config.Config{EmailProvider: "sess"}, log); err == nil || !strings.Contains(err.Error(), "EMAIL_PROVIDER") {
+		t.Errorf("unknown provider: err = %v, want an EMAIL_PROVIDER error", err)
 	}
 }

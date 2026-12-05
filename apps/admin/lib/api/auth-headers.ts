@@ -22,8 +22,9 @@
  * `X-User-Id` header without going through this module.
  */
 
-const MARKETPLACE_INTERNAL_AUTH =
-  process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+function marketplaceInternalAuth(): string {
+  return process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+}
 
 /** Session identity as it arrives from Next middleware. */
 export interface SessionHeaders {
@@ -49,8 +50,8 @@ function base(session: SessionHeaders): Record<string, string> {
   // Empty in local dev where marketplace-api runs without the secret.
   // Sending an empty header would be worse than omitting it: the server
   // treats presence as an assertion.
-  if (MARKETPLACE_INTERNAL_AUTH) {
-    headers["X-Internal-Auth"] = MARKETPLACE_INTERNAL_AUTH;
+  if (marketplaceInternalAuth()) {
+    headers["X-Internal-Auth"] = marketplaceInternalAuth();
   }
   return headers;
 }

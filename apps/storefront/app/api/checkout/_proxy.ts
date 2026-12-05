@@ -9,14 +9,16 @@
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
 
-const STOREFRONT_KEY = process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+function storefrontKey(): string {
+  return process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+}
 
 function storefrontHeaders(extra?: HeadersInit): HeadersInit {
   const headers: Record<string, string> = {
     Accept: "application/json",
     "Content-Type": "application/json",
   };
-  if (STOREFRONT_KEY) headers["X-Storefront-Key"] = STOREFRONT_KEY;
+  if (storefrontKey()) headers["X-Storefront-Key"] = storefrontKey();
   if (extra) {
     const parsed = new Headers(extra);
     parsed.forEach((value, key) => {

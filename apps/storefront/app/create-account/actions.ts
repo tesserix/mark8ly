@@ -40,7 +40,7 @@ import {
 } from "@/lib/auth/auth-bff-customer";
 import { customerSignupErrorMessage } from "@/lib/auth/customer-signup-messages";
 import type { RegisterCustomerResult } from "@/lib/auth/create-account-flow";
-import { completeCustomerSignIn, resolveStore } from "@/lib/auth/customer-session";
+import { completeCustomerStoreJoin, resolveStore } from "@/lib/auth/customer-session";
 import { normalizeCustomerEmail } from "@/lib/auth/normalize-customer-email";
 import { currentStoreName } from "@/lib/auth/current-store-name";
 import type { CustomerSignInResult as Result } from "@/lib/auth/customer-sign-in-result";
@@ -210,10 +210,20 @@ export async function verifyCustomerEmail(
       };
     }
 
-    return await completeCustomerSignIn(store, cookieHost, input.storeSlug, {
-      uid: input.uid,
-      email,
-    });
+    // Signing up at this store is the customer's explicit request to join
+    // it, so the membership is created here rather than sending a brand-new
+    // shopper to the "you don't have an account with this store" screen.
+    // Joining is idempotent for an address that is already a member.
+    return await completeCustomerStoreJoin(
+      {
+        uid: input.uid,
+        email,
+        store_slug: input.storeSlug,
+        store_id: store.store_id,
+        tenant_id: store.tenant_id,
+      },
+      cookieHost,
+    );
   } catch (err) {
     if (err instanceof AuthBffCustomerError) {
       console.error("verifyCustomerEmail: auth-bff call failed", err.code);

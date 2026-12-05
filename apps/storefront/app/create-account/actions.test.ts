@@ -265,6 +265,44 @@ describe("verifyCustomerEmail", () => {
     );
   });
 
+  it("joins the store it signed up at, then mints the session — a brand-new shopper is not yet a member", async () => {
+    verifyCustomerEmailCodeMock.mockResolvedValue({ kind: "verified" });
+    fetchSpy.mockImplementation(async (url: string) =>
+      String(url).endsWith("/account/membership")
+        ? { ok: true, json: async () => ({ data: { member: false } }) }
+        : { ok: true, json: async () => ({ data: {} }) },
+    );
+    const { verifyCustomerEmail } = await loadActions();
+
+    const result = await verifyCustomerEmail(verifyInput);
+
+    expect(result.ok).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/stores/shop/account/join"),
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(cookiesSetSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "mp_customer_session", domain: HOST }),
+    );
+  });
+
+  it("sets no session when joining the store fails", async () => {
+    verifyCustomerEmailCodeMock.mockResolvedValue({ kind: "verified" });
+    fetchSpy.mockImplementation(async (url: string) =>
+      String(url).endsWith("/account/join")
+        ? { ok: false, json: async () => ({ error: "account_blocked" }) }
+        : { ok: true, json: async () => ({ data: { member: false } }) },
+    );
+    const { verifyCustomerEmail } = await loadActions();
+
+    const result = await verifyCustomerEmail(verifyInput);
+
+    expect(result).toMatchObject({ ok: false, code: "account_blocked" });
+    expect(cookiesSetSpy).not.toHaveBeenCalledWith(
+      expect.objectContaining({ name: "mp_customer_session" }),
+    );
+  });
+
   it("verifies against the token even when the email carried through the form is differently cased/padded than what was signed", async () => {
     // register normalized to "shopper@example.com" and signed THAT.
     const token = signPendingSignup("u-new", "shopper@example.com");

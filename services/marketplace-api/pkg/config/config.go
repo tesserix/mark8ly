@@ -402,6 +402,31 @@ type Config struct {
 	// email claim differs, so only our subscription can invoke the
 	// endpoint. Empty disables the email check.
 	PushOIDCServiceAccount string `envconfig:"PUSH_OIDC_SERVICE_ACCOUNT" default:""`
+
+	// --- Seller sign-in (internal/auth: the auth-bff port, Cognito-backed) ---
+	// AuthRoutesEnabled mounts /auth/*, /api/v1/{sessions,mfa} and the
+	// auth-bff /internal user routes on the admin engine. Off by default so
+	// GKE, which still runs auth-bff, is unchanged. ValidateAuthRoutes lists
+	// what turning it on requires.
+	AuthRoutesEnabled bool `envconfig:"AUTH_ROUTES_ENABLED" default:"false"`
+	// Session cookie, the same format and settings auth-bff reads.
+	// SessionEncryptKey is the raw AES key (16, 24 or 32 bytes); it also
+	// encrypts TOTP secrets and signs admin handoff codes.
+	SessionCookieName   string `envconfig:"SESSION_COOKIE_NAME" default:"m8_session"`
+	SessionCookieDomain string `envconfig:"SESSION_COOKIE_DOMAIN" default:".mark8ly.local"`
+	SessionEncryptKey   string `envconfig:"SESSION_ENCRYPT_KEY" default:""`
+	// EmailOTPPepper keys the stored hash of each emailed sign-in code (at
+	// least 16 bytes). Empty disables the new-device email step-up.
+	EmailOTPPepper string `envconfig:"EMAIL_OTP_PEPPER" default:""`
+	// DemoLoginEmails: exact addresses, comma-separated, that skip the
+	// new-device email step-up (the shared demo store account).
+	DemoLoginEmails          string `envconfig:"DEMO_LOGIN_EMAILS" default:""`
+	NotificationSupportEmail string `envconfig:"NOTIFICATION_SUPPORT_EMAIL" default:"help@mark8ly.com"`
+	NotificationSecurityURL  string `envconfig:"NOTIFICATION_SECURITY_URL" default:"https://admin.mark8ly.com/settings/security"`
+	// The Cognito seller pool POST /auth/login checks passwords against;
+	// the same values the platform half reads.
+	CognitoSellerPoolID   string `envconfig:"COGNITO_SELLER_POOL_ID" default:""`
+	CognitoSellerClientID string `envconfig:"COGNITO_SELLER_CLIENT_ID" default:""`
 }
 
 // Fail-closed boot errors. Each names a setting whose empty value disables a
@@ -460,6 +485,10 @@ var (
 		"marketplace config: ZITADEL_ISSUER must be set when ZITADEL_ENABLED=true")
 	ErrZitadelAdminProjectIDRequired = errors.New(
 		"marketplace config: ZITADEL_ADMIN_PROJECT_ID must be set when ZITADEL_ENABLED=true (required as the token audience — see auth.NewZitadelVerifier)")
+
+	// ErrAuthRoutesMisconfigured: AUTH_ROUTES_ENABLED without a value sign-in
+	// cannot run safely without. Wrapped errors name the variable, never its value.
+	ErrAuthRoutesMisconfigured = errors.New("marketplace config: AUTH_ROUTES_ENABLED is misconfigured")
 
 	ErrAuthzBackendUnknown = errors.New(
 		"marketplace config: AUTHZ_BACKEND must be \"fga\" or \"postgres\"")
@@ -524,6 +553,10 @@ func Load() (*Config, error) {
 	// cleaned value.
 	cfg.ZitadelIssuer = strings.TrimSpace(cfg.ZitadelIssuer)
 	cfg.ZitadelAdminProjectID = strings.TrimSpace(cfg.ZitadelAdminProjectID)
+	// Not caught by trimSecretFields' name suffixes.
+	cfg.EmailOTPPepper = strings.TrimSpace(cfg.EmailOTPPepper)
+	cfg.CognitoSellerPoolID = strings.TrimSpace(cfg.CognitoSellerPoolID)
+	cfg.CognitoSellerClientID = strings.TrimSpace(cfg.CognitoSellerClientID)
 
 	// Here rather than in Validate, where envconfig's required tag enforced the URL before
 	// AUTHZ_BACKEND existed: Validate also runs on hand-built Configs that never set it.
@@ -563,6 +596,11 @@ func (c *Config) Validate() error {
 	// posture dev gets to relax, and must fail the boot rather than
 	// leave main() to silently disable or half-mount mobile admin routes.
 	if err := c.ValidateZitadel(); err != nil {
+		return err
+	}
+	// Every environment: a sign-in surface missing its key or its secret
+	// is a misconfiguration, not a dev relaxation.
+	if err := c.ValidateAuthRoutes(); err != nil {
 		return err
 	}
 	if c.Env == "dev" {
@@ -693,6 +731,33 @@ func (c *Config) ValidateZitadel() error {
 		return ErrZitadelAdminProjectIDRequired
 	}
 	return nil
+}
+
+// ValidateAuthRoutes reports whether the sign-in routes may be mounted.
+// MARKETPLACE_INTERNAL_AUTH_SECRET is required because POST /auth/login
+// answers whether a password is right: without the gate it is an
+// unauthenticated credential oracle.
+func (c *Config) ValidateAuthRoutes() error {
+	if !c.AuthRoutesEnabled {
+		return nil
+	}
+	var missing []string
+	if l := len(c.SessionEncryptKey); l != 16 && l != 24 && l != 32 {
+		missing = append(missing, "SESSION_ENCRYPT_KEY (16, 24 or 32 bytes)")
+	}
+	if c.CognitoSellerPoolID == "" {
+		missing = append(missing, "COGNITO_SELLER_POOL_ID")
+	}
+	if c.CognitoSellerClientID == "" {
+		missing = append(missing, "COGNITO_SELLER_CLIENT_ID")
+	}
+	if c.InternalAuthSecret == "" {
+		missing = append(missing, "MARKETPLACE_INTERNAL_AUTH_SECRET")
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w: needs %s", ErrAuthRoutesMisconfigured, strings.Join(missing, ", "))
 }
 
 // CarrierSecretJobConfig is the narrow config surface for a background

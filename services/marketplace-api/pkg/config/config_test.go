@@ -720,3 +720,43 @@ func TestValidateMediaStore(t *testing.T) {
 		})
 	}
 }
+
+// AUTH_ROUTES_ENABLED defaults off so GKE, which still runs auth-bff, mounts
+// nothing new; turned on, every value sign-in cannot run safely without is
+// required at boot.
+func TestConfig_AuthRoutes(t *testing.T) {
+	baseEnv(t)
+	cfg, err := Load()
+	if err != nil || cfg.AuthRoutesEnabled || cfg.SessionCookieName != "m8_session" {
+		t.Fatalf("defaults: %+v, %v", cfg, err)
+	}
+
+	t.Setenv("AUTH_ROUTES_ENABLED", "true")
+	t.Setenv("SESSION_ENCRYPT_KEY", "0123456789abcdef0123456789abcdef\n")
+	t.Setenv("COGNITO_SELLER_POOL_ID", "ap-south-1_pool")
+	t.Setenv("COGNITO_SELLER_CLIENT_ID", "client")
+	t.Setenv("MARKETPLACE_INTERNAL_AUTH_SECRET", "s3cret")
+	t.Setenv("EMAIL_OTP_PEPPER", " pepper-pepper-pepper \n")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("fully configured: %v", err)
+	}
+	if len(cfg.SessionEncryptKey) != 32 || cfg.EmailOTPPepper != "pepper-pepper-pepper" {
+		t.Errorf("secrets not trimmed: key %d bytes, pepper %q", len(cfg.SessionEncryptKey), cfg.EmailOTPPepper)
+	}
+
+	for _, unset := range []string{"SESSION_ENCRYPT_KEY", "COGNITO_SELLER_POOL_ID", "COGNITO_SELLER_CLIENT_ID", "MARKETPLACE_INTERNAL_AUTH_SECRET"} {
+		t.Run("missing "+unset, func(t *testing.T) {
+			t.Setenv(unset, "")
+			if _, err := Load(); !errors.Is(err, ErrAuthRoutesMisconfigured) {
+				t.Fatalf("err = %v, want ErrAuthRoutesMisconfigured", err)
+			}
+		})
+	}
+	t.Run("short key", func(t *testing.T) {
+		t.Setenv("SESSION_ENCRYPT_KEY", "too-short")
+		if _, err := Load(); !errors.Is(err, ErrAuthRoutesMisconfigured) {
+			t.Fatalf("err = %v, want ErrAuthRoutesMisconfigured", err)
+		}
+	})
+}

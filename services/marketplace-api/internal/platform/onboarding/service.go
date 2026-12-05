@@ -626,6 +626,9 @@ func validateCompleteRequest(req CompleteRequest, requireOwnerUserID bool) error
 	if req.Slug == "" {
 		return apperrors.BadRequest("invalid_slug", "slug is required")
 	}
+	if err := store.ValidateNewSlug(req.Slug); err != nil {
+		return err
+	}
 	if requireOwnerUserID && req.OwnerUserID == "" {
 		return apperrors.BadRequest("invalid_owner", "owner_user_id is required")
 	}

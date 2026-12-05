@@ -7,7 +7,8 @@
 //
 // Shape (design A, see AGENTS.md): the HTTP APIs run on Lambda with RUN_WORKERS=false behind
 // the Lambda Web Adapter; one always-on Fargate task runs the same binaries with their
-// background loops and crons, next to OpenFGA. Migrations are one-off Fargate tasks.
+// background loops and crons. Migrations are one-off Fargate tasks. Sign-in is Cognito
+// (sellers and shoppers pools), mail is SES, roles live in Postgres (AUTHZ_BACKEND=postgres).
 
 const ACCOUNTS: Record<string, string> = {
   development: "737498657979",
@@ -39,6 +40,16 @@ export default $config({
   },
 
   async run() {
+    // Phase 2 rollout on a stage that still runs OpenFGA (development). One deploy per step:
+    //   1  Cognito, SES, the sign-in settings and the AuthzImport task. The storefront gives up
+    //      *.<base> (CloudFront refuses an alias that another distribution holds), so it is
+    //      offline at its hostnames until step 2. Then run MarketplaceMigrate and AuthzImport.
+    //   2  The Web router takes *.<base> and serves the storefront and the admin app.
+    //   3  OpenFGA goes: its container, OpenfgaMigrate and AuthzImport.
+    // See README, "Phase 2 rollout".
+    const rollout: number = 1;
+    const keepOpenfga = rollout < 3;
+
     const stage = $app.stage;
     const prod = stage === "production";
     const region = "ap-south-1";
@@ -55,8 +66,8 @@ export default $config({
     const appSg = new aws.ec2.SecurityGroup("App", {
       vpcId,
       description: "mark8ly Lambdas and Fargate tasks",
-      // The backend task's OpenFGA (8080) and internal API (8087), reached by the Lambdas.
-      ingress: [8080, 8087].map((port) => ({ protocol: "tcp", fromPort: port, toPort: port, self: true })),
+      // The backend task's internal API (8087) and, while it runs, OpenFGA (8080), reached by the Lambdas.
+      ingress: (keepOpenfga ? [8080, 8087] : [8087]).map((port) => ({ protocol: "tcp", fromPort: port, toPort: port, self: true })),
       egress: [{ protocol: "-1", fromPort: 0, toPort: 0, cidrBlocks: ["0.0.0.0/0"] }],
     });
     // shortcut: whole-VPC ingress so the NAT instance can double as the SSM port-forward
@@ -111,6 +122,9 @@ export default $config({
       MARKETPLACE_STOREFRONT_KEY: "storefront-key",
       CUSTOMER_SESSION_SECRET: "marketplace-api/customer-session-secret",
       ENCRYPTION_KEY: "marketplace-api/encryption-key",
+      // Seller session cookies, TOTP secrets and admin handoff codes (16/24/32 raw characters).
+      SESSION_ENCRYPT_KEY: "auth/session-encrypt-key",
+      EMAIL_OTP_PEPPER: "auth/email-otp-pepper",
     };
     const asLambdaSsm = (s: Record<string, string>) => ({
       SSM_ENV: Object.entries(s).map(([k, v]) => `${k}=${ssmPrefix}/${v}`).join(","),
@@ -162,22 +176,119 @@ export default $config({
       MARKETPLACE_MEDIA_PUBLIC_BASE_URL: `https://cdn.${base}`,
     };
 
+    // ─── Mail: SES, sandboxed ───────────────────────────────────────────
+    // The stage's domain is the sending identity (DKIM in its zone). Until the account leaves the
+    // SES sandbox, mail only reaches verified addresses: development's come from the gitignored
+    // dev-recipients.json (see dev-recipients.example.json); each one gets a confirmation email.
+    const mailEvents = new sst.aws.SnsTopic("MailEvents");
+    const mail = new sst.aws.Email("Mail", {
+      sender: base,
+      dns,
+      events: [{ name: "bounce-complaint", types: ["bounce", "complaint"], topic: mailEvents.arn }],
+    });
+    if (!prod) {
+      const fs = await import("node:fs");
+      const file = `${$cli.paths.root}/dev-recipients.json`;
+      const recipients: unknown = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
+      if (!Array.isArray(recipients) || !recipients.every((r) => typeof r === "string" && r.includes("@")))
+        throw new Error("dev-recipients.json must be a JSON array of email addresses");
+      recipients.forEach((email, i) => new aws.sesv2.EmailIdentity(`MailRecipient${i}`, { emailIdentity: email }));
+    }
+    const sender = `noreply@${base}`;
+    // Sandbox SendEmail also checks the recipient identities, hence identity/* (all ours).
+    const sendMail = {
+      actions: ["ses:SendEmail"],
+      resources: [
+        `arn:aws:ses:${region}:${account}:identity/*`,
+        $interpolate`arn:aws:ses:${region}:${account}:configuration-set/${mail.configSet}`,
+      ],
+    };
+
+    // ─── Sign-in: Cognito ───────────────────────────────────────────────
+    // Username is the email; the API checks passwords server-side with USER_PASSWORD_AUTH through
+    // an app client without a secret. Policy = Zitadel's (12, upper, lower, number, symbol).
+    // Cognito's own codes (sign-up, reset) go out through SES from the same sender.
+    const userPool = (name: string) => {
+      const pool = new sst.aws.CognitoUserPool(name, {
+        usernames: ["email"],
+        verify: {
+          emailSubject: "Your Mark8ly verification code",
+          emailMessage: "Your Mark8ly verification code is {####}",
+        },
+        transform: {
+          userPool: {
+            passwordPolicy: {
+              minimumLength: 12,
+              requireLowercase: true,
+              requireUppercase: true,
+              requireNumbers: true,
+              requireSymbols: true,
+              temporaryPasswordValidityDays: 7,
+            },
+            emailConfiguration: {
+              emailSendingAccount: "DEVELOPER",
+              sourceArn: mail.nodes.identity.arn,
+              fromEmailAddress: `Mark8ly <${sender}>`,
+              configurationSet: mail.configSet,
+            },
+            accountRecoverySetting: { recoveryMechanisms: [{ name: "verified_email", priority: 1 }] },
+            deletionProtection: prod ? "ACTIVE" : "INACTIVE",
+          },
+        },
+      });
+      const client = pool.addClient(`${name}Api`, {
+        transform: {
+          client: {
+            generateSecret: false,
+            explicitAuthFlows: ["ALLOW_USER_PASSWORD_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"],
+            preventUserExistenceErrors: "ENABLED",
+            // Server-side calls only: no hosted UI, no OAuth.
+            allowedOauthFlowsUserPoolClient: false,
+            allowedOauthFlows: [],
+            allowedOauthScopes: [],
+            callbackUrls: [],
+          },
+        },
+      });
+      return { pool, client };
+    };
+    const sellers = userPool("Sellers");
+    const shoppers = userPool("Shoppers");
+    // SignUp, InitiateAuth and the other client calls are unauthenticated Cognito APIs; only
+    // the Admin* calls need IAM. The API uses every Admin* call on sellers, two on shoppers.
+    const authPermissions = [
+      { actions: ["cognito-idp:Admin*"], resources: [sellers.pool.arn] },
+      { actions: ["cognito-idp:AdminGetUser", "cognito-idp:AdminDeleteUser"], resources: [shoppers.pool.arn] },
+      sendMail,
+    ];
+    const sessionCookie = { SESSION_COOKIE_NAME: prod ? "m8_session" : "m8dev_session", SESSION_COOKIE_DOMAIN: `.${base}` };
+
     const marketplaceEnv = {
       ENV: "prod",
       ENCRYPTION_MODE: "aes",
       SHIPPING_SECRET_STORE: "inline", // tenant carrier secrets move to SSM in a later step
-      // The former platform-api, served under /platform. Development has no email provider keys,
-      // so nothing it builds a link for is ever sent.
+      // The former platform-api, served under /platform. Its mail (sign-in codes, invites,
+      // resets) goes through SES; in the sandbox only to verified recipients.
       PLATFORM_ENABLED: "true",
-      EMAIL_FROM: "noreply@mark8ly.com",
+      EMAIL_PROVIDER: "ses",
+      EMAIL_FROM: sender,
       ADMIN_BASE_URL_TEMPLATE: `https://{slug}-admin.${base}`,
       STOREFRONT_BASE_URL_TEMPLATE: `https://{slug}.${base}`,
       ONBOARDING_BASE_URL: `https://${base}`,
       ADMIN_RESET_BASE_URL: `https://admin.${base}`,
+      NOTIFICATION_SECURITY_URL: `https://admin.${base}/settings/security`,
+      IDENTITY_PROVIDER: "cognito",
+      AUTHZ_BACKEND: "postgres",
+      AUTH_ROUTES_ENABLED: "true",
+      COGNITO_SELLER_POOL_ID: sellers.pool.id,
+      COGNITO_SELLER_CLIENT_ID: sellers.client.id,
+      COGNITO_SHOPPER_POOL_ID: shoppers.pool.id,
+      COGNITO_SHOPPER_CLIENT_ID: shoppers.client.id,
+      ...sessionCookie,
       ...mediaEnv,
     };
 
-    // ─── Backend task: OpenFGA + the background workers ─────────────────
+    // ─── Backend task: the background workers (+ OpenFGA until rollout 3) ─
     const cluster = new sst.aws.Cluster("Cluster", {
       vpc: {
         id: vpcId,
@@ -192,21 +303,28 @@ export default $config({
     const marketplaceImage = { context: "../..", dockerfile: "services/marketplace-api/Dockerfile", target: "runtime" };
     const openfgaImage = "openfga/openfga:v1.8.2"; // same version as GKE, so a data copy needs no migration
 
+    // Lambdas reach OpenFGA on the backend task; it reaches its own sidecar on localhost.
+    const fgaEnv = (url: $util.Input<string>) => (keepOpenfga ? { MARKETPLACE_FGA_API_URL: url, FGA_API_URL: url } : {});
+
     const backend = new sst.aws.Service("Backend", {
       cluster,
-      permissions: [mediaObjects],
+      permissions: [mediaObjects, ...authPermissions],
       architecture: "arm64",
       cpu: "0.5 vCPU",
       memory: "1 GB",
       // ECS SSM injection goes through the execution role; SST grants it from the ssm maps.
       containers: [
-        {
-          name: "openfga",
-          image: openfgaImage,
-          command: ["run"],
-          environment: { OPENFGA_DATASTORE_ENGINE: "postgres", OPENFGA_PLAYGROUND_ENABLED: "false", OPENFGA_LOG_FORMAT: "json" },
-          ssm: { OPENFGA_DATASTORE_URI: paramArn("openfga/datastore-uri") },
-        },
+        ...(keepOpenfga
+          ? [
+              {
+                name: "openfga",
+                image: openfgaImage,
+                command: ["run"],
+                environment: { OPENFGA_DATASTORE_ENGINE: "postgres", OPENFGA_PLAYGROUND_ENABLED: "false", OPENFGA_LOG_FORMAT: "json" },
+                ssm: { OPENFGA_DATASTORE_URI: paramArn("openfga/datastore-uri") },
+              },
+            ]
+          : []),
         {
           name: "marketplace-workers",
           image: marketplaceImage,
@@ -216,10 +334,10 @@ export default $config({
             RUN_WORKERS: "true",
             HTTP_PORT: "8087",
             METRICS_PORT: "9091",
-            MARKETPLACE_FGA_API_URL: "http://localhost:8080",
-            FGA_API_URL: "http://localhost:8080",
+            ...fgaEnv("http://localhost:8080"),
             MARKETPLACE_PLATFORM_API_URL: "http://localhost:8087/platform",
             MARKETPLACE_API_URL: "http://localhost:8087",
+            AUTH_BFF_URL: "http://localhost:8087",
           },
           ssm: asTaskSsm(marketplaceSecrets),
         },
@@ -228,7 +346,6 @@ export default $config({
     // Service-to-service calls stay inside the VPC: the backend task serves the full admin API
     // (and /platform) too, so Lambdas call it there rather than through the public URLs.
     const internal = (port: number) => $interpolate`http://${backend.service}:${port}`;
-    const fgaUrl = internal(8080);
 
     // ─── One-off tasks (run by hand: npx sst shell, or aws ecs run-task) ─
     new sst.aws.Task("MarketplaceMigrate", {
@@ -245,14 +362,28 @@ export default $config({
       command: ["/usr/local/bin/platform-migrate", "up"],
       ssm: { DATABASE_URL: migratorParam.arn },
     });
-    new sst.aws.Task("OpenfgaMigrate", {
-      cluster,
-      architecture: "arm64",
-      image: openfgaImage,
-      command: ["migrate"],
-      environment: { OPENFGA_DATASTORE_ENGINE: "postgres" },
-      ssm: { OPENFGA_DATASTORE_URI: paramArn("openfga/datastore-uri") },
-    });
+    if (keepOpenfga) {
+      new sst.aws.Task("OpenfgaMigrate", {
+        cluster,
+        architecture: "arm64",
+        image: openfgaImage,
+        command: ["migrate"],
+        environment: { OPENFGA_DATASTORE_ENGINE: "postgres" },
+        ssm: { OPENFGA_DATASTORE_URI: paramArn("openfga/datastore-uri") },
+      });
+      // Copies OpenFGA's role tuples into tenant_members/store_members, as the app role
+      // (idempotent). Run once after rollout 1 and before rollout 3 removes OpenFGA.
+      new sst.aws.Task("AuthzImport", {
+        cluster,
+        architecture: "arm64",
+        image: marketplaceImage,
+        command: ["/usr/local/bin/authz-import"],
+        ssm: {
+          OPENFGA_DATABASE_URL: paramArn("openfga/datastore-uri"),
+          DATABASE_URL: paramArn(marketplaceSecrets.DATABASE_URL),
+        },
+      });
+    }
 
     // ─── HTTP APIs on Lambda ────────────────────────────────────────────
     // The Go server runs unchanged as the Lambda bootstrap; the Lambda Web Adapter layer turns
@@ -298,16 +429,17 @@ export default $config({
           AWS_LWA_READINESS_CHECK_PATH: "/health",
           ...asLambdaSsm(secrets),
         },
-        permissions: [...ssmRead(secrets), mediaObjects],
+        permissions: [...ssmRead(secrets), mediaObjects, ...authPermissions],
       });
 
     const marketplaceBin = goBundle("marketplace-api", "../../services/marketplace-api", "./cmd/marketplace-api");
     const lambdaEnv = {
       ...marketplaceEnv,
-      MARKETPLACE_FGA_API_URL: fgaUrl,
-      FGA_API_URL: fgaUrl,
+      ...fgaEnv(internal(8080)),
       MARKETPLACE_PLATFORM_API_URL: $interpolate`${internal(8087)}/platform`,
       MARKETPLACE_API_URL: internal(8087),
+      // Sessions and MFA (the former auth-bff) are on the admin API, which the backend serves.
+      AUTH_BFF_URL: internal(8087),
     };
     const marketplaceAdmin = api("MarketplaceAdmin", marketplaceBin, 8087, { ...lambdaEnv, MODE: "admin" }, marketplaceSecrets);
     const marketplaceStorefront = api("MarketplaceStorefront", marketplaceBin, 8087, { ...lambdaEnv, MODE: "storefront" }, marketplaceSecrets);
@@ -325,24 +457,34 @@ export default $config({
       actions: ["lambda:InvokeFunctionUrl", "lambda:InvokeFunction"],
       resources: [marketplaceAdmin.arn, marketplaceStorefront.arn],
     };
-    const site = (name: string, app: string, domain: { name: string; aliases?: string[] }, env: Record<string, $util.Input<string>>, secrets: Record<string, string>) =>
+    // `where` is the site's own domain, its route on a Router, or nothing (CloudFront URL only).
+    type Where = { domain?: { name: string; aliases?: string[] }; router?: { instance: sst.aws.Router; domain: string } };
+    const site = (name: string, app: string, where: Where, env: Record<string, $util.Input<string>>, secrets: Record<string, string>) =>
       new sst.aws.Nextjs(name, {
         path: `../../apps/${app}`,
         openNextVersion: "4.2.2", // 3.x image optimizer breaks on Next >=16.2.6 (sst#6867)
-        domain: { ...domain, dns },
+        ...(where.domain ? { domain: { ...where.domain, dns } } : where),
         server: { architecture: "arm64", layers: [ssmLayer], install: app === "storefront" ? ["sharp"] : undefined },
         environment: { ...env, API_SIGV4_HOSTS: apiHosts, ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}) },
         permissions: [invokeApis, ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
       });
 
+    // One distribution owns *.<base>: CloudFront lets only one hold a wildcard alias, and admin
+    // hosts ({slug}-admin.<base>, admin.<base>) sit under it. The Router matches the host against
+    // each route's pattern (* becomes .*), longest pattern first, so `*admin.<base>` beats the
+    // storefront's `*.<base>`. shortcut: `*admin` also catches store slugs that end in "admin"
+    // without a hyphen (e.g. sysadmin.<base>); reserve such slugs or split the hosts if one appears.
+    const web = rollout >= 2 ? new sst.aws.Router("Web", { domain: { name: `*.${base}`, dns } }) : undefined;
+
     const storefrontSite = site(
       "Storefront",
       "storefront",
-      { name: `*.${base}` },
+      web ? { router: { instance: web, domain: `*.${base}` } } : {},
       {
         MARKETPLACE_API_URL: storefrontUrl,
         PLATFORM_API_URL: $interpolate`${storefrontUrl}/platform`,
         STOREFRONT_BASE_DOMAIN: base,
+        NEXT_PUBLIC_AUTH_PROVIDER: "cognito", // build time
       },
       {
         MARKETPLACE_STOREFRONT_KEY: "storefront-key",
@@ -352,10 +494,34 @@ export default $config({
         SESSION_ENCRYPT_KEY: "marketplace-api/customer-session-secret",
       },
     );
+    const adminSite = web
+      ? site(
+          "Admin",
+          "admin",
+          { router: { instance: web, domain: `*admin.${base}` } },
+          {
+            MARKETPLACE_API_URL: adminUrl,
+            PLATFORM_API_URL: $interpolate`${adminUrl}/platform`,
+            AUTH_BFF_URL: adminUrl,
+            // NEXT_PUBLIC_* are fixed at build time.
+            NEXT_PUBLIC_AUTH_PROVIDER: "cognito",
+            NEXT_PUBLIC_PLATFORM_SUPPORT_ENABLED: "false",
+            NEXT_PUBLIC_ADMIN_URL: `https://admin.${base}`,
+            NEXT_PUBLIC_MARKETING_URL: `https://${base}`,
+            ...sessionCookie,
+          },
+          {
+            MARKETPLACE_INTERNAL_AUTH_SECRET: "internal-auth-secret",
+            PLATFORM_INTERNAL_AUTH_SECRET: "platform-internal-auth-secret",
+            // Verifies the API's admin handoff codes.
+            SESSION_ENCRYPT_KEY: "auth/session-encrypt-key",
+          },
+        )
+      : undefined;
     const onboardingSite = site(
       "Onboarding",
       "onboarding",
-      { name: base, aliases: [`www.${base}`] },
+      { domain: { name: base, aliases: [`www.${base}`] } },
       {
         MARKETPLACE_API_URL: adminUrl,
         PLATFORM_API_URL: $interpolate`${adminUrl}/platform`,
@@ -368,11 +534,13 @@ export default $config({
     return {
       onboarding: onboardingSite.url,
       storefront: storefrontSite.url,
+      admin: adminSite?.url,
       cdn: cdn.url,
       dbHost: db.host,
       marketplaceAdmin: marketplaceAdmin.url,
       marketplaceStorefront: marketplaceStorefront.url,
-      openfga: fgaUrl,
+      sellersPool: sellers.pool.id,
+      shoppersPool: shoppers.pool.id,
     };
   },
 });

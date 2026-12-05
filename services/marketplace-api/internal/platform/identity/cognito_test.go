@@ -26,6 +26,7 @@ type fakeCognito struct {
 
 	setPasswordErr error
 	confirmErr     error
+	initiateErr    error
 	nextSub        string
 }
 
@@ -115,6 +116,24 @@ func (f *fakeCognito) ConfirmForgotPassword(_ context.Context, in *cip.ConfirmFo
 	return &cip.ConfirmForgotPasswordOutput{}, nil
 }
 
+func (f *fakeCognito) InitiateAuth(_ context.Context, in *cip.InitiateAuthInput, _ ...func(*cip.Options)) (*cip.InitiateAuthOutput, error) {
+	f.calls = append(f.calls, "InitiateAuth")
+	if *in.ClientId != testClient || in.AuthFlow != types.AuthFlowTypeUserPasswordAuth {
+		return nil, errors.New("wrong client or flow")
+	}
+	if f.initiateErr != nil {
+		return nil, f.initiateErr
+	}
+	u, ok := f.users[in.AuthParameters["USERNAME"]]
+	if !ok || u.password != in.AuthParameters["PASSWORD"] {
+		return nil, &types.NotAuthorizedException{}
+	}
+	if u.status == types.UserStatusTypeForceChangePassword {
+		return &cip.InitiateAuthOutput{ChallengeName: types.ChallengeNameTypeNewPasswordRequired}, nil
+	}
+	return &cip.InitiateAuthOutput{AuthenticationResult: &types.AuthenticationResultType{IdToken: aws.String("id")}}, nil
+}
+
 // fakeIdentities is auth_identities in memory, with the same conflict rules.
 type fakeIdentities struct{ rows []identityRow }
 
@@ -136,6 +155,15 @@ func (f *fakeIdentities) subByUserID(_ context.Context, pool, userID string) (st
 		}
 	}
 	return "", nil
+}
+
+func (f *fakeIdentities) userBySub(_ context.Context, pool, sub string) (string, string, error) {
+	for _, r := range f.rows {
+		if r.pool == pool && r.sub == sub {
+			return r.userID, r.email, nil
+		}
+	}
+	return "", "", nil
 }
 
 func (f *fakeIdentities) insert(ctx context.Context, sub, pool, userID, email string) error {
@@ -370,5 +398,62 @@ func TestProvisionStaff_SubMappedUnderOtherEmailFails(t *testing.T) {
 	}
 	if !errors.Is(err, idperr.ErrUnavailable) {
 		t.Fatalf("err = %v, want idperr.ErrUnavailable", err)
+	}
+}
+
+func TestSignIn_ReturnsTheMappedUser(t *testing.T) {
+	c, api, ids := newTestCognito()
+	api.users["owner@example.com"] = &fakeUser{sub: "sub-a", password: "pw", status: types.UserStatusTypeConfirmed}
+	ids.rows = []identityRow{{"sub-a", testPool, "zitadel-123", "Owner@Example.com"}}
+
+	id, email, err := c.SignIn(context.Background(), " owner@example.com ", "pw")
+	if err != nil || id != "zitadel-123" || email != "Owner@Example.com" {
+		t.Fatalf("got %q, %q, %v", id, email, err)
+	}
+}
+
+// A Cognito account with no auth_identities row (signed up elsewhere, or
+// the mapping was lost) must never resolve to a mark8ly user.
+func TestSignIn_UnmappedSubIsNotLinked(t *testing.T) {
+	c, api, ids := newTestCognito()
+	api.users["stray@example.com"] = &fakeUser{sub: "sub-stray", password: "pw", status: types.UserStatusTypeConfirmed}
+	ids.rows = []identityRow{{"sub-stray", "other-pool", "u-other", "stray@example.com"}}
+
+	id, _, err := c.SignIn(context.Background(), "stray@example.com", "pw")
+	if !errors.Is(err, ErrNotLinked) || id != "" {
+		t.Fatalf("got %q, %v; want ErrNotLinked", id, err)
+	}
+}
+
+func TestSignIn_MapsCognitoErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want error
+	}{
+		{"wrong password", &types.NotAuthorizedException{}, idperr.ErrInvalidCredentials},
+		{"unknown user", &types.UserNotFoundException{}, idperr.ErrInvalidCredentials},
+		{"unconfirmed", &types.UserNotConfirmedException{}, idperr.ErrNotConfirmed},
+		{"reset required", &types.PasswordResetRequiredException{}, idperr.ErrPasswordResetRequired},
+		{"throttled", &types.TooManyRequestsException{}, idperr.ErrTooManyAttempts},
+		{"locked out", &types.NotAuthorizedException{Message: aws.String("Password attempts exceeded")}, idperr.ErrTooManyAttempts},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, api, _ := newTestCognito()
+			api.initiateErr = tc.err
+			if _, _, err := c.SignIn(context.Background(), "a@example.com", "pw"); !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+// An account created by an operator still owes its first password: Cognito
+// answers with a challenge, which is a reset, not a sign-in.
+func TestSignIn_NewPasswordChallengeIsResetRequired(t *testing.T) {
+	c, api, _ := newTestCognito()
+	api.users["new@example.com"] = &fakeUser{sub: "sub-n", password: "temp", status: types.UserStatusTypeForceChangePassword}
+	if _, _, err := c.SignIn(context.Background(), "new@example.com", "temp"); !errors.Is(err, idperr.ErrPasswordResetRequired) {
+		t.Fatalf("err = %v, want ErrPasswordResetRequired", err)
 	}
 }

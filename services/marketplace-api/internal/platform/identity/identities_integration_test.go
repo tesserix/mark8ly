@@ -35,6 +35,12 @@ func TestSQLIdentities(t *testing.T) {
 	if id, err := s.userIDByEmail(ctx, "pool", "a@EXAMPLE.com"); err != nil || id != "u-a" {
 		t.Fatalf("userIDByEmail = %q, %v", id, err)
 	}
+	if id, email, err := s.userBySub(ctx, "pool", "sub-a"); err != nil || id != "u-a" || email != "A@Example.com" {
+		t.Fatalf("userBySub = %q, %q, %v", id, email, err)
+	}
+	if id, _, err := s.userBySub(ctx, "other", "sub-a"); err != nil || id != "" {
+		t.Fatalf("userBySub in the other pool = %q, %v", id, err)
+	}
 	if sub, err := s.subByUserID(ctx, "pool", "u-a"); err != nil || sub != "sub-a" {
 		t.Fatalf("subByUserID = %q, %v", sub, err)
 	}

@@ -9,7 +9,7 @@ import { Field } from "@repo/ui/field";
 import { RoleBadge } from "@repo/ui/role-badge";
 
 import type { InvitationVerifyResult } from "@/lib/api/platform-api";
-import { acceptInviteWithZitadel } from "@/app/accept-invite/actions";
+import { acceptInvite } from "@/app/accept-invite/actions";
 import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_REQUIREMENTS_TEXT,
@@ -75,22 +75,24 @@ export function AcceptInviteForm({
   const disabled = pending;
 
   /**
-   * The Zitadel submit path. platform-api's accept endpoint provisions
-   * the Zitadel user (from this password, when the address has no
-   * account yet), the admin project grant, and both FGA tuples — so
-   * there is nothing for the browser to create first.
+   * platform-api's accept endpoint provisions the account through its
+   * identity provider (from this password, when the address has no
+   * account yet) and writes the role — so there is nothing for the
+   * browser to create first.
    *
-   * On success the browser is handed to /login/authorize with a
-   * full-page navigation, not router.push: that route is a Route
-   * Handler that writes the PKCE/state cookies and 302s to Zitadel, and
-   * a client-side navigation would never reach it.
+   * On success the browser is handed to result.signInUrl with a
+   * full-page navigation, not router.push: on Zitadel that is
+   * /login/authorize, a Route Handler that writes the PKCE/state
+   * cookies and 302s to Zitadel; on Cognito it is the store's admin on
+   * another host. A client-side navigation would reach neither.
    */
-  function acceptWithZitadel(password: string) {
+  function submitAccept(password: string) {
     startTransition(async () => {
-      const result = await acceptInviteWithZitadel({
+      const result = await acceptInvite({
         token,
         email: invitation.email,
         password,
+        tenantSlug: invitation.tenant_slug,
       });
       if (!result.ok) {
         // The server is authoritative on the password policy: client
@@ -130,7 +132,7 @@ export function AcceptInviteForm({
       return;
     }
 
-    acceptWithZitadel(values.password);
+    submitAccept(values.password);
   }
 
   function switchMode(next: Mode) {

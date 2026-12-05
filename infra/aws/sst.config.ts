@@ -47,7 +47,7 @@ export default $config({
     //   2  The Web router takes *.<base> and serves the storefront and the admin app.
     //   3  OpenFGA goes: its container, OpenfgaMigrate and AuthzImport.
     // See README, "Phase 2 rollout".
-    const rollout: number = 2;
+    const rollout: number = 3;
     const keepOpenfga = rollout < 3;
 
     const stage = $app.stage;

@@ -226,15 +226,22 @@ func Setup() (http.Handler, func(context.Context), error) {
 
 	vendorClient := marketplaceapi.NewVendorClient(cfg.MarketplaceAPIURL, cfg.MarketplaceInternalAuthSecret)
 
-	// Zitadel-path owner provisioning for onboarding completion (#685).
-	// Nil (and every downstream behaviour byte-identical to before)
-	// unless ZITADEL_ENABLED is true; a misconfiguration panics rather
-	// than quietly onboarding merchants who can never sign in — see
-	// newOwnerProvisioner's doc.
-	ownerProvisioner, ownerProvErr := newOwnerProvisioner(cfg)
-	if ownerProvErr != nil {
-		log.Error("owner provisioner wiring", "err", ownerProvErr)
-		panic(ownerProvErr)
+	// ─── Identity provider ─────────────────────────────────────────────
+	// Provisions the merchant at onboarding completion (#685) and invited
+	// teammates at accept, and deletes accounts. Zitadel on GKE, Cognito
+	// under IDENTITY_PROVIDER=cognito; a true nil (every downstream
+	// behaviour byte-identical to before) when Zitadel is not enabled. A
+	// misconfiguration panics rather than quietly onboarding merchants who
+	// can never sign in — see selectIdentityProvider's doc.
+	sqlConn, err := conn.DB()
+	if err != nil {
+		log.Error("identity provider: db handle", "err", err)
+		panic(err)
+	}
+	identityProvider, idpErr := selectIdentityProvider(cfg, sqlConn)
+	if idpErr != nil {
+		log.Error("identity provider wiring", "err", idpErr)
+		panic(idpErr)
 	}
 
 	chatHandler, err := onboardingChatHandler(cfg)
@@ -261,7 +268,7 @@ func Setup() (http.Handler, func(context.Context), error) {
 		StorefrontURLTemplate: cfg.StorefrontBaseURLTemplate,
 		SupportEmail:          cfg.SupportEmail,
 		VendorClient:          vendorClient,
-		Provisioner:           ownerProvisioner,
+		Provisioner:           identityProvider,
 	})
 	onboardingHandler := onboarding.NewHandler(onboardingSvc, verifSvc)
 
@@ -288,26 +295,25 @@ func Setup() (http.Handler, func(context.Context), error) {
 	// secret disables it (dev convenience).
 	auditClient := audit.New(cfg.MarketplaceAPIURL, cfg.AuditIngestSecret, log)
 
-	// ─── Password-reset / account-delete provider (#524 phase 5) ───────
+	// ─── Password-reset provider (#524 phase 5) ─────────────────────────
 	// Wires the /internal/auth/password-reset/* endpoints used by the
-	// admin BFF, and the deleter behind account.Service. Gated on
-	// ZITADEL_ENABLED — see selectAccountProviders' doc
-	// (provider_wiring.go). The GIP alternative it used to select was
-	// deleted in #791.
+	// admin BFF: the reset-link flow on Zitadel, the email-code flow on
+	// Cognito. See selectPasswordReset's doc (provider_wiring.go).
 	//
-	// A misconfigured-but-enabled Zitadel must fail startup loudly rather
+	// A misconfigured-but-enabled provider must fail startup loudly rather
 	// than degrade silently; panic here mirrors every other startup
 	// failure in this file.
-	resetProvider, accountDeleter, providerErr := selectAccountProviders(cfg)
+	resetProvider, resetCodes, providerErr := selectPasswordReset(cfg, identityProvider)
 	if providerErr != nil {
-		log.Error("account provider selection", "err", providerErr)
+		log.Error("password reset provider selection", "err", providerErr)
 		panic(providerErr)
 	}
 
 	var authHandler *auth.Handler
-	if resetProvider != nil {
+	if resetProvider != nil || resetCodes != nil {
 		authSvc := auth.NewService(auth.Config{
 			Admin:             resetProvider,
+			Codes:             resetCodes,
 			Sender:            sender,
 			Loader:            templateLoader,
 			EmailFrom:         emailFrom,
@@ -316,28 +322,17 @@ func Setup() (http.Handler, func(context.Context), error) {
 			Logger:            log,
 		})
 		authHandler = auth.NewHandler(authSvc, log)
-		log.Info("auth: password reset enabled (zitadel)",
-			"reset_url", cfg.AdminResetBaseURL)
+		log.Info("auth: password reset enabled",
+			"identity_provider", cfg.IdentityProvider, "reset_url", cfg.AdminResetBaseURL)
 	} else {
 		log.Warn("auth: password reset disabled — ZITADEL_ENABLED is not set")
 	}
 
-	// Zitadel-path staff provisioning for invite-accept. Nil (and every
-	// downstream behaviour byte-identical to before) unless
-	// ZITADEL_ENABLED is true; a misconfiguration panics rather than
-	// quietly provisioning nobody — see newStaffProvisioner's doc.
-	staffProvisioner, provisionerErr := newStaffProvisioner(cfg)
-	if provisionerErr != nil {
-		log.Error("staff provisioner wiring", "err", provisionerErr)
-		panic(provisionerErr)
-	}
-
-	// The same provisioner, kept at its CONCRETE type for the SSO identity
-	// routes (mark8ly#820). staffProvisioner above is an interface, so a
-	// "not configured" value there is a typed nil that no == nil check can
-	// see — the trap buildZitadelProvisioner's doc exists to keep out of the
-	// wiring. Built through that function for the same reason the two
-	// provisioners above are.
+	// The Zitadel provisioner, kept at its CONCRETE type for the SSO identity
+	// routes (mark8ly#820), which only Zitadel serves: nil under Cognito, so
+	// the routes stay unmounted. Built through buildZitadelProvisioner so a
+	// "not configured" value is a nil pointer ssoUsersRegistrar can see,
+	// never a typed nil inside an interface.
 	ssoUsersProvisioner, ssoProvErr := buildZitadelProvisioner(cfg)
 	if ssoProvErr != nil {
 		log.Error("sso users provisioner wiring", "err", ssoProvErr)
@@ -356,7 +351,7 @@ func Setup() (http.Handler, func(context.Context), error) {
 		AcceptURL:    acceptURL,
 		Recorder:     invitationRec,
 		Audit:        auditClient,
-		Provisioner:  staffProvisioner,
+		Provisioner:  identityProvider,
 	})
 	invitationHandler := invitation.NewHandler(invitationSvc)
 
@@ -369,11 +364,11 @@ func Setup() (http.Handler, func(context.Context), error) {
 	// fga.GetRole and gip.DeleteAccount with no internal nil-check and
 	// would panic on first call.
 	//
-	// accountDeleter already comes from selectAccountProviders as a
+	// identityProvider already comes from selectIdentityProvider as a
 	// genuinely nil-or-real interface value (never a typed nil) — see
 	// that function's doc and newAccountService's doc for the trap this
 	// avoids.
-	accountSvc := newAccountService(conn, tenantRepo, fga, accountDeleter, outbox.EnqueueAfter, log)
+	accountSvc := newAccountService(conn, tenantRepo, fga, identityProvider, outbox.EnqueueAfter, log)
 	if cfg.SlackNoticesEnabled {
 		accountSvc.EnableDeletedNotice(vendorClient)
 	}
@@ -383,7 +378,7 @@ func Setup() (http.Handler, func(context.Context), error) {
 		os.Exit(1)
 	}
 	accountHandler := account.NewHandler(accountSvc)
-	merchantAccountRoutes := fga != nil && accountDeleter != nil
+	merchantAccountRoutes := fga != nil && identityProvider != nil
 	if !merchantAccountRoutes {
 		log.Warn("account: merchant teardown endpoint disabled — missing OpenFGA store or ZITADEL_ENABLED; operator teardown (#288) stays mounted")
 	}

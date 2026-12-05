@@ -159,3 +159,18 @@ func asPasswordPolicyError(err error) error {
 	}
 	return &policyError{errorID: id, rule: rule, cause: err}
 }
+
+// NewPasswordPolicyError gives another identity provider's password rejection
+// (Cognito's InvalidPasswordException, see internal/platform/identity) the
+// same rule sentinels, message and PasswordPolicyRule shape a Zitadel one
+// gets, so onboarding and invitation answer both identically. errorID names
+// the provider's error; cause should already wrap idperr.ErrWeakPassword.
+// Returns cause untouched for an unknown rule.
+func NewPasswordPolicyError(rule PasswordPolicyRuleCode, errorID string, cause error) error {
+	for _, r := range zitadelPasswordPolicyIDs {
+		if r.rule == rule {
+			return &policyError{errorID: errorID, rule: r, cause: cause}
+		}
+	}
+	return cause
+}

@@ -1,143 +1,101 @@
 package server
 
 import (
+	"context"
+	"database/sql"
+
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	cip "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
+
 	"github.com/mark8ly/marketplace-api/internal/platform/auth"
-	"github.com/mark8ly/marketplace-api/internal/platform/invitation"
-	"github.com/mark8ly/marketplace-api/internal/platform/onboarding"
+	"github.com/mark8ly/marketplace-api/internal/platform/identity"
 	"github.com/mark8ly/marketplace-api/internal/platform/pkg/config"
 	"github.com/mark8ly/marketplace-api/internal/platform/zitadeladmin"
 )
 
-// selectAccountProviders picks the client backing the three DESTRUCTIVE,
-// user-visible account operations platform-api performs against an
-// identity provider: send a password-reset code, redeem one, and delete
-// an account. It exists as a function purely so this selection is
-// testable against production wiring — see provider_wiring_test.go —
-// mirroring newAccountService's reason for existing in account_wiring.go.
+// selectIdentityProvider picks the identity.Provider behind onboarding's and
+// invitations' account provisioning and the merchant account deletion:
 //
-// # There is one provider now
-//
-// Until #791 this function also had to keep a GIP client alive for a
-// second, unrelated concern: the tenant_id custom claim invite-accept
-// stamped for marketplace-api's GIP bearer path. That claim has no
-// readers left (#786/#800 removed the last one), the outbox is drained
-// of gip.set_tenant_claim, and the GIP admin client is deleted. What
-// remains is this single concern.
-//
-// When cfg.ZitadelEnabled is false — dev machines, and nothing else,
-// since prod has run with it true since the #524 cutover — BOTH return
-// values are a true nil and the caller disables the password-reset
-// endpoints and the merchant teardown route. That is the same
-// "unconfigured" shape the GIP-less path always produced; it is not a
-// new failure mode.
+//   - IDENTITY_PROVIDER=cognito: the Cognito seller pool (AWS). db is the
+//     platform connection, for public.auth_identities.
+//   - zitadel (the default) with ZITADEL_ENABLED: the Zitadel
+//     *zitadeladmin.StaffProvisioner — the same provisioner, client and
+//     calls as before identity.Provider existed (GKE).
+//   - zitadel without ZITADEL_ENABLED (dev machines): a TRUE nil, which
+//     onboarding and invitations read as the GIP path and main reads as
+//     "merchant teardown route off".
 //
 // # The typed-nil trap
 //
-// The returns are INTERFACES. Assigning a nil concrete pointer straight
-// into one produces a NON-NIL interface holding a nil pointer: a caller's
-// `if reset != nil` guard would pass, and the eventual call would panic
-// on a nil receiver. See cmd/server/account_wiring.go's newAccountService
-// doc for the full incident. Every return below is either a genuinely
-// non-nil client or an untouched nil interface variable — never a
-// possibly-nil pointer.
+// The return is an INTERFACE. Assigning a nil concrete pointer into one
+// produces a NON-NIL interface holding a nil pointer: a caller's
+// `if p != nil` guard would pass and the call would panic on a nil receiver
+// (for account deletion, AFTER the teardown transaction committed — see
+// account_wiring.go's newAccountService doc). Every return below is either a
+// non-nil value or an untouched nil interface.
 //
 // # Fail clearly, never fall back silently
 //
-// When cfg.ZitadelEnabled is true but misconfigured, this returns the
-// error from cfg.ValidateZitadel() (or from constructing the Zitadel
-// client) and BOTH return values nil. The caller panics, exactly like
-// every other startup failure in cmd/server/main.go.
-func selectAccountProviders(cfg *config.Config) (auth.PasswordResetProvider, gipAccountDeleter, error) {
-	if cfg.ZitadelEnabled {
-		if err := cfg.ValidateZitadel(); err != nil {
-			return nil, nil, err
-		}
-		client, err := zitadeladmin.New(zitadeladmin.Config{
-			BaseURL: cfg.ZitadelIssuer,
-			Token:   cfg.ZitadelLoginClientToken,
-			OrgID:   cfg.ZitadelOrgID,
-		}, nil)
+// A misconfiguration returns the error and a nil provider; the caller panics,
+// like every other startup failure in main.go. Silently wiring nil would
+// leave onboarding writing a GIP-shaped tuple and produce merchants who are
+// told "We couldn't find a store for this account" after finishing onboarding.
+func selectIdentityProvider(cfg *config.Config, db *sql.DB) (identity.Provider, error) {
+	if err := cfg.ValidateIdentity(); err != nil {
+		return nil, err
+	}
+	if cfg.IdentityProvider == "cognito" {
+		awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		return client, client, nil
+		return identity.NewCognito(cip.NewFromConfig(awsCfg), db, cfg.CognitoSellerPoolID, cfg.CognitoSellerClientID), nil
 	}
-
-	// Flag off: no provider at all. Returned as untouched nil interface
-	// variables, never a nil concrete pointer — see the typed-nil section.
-	var reset auth.PasswordResetProvider
-	var del gipAccountDeleter
-	return reset, del, nil
-}
-
-// newStaffProvisioner builds the invitation.StaffProvisioner that
-// invitation.Accept calls to create an invited teammate's Zitadel
-// account and grant them the mark8ly-admin project role.
-//
-// Returns a true nil (never a typed nil — same trap selectAccountProviders
-// documents) when cfg.ZitadelEnabled is false. That nil is what selects
-// the GIP path inside invitation.Service: under GIP the accept form
-// creates the account client-side before calling platform-api, so there
-// is nothing for the server to provision and the behaviour must stay
-// exactly as it was.
-//
-// When Zitadel IS enabled, a configuration problem is a startup failure,
-// not a degraded mode: the caller panics on the returned error, matching
-// selectAccountProviders. Silently wiring nil here would leave invite-
-// accept writing a GIP-shaped tuple into a Zitadel world and produce the
-// precise bug this function exists to fix — an invited teammate who is
-// told "we couldn't find a store for this account" at every sign-in.
-func newStaffProvisioner(cfg *config.Config) (invitation.StaffProvisioner, error) {
 	p, err := buildZitadelProvisioner(cfg)
 	if err != nil || p == nil {
-		// Never `return p, err` — p is a CONCRETE pointer, and a nil one
-		// assigned into the interface return would produce a NON-NIL
-		// interface holding nil, which is exactly the GIP-path selector
-		// invitation.Service branches on. See selectAccountProviders'
-		// typed-nil section.
+		// Never `return p, err`: see the typed-nil section.
 		return nil, err
 	}
 	return p, nil
 }
 
-// newOwnerProvisioner builds the onboarding.OwnerProvisioner that
-// onboarding.Complete calls to create the MERCHANT's Zitadel account and
-// grant them the mark8ly-admin project role (#685).
-//
-// Same construction, same true-nil discipline, and deliberately the same
-// underlying *zitadeladmin.StaffProvisioner as newStaffProvisioner —
-// including the same role key. The mark8ly-admin project defines exactly
-// one role, mark8ly.staff, and a Zitadel project grant only decides
-// whether the OIDC flow may complete at all; it carries no authority.
-// Authority is the FGA `owner` tuple onboarding writes. Minting a second
-// Zitadel role to express "owner" would duplicate that decision in a
-// place nothing reads.
-//
-// Returns a true nil when cfg.ZitadelEnabled is false, which selects the
-// GIP path inside onboarding.Service: under GIP the set-password form
-// creates the account client-side before calling platform-api, so the
-// server has nothing to provision and the behaviour must stay exactly as
-// it was. A configuration problem when Zitadel IS enabled is a startup
-// failure, not a degraded mode — wiring nil here would leave onboarding
-// writing a GIP-shaped tuple into a Zitadel world and reproduce the
-// precise bug this exists to fix: a merchant told "We couldn't find a
-// store for this account. Did you finish onboarding?" seconds after
-// finishing onboarding.
-func newOwnerProvisioner(cfg *config.Config) (onboarding.OwnerProvisioner, error) {
-	p, err := buildZitadelProvisioner(cfg)
-	if err != nil || p == nil {
-		return nil, err
+// selectPasswordReset picks the provider behind /internal/auth/password-reset/*.
+// Zitadel keeps the branded reset-link flow (a *zitadeladmin.Client minting
+// oob codes that platform-api emails itself); Cognito uses the email-code
+// flow, where Cognito sends the code. At most one return is non-nil; both are
+// a TRUE nil when there is no provider (Zitadel disabled), and the caller
+// then leaves the endpoints unmounted. See selectIdentityProvider for the
+// typed-nil and fail-clearly rules, which apply here too.
+func selectPasswordReset(cfg *config.Config, idp identity.Provider) (auth.PasswordResetProvider, auth.CodeResetProvider, error) {
+	if cfg.IdentityProvider == "cognito" {
+		return nil, idp, nil
 	}
-	return p, nil
+	if !cfg.ZitadelEnabled {
+		return nil, nil, nil
+	}
+	if err := cfg.ValidateZitadel(); err != nil {
+		return nil, nil, err
+	}
+	client, err := zitadeladmin.New(zitadeladmin.Config{
+		BaseURL: cfg.ZitadelIssuer,
+		Token:   cfg.ZitadelLoginClientToken,
+		OrgID:   cfg.ZitadelOrgID,
+	}, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	return client, nil, nil
 }
 
 // buildZitadelProvisioner returns the shared Zitadel provisioner, or a
-// nil pointer (and nil error) when Zitadel is not enabled. Both callers
-// above convert that nil pointer into a true nil interface themselves —
+// nil pointer (and nil error) when Zitadel is not the enabled provider.
+// Callers convert that nil pointer into a true nil interface themselves —
 // this function must NOT return an interface, or the typed-nil trap
-// moves in here where it is harder to see.
+// moves in here where it is harder to see. main.go also uses it directly,
+// at its concrete type, for the SSO identity routes, which only Zitadel
+// serves (they stay unmounted under Cognito).
 func buildZitadelProvisioner(cfg *config.Config) (*zitadeladmin.StaffProvisioner, error) {
-	if !cfg.ZitadelEnabled {
+	if !cfg.ZitadelEnabled || cfg.IdentityProvider == "cognito" {
 		return nil, nil
 	}
 	if err := cfg.ValidateZitadel(); err != nil {
@@ -153,3 +111,7 @@ func buildZitadelProvisioner(cfg *config.Config) (*zitadeladmin.StaffProvisioner
 	}
 	return zitadeladmin.NewStaffProvisioner(client, cfg.ZitadelAdminProjectID, []string{cfg.ZitadelStaffRoleKey})
 }
+
+// *zitadeladmin.StaffProvisioner is the Zitadel identity.Provider; checked here
+// because identity imports zitadeladmin.
+var _ identity.Provider = (*zitadeladmin.StaffProvisioner)(nil)

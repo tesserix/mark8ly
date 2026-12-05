@@ -42,8 +42,8 @@ type Service struct {
 // StaffProvisioner makes an invited teammate a usable sign-in identity
 // in the identity provider and returns their provider user id.
 //
-// Non-nil ONLY on the Zitadel path (see cmd/server/provider_wiring.go's
-// newStaffProvisioner). Nil selects the GIP path, whose behaviour is
+// Non-nil ONLY on the Zitadel and Cognito paths (see cmd/server/provider_wiring.go's
+// selectIdentityProvider). Nil selects the GIP path, whose behaviour is
 // unchanged: GIP accounts are created client-side by the accept form
 // before it ever calls platform-api, so there is nothing to provision
 // server-side and the caller-supplied uid is already a real identity.

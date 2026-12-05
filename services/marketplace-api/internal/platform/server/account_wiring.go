@@ -16,7 +16,7 @@ import (
 // when no delete-account provider is configured, and so it is satisfied
 // equally by *zitadeladmin.Client (#524 phase 5). Named for the GIP
 // client it originally mirrored, which #791 deleted.
-// See newAccountService and selectAccountProviders.
+// See newAccountService and selectIdentityProvider.
 type gipAccountDeleter interface {
 	DeleteAccount(ctx context.Context, uid string) error
 }
@@ -33,16 +33,15 @@ type gipAccountDeleter interface {
 // account.NewService's gip parameter is an INTERFACE
 // (gipAccountDeleter/the package-local mirror of internal/account's
 // unexported gipDeleter). Since #524 phase 5 task 3, the caller —
-// selectAccountProviders — is the place that performs the typed-nil guard:
-// it only ever assigns a concrete, non-nil *zitadeladmin.Client into the
-// interface it returns, or leaves it a true nil interface when Zitadel is
-// not enabled. newAccountService trusts
+// selectIdentityProvider — is the place that performs the typed-nil guard:
+// it only ever returns a concrete, non-nil provider (Zitadel or Cognito),
+// or a true nil interface when Zitadel is not enabled. newAccountService trusts
 // that and passes gip straight through.
 //
 // Do NOT reintroduce the trap here by accepting a concrete provider
 // pointer again and assigning it unconditionally — see
-// selectAccountProviders' doc (provider_wiring.go) and
-// TestSelectAccountProviders_FlagUnset_NilGIPStaysGenuinelyNil for why: a
+// selectIdentityProvider' doc (provider_wiring.go) and
+// TestSelectIdentityProvider_ZitadelDisabled_StaysGenuinelyNil for why: a
 // nil *AdminClient assigned straight into an interface is a NON-NIL
 // interface holding a nil pointer, so Service.cleanupAfterTeardown's
 // `if s.gip != nil` guard PASSES and DeleteAccount runs on a nil receiver,

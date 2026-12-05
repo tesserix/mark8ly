@@ -48,7 +48,7 @@ import (
 // (the "typed nil" trap documented in cmd/server/account_wiring.go): every
 // method below unconditionally dereferences the client, so a caller's
 // `!= nil` guard would be defeated and the eventual call would panic.
-// cmd/server/provider_wiring.go's selectAccountProviders is the single
+// cmd/server/provider_wiring.go's selectPasswordReset is the single
 // place that performs that guard; cmd/server/main.go only calls
 // auth.NewService when it returned a genuine, non-nil provider.
 //
@@ -59,9 +59,20 @@ type PasswordResetProvider interface {
 	ResetPassword(ctx context.Context, oobCode, newPassword string) error
 }
 
+// CodeResetProvider is the email-code reset flow (IDENTITY_PROVIDER=cognito):
+// the provider emails the user a code itself, and confirm sends the email,
+// that code and the new password. identity.Provider satisfies it.
+type CodeResetProvider interface {
+	SendPasswordResetCode(ctx context.Context, email string) error
+	ResetPassword(ctx context.Context, email, code, newPassword string) error
+}
+
 // Config bundles the dependencies and tunables for Service.
 type Config struct {
+	// Exactly one of Admin (link flow, Zitadel) and Codes (code flow,
+	// Cognito) is set; Codes wins if both are.
 	Admin  PasswordResetProvider
+	Codes  CodeResetProvider
 	Sender notification.Sender
 	// Loader is the DB-backed template loader (embedded fallback). May
 	// be nil during boot races; nil falls through to embedded rendering.
@@ -95,6 +106,15 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string) error 
 	email = strings.TrimSpace(strings.ToLower(email))
 	if email == "" {
 		return fmt.Errorf("auth: email is required")
+	}
+
+	if s.cfg.Codes != nil {
+		// The provider sends the email; an unknown address is still not revealed.
+		err := s.cfg.Codes.SendPasswordResetCode(ctx, email)
+		if errors.Is(err, idperr.ErrUserNotFound) {
+			return nil
+		}
+		return err
 	}
 
 	oobCode, err := s.cfg.Admin.SendPasswordResetOobCode(ctx, email)
@@ -136,19 +156,28 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string) error 
 	return nil
 }
 
-// ConfirmPasswordReset validates the oob code and sets a new password.
-// The service layer enforces only a minimal length check; GIP itself
+// ConfirmPasswordReset validates the code and sets a new password. code is
+// the oob code in the link flow, where email is ignored, and the emailed code
+// in the code flow, where email is required.
+// The service layer enforces only a minimal length check; the provider
 // does the real policy enforcement (length, strength, rate limits).
-func (s *Service) ConfirmPasswordReset(ctx context.Context, oobCode, newPassword string) error {
-	oobCode = strings.TrimSpace(oobCode)
+func (s *Service) ConfirmPasswordReset(ctx context.Context, email, code, newPassword string) error {
+	code = strings.TrimSpace(code)
 	newPassword = strings.TrimSpace(newPassword)
-	if oobCode == "" {
+	if code == "" {
 		return fmt.Errorf("auth: oob_code is required")
 	}
 	if len(newPassword) < 8 {
 		return idperr.ErrWeakPassword
 	}
-	return s.cfg.Admin.ResetPassword(ctx, oobCode, newPassword)
+	if s.cfg.Codes != nil {
+		email = strings.TrimSpace(strings.ToLower(email))
+		if email == "" {
+			return fmt.Errorf("auth: email is required")
+		}
+		return s.cfg.Codes.ResetPassword(ctx, email, code, newPassword)
+	}
+	return s.cfg.Admin.ResetPassword(ctx, code, newPassword)
 }
 
 // buildResetURL assembles the reset URL the user lands on. Uses a

@@ -164,6 +164,13 @@ type Config struct {
 	// no deployment has to set it; it is configurable only so a future
 	// role split does not require a code change to roll out.
 	ZitadelStaffRoleKey string `envconfig:"ZITADEL_STAFF_ROLE_KEY" default:"mark8ly.staff"`
+
+	// IdentityProvider picks who holds merchant accounts: "zitadel" (GKE,
+	// still gated by ZitadelEnabled) or "cognito" (AWS), which needs the
+	// seller pool and its app client. See ValidateIdentity.
+	IdentityProvider      string `envconfig:"IDENTITY_PROVIDER" default:"zitadel"`
+	CognitoSellerPoolID   string `envconfig:"COGNITO_SELLER_POOL_ID"`
+	CognitoSellerClientID string `envconfig:"COGNITO_SELLER_CLIENT_ID"`
 }
 
 // Load reads .env (if present) and binds environment variables into Config.
@@ -208,7 +215,35 @@ func Load() (*Config, error) {
 	// grant carrying a role nobody holds.
 	cfg.ZitadelAdminProjectID = strings.TrimSpace(cfg.ZitadelAdminProjectID)
 	cfg.ZitadelStaffRoleKey = strings.TrimSpace(cfg.ZitadelStaffRoleKey)
+	cfg.CognitoSellerPoolID = strings.TrimSpace(cfg.CognitoSellerPoolID)
+	cfg.CognitoSellerClientID = strings.TrimSpace(cfg.CognitoSellerClientID)
 	return &cfg, nil
+}
+
+// ErrIdentityProviderInvalid is returned by ValidateIdentity. Wrapped errors
+// name the bad or missing variable, never a value.
+var ErrIdentityProviderInvalid = errors.New("identity provider misconfigured")
+
+// ValidateIdentity checks IDENTITY_PROVIDER and, for cognito, that the seller
+// pool and client are set. The zitadel settings are ValidateZitadel's.
+func (c *Config) ValidateIdentity() error {
+	switch c.IdentityProvider {
+	case "", "zitadel":
+		return nil
+	case "cognito":
+		var missing []string
+		if c.CognitoSellerPoolID == "" {
+			missing = append(missing, "COGNITO_SELLER_POOL_ID")
+		}
+		if c.CognitoSellerClientID == "" {
+			missing = append(missing, "COGNITO_SELLER_CLIENT_ID")
+		}
+		if len(missing) == 0 {
+			return nil
+		}
+		return fmt.Errorf("%w: IDENTITY_PROVIDER=cognito needs %s", ErrIdentityProviderInvalid, strings.Join(missing, ", "))
+	}
+	return fmt.Errorf("%w: IDENTITY_PROVIDER must be zitadel or cognito", ErrIdentityProviderInvalid)
 }
 
 // ErrZitadelNotConfigured is returned by ValidateZitadel when ZITADEL_ENABLED

@@ -99,8 +99,12 @@ func (h *Handler) request(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// confirmBody serves both reset flows: oob_code from the emailed link
+// (Zitadel), or email + code typed by the user (Cognito).
 type confirmBody struct {
 	OobCode     string `json:"oob_code"`
+	Email       string `json:"email"`
+	Code        string `json:"code"`
 	NewPassword string `json:"new_password"`
 }
 
@@ -115,7 +119,14 @@ func (h *Handler) confirm(c *gin.Context) {
 		return
 	}
 
-	if err := h.svc.ConfirmPasswordReset(c.Request.Context(), body.OobCode, body.NewPassword); err != nil {
+	code := body.Code
+	if code == "" {
+		code = body.OobCode
+	}
+	if err := h.svc.ConfirmPasswordReset(c.Request.Context(), body.Email, code, body.NewPassword); err != nil {
+		var violation interface {
+			PasswordPolicyRule() (rule string, message string)
+		}
 		switch {
 		case errors.Is(err, idperr.ErrInvalidOobCode):
 			c.JSON(http.StatusGone, gin.H{
@@ -123,10 +134,20 @@ func (h *Handler) confirm(c *gin.Context) {
 				"message": "This reset link is invalid or has expired. Request a new one from the forgot-password page.",
 			})
 			return
+		case errors.As(err, &violation):
+			_, message := violation.PasswordPolicyRule()
+			c.JSON(http.StatusBadRequest, gin.H{"error": "weak_password", "message": message})
+			return
 		case errors.Is(err, idperr.ErrWeakPassword):
 			c.JSON(http.StatusBadRequest, gin.H{
 				"error":   "weak_password",
 				"message": "Please choose a stronger password — at least 8 characters.",
+			})
+			return
+		case errors.Is(err, idperr.ErrTooManyAttempts):
+			c.JSON(http.StatusTooManyRequests, gin.H{
+				"error":   "too_many_attempts",
+				"message": "Too many attempts, please try again shortly.",
 			})
 			return
 		case errors.Is(err, idperr.ErrUnavailable):

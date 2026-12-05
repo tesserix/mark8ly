@@ -54,7 +54,9 @@ RUN go build -trimpath -ldflags="-s -w" \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/webhook-replay ./cmd/webhook-replay \
  && go build -trimpath -ldflags="-s -w" \
-      -o /out/authz-import ./cmd/authz-import
+      -o /out/authz-import ./cmd/authz-import \
+ && go build -trimpath -ldflags="-s -w" \
+      -o /out/link-user ./cmd/link-user
 
 # ─── migrate ────────────────────────────────────────────────────────────
 # Standalone image used by the K8s Job pattern.
@@ -119,5 +121,7 @@ COPY --from=builder --chown=10001:10001 /out/webhook-replay /usr/local/bin/webho
 # authz-import: ONE-OFF copy of OpenFGA role tuples into tenant_members/store_members
 # before AUTHZ_BACKEND=postgres (the AWS AuthzImport task). Here for the reason above.
 COPY --from=builder --chown=10001:10001 /out/authz-import /usr/local/bin/authz-import
+# link-user: ONE-OFF Cognito sign-in for an existing (Zitadel-era) user (the AWS LinkUser task).
+COPY --from=builder --chown=10001:10001 /out/link-user /usr/local/bin/link-user
 EXPOSE 8091
 CMD ["/usr/local/bin/marketplace-api"]

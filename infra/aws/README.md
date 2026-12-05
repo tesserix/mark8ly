@@ -7,7 +7,7 @@ come from `aws-foundation`. Secrets rules are in `/AGENTS.md`.
 |---|---|
 | marketplace-api admin and storefront (the former platform-api is served by the same binary under `/platform`) | Lambda (Go binary behind the Lambda Web Adapter), `RUN_WORKERS=false`, IAM-only function URLs |
 | Background loops, crons, both outbox drainers (and OpenFGA until `rollout = 3`) | One Fargate task, `Backend` |
-| Migrations and one-off jobs | Fargate tasks: `MarketplaceMigrate`, `PlatformMigrate`; until `rollout = 3` also `OpenfgaMigrate` and `AuthzImport` |
+| Migrations and one-off jobs | Fargate tasks: `MarketplaceMigrate`, `PlatformMigrate`, `LinkUser`; until `rollout = 3` also `OpenfgaMigrate` and `AuthzImport` |
 | Onboarding (`<base>`), storefront (`*.<base>`) and admin (`admin.<base>`, `{slug}-admin.<base>`) | SST `Nextjs` (OpenNext on Lambda + CloudFront). Storefront and admin share the `Web` Router, which owns `*.<base>` (see below). Servers sign calls to the API function URLs with their own role and read secrets through `SSM_ENV` (`packages/aws-runtime`) |
 | Sign-in | Cognito pools `Sellers` and `Shoppers` (username = email, `USER_PASSWORD_AUTH`, app clients without a secret). `IDENTITY_PROVIDER=cognito`, `AUTH_ROUTES_ENABLED=true`, roles in Postgres (`AUTHZ_BACKEND=postgres`) |
 | Mail | SES identity `<base>` (DKIM and DMARC in the zone), bounces and complaints to the `MailEvents` SNS topic. marketplace-api sends with `EMAIL_PROVIDER=ses` from `noreply@<base>`, and Cognito sends its codes through the same identity. The account is in the SES sandbox: only verified recipients get mail |
@@ -119,6 +119,21 @@ OpenFGA. Deploy once per step, bumping the number in between:
 5. **`rollout = 3`, deploy**, once sign-in and roles are checked. Removes the OpenFGA container,
    `OpenfgaMigrate` and `AuthzImport`. The `openfga` database and its parameter stay until retired
    by hand.
+
+**Linking existing users.** Users from before Cognito (Zitadel ids) have no sign-in until
+`LinkUser` runs for them, once per person, after `AuthzImport`:
+`link-user --email <login email> --user-id <their mark8ly user id>`. It creates the sellers-pool
+account with a random permanent password nobody sees, maps it to the old id in
+`auth_identities`, moves role rows keyed by the user's email (the login email, plus the owner
+or accepted-invitation email the platform tables hold for that id) to the id, and has Cognito
+email a password reset code. In the SES sandbox the address must be a verified recipient first.
+Rerunning is safe and sends a new code; an email already linked to another user fails.
+Run it with the container command overridden, e.g.
+`aws ecs run-task ... --overrides '{"containerOverrides":[{"name":"LinkUser","command":["/usr/local/bin/link-user","--email","<e>","--user-id","<id>"]}]}'`
+(check the container name with `describe-task-definition`).
+
+New store slugs ending in `admin` are refused at sign-up (they would land on the admin app,
+below); existing ones are unaffected.
 
 **Admin host routing.** CloudFront lets only one distribution hold the `*.<base>` alias, and
 admin hosts sit under it, so storefront and admin share one Router. The Router turns each

@@ -120,6 +120,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./cmd/backfill-email/... \
 	    ./cmd/backfill-trial-start/... \
 	    ./cmd/carrier-secrets-backfill/... \
+	    ./cmd/link-user/... \
 	    ./internal/apikeys/... \
 	    ./internal/arbitrage/... \
 	    ./internal/attestation/... \

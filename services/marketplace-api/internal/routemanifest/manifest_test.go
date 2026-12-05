@@ -394,6 +394,7 @@ var mountsOutsideManifest = map[string]string{
 	"sessionHandler.Register": "/auth session, logout, switch-tenant/-store, mfa-challenge, me/providers — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
 	"handoff.Register":        "/auth/mint-from-admin-handoff — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
 	"login.Register":          "/auth/login — server-to-server from apps/admin with MARKETPLACE_INTERNAL_AUTH_SECRET",
+	"customerAuth.Register":   "/auth/customer/* — server-to-server from apps/storefront with MARKETPLACE_INTERNAL_AUTH_SECRET (Cognito shoppers)",
 	"otpHandler.Register":     "/auth/otp/{verify,resend} — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
 	"internalUsers.Register":  "/internal/users/:id — service-to-service with MARKETPLACE_INTERNAL_AUTH_SECRET",
 	"mintSession.Register":    "/internal/mint-session — service-to-service with MARKETPLACE_INTERNAL_AUTH_SECRET",

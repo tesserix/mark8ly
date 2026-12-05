@@ -88,12 +88,12 @@ func (c *Cognito) ProvisionStaff(ctx context.Context, email, first, last, passwo
 	case errors.As(err, &exists):
 		got, gerr := c.api.AdminGetUser(ctx, &cip.AdminGetUserInput{UserPoolId: &c.poolID, Username: &email})
 		if gerr != nil {
-			return "", mapCognitoError(gerr)
+			return "", MapCognitoError(gerr)
 		}
 		sub = attribute(got.UserAttributes, "sub")
 		needsPassword = got.UserStatus == types.UserStatusTypeForceChangePassword
 	default:
-		return "", mapCognitoError(err)
+		return "", MapCognitoError(err)
 	}
 	if sub == "" {
 		return "", fmt.Errorf("cognito: account for email has no sub: %w", idperr.ErrUnavailable)
@@ -106,7 +106,7 @@ func (c *Cognito) ProvisionStaff(ctx context.Context, email, first, last, passwo
 			Password:   &password,
 			Permanent:  true,
 		}); err != nil {
-			return "", mapCognitoError(err)
+			return "", MapCognitoError(err)
 		}
 	}
 
@@ -136,7 +136,7 @@ func (c *Cognito) ResolveUserIDByEmail(ctx context.Context, email string) (strin
 func (c *Cognito) SendPasswordResetCode(ctx context.Context, email string) error {
 	email = strings.TrimSpace(email)
 	_, err := c.api.ForgotPassword(ctx, &cip.ForgotPasswordInput{ClientId: &c.clientID, Username: &email})
-	return mapCognitoError(err)
+	return MapCognitoError(err)
 }
 
 // ResetPassword redeems the emailed code.
@@ -148,7 +148,7 @@ func (c *Cognito) ResetPassword(ctx context.Context, email, code, newPassword st
 		ConfirmationCode: &code,
 		Password:         &newPassword,
 	})
-	return mapCognitoError(err)
+	return MapCognitoError(err)
 }
 
 // DeleteAccount deletes the Cognito user mapped to userID, then the mapping.
@@ -159,8 +159,8 @@ func (c *Cognito) DeleteAccount(ctx context.Context, userID string) error {
 		return err
 	}
 	_, err = c.api.AdminDeleteUser(ctx, &cip.AdminDeleteUserInput{UserPoolId: &c.poolID, Username: &sub})
-	if err != nil && !errors.Is(mapCognitoError(err), idperr.ErrUserNotFound) {
-		return mapCognitoError(err)
+	if err != nil && !errors.Is(MapCognitoError(err), idperr.ErrUserNotFound) {
+		return MapCognitoError(err)
 	}
 	return c.ids.delete(ctx, sub)
 }
@@ -177,7 +177,7 @@ func (c *Cognito) SignIn(ctx context.Context, email, password string) (userID, m
 		AuthParameters: map[string]string{"USERNAME": email, "PASSWORD": password},
 	})
 	if err != nil {
-		return "", "", mapSignInError(err)
+		return "", "", MapSignInError(err)
 	}
 	if out.AuthenticationResult == nil {
 		if out.ChallengeName == types.ChallengeNameTypeNewPasswordRequired {
@@ -187,7 +187,7 @@ func (c *Cognito) SignIn(ctx context.Context, email, password string) (userID, m
 	}
 	got, err := c.api.AdminGetUser(ctx, &cip.AdminGetUserInput{UserPoolId: &c.poolID, Username: &email})
 	if err != nil {
-		return "", "", mapCognitoError(err)
+		return "", "", MapCognitoError(err)
 	}
 	sub := attribute(got.UserAttributes, "sub")
 	if sub == "" {
@@ -200,9 +200,9 @@ func (c *Cognito) SignIn(ctx context.Context, email, password string) (userID, m
 	return userID, mappedEmail, err
 }
 
-// mapSignInError classifies an InitiateAuth failure. Cognito reports a
+// MapSignInError classifies an InitiateAuth failure. Cognito reports a
 // locked-out account as NotAuthorizedException with this message only.
-func mapSignInError(err error) error {
+func MapSignInError(err error) error {
 	var (
 		notAuth     *types.NotAuthorizedException
 		notFound    *types.UserNotFoundException
@@ -222,7 +222,7 @@ func mapSignInError(err error) error {
 	case errors.As(err, &reset):
 		return fmt.Errorf("cognito: %w", idperr.ErrPasswordResetRequired)
 	}
-	return mapCognitoError(err)
+	return MapCognitoError(err)
 }
 
 func attribute(attrs []types.AttributeType, name string) string {
@@ -244,8 +244,8 @@ var cognitoPasswordRules = []struct{ fragment, rule string }{
 	{"symbol", zitadeladmin.RuleNoSymbol},
 }
 
-// mapCognitoError classifies a Cognito failure into idperr's sentinels.
-func mapCognitoError(err error) error {
+// MapCognitoError classifies a Cognito failure into idperr's sentinels.
+func MapCognitoError(err error) error {
 	if err == nil {
 		return nil
 	}

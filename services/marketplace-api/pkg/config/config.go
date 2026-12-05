@@ -430,6 +430,11 @@ type Config struct {
 	// the same values the platform half reads.
 	CognitoSellerPoolID   string `envconfig:"COGNITO_SELLER_POOL_ID" default:""`
 	CognitoSellerClientID string `envconfig:"COGNITO_SELLER_CLIENT_ID" default:""`
+	// The Cognito shoppers pool behind the storefront engine's
+	// /auth/customer/* (mounted when AUTH_ROUTES_ENABLED and
+	// IDENTITY_PROVIDER=cognito).
+	CognitoShopperPoolID   string `envconfig:"COGNITO_SHOPPER_POOL_ID" default:""`
+	CognitoShopperClientID string `envconfig:"COGNITO_SHOPPER_CLIENT_ID" default:""`
 }
 
 // Fail-closed boot errors. Each names a setting whose empty value disables a
@@ -560,6 +565,8 @@ func Load() (*Config, error) {
 	cfg.EmailOTPPepper = strings.TrimSpace(cfg.EmailOTPPepper)
 	cfg.CognitoSellerPoolID = strings.TrimSpace(cfg.CognitoSellerPoolID)
 	cfg.CognitoSellerClientID = strings.TrimSpace(cfg.CognitoSellerClientID)
+	cfg.CognitoShopperPoolID = strings.TrimSpace(cfg.CognitoShopperPoolID)
+	cfg.CognitoShopperClientID = strings.TrimSpace(cfg.CognitoShopperClientID)
 
 	// Here rather than in Validate, where envconfig's required tag enforced the URL before
 	// AUTHZ_BACKEND existed: Validate also runs on hand-built Configs that never set it.
@@ -756,6 +763,12 @@ func (c *Config) ValidateAuthRoutes() error {
 	}
 	if c.InternalAuthSecret == "" {
 		missing = append(missing, "MARKETPLACE_INTERNAL_AUTH_SECRET")
+	}
+	if c.IdentityProvider == "cognito" && c.CognitoShopperPoolID == "" {
+		missing = append(missing, "COGNITO_SHOPPER_POOL_ID")
+	}
+	if c.IdentityProvider == "cognito" && c.CognitoShopperClientID == "" {
+		missing = append(missing, "COGNITO_SHOPPER_CLIENT_ID")
 	}
 	if len(missing) == 0 {
 		return nil

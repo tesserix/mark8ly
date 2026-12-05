@@ -300,12 +300,12 @@ func TestPasswordPolicyRules(t *testing.T) {
 		"Password did not conform with policy: Password must have numeric characters":   zitadeladmin.ErrPasswordNoNumber,
 		"Password did not conform with policy: Password must have symbol characters":    zitadeladmin.ErrPasswordNoSymbol,
 	} {
-		err := mapCognitoError(&types.InvalidPasswordException{Message: aws.String(msg)})
+		err := MapCognitoError(&types.InvalidPasswordException{Message: aws.String(msg)})
 		if !errors.Is(err, want) {
 			t.Errorf("%q -> %v, want %v", msg, err, want)
 		}
 	}
-	if err := mapCognitoError(&types.InvalidPasswordException{Message: aws.String("something new")}); !errors.Is(err, idperr.ErrWeakPassword) {
+	if err := MapCognitoError(&types.InvalidPasswordException{Message: aws.String("something new")}); !errors.Is(err, idperr.ErrWeakPassword) {
 		t.Errorf("unknown policy message -> %v, want idperr.ErrWeakPassword", err)
 	}
 }
@@ -339,11 +339,11 @@ func TestResetPassword_WrongCode(t *testing.T) {
 }
 
 func TestSendPasswordResetCode_UnknownUserIsNotFound(t *testing.T) {
-	err := mapCognitoError(&types.UserNotFoundException{})
+	err := MapCognitoError(&types.UserNotFoundException{})
 	if !errors.Is(err, idperr.ErrUserNotFound) {
 		t.Fatalf("err = %v", err)
 	}
-	if err := mapCognitoError(&types.LimitExceededException{}); !errors.Is(err, idperr.ErrTooManyAttempts) {
+	if err := MapCognitoError(&types.LimitExceededException{}); !errors.Is(err, idperr.ErrTooManyAttempts) {
 		t.Fatalf("LimitExceeded -> %v", err)
 	}
 }

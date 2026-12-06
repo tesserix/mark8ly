@@ -535,10 +535,6 @@ export default $config({
             }
           : {}),
         server: { architecture: "arm64", layers: [ssmLayer] },
-        // A fixed name, so the custom-domain distribution can find its function URL.
-        ...(app === "storefront"
-          ? { transform: { imageOptimizer: (a: sst.aws.FunctionArgs) => { a.name = `${$app.name}-${$app.stage}-StorefrontImage`; } } }
-          : {}),
         environment: { ...env, API_SIGV4_HOSTS: apiHosts, ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}) },
         permissions: [invokeApis, ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
       });
@@ -576,10 +572,6 @@ export default $config({
     const customDomains = (() => {
       if (!web) return undefined;
       const host = (u: $util.Input<string>) => $util.output(u).apply((v) => new URL(v).hostname);
-      const imageFn = aws.lambda.getFunctionUrlOutput(
-        { functionName: `${$app.name}-${$app.stage}-StorefrontImage` },
-        { dependsOn: [storefrontSite] },
-      );
       const oac = new aws.cloudfront.OriginAccessControl("CustomDomainsAssetsOac", {
         originAccessControlOriginType: "s3",
         signingBehavior: "always",
@@ -620,7 +612,10 @@ export default $config({
         restrictions: { geoRestriction: { restrictionType: "none" } },
         origins: [
           { id: "server", domainName: host(storefrontSite.nodes.server.url), customOriginConfigs: custom },
-          { id: "image", domainName: host(imageFn.functionUrl), customOriginConfigs: custom },
+          // next/image through the *.<base> Router, which sends /_next/image straight to the
+          // storefront's image function (it does not depend on the host). SST exposes no
+          // handle on that function, and a name lookup fails on the deploy that creates it.
+          { id: "image", domainName: `images-origin.${base}`, customOriginConfigs: custom },
           { id: "assets", domainName: storefrontSite.nodes.assets.nodes.bucket.bucketRegionalDomainName, originPath: "/_assets", originAccessControlId: oac.id },
         ],
         cacheBehaviors: [
@@ -630,7 +625,6 @@ export default $config({
           {
             pathPattern: "/_next/image*", targetOriginId: "image", viewerProtocolPolicy: "redirect-to-https", compress: true,
             cachePolicyId: imageCache.id, allowedMethods: { items: get, cachedMethods: ["GET", "HEAD"] },
-            functionAssociations: fa,
           },
         ],
         defaultCacheBehavior: {

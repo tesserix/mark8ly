@@ -14,8 +14,9 @@ rebuilds. Its stable final check is `CI / CI gate`.
 - The root npm workspace calls `nextjs-ci.yml` once.
 - Secret scanning calls `secret-scan.yml`.
 - Pull requests build and scan all seven images with `container-ci.yml`.
-- Pushes and manual runs on `main` publish all seven images through
-  `container-release.yml`, after the language, secret, and product-policy jobs.
+- No images are published from CI. After `CI` passes on a push to `main`,
+  `deploy-aws.yml` deploys `infra/aws` to the development account with SST,
+  which builds the images it runs.
 - The product-policy job validates this contract and preserves the
   marketplace-api Secret Manager import choke point.
 

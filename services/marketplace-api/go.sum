@@ -60,6 +60,8 @@ github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.15 h1:g2qcH0dUfjjigOI+HQ
 github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.15/go.mod h1:yGE7vsxRwTs6YBSYcE1j/KNA7EmAGEgBX+TAH0AAvk0=
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.15 h1:XKIkHY7yRHnTJrixMmcA1qIm3qenDe/vmOtf/xiuWYE=
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.15/go.mod h1:HqYW3gHCQl0tF6dO7kXgc0wFe1Yng0hgCEI7Xa3rK54=
+github.com/aws/aws-sdk-go-v2/service/cloudfront v1.78.3 h1:N/vvsNqYgUNm5380yfxuL5GXmpoAQSgih0coCiWYeOg=
+github.com/aws/aws-sdk-go-v2/service/cloudfront v1.78.3/go.mod h1:f+DlvX9aZcofRqSG96dYydiBzlYlg25PTuJMKnhPuR4=
 github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider v1.80.3 h1:OVYa12yK5wegSgpvMktaE2AhlwtBQy4KTeLJApw0mz4=
 github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider v1.80.3/go.mod h1:ylRZttCBEtMw4f657GtYwxjfcQ5/dlSQ7OcYFpdRPtM=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.27 h1:2jIfOe8ZuoStxOkRtVU45zxgvt/qeIRChhm2USOS6g8=
@@ -76,6 +78,8 @@ github.com/aws/aws-sdk-go-v2/service/sesv2 v1.80.3 h1:3JE24v3fRkxzEJXsxmtvv3tOaO
 github.com/aws/aws-sdk-go-v2/service/sesv2 v1.80.3/go.mod h1:RJoVZFK3zYBdx4U4Et49KQ25sBhjPpVUjmraINJJF4w=
 github.com/aws/aws-sdk-go-v2/service/signin v1.14.3 h1:iWgA/aDj99JAb3VO5PWw9iF5weoTQm7wxLEMT0Ex/MY=
 github.com/aws/aws-sdk-go-v2/service/signin v1.14.3/go.mod h1:7YfGlRtvWLx6EfPOM89plg0AcIyuFqOHhfK2iMCOI34=
+github.com/aws/aws-sdk-go-v2/service/ssm v1.84.3 h1:UYw99lmbA+7lgD8vYobuNDIHmr9RK1bMl6MquoS2VYY=
+github.com/aws/aws-sdk-go-v2/service/ssm v1.84.3/go.mod h1:ASW5cEW13M7ndEsud2M/TTygwSBi3oJNh7MJT39Pyd4=
 github.com/aws/aws-sdk-go-v2/service/sso v1.39.8 h1:0fKFg9h8VR5qEHNgDn7CRMvYSsZHl0sBsMyeWsF6YXc=
 github.com/aws/aws-sdk-go-v2/service/sso v1.39.8/go.mod h1:0zVH+3FrAkRJ7da4EBDyfEGKTsvXK3sgyjw7FnohF3g=
 github.com/aws/aws-sdk-go-v2/service/ssooidc v1.44.8 h1:SDuU4vlszzKfTlvNejSjcP1bye5vcrgZF6Ru3hybNsU=

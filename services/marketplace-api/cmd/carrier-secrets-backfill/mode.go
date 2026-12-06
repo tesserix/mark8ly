@@ -17,3 +17,14 @@ func requireBaoPrimary(mode string) error {
 	}
 	return nil
 }
+
+// requireAES refuses -to=inline without AES: under the no-op encryptor the
+// "ciphertext" written to the column would be the plaintext key.
+func requireAES(encryptionMode string) error {
+	if encryptionMode != "aes" {
+		return fmt.Errorf(
+			"carrier-secrets-backfill: refusing -to=inline — ENCRYPTION_MODE=%q, must be %q (it must also be the ENCRYPTION_KEY AWS uses)",
+			encryptionMode, "aes")
+	}
+	return nil
+}

@@ -38,7 +38,12 @@ type Backfiller struct {
 	Rows   RowStore
 	Store  carriersecrets.Store
 	DryRun bool
-	Logger *slog.Logger
+	// ToInline reverses the move for AWS (which reads only inline AES
+	// references): every bao:// value is copied into Inline and the row
+	// rewritten to that ciphertext. OpenBao entries are left in place.
+	ToInline bool
+	Inline   carriersecrets.Store
+	Logger   *slog.Logger
 }
 
 func (b *Backfiller) logger() *slog.Logger {
@@ -70,13 +75,16 @@ func (b *Backfiller) Run(ctx context.Context) (Result, error) {
 	for _, row := range rows {
 		res.Examined++
 
-		if !carriersecrets.IsGSMRef(row.Ref) {
+		if !b.wants(row.Ref) {
 			res.Skipped++
 			continue
 		}
 
 		if b.DryRun {
 			newRef := carriersecrets.FormatBaoReference(row.Scope)
+			if b.ToInline {
+				newRef = "inline (AES ciphertext)"
+			}
 			log.Info("carrier-secrets-backfill: dry-run would migrate",
 				"table", row.Table, "column", row.Column,
 				"tenant_id", row.Scope.TenantID, "domain", row.Scope.Domain,
@@ -122,12 +130,16 @@ func (b *Backfiller) migrateRow(ctx context.Context, row Row) error {
 		return fmt.Errorf("read old reference: %w", err)
 	}
 
-	newRef, err := b.Store.Put(ctx, row.Scope, plaintext)
+	target := b.Store
+	if b.ToInline {
+		target = b.Inline
+	}
+	newRef, err := target.Put(ctx, row.Scope, plaintext)
 	if err != nil {
 		return fmt.Errorf("write new reference: %w", err)
 	}
 
-	verify, err := b.Store.Get(ctx, newRef)
+	verify, err := target.Get(ctx, newRef)
 	if err != nil {
 		return fmt.Errorf("read back new reference for verification: %w", err)
 	}
@@ -139,4 +151,13 @@ func (b *Backfiller) migrateRow(ctx context.Context, row Row) error {
 		return fmt.Errorf("update db reference: %w", err)
 	}
 	return nil
+}
+
+// wants reports whether a reference is one this run moves: gsm:// into
+// OpenBao by default, bao:// into inline ciphertext with ToInline.
+func (b *Backfiller) wants(ref string) bool {
+	if b.ToInline {
+		return carriersecrets.IsBaoRef(ref)
+	}
+	return carriersecrets.IsGSMRef(ref)
 }

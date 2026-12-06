@@ -147,17 +147,11 @@ async function handleRequest(
       if (lookup === "not_found") {
         return new NextResponse(null, { status: 404 });
       }
-      if (lookup && lookup.customDomain) {
-        // Takeover: the merchant has a verified custom domain.
-        // Permanently retire the platform `{slug}-admin.mark8ly.com`
-        // URL by 301'ing to `admin.<custom-domain><path>`. This
-        // preserves bookmarks / inbound links and transfers SEO.
-        const target = new URL(req.nextUrl);
-        target.host = `admin.${lookup.customDomain}`;
-        target.protocol = "https:";
-        target.port = "";
-        return NextResponse.redirect(target, 301);
-      }
+      // A verified custom domain does NOT move the admin: nothing serves
+      // admin.<merchant-domain> on AWS (only the storefront domain has a
+      // CloudFront tenant), and a 301 is cached by the browser, so it
+      // locked merchants out of their own admin. The storefront still
+      // redirects to the custom domain.
       // null → platform-api unreachable. Fail open.
     } else {
       // custom_admin host (`admin.<merchant>`). Existence is checked

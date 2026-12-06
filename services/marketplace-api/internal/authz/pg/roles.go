@@ -275,4 +275,3 @@ func (a admin) GetRole(ctx context.Context, userID, tenantID string) (adminauthz
 func (a admin) WriteRole(ctx context.Context, userID string, role adminauthz.Role, tenantID string) error {
 	return a.Roles.WriteRole(ctx, userID, authz.Role(role), tenantID)
 }
-

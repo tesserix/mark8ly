@@ -838,10 +838,22 @@ func main() {
 	// local/dev still exercises the full dispatch path without a provider
 	// account. New providers plug in here: add the key to this map after
 	// registering the adapter in internal/email/providers.go.
-	emailSender := email.NewFromConfig(map[string]string{
-		email.ProviderSendGrid: cfg.SendGridAPIKey,
-		email.ProviderResend:   cfg.ResendAPIKey,
-	}, cfg.EmailPrimaryProvider, log)
+	var emailSender email.Sender
+	if cfg.EmailPrimaryProvider == email.ProviderSES {
+		// AWS: the task or function role sends through SES; no fallback chain.
+		sesSender, err := newSESEmail(context.Background())
+		if err != nil {
+			log.Error("email: ses client", "err", err)
+			os.Exit(1)
+		}
+		log.Info("email: sending through SES")
+		emailSender = sesSender
+	} else {
+		emailSender = email.NewFromConfig(map[string]string{
+			email.ProviderSendGrid: cfg.SendGridAPIKey,
+			email.ProviderResend:   cfg.ResendAPIKey,
+		}, cfg.EmailPrimaryProvider, log)
+	}
 
 	// Wrap the transport so every outbound email is recorded (#348A). One
 	// wrap, here, is what makes coverage complete: a mailer cannot opt out of

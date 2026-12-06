@@ -1,8 +1,8 @@
 name: Deploy (AWS development)
 
-# Deploys infra/aws (SST) to the development account after CI passes on main.
-# Credentials come from GitHub OIDC: the github-deploy role in the development
-# account trusts only jobs running in this repo's `development` environment
+# Deploys infra/aws (SST) to the development account. Credentials come from
+# GitHub OIDC: the github-deploy role in the development account trusts only
+# jobs running in this repo's `development` environment
 # (aws-foundation/modules/github-deploy).
 
 on:
@@ -23,8 +23,8 @@ permissions:
 jobs:
   deploy:
     name: sst deploy --stage development
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
     # The Lambdas and ECS tasks are arm64; building their images natively avoids QEMU.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
     runs-on: ubuntu-24.04-arm
     environment: development
     timeout-minutes: 90
@@ -37,21 +37,34 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: "24"
-          cache: npm
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with:
-          go-version: "1.26.11"
-          cache-dependency-path: services/*/go.sum
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
           role-to-assume: arn:aws:iam::737498657979:role/github-deploy
           aws-region: ap-south-1
           role-duration-seconds: 7200
+      - name: Check identity and inputs
+        run: |
+          aws sts get-caller-identity --query Arn --output text
+          test -n "$DEV_RECIPIENTS" || { echo "::error::DEV_RECIPIENTS is not set on the development environment"; exit 1; }
+      - name: Skip when infra/aws is absent
+        id: infra
+        run: |
+          if [ -f infra/aws/sst.config.ts ]; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::infra/aws is not on this ref; checks passed, deploy skipped"; fi
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: steps.infra.outputs.present == 'true'
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        if: steps.infra.outputs.present == 'true'
+        with:
+          go-version: "1.26.11"
+          cache-dependency-path: services/*/go.sum
       - name: Install
+        if: steps.infra.outputs.present == 'true'
         run: npm ci && npm ci --prefix infra/aws
       - name: Deploy
+        if: steps.infra.outputs.present == 'true'
         working-directory: infra/aws
         run: npx sst deploy --stage development

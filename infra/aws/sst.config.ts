@@ -285,6 +285,9 @@ export default $config({
       ENV: "prod",
       ENCRYPTION_MODE: "aes",
       SHIPPING_SECRET_STORE: "inline", // tenant carrier secrets move to SSM in a later step
+      // Stripe webhooks are registered against this host; unset, dev would claim prod's endpoint.
+      // The storefront serves /api/v1/webhooks/* on it (api.<base> rides the *.<base> Router).
+      MARKETPLACE_PUBLIC_API_BASE_URL: `https://api.${base}`,
       // The former platform-api, served under /platform. Its mail (sign-in codes, invites,
       // resets) goes through SES; in the sandbox only to verified recipients.
       PLATFORM_ENABLED: "true",

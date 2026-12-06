@@ -94,18 +94,18 @@ func run(ctx context.Context, out io.Writer, l linker, m members, email, userID 
 		return fmt.Errorf("look up old email: %w", err)
 	}
 	if len(known) == 0 {
-		fmt.Fprintln(out, "link-user: note: no old email on record for this user; rekeying rows keyed by the login email only")
+		fmt.Fprintln(out, "link-user: note: no old email on record for this user; rekeying rows keyed by the login email only") //nolint:logging-smoke // fixed text, no personal data
 	}
 	n, err := m.rekey(ctx, append(known, email), userID)
 	if err != nil {
 		return fmt.Errorf("rekey roles: %w", err)
 	}
-	fmt.Fprintf(out, "link-user: moved %d email-keyed role rows to the user id\n", n)
+	fmt.Fprintf(out, "link-user: moved %d email-keyed role rows to the user id\n", n) //nolint:logging-smoke // a count only
 
 	if err := l.SendPasswordResetCode(ctx, email); err != nil {
 		return fmt.Errorf("send reset code: %w", err)
 	}
-	fmt.Fprintln(out, "link-user: password reset code sent")
+	fmt.Fprintln(out, "link-user: password reset code sent") //nolint:logging-smoke // fixed text, no personal data
 	return nil
 }
 

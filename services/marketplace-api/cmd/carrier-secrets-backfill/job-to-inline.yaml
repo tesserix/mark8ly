@@ -1,0 +1,86 @@
+# One-off Job: copy every store's payment, carrier, tax and custom-domain key
+# from OpenBao into AES ciphertext in its row, so the AWS stack (which reads
+# only inline references) can use them. GKE keeps working: its chain store
+# reads inline references through the same ENCRYPTION_KEY.
+#
+# Wiring is copied from the refund-sweep CronJob (same image, DB, encryption
+# key and OpenBao role as mark8ly-marketplace-api-admin). Needs an image that
+# contains -to=inline: set IMAGE_TAG to the main-<sha> Kargo deployed after
+# this change merged.
+#
+#   1. Dry run (default): lists each bao:// row it would move, writes nothing.
+#        sed "s/IMAGE_TAG/main-<sha>/" job-to-inline.yaml | kubectl create -f -
+#        kubectl -n mark8ly logs -f job/<name printed above>
+#   2. Write: change args to ["-to=inline", "-dry-run=false"] and create again.
+#      Each row is verified by reading the new value back before it is rewritten.
+#   3. Verify: args ["-verify"]; exits 1 if any reference fails to resolve.
+#
+# GKE's admin engine lazily rewraps inline rows back to bao:// when it reads
+# them, so run step 2 again at cutover, after GKE stops taking writes and
+# immediately before the final data sync to AWS.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: mark8ly-carrier-secrets-to-inline-
+  namespace: mark8ly
+  labels:
+    app.kubernetes.io/name: mark8ly-carrier-secrets-to-inline
+    app.kubernetes.io/part-of: mark8ly
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mark8ly-carrier-secrets-to-inline
+        app.kubernetes.io/part-of: mark8ly
+      annotations:
+        # A sidecar would keep the pod Running forever; DB traffic bypasses the mesh anyway.
+        sidecar.istio.io/inject: "false"
+    spec:
+      restartPolicy: Never
+      serviceAccountName: mark8ly-marketplace-api-admin
+      imagePullSecrets:
+        - name: ghcr-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backfill
+          image: asia-south1-docker.pkg.dev/tesseracthub-480811/ghcr-remote/tesserix/mark8ly-marketplace-api:IMAGE_TAG
+          command: ["/usr/local/bin/carrier-secrets-backfill"]
+          args: ["-to=inline"]
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: {name: mark8ly-postgres-marketplace-api, key: username}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: mark8ly-postgres-marketplace-api, key: password}
+            - name: DATABASE_URL
+              value: postgres://$(DB_USER):$(DB_PASSWORD)@mark8ly-postgres-rw.mark8ly.svc.cluster.local:5432/mark8ly_marketplace_api?sslmode=require
+            - name: SHIPPING_SECRET_STORE
+              value: bao
+            - name: ENCRYPTION_MODE
+              value: aes
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef: {name: mark8ly-marketplace-api-encryption, key: ENCRYPTION_KEY}
+            - name: OPENBAO_ADDR
+              value: http://openbao-active.openbao.svc.cluster.local:8200
+            - name: OPENBAO_ROLE
+              value: mark8ly-marketplace-api-admin
+            - name: OPENBAO_KV_MOUNT
+              value: kv
+          resources:
+            requests: {memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

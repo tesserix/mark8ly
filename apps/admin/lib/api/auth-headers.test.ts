@@ -61,6 +61,23 @@ describe("admin API clients use the shared header builder", () => {
   );
 });
 
+// A file that sends the header SOMEWHERE still passed the check above while
+// individual calls built their own headers without it: removeDomain,
+// revokeSession and the audit CSV export 401'd on AWS. Every header object
+// naming the user must carry the internal-auth header itself.
+describe("every hand-built session header block", () => {
+  it.each(clients())("%s sends X-Internal-Auth beside each X-User-Id", (file) => {
+    const lines = code(readFileSync(join(API_DIR, file), "utf8")).split("\n");
+    const bad = lines.flatMap((l, i) =>
+      l.includes('"X-User-Id"') &&
+      !lines.slice(i, i + 12).some((n) => n.includes("X-Internal-Auth") || n.includes("marketplaceInternalAuth"))
+        ? [`${file}:${i + 1}`]
+        : [],
+    );
+    expect(bad, "header block without X-Internal-Auth").toEqual([]);
+  });
+});
+
 describe("the shared builder itself", () => {
   it("omits Content-Type on reads so multipart uploads set their own boundary", async () => {
     const { readHeaders, writeHeaders } = await import("./auth-headers");

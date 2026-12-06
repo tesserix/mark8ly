@@ -4,12 +4,12 @@ name: Deploy (AWS development)
 # GitHub OIDC: the github-deploy role in the development account trusts only
 # jobs running in this repo's `development` environment
 # (aws-foundation/modules/github-deploy).
-#
-# Manual only for now: infra/aws is not on main yet, so a run here checks the
-# runner, the role and the environment secret, then skips the deploy. The
-# automatic trigger after CI arrives with infra/aws.
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -24,6 +24,7 @@ jobs:
   deploy:
     name: sst deploy --stage development
     # The Lambdas and ECS tasks are arm64; building their images natively avoids QEMU.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
     runs-on: ubuntu-24.04-arm
     environment: development
     timeout-minutes: 90
@@ -34,6 +35,8 @@ jobs:
       DEV_RECIPIENTS: ${{ secrets.DEV_RECIPIENTS }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
           role-to-assume: arn:aws:iam::737498657979:role/github-deploy

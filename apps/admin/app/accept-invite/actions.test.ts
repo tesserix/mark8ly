@@ -7,7 +7,20 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 // email), so a test that stops at `expect(acceptInvitation).toHaveBeenCalled`
 // would not have caught it.
 
-import { acceptInviteWithZitadel } from "./actions";
+const authMode = { cognito: false };
+vi.mock("@/lib/config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/config")>()),
+  get isCognito() {
+    return authMode.cognito;
+  },
+}));
+
+let headerMap = new Map<string, string>();
+vi.mock("next/headers", () => ({
+  headers: async () => ({ get: (key: string) => headerMap.get(key.toLowerCase()) ?? null }),
+}));
+
+import { acceptInvite } from "./actions";
 
 const PLATFORM = "http://localhost:8086";
 const ACCEPT_URL = `${PLATFORM}/api/v1/invitations/accept`;
@@ -44,23 +57,26 @@ function installFetch(handlers: Record<string, () => Response>) {
 
 beforeEach(() => {
   calls = [];
+  authMode.cognito = false;
+  headerMap = new Map([["host", "admin.dev.mark8ly.com"]]);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("acceptInviteWithZitadel", () => {
+describe("acceptInvite", () => {
   it("sends password + verified_email and no uid or id_token", async () => {
     installFetch({
       [ACCEPT_URL]: () =>
         jsonResponse(200, { data: { tenant_id: "tenant-1", role: "staff" } }),
     });
 
-    const result = await acceptInviteWithZitadel({
+    const result = await acceptInvite({
       token: "invite-token",
       email: "staff@example.com",
       password: "correct-horse-battery",
+      tenantSlug: "bondi-store",
     });
 
     expect(result).toEqual({
@@ -89,10 +105,11 @@ describe("acceptInviteWithZitadel", () => {
         jsonResponse(200, { data: { tenant_id: "tenant-1", role: "staff" } }),
     });
 
-    await acceptInviteWithZitadel({
+    await acceptInvite({
       token: "invite-token",
       email: "  Staff@Example.COM ",
       password: "not-a-real-password",
+      tenantSlug: "bondi-store",
     });
 
     expect(calls[0]!.body.verified_email).toBe("staff@example.com");
@@ -108,10 +125,11 @@ describe("acceptInviteWithZitadel", () => {
         }),
     });
 
-    const result = await acceptInviteWithZitadel({
+    const result = await acceptInvite({
       token: "invite-token",
       email: "staff@example.com",
       password: "not-a-real-password",
+      tenantSlug: "bondi-store",
     });
 
     expect(result.ok).toBe(false);
@@ -134,10 +152,11 @@ describe("acceptInviteWithZitadel", () => {
         }),
     });
 
-    const result = await acceptInviteWithZitadel({
+    const result = await acceptInvite({
       token: "invite-token",
       email: "staff@example.com",
       password: "not-a-real-password",
+      tenantSlug: "bondi-store",
     });
 
     if (result.ok) throw new Error("unreachable");
@@ -151,10 +170,11 @@ describe("acceptInviteWithZitadel", () => {
       [ACCEPT_URL]: () => jsonResponse(500, { error: "provisioning_failed" }),
     });
 
-    const result = await acceptInviteWithZitadel({
+    const result = await acceptInvite({
       token: "invite-token",
       email: "staff@example.com",
       password: "not-a-real-password",
+      tenantSlug: "bondi-store",
     });
 
     if (result.ok) throw new Error("unreachable");
@@ -163,5 +183,55 @@ describe("acceptInviteWithZitadel", () => {
     // invitee reads.
     expect(result.message).not.toMatch(/^HTTP /);
     expect(result.message).toMatch(/invitation link again/i);
+  });
+});
+
+describe("acceptInvite under NEXT_PUBLIC_AUTH_PROVIDER=cognito", () => {
+  beforeEach(() => {
+    authMode.cognito = true;
+  });
+
+  it("sends the password to platform-api's accept and points the invitee at their store's admin", async () => {
+    installFetch({
+      [ACCEPT_URL]: () => jsonResponse(200, { data: { tenant_id: "tenant-1", role: "staff" } }),
+    });
+
+    const result = await acceptInvite({
+      token: "invite-token",
+      email: "Staff@Example.com",
+      password: "Not-A-Real-Password-1!",
+      tenantSlug: "bondi-store",
+    });
+
+    // No Zitadel auth request on this path: the store's admin sends an
+    // unauthenticated visitor to the Cognito sign-in form with a returnUrl.
+    expect(result).toEqual({
+      ok: true,
+      tenantId: "tenant-1",
+      signInUrl: "https://bondi-store-admin.dev.mark8ly.com/dashboard",
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe(ACCEPT_URL);
+    expect(calls[0]!.body).toEqual({
+      token: "invite-token",
+      verified_email: "staff@example.com",
+      password: "Not-A-Real-Password-1!",
+    });
+  });
+
+  it("refuses a password under the 12-character rule before calling platform-api", async () => {
+    installFetch({});
+
+    const result = await acceptInvite({
+      token: "invite-token",
+      email: "staff@example.com",
+      password: "Short-1!",
+      tenantSlug: "bondi-store",
+    });
+
+    if (result.ok) throw new Error("unreachable");
+    expect(result.code).toBe("password_policy");
+    expect(result.message).toContain("12 characters");
+    expect(calls).toHaveLength(0);
   });
 });

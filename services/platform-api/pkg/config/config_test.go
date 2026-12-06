@@ -12,7 +12,7 @@ import (
 func clearAll(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
-		"ENV", "HTTP_PORT", "DATABASE_URL",
+		"ENV", "HTTP_PORT", "DATABASE_URL", "RUN_WORKERS",
 		"FGA_API_URL", "FGA_STORE_ID",
 		"SENDGRID_API_KEY", "EMAIL_FROM", "GCS_BUCKET",
 		"ZITADEL_ENABLED", "ZITADEL_ISSUER", "ZITADEL_LOGIN_CLIENT_TOKEN", "ZITADEL_ORG_ID",
@@ -95,5 +95,9 @@ func TestLoad_AppliesDefaultsForOptionalFields(t *testing.T) {
 	}
 	if cfg.FGAAPIURL != "http://openfga:8080" {
 		t.Errorf("FGAAPIURL default = %q, want %q", cfg.FGAAPIURL, "http://openfga:8080")
+	}
+	// Deployments that never set RUN_WORKERS (GKE today) must keep the drainer.
+	if !cfg.RunWorkers {
+		t.Error("RunWorkers default = false, want true")
 	}
 }

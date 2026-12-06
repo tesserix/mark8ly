@@ -28,6 +28,7 @@ import { promoMessage, type PromoMessage } from "@/lib/promo/message";
 import { promoFromSearch } from "@/lib/promo/link";
 import { signupCopy } from "@/lib/copy/signup";
 import { readStoredAcquisition } from "@/lib/acquisition";
+import { isReservedSlug, RESERVED_SLUG_MESSAGE, SLUG_PATTERN } from "@/lib/slug";
 
 interface Props {
   countries: Country[];
@@ -38,8 +39,6 @@ interface Props {
 /* ============================================================
    Validation schema
    ============================================================ */
-
-const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 
 // Migration fast-path (§5.1.1) is hidden from the UI until the flow is
 // tested end-to-end — everyone signs up as a new store. Flip to true to
@@ -63,7 +62,8 @@ const schema = z
       .string()
       .min(3, "3-63 characters, lowercase letters, numbers, and hyphens")
       .max(63, "Must be 63 characters or fewer")
-      .regex(SLUG_PATTERN, "Lowercase letters, numbers, and hyphens only"),
+      .regex(SLUG_PATTERN, "Lowercase letters, numbers, and hyphens only")
+      .refine((s) => !isReservedSlug(s), RESERVED_SLUG_MESSAGE),
     countryCode: z.string().min(1, "Please select a country"),
     currencyCode: z.string().min(1, "Please select a currency"),
     taxId: z.string().optional(),
@@ -237,7 +237,7 @@ export function OnboardingForm({ countries, currencies }: Props) {
       setSlugAvailability({ state: "idle" });
       return;
     }
-    if (!SLUG_PATTERN.test(watchedSlug)) {
+    if (!SLUG_PATTERN.test(watchedSlug) || isReservedSlug(watchedSlug)) {
       setSlugAvailability({ state: "idle" });
       return;
     }

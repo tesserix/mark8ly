@@ -10,12 +10,13 @@ const nextConfig: NextConfig = {
   // @tesserix/otto-widget ships raw TypeScript source (no dist/) — Next.js
   // must compile it like first-party app code instead of trying to resolve
   // a pre-built CJS/ESM entrypoint.
-  transpilePackages: ["@tesserix/otto-widget"],
+  transpilePackages: ["@tesserix/otto-widget", "@repo/aws-runtime"],
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "storage.googleapis.com" },
       { protocol: "https", hostname: "*.storage.googleapis.com" },
       { protocol: "https", hostname: "cdn.mark8ly.com" },
+      { protocol: "https", hostname: "cdn.dev.mark8ly.com" },
       { protocol: "http", hostname: "localhost" },
     ],
   },

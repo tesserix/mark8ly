@@ -25,13 +25,15 @@ export default async function ResetPasswordPage({
   const params = await searchParams;
   const raw = params.oobCode ?? params.oob_code;
   const oobCode = typeof raw === "string" ? raw : "";
+  // Cognito code entry: /forgot-password passes the address it sent the code to.
+  const email = typeof params.email === "string" ? params.email : "";
 
   return (
     <>
       <BrandBar />
       <main id="main" className="px-6 py-16 sm:py-24">
         <div className="mx-auto w-full max-w-md">
-          <ResetPasswordForm oobCode={oobCode} />
+          <ResetPasswordForm oobCode={oobCode} email={email} />
         </div>
       </main>
     </>

@@ -11,9 +11,8 @@ import (
 	"github.com/mark8ly/platform-api/internal/slack"
 )
 
-// NewSlackSignupHandler posts the signup notice to Slack. It reads the same
-// outbox payload as the Rocket.Chat handler but leaves out the owner's name
-// and email: Slack is a third party, and the admin link reaches both.
+// NewSlackSignupHandler posts the signup notice to Slack. It leaves the owner's
+// name and email out of the message: Slack is a third party, and the admin link reaches both.
 func NewSlackSignupHandler(post slack.Poster) outbox.Handler {
 	return func(ctx context.Context, payload json.RawMessage) error {
 		var p signupNotification

@@ -32,7 +32,7 @@ export type HostClassification =
  * two apps treat dev/staging hosts identically. Add new TLDs here
  * (NOT scattered through middleware) if/when they ship.
  */
-const MARK8LY_TLDS = new Set(["mark8ly.com", "mark8ly.dev", "lvh.me"]);
+import { splitMark8lyHost } from "./mark8ly-host";
 
 export function classifyAdminHost(hostHeader: string | null | undefined): HostClassification {
   if (!hostHeader) return { kind: "unknown" };
@@ -45,11 +45,12 @@ export function classifyAdminHost(hostHeader: string | null | undefined): HostCl
 
   const parts = host.split(".");
   if (parts.length < 2) return { kind: "unknown" };
-  const tld = parts.slice(-2).join(".");
+  const own = splitMark8lyHost(host);
 
-  if (MARK8LY_TLDS.has(tld)) {
-    // mark8ly-controlled TLD. The first label decides the kind.
-    const first = parts[0] ?? "";
+  if (own) {
+    // mark8ly-controlled base. The single label left of it decides the kind.
+    if (own.labels.length !== 1) return { kind: "unknown" };
+    const first = own.labels[0] ?? "";
     if (first === "admin" || first === "admin-uat") return { kind: "canonical" };
     if (first.endsWith("-admin")) {
       const slug = first.slice(0, -"-admin".length);
@@ -132,14 +133,14 @@ export function isValidSlugReturnUrl(raw: string | null | undefined): boolean {
     const u = new URL(raw);
     if (u.protocol !== "https:") return false;
     const host = u.host.toLowerCase();
-    if (/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?-admin\.mark8ly\.(?:com|dev)$/.test(host)) {
+    if (/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?-admin\.(?:dev\.mark8ly\.com|mark8ly\.com|mark8ly\.dev)$/.test(host)) {
       return true;
     }
     // UAT mirror — `{slug}-admin-uat.mark8ly.com` carries the same
     // returnUrl semantics as the prod equivalent. Without this, the
     // canonical UAT /login (admin-uat.mark8ly.com/login) 404s its own
     // valid bounce-back targets and breaks the UAT auth flow.
-    if (/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?-admin-uat\.mark8ly\.(?:com|dev)$/.test(host)) {
+    if (/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?-admin-uat\.(?:mark8ly\.com|mark8ly\.dev)$/.test(host)) {
       return true;
     }
     if (
@@ -154,4 +155,21 @@ export function isValidSlugReturnUrl(raw: string | null | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * The canonical login origin for a mark8ly admin host, derived from the
+ * host itself so each environment signs in on its own base domain:
+ * `{slug}-admin.dev.mark8ly.com` → `https://admin.dev.mark8ly.com`,
+ * `{slug}-admin-uat.mark8ly.com` → `https://admin-uat.mark8ly.com`.
+ * Null for canonical hosts (they host the form) and off-mark8ly hosts.
+ */
+export function canonicalLoginOriginForHost(host: string): string | null {
+  const own = splitMark8lyHost(host);
+  if (!own || own.labels.length !== 1) return null;
+  const first = own.labels[0] ?? "";
+  if (first === "admin" || first === "admin-uat") return null;
+  if (first.endsWith("-admin-uat")) return `https://admin-uat.${own.base}`;
+  if (first.endsWith("-admin")) return `https://admin.${own.base}`;
+  return null;
 }

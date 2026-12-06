@@ -114,3 +114,9 @@ __pycache__/
 
 # Local design-check tool config
 .impeccable/
+
+# OpenNext build output (SST Nextjs)
+.open-next/
+
+# go build output
+services/marketplace-api/marketplace-api

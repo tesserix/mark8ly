@@ -20,10 +20,11 @@ import { Input, AuthOtpStep } from "@tesserix/web";
 import { Field } from "@repo/ui/field";
 import { GoogleMark } from "@repo/ui/google-mark";
 
-import { publicConfig } from "@/lib/config";
+import { publicConfig, isCognito } from "@/lib/config";
 import { isTrustedZitadelHostedUrl, isTrustedCallbackUrl } from "@/lib/auth/zitadel-oidc";
 import {
   signInWithZitadel,
+  signInWithPassword,
   confirmZitadelTotp,
   confirmMFALogin,
   confirmEmailOTPLogin,
@@ -265,11 +266,13 @@ export function SignInForm({
     const trimmedEmail = values.email.trim().toLowerCase();
 
     startTransition(async () => {
-      const r = await signInWithZitadel({
-        email: trimmedEmail,
-        password: values.password,
-        authRequestId: authRequestId ?? "",
-      });
+      const r = isCognito
+        ? await signInWithPassword({ email: trimmedEmail, password: values.password })
+        : await signInWithZitadel({
+            email: trimmedEmail,
+            password: values.password,
+            authRequestId: authRequestId ?? "",
+          });
       await afterZitadelResult(r);
     });
   }
@@ -536,7 +539,7 @@ export function SignInForm({
 
         <div className="-mt-2 flex justify-end">
           <Link
-            href="/forgot-password"
+            href={returnUrl ? `/forgot-password?returnUrl=${encodeURIComponent(returnUrl)}` : "/forgot-password"}
             className="text-xs text-foreground-secondary underline underline-offset-4 decoration-border-subtle transition-colors hover:text-foreground hover:decoration-foreground-tertiary"
           >
             Forgot password?
@@ -557,26 +560,31 @@ export function SignInForm({
           {pending ? "Signing in…" : "Sign in"}
         </button>
 
-        <div className="relative py-1">
-          <div className="absolute inset-0 flex items-center" aria-hidden="true">
-            <div className="w-full border-t border-border-subtle" />
-          </div>
-          <div className="relative flex justify-center">
-            <span className="bg-background px-3 text-xs uppercase tracking-wider text-foreground-tertiary">
-              or
-            </span>
-          </div>
-        </div>
+        {/* No IdP sign-in under Cognito: there is no hosted Google/Apple flow on AWS. */}
+        {!isCognito && (
+          <>
+            <div className="relative py-1">
+              <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                <div className="w-full border-t border-border-subtle" />
+              </div>
+              <div className="relative flex justify-center">
+                <span className="bg-background px-3 text-xs uppercase tracking-wider text-foreground-tertiary">
+                  or
+                </span>
+              </div>
+            </div>
 
-        <button
-          type="button"
-          onClick={handleGoogle}
-          disabled={disabled}
-          className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-md border border-border bg-background-elevated px-6 text-sm font-medium text-foreground hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <GoogleMark />
-          {googlePending ? "Opening Google…" : "Continue with Google"}
-        </button>
+            <button
+              type="button"
+              onClick={handleGoogle}
+              disabled={disabled}
+              className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-md border border-border bg-background-elevated px-6 text-sm font-medium text-foreground hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <GoogleMark />
+              {googlePending ? "Opening Google…" : "Continue with Google"}
+            </button>
+          </>
+        )}
 
         <p className="text-center text-xs text-foreground-tertiary">
           Don&apos;t have a store yet?{" "}

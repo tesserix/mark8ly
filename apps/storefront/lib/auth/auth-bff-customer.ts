@@ -42,7 +42,20 @@
 // outcome, not collapsed. See parseCustomerOutcome's handling of it below
 // for why this does not reopen the enumeration oracle.
 
+import { isCognito } from "@/lib/auth/auth-provider";
+
 const AUTH_BFF_URL = process.env.AUTH_BFF_URL ?? "http://localhost:8087";
+
+/**
+ * Under Cognito the same /auth/customer/* routes are served by
+ * marketplace-api's storefront engine (services/marketplace-api/internal/
+ * auth/customer), behind the same X-Internal-Auth secret.
+ */
+function customerAuthBaseURL(): string {
+  return isCognito()
+    ? (process.env.MARKETPLACE_API_URL ?? "http://localhost:8088")
+    : AUTH_BFF_URL;
+}
 
 /**
  * The shared service-to-service secret auth-bff's Zitadel credential
@@ -164,7 +177,7 @@ async function postToCustomerEndpoint(
   body: Record<string, string>,
 ): Promise<Response> {
   try {
-    return await fetch(`${AUTH_BFF_URL}${path}`, {
+    return await fetch(`${customerAuthBaseURL()}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...internalAuthHeader() },
       body: JSON.stringify(body),
@@ -218,7 +231,9 @@ async function parseCustomerOutcome(
     // never a passthrough of whatever the body says.
     try {
       const body = (await res.json()) as { error?: string };
-      if (body.error === "email_not_verified") {
+      // marketplace-api (Cognito) names the same state "not_confirmed", and
+      // likewise only after Cognito has checked the password.
+      if (body.error === "email_not_verified" || body.error === "not_confirmed") {
         return { kind: "email_not_verified" };
       }
     } catch {
@@ -412,6 +427,8 @@ interface RegisterCustomerAccountArgs {
   password: string;
   givenName?: string;
   familyName?: string;
+  /** Names the store in the verification email (Cognito CustomMessage). */
+  storeName?: string;
 }
 
 /** Outcome of POST /auth/customer/register. */
@@ -446,6 +463,7 @@ export async function registerCustomerAccount(
   };
   if (args.givenName) body.given_name = args.givenName;
   if (args.familyName) body.family_name = args.familyName;
+  if (args.storeName) body.store_name = args.storeName;
 
   const res = await postToCustomerEndpoint("/auth/customer/register", body);
 
@@ -471,6 +489,9 @@ export async function registerCustomerAccount(
 
 interface VerifyCustomerEmailCodeArgs {
   uid: string;
+  /** Cognito confirms by username (the email), not by uid. Sent only under
+   *  Cognito; auth-bff takes {uid, code}. */
+  email?: string;
   /** The 6-character code the shopper read out of their verification
    *  email. A live credential for the account — never logged, never
    *  echoed back in any outcome value, and never embedded in a thrown
@@ -503,10 +524,9 @@ export type CustomerVerifyEmailOutcome =
 export async function verifyCustomerEmailCode(
   args: VerifyCustomerEmailCodeArgs,
 ): Promise<CustomerVerifyEmailOutcome> {
-  const res = await postToCustomerEndpoint("/auth/customer/verify-email", {
-    uid: args.uid,
-    code: args.code,
-  });
+  const body: Record<string, string> = { uid: args.uid, code: args.code };
+  if (isCognito() && args.email) body.email = args.email;
+  const res = await postToCustomerEndpoint("/auth/customer/verify-email", body);
 
   if (!res.ok) {
     return { kind: "failed", code: await readErrorCode(res) };
@@ -526,4 +546,41 @@ async function readErrorCode(res: Response): Promise<string> {
     // Non-JSON error body — keep the http_<status> fallback code.
   }
   return code;
+}
+
+// ---------------------------------------------------------------------------
+// Password reset (Cognito only): POST /auth/customer/forgot emails a code,
+// POST /auth/customer/reset redeems it. forgot answers the same whether or
+// not the account exists, so the form cannot enumerate shoppers.
+
+/** Outcome of POST /auth/customer/{forgot,reset}. `code` is the server's
+ *  error code (invalid_code, weak_password, too_many_attempts, ...) or an
+ *  `http_<status>` fallback; never rendered verbatim. */
+export type CustomerPasswordResetOutcome =
+  | { kind: "ok" }
+  | { kind: "failed"; code: string };
+
+export async function requestCustomerPasswordReset(
+  email: string,
+  /** Names the store in the reset email (Cognito CustomMessage). */
+  storeName?: string,
+): Promise<CustomerPasswordResetOutcome> {
+  const body: Record<string, string> = { email };
+  if (storeName) body.store_name = storeName;
+  const res = await postToCustomerEndpoint("/auth/customer/forgot", body);
+  return res.ok ? { kind: "ok" } : { kind: "failed", code: await readErrorCode(res) };
+}
+
+export async function resetCustomerPassword(args: {
+  email: string;
+  /** The emailed code. A live credential: never logged. */
+  code: string;
+  newPassword: string;
+}): Promise<CustomerPasswordResetOutcome> {
+  const res = await postToCustomerEndpoint("/auth/customer/reset", {
+    email: args.email,
+    code: args.code,
+    new_password: args.newPassword,
+  });
+  return res.ok ? { kind: "ok" } : { kind: "failed", code: await readErrorCode(res) };
 }

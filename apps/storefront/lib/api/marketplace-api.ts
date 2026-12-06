@@ -12,11 +12,13 @@
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
 
-const STOREFRONT_KEY = process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+function storefrontKey(): string {
+  return process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+}
 
 function commonHeaders(): HeadersInit {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (STOREFRONT_KEY) headers["X-Storefront-Key"] = STOREFRONT_KEY;
+  if (storefrontKey()) headers["X-Storefront-Key"] = storefrontKey();
   return headers;
 }
 
@@ -264,9 +266,10 @@ export async function getProductByHandle(
     storeSlug,
   )}/products/${encodeURIComponent(handle)}`;
   try {
+    // no-store: Next caches only 200s, so a revalidated 404 never evicts a deleted product.
     const res = await fetch(url, {
       headers: commonHeaders(),
-      next: { revalidate: 60 },
+      cache: "no-store",
     });
     if (res.status === 404) return null;
     if (!res.ok) return null;

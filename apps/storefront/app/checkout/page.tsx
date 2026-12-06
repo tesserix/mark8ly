@@ -15,6 +15,8 @@ import Link from "next/link";
 import { HoldCountdown } from "@/components/HoldCountdown";
 import { useCart } from "@/components/CartProvider";
 import { StorefrontNav } from "@/components/StorefrontNav";
+import { SelectMenu } from "@/components/forms/SelectMenu";
+import type { State } from "@/lib/api/platform-api";
 import { toast } from "@/lib/toast";
 import { isIndia, isInPhoneValid, normalizeInPhone } from "@/lib/checkout/phone";
 import {
@@ -993,27 +995,30 @@ export default function CheckoutPage() {
 
           {canOfferSave && (
             <div className="mt-4 rounded-md border border-[color:var(--storefront-accent,var(--moss-700))]/20 bg-[color:var(--storefront-accent,var(--moss-700))]/5 px-4 py-3">
-              <label className="flex flex-wrap items-center gap-3 text-sm text-[color:var(--storefront-text,var(--ink-900))]">
-                <input
-                  type="checkbox"
-                  checked={saveAddress}
-                  onChange={(e) => setSaveAddress(e.target.checked)}
-                  className="h-4 w-4 accent-[color:var(--storefront-accent,var(--moss-700))]"
-                />
-                <span>Save this address to my profile as</span>
-                <select
+              <div className="flex flex-wrap items-center gap-3 text-sm text-[color:var(--storefront-text,var(--ink-900))]">
+                <label className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    checked={saveAddress}
+                    onChange={(e) => setSaveAddress(e.target.checked)}
+                    className="h-4 w-4 accent-[color:var(--storefront-accent,var(--moss-700))]"
+                  />
+                  <span>Save this address to my profile as</span>
+                </label>
+                <SelectMenu
+                  id="save-address-label"
                   value={saveAddressLabel}
-                  onChange={(e) =>
-                    setSaveAddressLabel(e.target.value as "Home" | "Office" | "Other")
-                  }
+                  options={[
+                    { value: "Home", label: "Home" },
+                    { value: "Office", label: "Office" },
+                    { value: "Other", label: "Other" },
+                  ]}
+                  onChange={(v) => setSaveAddressLabel(v as "Home" | "Office" | "Other")}
+                  placeholder="Home"
                   disabled={!saveAddress}
-                  className="rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/15 bg-[color:var(--storefront-surface)] px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--storefront-accent,var(--moss-700))] disabled:opacity-40"
-                >
-                  <option value="Home">Home</option>
-                  <option value="Office">Office</option>
-                  <option value="Other">Other</option>
-                </select>
-              </label>
+                  className="w-32 rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/15 bg-[color:var(--storefront-surface)] px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--storefront-accent,var(--moss-700))] disabled:opacity-40"
+                />
+              </div>
             </div>
           )}
           {addressAlreadySaved && (
@@ -1336,6 +1341,23 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
   const update = (field: keyof AddressFields, value: string) =>
     onChange({ ...address, [field]: value });
 
+  // Same source as the address book, so a saved "NSW" matches the menu here.
+  const [states, setStates] = useState<State[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    if (!address.country_code) {
+      setStates([]);
+      return;
+    }
+    fetch(`/api/locations/countries/${encodeURIComponent(address.country_code)}/states`, { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ data?: State[] }>) : { data: [] }))
+      .then((b) => !cancelled && setStates(b.data ?? []))
+      .catch(() => !cancelled && setStates([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [address.country_code]);
+
   // Split address.name into first/last on render and recombine on edit.
   // CouriersPlease (and several Aramex variants) require a non-empty
   // last_name on every address, so accepting "Mahesh" as a single-word
@@ -1446,14 +1468,25 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
         <label htmlFor="ship-region" className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]">
           State / Region
         </label>
-        <input
-          id="ship-region"
-          type="text"
-          autoComplete="shipping address-level1"
-          value={address.region}
-          onChange={(e) => update("region", e.target.value)}
-          className={inputClass}
-        />
+        {states.length > 0 ? (
+          <SelectMenu
+            id="ship-region"
+            value={address.region}
+            options={states.map((s) => ({ value: s.code, label: s.name }))}
+            onChange={(code) => update("region", code)}
+            placeholder="Select state"
+            className={inputClass}
+          />
+        ) : (
+          <input
+            id="ship-region"
+            type="text"
+            autoComplete="shipping address-level1"
+            value={address.region}
+            onChange={(e) => update("region", e.target.value)}
+            className={inputClass}
+          />
+        )}
       </div>
       <div>
         <label htmlFor="ship-postal" className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]">
@@ -1522,24 +1555,18 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
             </span>
           </div>
         ) : (
-          <select
+          <SelectMenu
             id="ship-country"
-            required
-            autoComplete="shipping country"
             value={address.country_code}
-            onChange={(e) => update("country_code", e.target.value)}
-            className={inputClass}
-          >
-            <option value="">Select country</option>
-            {(shipsToCountries && shipsToCountries.length > 0
+            options={(shipsToCountries && shipsToCountries.length > 0
               ? SUPPORTED_COUNTRIES.filter((c) => shipsToCountries.includes(c.code))
               : SUPPORTED_COUNTRIES
-            ).map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            ).map((c) => ({ value: c.code, label: c.name }))}
+            // A new country's states differ, so the old pick can't carry over.
+            onChange={(code) => onChange({ ...address, country_code: code, region: "" })}
+            placeholder="Select country"
+            className={inputClass}
+          />
         )}
       </div>
     </div>

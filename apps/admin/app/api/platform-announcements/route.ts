@@ -23,6 +23,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getPlatformToken } from "@/lib/api/platform-token";
+import { publicConfig } from "@/lib/config";
 
 const TESSERIX_PLATFORM_API_URL =
   process.env.TESSERIX_PLATFORM_API_URL ?? "http://platform-api.tesserix.svc.cluster.local";
@@ -40,6 +41,7 @@ function empty() {
 }
 
 export async function GET(_req: NextRequest) {
+  if (!publicConfig.platformSupportEnabled) return empty();
   try {
     const url = new URL(`${TESSERIX_PLATFORM_API_URL}/v1/announcements`);
     url.searchParams.set("tenant_status", TENANT_STATUS);

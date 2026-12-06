@@ -317,7 +317,7 @@ func (h *AccountHandler) AvatarUploadURL(c *gin.Context) {
 		return
 	}
 
-	publicURL := fmt.Sprintf("https://storage.googleapis.com/%s/%s", bn.BucketName(), key)
+	publicURL := media.PublicURL(bn.BucketName(), key)
 	c.JSON(http.StatusOK, AvatarUploadURLResponse{
 		UploadURL:  uploadURL,
 		PublicURL:  publicURL,
@@ -483,6 +483,10 @@ func (h *AccountHandler) proxyToAuthBFF(c *gin.Context, method, path string) {
 	if userID := c.GetString("user_id"); userID != "" {
 		req.Header.Set("X-User-ID", userID)
 	}
+	// marketplace-api's own sign-in routes trust X-User-ID only with this.
+	if h.internalSecret != "" {
+		req.Header.Set("X-Internal-Auth", h.internalSecret)
+	}
 	if tenantID := c.GetString("tenant_id"); tenantID != "" {
 		req.Header.Set("X-Tenant-ID", tenantID)
 	}
@@ -540,6 +544,9 @@ func (h *AccountHandler) fetchMFAEnabled(parent context.Context, userID, email s
 	req.Header.Set("X-User-ID", userID)
 	if email != "" {
 		req.Header.Set("X-User-Email", email)
+	}
+	if h.internalSecret != "" {
+		req.Header.Set("X-Internal-Auth", h.internalSecret)
 	}
 	resp, err := h.httpClient.Do(req)
 	if err != nil || resp == nil {

@@ -126,7 +126,7 @@ export function buildWatermarkSvg(i: {
 
 // Shared so the storefront's logo fetch (SSRF guard) and the admin preview
 // (which injects the href as HTML) accept exactly the same urls.
-const LOGO_HOSTS = ["storage.googleapis.com", "cdn.mark8ly.com"];
+const LOGO_HOSTS = ["storage.googleapis.com", "cdn.mark8ly.com", "cdn.dev.mark8ly.com"];
 const DEV_LOGO_HOSTS = ["localhost", "fake-gcs-server"];
 
 // The caller decides `allowDevHosts` (process.env.NODE_ENV !== "production") so

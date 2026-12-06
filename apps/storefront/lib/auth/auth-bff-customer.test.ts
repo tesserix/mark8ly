@@ -4,6 +4,8 @@ import {
   AuthBffCustomerError,
   finishCustomerIDPIntent,
   registerCustomerAccount,
+  requestCustomerPasswordReset,
+  resetCustomerPassword,
   startCustomerIDPIntent,
   verifyCustomerCredential,
   verifyCustomerEmailCode,
@@ -453,6 +455,12 @@ describe("registerCustomerAccount", () => {
     });
   });
 
+  it("passes the store name for the branded verification email", async () => {
+    const fetchMock = stubFetch(200, { data: { uid: "u-new", email: registerArgs.email } });
+    await registerCustomerAccount({ ...registerArgs, storeName: "The Bondi Store" });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string).store_name).toBe("The Bondi Store");
+  });
+
   it("maps a 2xx identity response to the created outcome", async () => {
     stubFetch(200, { data: { uid: "u-new", email: registerArgs.email } });
 
@@ -598,5 +606,88 @@ describe("verifyCustomerEmailCode", () => {
     const headers = init.headers as Record<string, string>;
     expect(headers["X-Internal-Auth"]).toBe("s3cret-internal");
     vi.unstubAllEnvs();
+  });
+});
+
+describe("under NEXT_PUBLIC_AUTH_PROVIDER=cognito", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function cognito() {
+    vi.stubEnv("NEXT_PUBLIC_AUTH_PROVIDER", "cognito");
+    vi.stubEnv("MARKETPLACE_API_URL", "https://api.example.test");
+    vi.stubEnv("MARKETPLACE_INTERNAL_AUTH_SECRET", "internal-s3cret");
+  }
+
+  it("sends login to marketplace-api with the internal secret", async () => {
+    cognito();
+    const fetchMock = stubFetch(200, { data: { uid: "sub-1", email: "c@example.com" } });
+
+    const outcome = await verifyCustomerCredential({ loginName: "c@example.com", password: SECRET_PASSWORD });
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("https://api.example.test/auth/customer/login");
+    expect((init.headers as Record<string, string>)["X-Internal-Auth"]).toBe("internal-s3cret");
+    expect(outcome).toEqual({ kind: "complete", uid: "sub-1", email: "c@example.com" });
+  });
+
+  it("maps 401 not_confirmed to email_not_verified", async () => {
+    cognito();
+    stubFetch(401, { error: "not_confirmed" });
+
+    const outcome = await verifyCustomerCredential({ loginName: "c@example.com", password: SECRET_PASSWORD });
+
+    expect(outcome).toEqual({ kind: "email_not_verified" });
+  });
+
+  it("sends the email with verify-email (Cognito confirms by username)", async () => {
+    cognito();
+    const fetchMock = stubFetch(200, { data: { verified: true } });
+
+    await verifyCustomerEmailCode({ uid: "sub-1", email: "c@example.com", code: SECRET_TEST_CODE });
+
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({
+      uid: "sub-1",
+      email: "c@example.com",
+      code: SECRET_TEST_CODE,
+    });
+  });
+
+  it("passes the store name for the branded reset email", async () => {
+    cognito();
+    const fetchMock = stubFetch(200, { data: { sent: true } });
+    await requestCustomerPasswordReset("c@example.com", "The Bondi Store");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({
+      email: "c@example.com",
+      store_name: "The Bondi Store",
+    });
+  });
+
+  it("requests and redeems a password reset code", async () => {
+    cognito();
+    let fetchMock = stubFetch(200, { data: { sent: true } });
+    expect(await requestCustomerPasswordReset("c@example.com")).toEqual({ kind: "ok" });
+    expect(fetchMock.mock.calls[0]![0]).toBe("https://api.example.test/auth/customer/forgot");
+
+    fetchMock = stubFetch(400, { error: "invalid_code" });
+    expect(
+      await resetCustomerPassword({ email: "c@example.com", code: SECRET_TEST_CODE, newPassword: SECRET_PASSWORD }),
+    ).toEqual({ kind: "failed", code: "invalid_code" });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({
+      email: "c@example.com",
+      code: SECRET_TEST_CODE,
+      new_password: SECRET_PASSWORD,
+    });
+  });
+
+  it("without the flag, verify-email keeps auth-bff's {uid, code}", async () => {
+    const fetchMock = stubFetch(200, { data: { verified: true } });
+
+    await verifyCustomerEmailCode({ uid: "u1", email: "c@example.com", code: SECRET_TEST_CODE });
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("http://localhost:8087/auth/customer/verify-email");
+    expect(JSON.parse(init.body as string)).toEqual({ uid: "u1", code: SECRET_TEST_CODE });
   });
 });

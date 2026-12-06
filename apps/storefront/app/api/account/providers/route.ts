@@ -25,6 +25,7 @@ import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { decodeSessionForScope } from "@/lib/session";
 import { resolveStoreSlug } from "@/lib/slug";
+import { isCognito } from "@/lib/auth/auth-provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,6 +61,14 @@ export async function GET(): Promise<Response> {
   const session = decodeSessionForScope(sessionCookie, { storeSlug });
   if (!session) {
     return NextResponse.json({ error: "invalid_session" }, { status: 401 });
+  }
+
+  // Cognito shoppers sign in with a password and nothing else; there is no
+  // auth-bff to ask.
+  if (isCognito()) {
+    return NextResponse.json({
+      data: { providers: [{ provider_id: "password", email: session.email }] },
+    });
   }
 
   // encodeURIComponent, not raw interpolation: the uid comes out of a

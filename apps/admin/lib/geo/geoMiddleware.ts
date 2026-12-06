@@ -27,7 +27,8 @@ export function applyGeoCookie(
   request: NextRequest,
   response: NextResponse,
 ): void {
-  const countryCode = request.headers.get("CF-IPCountry");
+  const countryCode =
+    request.headers.get("CF-IPCountry") ?? request.headers.get("CloudFront-Viewer-Country");
   const currency = countryToCurrency(countryCode);
   const isProduction = process.env.NODE_ENV === "production";
 

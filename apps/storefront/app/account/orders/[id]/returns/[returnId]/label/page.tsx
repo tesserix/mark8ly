@@ -31,7 +31,9 @@ interface PageProps {
 
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
-const STOREFRONT_KEY = process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+function storefrontKey(): string {
+  return process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+}
 
 async function fetchReturns(
   slug: string,
@@ -45,7 +47,7 @@ async function fetchReturns(
         method: "GET",
         headers: {
           Accept: "application/json",
-          "X-Storefront-Key": STOREFRONT_KEY,
+          "X-Storefront-Key": storefrontKey(),
           Cookie: sessionCookie ? `mp_customer_session=${sessionCookie}` : "",
         },
         cache: "no-store",

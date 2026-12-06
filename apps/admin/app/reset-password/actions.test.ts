@@ -41,3 +41,11 @@ describe("confirmPasswordResetAction — password policy", () => {
     expect(confirmPasswordReset).toHaveBeenCalledWith("code", "Not-A-Real-Password-1!");
   });
 });
+
+describe("confirmPasswordResetAction — Cognito code entry", () => {
+  it("passes the normalised email through with the typed code", async () => {
+    const r = await confirmPasswordResetAction(" 123456 ", "Not-A-Real-Password-1!", " Sam@Example.com ");
+    expect(r.ok).toBe(true);
+    expect(confirmPasswordReset).toHaveBeenCalledWith("123456", "Not-A-Real-Password-1!", "sam@example.com");
+  });
+});

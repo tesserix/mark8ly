@@ -209,3 +209,26 @@ describe("admin middleware — cashier", () => {
     expect(res.headers.get("location")).toBeNull();
   });
 });
+
+// A verified storefront domain must not take the admin over: nothing serves
+// admin.<merchant-domain> on AWS, and a 301 there is cached by the browser,
+// locking the merchant out of their own admin.
+describe("admin middleware — store with a custom domain", () => {
+  beforeEach(() => {
+    mockFetchForStatus("active");
+    const base = global.fetch as unknown as (i: RequestInfo | URL) => Promise<Response>;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/internal/store-active-domain/")) {
+        return new Response(JSON.stringify({ custom_domain: "shop.example.com" }), { status: 200 });
+      }
+      return base(input);
+    }) as unknown as typeof fetch;
+  });
+
+  it("keeps serving the platform admin URL", async () => {
+    const res = await middleware(buildRequest("/settings/domains"));
+    expect(res.status).not.toBe(301);
+    expect(res.headers.get("location") ?? "").not.toContain("admin.shop.example.com");
+  });
+});

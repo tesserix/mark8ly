@@ -156,3 +156,21 @@ func (f failingDeleter) Delete(_ context.Context, key string) error {
 	}
 	return nil
 }
+
+// On AWS the public bucket's rows hold cdn.<base>/<key>. Through the CDN a
+// purge must still delete our objects, and the survivor check must ask
+// about the CDN form too, or a surviving tenant's image would look orphaned.
+func TestReap_UnderstandsTheBucketsCDN(t *testing.T) {
+	media.SetPublicBase(bucket, "https://cdn.dev.mark8ly.com")
+	t.Cleanup(func() { media.SetPublicBase(bucket, "") })
+
+	r, fake := newTestReaper(t)
+	out := r.Reap(context.Background(), []string{"https://cdn.dev.mark8ly.com/tenants/t1/products/media/a/x.jpg"})
+	require.Equal(t, Outcome{Deleted: 1}, out)
+	require.Equal(t, 1, fake.Deleted("tenants/t1/products/media/a/x.jpg"))
+
+	require.ElementsMatch(t, []string{
+		url("tenants/t1/x.jpg"),
+		"https://cdn.dev.mark8ly.com/tenants/t1/x.jpg",
+	}, r.referenceURLs([]string{"tenants/t1/x.jpg"}))
+}

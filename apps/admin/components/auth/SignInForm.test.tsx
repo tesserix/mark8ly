@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -9,6 +9,8 @@ import userEvent from "@testing-library/user-event";
 //   3. Google is a full-page bounce through startAdminGoogleSignIn.
 
 const signInWithZitadel = vi.fn();
+const signInWithPassword = vi.fn();
+const authMode = vi.hoisted(() => ({ cognito: false }));
 const confirmZitadelTotp = vi.fn();
 const confirmEmailOTPLogin = vi.fn();
 const resendEmailOTPCode = vi.fn();
@@ -16,6 +18,7 @@ const push = vi.fn();
 
 vi.mock("@/app/login/actions", () => ({
   signInWithZitadel: (...args: unknown[]) => signInWithZitadel(...args),
+  signInWithPassword: (...args: unknown[]) => signInWithPassword(...args),
   confirmZitadelTotp: (...args: unknown[]) => confirmZitadelTotp(...args),
   confirmMFALogin: vi.fn(),
   confirmEmailOTPLogin: (...args: unknown[]) => confirmEmailOTPLogin(...args),
@@ -37,6 +40,9 @@ vi.mock("@/lib/auth/cross-domain-handoff", () => ({
 
 vi.mock("@/lib/config", () => ({
   publicConfig: { zitadelIssuer: "https://auth.tesserix.app" },
+  get isCognito() {
+    return authMode.cognito;
+  },
 }));
 
 import { SignInForm } from "./SignInForm";
@@ -339,5 +345,45 @@ describe("SignInForm — email-OTP challenge arriving by redirect", () => {
 
     expect(assign).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^password$/i)).toBeTruthy();
+  });
+});
+
+describe("SignInForm — Cognito (NEXT_PUBLIC_AUTH_PROVIDER=cognito)", () => {
+  beforeEach(() => {
+    authMode.cognito = true;
+  });
+  afterEach(() => {
+    authMode.cognito = false;
+  });
+
+  it("submits through signInWithPassword, shows no Google button, and lands on the dashboard", async () => {
+    signInWithPassword.mockResolvedValue({
+      ok: true,
+      data: { tenantId: "t1", multipleTenants: false, mfaRequired: false, emailOtpRequired: false },
+    });
+
+    render(<SignInForm />);
+    expect(screen.queryByRole("button", { name: /google/i })).toBeNull();
+    await fillAndSubmit();
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+    expect(signInWithPassword).toHaveBeenCalledWith({ email: "founder@example.com", password: "correct-horse" });
+    expect(signInWithZitadel).not.toHaveBeenCalled();
+  });
+});
+
+describe("SignInForm — forgot password link", () => {
+  // The reset flow can only send the user back to their store's sign-in
+  // when the returnUrl travels with them.
+  it("carries the returnUrl to /forgot-password", () => {
+    render(<SignInForm returnUrl="https://bondi-admin.dev.mark8ly.com/dashboard" />);
+    expect(screen.getByRole("link", { name: /forgot password/i }).getAttribute("href")).toBe(
+      "/forgot-password?returnUrl=https%3A%2F%2Fbondi-admin.dev.mark8ly.com%2Fdashboard",
+    );
+  });
+
+  it("links to bare /forgot-password without a returnUrl", () => {
+    render(<SignInForm />);
+    expect(screen.getByRole("link", { name: /forgot password/i }).getAttribute("href")).toBe("/forgot-password");
   });
 });

@@ -12,20 +12,18 @@ import (
 
 // Config holds all runtime configuration for platform-api.
 type Config struct {
-	RocketChatEnabled bool   `envconfig:"ROCKETCHAT_ONBOARDING_ENABLED" default:"false"`
-	RocketChatURL     string `envconfig:"ROCKETCHAT_URL" default:"https://rocketchat.tesserix.app"`
-	RocketChatUserID  string `envconfig:"ROCKETCHAT_USER_ID"`
-	RocketChatToken   string `envconfig:"ROCKETCHAT_AUTH_TOKEN"`
-	RocketChatRoomID  string `envconfig:"ROCKETCHAT_ONBOARDING_ROOM_ID"`
-
-	// Slack takes over the signup and store-deleted notices from Rocket.Chat
-	// when enabled. The webhook URL is a credential and comes from OpenBao.
+	// Slack carries the operator signup and store-deleted notices when enabled. The webhook URL is a credential and comes from OpenBao.
 	SlackNoticesEnabled bool   `envconfig:"SLACK_NOTICES_ENABLED" default:"false"`
 	SlackWebhookURL     string `envconfig:"SLACK_WEBHOOK_URL"`
 
 	Env         string `envconfig:"ENV" default:"dev"`
 	HTTPPort    int    `envconfig:"HTTP_PORT" default:"8086"`
 	DatabaseURL string `envconfig:"DATABASE_URL" required:"true"`
+
+	// RunWorkers starts the outbox drainer. On AWS the HTTP API runs on Lambda with
+	// RUN_WORKERS=false (a frozen Lambda cannot run loops) and one always-on task
+	// drains with the default true.
+	RunWorkers bool `envconfig:"RUN_WORKERS" default:"true"`
 
 	// OpenFGA
 	FGAAPIURL  string `envconfig:"FGA_API_URL" default:"http://openfga:8080"`
@@ -169,6 +167,9 @@ type Config struct {
 // Load reads .env (if present) and binds environment variables into Config.
 func Load() (*Config, error) {
 	_ = godotenv.Load() // ignore error: .env is optional
+	if err := loadSSMEnv(); err != nil {
+		return nil, err
+	}
 
 	var cfg Config
 	if err := envconfig.Process("", &cfg); err != nil {

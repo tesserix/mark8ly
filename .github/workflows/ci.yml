@@ -124,7 +124,12 @@ jobs:
           cache-dependency-path: services/marketplace-api/go.sum
       - name: Apply migrations
         working-directory: services/marketplace-api
-        run: DATABASE_URL="$DSN" go run ./cmd/migrate up
+        # The former platform-api lives in the "platform" schema of the same
+        # database, with its own migrations and reference-data seed.
+        run: |
+          DATABASE_URL="$DSN" go run ./cmd/migrate up
+          DATABASE_URL="$DSN" go run ./cmd/platform-migrate up
+          DATABASE_URL="$DSN" go run ./cmd/platform-seed
       - name: Prove the database is actually reachable
         working-directory: services/marketplace-api
         # An integration test with no TEST_DATABASE_URL SKIPS and the package
@@ -144,7 +149,12 @@ jobs:
         # -p 1: the packages share one database; parallel runs exhaust
         # connections and surface as data pollution rather than as a clear
         # failure.
-        run: TEST_DATABASE_URL="$DSN" go test -tags=integration -p 1 -count=1 ./...
+        # internal/platform queries its tables unqualified, as the service does
+        # through WithSearchPath, so its packages run with search_path=platform.
+        run: |
+          mapfile -t pkgs < <(go list ./... | grep -v /internal/platform/)
+          TEST_DATABASE_URL="$DSN" go test -tags=integration -p 1 -count=1 "${pkgs[@]}"
+          TEST_DATABASE_URL="$DSN&search_path=platform" go test -tags=integration -p 1 -count=1 ./internal/platform/...
 
   containers:
     name: Containers
@@ -166,31 +176,13 @@ jobs:
       public_build_arg_7: ${{ secrets.NEXT_PUBLIC_ADMIN_URL_TEMPLATE }}
       public_build_arg_8: ${{ secrets.NEXT_PUBLIC_ADMIN_LOGIN_ORIGIN }}
 
-  release:
-    name: Images
-    if: ${{ contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref == 'refs/heads/main' }}
-    needs: [policy, go, nextjs, secrets]
-    uses: tesserix/tesserix-workflows/.github/workflows/container-release.yml@v2.3.0
-    with:
-      namespace: tesserix
-      images: ${{ needs.policy.outputs.images }}
-    secrets:
-      registry_token: ${{ secrets.GHCR_PAT }}
-      package_read_token: ${{ secrets.GHCR_PAT }}
-      application_build_secret: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
-      public_build_arg_1: ${{ secrets.NEXT_PUBLIC_GIP_PROJECT_ID }}
-      public_build_arg_2: ${{ secrets.NEXT_PUBLIC_GIP_TENANT_ID }}
-      public_build_arg_3: ${{ secrets.NEXT_PUBLIC_GIP_API_KEY }}
-      public_build_arg_4: ${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
-      public_build_arg_5: ${{ secrets.NEXT_PUBLIC_STOREFRONT_GOOGLE_CLIENT_ID }}
-      public_build_arg_6: ${{ secrets.NEXT_PUBLIC_MARKETING_URL }}
-      public_build_arg_7: ${{ secrets.NEXT_PUBLIC_ADMIN_URL_TEMPLATE }}
-      public_build_arg_8: ${{ secrets.NEXT_PUBLIC_ADMIN_LOGIN_ORIGIN }}
+  # No image release: those images fed Kargo on GKE. AWS builds its own
+  # through SST in deploy-aws.yml.
 
   gate:
     name: CI gate
     if: ${{ always() }}
-    needs: [policy, go, nextjs, secrets, integration, containers, release]
+    needs: [policy, go, nextjs, secrets, integration, containers]
     runs-on: ubuntu-latest
     permissions: {}
     steps:

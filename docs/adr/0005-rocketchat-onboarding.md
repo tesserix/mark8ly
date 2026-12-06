@@ -1,6 +1,6 @@
 # Rocket.Chat onboarding notifications
 
-Status: accepted; production activation is controlled by the infrastructure repository.
+Status: superseded. Signup and store-deleted notices go to Slack (`SLACK_NOTICES_ENABLED`); the Rocket.Chat delivery path was removed. The outbox kind strings keep their `rocketchat.` prefix so queued rows still drain.
 
 ## Decision
 

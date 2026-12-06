@@ -2,6 +2,7 @@ package admin
 
 import (
 	"log/slog"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 
@@ -19,6 +20,10 @@ type MobileDeps struct {
 	// signature verification ONLY: it is never a source of tenancy, no
 	// matter what a token asserts. See TenantMembershipChecker.
 	TokenVerifier auth.TokenVerifier
+	// SignInUnavailable (IDENTITY_PROVIDER=cognito) mounts the public mobile
+	// sign-in paths as 503 mobile_sign_in_unavailable, even with no
+	// TokenVerifier, so an app gets a clear answer instead of a 404.
+	SignInUnavailable bool
 	// MyTenantsHandler serves the ONE mobile admin route mounted outside
 	// the tenant gate — see its doc comment for why that is required
 	// rather than an oversight. Nil leaves the route unmounted, which
@@ -62,6 +67,14 @@ type MobileDeps struct {
 // instead of HeaderTrustAuth. Same handlers, same authz, different auth.
 // Includes per-user rate limiting since these routes are public-internet-facing.
 func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
+	if deps.SignInUnavailable {
+		unavailable := func(c *gin.Context) {
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "mobile_sign_in_unavailable"})
+		}
+		for _, p := range []string{"/login", "/otp/verify", "/totp/verify", "/otp/resend", "/idp/start", "/idp/finish"} {
+			router.POST("/mobile/admin/auth"+p, unavailable)
+		}
+	}
 	if deps.TokenVerifier == nil {
 		return // mobile routes disabled when Zitadel isn't configured
 	}

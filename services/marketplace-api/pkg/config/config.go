@@ -20,11 +20,23 @@ import (
 // internal/mode. Default is "both" for local dev. Knative Services in
 // the infra repo set this explicitly per service.
 type Config struct {
-	Env         string `envconfig:"ENV" default:"dev"`
-	Mode        string `envconfig:"MODE" default:"both"`
-	HTTPPort    int    `envconfig:"HTTP_PORT" default:"8087"`
-	DatabaseURL string `envconfig:"DATABASE_URL" required:"true"`
-	FGAAPIURL   string `envconfig:"MARKETPLACE_FGA_API_URL" required:"true"`
+	Env  string `envconfig:"ENV" default:"dev"`
+	Mode string `envconfig:"MODE" default:"both"`
+	// RunWorkers starts the background loops and crons. On AWS the HTTP API runs on
+	// Lambda with RUN_WORKERS=false (a frozen Lambda cannot run loops) and one
+	// always-on task runs them with the default true.
+	RunWorkers bool `envconfig:"RUN_WORKERS" default:"true"`
+
+	// PlatformEnabled serves the former platform-api (signup, tenants, stores, staff) from this
+	// process under /platform, with its tables in the "platform" schema of this database. Off by
+	// default so GKE, which still runs platform-api separately, is unchanged.
+	PlatformEnabled bool   `envconfig:"PLATFORM_ENABLED" default:"false"`
+	HTTPPort        int    `envconfig:"HTTP_PORT" default:"8087"`
+	DatabaseURL     string `envconfig:"DATABASE_URL" required:"true"`
+	// AuthzBackend picks where roles live: "fga" (OpenFGA, GKE) or "postgres" (the
+	// tenant_members/store_members tables, AWS). MARKETPLACE_FGA_API_URL is required only for fga.
+	AuthzBackend string `envconfig:"AUTHZ_BACKEND" default:"fga"`
+	FGAAPIURL    string `envconfig:"MARKETPLACE_FGA_API_URL"`
 	// InternalAuthSecret guards the internal-trust header auth used by the
 	// admin route group. Empty disables the shared-secret check — fine for
 	// local dev and test; production wiring sets this via ExternalSecret.
@@ -55,6 +67,13 @@ type Config struct {
 	// signing will fail with "signedURL: cannot sign…" if no key is
 	// embedded in credentials. Set to the SA the workload runs as.
 	GCSSignerSAEmail string `envconfig:"MARKETPLACE_GCS_SIGNER_SA_EMAIL" default:""`
+	// MediaStore picks the object store behind both media buckets: "gcs"
+	// (GKE) or "s3" (AWS, with MARKETPLACE_S3_BUCKET and
+	// MARKETPLACE_PRIVATE_S3_BUCKET). The private-bucket rules above apply
+	// to either store.
+	MediaStore      string `envconfig:"MARKETPLACE_MEDIA_STORE" default:"gcs"`
+	S3Bucket        string `envconfig:"MARKETPLACE_S3_BUCKET" default:""`
+	PrivateS3Bucket string `envconfig:"MARKETPLACE_PRIVATE_S3_BUCKET" default:""`
 	// MediaPublicBaseURL is the externally-reachable URL prefix that the
 	// service prepends to a storage_key when persisting product_media.url.
 	// Examples:
@@ -276,6 +295,11 @@ type Config struct {
 	// project as ADC's default (GKE Workload Identity).
 	AppCredsProjectID string `envconfig:"APPCREDS_PROJECT_ID" default:""`
 
+	// AppSecretsSSMPrefix, when set, stores white-label app credentials and
+	// break-glass logins as SSM SecureStrings under this prefix instead of
+	// OpenBao (the AWS deployment).
+	AppSecretsSSMPrefix string `envconfig:"APP_SECRETS_SSM_PREFIX" default:""`
+
 	// P18 — shipping carrier credentials for v2 country rollout (IE + NZ via
 	// ShipEngine, VN via NinjaVan). Secrets are provisioned in GCP Secret
 	// Manager; these fields wire the env-var reads.
@@ -383,6 +407,39 @@ type Config struct {
 	// email claim differs, so only our subscription can invoke the
 	// endpoint. Empty disables the email check.
 	PushOIDCServiceAccount string `envconfig:"PUSH_OIDC_SERVICE_ACCOUNT" default:""`
+
+	// --- Seller sign-in (internal/auth: the auth-bff port, Cognito-backed) ---
+	// AuthRoutesEnabled mounts /auth/*, /api/v1/{sessions,mfa} and the
+	// auth-bff /internal user routes on the admin engine. Off by default so
+	// GKE, which still runs auth-bff, is unchanged. ValidateAuthRoutes lists
+	// what turning it on requires.
+	AuthRoutesEnabled bool `envconfig:"AUTH_ROUTES_ENABLED" default:"false"`
+	// IdentityProvider is zitadel (GKE) or cognito (AWS). Under cognito the
+	// mobile sign-in routes answer 503 and per-tenant SSO stays unmounted.
+	IdentityProvider string `envconfig:"IDENTITY_PROVIDER" default:"zitadel"`
+	// Session cookie, the same format and settings auth-bff reads.
+	// SessionEncryptKey is the raw AES key (16, 24 or 32 bytes); it also
+	// encrypts TOTP secrets and signs admin handoff codes.
+	SessionCookieName   string `envconfig:"SESSION_COOKIE_NAME" default:"m8_session"`
+	SessionCookieDomain string `envconfig:"SESSION_COOKIE_DOMAIN" default:".mark8ly.local"`
+	SessionEncryptKey   string `envconfig:"SESSION_ENCRYPT_KEY" default:""`
+	// EmailOTPPepper keys the stored hash of each emailed sign-in code (at
+	// least 16 bytes). Empty disables the new-device email step-up.
+	EmailOTPPepper string `envconfig:"EMAIL_OTP_PEPPER" default:""`
+	// DemoLoginEmails: exact addresses, comma-separated, that skip the
+	// new-device email step-up (the shared demo store account).
+	DemoLoginEmails          string `envconfig:"DEMO_LOGIN_EMAILS" default:""`
+	NotificationSupportEmail string `envconfig:"NOTIFICATION_SUPPORT_EMAIL" default:"help@mark8ly.com"`
+	NotificationSecurityURL  string `envconfig:"NOTIFICATION_SECURITY_URL" default:"https://admin.mark8ly.com/settings/security"`
+	// The Cognito seller pool POST /auth/login checks passwords against;
+	// the same values the platform half reads.
+	CognitoSellerPoolID   string `envconfig:"COGNITO_SELLER_POOL_ID" default:""`
+	CognitoSellerClientID string `envconfig:"COGNITO_SELLER_CLIENT_ID" default:""`
+	// The Cognito shoppers pool behind the storefront engine's
+	// /auth/customer/* (mounted when AUTH_ROUTES_ENABLED and
+	// IDENTITY_PROVIDER=cognito).
+	CognitoShopperPoolID   string `envconfig:"COGNITO_SHOPPER_POOL_ID" default:""`
+	CognitoShopperClientID string `envconfig:"COGNITO_SHOPPER_CLIENT_ID" default:""`
 }
 
 // Fail-closed boot errors. Each names a setting whose empty value disables a
@@ -441,11 +498,23 @@ var (
 		"marketplace config: ZITADEL_ISSUER must be set when ZITADEL_ENABLED=true")
 	ErrZitadelAdminProjectIDRequired = errors.New(
 		"marketplace config: ZITADEL_ADMIN_PROJECT_ID must be set when ZITADEL_ENABLED=true (required as the token audience — see auth.NewZitadelVerifier)")
+
+	// ErrAuthRoutesMisconfigured: AUTH_ROUTES_ENABLED without a value sign-in
+	// cannot run safely without. Wrapped errors name the variable, never its value.
+	ErrAuthRoutesMisconfigured = errors.New("marketplace config: AUTH_ROUTES_ENABLED is misconfigured")
+
+	ErrAuthzBackendUnknown = errors.New(
+		"marketplace config: AUTHZ_BACKEND must be \"fga\" or \"postgres\"")
+	ErrFGAAPIURLRequired = errors.New(
+		"marketplace config: MARKETPLACE_FGA_API_URL must be set when AUTHZ_BACKEND=fga")
 )
 
 // Load reads .env (if present) and binds environment variables into Config.
 func Load() (*Config, error) {
 	_ = godotenv.Load() // .env is optional
+	if err := loadSSMEnv(); err != nil {
+		return nil, err
+	}
 
 	var cfg Config
 	if err := envconfig.Process("", &cfg); err != nil {
@@ -497,7 +566,24 @@ func Load() (*Config, error) {
 	// cleaned value.
 	cfg.ZitadelIssuer = strings.TrimSpace(cfg.ZitadelIssuer)
 	cfg.ZitadelAdminProjectID = strings.TrimSpace(cfg.ZitadelAdminProjectID)
+	// Not caught by trimSecretFields' name suffixes.
+	cfg.EmailOTPPepper = strings.TrimSpace(cfg.EmailOTPPepper)
+	cfg.CognitoSellerPoolID = strings.TrimSpace(cfg.CognitoSellerPoolID)
+	cfg.CognitoSellerClientID = strings.TrimSpace(cfg.CognitoSellerClientID)
+	cfg.CognitoShopperPoolID = strings.TrimSpace(cfg.CognitoShopperPoolID)
+	cfg.CognitoShopperClientID = strings.TrimSpace(cfg.CognitoShopperClientID)
 
+	// Here rather than in Validate, where envconfig's required tag enforced the URL before
+	// AUTHZ_BACKEND existed: Validate also runs on hand-built Configs that never set it.
+	switch cfg.AuthzBackend {
+	case "fga":
+		if cfg.FGAAPIURL == "" {
+			return nil, ErrFGAAPIURLRequired
+		}
+	case "postgres":
+	default:
+		return nil, ErrAuthzBackendUnknown
+	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -510,6 +596,9 @@ func Load() (*Config, error) {
 // empty, so an unset env var would ship an open service rather than a
 // broken one — the failure mode we can least afford to discover in prod.
 func (c *Config) Validate() error {
+	if err := c.validateMediaStore(); err != nil {
+		return err
+	}
 	// Checked in every environment, including dev — a SHIPPING_SECRET_STORE
 	// typo (or selecting bao without the settings it needs) is a
 	// misconfiguration, not a security posture that dev gets to relax.
@@ -522,6 +611,11 @@ func (c *Config) Validate() error {
 	// posture dev gets to relax, and must fail the boot rather than
 	// leave main() to silently disable or half-mount mobile admin routes.
 	if err := c.ValidateZitadel(); err != nil {
+		return err
+	}
+	// Every environment: a sign-in surface missing its key or its secret
+	// is a misconfiguration, not a dev relaxation.
+	if err := c.ValidateAuthRoutes(); err != nil {
 		return err
 	}
 	if c.Env == "dev" {
@@ -620,6 +714,23 @@ func (c *Config) validateShippingSecretStore() error {
 // internal/auth/zitadel_verifier.go's doc comment for the escalation this
 // prevents. Defaulting either would make an opt-in feature quietly a
 // security hole instead of a startup failure.
+// validateMediaStore rejects an unknown store and an S3 store missing either
+// bucket, which would otherwise fall back to the fake uploader. "" is the
+// zero value tests build Config with, and means gcs like the default.
+func (c *Config) validateMediaStore() error {
+	switch c.MediaStore {
+	case "", "gcs":
+		return nil
+	case "s3":
+		if c.S3Bucket == "" || c.PrivateS3Bucket == "" {
+			return fmt.Errorf("config: MARKETPLACE_MEDIA_STORE=s3 needs MARKETPLACE_S3_BUCKET and MARKETPLACE_PRIVATE_S3_BUCKET")
+		}
+		return nil
+	default:
+		return fmt.Errorf("config: MARKETPLACE_MEDIA_STORE must be gcs or s3, got %q", c.MediaStore)
+	}
+}
+
 func (c *Config) ValidateZitadel() error {
 	if !c.ZitadelEnabled {
 		return nil
@@ -635,6 +746,39 @@ func (c *Config) ValidateZitadel() error {
 		return ErrZitadelAdminProjectIDRequired
 	}
 	return nil
+}
+
+// ValidateAuthRoutes reports whether the sign-in routes may be mounted.
+// MARKETPLACE_INTERNAL_AUTH_SECRET is required because POST /auth/login
+// answers whether a password is right: without the gate it is an
+// unauthenticated credential oracle.
+func (c *Config) ValidateAuthRoutes() error {
+	if !c.AuthRoutesEnabled {
+		return nil
+	}
+	var missing []string
+	if l := len(c.SessionEncryptKey); l != 16 && l != 24 && l != 32 {
+		missing = append(missing, "SESSION_ENCRYPT_KEY (16, 24 or 32 bytes)")
+	}
+	if c.CognitoSellerPoolID == "" {
+		missing = append(missing, "COGNITO_SELLER_POOL_ID")
+	}
+	if c.CognitoSellerClientID == "" {
+		missing = append(missing, "COGNITO_SELLER_CLIENT_ID")
+	}
+	if c.InternalAuthSecret == "" {
+		missing = append(missing, "MARKETPLACE_INTERNAL_AUTH_SECRET")
+	}
+	if c.IdentityProvider == "cognito" && c.CognitoShopperPoolID == "" {
+		missing = append(missing, "COGNITO_SHOPPER_POOL_ID")
+	}
+	if c.IdentityProvider == "cognito" && c.CognitoShopperClientID == "" {
+		missing = append(missing, "COGNITO_SHOPPER_CLIENT_ID")
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w: needs %s", ErrAuthRoutesMisconfigured, strings.Join(missing, ", "))
 }
 
 // CarrierSecretJobConfig is the narrow config surface for a background
@@ -659,7 +803,7 @@ type CarrierSecretJobConfig struct {
 // carrierSecretJobEnv is the envconfig-tagged struct LoadCarrierSecretJob
 // binds env vars into. Kept separate from Config so envconfig's
 // required-field enforcement only applies to DATABASE_URL, not to
-// Config's MARKETPLACE_FGA_API_URL (required unconditionally) or its
+// Config's MARKETPLACE_FGA_API_URL (required for AUTHZ_BACKEND=fga) or its
 // prod-only auth secrets (see Validate) — none of which a carrier-secret
 // job has any use for.
 type carrierSecretJobEnv struct {
@@ -678,7 +822,7 @@ type carrierSecretJobEnv struct {
 // OPENBAO_ROLE, OPENBAO_KV_MOUNT, ENCRYPTION_MODE, ENCRYPTION_KEY.
 //
 // It deliberately does NOT call Load(): Load's envconfig.Process(Config{})
-// requires MARKETPLACE_FGA_API_URL unconditionally and, outside
+// requires MARKETPLACE_FGA_API_URL under the default AUTHZ_BACKEND=fga and, outside
 // ENV=dev, MARKETPLACE_INTERNAL_AUTH_SECRET / CUSTOMER_SESSION_SECRET /
 // ENCRYPTION_MODE=aes+ENCRYPTION_KEY (see Validate) — none of which a job
 // that only builds a carrier secret Store and talks to Postgres has any

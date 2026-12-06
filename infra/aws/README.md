@@ -150,6 +150,28 @@ curl --aws-sigv4 "aws:amz:ap-south-1:lambda" --user "$AWS_ACCESS_KEY_ID:$AWS_SEC
   -H "x-amz-security-token: $AWS_SESSION_TOKEN" "<marketplaceAdmin URL>/health"
 ```
 
+## Store credentials from OpenBao
+
+AWS reads tenant payment, carrier, tax and custom-domain keys only as AES ciphertext in the row
+(`SHIPPING_SECRET_STORE=inline`, key `marketplace-api/encryption-key`, which must be prod's).
+Rows copied from GKE still hold `bao://` paths, so those stores show no payment method or live
+rates on AWS. `carrier-secrets-backfill -to=inline` rewrites them. It runs **on GKE** (it reads
+OpenBao under the marketplace-api ServiceAccount) against the GKE database, then the next data
+copy carries the rows to AWS. Run it as a Job from the current marketplace-api image, with that
+deployment's env (`DATABASE_URL`, `ENCRYPTION_MODE=aes`, `ENCRYPTION_KEY`, `SHIPPING_SECRET_STORE=bao`,
+`OPENBAO_*`):
+
+```sh
+carrier-secrets-backfill -to=inline                  # dry run: lists every bao:// row it would move
+carrier-secrets-backfill -to=inline -dry-run=false   # writes; verifies each read-back first
+carrier-secrets-backfill -verify                     # every reference resolves (exit 1 if not)
+```
+
+GKE keeps working afterwards (its chain store reads inline refs), but its admin engine lazily
+rewraps rows it reads back to `bao://`. So: run it once before a rehearsal copy, and again at
+cutover after GKE stops taking writes, immediately before the final data sync. It never deletes
+OpenBao entries; retire those only after AWS has served every store.
+
 ## Not here yet
 
-Leaving the SES sandbox, EventBridge crons (they still run in-process in Backend), Pub/Sub→SNS/SQS, the carrier-secret store (`SHIPPING_SECRET_STORE=inline`), Zitadel (off), alarms.
+Leaving the SES sandbox, Pub/Sub→SNS/SQS (merchant push), custom-domain certificates (CloudFront/ACM), the personalisation upload sweep (GCS-only), Zitadel (off), alarms. Crons run in-process in Backend (`IN_PROCESS_SWEEPS`), so keep it at one task.

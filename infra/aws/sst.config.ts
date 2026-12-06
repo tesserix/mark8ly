@@ -125,6 +125,9 @@ export default $config({
       // Seller session cookies, TOTP secrets and admin handoff codes (16/24/32 raw characters).
       SESSION_ENCRYPT_KEY: "auth/session-encrypt-key",
       EMAIL_OTP_PEPPER: "auth/email-otp-pepper",
+      // mark8ly's own subscription billing (test-mode key on development).
+      STRIPE_BILLING_SECRET_KEY: "stripe/billing-secret-key",
+      STRIPE_BILLING_WEBHOOK_SECRET: "stripe/billing-webhook-secret",
     };
     const asLambdaSsm = (s: Record<string, string>) => ({
       SSM_ENV: Object.entries(s).map(([k, v]) => `${k}=${ssmPrefix}/${v}`).join(","),

@@ -21,8 +21,12 @@ func NewBaoSM(client *bao.Client, projectID string) SM {
 	return &baoSM{client: client, projectID: projectID}
 }
 
-func (b *baoSM) path(name string) (string, error) {
-	id, _, err := splitSecretName(name, b.projectID)
+func (b *baoSM) path(name string) (string, error) { return credPath(name, b.projectID) }
+
+// credPath maps a Secret Manager style name to the tenant-scoped key path,
+// rejecting anything that is not one of this package's credential types.
+func credPath(name, projectID string) (string, error) {
+	id, _, err := splitSecretName(name, projectID)
 	if err != nil {
 		return "", errors.New("appcreds: invalid credential name")
 	}

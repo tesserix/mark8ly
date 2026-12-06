@@ -278,6 +278,17 @@ export default $config({
     // tenant's ACM certificate in the caller's name.
     const domainPermissions = [
       { actions: ["ssm:GetParameter"], resources: [paramArn("custom-domains")] },
+      // White-label app credentials and break-glass logins (APP_SECRETS_SSM_PREFIX): read,
+      // written and deleted as SecureStrings under the account's aws/ssm key.
+      {
+        actions: ["ssm:GetParameter", "ssm:PutParameter", "ssm:DeleteParameter"],
+        resources: [paramArn("app-secrets/*")],
+      },
+      {
+        actions: ["kms:Encrypt", "kms:Decrypt", "kms:GenerateDataKey"],
+        resources: ["*"],
+        conditions: [{ test: "StringEquals", variable: "kms:ViaService", values: [`ssm.${region}.amazonaws.com`] }],
+      },
       {
         actions: [
           "cloudfront:CreateDistributionTenant", "cloudfront:GetDistributionTenant", "cloudfront:GetDistributionTenantByDomain",
@@ -307,6 +318,10 @@ export default $config({
       // env, because the distribution depends on the storefront, which depends on these APIs.
       CUSTOM_DOMAINS_PARAM: `${ssmPrefix}/custom-domains`,
       CUSTOM_DOMAIN_CNAME_TARGET: `edge.${base}`,
+      // White-label app credentials and break-glass logins: SSM, not OpenBao. The project id
+      // only namespaces the credential names; nothing reads it as a GCP project.
+      APP_SECRETS_SSM_PREFIX: `${ssmPrefix}/app-secrets`,
+      APPCREDS_PROJECT_ID: "mark8ly",
       // The former platform-api, served under /platform. Its mail (sign-in codes, invites,
       // resets) goes through SES; in the sandbox only to verified recipients.
       PLATFORM_ENABLED: "true",
@@ -348,7 +363,8 @@ export default $config({
 
     const backend = new sst.aws.Service("Backend", {
       cluster,
-      permissions: [mediaObjects, ...authPermissions],
+      // The workers container runs in admin mode: domain SSL checks and the white-label cron.
+      permissions: [mediaObjects, ...authPermissions, ...domainPermissions],
       architecture: "arm64",
       cpu: "0.5 vCPU",
       memory: "1 GB",

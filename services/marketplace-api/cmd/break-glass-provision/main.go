@@ -85,6 +85,8 @@ import (
 	"strings"
 	"time"
 
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	"github.com/kelseyhightower/envconfig"
@@ -94,6 +96,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/breakglass"
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	adminhandlers "github.com/mark8ly/marketplace-api/internal/handlers/admin"
+	"github.com/mark8ly/marketplace-api/internal/ssmsecrets"
 	"github.com/mark8ly/marketplace-api/pkg/db"
 )
 
@@ -113,6 +116,8 @@ type env struct {
 	OpenBaoAddr         string `envconfig:"OPENBAO_ADDR" default:"http://openbao-active.openbao.svc.cluster.local:8200"`
 	OpenBaoRole         string `envconfig:"OPENBAO_ROLE" default:""`
 	OpenBaoKVMount      string `envconfig:"OPENBAO_KV_MOUNT" default:"kv"`
+	// Set on AWS: the secret goes to SSM, as marketplace-api reads it.
+	AppSecretsSSMPrefix string `envconfig:"APP_SECRETS_SSM_PREFIX" default:""`
 }
 
 func main() {
@@ -152,17 +157,27 @@ func run(ctx context.Context, log *slog.Logger, tenantFlag string) error {
 		return fmt.Errorf("break-glass-provision: db open: %w", err)
 	}
 
-	baoClient, err := bao.New(bao.Config{
-		Address:        e.OpenBaoAddr,
-		Mount:          e.OpenBaoKVMount,
-		KubernetesRole: e.OpenBaoRole,
-	})
-	if err != nil {
-		return fmt.Errorf("break-glass-provision: openbao client init: %w", err)
+	var store carriersecrets.SecretClient
+	if e.AppSecretsSSMPrefix != "" {
+		awsCfg, err := awsconfig.LoadDefaultConfig(ctx)
+		if err != nil {
+			return fmt.Errorf("break-glass-provision: aws config: %w", err)
+		}
+		store = ssmsecrets.New(ssm.NewFromConfig(awsCfg), e.AppSecretsSSMPrefix)
+	} else {
+		baoClient, err := bao.New(bao.Config{
+			Address:        e.OpenBaoAddr,
+			Mount:          e.OpenBaoKVMount,
+			KubernetesRole: e.OpenBaoRole,
+		})
+		if err != nil {
+			return fmt.Errorf("break-glass-provision: openbao client init: %w", err)
+		}
+		store = carriersecrets.NewBaoClient(baoClient)
 	}
 
 	repo := breakglass.NewRepository(conn)
-	secrets := breakglass.NewSecretManager(breakglass.NewBaoSecretClient(carriersecrets.NewBaoClient(baoClient)))
+	secrets := breakglass.NewSecretManager(breakglass.NewBaoSecretClient(store))
 	bootstrapper := breakglass.NewBootstrapper(repo, secrets)
 
 	// Step 3's client needs the store discovered first — same as

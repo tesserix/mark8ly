@@ -295,6 +295,11 @@ type Config struct {
 	// project as ADC's default (GKE Workload Identity).
 	AppCredsProjectID string `envconfig:"APPCREDS_PROJECT_ID" default:""`
 
+	// AppSecretsSSMPrefix, when set, stores white-label app credentials and
+	// break-glass logins as SSM SecureStrings under this prefix instead of
+	// OpenBao (the AWS deployment).
+	AppSecretsSSMPrefix string `envconfig:"APP_SECRETS_SSM_PREFIX" default:""`
+
 	// P18 — shipping carrier credentials for v2 country rollout (IE + NZ via
 	// ShipEngine, VN via NinjaVan). Secrets are provisioned in GCP Secret
 	// Manager; these fields wire the env-var reads.

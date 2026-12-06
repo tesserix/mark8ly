@@ -24,7 +24,15 @@ func main() {
 			"resolves, plus a census by reference scheme. Never writes. Used by "+
 			"mark8ly#621 to prove the credential paths were actually exercised "+
 			"before GCP Secret Manager is deleted.")
+	to := flag.String("to", "bao",
+		"bao: move gsm:// references into OpenBao (the original job). "+
+			"inline: copy bao:// references into AES ciphertext in the row, for AWS, which "+
+			"reads only inline references. Run on GKE (it reads OpenBao) with the shared ENCRYPTION_KEY.")
 	flag.Parse()
+	if *to != "bao" && *to != "inline" {
+		log.Error("carrier-secrets-backfill: -to must be bao or inline", "to", *to)
+		os.Exit(2)
+	}
 
 	// LoadCarrierSecretJob mirrors cmd/refund-sweep-cron: it reads only
 	// DATABASE_URL / SHIPPING_SECRET_STORE / GCP_PROJECT_ID /
@@ -39,6 +47,12 @@ func main() {
 
 	// Running this job under any mode other than "bao" cannot produce
 	// bao:// references — see requireBaoPrimary's doc comment.
+	if *to == "inline" {
+		if err := requireAES(cfg.EncryptionMode); err != nil {
+			log.Error("carrier-secrets-backfill: refusing to run", "err", err)
+			os.Exit(1)
+		}
+	}
 	if err := requireBaoPrimary(cfg.ShippingSecretStore); err != nil {
 		log.Error("carrier-secrets-backfill: refusing to run", "err", err)
 		os.Exit(1)
@@ -102,7 +116,11 @@ func main() {
 		Rows:   newGormRowStore(conn),
 		Store:  secretStore,
 		DryRun: *dryRun,
-		Logger: log,
+		// The inline store shares the AES encryptor the chain falls back to, so
+		// GKE keeps reading every rewritten row.
+		ToInline: *to == "inline",
+		Inline:   carriersecrets.NewInlineStore(apiKeyEncryptor),
+		Logger:   log,
 	}
 
 	if *verify {

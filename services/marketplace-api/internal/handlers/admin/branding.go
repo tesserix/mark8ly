@@ -419,7 +419,7 @@ func (h *BrandingHandler) UploadURL(c *gin.Context) {
 		return
 	}
 
-	publicURL := fmt.Sprintf("https://storage.googleapis.com/%s/%s", bn.BucketName(), key)
+	publicURL := media.PublicURL(bn.BucketName(), key)
 	c.JSON(http.StatusOK, BrandingUploadURLResponse{
 		UploadURL:  uploadURL,
 		PublicURL:  publicURL,

@@ -346,6 +346,22 @@ var referenceSources = []struct {
 	{"order_item_personalisations", "storage_key"},
 }
 
+// referenceURLs is every public URL a row could hold for keys: the direct
+// GCS form for each bucket, plus the CDN form where the bucket has one.
+func (r *Reaper) referenceURLs(keys []string) []string {
+	urls := make([]string, 0, 2*len(keys)*len(r.targets))
+	for _, t := range r.targets {
+		for _, k := range keys {
+			gcs := "https://storage.googleapis.com/" + t.Bucket + "/" + k
+			urls = append(urls, gcs)
+			if cdn := media.PublicURL(t.Bucket, k); cdn != gcs {
+				urls = append(urls, cdn)
+			}
+		}
+	}
+	return urls
+}
+
 // survivingReferences returns the subset of keys that some remaining row
 // still references. Two queries per source regardless of key count.
 func (r *Reaper) survivingReferences(ctx context.Context, keys []string) (map[string]struct{}, error) {
@@ -355,12 +371,7 @@ func (r *Reaper) survivingReferences(ctx context.Context, keys []string) (map[st
 	// Once per bucket: the same key could be stored as a URL naming
 	// either, and asking only about one would miss a live reference and
 	// delete an object somebody is still showing.
-	urls := make([]string, 0, len(keys)*len(r.targets))
-	for _, t := range r.targets {
-		for _, k := range keys {
-			urls = append(urls, "https://storage.googleapis.com/"+t.Bucket+"/"+k)
-		}
-	}
+	urls := r.referenceURLs(keys)
 
 	for _, src := range referenceSources {
 		var found []string

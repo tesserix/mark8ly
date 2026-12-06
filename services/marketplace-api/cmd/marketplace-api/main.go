@@ -398,6 +398,11 @@ func main() {
 		log.Error("media: MARKETPLACE_MEDIA_STORE must be gcs or s3", "value", cfg.MediaStore)
 		os.Exit(1)
 	}
+	// Public media is served (and stored) as <MediaPublicBaseURL>/<key>; upload URL
+	// builders and the purge/erasure ownership check must agree on that form.
+	if mediaBucket != "" && cfg.MediaPublicBaseURL != "" {
+		media.SetPublicBase(mediaBucket, cfg.MediaPublicBaseURL)
+	}
 
 	// Buyer artwork lives in a SEPARATE, PRIVATE bucket (#960/#963).
 	//

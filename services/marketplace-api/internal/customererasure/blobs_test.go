@@ -156,3 +156,18 @@ func TestBlobSources_CoverEveryCustomerOwnedObjectColumn(t *testing.T) {
 		[]string{"review_media", "customer_profiles", "order_item_personalisations"},
 		tables)
 }
+
+// On AWS avatars are stored as cdn.<base>/<key>; erasure must still find
+// and destroy them.
+func TestResolveRef_AcceptsThePublicBucketsCDN(t *testing.T) {
+	media.SetPublicBase("pub", "https://cdn.dev.mark8ly.com")
+	t.Cleanup(func() { media.SetPublicBase("pub", "") })
+	targets := []blobTarget{
+		{bucket: "pub", prefixes: media.ProductPrefixes},
+		{bucket: "art", prefixes: media.ArtworkPrefixes},
+	}
+	key, tgt, ok := resolveRef("https://cdn.dev.mark8ly.com/users/u1/avatar/a.png", targets)
+	if !ok || key != "users/u1/avatar/a.png" || tgt.bucket != "pub" {
+		t.Fatalf("got %q %v %v", key, tgt, ok)
+	}
+}

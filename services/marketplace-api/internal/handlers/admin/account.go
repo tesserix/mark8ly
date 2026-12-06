@@ -317,7 +317,7 @@ func (h *AccountHandler) AvatarUploadURL(c *gin.Context) {
 		return
 	}
 
-	publicURL := fmt.Sprintf("https://storage.googleapis.com/%s/%s", bn.BucketName(), key)
+	publicURL := media.PublicURL(bn.BucketName(), key)
 	c.JSON(http.StatusOK, AvatarUploadURLResponse{
 		UploadURL:  uploadURL,
 		PublicURL:  publicURL,

@@ -1598,16 +1598,30 @@ func main() {
 		_ = apiKeysCache    // referenced by middleware once the public API router mounts
 		_ = apiKeysLastUsed // see above
 
-		appCredsBao, err := bao.New(bao.Config{
-			Address:        cfg.OpenBaoAddr,
-			Mount:          cfg.OpenBaoKVMount,
-			KubernetesRole: cfg.OpenBaoRole,
-		})
-		if err != nil {
-			log.Error("init openbao client for app credentials", "err", err)
-			os.Exit(1)
+		// On AWS, app credentials and break-glass logins live in SSM.
+		var appSecrets carriersecrets.SecretClient
+		if cfg.AppSecretsSSMPrefix != "" {
+			appSecrets, err = newSSMSecrets(context.Background(), cfg.AppSecretsSSMPrefix)
+			if err != nil {
+				log.Error("init ssm client for app secrets", "err", err)
+				os.Exit(1)
+			}
 		}
-		wlAppCredsSM := appcredspkg.NewBaoSM(appCredsBao, cfg.AppCredsProjectID)
+		var wlAppCredsSM appcredspkg.SM
+		if appSecrets != nil {
+			wlAppCredsSM = appcredspkg.NewClientSM(appSecrets, cfg.AppCredsProjectID)
+		} else {
+			appCredsBao, err := bao.New(bao.Config{
+				Address:        cfg.OpenBaoAddr,
+				Mount:          cfg.OpenBaoKVMount,
+				KubernetesRole: cfg.OpenBaoRole,
+			})
+			if err != nil {
+				log.Error("init openbao client for app credentials", "err", err)
+				os.Exit(1)
+			}
+			wlAppCredsSM = appcredspkg.NewBaoSM(appCredsBao, cfg.AppCredsProjectID)
+		}
 		wlAppCredsSvc = appcredspkg.NewService(appcredspkg.Config{
 			ProjectID: cfg.AppCredsProjectID,
 			SM:        wlAppCredsSM,
@@ -1672,8 +1686,11 @@ func main() {
 			log.Error("break-glass: openbao client init failed — /admin/break-glass/login stays unmounted", "err", err)
 		} else {
 			breakGlassRepo := breakglass.NewRepository(conn)
-			breakGlassSecrets := breakglass.NewSecretManager(
-				breakglass.NewBaoSecretClient(carriersecrets.NewBaoClient(breakGlassBaoClient)))
+			var breakGlassStore carriersecrets.SecretClient = carriersecrets.NewBaoClient(breakGlassBaoClient)
+			if appSecrets != nil {
+				breakGlassStore = appSecrets
+			}
+			breakGlassSecrets := breakglass.NewSecretManager(breakglass.NewBaoSecretClient(breakGlassStore))
 			breakGlassAudit := breakglass.NewAuditEmitter(auditEmitter, breakGlassIPHMACKey)
 			var breakGlassSlack *breakglass.SlackClient
 			if cfg.BreakGlassSlackWebhookURL != "" {
@@ -2492,6 +2509,18 @@ func main() {
 			_, err := stockhold.NewRepository().Sweep(ctx, conn, 500)
 			return err
 		})
+		// Buyer artwork no order claimed. Unlike the others this one is load-bearing
+		// (photos of people), so a failure logs at Error every run.
+		if privateArtworkUploader != nil {
+			addSweep("43 * * * *", "personalisation upload sweep", func(ctx context.Context) error {
+				repo := personalisationupload.NewRepository(conn)
+				svc := personalisationupload.NewService(personalisationupload.Config{
+					DB: conn, Repo: repo, Uploader: privateArtworkUploader, Bucket: privateMediaBucket, Logger: log,
+				})
+				_, err := personalisationupload.NewSweeper(repo, svc, log).Sweep(ctx)
+				return err
+			})
+		}
 	}
 
 	bannerCron := trial.NewBannerCron(conn, log, nil)

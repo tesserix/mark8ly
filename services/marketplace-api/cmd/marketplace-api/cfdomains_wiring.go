@@ -12,6 +12,7 @@ import (
 
 	"github.com/mark8ly/marketplace-api/internal/cfdomains"
 	"github.com/mark8ly/marketplace-api/internal/domain"
+	"github.com/mark8ly/marketplace-api/internal/ssmsecrets"
 )
 
 // newCloudFrontDomains reads the multi-tenant distribution and connection
@@ -54,4 +55,14 @@ func (a cfDomainsAdapter) Deprovision(ctx context.Context, d string) error {
 
 func (a cfDomainsAdapter) CertStatus(ctx context.Context, d string) (bool, string, error) {
 	return a.p.CertStatus(ctx, d)
+}
+
+// newSSMSecrets returns the SSM-backed store for app credentials and
+// break-glass logins.
+func newSSMSecrets(ctx context.Context, prefix string) (*ssmsecrets.Client, error) {
+	cfg, err := awsconfig.LoadDefaultConfig(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("aws config: %w", err)
+	}
+	return ssmsecrets.New(ssm.NewFromConfig(cfg), prefix), nil
 }

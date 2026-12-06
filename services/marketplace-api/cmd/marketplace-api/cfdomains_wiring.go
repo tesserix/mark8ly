@@ -8,10 +8,12 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/cloudfront"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 
 	"github.com/mark8ly/marketplace-api/internal/cfdomains"
 	"github.com/mark8ly/marketplace-api/internal/domain"
+	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/ssmsecrets"
 )
 
@@ -65,4 +67,14 @@ func newSSMSecrets(ctx context.Context, prefix string) (*ssmsecrets.Client, erro
 		return nil, fmt.Errorf("aws config: %w", err)
 	}
 	return ssmsecrets.New(ssm.NewFromConfig(cfg), prefix), nil
+}
+
+// newSESEmail returns the SES sender for marketplace mail (billing, store
+// notifications, campaigns) when EMAIL_PRIMARY_PROVIDER=ses.
+func newSESEmail(ctx context.Context) (*email.SESSender, error) {
+	cfg, err := awsconfig.LoadDefaultConfig(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("aws config: %w", err)
+	}
+	return email.NewSESSender(sesv2.NewFromConfig(cfg)), nil
 }

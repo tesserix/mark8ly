@@ -329,6 +329,8 @@ export default $config({
       // resets) goes through SES; in the sandbox only to verified recipients.
       PLATFORM_ENABLED: "true",
       EMAIL_PROVIDER: "ses",
+      // Marketplace mail (billing, store notifications, campaigns) also goes through SES.
+      EMAIL_PRIMARY_PROVIDER: "ses",
       EMAIL_FROM: sender,
       ADMIN_BASE_URL_TEMPLATE: `https://{slug}-admin.${base}`,
       STOREFRONT_BASE_URL_TEMPLATE: `https://{slug}.${base}`,

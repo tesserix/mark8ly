@@ -58,7 +58,6 @@ class ReusableCIContract(unittest.TestCase):
             "nextjs-ci.yml",
             "secret-scan.yml",
             "container-ci.yml",
-            "container-release.yml",
         }
         self.assertEqual(expected, {name for name, _ in called})
         self.assertTrue(called)

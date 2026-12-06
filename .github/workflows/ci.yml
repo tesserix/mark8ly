@@ -82,8 +82,10 @@ jobs:
         @mark8ly/onboarding
         @repo/ui
       # picomatch ReDoS (GHSA-fc5q-39xc-vjpf) has no patched release; build-time
-      # globs only. Remove once fixed. Keep in step with scripts/ci/audit-dependencies.cjs.
-      audit_allowlist: GHSA-fc5q-39xc-vjpf
+      # globs only. glob@7 (GHSA-c6wh-w8c3-cv3g) is jest/Expo tooling whose only
+      # fix is a major. Remove each once fixed. Keep in step with
+      # scripts/ci/audit-dependencies.cjs.
+      audit_allowlist: GHSA-fc5q-39xc-vjpf GHSA-c6wh-w8c3-cv3g
     secrets:
       package_read_token: ${{ secrets.GHCR_PAT }}
 

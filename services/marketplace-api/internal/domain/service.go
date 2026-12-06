@@ -164,6 +164,7 @@ func (s *Service) RefreshCertStatus(ctx context.Context, storeID, id uuid.UUID) 
 	}
 	ready, message, err := s.provisioner.CertStatus(ctx, d.Domain)
 	if err != nil {
+		s.logger.Error("custom domain: certificate status check failed", "domain", d.Domain, "err", err)
 		errMsg := err.Error()
 		d.CertError = &errMsg
 		d.CertStatus = "failed"

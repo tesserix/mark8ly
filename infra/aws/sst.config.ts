@@ -280,7 +280,8 @@ export default $config({
       { actions: ["ssm:GetParameter"], resources: [paramArn("custom-domains")] },
       {
         actions: [
-          "cloudfront:CreateDistributionTenant", "cloudfront:GetDistributionTenant", "cloudfront:UpdateDistributionTenant",
+          "cloudfront:CreateDistributionTenant", "cloudfront:GetDistributionTenant", "cloudfront:GetDistributionTenantByDomain",
+          "cloudfront:UpdateDistributionTenant",
           "cloudfront:DeleteDistributionTenant", "cloudfront:GetManagedCertificateDetails",
           "cloudfront:GetDistribution", "cloudfront:GetConnectionGroup",
         ],

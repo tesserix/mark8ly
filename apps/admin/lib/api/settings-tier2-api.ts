@@ -256,10 +256,7 @@ export async function revokeSession(
     {
       method: "DELETE",
       cache: "no-store",
-      headers: {
-        "X-User-Id": session.userId,
-        "X-Tenant-Id": session.tenantId,
-      },
+      headers: readHeaders(session),
     },
   );
   if (res.status === 204 || res.ok) {
@@ -389,10 +386,7 @@ export async function removeDomain(
     {
       method: "DELETE",
       cache: "no-store",
-      headers: {
-        "X-User-Id": session.userId,
-        "X-Tenant-Id": session.tenantId,
-      },
+      headers: readHeaders(session),
     },
   );
   if (res.status === 204 || res.ok) {
@@ -620,11 +614,7 @@ export async function exportAuditLogsCSV(
   }`;
   const res = await fetch(url, {
     cache: "no-store",
-    headers: {
-      "X-User-Id": session.userId,
-      "X-Tenant-Id": session.tenantId,
-      Accept: "text/csv",
-    },
+    headers: { ...(readHeaders(session) as Record<string, string>), Accept: "text/csv" },
   });
 
   if (!res.ok) {

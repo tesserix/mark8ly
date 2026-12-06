@@ -274,6 +274,20 @@ export default $config({
     const shoppers = userPool("Shoppers", "shoppers");
     // SignUp, InitiateAuth and the other client calls are unauthenticated Cognito APIs; only
     // the Admin* calls need IAM. The API uses every Admin* call on sellers, two on shoppers.
+    // Adds and removes a distribution tenant per merchant domain; CloudFront requests the
+    // tenant's ACM certificate in the caller's name.
+    const domainPermissions = [
+      { actions: ["ssm:GetParameter"], resources: [paramArn("custom-domains")] },
+      {
+        actions: [
+          "cloudfront:CreateDistributionTenant", "cloudfront:GetDistributionTenant", "cloudfront:UpdateDistributionTenant",
+          "cloudfront:DeleteDistributionTenant", "cloudfront:GetManagedCertificateDetails",
+          "cloudfront:GetDistribution", "cloudfront:GetConnectionGroup",
+        ],
+        resources: [`arn:aws:cloudfront::${account}:*`],
+      },
+      { actions: ["acm:RequestCertificate", "acm:DescribeCertificate", "acm:ListCertificates"], resources: ["*"] },
+    ];
     const authPermissions = [
       { actions: ["cognito-idp:Admin*"], resources: [sellers.pool.arn] },
       { actions: ["cognito-idp:AdminGetUser", "cognito-idp:AdminDeleteUser"], resources: [shoppers.pool.arn] },
@@ -288,6 +302,10 @@ export default $config({
       // Stripe webhooks are registered against this host; unset, dev would claim prod's endpoint.
       // The storefront serves /api/v1/webhooks/* on it (api.<base> rides the *.<base> Router).
       MARKETPLACE_PUBLIC_API_BASE_URL: `https://api.${base}`,
+      // Custom domains: the multi-tenant distribution's ids, written below. A parameter, not
+      // env, because the distribution depends on the storefront, which depends on these APIs.
+      CUSTOM_DOMAINS_PARAM: `${ssmPrefix}/custom-domains`,
+      CUSTOM_DOMAIN_CNAME_TARGET: `edge.${base}`,
       // The former platform-api, served under /platform. Its mail (sign-in codes, invites,
       // resets) goes through SES; in the sandbox only to verified recipients.
       PLATFORM_ENABLED: "true",
@@ -470,7 +488,7 @@ export default $config({
           AWS_LWA_READINESS_CHECK_PATH: "/health",
           ...asLambdaSsm(secrets),
         },
-        permissions: [...ssmRead(secrets), mediaObjects, ...authPermissions],
+        permissions: [...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions],
       });
 
     const marketplaceBin = goBundle("marketplace-api", "../../services/marketplace-api", "./cmd/marketplace-api");
@@ -517,6 +535,10 @@ export default $config({
             }
           : {}),
         server: { architecture: "arm64", layers: [ssmLayer] },
+        // A fixed name, so the custom-domain distribution can find its function URL.
+        ...(app === "storefront"
+          ? { transform: { imageOptimizer: (a: sst.aws.FunctionArgs) => { a.name = `${$app.name}-${$app.stage}-StorefrontImage`; } } }
+          : {}),
         environment: { ...env, API_SIGV4_HOSTS: apiHosts, ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}) },
         permissions: [invokeApis, ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
       });
@@ -546,6 +568,91 @@ export default $config({
         SESSION_ENCRYPT_KEY: "marketplace-api/customer-session-secret",
       },
     );
+    // ─── Merchants' own domains (CloudFront SaaS Manager) ─────────────────
+    // One multi-tenant distribution serves every custom domain from the same
+    // storefront origins; marketplace-api adds a distribution tenant per domain
+    // (CloudFront issues and renews its certificate). Merchants CNAME to
+    // edge.<base>, the connection group's routing endpoint.
+    const customDomains = (() => {
+      if (!web) return undefined;
+      const host = (u: $util.Input<string>) => $util.output(u).apply((v) => new URL(v).hostname);
+      const imageFn = aws.lambda.getFunctionUrlOutput(
+        { functionName: `${$app.name}-${$app.stage}-StorefrontImage` },
+        { dependsOn: [storefrontSite] },
+      );
+      const oac = new aws.cloudfront.OriginAccessControl("CustomDomainsAssetsOac", {
+        originAccessControlOriginType: "s3",
+        signingBehavior: "always",
+        signingProtocol: "sigv4",
+      });
+      // OpenNext reads the shopper's host from x-forwarded-host (the Router does the same).
+      const forwardHost = new aws.cloudfront.Function("CustomDomainsForwardHost", {
+        runtime: "cloudfront-js-2.0",
+        code: "function handler(event){event.request.headers['x-forwarded-host']=event.request.headers.host;return event.request;}",
+      });
+      // AWS managed policies.
+      const cachingDisabled = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
+      const cachingOptimized = "658327ea-f89d-4fab-a63d-7e88639e58f6";
+      const allViewerExceptHost = "b689b0a8-53d0-40ab-baf2-68738e2966ac";
+      const imageCache = new aws.cloudfront.CachePolicy("CustomDomainsImageCache", {
+        defaultTtl: 86400, maxTtl: 31536000, minTtl: 0,
+        parametersInCacheKeyAndForwardedToOrigin: {
+          cookiesConfig: { cookieBehavior: "none" },
+          headersConfig: { headerBehavior: "whitelist", headers: { items: ["accept"] } },
+          queryStringsConfig: { queryStringBehavior: "all" },
+          enableAcceptEncodingBrotli: true, enableAcceptEncodingGzip: true,
+        },
+      });
+      const all = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"];
+      const get = ["GET", "HEAD", "OPTIONS"];
+      const custom = [{ httpPort: 80, httpsPort: 443, originProtocolPolicy: "https-only", originSslProtocols: ["TLSv1.2"] }];
+      const fa = [{ eventType: "viewer-request", functionArn: forwardHost.arn }];
+      const assets = (pathPattern: string) => ({
+        pathPattern, targetOriginId: "assets", viewerProtocolPolicy: "redirect-to-https", compress: true,
+        cachePolicyId: cachingOptimized, allowedMethods: { items: get, cachedMethods: ["GET", "HEAD"] },
+      });
+      const distribution = new aws.cloudfront.MultitenantDistribution("CustomDomains", {
+        comment: `${$app.stage} merchant custom domains`,
+        enabled: true,
+        httpVersion: "http2and3",
+        tenantConfig: {},
+        viewerCertificate: { cloudfrontDefaultCertificate: true },
+        restrictions: { geoRestriction: { restrictionType: "none" } },
+        origins: [
+          { id: "server", domainName: host(storefrontSite.nodes.server.url), customOriginConfigs: custom },
+          { id: "image", domainName: host(imageFn.functionUrl), customOriginConfigs: custom },
+          { id: "assets", domainName: storefrontSite.nodes.assets.nodes.bucket.bucketRegionalDomainName, originPath: "/_assets", originAccessControlId: oac.id },
+        ],
+        cacheBehaviors: [
+          assets("/_next/static/*"),
+          assets("/favicon.ico"),
+          assets("/icon-*"),
+          {
+            pathPattern: "/_next/image*", targetOriginId: "image", viewerProtocolPolicy: "redirect-to-https", compress: true,
+            cachePolicyId: imageCache.id, allowedMethods: { items: get, cachedMethods: ["GET", "HEAD"] },
+            functionAssociations: fa,
+          },
+        ],
+        defaultCacheBehavior: {
+          targetOriginId: "server", viewerProtocolPolicy: "redirect-to-https", compress: true,
+          cachePolicyId: cachingDisabled, originRequestPolicyId: allViewerExceptHost,
+          allowedMethods: { items: all, cachedMethods: ["GET", "HEAD"] },
+          functionAssociations: fa,
+        },
+      });
+      const group = new aws.cloudfront.ConnectionGroup("CustomDomainsEdge", { name: `${$app.name}-${$app.stage}-edge`, enabled: true });
+      new aws.route53.Record("CustomDomainsEdgeRecord", {
+        zoneId: aws.route53.getZoneOutput({ name: base }).zoneId,
+        name: `edge.${base}`, type: "CNAME", ttl: 300, records: [group.routingEndpoint],
+      });
+      new aws.ssm.Parameter("CustomDomainsParam", {
+        name: `${ssmPrefix}/custom-domains`,
+        type: "String",
+        value: $jsonStringify({ distributionId: distribution.id, connectionGroupId: group.id }),
+      });
+      return { distribution, group };
+    })();
+
     const adminSite = web
       ? site(
           "Admin",

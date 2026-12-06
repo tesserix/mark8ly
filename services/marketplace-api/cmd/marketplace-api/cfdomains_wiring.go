@@ -1,0 +1,57 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/cloudfront"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
+
+	"github.com/mark8ly/marketplace-api/internal/cfdomains"
+	"github.com/mark8ly/marketplace-api/internal/domain"
+)
+
+// newCloudFrontDomains reads the multi-tenant distribution and connection
+// group ids SST writes to param, and returns a provisioner for them.
+func newCloudFrontDomains(ctx context.Context, param string) (domain.Provisioner, error) {
+	cfg, err := awsconfig.LoadDefaultConfig(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("aws config: %w", err)
+	}
+	out, err := ssm.NewFromConfig(cfg).GetParameter(ctx, &ssm.GetParameterInput{Name: aws.String(param)})
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", param, err)
+	}
+	var ids struct {
+		DistributionID    string `json:"distributionId"`
+		ConnectionGroupID string `json:"connectionGroupId"`
+	}
+	if err := json.Unmarshal([]byte(aws.ToString(out.Parameter.Value)), &ids); err != nil || ids.DistributionID == "" || ids.ConnectionGroupID == "" {
+		return nil, fmt.Errorf("%s: want {distributionId, connectionGroupId}: %v", param, err)
+	}
+	// CloudFront's control plane lives in us-east-1.
+	cf := cloudfront.NewFromConfig(cfg, func(o *cloudfront.Options) { o.Region = "us-east-1" })
+	return cfDomainsAdapter{cfdomains.New(cf, ids.DistributionID, ids.ConnectionGroupID)}, nil
+}
+
+type cfDomainsAdapter struct{ p *cfdomains.Provisioner }
+
+func (a cfDomainsAdapter) Provision(ctx context.Context, d string) (*domain.ProvisionResult, error) {
+	res, err := a.p.Provision(ctx, d)
+	if err != nil {
+		return nil, err
+	}
+	// The column held the cert-manager Secret name on GKE; here, the tenant id.
+	return &domain.ProvisionResult{CertSecretName: res.TenantID}, nil
+}
+
+func (a cfDomainsAdapter) Deprovision(ctx context.Context, d string) error {
+	return a.p.Deprovision(ctx, d)
+}
+
+func (a cfDomainsAdapter) CertStatus(ctx context.Context, d string) (bool, string, error) {
+	return a.p.CertStatus(ctx, d)
+}

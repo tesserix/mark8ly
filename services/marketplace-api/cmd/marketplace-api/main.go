@@ -11,6 +11,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -649,10 +650,19 @@ func main() {
 	if domainProvisioner != nil {
 		provIface = k8sprovAdapter{p: domainProvisioner}
 	}
+	// AWS: CloudFront SaaS Manager instead of cert-manager + Istio.
+	if param := os.Getenv("CUSTOM_DOMAINS_PARAM"); param != "" {
+		if p, err := newCloudFrontDomains(context.Background(), param); err != nil {
+			log.Error("custom domains: cloudfront provisioner unavailable; domains will stay pending", "err", err)
+		} else {
+			provIface = p
+		}
+	}
+	cnameTarget := cmp.Or(os.Getenv("CUSTOM_DOMAIN_CNAME_TARGET"), "edge.mark8ly.com")
 	// Cloudflare auto-DNS client. Hardcoded edge target matches the A
 	// record provisioned out of band on edge.mark8ly.com — keep in
 	// sync with the manual flow's "Option A" IP.
-	cfAPIClient := cfclient.New("edge.mark8ly.com")
+	cfAPIClient := cfclient.New(cnameTarget)
 	// Adapt the carriersecrets.Store onto domain.SecretStore. Same
 	// underlying GSM-or-inline plumbing already in use for shipping /
 	// payment carrier credentials, just scoped to a different bucket.
@@ -668,6 +678,7 @@ func main() {
 		// there is nothing extra to deploy; rotating it re-issues every
 		// outstanding domain token.
 		ChallengeSecret: cfg.EncryptionKey,
+		CnameTarget:     cnameTarget,
 		Logger:          log,
 	})
 	domainStoresRepo := stores.NewRepository(conn)

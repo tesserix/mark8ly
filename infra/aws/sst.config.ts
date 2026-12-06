@@ -359,6 +359,9 @@ export default $config({
             ...marketplaceEnv,
             MODE: "admin",
             RUN_WORKERS: "true",
+            // GKE ran tracking sync (2 min), refund sweep (5 min) and stock-hold sweep (hourly)
+            // as CronJobs; this one task runs them instead. Keep the task count at one.
+            IN_PROCESS_SWEEPS: "true",
             HTTP_PORT: "8087",
             METRICS_PORT: "9091",
             ...fgaEnv("http://localhost:8080"),

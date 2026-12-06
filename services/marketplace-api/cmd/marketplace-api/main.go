@@ -756,6 +756,10 @@ func main() {
 	// (registered outside the admin-mode block) can reference it for the
 	// hard-delete runner's Stripe customer deletion step.
 	var billingStripeClient *billingstripe.Client
+	// In-process replacements for GKE's tracking-sync and refund-sweep CronJobs
+	// (IN_PROCESS_SWEEPS, AWS only). Set in the admin wiring, run by the scheduler.
+	var trackingSync func(context.Context) admin.SyncSummary
+	var refundSweep func(context.Context) (int, error)
 
 	// tenantDiscountSvc is hoisted for the same reason and one more: it is
 	// used in THREE places at two different depths — the two
@@ -1160,6 +1164,11 @@ func main() {
 			}()
 		}
 		refundCoordinator = refundCoordinator.WithShipmentCanceller(cancelShipmentsAsync)
+		trackingSync = shipmentsHandler.RunTrackingSync
+		// enabled=true like cmd/refund-sweep-cron: the sweep is the recovery path
+		// for the REFUND_GATEWAY_ENABLED kill switch.
+		sweepCoord := orderrefund.NewCoordinator(conn, refundResolver, paymentSvc, orderSvc, orderRepo, true).WithLogger(log)
+		refundSweep = func(ctx context.Context) (int, error) { return sweepCoord.ResumePending(ctx, 5*time.Minute, 200) }
 		ordersHandler = ordersHandler.WithShipmentCanceller(cancelShipmentsAsync)
 
 		// Public Delhivery webhook receiver — same carrier-secret resolution
@@ -2437,6 +2446,42 @@ func main() {
 	// P5 trial + anomaly crons — daily lifecycle work routed through the shared
 	// scheduler pattern the orphan cron established.
 	trialScheduler := cron.New()
+
+	// GKE runs these as CronJobs; on AWS the single workers task runs them
+	// (IN_PROCESS_SWEEPS=true there only, so GKE never double-runs them).
+	if os.Getenv("IN_PROCESS_SWEEPS") == "true" {
+		addSweep := func(spec, name string, run func(context.Context) error) {
+			if _, err := trialScheduler.AddFunc(spec, func() {
+				ctx, cancel := context.WithTimeout(workerCtx, 110*time.Second)
+				defer cancel()
+				if err := run(ctx); err != nil {
+					log.Error(name+" failed", "err", err)
+				}
+			}); err != nil {
+				log.Error("register "+name, "err", err)
+			}
+		}
+		if trackingSync != nil {
+			addSweep("@every 2m", "tracking sync", func(ctx context.Context) error {
+				sum := trackingSync(ctx)
+				log.Info("tracking sync done", "examined", sum.Examined, "updated", sum.Updated, "errors", sum.Errors)
+				return nil
+			})
+		}
+		if refundSweep != nil {
+			addSweep("@every 5m", "refund sweep", func(ctx context.Context) error {
+				n, err := refundSweep(ctx)
+				if err == nil && n > 0 {
+					log.Info("refund sweep done", "resumed", n)
+				}
+				return err
+			})
+		}
+		addSweep("17 * * * *", "stock-hold sweep", func(ctx context.Context) error {
+			_, err := stockhold.NewRepository().Sweep(ctx, conn, 500)
+			return err
+		})
+	}
 
 	bannerCron := trial.NewBannerCron(conn, log, nil)
 	if _, err := trialScheduler.AddFunc(trial.BannerSpec, func() {

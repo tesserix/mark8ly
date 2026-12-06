@@ -6,6 +6,10 @@
 
 declare module "sst" {
   export interface Resource {
+    "Admin": {
+      "type": "sst.aws.Nextjs"
+      "url": string
+    }
     "Backend": {
       "service": string
       "type": "sst.aws.Service"
@@ -21,6 +25,24 @@ declare module "sst" {
       "port": number
       "type": "sst.aws.Postgres"
       "username": string
+    }
+    "LinkUser": {
+      "assignPublicIp": boolean
+      "cluster": string
+      "containers": any
+      "securityGroups": any
+      "subnets": any
+      "taskDefinition": string
+      "type": "sst.aws.Task"
+    }
+    "Mail": {
+      "configSet": string
+      "sender": string
+      "type": "sst.aws.Email"
+    }
+    "MailEvents": {
+      "arn": string
+      "type": "sst.aws.SnsTopic"
     }
     "MarketplaceAdmin": {
       "name": string
@@ -53,15 +75,6 @@ declare module "sst" {
       "type": "sst.aws.Nextjs"
       "url": string
     }
-    "OpenfgaMigrate": {
-      "assignPublicIp": boolean
-      "cluster": string
-      "containers": any
-      "securityGroups": any
-      "subnets": any
-      "taskDefinition": string
-      "type": "sst.aws.Task"
-    }
     "PlatformMigrate": {
       "assignPublicIp": boolean
       "cluster": string
@@ -71,8 +84,30 @@ declare module "sst" {
       "taskDefinition": string
       "type": "sst.aws.Task"
     }
+    "Sellers": {
+      "id": string
+      "type": "sst.aws.CognitoUserPool"
+    }
+    "SellersApi": {
+      "id": string
+      "secret": string
+      "type": "sst.aws.CognitoUserPoolClient"
+    }
+    "Shoppers": {
+      "id": string
+      "type": "sst.aws.CognitoUserPool"
+    }
+    "ShoppersApi": {
+      "id": string
+      "secret": string
+      "type": "sst.aws.CognitoUserPoolClient"
+    }
     "Storefront": {
       "type": "sst.aws.Nextjs"
+      "url": string
+    }
+    "Web": {
+      "type": "sst.aws.Router"
       "url": string
     }
   }

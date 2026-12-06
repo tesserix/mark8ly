@@ -191,8 +191,12 @@ export default $config({
     });
     if (!prod) {
       const fs = await import("node:fs");
+      // CI has no gitignored file and passes the list in DEV_RECIPIENTS; a CI run with neither
+      // must fail, because an empty list deletes every verified recipient.
       const file = `${$cli.paths.root}/dev-recipients.json`;
-      const recipients: unknown = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
+      const raw = process.env.DEV_RECIPIENTS || (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+      if (!raw && process.env.CI) throw new Error("DEV_RECIPIENTS is not set; refusing to delete the SES recipients");
+      const recipients: unknown = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(recipients) || !recipients.every((r) => typeof r === "string" && r.includes("@")))
         throw new Error("dev-recipients.json must be a JSON array of email addresses");
       recipients.forEach((email, i) => new aws.sesv2.EmailIdentity(`MailRecipient${i}`, { emailIdentity: email }));

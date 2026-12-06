@@ -31,6 +31,9 @@ interface StoresListProps {
 }
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
+// A slug ending in "admin" would be served the admin app (*admin.<base>); the
+// server refuses it too (store.ValidateNewSlug).
+const isReservedSlug = (slug: string) => slug.endsWith("admin");
 
 const schema = z.object({
   name: z
@@ -42,7 +45,8 @@ const schema = z.object({
     .string()
     .min(3, "3-63 characters, lowercase letters, numbers, and hyphens")
     .max(63, "Must be 63 characters or fewer")
-    .regex(SLUG_PATTERN, "Lowercase letters, numbers, and hyphens only"),
+    .regex(SLUG_PATTERN, "Lowercase letters, numbers, and hyphens only")
+    .refine((s) => !isReservedSlug(s), 'Store URLs can\'t end in "admin"'),
   countryCode: z.string().min(1, "Please select a country"),
   currencyCode: z.string().min(1, "Please select a currency"),
 });
@@ -257,7 +261,7 @@ function AddStoreForm({
       setSlugAvailability({ state: "idle" });
       return;
     }
-    if (!SLUG_PATTERN.test(watchedSlug)) {
+    if (!SLUG_PATTERN.test(watchedSlug) || isReservedSlug(watchedSlug)) {
       setSlugAvailability({ state: "idle" });
       return;
     }

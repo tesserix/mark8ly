@@ -1,6 +1,5 @@
 // Package slack posts operator notices to a Slack channel through an incoming
-// webhook. It has the same shape as rocketchat.Poster so the outbox handlers
-// can use either.
+// webhook.
 package slack
 
 import (

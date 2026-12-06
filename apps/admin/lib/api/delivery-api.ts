@@ -9,8 +9,9 @@ import type {
 
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
-const MARKETPLACE_INTERNAL_AUTH =
-  process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+function marketplaceInternalAuth(): string {
+  return process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+}
 
 export type ShippingMode = "carrier" | "own";
 
@@ -56,7 +57,7 @@ function headers(session: SessionHeaders, json = false): HeadersInit {
     Accept: "application/json",
   };
   if (json) h["Content-Type"] = "application/json";
-  if (MARKETPLACE_INTERNAL_AUTH) h["X-Internal-Auth"] = MARKETPLACE_INTERNAL_AUTH;
+  if (marketplaceInternalAuth()) h["X-Internal-Auth"] = marketplaceInternalAuth();
   return h;
 }
 

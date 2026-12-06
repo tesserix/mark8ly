@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -71,7 +72,9 @@ type ServiceConfig struct {
 	// disables the ownership proof, which is what local dev wants and
 	// what config.Validate forbids in prod.
 	ChallengeSecret string
-	Logger          *slog.Logger
+	// CnameTarget is the host merchants point their domain at; edge.mark8ly.com when empty.
+	CnameTarget string
+	Logger      *slog.Logger
 }
 
 // Provisioner is the k8s provisioning interface consumed by Service.
@@ -100,6 +103,7 @@ type Service struct {
 	resolver        domainvalidate.Resolver
 	dns             DNSResolver
 	challengeSecret string
+	cnameTarget     string
 	logger          *slog.Logger
 }
 
@@ -117,6 +121,7 @@ func NewService(cfg ServiceConfig) *Service {
 		resolver:        cfg.Resolver,
 		dns:             dns,
 		challengeSecret: cfg.ChallengeSecret,
+		cnameTarget:     cmp.Or(cfg.CnameTarget, "edge.mark8ly.com"),
 		logger:          cfg.Logger,
 	}
 }
@@ -159,6 +164,7 @@ func (s *Service) RefreshCertStatus(ctx context.Context, storeID, id uuid.UUID) 
 	}
 	ready, message, err := s.provisioner.CertStatus(ctx, d.Domain)
 	if err != nil {
+		s.logger.Error("custom domain: certificate status check failed", "domain", d.Domain, "err", err)
 		errMsg := err.Error()
 		d.CertError = &errMsg
 		d.CertStatus = "failed"
@@ -228,7 +234,8 @@ func (s *Service) Add(ctx context.Context, in AddInput) (*CustomDomain, error) {
 	// Merchants CNAME their domain here so TLS terminates at our gateway
 	// where the per-domain cert lives — Cloudflare edge doesn't have
 	// certs for arbitrary merchant domains, so we bypass CF entirely.
-	cnameTarget := "edge.mark8ly.com"
+	// On AWS it is edge.<base>, the CloudFront connection group (CUSTOM_DOMAIN_CNAME_TARGET).
+	cnameTarget := s.cnameTarget
 
 	// For the Cloudflare path, write the token to the SecretStore
 	// BEFORE creating the row so a failure leaves no orphan record

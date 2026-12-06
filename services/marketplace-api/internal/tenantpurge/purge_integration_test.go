@@ -563,3 +563,48 @@ func TestIntegration_Purge_RejectsNonUUIDStoreIDAndRollsBack(t *testing.T) {
 	require.EqualValues(t, 1, countRows(t, db, "stores", "tenant_id", tenantID),
 		"the failed purge must roll back, leaving the tenant's store intact")
 }
+
+// On AWS the app role does not own the per-store sequences (the migrator
+// does, via migration 157's SECURITY DEFINER trigger), and only an owner may
+// DROP a sequence. Purge must still drop them when run as a non-owner.
+func TestIntegration_Purge_DropsPerStoreSequencesAsNonOwner(t *testing.T) {
+	db := testdb.NewDB(t, domainTablesToCleanup...)
+	ctx := context.Background()
+
+	tenantID := uuid.NewString()
+	storeID := seedStore(t, db, tenantID)
+	underscored := strings.ReplaceAll(storeID, "-", "_")
+	t.Cleanup(func() {
+		db.Exec("DROP SEQUENCE IF EXISTS mk_seq_order_" + underscored)
+		db.Exec("DROP SEQUENCE IF EXISTS mk_seq_return_" + underscored)
+	})
+
+	role := "purge_nonowner_" + strings.ReplaceAll(uuid.NewString()[:8], "-", "")
+	require.NoError(t, db.Exec("CREATE ROLE "+role+" NOLOGIN").Error)
+	t.Cleanup(func() {
+		db.Exec("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM " + role)
+		db.Exec("REVOKE ALL ON SCHEMA public FROM " + role)
+		db.Exec("DROP ROLE IF EXISTS " + role)
+	})
+	require.NoError(t, db.Exec("GRANT USAGE ON SCHEMA public TO "+role).Error)
+	require.NoError(t, db.Exec("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "+role).Error)
+
+	// The AWS situation: a plain DROP by the non-owner is refused.
+	plain := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SET LOCAL ROLE " + role).Error; err != nil {
+			return err
+		}
+		return tx.Exec("DROP SEQUENCE mk_seq_order_" + underscored).Error
+	})
+	require.Error(t, plain, "a non-owner must not be able to DROP the sequence directly")
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SET LOCAL ROLE " + role).Error; err != nil {
+			return err
+		}
+		_, err := tenantpurge.Purge(ctx, tx, tenantID, []string{storeID})
+		return err
+	})
+	require.NoError(t, err, "Purge as a non-owner role")
+	require.EqualValues(t, 0, countSequencesForStore(t, db, storeID))
+}

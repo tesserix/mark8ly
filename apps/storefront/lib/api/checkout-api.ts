@@ -16,7 +16,9 @@ const IS_BROWSER = typeof window !== "undefined";
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
 
-const STOREFRONT_KEY = process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+function storefrontKey(): string {
+  return process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
+}
 
 function commonHeaders(): HeadersInit {
   const headers: Record<string, string> = {
@@ -25,8 +27,8 @@ function commonHeaders(): HeadersInit {
   };
   // Only the server has the storefront key. In the browser we rely on
   // the proxy route to attach it.
-  if (!IS_BROWSER && STOREFRONT_KEY) {
-    headers["X-Storefront-Key"] = STOREFRONT_KEY;
+  if (!IS_BROWSER && storefrontKey()) {
+    headers["X-Storefront-Key"] = storefrontKey();
   }
   return headers;
 }

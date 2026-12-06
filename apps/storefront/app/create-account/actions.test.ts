@@ -45,6 +45,10 @@ vi.mock("@/lib/auth/auth-bff-customer", async () => {
   };
 });
 
+vi.mock("@/lib/auth/current-store-name", () => ({
+  currentStoreName: vi.fn(async () => "The Bondi Store"),
+}));
+
 vi.mock("@/lib/api/server/platformInternal", () => ({
   platformInternalFetch: vi.fn(),
 }));
@@ -147,7 +151,7 @@ describe("registerCustomer", () => {
     });
 
     expect(registerCustomerAccountMock).toHaveBeenCalledWith(
-      expect.objectContaining({ email: "shopper@example.com" }),
+      expect.objectContaining({ email: "shopper@example.com", storeName: "The Bondi Store" }),
     );
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -258,6 +262,44 @@ describe("verifyCustomerEmail", () => {
     expect(result.ok).toBe(true);
     expect(cookiesSetSpy).toHaveBeenCalledWith(
       expect.objectContaining({ name: "mp_customer_session", domain: HOST }),
+    );
+  });
+
+  it("joins the store it signed up at, then mints the session — a brand-new shopper is not yet a member", async () => {
+    verifyCustomerEmailCodeMock.mockResolvedValue({ kind: "verified" });
+    fetchSpy.mockImplementation(async (url: string) =>
+      String(url).endsWith("/account/membership")
+        ? { ok: true, json: async () => ({ data: { member: false } }) }
+        : { ok: true, json: async () => ({ data: {} }) },
+    );
+    const { verifyCustomerEmail } = await loadActions();
+
+    const result = await verifyCustomerEmail(verifyInput);
+
+    expect(result.ok).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/stores/shop/account/join"),
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(cookiesSetSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "mp_customer_session", domain: HOST }),
+    );
+  });
+
+  it("sets no session when joining the store fails", async () => {
+    verifyCustomerEmailCodeMock.mockResolvedValue({ kind: "verified" });
+    fetchSpy.mockImplementation(async (url: string) =>
+      String(url).endsWith("/account/join")
+        ? { ok: false, json: async () => ({ error: "account_blocked" }) }
+        : { ok: true, json: async () => ({ data: { member: false } }) },
+    );
+    const { verifyCustomerEmail } = await loadActions();
+
+    const result = await verifyCustomerEmail(verifyInput);
+
+    expect(result).toMatchObject({ ok: false, code: "account_blocked" });
+    expect(cookiesSetSpy).not.toHaveBeenCalledWith(
+      expect.objectContaining({ name: "mp_customer_session" }),
     );
   });
 

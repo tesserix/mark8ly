@@ -14,8 +14,9 @@
 export const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
 
-const MARKETPLACE_INTERNAL_AUTH =
-  process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+function marketplaceInternalAuth(): string {
+  return process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+}
 
 /** Session headers as they arrive from Next middleware. */
 export interface SessionHeaders {
@@ -309,8 +310,8 @@ export function commonHeaders(session: SessionHeaders): HeadersInit {
   if (session.email) {
     headers["X-User-Email"] = session.email;
   }
-  if (MARKETPLACE_INTERNAL_AUTH) {
-    headers["X-Internal-Auth"] = MARKETPLACE_INTERNAL_AUTH;
+  if (marketplaceInternalAuth()) {
+    headers["X-Internal-Auth"] = marketplaceInternalAuth();
   }
   return headers;
 }
@@ -324,8 +325,8 @@ function readHeaders(session: SessionHeaders): HeadersInit {
   if (session.email) {
     headers["X-User-Email"] = session.email;
   }
-  if (MARKETPLACE_INTERNAL_AUTH) {
-    headers["X-Internal-Auth"] = MARKETPLACE_INTERNAL_AUTH;
+  if (marketplaceInternalAuth()) {
+    headers["X-Internal-Auth"] = marketplaceInternalAuth();
   }
   return headers;
 }

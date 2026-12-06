@@ -4,8 +4,9 @@ import { resolveAuth } from "@/lib/auth/serverSession";
 
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
-const MARKETPLACE_INTERNAL_AUTH =
-  process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+function marketplaceInternalAuth(): string {
+  return process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+}
 
 const HOP_BY_HOP = new Set([
   "connection",
@@ -61,8 +62,8 @@ export async function proxyAdminApi(
   // Earlier this proxy omitted the header — every /subscription,
   // /notifications/unread-count etc. request 401'd, surfaced as a
   // mid-session "Session expired" toast.
-  if (MARKETPLACE_INTERNAL_AUTH) {
-    upstreamHeaders["X-Internal-Auth"] = MARKETPLACE_INTERNAL_AUTH;
+  if (marketplaceInternalAuth()) {
+    upstreamHeaders["X-Internal-Auth"] = marketplaceInternalAuth();
   }
   const contentType = request.headers.get("content-type");
   if (contentType) {

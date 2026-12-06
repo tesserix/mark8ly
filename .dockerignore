@@ -43,3 +43,8 @@ docs
 
 # Dev-only infra
 infra/dev
+
+# sst (the line SST adds, plus where the app actually lives)
+.sst
+infra/aws/.sst
+infra/aws/node_modules

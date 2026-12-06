@@ -7,12 +7,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MARKETPLACE_API_URL = process.env.MARKETPLACE_API_URL || "http://localhost:8080";
-const INTERNAL_SECRET = process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+function internalSecret(): string {
+  return process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+}
 
 async function lookup(slug: string, kind: string, id: string): Promise<WatermarkSource | null> {
   const res = await fetch(
     `${MARKETPLACE_API_URL}/internal/watermark-source/${encodeURIComponent(slug)}/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`,
-    { headers: { "X-Internal-Auth": INTERNAL_SECRET }, cache: "no-store", signal: AbortSignal.timeout(3000) },
+    { headers: { "X-Internal-Auth": internalSecret() }, cache: "no-store", signal: AbortSignal.timeout(3000) },
   );
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`watermark-source ${res.status}`);

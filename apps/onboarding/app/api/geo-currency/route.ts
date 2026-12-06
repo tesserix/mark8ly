@@ -24,7 +24,9 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request): NextResponse {
-  const currency = countryToCurrency(request.headers.get("CF-IPCountry"));
+  const currency = countryToCurrency(
+    request.headers.get("CF-IPCountry") ?? request.headers.get("CloudFront-Viewer-Country"),
+  );
 
   return NextResponse.json(
     { currency },

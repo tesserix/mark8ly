@@ -3,16 +3,16 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // Issue #679 — pins the accept-invite form:
-//   1. The password goes to acceptInviteWithZitadel.
+//   1. The password goes to acceptInvite.
 //   2. The browser is handed to the Zitadel login flow by full-page nav.
 //   3. provisioning_failed renders as something the invitee can act on.
 //   4. There is no Google button — that path was GIP end to end.
 
-const acceptInviteWithZitadel = vi.fn();
+const acceptInvite = vi.fn();
 
 vi.mock("@/app/accept-invite/actions", () => ({
-  acceptInviteWithZitadel: (...args: unknown[]) =>
-    acceptInviteWithZitadel(...args),
+  acceptInvite: (...args: unknown[]) =>
+    acceptInvite(...args),
 }));
 
 import { AcceptInviteForm } from "./AcceptInviteForm";
@@ -28,7 +28,7 @@ const assign = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  acceptInviteWithZitadel.mockResolvedValue({
+  acceptInvite.mockResolvedValue({
     ok: true,
     tenantId: "tenant-1",
     signInUrl: "/login/authorize?returnUrl=%2Fdashboard",
@@ -46,7 +46,7 @@ async function submitExistingAccount(password = "Not-A-Real-Password-1!") {
 }
 
 describe("AcceptInviteForm", () => {
-  it("sends the password to acceptInviteWithZitadel", async () => {
+  it("sends the password to acceptInvite", async () => {
     render(
       <AcceptInviteForm token="invite-token" invitation={invitation} />,
     );
@@ -54,12 +54,13 @@ describe("AcceptInviteForm", () => {
     await submitExistingAccount();
 
     await waitFor(() =>
-      expect(acceptInviteWithZitadel).toHaveBeenCalledTimes(1),
+      expect(acceptInvite).toHaveBeenCalledTimes(1),
     );
-    expect(acceptInviteWithZitadel).toHaveBeenCalledWith({
+    expect(acceptInvite).toHaveBeenCalledWith({
       token: "invite-token",
       email: "staff@example.com",
       password: "Not-A-Real-Password-1!",
+      tenantSlug: "bondi-store",
     });
   });
 
@@ -78,7 +79,7 @@ describe("AcceptInviteForm", () => {
   });
 
   it("renders a provisioning_failed message the invitee can act on", async () => {
-    acceptInviteWithZitadel.mockResolvedValue({
+    acceptInvite.mockResolvedValue({
       ok: false,
       code: "provisioning_failed",
       message:
@@ -110,7 +111,7 @@ describe("AcceptInviteForm", () => {
       await screen.findByText(/at least 12 characters/i),
     ).toBeTruthy();
     // The whole point: it never reaches the server.
-    expect(acceptInviteWithZitadel).not.toHaveBeenCalled();
+    expect(acceptInvite).not.toHaveBeenCalled();
   });
 
   it("shows the full requirements before the first submit", () => {
@@ -130,7 +131,7 @@ describe("AcceptInviteForm", () => {
     // Client validation and the server's policy can drift; the server is
     // authoritative, so its message has to be renderable even for a
     // password the client accepted.
-    acceptInviteWithZitadel.mockResolvedValue({
+    acceptInvite.mockResolvedValue({
       ok: false,
       code: "password_policy",
       message: "That password needs a symbol, for example ! ? @ or #.",

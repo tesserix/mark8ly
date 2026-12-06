@@ -1,0 +1,262 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	cip "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+
+	mpaudit "github.com/mark8ly/marketplace-api/internal/audit"
+	"github.com/mark8ly/marketplace-api/internal/auth/customer"
+	"github.com/mark8ly/marketplace-api/internal/auth/session"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/adminhandoff"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/audit"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/autologin"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/deviceguard"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/emailotp"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/loginotp"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/notify"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/usermfa"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/usersessions"
+	"github.com/mark8ly/marketplace-api/internal/authz"
+	authzpg "github.com/mark8ly/marketplace-api/internal/authz/pg"
+	"github.com/mark8ly/marketplace-api/internal/handlers/internalsvc"
+	"github.com/mark8ly/marketplace-api/internal/platform/identity"
+	"github.com/mark8ly/marketplace-api/internal/stores"
+	"github.com/mark8ly/marketplace-api/pkg/config"
+)
+
+// wiring_auth.go — seller sign-in (AUTH_ROUTES_ENABLED), the port of
+// services/auth-bff's cmd/server wiring minus Zitadel, plus the
+// Cognito-backed POST /auth/login. Mounted on the admin engine only.
+
+// authRouteDeps is what building the sign-in routes needs from main.
+type authRouteDeps struct {
+	cfg *config.Config
+	db  *sql.DB // the marketplace connection; the tables are in public
+	// authz is the configured client (OpenFGA or Postgres roles).
+	authz authz.Client
+	// tenants picks a tenant for a login that names none; nil under OpenFGA.
+	tenants signin.TenantLister
+	// password checks email + password; *identity.Cognito in production.
+	password signin.Authenticator
+	// send delivers sign-in codes and new-device alerts; nil when the
+	// platform half (and so its notification sender) is off.
+	send notify.SendFunc
+	// auditIngest serves POST /internal/audit-events.
+	auditIngest http.Handler
+	log         *slog.Logger
+}
+
+// setupAuthRoutes gathers main's pieces into authRouteDeps: the Cognito
+// seller pool, the Postgres role lister when roles live there, and the
+// audit ingest handler called in-process (no secret: it never leaves this
+// process).
+func setupAuthRoutes(cfg *config.Config, conn *gorm.DB, roles authz.Client, send notify.SendFunc,
+	emitter *mpaudit.Emitter, storeRepo stores.Repository, log *slog.Logger) (func(*gin.Engine), error) {
+	db, err := conn.DB()
+	if err != nil {
+		return nil, err
+	}
+	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	var tenants signin.TenantLister
+	if cfg.AuthzBackend == "postgres" {
+		tenants = authzpg.New(db)
+	}
+	ingest := gin.New()
+	internalsvc.NewAuditIngestHandler(emitter, storeRepo, log).Register(ingest.Group("/internal"), "")
+	return buildAuthRoutes(authRouteDeps{
+		cfg:         cfg,
+		db:          db,
+		authz:       roles,
+		tenants:     tenants,
+		password:    identity.NewCognito(cip.NewFromConfig(awsCfg), db, cfg.CognitoSellerPoolID, cfg.CognitoSellerClientID),
+		send:        send,
+		auditIngest: ingest,
+		log:         log,
+	})
+}
+
+// setupCustomerAuthRoutes builds the storefront's /auth/customer/* on the
+// Cognito shoppers pool, gated by the internal secret like auth-bff's were.
+func setupCustomerAuthRoutes(cfg *config.Config, log *slog.Logger) (func(*gin.Engine), error) {
+	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	customerAuth := customer.NewHandler(cip.NewFromConfig(awsCfg), cfg.CognitoShopperPoolID, cfg.CognitoShopperClientID, cfg.InternalAuthSecret, log)
+	return func(e *gin.Engine) { customerAuth.Register(e.Group("/auth")) }, nil
+}
+
+// buildAuthRoutes builds every sign-in handler and returns the function that
+// mounts them. Errors are configuration that sign-in cannot run without.
+func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
+	cfg, log := d.cfg, d.log
+	sessions, err := session.NewManager(session.Config{
+		CookieName: cfg.SessionCookieName,
+		Domain:     cfg.SessionCookieDomain,
+		// Plain-HTTP localhost drops a Secure cookie.
+		Secure:     cfg.Env != "dev",
+		EncryptKey: cfg.SessionEncryptKey,
+	})
+	if err != nil {
+		return nil, err
+	}
+	registry := usersessions.NewRepository(d.db)
+	mfaSvc, err := usermfa.NewService(d.db, cfg.SessionEncryptKey)
+	if err != nil {
+		return nil, err
+	}
+	auditClient := audit.New(d.auditIngest, log)
+
+	var notifier *notify.Client
+	if d.send != nil {
+		notifier = notify.New(notify.Config{
+			Send:         d.send,
+			SupportEmail: cfg.NotificationSupportEmail,
+			SecureURL:    cfg.NotificationSecurityURL,
+		})
+	} else {
+		log.Warn("auth: no notification sender (PLATFORM_ENABLED=false) — new-device alerts and email OTP are disabled")
+	}
+	devices, err := deviceguard.NewService(deviceguard.Config{
+		Store:    deviceguard.NewSessionStore(d.db),
+		Notifier: notifierOrNil(notifier),
+		Logger:   log,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Both halves or neither: a gate that cannot mail its code would block
+	// every login from a new device.
+	var otpIssuer autologin.ChallengeIssuer
+	var otpHandler *loginotp.Handler
+	if cfg.EmailOTPPepper != "" && notifier != nil {
+		otpSvc, err := emailotp.NewService(emailotp.Config{
+			Store:  emailotp.NewPostgresStore(d.db),
+			Pepper: cfg.EmailOTPPepper,
+		})
+		if err != nil {
+			return nil, err
+		}
+		gate := loginotp.NewGate(otpSvc, notifier, emailotp.DefaultTTL)
+		otpIssuer = gate
+		otpHandler = loginotp.NewHandler(loginotp.Config{
+			Gate:     gate,
+			Sessions: sessions,
+			Registry: registryAdapter{registry},
+			Logger:   log,
+		})
+	} else {
+		log.Warn("auth: email OTP disabled — set EMAIL_OTP_PEPPER and PLATFORM_ENABLED to gate unrecognised devices")
+	}
+
+	demoEmails := splitCSV(cfg.DemoLoginEmails)
+	if len(demoEmails) > 0 {
+		log.Warn("auth: demo accounts skip the new-device email OTP", "count", len(demoEmails))
+	}
+	autologinSvc := autologin.NewService(autologin.Config{
+		FGA:        d.authz,
+		Sessions:   sessions,
+		Registry:   registry,
+		MFA:        mfaSvc,
+		Devices:    devices,
+		EmailOTP:   otpIssuer,
+		Audit:      auditClient,
+		Logger:     log,
+		DemoEmails: demoEmails,
+	})
+
+	// Cognito accounts sign in with a password and nothing else.
+	passwordOnly := session.LinkedProvidersFunc(func(context.Context, string) ([]session.LinkedProvider, error) {
+		return []session.LinkedProvider{{ProviderID: "password"}}, nil
+	})
+	sessionHandler := session.NewHandler(sessions, d.authz).
+		WithRegistry(registry, log).
+		WithMFA(mfaSvc).
+		WithAudit(auditClient).
+		WithLinkedProviders(passwordOnly)
+	handoff := adminhandoff.NewHandler(adminhandoff.Config{
+		HMACKey:  cfg.SessionEncryptKey,
+		FGA:      d.authz,
+		Sessions: sessions,
+		Logger:   log,
+	})
+	login := signin.NewLoginHandler(signin.LoginConfig{
+		Auth:           d.password,
+		Complete:       autologinSvc,
+		Tenants:        d.tenants,
+		InternalSecret: cfg.InternalAuthSecret,
+		Logger:         log,
+	})
+	internalUsers := session.NewInternalUsersHandler(registry, mfaSvc, cfg.InternalAuthSecret, log).
+		WithLinkedProviders(passwordOnly)
+	mintSession := session.NewMintSessionHandler(sessions, cfg.InternalAuthSecret, log)
+	mfaHandler := usermfa.NewHandler(mfaSvc, log)
+
+	return func(e *gin.Engine) {
+		a := e.Group("/auth")
+		sessionHandler.Register(a)
+		handoff.Register(a)
+		login.Register(a)
+		if otpHandler != nil {
+			otpHandler.Register(a)
+		}
+		api := e.Group("/api/v1", session.RequireInternalAuthForUserHeader(cfg.InternalAuthSecret))
+		sessionHandler.RegisterAPI(api)
+		mfaHandler.Register(api)
+		internal := e.Group("/internal")
+		internalUsers.Register(internal)
+		mintSession.Register(internal)
+	}, nil
+}
+
+// notifierOrNil keeps deviceguard's `notifier != nil` check honest: a nil
+// *notify.Client in the interface would be a non-nil Notifier.
+func notifierOrNil(c *notify.Client) deviceguard.Notifier {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
+// registryAdapter bridges the session registry onto loginotp's interface.
+type registryAdapter struct{ repo *usersessions.Repository }
+
+func (a registryAdapter) CreateSession(ctx context.Context, p loginotp.CreateParams) error {
+	_, err := a.repo.Create(ctx, usersessions.CreateParams{
+		UserID:      p.UserID,
+		TenantID:    p.TenantID,
+		Device:      p.Device,
+		IPAddress:   p.IPAddress,
+		UserAgent:   p.UserAgent,
+		Fingerprint: p.Fingerprint,
+	})
+	if err != nil {
+		return fmt.Errorf("auth: record session: %w", err)
+	}
+	return nil
+}
+
+// splitCSV turns a comma-separated value into its trimmed, non-empty parts.
+func splitCSV(raw string) []string {
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
+}

@@ -489,6 +489,9 @@ func purgePlan(tenantID string, storeIDs []string) []deleteStep {
 		tenantScoped("support_tickets", tenantID),             // 000089: tenant_id, store_id (support_ticket_replies CASCADEs from it)
 		tenantScoped("outbox_events", tenantID),               // 000001: tenant_id
 		tenantScoped("idempotency_keys", tenantID),            // 000001: tenant_id
+		tenantScoped("tenant_members", tenantID),              // 000154: tenant_id, no FK (tenants are in platform)
+		storeScoped("store_members", storeIDs),                // 000154: store_id only, no FK to stores
+		tenantScoped("user_sessions", tenantID),               // 000156: tenant_id TEXT, session registry rows
 	)
 
 	// ------------------------------------------------------------------
@@ -630,13 +633,15 @@ func storeSequenceNames(storeIDs []string) ([]string, error) {
 // DROP either. A synthetic zero-row entry would read to an operator as "a
 // table that held nothing", which is a different and false claim.
 func dropStoreSequences(tx *gorm.DB, storeIDs []string) error {
-	names, err := storeSequenceNames(storeIDs)
-	if err != nil {
+	// Validates every id is a uuid before anything is dropped.
+	if _, err := storeSequenceNames(storeIDs); err != nil {
 		return err
 	}
-	for _, name := range names {
-		if err := tx.Exec("DROP SEQUENCE IF EXISTS " + name).Error; err != nil {
-			return fmt.Errorf("tenantpurge: drop sequence %s: %w", name, err)
+	// mk_drop_store_sequences (migration 158) runs as the sequences' owner;
+	// the app role may not DROP them itself.
+	for _, id := range storeIDs {
+		if err := tx.Exec("SELECT mk_drop_store_sequences(?::uuid)", id).Error; err != nil {
+			return fmt.Errorf("tenantpurge: drop sequences for store %s: %w", id, err)
 		}
 	}
 	return nil

@@ -3,3 +3,12 @@
 57713b3bbb6e199dab6179d26b30fa6f16954896:.github/workflows/mobile-admin-build.yml:generic-api-key:15
 # Historical mocked test call contains only a GitHub secret variable name and repository identifier.
 1ba845f366320320b34d2e2a39099626cbb6d661:scripts/ops/tests/test_sync_secret_openbao.py:generic-api-key:44
+
+# Test-only AES key fixture (0123456789abcdef repeated) in the AWS sign-in tests; not a credential.
+4d44a16fb5479bdee942c6d8400a8fe85ca3d694:services/marketplace-api/cmd/marketplace-api/wiring_auth_test.go:generic-api-key:30
+4d44a16fb5479bdee942c6d8400a8fe85ca3d694:services/marketplace-api/pkg/config/config_test.go:generic-api-key:735
+867c3a9b1cfdf3a1b6d6c646b492c814779c8769:services/marketplace-api/internal/auth/signin/login_test.go:generic-api-key:132
+867c3a9b1cfdf3a1b6d6c646b492c814779c8769:services/marketplace-api/internal/auth/signin/login_test.go:generic-api-key:163
+67f1e4da777fa24dd750e1e5600aeea43b7f1416:services/marketplace-api/internal/auth/session/cookie_test.go:generic-api-key:14
+67f1e4da777fa24dd750e1e5600aeea43b7f1416:services/marketplace-api/internal/auth/signin/autologin/service_test.go:generic-api-key:17
+67f1e4da777fa24dd750e1e5600aeea43b7f1416:services/marketplace-api/internal/auth/signin/loginotp/loginotp_test.go:generic-api-key:20

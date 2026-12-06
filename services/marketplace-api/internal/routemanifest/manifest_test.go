@@ -20,6 +20,8 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/auth"
+	"github.com/mark8ly/marketplace-api/internal/auth/session"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/usermfa"
 	"github.com/mark8ly/marketplace-api/internal/authz"
 	"github.com/mark8ly/marketplace-api/internal/depsfill"
 	"github.com/mark8ly/marketplace-api/internal/handlers/admin"
@@ -149,6 +151,25 @@ func buildSurfaces(t *testing.T) []routemanifest.Surface {
 				internalsvc.NewWatermarkSourceHandler(&gorm.DB{}, "").
 					Register(g, "route-manifest-unused-secret")
 			}, internalMount, keepInternal),
+		},
+		{
+			// Seller sign-in (AUTH_ROUTES_ENABLED): auth-bff's /api/v1
+			// sessions list, reached through the account handler's proxy.
+			Name:      "auth-sessions",
+			Registrar: "sessionHandler.RegisterAPI",
+			Mount:     apiPrefix,
+			Routes: collect(t, func(g *gin.RouterGroup) {
+				session.NewHandler(nil, nil).RegisterAPI(g)
+			}, apiPrefix, excludeInternal),
+		},
+		{
+			// Seller sign-in: auth-bff's /api/v1 TOTP enrolment.
+			Name:      "auth-mfa",
+			Registrar: "mfaHandler.Register",
+			Mount:     apiPrefix,
+			Routes: collect(t, func(g *gin.RouterGroup) {
+				usermfa.NewHandler(nil, nil).Register(g)
+			}, apiPrefix, excludeInternal),
 		},
 	}
 
@@ -366,6 +387,17 @@ var mountsOutsideManifest = map[string]string{
 	"internalsvc.NewStorefrontStatusHandler.Register":                         "/internal storefront status — read at the edge by the storefront-gate Cloudflare Worker",
 	"internalsvc.NewTenantPurgeHandler.Register":                              "/internal tenant hard-delete — posted by platform-api's outbox drainer",
 	"internalsvc.NewTenantCountHandler.Register":                              "/internal tenant purge-preview counts — called by platform-api before a self-serve delete",
+
+	// Seller sign-in (wiring_auth.go, AUTH_ROUTES_ENABLED): auth-bff's routes
+	// at auth-bff's paths. The admin app reaches them through AUTH_BFF_URL,
+	// so their contract is auth-bff's, not this manifest's.
+	"sessionHandler.Register": "/auth session, logout, switch-tenant/-store, mfa-challenge, me/providers — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
+	"handoff.Register":        "/auth/mint-from-admin-handoff — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
+	"login.Register":          "/auth/login — server-to-server from apps/admin with MARKETPLACE_INTERNAL_AUTH_SECRET",
+	"customerAuth.Register":   "/auth/customer/* — server-to-server from apps/storefront with MARKETPLACE_INTERNAL_AUTH_SECRET (Cognito shoppers)",
+	"otpHandler.Register":     "/auth/otp/{verify,resend} — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
+	"internalUsers.Register":  "/internal/users/:id — service-to-service with MARKETPLACE_INTERNAL_AUTH_SECRET",
+	"mintSession.Register":    "/internal/mint-session — service-to-service with MARKETPLACE_INTERNAL_AUTH_SECRET",
 }
 
 // directRoutesOutsideManifest are routes registered STRAIGHT onto a router

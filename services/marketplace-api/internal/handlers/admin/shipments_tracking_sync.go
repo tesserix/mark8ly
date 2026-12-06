@@ -101,6 +101,12 @@ func (h *ShipmentsHandler) SyncAllOpenShipments(c *gin.Context) {
 	c.JSON(http.StatusOK, summary)
 }
 
+// RunTrackingSync runs one sync pass outside HTTP, for the in-process
+// scheduler that replaces the GKE CronJob on AWS.
+func (h *ShipmentsHandler) RunTrackingSync(ctx context.Context) SyncSummary {
+	return h.runTrackingSync(ctx)
+}
+
 // runTrackingSync is the testable core: no gin dependency. Returns the
 // same summary the HTTP handler serializes.
 func (h *ShipmentsHandler) runTrackingSync(ctx context.Context) SyncSummary {

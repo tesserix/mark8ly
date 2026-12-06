@@ -49,7 +49,7 @@ func appsDir(t *testing.T) string {
 // skipDirs are build outputs and vendored trees. Everything else under apps/
 // is scanned, at every depth.
 var skipDirs = map[string]bool{
-	"node_modules": true, ".next": true, "dist": true, "build": true,
+	"node_modules": true, ".next": true, ".open-next": true, "dist": true, "build": true,
 	"coverage": true, ".turbo": true, "playwright-report": true, "test-results": true,
 }
 

@@ -36,10 +36,20 @@ func TestLoad_Defaults(t *testing.T) {
 	os.Unsetenv("ENV")
 	os.Unsetenv("MODE")
 	os.Unsetenv("HTTP_PORT")
+	os.Unsetenv("RUN_WORKERS")
+	os.Unsetenv("MARKETPLACE_MEDIA_STORE")
 
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load: %v", err)
+	}
+	// Deployments that never set RUN_WORKERS (GKE today) must keep their workers.
+	if !cfg.RunWorkers {
+		t.Errorf("RunWorkers = false, want true by default")
+	}
+	// GKE never sets MARKETPLACE_MEDIA_STORE and must stay on GCS.
+	if cfg.MediaStore != "gcs" {
+		t.Errorf("MediaStore = %q, want gcs by default", cfg.MediaStore)
 	}
 	if cfg.Env != "dev" {
 		t.Errorf("Env = %q, want dev", cfg.Env)
@@ -49,6 +59,28 @@ func TestLoad_Defaults(t *testing.T) {
 	}
 	if cfg.HTTPPort != 8087 {
 		t.Errorf("HTTPPort = %d, want 8087", cfg.HTTPPort)
+	}
+	// GKE never sets AUTHZ_BACKEND and must stay on OpenFGA.
+	if cfg.AuthzBackend != "fga" {
+		t.Errorf("AuthzBackend = %q, want fga by default", cfg.AuthzBackend)
+	}
+}
+
+func TestLoad_AuthzBackend(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x/y")
+	t.Setenv("MARKETPLACE_FGA_API_URL", "")
+
+	t.Setenv("AUTHZ_BACKEND", "postgres")
+	if cfg, err := Load(); err != nil || cfg.AuthzBackend != "postgres" {
+		t.Fatalf("postgres without an FGA URL: err=%v, want it to load as postgres", err)
+	}
+	t.Setenv("AUTHZ_BACKEND", "fga")
+	if _, err := Load(); !errors.Is(err, ErrFGAAPIURLRequired) {
+		t.Errorf("fga without an FGA URL: err = %v, want ErrFGAAPIURLRequired", err)
+	}
+	t.Setenv("AUTHZ_BACKEND", "spicedb")
+	if _, err := Load(); !errors.Is(err, ErrAuthzBackendUnknown) {
+		t.Errorf("unknown backend: err = %v, want ErrAuthzBackendUnknown", err)
 	}
 }
 
@@ -665,4 +697,79 @@ func TestLoad_TrimsStripeBillingSecretKey(t *testing.T) {
 	if cfg.StripeBillingWebhookSecret != "stripe-webhook-probe" {
 		t.Errorf("StripeBillingWebhookSecret = %q, want trimmed", cfg.StripeBillingWebhookSecret)
 	}
+}
+
+// AWS stages select S3; with no bucket the API would quietly fall back to the
+// fake uploader and accept uploads that go nowhere.
+func TestValidateMediaStore(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		cfg     Config
+		wantErr bool
+	}{
+		{"gcs default needs nothing", Config{MediaStore: "gcs"}, false},
+		{"s3 with both buckets", Config{MediaStore: "s3", S3Bucket: "m", PrivateS3Bucket: "p"}, false},
+		{"s3 without the media bucket", Config{MediaStore: "s3", PrivateS3Bucket: "p"}, true},
+		{"s3 without the private bucket", Config{MediaStore: "s3", S3Bucket: "m"}, true},
+		{"unknown store", Config{MediaStore: "azure"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.cfg.validateMediaStore(); (err != nil) != tc.wantErr {
+				t.Fatalf("validateMediaStore() = %v, wantErr %v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+// AUTH_ROUTES_ENABLED defaults off so GKE, which still runs auth-bff, mounts
+// nothing new; turned on, every value sign-in cannot run safely without is
+// required at boot.
+func TestConfig_AuthRoutes(t *testing.T) {
+	baseEnv(t)
+	cfg, err := Load()
+	if err != nil || cfg.AuthRoutesEnabled || cfg.SessionCookieName != "m8_session" {
+		t.Fatalf("defaults: %+v, %v", cfg, err)
+	}
+
+	t.Setenv("AUTH_ROUTES_ENABLED", "true")
+	t.Setenv("SESSION_ENCRYPT_KEY", "0123456789abcdef0123456789abcdef\n")
+	t.Setenv("COGNITO_SELLER_POOL_ID", "ap-south-1_pool")
+	t.Setenv("COGNITO_SELLER_CLIENT_ID", "client")
+	t.Setenv("MARKETPLACE_INTERNAL_AUTH_SECRET", "s3cret")
+	t.Setenv("EMAIL_OTP_PEPPER", " pepper-pepper-pepper \n")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("fully configured: %v", err)
+	}
+	if len(cfg.SessionEncryptKey) != 32 || cfg.EmailOTPPepper != "pepper-pepper-pepper" {
+		t.Errorf("secrets not trimmed: key %d bytes, pepper %q", len(cfg.SessionEncryptKey), cfg.EmailOTPPepper)
+	}
+
+	for _, unset := range []string{"SESSION_ENCRYPT_KEY", "COGNITO_SELLER_POOL_ID", "COGNITO_SELLER_CLIENT_ID", "MARKETPLACE_INTERNAL_AUTH_SECRET"} {
+		t.Run("missing "+unset, func(t *testing.T) {
+			t.Setenv(unset, "")
+			if _, err := Load(); !errors.Is(err, ErrAuthRoutesMisconfigured) {
+				t.Fatalf("err = %v, want ErrAuthRoutesMisconfigured", err)
+			}
+		})
+	}
+	t.Run("short key", func(t *testing.T) {
+		t.Setenv("SESSION_ENCRYPT_KEY", "too-short")
+		if _, err := Load(); !errors.Is(err, ErrAuthRoutesMisconfigured) {
+			t.Fatalf("err = %v, want ErrAuthRoutesMisconfigured", err)
+		}
+	})
+
+	// The shoppers pool is needed only under Cognito (storefront /auth/customer/*).
+	t.Run("cognito needs the shoppers pool", func(t *testing.T) {
+		t.Setenv("IDENTITY_PROVIDER", "cognito")
+		if _, err := Load(); !errors.Is(err, ErrAuthRoutesMisconfigured) {
+			t.Fatalf("err = %v, want ErrAuthRoutesMisconfigured", err)
+		}
+		t.Setenv("COGNITO_SHOPPER_POOL_ID", "ap-south-1_shoppers")
+		t.Setenv("COGNITO_SHOPPER_CLIENT_ID", "shopper-client")
+		if _, err := Load(); err != nil {
+			t.Fatalf("with shoppers pool: %v", err)
+		}
+	})
 }

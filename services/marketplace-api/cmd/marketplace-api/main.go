@@ -11,8 +11,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/notify"
+	platformserver "github.com/mark8ly/marketplace-api/internal/platform/server"
 	"log/slog"
 	"net/http"
 	"os"
@@ -36,6 +41,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/auth"
 	"github.com/mark8ly/marketplace-api/internal/authbffclient"
 	"github.com/mark8ly/marketplace-api/internal/authz"
+	authzpg "github.com/mark8ly/marketplace-api/internal/authz/pg"
 	"github.com/mark8ly/marketplace-api/internal/bao"
 	"github.com/mark8ly/marketplace-api/internal/billing/appaddon"
 	appcredspkg "github.com/mark8ly/marketplace-api/internal/billing/appcreds"
@@ -337,7 +343,12 @@ func main() {
 		log.Error("invalid MODE", "err", err)
 		os.Exit(2)
 	}
-	log.Info("boot", slog.String("mode", string(m)), slog.Int("port", cfg.HTTPPort))
+	log.Info("boot", slog.String("mode", string(m)), slog.Int("port", cfg.HTTPPort), slog.Bool("run_workers", cfg.RunWorkers))
+	if !cfg.RunWorkers {
+		// Loud on purpose: a deployment where nothing runs the workers looks healthy
+		// while outbox, webhooks, CSV imports and every cron silently stop.
+		log.Warn("RUN_WORKERS=false: background loops and crons are NOT running in this process; a separate workers deployment must")
+	}
 
 	// Verify schema version. Refuse to start on mismatch.
 	mig, err := migrate.New(marketplaceapi.MigrationsFS, "migrations", cfg.DatabaseURL)
@@ -368,6 +379,32 @@ func main() {
 	// (#968). Nil when MARKETPLACE_PRIVATE_GCS_BUCKET is unset.
 	var privateArtworkUploader media.Uploader
 
+	// Bucket names for the configured media store. GKE uses GCS; AWS sets
+	// MARKETPLACE_MEDIA_STORE=s3. Everything below reads these two names.
+	mediaBucket, privateMediaBucket := cfg.GCSBucket, cfg.PrivateGCSBucket
+	var s3Client *s3.Client
+	var s3Presign *s3.PresignClient
+	switch cfg.MediaStore {
+	case "", "gcs":
+	case "s3":
+		mediaBucket, privateMediaBucket = cfg.S3Bucket, cfg.PrivateS3Bucket
+		awsCfg, aErr := awsconfig.LoadDefaultConfig(context.Background())
+		if aErr != nil {
+			log.Error("media: aws config", "err", aErr)
+			os.Exit(1)
+		}
+		s3Client = s3.NewFromConfig(awsCfg)
+		s3Presign = s3.NewPresignClient(s3Client)
+	default:
+		log.Error("media: MARKETPLACE_MEDIA_STORE must be gcs or s3", "value", cfg.MediaStore)
+		os.Exit(1)
+	}
+	// Public media is served (and stored) as <MediaPublicBaseURL>/<key>; upload URL
+	// builders and the purge/erasure ownership check must agree on that form.
+	if mediaBucket != "" && cfg.MediaPublicBaseURL != "" {
+		media.SetPublicBase(mediaBucket, cfg.MediaPublicBaseURL)
+	}
+
 	// Buyer artwork lives in a SEPARATE, PRIVATE bucket (#960/#963).
 	//
 	// This deliberately does NOT reuse `uploader`. That one writes to
@@ -382,30 +419,34 @@ func main() {
 	// WRITE side (storefront, #963) and the merchant READ side (admin,
 	// #968) must sign against the same bucket with the same signer. Two
 	// constructions would be two chances to diverge.
-	if cfg.PrivateGCSBucket != "" {
-		if cfg.PrivateGCSBucket == cfg.GCSBucket {
+	if privateMediaBucket != "" {
+		if privateMediaBucket == mediaBucket {
 			log.Error("personalisation uploads: MARKETPLACE_PRIVATE_GCS_BUCKET must not be the public media bucket",
-				"bucket", cfg.PrivateGCSBucket)
+				"bucket", privateMediaBucket)
 			os.Exit(1)
 		}
-		privCtx, privCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		privClient, pErr := storage.NewClient(privCtx)
-		privCancel()
-		if pErr != nil {
-			log.Error("personalisation uploads: private gcs client", "err", pErr)
-			os.Exit(1)
-		}
-		privateArtworkUploader = media.NewGCSUploader(privClient, cfg.PrivateGCSBucket)
-		if cfg.GCSSignerSAEmail != "" {
-			signCtx, signCancel := context.WithTimeout(context.Background(), 5*time.Second)
-			signed, sErr := media.NewGCSUploaderWithIAMSigner(
-				signCtx, privClient, cfg.PrivateGCSBucket, cfg.GCSSignerSAEmail)
-			signCancel()
-			if sErr != nil {
-				log.Error("personalisation uploads: private gcs iam signer", "err", sErr)
+		if s3Client != nil {
+			privateArtworkUploader = media.NewS3Uploader(s3Client, s3Presign, privateMediaBucket)
+		} else {
+			privCtx, privCancel := context.WithTimeout(context.Background(), 5*time.Second)
+			privClient, pErr := storage.NewClient(privCtx)
+			privCancel()
+			if pErr != nil {
+				log.Error("personalisation uploads: private gcs client", "err", pErr)
 				os.Exit(1)
 			}
-			privateArtworkUploader = signed
+			privateArtworkUploader = media.NewGCSUploader(privClient, privateMediaBucket)
+			if cfg.GCSSignerSAEmail != "" {
+				signCtx, signCancel := context.WithTimeout(context.Background(), 5*time.Second)
+				signed, sErr := media.NewGCSUploaderWithIAMSigner(
+					signCtx, privClient, privateMediaBucket, cfg.GCSSignerSAEmail)
+				signCancel()
+				if sErr != nil {
+					log.Error("personalisation uploads: private gcs iam signer", "err", sErr)
+					os.Exit(1)
+				}
+				privateArtworkUploader = signed
+			}
 		}
 	}
 
@@ -553,23 +594,36 @@ func main() {
 	_ = carrierSecretStoreDegraded // readiness wiring is a downstream concern; flag kept in scope so future health-check hooks can read it.
 
 	// OpenFGA client — read-only per spec §13.1.1.
-	discoverCtx, discoverCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	storeID, err := authz.DiscoverStoreID(discoverCtx, cfg.FGAAPIURL, authz.FGAStoreName)
-	discoverCancel()
-	if err != nil {
-		log.Error("authz: discover store", "err", err, "api_url", cfg.FGAAPIURL)
-		os.Exit(1)
-	}
-	if storeID == "" {
-		log.Error("authz: store not found — bring up openfga-seed first",
-			"store_name", authz.FGAStoreName, "api_url", cfg.FGAAPIURL)
-		os.Exit(1)
-	}
-	log.Info("authz: discovered openfga store", "store_id", storeID)
-	fgaClient, err := authz.New(authz.Config{APIURL: cfg.FGAAPIURL, StoreID: storeID})
-	if err != nil {
-		log.Error("authz: new client", "err", err)
-		os.Exit(1)
+	// AUTHZ_BACKEND=postgres answers the same model from tenant_members /
+	// store_members (internal/authz/pg), so there is no OpenFGA store to discover.
+	var fgaClient authz.Client
+	if cfg.AuthzBackend == "postgres" {
+		sqlDB, err := conn.DB()
+		if err != nil {
+			log.Error("authz: postgres roles", "err", err)
+			os.Exit(1)
+		}
+		fgaClient = authzpg.New(sqlDB).Admin()
+		log.Info("authz: postgres roles")
+	} else {
+		discoverCtx, discoverCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		storeID, err := authz.DiscoverStoreID(discoverCtx, cfg.FGAAPIURL, authz.FGAStoreName)
+		discoverCancel()
+		if err != nil {
+			log.Error("authz: discover store", "err", err, "api_url", cfg.FGAAPIURL)
+			os.Exit(1)
+		}
+		if storeID == "" {
+			log.Error("authz: store not found — bring up openfga-seed first",
+				"store_name", authz.FGAStoreName, "api_url", cfg.FGAAPIURL)
+			os.Exit(1)
+		}
+		log.Info("authz: discovered openfga store", "store_id", storeID)
+		fgaClient, err = authz.New(authz.Config{APIURL: cfg.FGAAPIURL, StoreID: storeID})
+		if err != nil {
+			log.Error("authz: new client", "err", err)
+			os.Exit(1)
+		}
 	}
 	authzMW := authz.NewMiddleware(fgaClient, log)
 
@@ -596,10 +650,19 @@ func main() {
 	if domainProvisioner != nil {
 		provIface = k8sprovAdapter{p: domainProvisioner}
 	}
+	// AWS: CloudFront SaaS Manager instead of cert-manager + Istio.
+	if param := os.Getenv("CUSTOM_DOMAINS_PARAM"); param != "" {
+		if p, err := newCloudFrontDomains(context.Background(), param); err != nil {
+			log.Error("custom domains: cloudfront provisioner unavailable; domains will stay pending", "err", err)
+		} else {
+			provIface = p
+		}
+	}
+	cnameTarget := cmp.Or(os.Getenv("CUSTOM_DOMAIN_CNAME_TARGET"), "edge.mark8ly.com")
 	// Cloudflare auto-DNS client. Hardcoded edge target matches the A
 	// record provisioned out of band on edge.mark8ly.com — keep in
 	// sync with the manual flow's "Option A" IP.
-	cfAPIClient := cfclient.New("edge.mark8ly.com")
+	cfAPIClient := cfclient.New(cnameTarget)
 	// Adapt the carriersecrets.Store onto domain.SecretStore. Same
 	// underlying GSM-or-inline plumbing already in use for shipping /
 	// payment carrier credentials, just scoped to a different bucket.
@@ -615,6 +678,7 @@ func main() {
 		// there is nothing extra to deploy; rotating it re-issues every
 		// outstanding domain token.
 		ChallengeSecret: cfg.EncryptionKey,
+		CnameTarget:     cnameTarget,
 		Logger:          log,
 	})
 	domainStoresRepo := stores.NewRepository(conn)
@@ -703,6 +767,10 @@ func main() {
 	// (registered outside the admin-mode block) can reference it for the
 	// hard-delete runner's Stripe customer deletion step.
 	var billingStripeClient *billingstripe.Client
+	// In-process replacements for GKE's tracking-sync and refund-sweep CronJobs
+	// (IN_PROCESS_SWEEPS, AWS only). Set in the admin wiring, run by the scheduler.
+	var trackingSync func(context.Context) admin.SyncSummary
+	var refundSweep func(context.Context) (int, error)
 
 	// tenantDiscountSvc is hoisted for the same reason and one more: it is
 	// used in THREE places at two different depths — the two
@@ -770,10 +838,22 @@ func main() {
 	// local/dev still exercises the full dispatch path without a provider
 	// account. New providers plug in here: add the key to this map after
 	// registering the adapter in internal/email/providers.go.
-	emailSender := email.NewFromConfig(map[string]string{
-		email.ProviderSendGrid: cfg.SendGridAPIKey,
-		email.ProviderResend:   cfg.ResendAPIKey,
-	}, cfg.EmailPrimaryProvider, log)
+	var emailSender email.Sender
+	if cfg.EmailPrimaryProvider == email.ProviderSES {
+		// AWS: the task or function role sends through SES; no fallback chain.
+		sesSender, err := newSESEmail(context.Background())
+		if err != nil {
+			log.Error("email: ses client", "err", err)
+			os.Exit(1)
+		}
+		log.Info("email: sending through SES")
+		emailSender = sesSender
+	} else {
+		emailSender = email.NewFromConfig(map[string]string{
+			email.ProviderSendGrid: cfg.SendGridAPIKey,
+			email.ProviderResend:   cfg.ResendAPIKey,
+		}, cfg.EmailPrimaryProvider, log)
+	}
 
 	// Wrap the transport so every outbound email is recorded (#348A). One
 	// wrap, here, is what makes coverage complete: a mailer cannot opt out of
@@ -835,7 +915,10 @@ func main() {
 		// FakeUploader otherwise so `make dev` works without credentials.
 		var uploader media.Uploader
 		var gcsClient *storage.Client
-		if cfg.GCSBucket != "" {
+		if mediaBucket != "" && s3Client != nil {
+			uploader = media.NewS3Uploader(s3Client, s3Presign, mediaBucket)
+			log.Info("media: using S3 uploader", "bucket", mediaBucket)
+		} else if mediaBucket != "" {
 			gcsCtx, gcsCancel := context.WithTimeout(context.Background(), 5*time.Second)
 			sc, err := storage.NewClient(gcsCtx)
 			gcsCancel()
@@ -846,7 +929,7 @@ func main() {
 			gcsClient = sc
 			if cfg.GCSSignerSAEmail != "" {
 				signCtx, signCancel := context.WithTimeout(context.Background(), 5*time.Second)
-				gcsUploader, err := media.NewGCSUploaderWithIAMSigner(signCtx, sc, cfg.GCSBucket, cfg.GCSSignerSAEmail)
+				gcsUploader, err := media.NewGCSUploaderWithIAMSigner(signCtx, sc, mediaBucket, cfg.GCSSignerSAEmail)
 				signCancel()
 				if err != nil {
 					log.Error("media: gcs iam signer", "err", err)
@@ -854,10 +937,10 @@ func main() {
 				}
 				uploader = gcsUploader
 				log.Info("media: using real GCS uploader with IAM signer",
-					"bucket", cfg.GCSBucket, "signer", cfg.GCSSignerSAEmail)
+					"bucket", mediaBucket, "signer", cfg.GCSSignerSAEmail)
 			} else {
-				uploader = media.NewGCSUploader(sc, cfg.GCSBucket)
-				log.Info("media: using real GCS uploader", "bucket", cfg.GCSBucket)
+				uploader = media.NewGCSUploader(sc, mediaBucket)
+				log.Info("media: using real GCS uploader", "bucket", mediaBucket)
 			}
 		} else {
 			uploader = media.NewFakeUploader()
@@ -881,9 +964,9 @@ func main() {
 		// No targets at all keeps a purge SQL-only and makes it report
 		// every reference as skipped rather than showing a clean zero.
 		var reapTargets []blobreap.Target
-		if d, ok := uploader.(media.Deleter); ok && cfg.GCSBucket != "" {
+		if d, ok := uploader.(media.Deleter); ok && mediaBucket != "" {
 			reapTargets = append(reapTargets, blobreap.Target{
-				Bucket:   cfg.GCSBucket,
+				Bucket:   mediaBucket,
 				Deleter:  d,
 				Prefixes: media.ProductPrefixes,
 			})
@@ -891,13 +974,13 @@ func main() {
 		if privateArtworkUploader != nil {
 			if d, ok := privateArtworkUploader.(media.Deleter); ok {
 				reapTargets = append(reapTargets, blobreap.Target{
-					Bucket:   cfg.PrivateGCSBucket,
+					Bucket:   privateMediaBucket,
 					Deleter:  d,
 					Prefixes: media.ArtworkPrefixes,
 				})
 			} else {
 				log.Warn("tenantpurge: private artwork uploader cannot delete — buyer artwork will outlive a purge",
-					"bucket", cfg.PrivateGCSBucket)
+					"bucket", privateMediaBucket)
 			}
 		}
 		if len(reapTargets) > 0 {
@@ -906,7 +989,7 @@ func main() {
 		} else {
 			log.Warn("tenantpurge: no GCS bucket — rows will be purged but objects will not")
 		}
-		if privateArtworkUploader == nil && cfg.GCSBucket != "" {
+		if privateArtworkUploader == nil && mediaBucket != "" {
 			// Worth saying out loud: artwork references will be collected
 			// and then reported as not-ours, which is correct but is not
 			// the same as "there was none".
@@ -973,7 +1056,7 @@ func main() {
 					NewOrderPersonalisationHandler(conn, signer, log).
 					WithAudit(auditEmitter)
 				log.Info("order artwork: merchant downloads enabled",
-					"bucket", cfg.PrivateGCSBucket)
+					"bucket", privateMediaBucket)
 			} else {
 				log.Warn("order artwork: private uploader cannot sign reads — merchant downloads disabled")
 			}
@@ -1043,7 +1126,7 @@ func main() {
 		// failure mode that made import look functional and do nothing
 		// (#897).
 		if gcsClient != nil {
-			csvStore = csvjob.NewGCSStore(gcsClient, cfg.GCSBucket)
+			csvStore = csvjob.NewGCSStore(gcsClient, mediaBucket)
 		} else {
 			log.Warn("csvjob: no GCS bucket configured, CSV import is disabled")
 		}
@@ -1104,6 +1187,11 @@ func main() {
 			}()
 		}
 		refundCoordinator = refundCoordinator.WithShipmentCanceller(cancelShipmentsAsync)
+		trackingSync = shipmentsHandler.RunTrackingSync
+		// enabled=true like cmd/refund-sweep-cron: the sweep is the recovery path
+		// for the REFUND_GATEWAY_ENABLED kill switch.
+		sweepCoord := orderrefund.NewCoordinator(conn, refundResolver, paymentSvc, orderSvc, orderRepo, true).WithLogger(log)
+		refundSweep = func(ctx context.Context) (int, error) { return sweepCoord.ResumePending(ctx, 5*time.Minute, 200) }
 		ordersHandler = ordersHandler.WithShipmentCanceller(cancelShipmentsAsync)
 
 		// Public Delhivery webhook receiver — same carrier-secret resolution
@@ -1250,7 +1338,9 @@ func main() {
 		// Runs on its own ticker rather than on any request path, so a slow or
 		// unreachable console cannot touch a customer payment — BACKLOG §P's
 		// invariant. Unconfigured, nothing is started at all.
-		startCatalogParityRun(cfg, log)
+		if cfg.RunWorkers {
+			startCatalogParityRun(cfg, log)
+		}
 
 		// tesserix-home#328 phase B — exercise the Cache's READ PATH.
 		//
@@ -1275,7 +1365,9 @@ func main() {
 		// starts identically and promo_codes is left alone. It carries its
 		// own m.RunsAdmin() gate for the same reason the resolve above does.
 		// See promo_ingest.go.
-		startPromoCatalogIngest(m, cfg, conn, log)
+		if cfg.RunWorkers {
+			startPromoCatalogIngest(m, cfg, conn, log)
+		}
 
 		subscriptionSvc := subscription.NewService(subscription.ServiceConfig{
 			DB:     conn,
@@ -1458,7 +1550,7 @@ func main() {
 			artworkDeleter, _ = privateArtworkUploader.(media.Deleter)
 		}
 		customerEraser, err = newCustomerEraser(
-			conn, log, blobDeleter, cfg.GCSBucket, artworkDeleter, cfg.PrivateGCSBucket)
+			conn, log, blobDeleter, mediaBucket, artworkDeleter, privateMediaBucket)
 		if err != nil {
 			log.Error("marketplace-api: customer erasure executor could not be built", "err", err)
 			os.Exit(1)
@@ -1518,16 +1610,30 @@ func main() {
 		_ = apiKeysCache    // referenced by middleware once the public API router mounts
 		_ = apiKeysLastUsed // see above
 
-		appCredsBao, err := bao.New(bao.Config{
-			Address:        cfg.OpenBaoAddr,
-			Mount:          cfg.OpenBaoKVMount,
-			KubernetesRole: cfg.OpenBaoRole,
-		})
-		if err != nil {
-			log.Error("init openbao client for app credentials", "err", err)
-			os.Exit(1)
+		// On AWS, app credentials and break-glass logins live in SSM.
+		var appSecrets carriersecrets.SecretClient
+		if cfg.AppSecretsSSMPrefix != "" {
+			appSecrets, err = newSSMSecrets(context.Background(), cfg.AppSecretsSSMPrefix)
+			if err != nil {
+				log.Error("init ssm client for app secrets", "err", err)
+				os.Exit(1)
+			}
 		}
-		wlAppCredsSM := appcredspkg.NewBaoSM(appCredsBao, cfg.AppCredsProjectID)
+		var wlAppCredsSM appcredspkg.SM
+		if appSecrets != nil {
+			wlAppCredsSM = appcredspkg.NewClientSM(appSecrets, cfg.AppCredsProjectID)
+		} else {
+			appCredsBao, err := bao.New(bao.Config{
+				Address:        cfg.OpenBaoAddr,
+				Mount:          cfg.OpenBaoKVMount,
+				KubernetesRole: cfg.OpenBaoRole,
+			})
+			if err != nil {
+				log.Error("init openbao client for app credentials", "err", err)
+				os.Exit(1)
+			}
+			wlAppCredsSM = appcredspkg.NewBaoSM(appCredsBao, cfg.AppCredsProjectID)
+		}
 		wlAppCredsSvc = appcredspkg.NewService(appcredspkg.Config{
 			ProjectID: cfg.AppCredsProjectID,
 			SM:        wlAppCredsSM,
@@ -1592,8 +1698,11 @@ func main() {
 			log.Error("break-glass: openbao client init failed — /admin/break-glass/login stays unmounted", "err", err)
 		} else {
 			breakGlassRepo := breakglass.NewRepository(conn)
-			breakGlassSecrets := breakglass.NewSecretManager(
-				breakglass.NewBaoSecretClient(carriersecrets.NewBaoClient(breakGlassBaoClient)))
+			var breakGlassStore carriersecrets.SecretClient = carriersecrets.NewBaoClient(breakGlassBaoClient)
+			if appSecrets != nil {
+				breakGlassStore = appSecrets
+			}
+			breakGlassSecrets := breakglass.NewSecretManager(breakglass.NewBaoSecretClient(breakGlassStore))
 			breakGlassAudit := breakglass.NewAuditEmitter(auditEmitter, breakGlassIPHMACKey)
 			var breakGlassSlack *breakglass.SlackClient
 			if cfg.BreakGlassSlackWebhookURL != "" {
@@ -1787,7 +1896,7 @@ func main() {
 		var myTenantsHandler *admin.MobileMyTenantsHandler
 		var mobileLoginHandler *admin.MobileLoginHandler
 		var mobileIDPHandler *admin.MobileIDPHandler
-		if cfg.PlatformAPIURL != "" {
+		if cfg.PlatformAPIURL != "" && cfg.IdentityProvider != "cognito" {
 			teamClient := teamproxy.NewClient(cfg.PlatformAPIURL, cfg.PlatformAPISecret, nil)
 			teamHandler = admin.NewTeamHandler(teamClient, log)
 			mobileAccountHandler = admin.NewMobileAccountHandler(teamClient, log)
@@ -1817,9 +1926,10 @@ func main() {
 		}
 
 		mobileDeps = admin.MobileDeps{
-			Deps:             adminDeps,
-			TokenVerifier:    tokenVerifier,
-			PushTokenHandler: pushTokenHandler,
+			Deps:              adminDeps,
+			TokenVerifier:     tokenVerifier,
+			SignInUnavailable: cfg.IdentityProvider == "cognito",
+			PushTokenHandler:  pushTokenHandler,
 			// Merchant→platform support chat (#119) — bridges to otto's
 			// platform tenant. Nil otto client => routes return 503.
 			PlatformSupportHandler: admin.NewPlatformSupportHandler(ottoChatClient, cfg.OttoWSPublicBase, log),
@@ -2044,11 +2154,11 @@ func main() {
 				Repo:     personalisationupload.NewRepository(conn),
 				Products: product.NewRepository(conn),
 				Uploader: privateArtworkUploader,
-				Bucket:   cfg.PrivateGCSBucket,
+				Bucket:   privateMediaBucket,
 				Logger:   log,
 			})
 			personalisationUploadsHandler = storefront.NewPersonalisationUploadsHandler(uploadSvc, log)
-			log.Info("personalisation uploads: enabled", "bucket", cfg.PrivateGCSBucket)
+			log.Info("personalisation uploads: enabled", "bucket", privateMediaBucket)
 		} else {
 			log.Info("personalisation uploads: disabled (MARKETPLACE_PRIVATE_GCS_BUCKET is empty)")
 		}
@@ -2103,8 +2213,26 @@ func main() {
 	// always describing.
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	defer workerCancel()
+
+	// The former platform-api, served under /platform in every mode: the storefront reads
+	// store lookups from it too. Its outbox drainer is a worker like the others.
+	var platformHandler http.Handler
+	var platformSend notify.SendFunc
+	if cfg.PlatformEnabled {
+		h, startPlatformWorkers, send, perr := platformserver.Setup()
+		if perr != nil {
+			log.Error("platform: setup", "err", perr)
+			os.Exit(1)
+		}
+		platformHandler = h
+		platformSend = send
+		if cfg.RunWorkers {
+			startPlatformWorkers(workerCtx)
+		}
+		log.Info("platform: serving under /platform", slog.Bool("run_workers", cfg.RunWorkers))
+	}
 	var workerDone <-chan struct{}
-	if m == mode.Admin || m == mode.Both {
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers {
 		csvRepo := csvjob.NewRepository(conn)
 
 		// Recovery scan on startup.
@@ -2135,7 +2263,7 @@ func main() {
 
 	// Loyalty point expiry worker — runs daily, admin/both modes only.
 	var expiryWorkerDone <-chan struct{}
-	if m == mode.Admin || m == mode.Both {
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers {
 		loyaltyRepoWorker := loyalty.NewRepository()
 		expiryWorker := loyalty.NewExpiryWorker(conn, loyaltyRepoWorker, log)
 		expiryWorkerDone = expiryWorker.Start(workerCtx, 24*time.Hour)
@@ -2146,7 +2274,7 @@ func main() {
 	// On startup, recover stuck campaigns (stale heartbeat > 15 min → paused).
 	// Then poll for sendable campaigns every 5s.
 	var campaignWorkerDone <-chan struct{}
-	if m == mode.Admin || m == mode.Both {
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers {
 		campaignRepo := campaign.NewRepository(conn)
 
 		// Recovery scan on startup.
@@ -2204,7 +2332,7 @@ func main() {
 	publisherCtx, publisherCancel := context.WithCancel(context.Background())
 	defer publisherCancel()
 	var publisherDone <-chan struct{}
-	if m == mode.Admin || m == mode.Both {
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers {
 		pub := outbox.New(outbox.Config{
 			Repo:      outbox.NewRepository(conn),
 			DB:        conn,
@@ -2233,7 +2361,7 @@ func main() {
 	webhookCtx, webhookCancel := context.WithCancel(context.Background())
 	defer webhookCancel()
 	var webhookDispatcherDone, webhookWorkerDone <-chan struct{}
-	if m == mode.Admin || m == mode.Both {
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers {
 		whSubs := webhook.NewSubscriptionRepo(conn)
 		whDeliveries := webhook.NewDeliveryRepo(conn)
 		whSender := webhook.NewSender(ssrfguard.New(nil), nil)
@@ -2334,7 +2462,9 @@ func main() {
 			Interval:       cfg.OrphanRetryInterval,
 			MaxRetries:     cfg.OrphanRetryMaxCount,
 		})
-		if err := orphanCron.Start(workerCtx); err != nil {
+		if !cfg.RunWorkers {
+			log.Info("stripe billing: orphan cron not started (RUN_WORKERS=false)")
+		} else if err := orphanCron.Start(workerCtx); err != nil {
 			log.Error("orphan cron failed to start", "err", err)
 		} else {
 			defer orphanCron.Stop()
@@ -2344,7 +2474,7 @@ func main() {
 		log.Warn("STRIPE_BILLING_WEBHOOK_SECRET not set — /webhooks/stripe-billing not mounted")
 	}
 
-	if downgradeCron != nil {
+	if downgradeCron != nil && cfg.RunWorkers {
 		if err := downgradeCron.Start(workerCtx); err != nil {
 			log.Error("downgrade-recheck cron failed to start", "err", err)
 		} else {
@@ -2356,6 +2486,54 @@ func main() {
 	// P5 trial + anomaly crons — daily lifecycle work routed through the shared
 	// scheduler pattern the orphan cron established.
 	trialScheduler := cron.New()
+
+	// GKE runs these as CronJobs; on AWS the single workers task runs them
+	// (IN_PROCESS_SWEEPS=true there only, so GKE never double-runs them).
+	if os.Getenv("IN_PROCESS_SWEEPS") == "true" {
+		addSweep := func(spec, name string, run func(context.Context) error) {
+			if _, err := trialScheduler.AddFunc(spec, func() {
+				ctx, cancel := context.WithTimeout(workerCtx, 110*time.Second)
+				defer cancel()
+				if err := run(ctx); err != nil {
+					log.Error(name+" failed", "err", err)
+				}
+			}); err != nil {
+				log.Error("register "+name, "err", err)
+			}
+		}
+		if trackingSync != nil {
+			addSweep("@every 2m", "tracking sync", func(ctx context.Context) error {
+				sum := trackingSync(ctx)
+				log.Info("tracking sync done", "examined", sum.Examined, "updated", sum.Updated, "errors", sum.Errors)
+				return nil
+			})
+		}
+		if refundSweep != nil {
+			addSweep("@every 5m", "refund sweep", func(ctx context.Context) error {
+				n, err := refundSweep(ctx)
+				if err == nil && n > 0 {
+					log.Info("refund sweep done", "resumed", n)
+				}
+				return err
+			})
+		}
+		addSweep("17 * * * *", "stock-hold sweep", func(ctx context.Context) error {
+			_, err := stockhold.NewRepository().Sweep(ctx, conn, 500)
+			return err
+		})
+		// Buyer artwork no order claimed. Unlike the others this one is load-bearing
+		// (photos of people), so a failure logs at Error every run.
+		if privateArtworkUploader != nil {
+			addSweep("43 * * * *", "personalisation upload sweep", func(ctx context.Context) error {
+				repo := personalisationupload.NewRepository(conn)
+				svc := personalisationupload.NewService(personalisationupload.Config{
+					DB: conn, Repo: repo, Uploader: privateArtworkUploader, Bucket: privateMediaBucket, Logger: log,
+				})
+				_, err := personalisationupload.NewSweeper(repo, svc, log).Sweep(ctx)
+				return err
+			})
+		}
+	}
 
 	bannerCron := trial.NewBannerCron(conn, log, nil)
 	if _, err := trialScheduler.AddFunc(trial.BannerSpec, func() {
@@ -2505,7 +2683,9 @@ func main() {
 		log.Warn("reconciliation cron not registered — no Stripe client configured")
 	}
 
-	trialScheduler.Start()
+	if cfg.RunWorkers {
+		trialScheduler.Start()
+	}
 	defer trialScheduler.Stop()
 	log.Info("P5 crons started", "count", 6)
 
@@ -2836,6 +3016,27 @@ func main() {
 		log.Warn("tenant discount service not available — tenant discounts cannot be applied or removed (routes unmounted)")
 	}
 
+	// Seller sign-in (the auth-bff port). Admin engine only.
+	var mountAuthRoutes func(*gin.Engine)
+	if cfg.AuthRoutesEnabled && (m == mode.Admin || m == mode.Both) {
+		mountAuthRoutes, err = setupAuthRoutes(cfg, conn, fgaClient, platformSend, auditEmitter, domainStoresRepo, log)
+		if err != nil {
+			log.Error("auth routes", "err", err)
+			os.Exit(1)
+		}
+		log.Info("auth: seller sign-in routes mounted")
+	}
+	// Shopper sign-in on the Cognito shoppers pool. Storefront engine only.
+	var mountCustomerAuthRoutes func(*gin.Engine)
+	if cfg.AuthRoutesEnabled && cfg.IdentityProvider == "cognito" && (m == mode.Storefront || m == mode.Both) {
+		mountCustomerAuthRoutes, err = setupCustomerAuthRoutes(cfg, log)
+		if err != nil {
+			log.Error("customer auth routes", "err", err)
+			os.Exit(1)
+		}
+		log.Info("auth: shopper sign-in routes mounted")
+	}
+
 	// Construct Gin engine(s) per MODE.
 	healthHandler := health.New(conn)
 
@@ -2849,6 +3050,9 @@ func main() {
 		r.Use(otelgin.Middleware(otelServiceName))
 		r.MaxMultipartMemory = 100 << 20 // 100 MB for CSV uploads
 		healthHandler.Register(r)
+		if mountAuthRoutes != nil {
+			mountAuthRoutes(r)
+		}
 		admin.RegisterAdmin(r.Group("/api/v1"), adminDeps)
 		admin.RegisterAdminMobile(r.Group("/api/v1"), mobileDeps)
 		var tenantDirectoryClient platformadmin.TenantDirectory
@@ -2920,6 +3124,9 @@ func main() {
 			PriceCatalog:            newServingCatalogResolver(cfg, log),
 			CatalogMode:             cfg.ConsoleCatalogMode,
 		})
+		if mountCustomerAuthRoutes != nil {
+			mountCustomerAuthRoutes(r)
+		}
 		storefront.RegisterStorefront(r.Group("/api/v1"), storefrontDeps)
 		public.RegisterPublic(r.Group("/api/v1"), public.PublicDeps{
 			SSOLoginHandler:           ssoLoginHandler,
@@ -3021,7 +3228,7 @@ func main() {
 		if stripeBillingWebhookHandler != nil {
 			r.POST("/webhooks/stripe-billing", stripeBillingWebhookHandler)
 		}
-		srv = newHTTPServer(cfg.HTTPPort, r)
+		srv = newHTTPServer(cfg.HTTPPort, withPlatform(r, platformHandler))
 	case mode.Admin, mode.Storefront:
 		e := httpserver.New(cfg.Env, m, log)
 		engine := e.Admin
@@ -3032,6 +3239,9 @@ func main() {
 		engine.MaxMultipartMemory = 100 << 20 // 100 MB for CSV uploads
 		healthHandler.Register(engine)
 		if m == mode.Admin {
+			if mountAuthRoutes != nil {
+				mountAuthRoutes(engine)
+			}
 			admin.RegisterAdmin(engine.Group("/api/v1"), adminDeps)
 			admin.RegisterAdminMobile(engine.Group("/api/v1"), mobileDeps)
 			var tenantDirectoryClient platformadmin.TenantDirectory
@@ -3207,6 +3417,9 @@ func main() {
 			}
 		}
 		if m == mode.Storefront {
+			if mountCustomerAuthRoutes != nil {
+				mountCustomerAuthRoutes(engine)
+			}
 			storefront.RegisterStorefront(engine.Group("/api/v1"), storefrontDeps)
 			// Custom-domain takeover — storefront middleware queries
 			// this on every slug-host request to decide whether to 301
@@ -3217,7 +3430,7 @@ func main() {
 			internalsvc.NewWatermarkSourceHandler(conn, cfg.MediaPublicBaseURL).
 				Register(engine.Group("/internal"), cfg.InternalAuthSecret)
 		}
-		srv = newHTTPServer(cfg.HTTPPort, engine)
+		srv = newHTTPServer(cfg.HTTPPort, withPlatform(engine, platformHandler))
 	}
 
 	// Start the server in a goroutine so we can signal-handle on the main.

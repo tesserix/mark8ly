@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { applyGeoCookie } from "./lib/geo/geoMiddleware";
 import {
+  canonicalLoginOriginForHost,
   classifyAdminHost,
   isCanonicalAllowedPath,
   isValidSlugReturnUrl,
@@ -9,6 +10,7 @@ import { platformInternalHeaders } from "./lib/api/server/platformInternal";
 import { isCrossOriginStateChange } from "@repo/ui/auth/csrf";
 import { buildCsp, newNonce } from "./lib/security/csp";
 import { cashierPath } from "./lib/auth/cashier";
+import { slugAdminHost } from "./lib/auth/mark8ly-host";
 import type { TenantRole } from "./lib/api/platform-api";
 
 /**
@@ -77,6 +79,10 @@ interface SessionResponse {
 }
 
 export async function middleware(req: NextRequest) {
+  if (process.env.SSM_ENV || process.env.API_SIGV4_HOSTS) {
+    const { ensureAwsRuntime } = await import("@repo/aws-runtime");
+    await ensureAwsRuntime();
+  }
   // The nonce is per request, so the CSP can only be issued here — a
   // static next.config header cannot carry one.
   const nonce = newNonce();
@@ -141,17 +147,11 @@ async function handleRequest(
       if (lookup === "not_found") {
         return new NextResponse(null, { status: 404 });
       }
-      if (lookup && lookup.customDomain) {
-        // Takeover: the merchant has a verified custom domain.
-        // Permanently retire the platform `{slug}-admin.mark8ly.com`
-        // URL by 301'ing to `admin.<custom-domain><path>`. This
-        // preserves bookmarks / inbound links and transfers SEO.
-        const target = new URL(req.nextUrl);
-        target.host = `admin.${lookup.customDomain}`;
-        target.protocol = "https:";
-        target.port = "";
-        return NextResponse.redirect(target, 301);
-      }
+      // A verified custom domain does NOT move the admin: nothing serves
+      // admin.<merchant-domain> on AWS (only the storefront domain has a
+      // CloudFront tenant), and a 301 is cached by the browser, so it
+      // locked merchants out of their own admin. The storefront still
+      // redirects to the custom domain.
       // null → platform-api unreachable. Fail open.
     } else {
       // custom_admin host (`admin.<merchant>`). Existence is checked
@@ -472,11 +472,7 @@ async function handleRequest(
       // Hardcoding "admin.mark8ly.com" would punt every UAT user back
       // to prod after sign-in.
       const currentHost = (req.headers.get("host") ?? "").split(":")[0]?.toLowerCase() ?? "";
-      const parts = currentHost.split(".");
-      const first = parts[0] ?? "";
-      const tld = parts.slice(-2).join(".");
-      const adminPrefix = first === "admin-uat" ? "admin-uat" : "admin";
-      target.host = `${slug}-${adminPrefix}.${tld}`;
+      target.host = slugAdminHost(currentHost, slug);
       target.protocol = "https:";
       target.port = "";
       return NextResponse.redirect(target);
@@ -546,16 +542,7 @@ function isRscPrefetch(req: NextRequest): boolean {
 function deriveCanonicalLoginOrigin(req: NextRequest): string | null {
   const host = (req.headers.get("host") ?? "").split(":")[0]?.toLowerCase() ?? "";
   if (!host) return null;
-  const parts = host.split(".");
-  if (parts.length < 2) return null;
-  const tld = parts.slice(-2).join(".");
-  if (tld !== "mark8ly.com" && tld !== "mark8ly.dev") return null;
-  const first = parts[0] ?? "";
-  // Canonical hosts host the sign-in form themselves — don't loop.
-  if (first === "admin" || first === "admin-uat") return null;
-  if (first.endsWith("-admin-uat")) return `https://admin-uat.${tld}`;
-  if (first.endsWith("-admin")) return `https://admin.${tld}`;
-  return null;
+  return canonicalLoginOriginForHost(host);
 }
 
 function redirectToLogin(req: NextRequest): NextResponse {

@@ -29,27 +29,17 @@ To use your own domain (e.g. `www.yourshop.com`), open **Settings → Domains**,
 
 ## Manual setup — DNS records
 
-After you click **Add domain** with the **Manual** method selected, the page shows the exact records you need. There are two required records and one optional record.
+After you click **Add domain** with the **Manual** method selected, the page shows the exact records you need: two, both required.
 
-### 1. Route traffic to your storefront
+### 1. Prove you own the domain
 
-Pick **one** of the following:
+Add the `TXT` record shown on the page (Name `_mark8ly-challenge.yourshop.com`). You can delete it once the domain is verified.
 
-- **Option A — A record** (works for apex domains like `yourshop.com`): Type `A`, Name `yourshop.com`, Value = the IP shown on the page.
-- **Option B — CNAME** (cleaner if your DNS provider allows CNAME on this name): Type `CNAME`, Name `yourshop.com`, Value = the target shown on the page.
+### 2. Point your domain at your storefront
 
-### 2. Delegate SSL certificate issuance
+Add a `CNAME` record: Name `www.yourshop.com` (or whichever name you added), Target = the value shown on the page.
 
-Add a `CNAME` record:
-
-- **Name:** `_acme-challenge.yourshop.com`
-- **Target:** `_acme-challenge.yourshop.com.acme.mark8ly.com`
-
-This lets Mark8ly issue and renew a free Let's Encrypt certificate without you ever sharing DNS credentials.
-
-### 3. (Optional) Admin subdomain
-
-If you'd like a branded admin URL like `admin.yourshop.com`, add an `A` record at `admin.yourshop.com` pointing to the same IP from step 1. Otherwise, skip this and keep using the default admin URL.
+A root domain like `yourshop.com` can't have a CNAME at most DNS providers. Use an **ALIAS**, **ANAME** or **CNAME flattening** record with the same target instead. If your provider offers none of these, use `www` and redirect the root to it. On Cloudflare, set the record to **DNS only** (grey cloud).
 
 > DNS changes can take up to **48 hours** to propagate, though most registrars publish within an hour. You can check propagation at [dnschecker.org](https://dnschecker.org). Once the required records are live, click **Verify** on the domain card.
 
@@ -57,7 +47,7 @@ If you'd like a branded admin URL like `admin.yourshop.com`, add an `A` record a
 
 The **Cloudflare (auto)** method asks for a Cloudflare API token. Mark8ly uses the token only to add the routing CNAME on your zone — never to read DNS for any other zone, and never to make changes outside your domain.
 
-The token is stored in **Google Cloud Secret Manager** scoped to your tenant and is never written to a database or to logs.
+The token is stored encrypted, scoped to your store, and is never written to logs.
 
 ### Token permissions
 
@@ -79,10 +69,10 @@ Under **Zone Resources**, scope the token to *only the zone for this domain*. Do
 
 ### What happens after you submit
 
-1. We securely store the token in Google Cloud Secret Manager under your tenant.
+1. We store the token encrypted, scoped to your store.
 2. We look up your zone on Cloudflare and add a DNS-only CNAME pointing your domain to our edge.
 3. The domain enters the **verifying** state while DNS propagates.
-4. Once verified, we automatically issue a Let's Encrypt SSL certificate.
+4. Once verified, we automatically issue an SSL certificate.
 
 > If something goes wrong, the domain card shows an inline error with a hint on what to check. The most common cause is a token without the right permissions or scoped to the wrong zone — re-create it and click **Verify** again.
 
@@ -92,9 +82,9 @@ You can revoke the token at any time from your Cloudflare dashboard. If you remo
 
 ## SSL certificates
 
-Mark8ly automatically provisions and renews SSL certificates for your custom domain via Let's Encrypt. Once DNS is properly configured, the certificate is issued within minutes and renewed continuously.
+Mark8ly issues and renews the SSL certificate for your custom domain automatically. Once the domain verifies, the certificate is usually ready within a few minutes; click **Refresh SSL status** on the domain card to check.
 
-If the certificate fails to provision, double-check your DNS records — the most common issue is a missing or incorrect `_acme-challenge` CNAME. The domain settings page shows the current status and any errors to help you troubleshoot.
+If the certificate does not issue, check that your domain still points at the target shown on the page and is not proxied (Cloudflare's orange cloud). The domain settings page shows the current status and any errors.
 
 ## Multiple domains
 

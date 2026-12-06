@@ -38,6 +38,8 @@ RUN go build -trimpath -ldflags="-s -w" \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/migrate ./cmd/migrate \
  && go build -trimpath -ldflags="-s -w" \
+      -o /out/platform-migrate ./cmd/platform-migrate \
+ && go build -trimpath -ldflags="-s -w" \
       -o /out/refund-sweep-cron ./cmd/refund-sweep-cron \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/stock-hold-sweep-cron ./cmd/stock-hold-sweep-cron \
@@ -50,7 +52,11 @@ RUN go build -trimpath -ldflags="-s -w" \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/backfill-trial-start ./cmd/backfill-trial-start \
  && go build -trimpath -ldflags="-s -w" \
-      -o /out/webhook-replay ./cmd/webhook-replay
+      -o /out/webhook-replay ./cmd/webhook-replay \
+ && go build -trimpath -ldflags="-s -w" \
+      -o /out/authz-import ./cmd/authz-import \
+ && go build -trimpath -ldflags="-s -w" \
+      -o /out/link-user ./cmd/link-user
 
 # ─── migrate ────────────────────────────────────────────────────────────
 # Standalone image used by the K8s Job pattern.
@@ -73,6 +79,8 @@ CMD ["/usr/local/bin/migrate"]
 FROM ghcr.io/tesserix/base-distroless-static:20261128@sha256:c7ba23ce02ba48bdcf081d45369099502e84ce588b25b523cd4e1a70d24028c4 AS runtime
 COPY --from=builder --chown=10001:10001 /out/marketplace-api /usr/local/bin/marketplace-api
 COPY --from=builder --chown=10001:10001 /out/migrate /usr/local/bin/migrate
+# platform-migrate: the former platform-api's migrations, into the "platform" schema.
+COPY --from=builder --chown=10001:10001 /out/platform-migrate /usr/local/bin/platform-migrate
 COPY --from=builder --chown=10001:10001 /out/refund-sweep-cron /usr/local/bin/refund-sweep-cron
 COPY --from=builder --chown=10001:10001 /out/stock-hold-sweep-cron /usr/local/bin/stock-hold-sweep-cron
 COPY --from=builder --chown=10001:10001 /out/webhook-delivery-prune-cron /usr/local/bin/webhook-delivery-prune-cron
@@ -110,5 +118,10 @@ COPY --from=builder --chown=10001:10001 /out/backfill-trial-start /usr/local/bin
 # needs the database, so it belongs in-cluster under the real ServiceAccount
 # rather than on a laptop with production credentials forwarded to it.
 COPY --from=builder --chown=10001:10001 /out/webhook-replay /usr/local/bin/webhook-replay
+# authz-import: ONE-OFF copy of OpenFGA role tuples into tenant_members/store_members
+# before AUTHZ_BACKEND=postgres (the AWS AuthzImport task). Here for the reason above.
+COPY --from=builder --chown=10001:10001 /out/authz-import /usr/local/bin/authz-import
+# link-user: ONE-OFF Cognito sign-in for an existing (Zitadel-era) user (the AWS LinkUser task).
+COPY --from=builder --chown=10001:10001 /out/link-user /usr/local/bin/link-user
 EXPOSE 8091
 CMD ["/usr/local/bin/marketplace-api"]

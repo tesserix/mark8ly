@@ -482,8 +482,10 @@ var unsafeCSSPatterns = []*regexp.Regexp{
 // externalURLPattern matches url() with any http/https URL.
 var externalURLPattern = regexp.MustCompile(`(?i)url\s*\(\s*['"]?https?://[^\s)'"]+`)
 
-// gcsURLPattern matches allowed GCS URLs inside url().
-var gcsURLPattern = regexp.MustCompile(`(?i)^url\s*\(\s*['"]?https?://storage\.googleapis\.com`)
+// gcsURLPattern matches url()s on our media hosts: GCS, and the prod and dev
+// CDNs that front the bucket on AWS. The host must end at a slash, so
+// cdn.mark8ly.com.evil.com does not pass.
+var gcsURLPattern = regexp.MustCompile(`(?i)^url\s*\(\s*['"]?https?://(storage\.googleapis\.com|cdn\.(dev\.)?mark8ly\.com)/`)
 
 // SanitizeCSS strips dangerous patterns from custom CSS input.
 func SanitizeCSS(css string) string {

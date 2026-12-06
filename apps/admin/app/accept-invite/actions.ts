@@ -3,17 +3,23 @@
 // Phase P — accept-invite server action.
 //
 // The invitee chooses a password on AcceptInviteForm; platform-api's
-// accept endpoint creates the Zitadel account, writes the FGA role
-// tuple, marks the invitation accepted and returns the tenant_id. The
-// invitee is then sent to the real Zitadel login flow.
+// accept endpoint creates the account through its identity provider
+// (Zitadel on GKE, Cognito under NEXT_PUBLIC_AUTH_PROVIDER=cognito),
+// writes the role, marks the invitation accepted and returns the
+// tenant_id. The invitee is then sent to sign in.
 //
 // Errors map to a discriminated-union result the client surfaces inline.
+
+import { headers } from "next/headers";
 
 import {
   acceptInvitation,
   PlatformApiError,
 } from "@/lib/api/platform-api";
 import { AuthBffError } from "@/lib/auth/auth-bff";
+import { slugAdminHost } from "@/lib/auth/mark8ly-host";
+import { validateNewPassword } from "@/lib/auth/password-policy";
+import { isCognito } from "@/lib/config";
 
 /**
  * Where the Zitadel path sends the invitee once the accept succeeded.
@@ -45,7 +51,7 @@ const ZITADEL_SIGN_IN_URL = `/login/authorize?returnUrl=${encodeURIComponent("/d
 const PROVISIONING_FAILED_FALLBACK =
   "We couldn't finish setting up your account. Your invite is still valid — open the invitation link again to retry, and contact the person who invited you if it keeps failing.";
 
-export interface AcceptInviteWithZitadelInput {
+export interface AcceptInviteInput {
   token: string;
   /** The invitation's email. Normalised to lowercase before it leaves
    *  this action: every email-keyed FGA tuple is lowercased, and the
@@ -54,9 +60,23 @@ export interface AcceptInviteWithZitadelInput {
    *  membership and produce the misleading "no store found". */
   email: string;
   password: string;
+  /** The invitation's store slug, used only to build the Cognito path's
+   *  sign-in target. */
+  tenantSlug: string;
 }
 
-export type AcceptInviteWithZitadelResult =
+/**
+ * Where the Cognito path sends the invitee: their store's admin, which
+ * sends an unauthenticated visitor to the canonical sign-in form with a
+ * valid returnUrl. A bare canonical /login would 404 (see middleware).
+ */
+async function cognitoSignInUrl(tenantSlug: string): Promise<string> {
+  const h = await headers();
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(":")[0]!.toLowerCase();
+  return `https://${slugAdminHost(host, tenantSlug)}/dashboard`;
+}
+
+export type AcceptInviteResult =
   | { ok: true; tenantId: string; signInUrl: string }
   | { ok: false; code: string; message: string };
 
@@ -88,17 +108,25 @@ function fail(err: unknown): {
 }
 
 /**
- * acceptInviteWithZitadel. Two things it deliberately does NOT do:
+ * acceptInvite. Two things it deliberately does NOT do:
  *
  *   1. No `uid`. The invitee has no provider account at this point, so
  *      there is no id to send; platform-api's Accept no longer requires
  *      one when a provisioner is wired.
- *   2. No session mint. The invitee is sent to the real Zitadel login
- *      flow instead (see ZITADEL_SIGN_IN_URL).
+ *   2. No session mint. The invitee is sent to sign in instead (see
+ *      ZITADEL_SIGN_IN_URL and cognitoSignInUrl).
  */
-export async function acceptInviteWithZitadel(
-  input: AcceptInviteWithZitadelInput,
-): Promise<AcceptInviteWithZitadelResult> {
+export async function acceptInvite(
+  input: AcceptInviteInput,
+): Promise<AcceptInviteResult> {
+  // Cognito would refuse a weak password mid-provisioning; say so first.
+  // The Zitadel path is left to platform-api exactly as before.
+  if (isCognito) {
+    const policyError = validateNewPassword(input.password);
+    if (policyError) {
+      return { ok: false, code: "password_policy", message: policyError };
+    }
+  }
   try {
     const accepted = await acceptInvitation({
       token: input.token,
@@ -108,7 +136,7 @@ export async function acceptInviteWithZitadel(
     return {
       ok: true,
       tenantId: accepted.tenant_id,
-      signInUrl: ZITADEL_SIGN_IN_URL,
+      signInUrl: isCognito ? await cognitoSignInUrl(input.tenantSlug) : ZITADEL_SIGN_IN_URL,
     };
   } catch (err) {
     return fail(err);

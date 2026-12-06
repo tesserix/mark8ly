@@ -24,7 +24,7 @@ export type StorefrontHostClassification =
   | { kind: "custom"; domain: string } // off-mark8ly host — resolve via API
   | { kind: "unknown" };
 
-const MARK8LY_TLDS = new Set(["mark8ly.com", "mark8ly.dev", "lvh.me"]);
+import { splitMark8lyHost } from "./mark8ly-host";
 
 // Subdomains under mark8ly-controlled TLDs that aren't tenants. Add to
 // this list when new platform-level subdomains ship. Anything not on
@@ -56,18 +56,18 @@ export function classifyStorefrontHost(
     return { kind: "marketing", redirectTo: null };
   }
 
-  const parts = host.split(".");
-  if (parts.length < 2) return { kind: "unknown" };
-  const tld = parts.slice(-2).join(".");
-
-  if (MARK8LY_TLDS.has(tld)) {
-    if (parts.length === 2) {
+  if (!host.includes(".")) return { kind: "unknown" };
+  const own = splitMark8lyHost(host);
+  if (own) {
+    const tld = own.base;
+    if (own.labels.length === 0) {
       // Bare apex — mark8ly.com itself. Marketing site, not storefront.
       // No redirect target: it IS the canonical host, and pointing it at
       // itself would loop.
       return { kind: "marketing", redirectTo: null };
     }
-    const first = parts[0] ?? "";
+    if (own.labels.length > 1) return { kind: "unknown" };
+    const first = own.labels[0] ?? "";
     if (!first) return { kind: "unknown" };
     if (RESERVED_SUBDOMAINS.has(first)) {
       // `www.<tld>` is the public brand alias — send it to the apex of

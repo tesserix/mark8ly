@@ -98,10 +98,10 @@ var ArtworkPrefixes = []string{
 // bucket they are talking to.
 var ownedPrefixes = append(append([]string{}, ProductPrefixes...), ArtworkPrefixes...)
 
-// publicURLHost is the only host a stored URL may use to be considered
-// ours. A CDN alias would need adding here deliberately — and would need
-// the same bucket check, since a CDN in front of someone else's bucket
-// is still someone else's bucket.
+// publicURLHost is the direct GCS host. The only other host a stored URL
+// may use is the bucket's own CDN, registered with SetPublicBase — tied to
+// one bucket, since a CDN in front of someone else's bucket is still
+// someone else's bucket.
 const publicURLHost = "https://storage.googleapis.com/"
 
 // KeyFromOwnBucketURL extracts the object key from a persisted public
@@ -133,18 +133,24 @@ func KeyFromBucketURLWithPrefixes(bucket, rawURL string, prefixes []string) (str
 		return "", false
 	}
 	url := strings.TrimSpace(rawURL)
-	if !strings.HasPrefix(url, publicURLHost) {
-		return "", false
-	}
-	rest := strings.TrimPrefix(url, publicURLHost)
+	var key string
+	if base := publicBase(bucket); base != "" && strings.HasPrefix(url, base+"/") {
+		// The bucket's own CDN: the host names the bucket, so no bucket segment.
+		key = strings.TrimPrefix(url, base+"/")
+	} else {
+		if !strings.HasPrefix(url, publicURLHost) {
+			return "", false
+		}
+		rest := strings.TrimPrefix(url, publicURLHost)
 
-	// The bucket must be the whole first path segment. A prefix match
-	// would accept "our-bucket-evil/..." as "our-bucket".
-	prefix := bucket + "/"
-	if !strings.HasPrefix(rest, prefix) {
-		return "", false
+		// The bucket must be the whole first path segment. A prefix match
+		// would accept "our-bucket-evil/..." as "our-bucket".
+		prefix := bucket + "/"
+		if !strings.HasPrefix(rest, prefix) {
+			return "", false
+		}
+		key = strings.TrimPrefix(rest, prefix)
 	}
-	key := strings.TrimPrefix(rest, prefix)
 
 	// Strip any query or fragment: a signed or cache-busted URL still
 	// names the same object, and leaving them on would address nothing.

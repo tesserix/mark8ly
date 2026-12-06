@@ -505,8 +505,7 @@ function DomainCard({
         </div>
       )}
 
-      {/* Manual DNS instructions: TXT ownership proof, routing record,
-          ACME delegation, and the optional admin subdomain. */}
+      {/* Manual DNS instructions: TXT ownership proof and the routing record. */}
       {d.dns_method === "manual" && d.cname_target && (
         <div className="mt-4 rounded-md border border-border bg-background p-4">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-foreground-secondary">
@@ -528,61 +527,21 @@ function DomainCard({
             </div>
           )}
 
-          {/* Routing — two options depending on domain type */}
-          <div className="mt-3 space-y-3 border-l-2 border-[color:var(--moss-700)]/40 pl-3">
+          {/* Routing: certificates are issued automatically once this resolves. */}
+          <div className="mt-3 space-y-2 border-l-2 border-[color:var(--moss-700)]/40 pl-3">
             <p className="text-xs font-medium text-foreground">
-              2. Route traffic to your storefront
-            </p>
-            <p className="text-xs text-foreground-secondary">
-              Pick ONE: Option A (simpler, works for apex / subdomains) or Option B (cleaner if your DNS supports CNAME here).
-            </p>
-
-            <div className="rounded border border-border bg-[color:var(--background-elevated)] p-2.5">
-              <p className="text-xs font-medium text-foreground">Option A — A record</p>
-              <div className="mt-2 space-y-1.5">
-                <DnsRecord label="Type" value="A" />
-                <DnsRecord label="Name" value={d.domain} copyable />
-                <DnsRecord label="Value" value="34.14.139.74" copyable />
-              </div>
-            </div>
-
-            <div className="rounded border border-border bg-[color:var(--background-elevated)] p-2.5">
-              <p className="text-xs font-medium text-foreground">Option B — CNAME</p>
-              <p className="text-xs text-foreground-tertiary">
-                CNAME not allowed at apex by most DNS providers — use Option A for apex domains.
-              </p>
-              <div className="mt-2 space-y-1.5">
-                <DnsRecord label="Type" value="CNAME" />
-                <DnsRecord label="Name" value={d.domain} copyable />
-                <DnsRecord label="Target" value={d.cname_target} copyable />
-              </div>
-            </div>
-          </div>
-
-          {/* Record 2: ACME delegation */}
-          <div className="mt-4 space-y-2 border-l-2 border-[color:var(--moss-700)]/40 pl-3">
-            <p className="text-xs font-medium text-foreground">
-              3. Delegate SSL certificate issuance
+              2. Point your domain at your storefront
             </p>
             <DnsRecord label="Type" value="CNAME" />
-            <DnsRecord label="Name" value={`_acme-challenge.${d.domain}`} copyable />
-            <DnsRecord label="Target" value={`_acme-challenge.${d.domain}.acme.mark8ly.com`} copyable />
+            <DnsRecord label="Name" value={d.domain} copyable />
+            <DnsRecord label="Target" value={d.cname_target} copyable />
             <p className="text-xs text-foreground-tertiary">
-              This lets us issue a free Let&apos;s Encrypt SSL certificate for your domain without you sharing DNS credentials.
+              For a root domain (no www), most DNS providers do not allow a CNAME: use an
+              ALIAS, ANAME or &quot;CNAME flattening&quot; record with the same target. If yours
+              offers none of these, use www and redirect the root to it. If your DNS is on
+              Cloudflare, set the record to DNS only (grey cloud). The SSL certificate is
+              issued for you a few minutes after the domain verifies.
             </p>
-          </div>
-
-          {/* Record 3 (optional): admin subdomain routing */}
-          <div className="mt-4 space-y-2 border-l-2 border-[color:var(--moss-700)]/40 pl-3">
-            <p className="text-xs font-medium text-foreground">
-              4. Admin panel subdomain (optional)
-            </p>
-            <p className="text-xs text-foreground-secondary">
-              Adds <code>admin.{d.domain}</code> as a branded URL for your admin dashboard. Skip if you&apos;re happy using the default admin URL.
-            </p>
-            <DnsRecord label="Type" value="A" />
-            <DnsRecord label="Name" value={`admin.${d.domain}`} copyable />
-            <DnsRecord label="Value" value="34.14.139.74" copyable />
           </div>
 
           <p className="mt-4 text-xs text-foreground-tertiary">

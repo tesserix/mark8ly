@@ -13,8 +13,9 @@ const MARKETPLACE_API_URL =
 // requires every admin request to carry a matching X-Internal-Auth header.
 // Without this, settings endpoints 401 with "authentication required".
 // Mirrors the wiring already in marketplace-api.ts and shipping-api.ts.
-const MARKETPLACE_INTERNAL_AUTH =
-  process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+function marketplaceInternalAuth(): string {
+  return process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+}
 
 // ─────────────────────────────────────────────────────────────────────────
 // Wire DTOs — match the backend JSON shapes in settings.go
@@ -164,8 +165,8 @@ function commonHeaders(session: SessionHeaders): HeadersInit {
     Accept: "application/json",
     "Content-Type": "application/json",
   };
-  if (MARKETPLACE_INTERNAL_AUTH) {
-    headers["X-Internal-Auth"] = MARKETPLACE_INTERNAL_AUTH;
+  if (marketplaceInternalAuth()) {
+    headers["X-Internal-Auth"] = marketplaceInternalAuth();
   }
   return headers;
 }
@@ -176,8 +177,8 @@ function readHeaders(session: SessionHeaders): HeadersInit {
     "X-Tenant-Id": session.tenantId,
     Accept: "application/json",
   };
-  if (MARKETPLACE_INTERNAL_AUTH) {
-    headers["X-Internal-Auth"] = MARKETPLACE_INTERNAL_AUTH;
+  if (marketplaceInternalAuth()) {
+    headers["X-Internal-Auth"] = marketplaceInternalAuth();
   }
   return headers;
 }

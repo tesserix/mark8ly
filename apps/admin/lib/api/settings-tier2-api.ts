@@ -16,8 +16,9 @@ const MARKETPLACE_API_URL =
 // which is the bug that was hiding /admin/account, /admin/account/sessions
 // and the rest of the Settings Tier 2 surface behind a stale "empty
 // profile" UI even when the DB row was complete.
-const MARKETPLACE_INTERNAL_AUTH =
-  process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+function marketplaceInternalAuth(): string {
+  return process.env.MARKETPLACE_INTERNAL_AUTH_SECRET ?? "";
+}
 
 // ─────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -39,8 +40,8 @@ function commonHeaders(session: SessionHeaders): HeadersInit {
   if (session.email) {
     headers["X-User-Email"] = session.email;
   }
-  if (MARKETPLACE_INTERNAL_AUTH) {
-    headers["X-Internal-Auth"] = MARKETPLACE_INTERNAL_AUTH;
+  if (marketplaceInternalAuth()) {
+    headers["X-Internal-Auth"] = marketplaceInternalAuth();
   }
   return headers;
 }
@@ -54,8 +55,8 @@ function readHeaders(session: SessionHeaders): HeadersInit {
   if (session.email) {
     headers["X-User-Email"] = session.email;
   }
-  if (MARKETPLACE_INTERNAL_AUTH) {
-    headers["X-Internal-Auth"] = MARKETPLACE_INTERNAL_AUTH;
+  if (marketplaceInternalAuth()) {
+    headers["X-Internal-Auth"] = marketplaceInternalAuth();
   }
   return headers;
 }
@@ -255,10 +256,7 @@ export async function revokeSession(
     {
       method: "DELETE",
       cache: "no-store",
-      headers: {
-        "X-User-Id": session.userId,
-        "X-Tenant-Id": session.tenantId,
-      },
+      headers: readHeaders(session),
     },
   );
   if (res.status === 204 || res.ok) {
@@ -388,10 +386,7 @@ export async function removeDomain(
     {
       method: "DELETE",
       cache: "no-store",
-      headers: {
-        "X-User-Id": session.userId,
-        "X-Tenant-Id": session.tenantId,
-      },
+      headers: readHeaders(session),
     },
   );
   if (res.status === 204 || res.ok) {
@@ -619,11 +614,7 @@ export async function exportAuditLogsCSV(
   }`;
   const res = await fetch(url, {
     cache: "no-store",
-    headers: {
-      "X-User-Id": session.userId,
-      "X-Tenant-Id": session.tenantId,
-      Accept: "text/csv",
-    },
+    headers: { ...(readHeaders(session) as Record<string, string>), Accept: "text/csv" },
   });
 
   if (!res.ok) {

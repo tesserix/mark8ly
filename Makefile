@@ -116,13 +116,16 @@ test-int: ## Run integration tests against the running `make dev` stack
 	  TEST_DATABASE_URL='postgres://dev:dev@localhost:5432/marketplace_db?sslmode=disable' \
 	  go test -tags=integration -p 1 \
 	    . \
+	    ./cmd/authz-import/... \
 	    ./cmd/backfill-email/... \
 	    ./cmd/backfill-trial-start/... \
 	    ./cmd/carrier-secrets-backfill/... \
+	    ./cmd/link-user/... \
 	    ./internal/apikeys/... \
 	    ./internal/arbitrage/... \
 	    ./internal/attestation/... \
 	    ./internal/audit/... \
+	    ./internal/auth/... \
 	    ./internal/authz/... \
 	    ./internal/billing/appaddon/... \
 	    ./internal/billing/attestations/... \
@@ -192,6 +195,13 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./internal/wishlist/... \
 	    ./pkg/testdb/... \
 	    ./tests/integration/...
+	@echo "▶ marketplace-api platform integration (the former platform-api, in the platform schema)"
+	@cd services/marketplace-api && \
+	  DATABASE_URL='postgres://dev:dev@localhost:5432/marketplace_db?sslmode=disable' go run ./cmd/platform-migrate up && \
+	  DATABASE_URL='postgres://dev:dev@localhost:5432/marketplace_db?sslmode=disable' go run ./cmd/platform-seed && \
+	  TEST_DATABASE_URL='postgres://dev:dev@localhost:5432/marketplace_db?sslmode=disable&search_path=platform' \
+	  go test -tags=integration -p 1 \
+	    ./internal/platform/...
 	@# A green suite is not the same as a clean database. testdb.NewDB
 	@# truncates only the tables a test names, so one that raw-INSERTs
 	@# elsewhere leaves rows for whatever package runs next — which is how

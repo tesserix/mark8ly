@@ -43,6 +43,7 @@ func (f *fakeAPI) UpdateDistributionTenant(_ context.Context, in *cf.UpdateDistr
 	for _, t := range f.tenants {
 		if *t.Id == *in.Id {
 			t.Enabled = in.Enabled
+			t.Customizations = in.Customizations
 			if !*in.Enabled {
 				f.disabled = append(f.disabled, *in.Id)
 			}
@@ -67,7 +68,8 @@ func (f *fakeAPI) DeleteDistributionTenant(_ context.Context, in *cf.DeleteDistr
 }
 
 func (f *fakeAPI) GetManagedCertificateDetails(_ context.Context, in *cf.GetManagedCertificateDetailsInput, _ ...func(*cf.Options)) (*cf.GetManagedCertificateDetailsOutput, error) {
-	return &cf.GetManagedCertificateDetailsOutput{ManagedCertificateDetails: &types.ManagedCertificateDetails{CertificateStatus: f.certs[*in.Identifier]}}, nil
+	return &cf.GetManagedCertificateDetailsOutput{ManagedCertificateDetails: &types.ManagedCertificateDetails{
+		CertificateStatus: f.certs[*in.Identifier], CertificateArn: aws.String("arn:cert:" + *in.Identifier)}}, nil
 }
 
 func TestProvision_CreatesATenantWithAManagedCertificate(t *testing.T) {
@@ -116,6 +118,15 @@ func TestCertStatus_ReadyOnlyWhenIssued(t *testing.T) {
 	api.certs["dt-shop.example.com"] = types.ManagedCertificateStatusIssued
 	if ready, _, err := p.CertStatus(context.Background(), "shop.example.com"); err != nil || !ready {
 		t.Fatalf("issued: %v %v", ready, err)
+	}
+	// CloudFront issues the managed certificate but does not attach it: the
+	// tenant serves nothing over HTTPS until it is set as its certificate.
+	c := api.tenants["shop.example.com"].Customizations
+	if c == nil || c.Certificate == nil || aws.ToString(c.Certificate.Arn) != "arn:cert:dt-shop.example.com" {
+		t.Fatalf("issued certificate not attached: %+v", c)
+	}
+	if !*api.tenants["shop.example.com"].Enabled {
+		t.Fatal("attaching the certificate must not disable the tenant")
 	}
 	api.certs["dt-shop.example.com"] = types.ManagedCertificateStatusValidationTimedOut
 	if _, _, err := p.CertStatus(context.Background(), "shop.example.com"); err == nil {

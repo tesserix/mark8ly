@@ -86,12 +86,17 @@ func (p *Provisioner) CertStatus(ctx context.Context, domain string) (bool, stri
 	if err != nil {
 		return false, "", fmt.Errorf("cfdomains: certificate for %s: %w", domain, err)
 	}
-	status := types.ManagedCertificateStatus("")
-	if out.ManagedCertificateDetails != nil {
-		status = out.ManagedCertificateDetails.CertificateStatus
+	status, arn := types.ManagedCertificateStatus(""), ""
+	if d := out.ManagedCertificateDetails; d != nil {
+		status, arn = d.CertificateStatus, aws.ToString(d.CertificateArn)
 	}
 	switch status {
 	case types.ManagedCertificateStatusIssued:
+		// CloudFront issues the certificate but leaves the tenant on the
+		// distribution's default one, so HTTPS fails until it is attached.
+		if err := p.attachCertificate(ctx, got, arn); err != nil {
+			return false, "", err
+		}
 		return true, "", nil
 	case types.ManagedCertificateStatusPendingValidation, "":
 		return false, "Certificate is being issued. Keep the CNAME in place; this usually takes a few minutes.", nil
@@ -123,6 +128,24 @@ func (p *Provisioner) Deprovision(ctx context.Context, domain string) error {
 	var precondition *types.PreconditionFailed
 	if err != nil && !errors.As(err, &inUse) && !errors.As(err, &notDisabled) && !errors.As(err, &precondition) {
 		return fmt.Errorf("cfdomains: delete tenant for %s: %w", domain, err)
+	}
+	return nil
+}
+
+func (p *Provisioner) attachCertificate(ctx context.Context, got *cf.GetDistributionTenantByDomainOutput, arn string) error {
+	t := got.DistributionTenant
+	if arn == "" || (t.Customizations != nil && t.Customizations.Certificate != nil && aws.ToString(t.Customizations.Certificate.Arn) == arn) {
+		return nil
+	}
+	in := updateInput(t, got.ETag, aws.ToBool(t.Enabled))
+	c := types.Customizations{}
+	if t.Customizations != nil {
+		c = *t.Customizations
+	}
+	c.Certificate = &types.Certificate{Arn: aws.String(arn)}
+	in.Customizations = &c
+	if _, err := p.api.UpdateDistributionTenant(ctx, in); err != nil {
+		return fmt.Errorf("cfdomains: attach certificate to %s: %w", aws.ToString(t.Id), err)
 	}
 	return nil
 }

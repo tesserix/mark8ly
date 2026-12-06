@@ -117,3 +117,6 @@ __pycache__/
 
 # OpenNext build output (SST Nextjs)
 .open-next/
+
+# go build output
+services/marketplace-api/marketplace-api

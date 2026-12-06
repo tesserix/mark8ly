@@ -9,6 +9,11 @@ const ALLOWLIST = new Set([
   // picomatch ReDoS via extglobs; no patched release (<= 4.0.7 affected).
   // Build-time globs only. Remove once picomatch ships a fix.
   'GHSA-fc5q-39xc-vjpf',
+  // glob <=14.0.5: an absolute `ignore` pattern is bypassed when root/cwd
+  // contains braces. Only glob@7, under jest and Expo tooling, is affected; the
+  // fix is glob 15, a major that jest@7-era callers cannot take. Dev tooling
+  // only, never in a shipped bundle. Remove once jest/expo move off glob 7.
+  'GHSA-c6wh-w8c3-cv3g',
 ]);
 
 function advisoryIds(name, vulns, seen = new Set()) {

@@ -366,10 +366,10 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole),
 					deps.OrdersHandler.Get)
 				orders.POST("/:id/confirm",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 					deps.OrdersHandler.Confirm)
 				orders.POST("/:id/fulfill",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 					deps.OrdersHandler.MarkFulfilled)
 				orders.POST("/:id/cancel",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
@@ -382,24 +382,24 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 				// (invoice) and on shipment delivery (receipt); these
 				// endpoints let the merchant resend on demand.
 				orders.POST("/:id/invoice/email",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 					deps.OrdersHandler.EmailInvoice)
 				orders.POST("/:id/receipt/email",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 					deps.OrdersHandler.EmailReceipt)
 
 				// Shipments — shipping label creation + retrieval.
 				if deps.ShipmentsHandler != nil {
 					orders.POST("/:id/shipments",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.Create)
 					// Own delivery: mark shipped with a saved courier, and
 					// fix the courier/number afterwards (no second email).
 					orders.POST("/:id/shipments/manual",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.CreateManual)
 					orders.PATCH("/:id/shipments/:shipmentId/tracking",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.UpdateTracking)
 					orders.GET("/:id/shipments",
 						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole),
@@ -409,7 +409,7 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 					// Customer-facing timeline reads the resulting
 					// order_events rows.
 					orders.PATCH("/:id/shipments/:shipmentId/status",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.UpdateStatus)
 					// Label PDF — GET streams the file (browser download);
 					// POST /label/email dispatches it as an attachment.
@@ -417,20 +417,20 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole),
 						deps.ShipmentsHandler.DownloadLabel)
 					orders.POST("/:id/shipments/:shipmentId/label/email",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.EmailLabel)
 					// On-demand tracking refresh — pulls the carrier's
 					// latest status and syncs it back to the shipment row
 					// + order_events timeline.
 					orders.POST("/:id/shipments/:shipmentId/tracking/refresh",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.RefreshTracking)
 					// Drop the shipment row so the merchant can retry
 					// "Create shipping label" — needed for TEST-DLV-*
 					// stubs from the pre-fix era that will never
 					// produce a real label.
 					orders.DELETE("/:id/shipments/:shipmentId",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.Delete)
 					// Manual pickup (re)schedule — complements the
 					// auto-schedule that fires on Create. Merchants
@@ -438,13 +438,13 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 					// when auto-schedule missed (wallet low) or they
 					// want to move the pickup to a different day.
 					orders.POST("/:id/shipments/:shipmentId/pickup/schedule",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.SchedulePickup)
 					// Manual "Cancel / return shipment" — resolves the
 					// shipment's lifecycle state and takes the matching
 					// carrier action (Phase 1: pre-pickup forward cancel).
 					orders.POST("/:id/shipments/:shipmentId/cancel",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.CancelShipment)
 				}
 			}

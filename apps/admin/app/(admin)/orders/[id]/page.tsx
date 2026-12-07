@@ -113,7 +113,11 @@ export default async function OrderDetailPage({ params }: PageProps) {
         <aside className="flex flex-col gap-8 lg:sticky lg:top-8 lg:self-start">
           <WriteControls route="/orders/[id]" className="flex flex-col gap-8">
           <InStoreSaleCard order={order} />
-          <OrderActionsBar order={order} shipmentStatus={shipment?.status ?? null} />
+          <OrderActionsBar
+            order={order}
+            shipmentStatus={shipment?.status ?? null}
+            moneyActions={role === "owner" || role === "admin"}
+          />
           </WriteControls>
           {showsShipping(order) ? (
             <div className="border-t border-border-subtle pt-8">

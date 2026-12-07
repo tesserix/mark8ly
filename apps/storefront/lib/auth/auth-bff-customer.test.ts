@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AuthBffCustomerError,
   finishCustomerIDPIntent,
+  redeemCognitoGoogle,
   registerCustomerAccount,
   requestCustomerPasswordReset,
   resetCustomerPassword,
@@ -679,6 +680,31 @@ describe("under NEXT_PUBLIC_AUTH_PROVIDER=cognito", () => {
       code: SECRET_TEST_CODE,
       new_password: SECRET_PASSWORD,
     });
+  });
+
+  it("redeems a Google handoff code with the browser binding", async () => {
+    cognito();
+    const fetchMock = stubFetch(200, { data: { uid: "sub-1", email: "c@example.com" } });
+
+    const outcome = await redeemCognitoGoogle({ handoffCode: "hc-1", storeSlug: "bondi", binding: "bind-1" });
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("https://api.example.test/auth/google/redeem");
+    expect(JSON.parse(init.body as string)).toEqual({ handoff_code: "hc-1", store_slug: "bondi", binding: "bind-1" });
+    expect(outcome).toEqual({ kind: "complete", uid: "sub-1", email: "c@example.com" });
+  });
+
+  it.each([
+    ["empty uid", { uid: "", email: "c@example.com" }],
+    ["empty email", { uid: "sub-1", email: "" }],
+    ["missing email", { uid: "sub-1" }],
+  ])("rejects a Google redeem answer with %s", async (_n, data) => {
+    cognito();
+    stubFetch(200, { data });
+
+    const outcome = await redeemCognitoGoogle({ handoffCode: "hc-1", storeSlug: "bondi", binding: "bind-1" });
+
+    expect(outcome).toEqual({ kind: "failed", code: "unrecognised_response_shape" });
   });
 
   it("without the flag, verify-email keeps auth-bff's {uid, code}", async () => {

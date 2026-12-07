@@ -772,4 +772,24 @@ func TestConfig_AuthRoutes(t *testing.T) {
 			t.Fatalf("with shoppers pool: %v", err)
 		}
 	})
+
+	// Google sign-in is on with a client id, which then needs the rest.
+	t.Run("google client id needs secret and redirect", func(t *testing.T) {
+		t.Setenv("GOOGLE_CLIENT_ID", "cid.apps.googleusercontent.com")
+		if _, err := Load(); !errors.Is(err, ErrAuthRoutesMisconfigured) {
+			t.Fatalf("id alone: err = %v, want ErrAuthRoutesMisconfigured", err)
+		}
+		t.Setenv("GOOGLE_CLIENT_SECRET", "shh")
+		if _, err := Load(); !errors.Is(err, ErrAuthRoutesMisconfigured) {
+			t.Fatalf("no redirect: err = %v, want ErrAuthRoutesMisconfigured", err)
+		}
+		t.Setenv("GOOGLE_REDIRECT_URL", " https://admin.dev.mark8ly.com/auth/google/callback\n")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("fully configured: %v", err)
+		}
+		if cfg.GoogleRedirectURL != "https://admin.dev.mark8ly.com/auth/google/callback" {
+			t.Fatalf("redirect not trimmed: %q", cfg.GoogleRedirectURL)
+		}
+	})
 }

@@ -390,13 +390,16 @@ var mountsOutsideManifest = map[string]string{
 	// Seller sign-in (wiring_auth.go, AUTH_ROUTES_ENABLED): auth-bff's routes
 	// at auth-bff's paths. The admin app reaches them through AUTH_BFF_URL,
 	// so their contract is auth-bff's, not this manifest's.
-	"sessionHandler.Register": "/auth session, logout, switch-tenant/-store, mfa-challenge, me/providers — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
-	"handoff.Register":        "/auth/mint-from-admin-handoff — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
-	"login.Register":          "/auth/login — server-to-server from apps/admin with MARKETPLACE_INTERNAL_AUTH_SECRET",
-	"customerAuth.Register":   "/auth/customer/* — server-to-server from apps/storefront with MARKETPLACE_INTERNAL_AUTH_SECRET (Cognito shoppers)",
-	"otpHandler.Register":     "/auth/otp/{verify,resend} — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
-	"internalUsers.Register":  "/internal/users/:id — service-to-service with MARKETPLACE_INTERNAL_AUTH_SECRET",
-	"mintSession.Register":    "/internal/mint-session — service-to-service with MARKETPLACE_INTERNAL_AUTH_SECRET",
+	"sessionHandler.Register":     "/auth session, logout, switch-tenant/-store, mfa-challenge, me/providers — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
+	"handoff.Register":            "/auth/mint-from-admin-handoff — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
+	"login.Register":              "/auth/login — server-to-server from apps/admin with MARKETPLACE_INTERNAL_AUTH_SECRET",
+	"customerAuth.Register":       "/auth/customer/* — server-to-server from apps/storefront with MARKETPLACE_INTERNAL_AUTH_SECRET (Cognito shoppers)",
+	"googleAuth.RegisterStart":    "/auth/google/start — server-to-server from apps/admin and apps/storefront with MARKETPLACE_INTERNAL_AUTH_SECRET (GOOGLE_CLIENT_ID set)",
+	"googleAuth.RegisterCallback": "/auth/google/callback — server-to-server from apps/admin with MARKETPLACE_INTERNAL_AUTH_SECRET (GOOGLE_CLIENT_ID set)",
+	"googleAuth.RegisterRedeem":   "/auth/google/redeem — server-to-server from apps/storefront with MARKETPLACE_INTERNAL_AUTH_SECRET (GOOGLE_CLIENT_ID set)",
+	"otpHandler.Register":         "/auth/otp/{verify,resend} — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
+	"internalUsers.Register":      "/internal/users/:id — service-to-service with MARKETPLACE_INTERNAL_AUTH_SECRET",
+	"mintSession.Register":        "/internal/mint-session — service-to-service with MARKETPLACE_INTERNAL_AUTH_SECRET",
 }
 
 // directRoutesOutsideManifest are routes registered STRAIGHT onto a router

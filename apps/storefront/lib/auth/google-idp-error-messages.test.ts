@@ -55,3 +55,15 @@ describe("googleIdpErrorMessage", () => {
     );
   });
 });
+
+describe("googleIdpErrorMessage — Cognito codes", () => {
+  it.each([
+    ["invalid_code", "That sign-in link expired. Try again."],
+    ["invalid_state", "That sign-in link expired. Try again."],
+    ["google_failed", "Google sign-in didn't complete. Try again."],
+    ["unavailable", "Sign-in is unavailable right now. Try again shortly."],
+    ["internal_error", "Sign-in is unavailable right now. Try again shortly."],
+  ])("%s", (code, want) => {
+    expect(googleIdpErrorMessage(code)).toBe(want);
+  });
+});

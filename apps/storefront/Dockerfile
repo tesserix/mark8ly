@@ -53,13 +53,8 @@ ARG REUSABLE_PUBLIC_BUILD_ARG_5=""
 ARG REUSABLE_PUBLIC_BUILD_ARG_6=""
 ARG REUSABLE_PUBLIC_BUILD_ARG_7=""
 ARG REUSABLE_PUBLIC_BUILD_ARG_8=""
-# Selects the auth backend. NEXT_PUBLIC_* is inlined into the bundle at
-# BUILD time (server actions included), so this cannot be flipped by a
-# chart env var — it must be passed here. See .github/ci/container-images.json.
-ARG NEXT_PUBLIC_AUTH_PROVIDER="zitadel"
 ENV NEXT_PUBLIC_MARKETING_URL=$REUSABLE_PUBLIC_BUILD_ARG_6 \
     NEXT_PUBLIC_ADMIN_URL_TEMPLATE=$REUSABLE_PUBLIC_BUILD_ARG_7 \
-    NEXT_PUBLIC_AUTH_PROVIDER=$NEXT_PUBLIC_AUTH_PROVIDER \
     NEXT_TELEMETRY_DISABLED=1
 
 # Pins the Server Action ID hash salt so action IDs stay stable across

@@ -10,11 +10,8 @@
     "./personalisation-fonts": "./src/personalisation-fonts.ts",
     "./subscription": "./src/subscription/index.ts",
     "./subscription/*": "./src/subscription/*.tsx",
-    "./auth/exchange-code": "./src/auth/exchange-code.ts",
     "./auth/admin-handoff-code": "./src/auth/admin-handoff-code.ts",
-    "./auth/zitadel-totp-code": "./src/auth/zitadel-totp-code.ts",
     "./auth/csrf": "./src/auth/csrf.ts",
-    "./auth/link-provider-prompt": "./src/auth/link-provider-prompt.tsx",
     "./auth/linked-providers-panel": "./src/auth/linked-providers-panel.tsx",
     "./*": "./src/*.tsx"
   },

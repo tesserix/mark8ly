@@ -24,8 +24,7 @@
 //
 // `code` here is always one of a small, fixed set of strings
 // registerCustomerAccount/verifyCustomerEmailCode put in an outcome value
-// (see lib/auth/auth-bff-customer.ts) — never raw text from auth-bff or
-// Zitadel — so looking it up here never risks rendering an internal error
+// (see lib/auth/auth-bff-customer.ts) — never raw server text — so looking it up here never risks rendering an internal error
 // string to the shopper.
 const MESSAGES: Record<string, string> = {
   email_taken:
@@ -40,7 +39,7 @@ const MESSAGES: Record<string, string> = {
     "This account's email address hasn't been verified yet. Check your email for the verification code.",
   verification_email_failed:
     "We couldn't send your verification email, so your account wasn't created. Please try creating your account again.",
-  zitadel_unavailable:
+  auth_unavailable:
     "Account creation is temporarily unavailable. Please try again shortly.",
   invalid_request: "Something went wrong with that request. Please try again.",
 };

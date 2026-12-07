@@ -58,10 +58,10 @@ describe("applyVerifyResult", () => {
     expect(state.error).toBe("That code is incorrect or has expired.");
   });
 
-  it("a zitadel_unavailable failure also keeps the shopper on the same verify step, not back at the start", () => {
+  it("an auth_unavailable failure also keeps the shopper on the same verify step, not back at the start", () => {
     const state = applyVerifyResult(verifyStep, {
       ok: false,
-      code: "zitadel_unavailable",
+      code: "auth_unavailable",
       message: "Account creation is temporarily unavailable. Please try again shortly.",
     });
 

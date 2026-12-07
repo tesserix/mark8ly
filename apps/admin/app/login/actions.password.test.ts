@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// signInWithPassword (NEXT_PUBLIC_AUTH_PROVIDER=cognito) against the real
+// signInWithPassword against the real
 // auth-bff client, with only fetch mocked: the request marketplace-api's
 // POST /auth/login sees, and how each answer reaches the form.
 

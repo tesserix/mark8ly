@@ -51,23 +51,9 @@ ARG REUSABLE_PUBLIC_BUILD_ARG_5=""
 ARG REUSABLE_PUBLIC_BUILD_ARG_6=""
 ARG REUSABLE_PUBLIC_BUILD_ARG_7=""
 ARG REUSABLE_PUBLIC_BUILD_ARG_8=""
-# Build-time only — see apps/storefront/Dockerfile for why a chart env
-# var cannot flip this.
-ARG NEXT_PUBLIC_AUTH_PROVIDER="zitadel"
-# The Zitadel login-client flow needs these IN THE BUNDLE: /login/authorize
-# mints the PKCE redirect from them and 500s "zitadel_misconfigured"
-# without them. Both are NEXT_PUBLIC_* and therefore build-time only —
-# a chart env var cannot supply them. The client id is public by design
-# (it ships in the browser for PKCE); the client SECRET stays server-side
-# in auth-bff and is not here.
-ARG NEXT_PUBLIC_ZITADEL_ISSUER=""
-ARG NEXT_PUBLIC_ZITADEL_ADMIN_CLIENT_ID=""
 ENV NEXT_PUBLIC_MARKETING_URL=$REUSABLE_PUBLIC_BUILD_ARG_6 \
     NEXT_PUBLIC_ADMIN_URL_TEMPLATE=$REUSABLE_PUBLIC_BUILD_ARG_7 \
     NEXT_PUBLIC_ADMIN_LOGIN_ORIGIN=$REUSABLE_PUBLIC_BUILD_ARG_8 \
-    NEXT_PUBLIC_AUTH_PROVIDER=$NEXT_PUBLIC_AUTH_PROVIDER \
-    NEXT_PUBLIC_ZITADEL_ISSUER=$NEXT_PUBLIC_ZITADEL_ISSUER \
-    NEXT_PUBLIC_ZITADEL_ADMIN_CLIENT_ID=$NEXT_PUBLIC_ZITADEL_ADMIN_CLIENT_ID \
     NEXT_TELEMETRY_DISABLED=1
 
 # Server Action IDs are hashed with this key as the salt (Next.js wires

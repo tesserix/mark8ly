@@ -59,16 +59,8 @@ ARG REUSABLE_PUBLIC_BUILD_ARG_5=""
 ARG REUSABLE_PUBLIC_BUILD_ARG_6=""
 ARG REUSABLE_PUBLIC_BUILD_ARG_7=""
 ARG REUSABLE_PUBLIC_BUILD_ARG_8=""
-# Which identity provider onboarding creates merchant accounts in (#685).
-# Build-time only, like every NEXT_PUBLIC_* here — a chart env var cannot
-# flip it, because SetPasswordForm is a client component and the value is
-# frozen into the bundle.
-#
-# Defaults to "zitadel" to match apps/admin's own default.
-ARG NEXT_PUBLIC_AUTH_PROVIDER="zitadel"
 ENV NEXT_PUBLIC_MARKETING_URL=$REUSABLE_PUBLIC_BUILD_ARG_6 \
     NEXT_PUBLIC_ADMIN_URL_TEMPLATE=$REUSABLE_PUBLIC_BUILD_ARG_7 \
-    NEXT_PUBLIC_AUTH_PROVIDER=$NEXT_PUBLIC_AUTH_PROVIDER \
     NEXT_TELEMETRY_DISABLED=1
 
 # Pins the Server Action ID hash salt so action IDs stay stable across

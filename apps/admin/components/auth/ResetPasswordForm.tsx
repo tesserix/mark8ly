@@ -1,9 +1,9 @@
 "use client";
 
 // Reset password form — client component wired to the server action
-// that proxies to platform-api. Users land here from the branded email
-// with the oobCode already in the URL, so the form only collects the
-// new password + confirmation and posts both back.
+// that proxies to platform-api. /forgot-password sends users here with
+// their email prefilled; they type the code Cognito emailed them and the
+// new password.
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
@@ -20,12 +20,11 @@ import {
   validateNewPassword,
 } from "@/lib/auth/password-policy";
 import { adminBaseDomain, resetSuccessSignInHref, signInHref } from "@/lib/auth/sign-in-href";
-import { isCognito } from "@/lib/config";
 
-// Zitadel's real policy (12 + upper/lower/number/symbol) is layered on
-// below via superRefine. #695: this form previously claimed 8 and then
-// repeated that number when Zitadel rejected an 8-character password,
-// leaving the user no way forward.
+// The real policy (12 + upper/lower/number/symbol) is layered on below
+// via superRefine. #695: this form previously claimed 8 and then
+// repeated that number when the provider rejected an 8-character
+// password, leaving the user no way forward.
 
 const schema = z
   .object({
@@ -39,18 +38,16 @@ const schema = z
       .min(1, "Password is required")
       .max(128, "Password is too long"),
     confirm: z.string().min(1, "Please confirm your password"),
-    // Cognito only: the address the code was sent to and the code itself.
+    // The address the code was sent to and the code itself.
     email: z.string(),
     code: z.string(),
   })
   .superRefine((v, ctx) => {
-    if (isCognito) {
-      if (!z.string().email().safeParse(v.email.trim()).success) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid email address", path: ["email"] });
-      }
-      if (!v.code.trim()) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter the code we emailed you", path: ["code"] });
-      }
+    if (!z.string().email().safeParse(v.email.trim()).success) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid email address", path: ["email"] });
+    }
+    if (!v.code.trim()) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter the code we emailed you", path: ["code"] });
     }
     const err = validateNewPassword(v.password);
     if (err) {
@@ -65,12 +62,11 @@ const schema = z
 type FormValues = z.infer<typeof schema>;
 
 interface ResetPasswordFormProps {
-  oobCode: string;
-  /** Prefills the Cognito code-entry form. */
+  /** Prefills the code-entry form. */
   email?: string;
 }
 
-export function ResetPasswordForm({ oobCode, email = "" }: ResetPasswordFormProps) {
+export function ResetPasswordForm({ email = "" }: ResetPasswordFormProps) {
   const router = useRouter();
   // Canonical /login 404s without a valid returnUrl, so only link when
   // the page carries one we can hand straight back. See signInHref.
@@ -95,37 +91,10 @@ export function ResetPasswordForm({ oobCode, email = "" }: ResetPasswordFormProp
     defaultValues: { password: "", confirm: "", email, code: "" },
   });
 
-  // Missing code means the user landed here without a valid link. Under
-  // Cognito the code is typed into the form instead.
-  if (!oobCode && !isCognito) {
-    return (
-      <div className="w-full space-y-6">
-        <div className="space-y-3">
-          <p className="eyebrow">Reset password</p>
-          <h1 className="font-serif text-4xl font-medium leading-[1.1] tracking-tight text-foreground">
-            Link not recognised.
-          </h1>
-          <p className="max-w-md text-[15px] leading-relaxed text-foreground-secondary">
-            This reset link is missing its code. Request a new one and we
-            will email you a fresh link.
-          </p>
-        </div>
-        <Link
-          href="/forgot-password"
-          className="inline-flex h-10 items-center rounded-md bg-[color:var(--ink-900)] px-5 text-sm font-medium text-white transition-colors hover:bg-[color:var(--ink-800)]"
-        >
-          Request new link
-        </Link>
-      </div>
-    );
-  }
-
   function onValid(values: FormValues) {
     setSubmitError(null);
     startTransition(async () => {
-      const result = isCognito
-        ? await confirmPasswordResetAction(values.code, values.password, values.email)
-        : await confirmPasswordResetAction(oobCode, values.password);
+      const result = await confirmPasswordResetAction(values.code, values.password, values.email);
       if (result.ok) {
         setDone(true);
         // Only bounce when we have a sign-in target middleware accepts.
@@ -148,7 +117,7 @@ export function ResetPasswordForm({ oobCode, email = "" }: ResetPasswordFormProp
         return;
       }
       // platform-api's expired-code copy talks about a link; Cognito sent a code.
-      if (isCognito && result.code === "invalid_oob_code") {
+      if (result.code === "invalid_oob_code") {
         setError("code", {
           type: "server",
           message: "That code is wrong or has expired. Request a new one from the forgot-password page.",
@@ -191,7 +160,7 @@ export function ResetPasswordForm({ oobCode, email = "" }: ResetPasswordFormProp
           Choose a new password.
         </h1>
         <p className="max-w-md text-[15px] leading-relaxed text-foreground-secondary">
-          {isCognito && "Enter the code we emailed you, then choose a new password. "}
+          Enter the code we emailed you, then choose a new password.{" "}
           {PASSWORD_REQUIREMENTS_TEXT}
         </p>
       </div>
@@ -201,32 +170,28 @@ export function ResetPasswordForm({ oobCode, email = "" }: ResetPasswordFormProp
         noValidate
         className="space-y-5"
       >
-        {isCognito && (
-          <>
-            <Field id="email" label="Email address" error={errors.email?.message}>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                disabled={pending}
-                aria-invalid={errors.email ? true : undefined}
-                {...register("email")}
-              />
-            </Field>
+        <Field id="email" label="Email address" error={errors.email?.message}>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            disabled={pending}
+            aria-invalid={errors.email ? true : undefined}
+            {...register("email")}
+          />
+        </Field>
 
-            <Field id="code" label="Reset code" error={errors.code?.message}>
-              <Input
-                id="code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                disabled={pending}
-                aria-invalid={errors.code ? true : undefined}
-                {...register("code")}
-              />
-            </Field>
-          </>
-        )}
+        <Field id="code" label="Reset code" error={errors.code?.message}>
+          <Input
+            id="code"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            disabled={pending}
+            aria-invalid={errors.code ? true : undefined}
+            {...register("code")}
+          />
+        </Field>
 
         <Field
           id="password"

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mirrors app/sign-in/actions.zitadel.test.ts's approach: mock the
-// auth-bff-customer client boundary and the next/headers server-runtime
+// Mock the auth-bff-customer client boundary and the next/headers server-runtime
 // seam, then drive the real registerCustomer/verifyCustomerEmail/
 // customerSignUp server actions against those mocks.
 
@@ -165,7 +164,7 @@ describe("registerCustomer", () => {
     ["email_ambiguous", /support/i],
     ["weak_password", /password/i],
     ["verification_email_failed", /try/i],
-    ["zitadel_unavailable", /temporarily/i],
+    ["auth_unavailable", /temporarily/i],
   ])("maps %s to its own distinct, truthful message and sets no cookie", async (code, pattern) => {
     registerCustomerAccountMock.mockResolvedValue({ kind: "failed", code });
     const { registerCustomer } = await loadActions();
@@ -204,7 +203,7 @@ describe("registerCustomer", () => {
     }
   });
 
-  it("a transport failure (AuthBffCustomerError) returns zitadel_unavailable, not an unhandled throw", async () => {
+  it("a transport failure (AuthBffCustomerError) returns auth_unavailable, not an unhandled throw", async () => {
     registerCustomerAccountMock.mockRejectedValue(new AuthBffCustomerError(0, "network_error"));
     const { registerCustomer } = await loadActions();
 
@@ -214,7 +213,7 @@ describe("registerCustomer", () => {
     });
 
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.code).toBe("zitadel_unavailable");
+    if (!result.ok) expect(result.code).toBe("auth_unavailable");
     expect(cookiesSetSpy).not.toHaveBeenCalled();
   });
 });
@@ -327,7 +326,7 @@ describe("verifyCustomerEmail", () => {
     // Attacker registered attacker@example.com themselves and holds a
     // real uid + token for THAT address...
     const attackerToken = signPendingSignup("u-attacker", "attacker@example.com");
-    // Zitadel would happily accept the code — it checks only {uid, code}.
+    // The provider would happily accept the code — it checks only the code.
     verifyCustomerEmailCodeMock.mockResolvedValue({ kind: "verified" });
     const { verifyCustomerEmail } = await loadActions();
 
@@ -341,7 +340,7 @@ describe("verifyCustomerEmail", () => {
     });
 
     expect(result.ok).toBe(false);
-    // Must never even reach Zitadel's verify-email call, let alone mint a
+    // Must never even reach the verify-email call, let alone mint a
     // session under the victim's address.
     expect(verifyCustomerEmailCodeMock).not.toHaveBeenCalled();
     expect(cookiesSetSpy).not.toHaveBeenCalled();
@@ -419,14 +418,14 @@ describe("verifyCustomerEmail", () => {
     expect(cookiesSetSpy).not.toHaveBeenCalled();
   });
 
-  it("a transport failure (AuthBffCustomerError) returns zitadel_unavailable and sets no cookie", async () => {
+  it("a transport failure (AuthBffCustomerError) returns auth_unavailable and sets no cookie", async () => {
     verifyCustomerEmailCodeMock.mockRejectedValue(new AuthBffCustomerError(0, "network_error"));
     const { verifyCustomerEmail } = await loadActions();
 
     const result = await verifyCustomerEmail(verifyInput);
 
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.code).toBe("zitadel_unavailable");
+    if (!result.ok) expect(result.code).toBe("auth_unavailable");
     expect(cookiesSetSpy).not.toHaveBeenCalled();
   });
 
@@ -439,7 +438,7 @@ describe("verifyCustomerEmail", () => {
     // logs nothing at all, so asserting against it proves nothing about
     // whether the code could leak through a log call.
     verifyCustomerEmailCodeMock.mockRejectedValue(
-      new AuthBffCustomerError(503, "zitadel_unavailable"),
+      new AuthBffCustomerError(503, "auth_unavailable"),
     );
     const { verifyCustomerEmail } = await loadActions();
     const result = await verifyCustomerEmail(verifyInput);

@@ -47,9 +47,8 @@ export function SecurityClient({ storeSlug }: SecurityClientProps) {
   }, []);
 
   // Linking an existing account to Google needs an authenticated "link
-  // this provider to my account" endpoint, which Zitadel does not give us
-  // today — auth-bff's customer IDP endpoint only self-registers or signs
-  // in. Offering the control would silently switch the shopper to a
+  // this provider to my account" endpoint, which marketplace-api does not
+  // have — Google sign-in only signs in or self-registers. Offering the control would silently switch the shopper to a
   // different, self-registered account, so it is not offered at all
   // (canLinkGoogle={false} below). This handler is unreachable; it stays
   // because the panel's prop is required.

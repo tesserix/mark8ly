@@ -4,11 +4,9 @@
  * external host, a `javascript:` URL, or a protocol-relative
  * `//evil.com` — gets dropped to prevent open-redirect abuse.
  *
- * Extracted from `app/login/page.tsx` (where it originated) so the
- * Zitadel OIDC routes can apply the exact same policy to the
- * destination they read back from a cookie. A second, slightly
- * different sanitiser is exactly how an open redirect creeps in — see
- * the Task 4 brief under `.superpowers/sdd/`.
+ * Shared by the login page, the Google start action and the Google
+ * callback so they all apply the exact same policy. A second, slightly
+ * different sanitiser is exactly how an open redirect creeps in.
  */
 export function sanitizeReturnUrl(
   raw: string | null | undefined,

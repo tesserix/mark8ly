@@ -19,9 +19,7 @@
 //                                 the merchant picks a password. Reads
 //                                 the draft and calls platform-api
 //                                 complete, which provisions the account
-//                                 through its identity provider (Zitadel
-//                                 on GKE, Cognito on AWS) and writes the
-//                                 owner role.
+//                                 in Cognito and writes the owner role.
 
 import { headers } from "next/headers";
 
@@ -241,29 +239,19 @@ interface CompleteOnboardingInput {
   sessionId: string;
   password: string;
   /** Free-text name from the form; split into the givenName/familyName
-   *  Zitadel requires. platform-api derives both from the email when
+   *  the account needs. platform-api derives both from the email when
    *  they arrive empty, so a single-word name is fine. */
   name: string;
 }
 
 /**
- * What the merchant does after onboarding on the Zitadel path: they sign
- * in once, with the password they just chose.
- *
- * Not a shortcut, and not an oversight. Zitadel's login-client model
- * requires an `auth_request_id` to sign a user in, and one can only be
- * minted by the OIDC flow Zitadel itself starts by redirecting to a
- * fixed, instance-configured login URI. A page cannot mint one for
- * itself, which is why apps/admin's accept-invite hands the browser to
- * `/login/authorize` rather than logging the invitee in directly (#680).
- *
- * Onboarding cannot even do that much: the admin lives on a DIFFERENT
- * origin from this app ({slug}-admin.mark8ly.com), so there is no session
- * cookie this app could set for it under any scheme. The welcome page's
- * CTA is the hand-off, and admin's own middleware sends an
- * unauthenticated visitor to its login page. The alternative — stashing
- * the password to replay it across an origin boundary — is not a trade
- * worth making.
+ * After onboarding the merchant signs in once, on the admin, with the
+ * password they just chose. The admin lives on a DIFFERENT origin from
+ * this app ({slug}-admin.mark8ly.com), so there is no session cookie this
+ * app could set for it. The welcome page's CTA is the hand-off, and
+ * admin's own middleware sends an unauthenticated visitor to its login
+ * page. The alternative — stashing the password to replay it across an
+ * origin boundary — is not a trade worth making.
  */
 export async function completeOnboarding(
   input: CompleteOnboardingInput,
@@ -325,9 +313,9 @@ export async function completeOnboarding(
   }
 }
 
-/** Splits a free-text name into the two parts Zitadel's profile needs. A
- *  single word becomes both, which is what platform-api's own derivation
- *  does — Zitadel rejects an empty familyName outright. */
+/** Splits a free-text name into the given/family parts the account needs.
+ *  A single word becomes both, which is what platform-api's own derivation
+ *  does — an empty family name is rejected outright. */
 function splitName(name: string): { firstName: string; lastName: string } {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return { firstName: "", lastName: "" };

@@ -11,7 +11,7 @@
 // endpoint, and auth-bff issues a fresh session cookie scoped to the
 // custom host.
 //
-// Wire format mirrors `exchange-code.ts`: `<base64url-payload>.<hex-sig>`.
+// Wire format: `<base64url-payload>.<hex-sig>`.
 // Both sides (admin app + auth-bff) HMAC with the same
 // SESSION_ENCRYPT_KEY, so only services that already mint sessions
 // can mint handoffs — there's no escalation surface beyond what

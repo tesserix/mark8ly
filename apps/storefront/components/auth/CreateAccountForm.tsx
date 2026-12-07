@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { registerCustomer, verifyCustomerEmail } from "@/app/create-account/actions";
 import { resolveGoogleSignInUrl } from "@/lib/auth/google-sign-in";
-import { isCognito, showGoogleSignIn } from "@/lib/auth/auth-provider";
+import { cognitoGoogleSignIn } from "@/lib/auth/auth-provider";
 import {
   applyRegisterResult,
   applyVerifyResult,
@@ -110,8 +110,7 @@ export function CreateAccountForm({
       <form onSubmit={handleVerifySubmit} noValidate className="mt-8 space-y-5">
         <p className="text-sm text-[color:var(--storefront-text,var(--ink-900))]/80">
           We sent a verification code to <strong>{flow.step.email}</strong>.
-          Enter it below to finish creating your account
-          {isCognito() ? "." : " — this also confirms the address for Google sign-in later."}
+          Enter it below to finish creating your account.
         </p>
 
         <div className="space-y-1.5">
@@ -203,7 +202,7 @@ export function CreateAccountForm({
         {pending ? "Creating account..." : "Create account"}
       </button>
 
-      {showGoogleSignIn() && (
+      {cognitoGoogleSignIn() && (
         <>
           <div className="relative py-1">
             <div className="absolute inset-0 flex items-center" aria-hidden="true">

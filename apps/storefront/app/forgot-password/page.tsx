@@ -1,20 +1,17 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
 import { resolveStoreSlug } from "@/lib/slug";
 import { fetchStoreBySlug } from "@/lib/api/platform-api";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { StorefrontNav } from "@/components/StorefrontNav";
-import { isCognito } from "@/lib/auth/auth-provider";
 
 export const metadata: Metadata = {
   title: "Reset password",
   robots: { index: false, follow: false },
 };
 
-/** /forgot-password — Cognito only; auth-bff (GKE) has no shopper reset. */
+/** /forgot-password — emails a Cognito reset code. */
 export default async function ForgotPasswordPage() {
-  if (!isCognito()) notFound();
   const h = await headers();
   const storeSlug = await resolveStoreSlug(h.get("host"));
   const store = await fetchStoreBySlug(storeSlug).catch(() => null);

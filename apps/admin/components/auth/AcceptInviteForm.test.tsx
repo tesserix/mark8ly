@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 // Issue #679 — pins the accept-invite form:
 //   1. The password goes to acceptInvite.
-//   2. The browser is handed to the Zitadel login flow by full-page nav.
+//   2. The browser is handed to the store's admin by full-page nav.
 //   3. provisioning_failed renders as something the invitee can act on.
 //   4. There is no Google button — that path was GIP end to end.
 
@@ -31,7 +31,7 @@ beforeEach(() => {
   acceptInvite.mockResolvedValue({
     ok: true,
     tenantId: "tenant-1",
-    signInUrl: "/login/authorize?returnUrl=%2Fdashboard",
+    signInUrl: "https://bondi-store-admin.mark8ly.com/dashboard",
   });
   assign.mockReset();
   Object.defineProperty(window, "location", {
@@ -64,7 +64,7 @@ describe("AcceptInviteForm", () => {
     });
   });
 
-  it("hands the browser to the Zitadel login flow with a full-page navigation", async () => {
+  it("hands the browser to the store's admin with a full-page navigation", async () => {
     render(
       <AcceptInviteForm token="invite-token" invitation={invitation} />,
     );
@@ -72,10 +72,10 @@ describe("AcceptInviteForm", () => {
     await submitExistingAccount();
 
     await waitFor(() =>
-      expect(assign).toHaveBeenCalledWith("/login/authorize?returnUrl=%2Fdashboard"),
+      expect(assign).toHaveBeenCalledWith("https://bondi-store-admin.mark8ly.com/dashboard"),
     );
-    // /login/authorize is a Route Handler that writes cookies and 302s
-    // off-origin — a client-side navigation would never reach it.
+    // The store's admin is another host — a client-side navigation would
+    // never reach it.
   });
 
   it("renders a provisioning_failed message the invitee can act on", async () => {

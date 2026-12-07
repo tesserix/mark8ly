@@ -6,9 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // None of that shows up in a diff of any single file; it only shows up by
 // walking the seams a real request walks.
 //
-// So unlike app/sign-in/actions.zitadel.test.ts (which mocks
-// verifyCustomerCredential directly to drive customerSignIn in
-// isolation), this file mocks only:
+// So this file mocks only:
 //   - the network boundary (global fetch)
 //   - next/headers (a Next.js server-action runtime seam vitest has no
 //     substitute for — there is no request to read headers/cookies from
@@ -16,10 +14,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 //
 // customerSignIn, verifyCustomerCredential and encodeSession all run for
 // real. A password submitted by the caller really goes over an HTTP
-// request body to auth-bff.
+// request body to marketplace-api.
 
 const HOST = "shop.mark8ly.com";
-const AUTH_BFF_URL = "http://localhost:8087";
 const PLATFORM_API_URL = "http://localhost:8086";
 const MARKETPLACE_API_URL = "http://localhost:8088";
 /** Google's Identity Toolkit cert endpoint. Nothing in this flow should
@@ -83,7 +80,7 @@ function installFetchRouter(handlers: {
     const url = String(input);
     requestedUrls.push(url);
 
-    if (url === `${AUTH_BFF_URL}/auth/customer/login`) {
+    if (url === `${MARKETPLACE_API_URL}/auth/customer/login`) {
       const submitted = JSON.parse(String(init?.body)) as {
         login_name: string;
         password: string;
@@ -141,7 +138,6 @@ function jsonResponse(status: number, body: unknown): Response {
 
 beforeEach(() => {
   vi.resetModules();
-  process.env.AUTH_BFF_URL = AUTH_BFF_URL;
   process.env.PLATFORM_API_URL = PLATFORM_API_URL;
   process.env.MARKETPLACE_API_URL = MARKETPLACE_API_URL;
 
@@ -157,10 +153,10 @@ afterEach(() => {
 });
 
 describe("customer login flow — every seam traversed", () => {
-  it("password sign-in reaches verifyCustomerCredential, mints a session from auth-bff's identity, scopes the cookie to the host, and fires profile/loyalty side effects", async () => {
+  it("password sign-in reaches verifyCustomerCredential, mints a session from the server's identity, scopes the cookie to the host, and fires profile/loyalty side effects", async () => {
     installFetchRouter({
       customerLogin: (submitted) => {
-        // Seam 1: the credential that reaches auth-bff over the wire is
+        // Seam 1: the credential that reaches marketplace-api over the wire is
         // exactly what the caller submitted — proof verifyCustomerCredential
         // was actually invoked with it, not a mock standing in for it.
         expect(submitted).toEqual({
@@ -169,7 +165,7 @@ describe("customer login flow — every seam traversed", () => {
         });
         return {
           status: 200,
-          body: { data: { uid: "zit-uid-1", email: "trusted@example.com" } },
+          body: { data: { uid: "user-uid-1", email: "trusted@example.com" } },
         };
       },
     });
@@ -186,10 +182,10 @@ describe("customer login flow — every seam traversed", () => {
 
     expect(result.ok).toBe(true);
 
-    // Seam 1 (call-shape): the auth-bff customer login endpoint was hit
+    // Seam 1 (call-shape): the customer login endpoint was hit
     // exactly once — this is verifyCustomerCredential actually running.
     const loginCalls = requestedUrls.filter(
-      (u) => u === `${AUTH_BFF_URL}/auth/customer/login`,
+      (u) => u === `${MARKETPLACE_API_URL}/auth/customer/login`,
     );
     expect(loginCalls).toHaveLength(1);
 
@@ -197,7 +193,7 @@ describe("customer login flow — every seam traversed", () => {
     // Identity Toolkit token verification remains in this path.
     expect(requestedUrls).not.toContain(CERTS_URL);
 
-    // Seam 3: encodeSession was fed auth-bff's identity, not the
+    // Seam 3: encodeSession was fed the server's identity, not the
     // client-supplied uid/email above.
     expect(cookiesSetSpy).toHaveBeenCalledTimes(1);
     const cookieCall = cookiesSetSpy.mock.calls[0]![0] as {
@@ -207,7 +203,7 @@ describe("customer login flow — every seam traversed", () => {
     };
     expect(cookieCall.name).toBe("mp_customer_session");
     const decoded = decodeCookiePayload(cookieCall.value);
-    expect(decoded.uid).toBe("zit-uid-1");
+    expect(decoded.uid).toBe("user-uid-1");
     expect(decoded.email).toBe("trusted@example.com");
 
     // Seam 4: the cookie is scoped to the resolved request host.

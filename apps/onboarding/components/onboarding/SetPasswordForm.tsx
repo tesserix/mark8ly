@@ -5,8 +5,7 @@
 // Shown after the merchant clicks the magic link and the session has
 // been marked email-verified. The merchant picks a name and a password;
 // completeOnboarding hands both to platform-api, which
-// provisions the account through its identity provider (Zitadel on GKE,
-// Cognito on AWS) and writes the owner role, then we redirect to /welcome.
+// provisions the account in Cognito and writes the owner role, then we redirect to /welcome.
 //
 // The name lives on this step rather than the first-page signup form
 // because this is where the account is actually created — collecting it
@@ -49,7 +48,7 @@ const schema = z.object({
     .trim()
     .min(1, "Your name is required")
     .max(80, "Name is too long"),
-  // The resolver enforces the real Zitadel policy, not a looser floor.
+  // The resolver enforces the real password policy, not a looser floor.
   //
   // This previously carried min(8) as a "resolver floor", justified by a
   // GIP fallback path whose own minimum was 8. That path is gone (GIP was
@@ -96,15 +95,13 @@ export function SetPasswordForm({ sessionId, email }: Props) {
   /**
    * Finish the wizard.
    *
-   * platform-api's complete endpoint provisions the Zitadel user from
-   * this password, ensures the mark8ly-admin project grant, and writes
-   * both FGA owner tuples — so there is nothing for the browser to create
-   * first.
+   * platform-api's complete endpoint provisions the Cognito user from
+   * this password and writes the owner role — so there is nothing for the
+   * browser to create first.
    *
-   * No session is minted here. See completeOnboarding's doc
-   * for why: the admin is on a different origin and Zitadel's
-   * login-client model has no session this page could mint. The merchant
-   * signs in once, on the admin, with the password they just chose.
+   * No session is minted here. See completeOnboarding's doc for why: the
+   * admin is on a different origin. The merchant signs in once, on the
+   * admin, with the password they just chose.
    */
   function finishOnboarding(values: FormValues) {
     startTransition(async () => {

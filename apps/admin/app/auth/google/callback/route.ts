@@ -19,11 +19,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { finishCognitoGoogleSignIn } from "@/app/login/actions";
 import { cognitoGoogleSignIn } from "@/lib/config";
-import {
-  GOOGLE_BIND_COOKIE,
-  RECOVERY_AUTH_REQUEST_SENTINEL,
-  googleBindCookie,
-} from "@/lib/auth/google-sign-in-admin";
+import { GOOGLE_BIND_COOKIE, googleBindCookie } from "@/lib/auth/google-sign-in-admin";
 import { classifyAdminHost } from "@/lib/auth/host-policy";
 import { sanitizeReturnUrl } from "@/lib/auth/sanitize-return-url";
 
@@ -48,11 +44,10 @@ export async function GET(req: Request): Promise<Response> {
   const binding = jar.get(GOOGLE_BIND_COOKIE)?.value ?? "";
   const clearBinding = () => jar.set(googleBindCookie("", 0));
 
-  // /login on the canonical host 404s in middleware without an authRequest
-  // or a slug returnUrl; the recovery sentinel is the existing way past it
-  // and app/login/page.tsx ignores it under Cognito.
+  // Every call carries `error` or `challenge`, which is what lets canonical
+  // /login past middleware's no-returnUrl 404.
   function toLogin(params: Record<string, string>): Response {
-    const q = new URLSearchParams({ ...params, authRequest: RECOVERY_AUTH_REQUEST_SENTINEL });
+    const q = new URLSearchParams(params);
     return NextResponse.redirect(`${origin}/login?${q.toString()}`, { status: 303 });
   }
 

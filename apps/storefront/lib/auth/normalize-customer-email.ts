@@ -1,5 +1,5 @@
 // The ONE place the storefront normalizes a customer email before it
-// touches Zitadel, the pending-signup token, or the session cookie.
+// touches the identity provider, the pending-signup token, or the session cookie.
 //
 // Why this exists: marketplace-api keys its customer upsert on
 // `strings.TrimSpace(strings.ToLower(email))` (services/marketplace-api/

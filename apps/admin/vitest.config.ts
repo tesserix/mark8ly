@@ -52,8 +52,6 @@ export default defineConfig({
       "@repo/ui/app-store-badges": path.resolve(__dirname, "../../packages/ui/src/app-store-badges.tsx"),
       "@repo/ui/status-dot": path.resolve(__dirname, "../../packages/ui/src/status-dot.tsx"),
       "@repo/ui/auth/csrf": path.resolve(__dirname, "../../packages/ui/src/auth/csrf.ts"),
-      "@repo/ui/auth/zitadel-totp-code": path.resolve(__dirname, "../../packages/ui/src/auth/zitadel-totp-code.ts"),
-      "@repo/ui/auth/link-provider-prompt": path.resolve(__dirname, "../../packages/ui/src/auth/link-provider-prompt.tsx"),
       "@repo/ui/field": path.resolve(__dirname, "../../packages/ui/src/field.tsx"),
       "@repo/ui/image-crop-dialog": path.resolve(__dirname, "../../packages/ui/src/image-crop-dialog.tsx"),
       "@repo/ui/personalisation-fonts": path.resolve(__dirname, "../../packages/ui/src/personalisation-fonts.ts"),

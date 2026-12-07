@@ -3,17 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 // Issue #679 — the accept-invite server actions, asserted against the
 // bytes they actually put on the wire rather than against a mocked
 // module boundary. The bug being fixed was precisely a payload/endpoint
-// mismatch (a GIP uid written where the Zitadel login path reads an
-// email), so a test that stops at `expect(acceptInvitation).toHaveBeenCalled`
+// mismatch (a provider uid written where login reads an email), so a test that stops at `expect(acceptInvitation).toHaveBeenCalled`
 // would not have caught it.
-
-const authMode = { cognito: false };
-vi.mock("@/lib/config", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/config")>()),
-  get isCognito() {
-    return authMode.cognito;
-  },
-}));
 
 let headerMap = new Map<string, string>();
 vi.mock("next/headers", () => ({
@@ -57,7 +48,6 @@ function installFetch(handlers: Record<string, () => Response>) {
 
 beforeEach(() => {
   calls = [];
-  authMode.cognito = false;
   headerMap = new Map([["host", "admin.dev.mark8ly.com"]]);
 });
 
@@ -66,39 +56,6 @@ afterEach(() => {
 });
 
 describe("acceptInvite", () => {
-  it("sends password + verified_email and no uid or id_token", async () => {
-    installFetch({
-      [ACCEPT_URL]: () =>
-        jsonResponse(200, { data: { tenant_id: "tenant-1", role: "staff" } }),
-    });
-
-    const result = await acceptInvite({
-      token: "invite-token",
-      email: "staff@example.com",
-      password: "correct-horse-battery",
-      tenantSlug: "bondi-store",
-    });
-
-    expect(result).toEqual({
-      ok: true,
-      tenantId: "tenant-1",
-      signInUrl: "/login/authorize?returnUrl=%2Fdashboard",
-    });
-
-    // Exactly one call, to platform-api's accept endpoint — nothing to
-    // any identity provider, and nothing to auth-bff.
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe(ACCEPT_URL);
-    expect(calls[0]!.body).toEqual({
-      token: "invite-token",
-      verified_email: "staff@example.com",
-      password: "correct-horse-battery",
-    });
-    // Spelled out separately: the absence of these keys is the fix.
-    expect(calls[0]!.body).not.toHaveProperty("uid");
-    expect(calls[0]!.body).not.toHaveProperty("id_token");
-  });
-
   it("lowercases the email so the tuple it writes matches the one login reads", async () => {
     installFetch({
       [ACCEPT_URL]: () =>
@@ -108,7 +65,7 @@ describe("acceptInvite", () => {
     await acceptInvite({
       token: "invite-token",
       email: "  Staff@Example.COM ",
-      password: "not-a-real-password",
+      password: "Not-A-Real-Password-1!",
       tenantSlug: "bondi-store",
     });
 
@@ -128,7 +85,7 @@ describe("acceptInvite", () => {
     const result = await acceptInvite({
       token: "invite-token",
       email: "staff@example.com",
-      password: "not-a-real-password",
+      password: "Not-A-Real-Password-1!",
       tenantSlug: "bondi-store",
     });
 
@@ -155,7 +112,7 @@ describe("acceptInvite", () => {
     const result = await acceptInvite({
       token: "invite-token",
       email: "staff@example.com",
-      password: "not-a-real-password",
+      password: "Not-A-Real-Password-1!",
       tenantSlug: "bondi-store",
     });
 
@@ -173,7 +130,7 @@ describe("acceptInvite", () => {
     const result = await acceptInvite({
       token: "invite-token",
       email: "staff@example.com",
-      password: "not-a-real-password",
+      password: "Not-A-Real-Password-1!",
       tenantSlug: "bondi-store",
     });
 
@@ -183,12 +140,6 @@ describe("acceptInvite", () => {
     // invitee reads.
     expect(result.message).not.toMatch(/^HTTP /);
     expect(result.message).toMatch(/invitation link again/i);
-  });
-});
-
-describe("acceptInvite under NEXT_PUBLIC_AUTH_PROVIDER=cognito", () => {
-  beforeEach(() => {
-    authMode.cognito = true;
   });
 
   it("sends the password to platform-api's accept and points the invitee at their store's admin", async () => {
@@ -203,8 +154,8 @@ describe("acceptInvite under NEXT_PUBLIC_AUTH_PROVIDER=cognito", () => {
       tenantSlug: "bondi-store",
     });
 
-    // No Zitadel auth request on this path: the store's admin sends an
-    // unauthenticated visitor to the Cognito sign-in form with a returnUrl.
+    // The store's admin sends an unauthenticated visitor to the sign-in
+    // form with a returnUrl.
     expect(result).toEqual({
       ok: true,
       tenantId: "tenant-1",
@@ -217,6 +168,9 @@ describe("acceptInvite under NEXT_PUBLIC_AUTH_PROVIDER=cognito", () => {
       verified_email: "staff@example.com",
       password: "Not-A-Real-Password-1!",
     });
+    // Spelled out separately: the absence of these keys is the fix.
+    expect(calls[0]!.body).not.toHaveProperty("uid");
+    expect(calls[0]!.body).not.toHaveProperty("id_token");
   });
 
   it("refuses a password under the 12-character rule before calling platform-api", async () => {

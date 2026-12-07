@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage } from '@/components/layout'
 import { getServerSessionContext } from '@/lib/auth/serverSession'
 import { subscriptionCopy } from '@/lib/copy/subscription'
@@ -16,6 +17,9 @@ const copy = subscriptionCopy.billing
  * page never touches auth directly.
  */
 export default async function BillingPage() {
+  const denied = await noAccess("/settings/billing");
+  if (denied) return denied;
+
   const { currentStore } = await getServerSessionContext()
 
   return (

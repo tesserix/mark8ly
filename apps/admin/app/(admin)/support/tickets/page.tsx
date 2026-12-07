@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
@@ -13,6 +14,9 @@ interface TicketsPageProps {
 }
 
 export default async function TicketsPage({ searchParams }: TicketsPageProps) {
+  const denied = await noAccess("/support/tickets");
+  if (denied) return denied;
+
   const params = await searchParams;
   const {
     tenantName,

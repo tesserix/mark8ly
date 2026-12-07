@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import {
   canEditSettings,
   getServerSessionContext,
@@ -13,6 +14,9 @@ interface MemberDetailPageProps {
 export default async function MemberDetailPage({
   params,
 }: MemberDetailPageProps) {
+  const denied = await noAccess("/marketing/loyalty/members/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const {
     tenantName,

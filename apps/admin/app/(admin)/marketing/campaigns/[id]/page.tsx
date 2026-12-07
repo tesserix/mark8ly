@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getCampaign } from "@/lib/api/campaigns-api";
 import { Breadcrumbs } from "@/components/layout";
@@ -11,6 +12,9 @@ interface CampaignDetailPageProps {
 export default async function CampaignDetailPage({
   params,
 }: CampaignDetailPageProps) {
+  const denied = await noAccess("/marketing/campaigns/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSessionContext();
   const {

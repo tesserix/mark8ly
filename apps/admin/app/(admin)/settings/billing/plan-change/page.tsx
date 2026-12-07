@@ -4,6 +4,7 @@
  * Resolves storeId + currentPlan from the session context, then renders
  * the PlanChangeClient (client component with React Query).
  */
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage } from '@/components/layout'
 import { getServerSessionContext } from '@/lib/auth/serverSession'
 import { subscriptionCopy } from '@/lib/copy/subscription'
@@ -12,6 +13,9 @@ import { PlanChangeClient } from './PlanChangeClient'
 const copy = subscriptionCopy.planChange
 
 export default async function PlanChangePage() {
+  const denied = await noAccess("/settings/billing/plan-change");
+  if (denied) return denied;
+
   const { currentStore } = await getServerSessionContext()
 
   return (

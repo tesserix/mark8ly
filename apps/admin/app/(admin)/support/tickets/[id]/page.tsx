@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getTicket } from "@/lib/api/marketplace-api";
 import { Breadcrumbs } from "@/components/layout";
@@ -10,6 +11,9 @@ interface TicketDetailPageProps {
 export default async function TicketDetailPage({
   params,
 }: TicketDetailPageProps) {
+  const denied = await noAccess("/support/tickets/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const {
     tenantName,

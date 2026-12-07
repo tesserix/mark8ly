@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getGiftCard } from "@/lib/api/marketplace-api";
 import { notFound } from "next/navigation";
@@ -53,6 +54,9 @@ function statusDotLabel(status: string) {
 }
 
 export default async function GiftCardDetailPage({ params }: GiftCardDetailPageProps) {
+  const denied = await noAccess("/marketing/gift-cards/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSessionContext();
   const { tenantName, email, currentStore, userId, tenantId } = session;

@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
 import { getServerSessionContext } from "@/lib/auth/serverSession";
@@ -25,6 +26,9 @@ function parseSearchParams(
 export default async function CampaignsPage({
   searchParams,
 }: CampaignsPageProps) {
+  const denied = await noAccess("/marketing/campaigns");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const {
     tenantName,

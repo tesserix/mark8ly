@@ -1,7 +1,11 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { TicketCreateForm } from "@/components/support/TicketCreateForm";
 
 export default async function NewTicketPage() {
+  const denied = await noAccess("/support/tickets/new");
+  if (denied) return denied;
+
   const {
     tenantName,
     email,

@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
 import { SafeLink } from "@/components/SafeLink";
@@ -25,6 +26,9 @@ interface ProductsPageProps {
 export default async function ProductsPage({
   searchParams,
 }: ProductsPageProps) {
+  const denied = await noAccess("/products");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const { currentStore, role, userId, tenantId, stores } = session;
   const params = await searchParams;

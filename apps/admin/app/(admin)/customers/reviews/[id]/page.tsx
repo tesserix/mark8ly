@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -18,6 +19,9 @@ interface ReviewDetailPageProps {
 export default async function ReviewDetailPage({
   params,
 }: ReviewDetailPageProps) {
+  const denied = await noAccess("/customers/reviews/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSessionContext();
   const {

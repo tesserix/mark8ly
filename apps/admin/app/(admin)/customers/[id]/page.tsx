@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { notFound } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/layout";
@@ -22,6 +23,9 @@ interface PageProps {
 }
 
 export default async function CustomerDetailPage({ params }: PageProps) {
+  const denied = await noAccess("/customers/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSessionContext();
   const { tenantName, email, currentStore, userId, tenantId } = session;

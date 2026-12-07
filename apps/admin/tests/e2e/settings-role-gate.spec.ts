@@ -82,5 +82,14 @@ test("viewer sees read-only settings page after role change", async ({
     page.getByRole("button", { name: /^reset$/i }),
   ).toHaveCount(0);
 
+  // ── 5. Pages the API refuses a viewer are off the menu and say so ──
+  // Settings → Shipping reads admin-only endpoints (page-access.ts).
+  await expect(page.getByRole("link", { name: "Shipping" })).toHaveCount(0);
+  await page.goto(`/settings/shipping`);
+  await expect(page.getByTestId("no-access")).toHaveText(
+    /your role \(viewer\) doesn.t have access to shipping/i,
+  );
+  await expect(page.getByText(/unable to load supported carriers/i)).toHaveCount(0);
+
   await ctx.close();
 });

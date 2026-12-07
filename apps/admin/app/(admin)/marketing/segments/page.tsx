@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
 import { getServerSessionContext } from "@/lib/auth/serverSession";
@@ -6,6 +7,9 @@ import { AdminPage } from "@/components/layout";
 import { SegmentsList } from "@/components/marketing/segments/SegmentsList";
 
 export default async function SegmentsPage() {
+  const denied = await noAccess("/marketing/segments");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const {
     tenantName,

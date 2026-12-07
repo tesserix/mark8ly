@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import {
   canEditSettings,
@@ -20,6 +21,9 @@ import { PaymentSettingsClient } from "@/components/settings/PaymentSettingsClie
  *   3. tax config — folded into this page as a section below the providers.
  */
 export default async function PaymentSettingsPage() {
+  const denied = await noAccess("/settings/payments");
+  if (denied) return denied;
+
   const { tenantName, email, role, memberships, tenantId, userId, currentStore } =
     await getServerSessionContext();
 

@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { revalidatePath } from "next/cache";
 import {
   canEditSettings,
@@ -15,6 +16,9 @@ import { ReferralsTable } from "@/components/marketing/loyalty/ReferralsTable";
 import { LoyaltyTabSwitcher } from "./LoyaltyTabSwitcher";
 
 export default async function LoyaltyPage() {
+  const denied = await noAccess("/marketing/loyalty");
+  if (denied) return denied;
+
   const {
     tenantName,
     email,

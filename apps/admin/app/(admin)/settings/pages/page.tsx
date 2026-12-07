@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import { PagesList } from "@/components/settings/PagesList";
 import {
@@ -10,6 +11,9 @@ import { listPages, type SessionHeaders } from "@/lib/api/marketplace-api";
 export const dynamic = "force-dynamic";
 
 export default async function PagesIndexPage() {
+  const denied = await noAccess("/settings/pages");
+  if (denied) return denied;
+
   const { role, userId, tenantId } = await getServerSessionContext();
   const canManage = canEditSettings(role);
 

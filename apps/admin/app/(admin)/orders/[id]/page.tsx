@@ -4,6 +4,7 @@
 // composes the editorial detail layout: header (number + status badges) →
 // items table → addresses → totals → actions bar (client component).
 
+import { noAccess } from "@/components/layout/NoAccess";
 import { notFound } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/layout";
@@ -30,6 +31,9 @@ interface PageProps {
 }
 
 export default async function OrderDetailPage({ params }: PageProps) {
+  const denied = await noAccess("/orders/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSessionContext();
   const { tenantName, email, currentStore, userId, tenantId, role } = session;

@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
 import { AdminPage } from "@/components/layout";
@@ -16,6 +17,9 @@ const DESCRIPTION =
   "Every order placed in this store, with payment, fulfillment, and refund state at a glance.";
 
 export default async function OrdersPage({ searchParams }: OrdersPageProps) {
+  const denied = await noAccess("/orders");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const { currentStore, userId, tenantId } = session;
   const params = await searchParams;

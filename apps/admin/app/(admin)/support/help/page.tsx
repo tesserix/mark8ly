@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
 import { getServerSessionContext } from "@/lib/auth/serverSession";
@@ -6,6 +7,9 @@ import { HelpSearch } from "@/components/support/HelpSearch";
 import { HelpCategoryGrid } from "@/components/support/HelpCategoryGrid";
 
 export default async function HelpCenterPage() {
+  const denied = await noAccess("/support/help");
+  if (denied) return denied;
+
   const {
     tenantName,
     email,

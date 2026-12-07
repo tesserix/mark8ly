@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import {
   canEditSettings,
@@ -27,6 +28,9 @@ import { WarehousesSettingsClient } from "@/components/settings/WarehousesSettin
  * whole of #177, and it survives the shared page.
  */
 export default async function ShippingSettingsPage() {
+  const denied = await noAccess("/settings/shipping");
+  if (denied) return denied;
+
   const { tenantName, email, role, memberships, tenantId, userId, currentStore } =
     await getServerSessionContext();
 

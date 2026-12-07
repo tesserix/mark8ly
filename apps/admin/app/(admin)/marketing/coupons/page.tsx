@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { listCoupons, type ListCouponsQuery } from "@/lib/api/coupons-api";
 
@@ -24,6 +25,9 @@ function parseSearchParams(
 }
 
 export default async function CouponsPage({ searchParams }: CouponsPageProps) {
+  const denied = await noAccess("/marketing/coupons");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const { tenantName, email, currentStore, role, userId, tenantId } = session;
   const params = await searchParams;

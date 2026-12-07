@@ -3,6 +3,7 @@
 // Product detail edit page. Fetches the product + categories server-side
 // and renders the shared ProductForm in "edit" mode.
 
+import { noAccess } from "@/components/layout/NoAccess";
 import { notFound } from "next/navigation";
 
 import { getServerSessionContext } from "@/lib/auth/serverSession";
@@ -20,6 +21,9 @@ interface PageProps {
 }
 
 export default async function ProductDetailPage({ params }: PageProps) {
+  const denied = await noAccess("/products/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSessionContext();
   const { tenantName, email, currentStore, role, userId, tenantId } = session;

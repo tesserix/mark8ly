@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import {
   canEditSettings,
@@ -10,6 +11,9 @@ import { NotificationSettingsClient } from "@/components/settings/NotificationSe
  * /settings/notifications — notification preference toggles.
  */
 export default async function NotificationSettingsPage() {
+  const denied = await noAccess("/settings/notifications");
+  if (denied) return denied;
+
   const { tenantName, email, role, memberships, tenantId, userId, currentStore } =
     await getServerSessionContext();
 

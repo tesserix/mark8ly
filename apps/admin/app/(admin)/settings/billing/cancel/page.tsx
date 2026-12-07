@@ -4,11 +4,15 @@
  * Server component: resolves storeId from session, then delegates to the
  * client-side CancelWizard for the 4-step state machine.
  */
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage } from '@/components/layout'
 import { getServerSessionContext } from '@/lib/auth/serverSession'
 import { CancelWizard } from './CancelWizard'
 
 export default async function CancelPage() {
+  const denied = await noAccess("/settings/billing/cancel");
+  if (denied) return denied;
+
   const { currentStore } = await getServerSessionContext()
 
   if (!currentStore) {

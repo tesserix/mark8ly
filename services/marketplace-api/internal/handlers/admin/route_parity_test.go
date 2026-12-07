@@ -112,7 +112,6 @@ var webOnlyRoutes = map[string]string{
 
 // mobileOnlySubtrees / mobileOnlyRoutes: the mirror image. Same rules.
 var mobileOnlySubtrees = map[string]string{
-	"/platform-support":            "merchant→Tesserix support chat, bridged to otto. Web admin reaches the same otto surface through its own PlatformChat component, not through this service",
 	"/stores/:storeId/push-tokens": "APNs/FCM device token registration — meaningless on web",
 	"/stores/:storeId/team":        "staff/invite management proxied to platform-api; web admin calls platform-api directly rather than through this service",
 }

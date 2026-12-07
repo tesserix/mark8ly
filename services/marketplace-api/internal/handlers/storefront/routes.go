@@ -358,16 +358,6 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 				account.POST("/tickets/:id/status",
 					ratelimit.PerIP(0.083, 5),
 					deps.TicketsHandler.UpdateMyStatus)
-				// Otto transcript pull — returns the live chat that
-				// spawned the ticket when conversation_id is set, else
-				// 404. Read-heavy but cheap (no DB write); allow a
-				// modestly higher cadence so the UI can lazy-load on
-				// expand without throttling.
-				if deps.TicketsHandler != nil {
-					account.GET("/tickets/:id/transcript",
-						ratelimit.PerIP(0.167, 10),
-						deps.TicketsHandler.GetMyTranscript)
-				}
 			}
 		}
 	}

@@ -104,7 +104,6 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/order"
 	"github.com/mark8ly/marketplace-api/internal/orderdoc"
 	"github.com/mark8ly/marketplace-api/internal/orderrefund"
-	"github.com/mark8ly/marketplace-api/internal/ottoclient"
 	"github.com/mark8ly/marketplace-api/internal/outbox"
 	"github.com/mark8ly/marketplace-api/internal/page"
 	"github.com/mark8ly/marketplace-api/internal/payment"
@@ -897,7 +896,6 @@ func main() {
 		Logger:   log,
 		Notifier: ticketNotifier,
 	})
-	ticketInternalHandler := ticket.NewInternalHandler(ticketSvc, ticketNotifier)
 
 	// Hoisted out of the admin block below so the CSV dispatcher, which is
 	// wired much further down, can reach them. Both stay nil outside admin
@@ -1839,11 +1837,6 @@ func main() {
 		}
 	}
 
-	// Shared otto chat client (S2S) — nil when OTTO_URL/OTTO_INTERNAL_AUTH
-	// are unset (local dev without otto). Reused by the ticket transcript
-	// pull, the admin platform-support bridge (#119), and the storefront
-	// support bridge (#118).
-	ottoChatClient := ottoclient.New(cfg.OttoURL, cfg.OttoInternalAuth)
 	// Mobile storefront support chat (#118) is UNWIRED. Its customer auth
 	// was a GIP ID-token verifier (storefront.GIPCustomerVerifier), deleted
 	// with the rest of the GIP surface in #787. No Zitadel replacement was
@@ -1926,18 +1919,15 @@ func main() {
 		}
 
 		mobileDeps = admin.MobileDeps{
-			Deps:              adminDeps,
-			TokenVerifier:     tokenVerifier,
-			SignInUnavailable: cfg.IdentityProvider == "cognito",
-			PushTokenHandler:  pushTokenHandler,
-			// Merchant→platform support chat (#119) — bridges to otto's
-			// platform tenant. Nil otto client => routes return 503.
-			PlatformSupportHandler: admin.NewPlatformSupportHandler(ottoChatClient, cfg.OttoWSPublicBase, log),
-			TeamHandler:            teamHandler,
-			MobileAccountHandler:   mobileAccountHandler,
-			MyTenantsHandler:       myTenantsHandler,
-			LoginHandler:           mobileLoginHandler,
-			IDPHandler:             mobileIDPHandler,
+			Deps:                 adminDeps,
+			TokenVerifier:        tokenVerifier,
+			SignInUnavailable:    cfg.IdentityProvider == "cognito",
+			PushTokenHandler:     pushTokenHandler,
+			TeamHandler:          teamHandler,
+			MobileAccountHandler: mobileAccountHandler,
+			MyTenantsHandler:     myTenantsHandler,
+			LoginHandler:         mobileLoginHandler,
+			IDPHandler:           mobileIDPHandler,
 			// Resolves X-Acting-Tenant-Id via the same FGA client the rest
 			// of the admin surface already checks permissions against.
 			// Since #786 this is the ONLY source of tenancy on the mobile
@@ -2131,14 +2121,10 @@ func main() {
 
 		// Support tickets — public contact form endpoint. Shares the
 		// ticketSvc with admin so created rows surface on the admin
-		// dashboard immediately. The otto client is best-effort: when
-		// OTTO_URL / OTTO_INTERNAL_AUTH are unset (typical for local
-		// dev without otto running) the constructor returns nil and the
-		// transcript endpoint cleanly degrades to 404.
+		// dashboard immediately.
 		sfTicketsHandler := storefront.NewTicketsHandler(ticketSvc, log).
 			WithNotifier(notificationSvc).
-			WithAudit(auditEmitter).
-			WithOtto(ottoChatClient)
+			WithAudit(auditEmitter)
 
 		// P11 — Customer portal (GDPR order-history + erasure §15.4).
 		customerPortalHandler := customerportal.NewHandler(conn, log)
@@ -3174,11 +3160,6 @@ func main() {
 				WithTrialExtender(trial.NewExtender(promoTrialStripe(billingStripeClient)))}).
 			WithPromoAudit(signupPromoAuditAdapter{emitter: auditEmitter}).
 			RegisterRoutes(r.Group("/internal"), cfg.InternalAuthSecret)
-		// Otto escalation hook — slm-router POSTs
-		// /internal/v1/tickets/from-conversation when an AI chat is
-		// handed off to a human. Same /internal namespace + same shared
-		// secret; the slm-router pod carries it via SLM_ROUTER_INTERNAL_AUTH.
-		ticketInternalHandler.RegisterRoutes(r.Group("/internal"))
 		// CSM fast-path review action — POST /internal/csm/migration-fast-path/
 		// :id/review. Was implemented and tested but never mounted (#281);
 		// mounted here and on the mode.Admin engine below via the same
@@ -3356,14 +3337,6 @@ func main() {
 					WithTrialExtender(trial.NewExtender(promoTrialStripe(billingStripeClient)))}).
 				WithPromoAudit(signupPromoAuditAdapter{emitter: auditEmitter}).
 				RegisterRoutes(engine.Group("/internal"), cfg.InternalAuthSecret)
-			// slm-router escalation hook + the mark8ly-mcp
-			// create_support_ticket tool both POST /internal/v1/tickets/
-			// from-conversation to open a support ticket from an AI chat
-			// (idempotent on conversation_id, for traceability).
-			// Previously only registered in mode-Both, so the split admin
-			// service 404'd it — register on the admin engine (the
-			// dashboard that owns tickets).
-			ticketInternalHandler.RegisterRoutes(engine.Group("/internal"))
 			// CSM fast-path review action — mirrors the mode.Both mount
 			// above via the same RegisterInternalRoutes method, so
 			// MODE=admin (production) and local mode.Both dev never drift

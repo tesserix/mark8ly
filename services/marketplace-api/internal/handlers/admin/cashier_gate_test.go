@@ -105,20 +105,11 @@ func TestCashierReachesNoMobileAdminRoute(t *testing.T) {
 	}
 }
 
-// userScoped routes act on the signed-in person, not the store: their own
-// support chat with mark8ly, the tenants they belong to, deleting their own
+// userScoped routes act on the signed-in person, not the store: the tenants they belong to, deleting their own
 // account. Any member may use them, cashiers included.
 var userScoped = map[string]bool{
-	"/mobile/admin/me/tenants":                                   true,
-	"/mobile/admin/account":                                      true,
-	"/mobile/admin/platform-support/resume":                      true,
-	"/mobile/admin/platform-support/conversations":               true,
-	"/mobile/admin/platform-support/conversations/:id":           true,
-	"/mobile/admin/platform-support/conversations/:id/messages":  true,
-	"/mobile/admin/platform-support/conversations/:id/close":     true,
-	"/mobile/admin/platform-support/conversations/:id/feedback":  true,
-	"/mobile/admin/platform-support/conversations/:id/ws-ticket": true,
-	"/mobile/admin/platform-support/conversations/:id/queue":     true,
+	"/mobile/admin/me/tenants": true,
+	"/mobile/admin/account":    true,
 }
 
 func requireCashierRefused(t *testing.T, build func() *gin.Engine, rec *recordingClient, userID, tenantID string) int {

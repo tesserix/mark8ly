@@ -4,7 +4,6 @@ import {
   Bell,
   BellRing,
   FileText,
-  LifeBuoy,
   Megaphone,
   Palette,
   Scale,
@@ -58,12 +57,6 @@ const SECTIONS: ReadonlyArray<{ title: string; items: readonly NavItem[] }> = [
       { key: "marketing", icon: Megaphone, label: "Marketing", a11y: "Marketing — coupons, campaigns, loyalty and more", href: "/(tabs)/more/marketing" },
       { key: "notifications", icon: Bell, label: "Notifications", a11y: "Notifications inbox", href: "/notifications", showUnread: true },
       { key: "account", icon: UserRound, label: "Account", a11y: "Account settings", href: "/(tabs)/more/account" },
-    ],
-  },
-  {
-    title: "Platform",
-    items: [
-      { key: "support", icon: LifeBuoy, label: "Tesserix Support", a11y: "Chat with Tesserix platform support", href: "/(tabs)/more/support" },
     ],
   },
 ];

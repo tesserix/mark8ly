@@ -55,11 +55,6 @@ interface FaqCategory {
 //  - Inventory/warehouses: PR #538 (per-warehouse stock for
 //    multi-variant products); migrations/000122 and 000123 confirm every
 //    store has a real warehouse to hold that stock.
-//  - Otto (services/otto) is NOT included here: its storefront wrapper,
-//    apps/storefront/components/OttoSupportChat.tsx, is never imported
-//    by any page, and its tenantId is hardcoded to "mark8ly" rather than
-//    the merchant's own store — so it isn't something a merchant gets
-//    today.
 const CATEGORIES: ReadonlyArray<FaqCategory> = [
   {
     eyebrow: "Getting started",

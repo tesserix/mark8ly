@@ -67,7 +67,6 @@ target:
 | platform-api    |           25% |
 | auth-bff        |           31% |
 | marketplace-api |           21% |
-| otto            |            4% |
 
 Raise a module's floor whenever its measured coverage increases. Do not lower a
 floor to merge a change. The shared target is 70% line coverage.

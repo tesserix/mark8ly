@@ -58,7 +58,6 @@ shot "/more/marketing/loyalty"                  25-loyalty
 shot "/more/settings/branding"                  26-branding
 shot "/more/settings/audit-logs"                27-audit-logs
 shot "/notifications"                           28-notifications
-shot "/more/support"                            29-support
 
 echo "--- identical-screen check ---"
 python3 - "$OUT" <<'PY'

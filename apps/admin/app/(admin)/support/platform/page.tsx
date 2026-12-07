@@ -7,8 +7,6 @@ import {
   type PlatformTicket,
 } from "@/lib/api/tesserix";
 import { PlatformTicketForm } from "@/components/support/PlatformTicketForm";
-// PlatformChat (Otto) is off while Otto is shut down — docs/otto-disabled.md.
-// import { PlatformChat } from "@/components/support/PlatformChat";
 
 // Always render fresh — the action's revalidatePath + router.refresh()
 // chain repaints the list after a ticket is filed, and we want every

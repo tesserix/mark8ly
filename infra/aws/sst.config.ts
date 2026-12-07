@@ -137,6 +137,8 @@ export default $config({
       STRIPE_BILLING_WEBHOOK_SECRET: "stripe/billing-webhook-secret",
       // Copied unchanged from OpenBao (homechef/homechef-api/fe3dr-resend-api-key, shared).
       RESEND_API_KEY: "resend/api-key",
+      // Signing secret of the Resend webhook pointed at admin.<base>/webhooks/resend.
+      RESEND_WEBHOOK_SECRET: "resend/webhook-secret",
       ...(googleSignin ? { GOOGLE_CLIENT_ID: "google/client-id", GOOGLE_CLIENT_SECRET: "google/client-secret" } : {}),
     };
     const asLambdaSsm = (s: Record<string, string>) => ({

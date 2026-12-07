@@ -147,4 +147,10 @@ describe("MarkShippedPanel", () => {
     expect(screen.getByRole("link", { name: /settings/i })).toHaveAttribute("href", "/settings/shipping");
     expect(screen.queryByRole("button", { name: "Mark as shipped" })).toBeNull();
   });
+
+  it("tells staff to ask the owner instead of linking a page they cannot open", () => {
+    render(<MarkShippedPanel {...base} couriers={[]} canManageCouriers={false} />);
+    expect(screen.queryByRole("link", { name: /settings/i })).toBeNull();
+    expect(screen.getByText(/ask the store owner/i)).toBeInTheDocument();
+  });
 });

@@ -25,7 +25,7 @@ import { getOrder } from "@/lib/api/marketplace-api";
 import { getDeliverySettings } from "@/lib/api/delivery-api";
 import { getOrderShipment } from "@/lib/api/shipping-api";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
-import { canEdit } from "@/lib/auth/page-access";
+import { canEdit, canView } from "@/lib/auth/page-access";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -131,6 +131,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
                   initialShipment={shipment}
                   optionName={order.shipping_option_name}
                   optionEstimate={order.shipping_option_estimate}
+                  canManageCouriers={canView(role, "/settings/shipping")}
                 />
                 </WriteControls>
               ) : (

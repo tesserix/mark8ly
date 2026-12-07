@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import {
   canEditSettings,
@@ -12,6 +13,9 @@ import { WebhooksSettingsClient } from "@/components/settings/WebhooksSettingsCl
  * Available on every plan; there is no gate here to remove.
  */
 export default async function WebhooksSettingsPage() {
+  const denied = await noAccess("/settings/webhooks");
+  if (denied) return denied;
+
   const { role, userId, tenantId, currentStore } = await getServerSessionContext();
 
   const editable = canEditSettings(role);

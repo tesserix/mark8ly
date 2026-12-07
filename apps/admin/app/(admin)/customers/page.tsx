@@ -1,3 +1,4 @@
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { AdminPage } from "@/components/layout";
 import { CustomersList } from "@/components/customers/CustomersList";
 import { CustomersListEmpty } from "@/components/customers/CustomersListEmpty";
@@ -20,6 +21,9 @@ const DESCRIPTION =
 export default async function CustomersPage({
   searchParams,
 }: CustomersPageProps) {
+  const denied = await noAccess("/customers");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const { currentStore, userId, tenantId } = session;
   const params = await searchParams;
@@ -27,7 +31,7 @@ export default async function CustomersPage({
 
   if (!currentStore) {
     return (
-      <AdminPage
+      <AdminPage readOnlyNotice={<ReadOnlyFor route="/customers" />}
         eyebrow="Relationships"
         title="Customers"
         description={DESCRIPTION}
@@ -66,7 +70,7 @@ export default async function CustomersPage({
   };
 
   return (
-    <AdminPage
+    <AdminPage readOnlyNotice={<ReadOnlyFor route="/customers" />}
       eyebrow="Relationships"
       title="Customers"
       description={DESCRIPTION}

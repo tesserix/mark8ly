@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage, PageSection, ReadOnlyNotice } from "@/components/layout";
 import { StoresList } from "@/components/settings/StoresList";
 import { GeneralSettingsForm } from "@/components/settings/GeneralSettingsForm";
@@ -21,6 +22,9 @@ import {
  * route to support.
  */
 export default async function StoresIndexPage() {
+  const denied = await noAccess("/settings/stores");
+  if (denied) return denied;
+
   const {
     tenantName,
     email,

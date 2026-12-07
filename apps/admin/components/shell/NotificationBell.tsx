@@ -99,6 +99,8 @@ interface NotificationBellProps {
   storeId: string;
   userId: string;
   tenantId: string;
+  // Staff and above; a viewer reads notifications but the API refuses mark-read.
+  canMarkRead: boolean;
 }
 
 const TYPE_ICONS: Record<string, typeof Bell> = {
@@ -118,6 +120,7 @@ export function NotificationBell({
   storeId,
   userId,
   tenantId,
+  canMarkRead,
 }: NotificationBellProps) {
   const [open, setOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -295,7 +298,7 @@ export function NotificationBell({
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <p className="text-sm font-medium text-foreground">Notifications</p>
             <div className="flex items-center gap-3">
-              {unreadCount > 0 && (
+              {canMarkRead && unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={handleMarkAllRead}

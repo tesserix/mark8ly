@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import { StorefrontThemeForm } from "@/components/settings/StorefrontThemeForm";
 import { BrandingSettingsClient } from "@/components/settings/BrandingSettingsClient";
@@ -9,6 +10,9 @@ import {
 import { getBranding, listPages, listProducts, listCategories, type AdminCategory, type SessionHeaders } from "@/lib/api/marketplace-api";
 
 export default async function ThemesSettingsPage() {
+  const denied = await noAccess("/settings/themes");
+  if (denied) return denied;
+
   const { tenantName, userId, role, memberships, tenantId, currentStore } =
     await getServerSessionContext();
   const editable = canEditSettings(role);

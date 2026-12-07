@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -15,6 +16,9 @@ interface HelpArticlePageProps {
 export default async function HelpArticlePage({
   params,
 }: HelpArticlePageProps) {
+  const denied = await noAccess("/support/help/[slug]");
+  if (denied) return denied;
+
   const { slug } = await params;
   const {
     tenantName,

@@ -1,3 +1,4 @@
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { listGiftCards, type ListGiftCardsQuery } from "@/lib/api/marketplace-api";
 import { GiftCardsList } from "@/components/marketing/gift-cards/GiftCardsList";
@@ -9,6 +10,9 @@ interface GiftCardsPageProps {
 }
 
 export default async function GiftCardsPage({ searchParams }: GiftCardsPageProps) {
+  const denied = await noAccess("/marketing/gift-cards");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const { tenantName, email, currentStore, role, userId, tenantId } = session;
   const params = await searchParams;
@@ -46,6 +50,7 @@ export default async function GiftCardsPage({ searchParams }: GiftCardsPageProps
             </Link>
           )}
         </div>
+        <ReadOnlyFor route="/marketing/gift-cards" />
 
         {giftCards.length === 0 ? (
           <GiftCardsListEmpty variant="no-gift-cards" canIssue={canIssue} />

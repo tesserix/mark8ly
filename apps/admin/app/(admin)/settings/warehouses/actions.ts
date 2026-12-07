@@ -16,7 +16,8 @@ import type {
   WarehouseWriteInput,
   WarehouseRemoval,
 } from "@/lib/api/warehouses-api";
-import { canEditSettings, resolveStoreId } from "@/lib/auth/serverSession";
+import { resolveStoreId } from "@/lib/auth/serverSession";
+import { canEdit } from "@/lib/auth/page-access";
 import type { TenantRole } from "@/lib/api/platform-api";
 
 export type ActionResult<T = undefined> =
@@ -46,7 +47,7 @@ async function guard() {
       },
     };
   }
-  if (!canEditSettings(session.role)) {
+  if (!canEdit(session.role, "/settings/shipping")) {
     return {
       refusal: {
         ok: false as const,

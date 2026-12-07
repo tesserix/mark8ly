@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import { TeamSettings } from "@/components/settings/TeamSettings";
 import {
@@ -17,6 +18,9 @@ import {
  * endpoint which joins the tenants row with accepted invitations rows.
  */
 export default async function TeamSettingsPage() {
+  const denied = await noAccess("/settings/team");
+  if (denied) return denied;
+
   const { tenantName, email, role, memberships, tenantId, stores } =
     await getServerSessionContext();
   const canInvite = canInviteMembers(role);

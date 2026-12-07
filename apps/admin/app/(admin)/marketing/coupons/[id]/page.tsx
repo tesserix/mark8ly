@@ -1,3 +1,4 @@
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getCoupon } from "@/lib/api/coupons-api";
 import { Breadcrumbs } from "@/components/layout";
@@ -12,6 +13,9 @@ interface CouponDetailPageProps {
 export default async function CouponDetailPage({
   params,
 }: CouponDetailPageProps) {
+  const denied = await noAccess("/marketing/coupons/[id]");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const { tenantName, email, currentStore, userId, tenantId } = session;
   const { id } = await params;
@@ -34,6 +38,7 @@ export default async function CouponDetailPage({
           { label: response.data.code },
         ]}
       />
+      <ReadOnlyFor route="/marketing/coupons/[id]" />
 
       <header className="flex flex-col gap-2">
         <p className="eyebrow">Coupon</p>

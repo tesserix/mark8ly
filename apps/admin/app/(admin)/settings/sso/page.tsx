@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import type { Metadata } from "next";
 
 import { AdminPage, PageSection } from "@/components/layout";
@@ -7,7 +8,10 @@ import { SSOClient } from "./SSOClient";
 
 export const metadata: Metadata = { title: "Single sign-on" };
 
-export default function SSOSettingsPage() {
+export default async function SSOSettingsPage() {
+  const denied = await noAccess("/settings/sso");
+  if (denied) return denied;
+
   return (
     <AdminPage
       eyebrow={ssoCopy.eyebrow}

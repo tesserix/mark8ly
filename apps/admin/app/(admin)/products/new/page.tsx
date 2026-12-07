@@ -4,12 +4,16 @@
 // M7b simple-product round-trip only; variants, media, SEO, rich text are
 // deferred to M7c + follow-ups per the plan.
 
+import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { listCategories } from "@/lib/api/marketplace-api";
 import { Breadcrumbs } from "@/components/layout";
 import { ProductForm } from "@/components/products/ProductForm";
 
 export default async function NewProductPage() {
+  const denied = await noAccess("/products/new");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const { tenantName, email, currentStore, role, userId, tenantId } = session;
 

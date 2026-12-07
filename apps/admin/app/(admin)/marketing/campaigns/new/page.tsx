@@ -1,8 +1,12 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { listSegments } from "@/lib/api/campaigns-api";
 import { CampaignWizard } from "@/components/marketing/campaigns/CampaignWizard";
 
 export default async function NewCampaignPage() {
+  const denied = await noAccess("/marketing/campaigns/new");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const {
     tenantName,

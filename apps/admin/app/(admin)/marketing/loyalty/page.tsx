@@ -1,3 +1,4 @@
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { revalidatePath } from "next/cache";
 import {
   canEditSettings,
@@ -15,6 +16,9 @@ import { ReferralsTable } from "@/components/marketing/loyalty/ReferralsTable";
 import { LoyaltyTabSwitcher } from "./LoyaltyTabSwitcher";
 
 export default async function LoyaltyPage() {
+  const denied = await noAccess("/marketing/loyalty");
+  if (denied) return denied;
+
   const {
     tenantName,
     email,
@@ -37,6 +41,7 @@ export default async function LoyaltyPage() {
           <p className="max-w-2xl text-base leading-7 text-foreground-secondary">
             Configure your loyalty program, view members, and manage referrals.
           </p>
+          <ReadOnlyFor route="/marketing/loyalty" />
         </header>
 
         {currentStore ? (

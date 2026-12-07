@@ -49,6 +49,7 @@ import {
 
 import { RoleBadge } from "@repo/ui/role-badge";
 import { publicConfig } from "@/lib/config";
+import { canEdit, canView } from "@/lib/auth/page-access";
 
 import type { Membership, Store, TenantRole } from "@/lib/api/platform-api";
 import { UserMenu } from "./UserMenu";
@@ -187,11 +188,15 @@ const cashierNavigation: NavSection[] = [
 
 // inStoreEnabled: the store sells in store (Settings → In-store sales); when
 // off, the sale screen leaves the menu but its setting stays.
+// Everyone else sees only the pages their role can read (lib/auth/page-access).
 export function navigationFor(role: TenantRole | undefined, inStoreEnabled: boolean): NavSection[] {
   if (role === "cashier") return cashierNavigation;
-  // Selling needs staff or above; a viewer would only meet a refusal.
-  if (inStoreEnabled && role !== "viewer") return navigation;
-  return navigation.map((s) => (s.children ? { ...s, children: s.children.filter((c) => c.href !== "/sell") } : s));
+  const shown = (href: string) => canView(role, href) && (inStoreEnabled || href !== "/sell");
+  return navigation.flatMap((s) => {
+    if (!s.children) return s.href && shown(s.href) ? [s] : [];
+    const children = s.children.filter((c) => shown(c.href));
+    return children.length ? [{ ...s, children }] : [];
+  });
 }
 
 export function AdminShell(props: AdminShellProps) {
@@ -378,6 +383,7 @@ function AdminShellFrame({
                     storeId={currentStoreId}
                     userId={userId}
                     tenantId={tenantId}
+                    canMarkRead={canEdit(role, "/settings/notifications")}
                   />
                 </div>
               )}

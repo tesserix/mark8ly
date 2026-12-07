@@ -159,7 +159,7 @@ export function PageSection({
 export function ReadOnlyNotice({ role }: { role: string }) {
   return (
     <p className="text-sm text-warning">
-      Read-only: your role ({role}) can view settings but cannot edit them.
+      Read-only: your role ({role}) can view this page but cannot change it.
     </p>
   );
 }

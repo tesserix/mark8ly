@@ -147,4 +147,18 @@ describe("ProductsList", () => {
     const copyItems = screen.getAllByText(/copy to store/i);
     expect(copyItems.length).toBeGreaterThanOrEqual(1);
   });
+
+  // Copying a product is an admin write; a viewer or staff gets no menu.
+  it("offers no row menu to a role that cannot copy", () => {
+    render(
+      <ProductsList
+        products={[makeProduct()]}
+        storeId="s1"
+        role="viewer"
+        stores={stores}
+        categories={categories}
+      />,
+    );
+    expect(screen.queryByLabelText(/more actions for test product/i)).toBeNull();
+  });
 });

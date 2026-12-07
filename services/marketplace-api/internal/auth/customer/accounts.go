@@ -2,6 +2,8 @@ package customer
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
 
@@ -18,6 +20,7 @@ type AccountsAPI interface {
 	AdminGetUser(ctx context.Context, in *cip.AdminGetUserInput, optFns ...func(*cip.Options)) (*cip.AdminGetUserOutput, error)
 	AdminCreateUser(ctx context.Context, in *cip.AdminCreateUserInput, optFns ...func(*cip.Options)) (*cip.AdminCreateUserOutput, error)
 	AdminDeleteUser(ctx context.Context, in *cip.AdminDeleteUserInput, optFns ...func(*cip.Options)) (*cip.AdminDeleteUserOutput, error)
+	AdminSetUserPassword(ctx context.Context, in *cip.AdminSetUserPasswordInput, optFns ...func(*cip.Options)) (*cip.AdminSetUserPasswordOutput, error)
 }
 
 // Accounts finds or creates shopper-pool accounts for an email an outside
@@ -67,8 +70,37 @@ func (a *Accounts) EnsureShopper(ctx context.Context, email string) (string, err
 	if err != nil {
 		return "", fmt.Errorf("customer: create user: %w", err)
 	}
-	if out.User == nil || subOf(out.User.Attributes) == "" {
-		return "", errors.New("customer: created user has no sub")
+	sub := ""
+	if out.User != nil {
+		sub = subOf(out.User.Attributes)
 	}
-	return subOf(out.User.Attributes), nil
+	// An admin-created user is FORCE_CHANGE_PASSWORD, where Cognito refuses
+	// ForgotPassword. A permanent random password nobody knows confirms the
+	// account so "forgot password" can give the shopper one later.
+	if sub == "" {
+		err = errors.New("customer: created user has no sub")
+	} else {
+		_, err = a.api.AdminSetUserPassword(ctx, &cip.AdminSetUserPasswordInput{
+			UserPoolId: &a.poolID,
+			Username:   &email,
+			Password:   aws.String(randomPassword()),
+			Permanent:  true,
+		})
+	}
+	if err != nil {
+		// No half-made account: the next attempt starts clean.
+		if _, derr := a.api.AdminDeleteUser(ctx, &cip.AdminDeleteUserInput{UserPoolId: &a.poolID, Username: &email}); derr != nil {
+			return "", fmt.Errorf("customer: confirm created user: %w (and delete it: %v)", err, derr)
+		}
+		return "", fmt.Errorf("customer: confirm created user: %w", err)
+	}
+	return sub, nil
+}
+
+// randomPassword is 32 random bytes, base64url, plus one character of each
+// class so it passes any pool policy. Never logged or returned.
+func randomPassword() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b) // crypto/rand.Read never fails (Go 1.24+)
+	return base64.RawURLEncoding.EncodeToString(b) + "Aa1!"
 }

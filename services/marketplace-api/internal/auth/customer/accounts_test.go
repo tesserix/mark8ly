@@ -19,7 +19,18 @@ type createdUser struct {
 
 type accountsFake struct {
 	*fakeCognito
-	created []createdUser
+	created  []createdUser
+	setPw    []*cip.AdminSetUserPasswordInput
+	setPwErr error
+}
+
+func (f *accountsFake) AdminSetUserPassword(_ context.Context, in *cip.AdminSetUserPasswordInput, _ ...func(*cip.Options)) (*cip.AdminSetUserPasswordOutput, error) {
+	f.setPw = append(f.setPw, in)
+	if f.setPwErr != nil {
+		return nil, f.setPwErr
+	}
+	f.users[*in.Username].status = types.UserStatusTypeConfirmed
+	return &cip.AdminSetUserPasswordOutput{}, nil
 }
 
 func (f *accountsFake) AdminCreateUser(_ context.Context, in *cip.AdminCreateUserInput, _ ...func(*cip.Options)) (*cip.AdminCreateUserOutput, error) {
@@ -60,6 +71,23 @@ func TestEnsureShopperCreatesVerifiedSilently(t *testing.T) {
 	}
 	if len(f.created) != 1 || f.created[0].action != types.MessageActionTypeSuppress || f.created[0].emailVerified != "true" {
 		t.Fatalf("created %+v", f.created)
+	}
+	if len(f.setPw) != 1 || !f.setPw[0].Permanent || len(aws.ToString(f.setPw[0].Password)) < 32 {
+		t.Fatalf("set password %+v", f.setPw)
+	}
+	if f.users["new@example.com"].status != types.UserStatusTypeConfirmed {
+		t.Fatal("created shopper not confirmed")
+	}
+}
+
+func TestEnsureShopperDeletesUserWhenSetPasswordFails(t *testing.T) {
+	f := &accountsFake{fakeCognito: newFake(), setPwErr: &types.InvalidPasswordException{}}
+	_, err := NewAccounts(f, testPool).EnsureShopper(context.Background(), "new@example.com")
+	if err == nil {
+		t.Fatal("set-password failure not reported")
+	}
+	if _, ok := f.users["new@example.com"]; ok || len(f.deleted) != 1 {
+		t.Fatalf("half-made account left: deleted %v", f.deleted)
 	}
 }
 

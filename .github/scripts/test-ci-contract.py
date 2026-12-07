@@ -24,14 +24,16 @@ class ReusableCIContract(unittest.TestCase):
 
         # The caller stays thin: product policy only, everything else lives in
         # tesserix-workflows. Raised 180 -> 181 for the fifth Go module
-        # (packages/platformauth, #720). Bump deliberately, one module at a
-        # time — the cap is meant to make growth argue for itself.
+        # (packages/platformauth, #720), lowered 181 -> 175 when the
+        # auth-bff and platform-api rows went with those services. Bump
+        # deliberately, one module at a time — the cap is meant to make
+        # growth argue for itself.
         #
         # Do NOT buy headroom here by writing a matrix entry as a single-line
         # flow mapping: prettier expands it to five lines (`npm run
         # format:check` covers .github/**/*.yml) and the caller fails CI for
         # formatting instead.
-        self.assertLessEqual(len(meaningful), 181)
+        self.assertLessEqual(len(meaningful), 175)
         self.assertNotIn("secrets: inherit", workflow)
         self.assertNotIn("continue-on-error", workflow)
         self.assertFalse(
@@ -67,15 +69,17 @@ class ReusableCIContract(unittest.TestCase):
 
     def test_language_matrix_owns_measured_coverage_floors(self) -> None:
         workflow = WORKFLOW.read_text()
-        for service, coverage in {
-            "platform-api": 25,
-            "auth-bff": 31,
-            "marketplace-api": 21,
-        }.items():
+        for service, directory, coverage in (
+            ("marketplace-api", "services/marketplace-api", 21),
+            ("platformauth", "packages/platformauth", 80),
+        ):
             self.assertRegex(
                 workflow,
-                rf"service:\s*{service}\s+directory:\s*services/{service}\s+coverage:\s*{coverage}\b",
+                rf"service:\s*{service}\s+directory:\s*{directory}\s+coverage:\s*{coverage}\b",
             )
+        # The deleted GKE-era services must not come back as matrix rows.
+        self.assertNotIn("services/auth-bff", workflow)
+        self.assertNotIn("services/platform-api", workflow)
 
     def test_image_matrix_covers_every_deployable(self) -> None:
         images = json.loads(IMAGES.read_text())["include"]
@@ -83,10 +87,8 @@ class ReusableCIContract(unittest.TestCase):
 
         self.assertEqual(
             {
-                "mark8ly-platform-api",
-                "mark8ly-auth-bff",
                 "mark8ly-marketplace-api",
-                    "mark8ly-onboarding",
+                "mark8ly-onboarding",
                 "mark8ly-admin",
                 "mark8ly-storefront",
             },
@@ -95,8 +97,6 @@ class ReusableCIContract(unittest.TestCase):
         self.assertEqual(len(images), len(by_name))
 
         expected = {
-            "mark8ly-platform-api": ("server", 0, "/health"),
-            "mark8ly-auth-bff": ("server", 0, "/health"),
             "mark8ly-marketplace-api": ("runtime", 0, "/health"),
             "mark8ly-onboarding": ("runtime", 4201, "/api/health"),
             "mark8ly-admin": ("runtime", 4202, "/api/health"),
@@ -135,15 +135,13 @@ class ReusableCIContract(unittest.TestCase):
             for path in dockerfiles
             if path.parent.name
             in {
-                "platform-api",
-                "auth-bff",
                 "marketplace-api",
                 "onboarding",
                 "admin",
                 "storefront",
             }
         ]
-        self.assertEqual(6, len(selected))
+        self.assertEqual(4, len(selected))
         for path in selected:
             contents = path.read_text()
             with self.subTest(path=path.relative_to(ROOT)):

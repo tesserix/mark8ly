@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const API_URL = process.env.API_URL ?? "http://localhost:8086";
+const API_URL = process.env.API_URL ?? "http://localhost:8091/platform";
 const ONBOARDING_URL =
   process.env.ONBOARDING_URL ?? "http://localhost:4201";
 const ADMIN_URL = process.env.ADMIN_URL ?? "http://localhost:4202";

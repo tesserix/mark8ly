@@ -12,7 +12,8 @@ storefront port.
 
 ## Tuples written during onboarding
 
-When an onboarding session completes, `platform-api` writes:
+When an onboarding session completes, the platform routes (formerly
+platform-api) write:
 
 ```
 user:<gip-uid> owner tenant:<tenant-id>
@@ -23,8 +24,9 @@ Both tuples are written via the **outbox pattern** in the same DB transaction
 that creates the tenant row, so they can never be lost (see
 `docs/planning/04-auth-and-authz.md`).
 
-## Loading the model
+## Who reads it
 
-In dev, the `fga-seed` init container POSTs the model JSON to the OpenFGA
-container at startup and writes the resulting store ID into a generated env
-file that platform-api and auth-bff read.
+marketplace-api answers this model two ways: through OpenFGA when
+`AUTHZ_BACKEND=fga` (GKE), and from Postgres when `AUTHZ_BACKEND=postgres`
+(AWS and the `make dev` stack), where `internal/authz/pg/roles.go` is
+hand-derived from this file. The local stack no longer runs OpenFGA.

@@ -49,12 +49,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - service: platform-api
-            directory: services/platform-api
-            coverage: 25
-          - service: auth-bff
-            directory: services/auth-bff
-            coverage: 31
           - service: marketplace-api
             directory: services/marketplace-api
             coverage: 21

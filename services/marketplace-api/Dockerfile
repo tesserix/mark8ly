@@ -11,8 +11,7 @@
 # Build context MUST be the monorepo root (mark8ly#720): marketplace-api's
 # go.mod holds `replace github.com/mark8ly/platformauth =>
 # ../../packages/platformauth`, a sibling module outside a
-# services/marketplace-api-scoped context. platform-api's Dockerfile follows
-# the same pattern for the same reason.
+# services/marketplace-api-scoped context.
 
 # ─── builder ────────────────────────────────────────────────────────────
 FROM ghcr.io/tesserix/base-go-builder:20261128@sha256:3383059c332857daa28e2b44db3db1d05c95c58bf8b936fdfaa14bf912e4bdd9 AS builder
@@ -39,6 +38,8 @@ RUN go build -trimpath -ldflags="-s -w" \
       -o /out/migrate ./cmd/migrate \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/platform-migrate ./cmd/platform-migrate \
+ && go build -trimpath -ldflags="-s -w" \
+      -o /out/platform-seed ./cmd/platform-seed \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/refund-sweep-cron ./cmd/refund-sweep-cron \
  && go build -trimpath -ldflags="-s -w" \
@@ -81,6 +82,8 @@ COPY --from=builder --chown=10001:10001 /out/marketplace-api /usr/local/bin/mark
 COPY --from=builder --chown=10001:10001 /out/migrate /usr/local/bin/migrate
 # platform-migrate: the former platform-api's migrations, into the "platform" schema.
 COPY --from=builder --chown=10001:10001 /out/platform-migrate /usr/local/bin/platform-migrate
+# platform-seed: idempotent reference data (countries, currencies, timezones) for that schema.
+COPY --from=builder --chown=10001:10001 /out/platform-seed /usr/local/bin/platform-seed
 COPY --from=builder --chown=10001:10001 /out/refund-sweep-cron /usr/local/bin/refund-sweep-cron
 COPY --from=builder --chown=10001:10001 /out/stock-hold-sweep-cron /usr/local/bin/stock-hold-sweep-cron
 COPY --from=builder --chown=10001:10001 /out/webhook-delivery-prune-cron /usr/local/bin/webhook-delivery-prune-cron

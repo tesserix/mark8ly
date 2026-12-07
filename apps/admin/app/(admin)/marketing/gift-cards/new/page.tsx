@@ -1,7 +1,11 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { IssueGiftCardForm } from "@/components/marketing/gift-cards/IssueGiftCardForm";
 
 export default async function IssueGiftCardPage() {
+  const denied = await noAccess("/marketing/gift-cards/new");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
 
   if (!session.currentStore) {

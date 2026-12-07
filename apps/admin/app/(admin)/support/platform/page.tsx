@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { Suspense } from "react";
 import Link from "next/link";
 
@@ -15,6 +16,9 @@ import { PlatformTicketForm } from "@/components/support/PlatformTicketForm";
 export const dynamic = "force-dynamic";
 
 export default async function PlatformSupportPage() {
+  const denied = await noAccess("/support/platform");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
 
   return (

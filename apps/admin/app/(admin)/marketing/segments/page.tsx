@@ -1,3 +1,4 @@
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
 import { getServerSessionContext } from "@/lib/auth/serverSession";
@@ -6,6 +7,9 @@ import { AdminPage } from "@/components/layout";
 import { SegmentsList } from "@/components/marketing/segments/SegmentsList";
 
 export default async function SegmentsPage() {
+  const denied = await noAccess("/marketing/segments");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const {
     tenantName,
@@ -21,7 +25,7 @@ export default async function SegmentsPage() {
 
   if (!currentStore) {
     return (
-      <AdminPage eyebrow="Marketing" title="Segments">
+      <AdminPage readOnlyNotice={<ReadOnlyFor route="/marketing/segments" />} eyebrow="Marketing" title="Segments">
         <div className="flex flex-col items-start gap-2 border border-border-subtle bg-[color:var(--background-elevated)] px-6 py-12">
           <p className="text-sm text-foreground-secondary">
             Create a store first to start managing segments.
@@ -35,7 +39,7 @@ export default async function SegmentsPage() {
   const segments = result?.data ?? [];
 
   return (
-    <AdminPage
+    <AdminPage readOnlyNotice={<ReadOnlyFor route="/marketing/segments" />}
       eyebrow="Marketing"
       title="Segments"
       description="Define audience segments to target your campaigns precisely."
@@ -54,6 +58,7 @@ export default async function SegmentsPage() {
         segments={segments}
         storeId={currentStore.id}
         session={{ userId, tenantId }}
+        canManage={canCreate}
       />
     </AdminPage>
   );

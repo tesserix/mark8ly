@@ -248,9 +248,9 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 	{
 		products := storeRoute.Group("/products")
 		{
-			products.GET("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.ProductHandler.List)
+			products.GET("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer), deps.ProductHandler.List)
 			products.POST("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Create)
-			products.GET("/:id", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.ProductHandler.Get)
+			products.GET("/:id", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer), deps.ProductHandler.Get)
 			products.PATCH("/:id", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Patch)
 			products.DELETE("/:id", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ProductHandler.Delete)
 			products.POST("/:id/copy", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Copy)
@@ -292,7 +292,7 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 		}
 		categories := storeRoute.Group("/categories")
 		{
-			categories.GET("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.CategoryHandler.List)
+			categories.GET("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer), deps.CategoryHandler.List)
 			categories.POST("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CategoryHandler.Create)
 			categories.PATCH("/:id", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CategoryHandler.Patch)
 			categories.DELETE("/:id", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CategoryHandler.Delete)
@@ -322,14 +322,14 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 		}
 
 		// Personalisation — what a buyer may supply on this product (#962).
-		// Reads are RoleStaff (anyone who can see the catalog), writes are
+		// Reads are RoleViewer (anyone who can see the catalog), writes are
 		// RoleAdmin: a field carries money, via a checkbox or a select's
 		// option deltas.
 		if deps.PersonalisationHandler != nil {
 			fieldsGroup := storeRoute.Group("/products/:id/personalisation-fields")
 			{
 				fieldsGroup.GET("",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer),
 					deps.PersonalisationHandler.List)
 				fieldsGroup.POST("",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
@@ -600,13 +600,13 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 			coupons := storeRoute.Group("/coupons")
 			{
 				coupons.GET("",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer),
 					deps.CouponHandler.List)
 				coupons.POST("",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.CouponHandler.Create)
 				coupons.GET("/:id",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer),
 					deps.CouponHandler.Get)
 				coupons.PATCH("/:id",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
@@ -976,10 +976,10 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 		// Dashboard — D1 overview + range-scoped analytics tabs.
 		if deps.DashboardHandler != nil {
 			storeRoute.GET("/dashboard",
-				deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff),
+				deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer),
 				deps.DashboardHandler.Get)
 			metrics := storeRoute.Group("/dashboard/metrics")
-			metrics.Use(deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff))
+			metrics.Use(deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer))
 			metrics.GET("/sales", deps.DashboardHandler.GetSalesMetrics)
 			metrics.GET("/orders", deps.DashboardHandler.GetOrdersMetrics)
 			metrics.GET("/customers", deps.DashboardHandler.GetCustomersMetrics)
@@ -990,7 +990,7 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 		// dashboard onboarding checklist.
 		if deps.SetupProgressHandler != nil {
 			setup := storeRoute.Group("/dashboard/setup-progress")
-			setup.Use(deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff))
+			setup.Use(deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer))
 			setup.GET("", deps.SetupProgressHandler.Get)
 			setup.GET("/stream", deps.SetupProgressHandler.Stream)
 			setup.GET("/ws", deps.SetupProgressHandler.WS)

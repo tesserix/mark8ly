@@ -53,6 +53,8 @@ export function ProductsList({
   categories,
 }: ProductsListProps) {
   const selection = useProductSelection(storeId);
+  // POST /products/:id/copy is admin (marketplace-api routes.go).
+  const canCopy = role === "owner" || role === "admin";
 
   // Copy dialog state
   const [copyProductIds, setCopyProductIds] = useState<string[]>([]);
@@ -191,7 +193,7 @@ export function ProductsList({
               onMenuToggle={() =>
                 setOpenMenuId(openMenuId === p.id ? null : p.id)
               }
-              onCopyToStore={() => handleCopySingle(p.id)}
+              onCopyToStore={canCopy ? () => handleCopySingle(p.id) : undefined}
             />
           ))}
         </tbody>
@@ -250,7 +252,8 @@ const ProductRow = memo(function ProductRow({
   onToggle: () => void;
   isMenuOpen: boolean;
   onMenuToggle: () => void;
-  onCopyToStore: () => void;
+  /** Absent when the role cannot copy (an admin write): no row menu. */
+  onCopyToStore?: () => void;
 }) {
   const firstMedia = product.media[0];
   const variantCount = product.variants.length;
@@ -341,6 +344,7 @@ const ProductRow = memo(function ProductRow({
         />
       </td>
       <td className="relative py-3 pl-2 pr-4 text-right">
+        {onCopyToStore && (<>
         <button
           type="button"
           aria-label={`More actions for ${product.title}`}
@@ -367,6 +371,7 @@ const ProductRow = memo(function ProductRow({
             </button>
           </div>
         )}
+        </>)}
       </td>
     </tr>
   );

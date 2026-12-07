@@ -1,3 +1,4 @@
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
 import { getServerSessionContext } from "@/lib/auth/serverSession";
@@ -25,6 +26,9 @@ function parseSearchParams(
 export default async function CampaignsPage({
   searchParams,
 }: CampaignsPageProps) {
+  const denied = await noAccess("/marketing/campaigns");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const {
     tenantName,
@@ -40,7 +44,7 @@ export default async function CampaignsPage({
 
   if (!currentStore) {
     return (
-      <AdminPage eyebrow="Marketing" title="Campaigns">
+      <AdminPage readOnlyNotice={<ReadOnlyFor route="/marketing/campaigns" />} eyebrow="Marketing" title="Campaigns">
         <CampaignsListEmpty variant="no-store" />
       </AdminPage>
     );
@@ -56,7 +60,7 @@ export default async function CampaignsPage({
   const meta = result?.meta;
 
   return (
-    <AdminPage
+    <AdminPage readOnlyNotice={<ReadOnlyFor route="/marketing/campaigns" />}
       eyebrow="Marketing"
       title="Campaigns"
       description="Reach your customers with targeted email campaigns."

@@ -8,6 +8,7 @@
  * Design: editorial. H1 in Source Serif 4. Intro in Source Sans 3.
  * Left-aligned max-w-2xl column. Hairline rules between sections.
  */
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage } from '@/components/layout'
 import { getServerSessionContext } from '@/lib/auth/serverSession'
 import { subscriptionCopy } from '@/lib/copy/subscription'
@@ -16,6 +17,9 @@ import { TaxIdForm } from './TaxIdForm'
 const copy = subscriptionCopy.taxId
 
 export default async function TaxIdPage() {
+  const denied = await noAccess("/settings/tax-id");
+  if (denied) return denied;
+
   const { currentStore } = await getServerSessionContext()
 
   return (

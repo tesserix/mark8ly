@@ -60,7 +60,7 @@ func setupGiftCardStatusRouter(t *testing.T) *giftCardStatusTestEnv {
 	})
 	authzMW := authz.NewMiddleware(fga, nil)
 
-	handler := admin.NewGiftCardHandler(svc, nil)
+	handler := admin.NewGiftCardHandler(svc, fga, nil)
 
 	r := gin.New()
 	admin.RegisterAdmin(r.Group("/api/v1"), admin.Deps{

@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { notFound } from "next/navigation";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { SegmentForm } from "@/components/marketing/segments/SegmentForm";
@@ -11,6 +12,9 @@ interface EditSegmentPageProps {
 export default async function EditSegmentPage({
   params,
 }: EditSegmentPageProps) {
+  const denied = await noAccess("/marketing/segments/[id]/edit");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSessionContext();
   const { tenantId, userId, currentStore } = session;

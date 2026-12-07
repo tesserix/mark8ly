@@ -4,7 +4,7 @@ package authz
 // Same approach as orders_roles.go and loyalty_roles.go.
 
 // CampaignsViewRole gates GET endpoints for campaigns and segments.
-var CampaignsViewRole = RoleStaff
+var CampaignsViewRole = RoleViewer
 
 // CampaignsEditRole gates POST/PATCH/DELETE and send/schedule/pause/resume.
 var CampaignsEditRole = RoleAdmin

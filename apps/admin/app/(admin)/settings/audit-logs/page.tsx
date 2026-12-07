@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { Suspense } from "react";
 import { AdminPage } from "@/components/layout";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
@@ -17,6 +18,9 @@ export default async function AuditLogsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const denied = await noAccess("/settings/audit-logs");
+  if (denied) return denied;
+
   const {
     tenantName,
     email,

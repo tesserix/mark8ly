@@ -1,6 +1,7 @@
+import { noAccess } from "@/components/layout/NoAccess";
+import { canEdit } from "@/lib/auth/page-access";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import {
-  canEditSettings,
   getServerSessionContext,
 } from "@/lib/auth/serverSession";
 import { listDomains } from "@/lib/api/settings-tier2-api";
@@ -10,10 +11,13 @@ import { DomainsSettingsClient } from "@/components/settings/DomainsSettingsClie
  * /settings/domains — custom domain management.
  */
 export default async function DomainsSettingsPage() {
+  const denied = await noAccess("/settings/domains");
+  if (denied) return denied;
+
   const { tenantName, email, role, memberships, tenantId, userId, currentStore } =
     await getServerSessionContext();
 
-  const editable = canEditSettings(role);
+  const editable = canEdit(role, "/settings/domains");
 
   return (
           <AdminPage

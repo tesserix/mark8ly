@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { notFound } from "next/navigation";
 
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
@@ -16,6 +17,9 @@ interface Props {
 }
 
 export default async function PageEditorRoute({ params }: Props) {
+  const denied = await noAccess("/settings/pages/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const { role, userId, tenantId } = await getServerSessionContext();
   const canManage = canEditSettings(role);

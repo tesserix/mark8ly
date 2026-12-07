@@ -30,9 +30,9 @@ package authz
 // -----------------------------------------------------------------------------
 
 // OrdersViewRole gates GET /admin/orders, GET /admin/orders/:id, and any
-// other read-only orders endpoint. Staff is the lowest tier that has any
-// admin-panel access in the role hierarchy.
-var OrdersViewRole = RoleStaff
+// other read-only orders endpoint. Viewer: the read-only tier reads the
+// business (owner decision 2026-12-07); writes stay OrdersEditRole.
+var OrdersViewRole = RoleViewer
 
 // OrdersEditRole gates non-financial mutating endpoints: confirm,
 // fulfill, cancel, edit notes. Admin tier — staff cannot mutate orders.
@@ -48,7 +48,7 @@ var OrdersRefundRole = RoleAdmin
 // -----------------------------------------------------------------------------
 
 // ReturnsViewRole gates GET /admin/returns and GET /admin/returns/:id.
-var ReturnsViewRole = RoleStaff
+var ReturnsViewRole = RoleViewer
 
 // ReturnsEditRole gates approve / reject / mark-received / mark-refunded.
 // Admin tier — refunds are financial operations.

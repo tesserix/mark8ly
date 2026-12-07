@@ -1,8 +1,12 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { SegmentForm } from "@/components/marketing/segments/SegmentForm";
 import { getLoyaltyProgram } from "@/lib/api/loyalty-api";
 
 export default async function NewSegmentPage() {
+  const denied = await noAccess("/marketing/segments/new");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const { tenantId, userId, currentStore } = session;
 

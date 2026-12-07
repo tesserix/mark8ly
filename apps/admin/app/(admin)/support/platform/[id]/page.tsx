@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -17,6 +18,9 @@ export default async function PlatformTicketDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const denied = await noAccess("/support/platform/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSessionContext();
   if (!session.tenantId) notFound();

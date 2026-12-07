@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage } from "@/components/layout";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { fetchDashboard } from "@/lib/api/marketplace-api";
@@ -32,6 +33,9 @@ function firstNameFromEmail(email: string | null | undefined): string | null {
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase();
 }
 export default async function DashboardPage() {
+  const denied = await noAccess("/dashboard");
+  if (denied) return denied;
+
   const {
     tenantName,
     email,

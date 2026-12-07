@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { AdminPage, PageSection } from "@/components/layout";
@@ -7,6 +8,9 @@ import { SecurityClient } from "./SecurityClient";
 export const metadata: Metadata = { title: "Security" };
 
 export default async function SecurityPage() {
+  const denied = await noAccess("/settings/security");
+  if (denied) return denied;
+
   const c = await cookies();
   const cookieHeader = c
     .getAll()

@@ -33,9 +33,11 @@ const TABS: { key: Tab; label: string; match: AdminReturnStatus[] }[] = [
 interface Props {
   storeId: string;
   initialReturns: AdminReturn[];
+  /** False for a role that can read returns but not act on them. */
+  editable: boolean;
 }
 
-export function ReturnsInbox({ storeId, initialReturns }: Props) {
+export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const [tab, setTab] = useState<Tab>("pending");
@@ -222,7 +224,7 @@ export function ReturnsInbox({ storeId, initialReturns }: Props) {
             <ReturnLifecycleStepper rma={selected} />
             <ItemsList rma={selected} />
 
-            {selected.status === "requested" && (
+            {editable && selected.status === "requested" && (
               <PendingActions
                 pickupDetails={pickupDetails}
                 setPickupDetails={setPickupDetails}
@@ -237,7 +239,7 @@ export function ReturnsInbox({ storeId, initialReturns }: Props) {
               />
             )}
 
-            {selected.status === "approved" && (
+            {editable && selected.status === "approved" && (
               <ApprovedActions
                 pickupDetails={pickupDetails}
                 setPickupDetails={setPickupDetails}

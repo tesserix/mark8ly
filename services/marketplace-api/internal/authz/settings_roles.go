@@ -3,7 +3,7 @@ package authz
 // Settings S1-S5 role constants.
 
 // Account — owner-only for delete, admin for profile changes.
-var AccountViewRole = RoleStaff
+var AccountViewRole = RoleViewer // a viewer reads their own profile
 var AccountEditRole = RoleAdmin
 var AccountDeleteRole = RoleOwner
 
@@ -19,7 +19,7 @@ var SubscriptionEditRole = RoleOwner
 var AuditLogsViewRole = RoleStaff
 
 // Notifications — staff can view/manage their own.
-var NotificationsViewRole = RoleStaff
+var NotificationsViewRole = RoleViewer // the bell works for a viewer
 var NotificationsEditRole = RoleStaff
 
 // AppCredentialsEditRole gates uploading the white-label app's Apple and

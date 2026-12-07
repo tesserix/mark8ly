@@ -1,3 +1,4 @@
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
 import { SafeLink } from "@/components/SafeLink";
@@ -25,6 +26,9 @@ interface ProductsPageProps {
 export default async function ProductsPage({
   searchParams,
 }: ProductsPageProps) {
+  const denied = await noAccess("/products");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const { currentStore, role, userId, tenantId, stores } = session;
   const params = await searchParams;
@@ -37,7 +41,7 @@ export default async function ProductsPage({
 
   if (!currentStore) {
     return (
-      <AdminPage eyebrow="Catalogue" title="Products" description={description}>
+      <AdminPage readOnlyNotice={<ReadOnlyFor route="/products" />} eyebrow="Catalogue" title="Products" description={description}>
         <ProductsListEmpty variant="no-products" />
       </AdminPage>
     );
@@ -79,7 +83,7 @@ export default async function ProductsPage({
   };
 
   return (
-    <AdminPage
+    <AdminPage readOnlyNotice={<ReadOnlyFor route="/products" />}
       eyebrow="Catalogue"
       title="Products"
       description={description}

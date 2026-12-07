@@ -1,3 +1,4 @@
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import {
   canEditSettings,
   getServerSessionContext,
@@ -13,6 +14,9 @@ interface MemberDetailPageProps {
 export default async function MemberDetailPage({
   params,
 }: MemberDetailPageProps) {
+  const denied = await noAccess("/marketing/loyalty/members/[id]");
+  if (denied) return denied;
+
   const { id } = await params;
   const {
     tenantName,
@@ -47,6 +51,7 @@ export default async function MemberDetailPage({
             { label: "Not found" },
           ]}
         />
+        <ReadOnlyFor route="/marketing/loyalty/members/[id]" />
         <p className="text-sm text-foreground-tertiary">Member not found.</p>
       </div>
     );
@@ -76,6 +81,7 @@ export default async function MemberDetailPage({
           { label: displayName },
         ]}
       />
+      <ReadOnlyFor route="/marketing/loyalty/members/[id]" />
       <MemberDetailPanel
         member={result.data}
         transactions={result.transactions}

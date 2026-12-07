@@ -1,9 +1,13 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage } from "@/components/layout";
 import { TestimonialForm } from "@/components/settings/TestimonialForm";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getTestimonial } from "@/lib/api/testimonials";
 
 export default async function TestimonialPage() {
+  const denied = await noAccess("/settings/testimonial");
+  if (denied) return denied;
+
   const { role, currentStore, userId } = await getServerSessionContext();
   // One review per store, written in the owner's voice; admins would overwrite it.
   const editable = role === "owner";

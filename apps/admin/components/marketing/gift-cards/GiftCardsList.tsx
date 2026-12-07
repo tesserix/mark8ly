@@ -169,7 +169,8 @@ export function GiftCardsList({ giftCards, meta, currentStatus }: GiftCardsListP
                     >
                       {gc.code_display}
                     </Link>
-                    <CopyButton text={gc.code_display} />
+                    {/* The API masks codes below staff; nothing worth copying. */}
+                    {!gc.code_display.includes("•") && <CopyButton text={gc.code_display} />}
                   </span>
                 </td>
                 <td className="py-3 px-3 font-serif tabular-nums text-foreground">

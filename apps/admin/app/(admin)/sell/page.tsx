@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getInStoreCatalog, getInStorePermissions, getMySalesToday } from "@/lib/api/instore-api";
@@ -7,6 +8,9 @@ import { MySalesToday } from "@/components/instore/MySalesToday";
 import { SaleScreen } from "@/components/instore/SaleScreen";
 
 export default async function SellPage() {
+  const denied = await noAccess("/sell");
+  if (denied) return denied;
+
   const { currentStore, userId, tenantId, role } = await getServerSessionContext();
 
   if (!currentStore) {

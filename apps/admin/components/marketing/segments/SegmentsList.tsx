@@ -11,6 +11,8 @@ interface SegmentsListProps {
   segments: AdminSegment[];
   storeId: string;
   session: SessionHeaders;
+  /** False for a role that can read segments but not change them. */
+  canManage: boolean;
 }
 
 function formatDate(dateStr: string): string {
@@ -50,6 +52,7 @@ export function SegmentsList({
   segments,
   storeId,
   session,
+  canManage,
 }: SegmentsListProps) {
   const router = useRouter();
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -130,6 +133,7 @@ export function SegmentsList({
                 {formatDate(seg.created_at)}
               </td>
               <td className="py-3 px-3 pr-4 text-right">
+                {canManage && (
                 <div className="flex items-center justify-end gap-3 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                   <Link
                     href={`/marketing/segments/${seg.id}/edit`}
@@ -147,6 +151,7 @@ export function SegmentsList({
                     {deletingId === seg.id ? "Deleting…" : "Delete"}
                   </button>
                 </div>
+                )}
               </td>
             </tr>
           ))}

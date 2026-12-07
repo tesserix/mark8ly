@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import { InStoreSettingsForm } from "@/components/settings/InStoreSettingsForm";
 import { getInStoreSettings } from "@/lib/api/instore-api";
@@ -6,6 +7,9 @@ import { canEditSettings, getServerSessionContext } from "@/lib/auth/serverSessi
 // Settings → In-store sales: turn selling at a counter or stall on or off for
 // the current store, whether cashiers may give discounts, and an AU store's ABN.
 export default async function InStoreSettingsPage() {
+  const denied = await noAccess("/settings/in-store");
+  if (denied) return denied;
+
   const { role, currentStore, userId, tenantId, email } = await getServerSessionContext();
   const editable = canEditSettings(role);
   // Owners and admins only: the API refuses everyone else.

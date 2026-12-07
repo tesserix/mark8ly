@@ -64,6 +64,18 @@ type AdminGiftCardDetailResponse struct {
 	Transactions []AdminGiftCardTxnResponse `json:"transactions"`
 }
 
+// maskCode replaces every code field with its last four characters, e.g.
+// "••••-••••-ABCD", so a caller below staff can tell cards apart but not
+// redeem one.
+func (r *AdminGiftCardResponse) maskCode() {
+	last := r.Code
+	if len(last) > 4 {
+		last = last[len(last)-4:]
+	}
+	r.Code = "••••-••••-" + last
+	r.CodeDisplay = r.Code
+}
+
 func toAdminGiftCardResponse(gc *giftcard.GiftCard) AdminGiftCardResponse {
 	resp := AdminGiftCardResponse{
 		ID:                     gc.ID.String(),

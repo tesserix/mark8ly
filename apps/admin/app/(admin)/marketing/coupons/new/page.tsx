@@ -1,9 +1,13 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { CouponForm } from "@/components/marketing/coupons/CouponForm";
 import { createCoupon, type CreateCouponBody } from "@/lib/api/coupons-api";
 import { redirect } from "next/navigation";
 
 export default async function NewCouponPage() {
+  const denied = await noAccess("/marketing/coupons/new");
+  if (denied) return denied;
+
   const session = await getServerSessionContext();
   const { tenantName, email, currentStore, role, userId, tenantId } = session;
 

@@ -29,4 +29,23 @@ describe("navigationFor", () => {
     expect(hrefs("viewer")).not.toContain("/sell");
     expect(hrefs("staff")).toContain("/sell");
   });
+
+  // Settings → Shipping needs admin (supported-providers, settings/shipping).
+  it("shows staff only the pages the API lets staff read", () => {
+    const staff = hrefs("staff");
+    expect(staff).not.toContain("/settings/shipping");
+    expect(staff).not.toContain("/settings/payments");
+    expect(staff).not.toContain("/settings/billing");
+    expect(staff).toEqual(expect.arrayContaining(["/dashboard", "/orders", "/products", "/settings/notifications"]));
+    expect(hrefs("admin")).toContain("/settings/shipping");
+  });
+
+  // A viewer reads the business but sees no settings that need admin.
+  it("shows a viewer the business pages and no admin settings", () => {
+    const viewer = hrefs("viewer");
+    expect(viewer).toEqual(expect.arrayContaining(["/dashboard", "/products", "/orders", "/customers", "/marketing/coupons", "/support/tickets", "/settings/notifications"]));
+    for (const href of ["/settings/payments", "/settings/shipping", "/settings/domains", "/settings/in-store", "/settings/billing", "/sell"]) {
+      expect(viewer).not.toContain(href);
+    }
+  });
 });

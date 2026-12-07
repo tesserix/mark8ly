@@ -204,16 +204,16 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 		// Dashboard
 		if deps.DashboardHandler != nil {
 			storeRoute.GET("/dashboard",
-				deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff),
+				deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer),
 				deps.DashboardHandler.Get)
 		}
 
 		// Products (full CRUD)
 		products := storeRoute.Group("/products")
 		{
-			products.GET("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.ProductHandler.List)
+			products.GET("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer), deps.ProductHandler.List)
 			products.POST("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Create)
-			products.GET("/:id", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.ProductHandler.Get)
+			products.GET("/:id", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer), deps.ProductHandler.Get)
 			products.PATCH("/:id", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Patch)
 		}
 
@@ -247,7 +247,7 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 		if deps.CategoryHandler != nil {
 			cats := storeRoute.Group("/categories")
 			{
-				cats.GET("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.CategoryHandler.List)
+				cats.GET("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer), deps.CategoryHandler.List)
 				// Create mirrors the web admin route (RoleAdmin) so merchants can
 				// add a category from the mobile picker. Reuses the same handler,
 				// DTO, and service as POST /api/v1/admin/stores/:storeId/categories.
@@ -405,13 +405,13 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 			coupons := storeRoute.Group("/coupons")
 			{
 				coupons.GET("",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer),
 					deps.CouponHandler.List)
 				coupons.POST("",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.CouponHandler.Create)
 				coupons.GET("/:id",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer),
 					deps.CouponHandler.Get)
 				coupons.PATCH("/:id",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),

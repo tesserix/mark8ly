@@ -1,3 +1,4 @@
+import { noAccess } from "@/components/layout/NoAccess";
 import { AppStoreBadges } from "@repo/ui/app-store-badges";
 
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
@@ -15,6 +16,9 @@ import { AccountSettingsClient } from "@/components/settings/AccountSettingsClie
  * /settings/account — account profile, MFA, sessions, and danger zone.
  */
 export default async function AccountSettingsPage() {
+  const denied = await noAccess("/settings/account");
+  if (denied) return denied;
+
   const { email, role, tenantId, userId } = await getServerSessionContext();
 
   const editable = canEditSettings(role);

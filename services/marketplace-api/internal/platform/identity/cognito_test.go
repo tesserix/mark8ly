@@ -35,6 +35,7 @@ type fakeUser struct {
 	status        types.UserStatusType
 	attrs         []types.AttributeType
 	messageAction types.MessageActionType
+	disabled      bool
 }
 
 func newFakeCognito() *fakeCognito {
@@ -70,10 +71,13 @@ func (f *fakeCognito) AdminGetUser(_ context.Context, in *cip.AdminGetUserInput,
 	f.calls = append(f.calls, "AdminGetUser")
 	u, ok := f.users[*in.Username]
 	if !ok {
-		return nil, &types.UserNotFoundException{}
+		// Cognito also accepts the sub as the username.
+		if _, u = f.userBySub(*in.Username); u == nil {
+			return nil, &types.UserNotFoundException{}
+		}
 	}
 	sub := u.sub
-	return &cip.AdminGetUserOutput{UserStatus: u.status, UserAttributes: []types.AttributeType{{Name: aws.String("sub"), Value: &sub}}}, nil
+	return &cip.AdminGetUserOutput{UserStatus: u.status, Enabled: !u.disabled, UserAttributes: []types.AttributeType{{Name: aws.String("sub"), Value: &sub}}}, nil
 }
 
 func (f *fakeCognito) AdminSetUserPassword(_ context.Context, in *cip.AdminSetUserPasswordInput, _ ...func(*cip.Options)) (*cip.AdminSetUserPasswordOutput, error) {
@@ -526,5 +530,28 @@ func TestLinkExisting_Conflicts(t *testing.T) {
 	ids.rows = []identityRow{{"sub-x", testPool, "u-other", "renamed@example.com"}}
 	if err := c.LinkExisting(context.Background(), "a@example.com", "u-a", "Rand0m!Passw0rd"); !errors.Is(err, ErrLinkConflict) {
 		t.Fatalf("sub mapped elsewhere: err = %v, want ErrLinkConflict", err)
+	}
+}
+
+// Google sign-in asks Cognito, not only auth_identities, whether a seller may
+// sign in: a disabled account is refused.
+func TestAccountEnabled(t *testing.T) {
+	c, api, ids := newTestCognito()
+	ids.rows = []identityRow{{"sub-a", testPool, "u-a", "a@example.com"}, {"sub-b", testPool, "u-b", "b@example.com"}}
+	api.users["a@example.com"] = &fakeUser{sub: "sub-a", status: types.UserStatusTypeConfirmed}
+	api.users["b@example.com"] = &fakeUser{sub: "sub-b", status: types.UserStatusTypeConfirmed, disabled: true}
+	ctx := context.Background()
+	if ok, err := c.AccountEnabled(ctx, "u-a"); err != nil || !ok {
+		t.Fatalf("enabled: %v %v", ok, err)
+	}
+	if ok, err := c.AccountEnabled(ctx, "u-b"); err != nil || ok {
+		t.Fatalf("disabled: %v %v", ok, err)
+	}
+	if _, err := c.AccountEnabled(ctx, "u-none"); !errors.Is(err, idperr.ErrUserNotFound) {
+		t.Fatalf("unmapped: %v", err)
+	}
+	ids.rows = append(ids.rows, identityRow{"sub-gone", testPool, "u-gone", "gone@example.com"})
+	if _, err := c.AccountEnabled(ctx, "u-gone"); !errors.Is(err, idperr.ErrUserNotFound) {
+		t.Fatalf("deleted in cognito: %v", err)
 	}
 }

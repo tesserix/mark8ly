@@ -187,6 +187,24 @@ func (c *Cognito) ResolveUserIDByEmail(ctx context.Context, email string) (strin
 	return id, err
 }
 
+// AccountEnabled reports whether the Cognito account mapped to userID is
+// enabled. idperr.ErrUserNotFound when there is no mapping or no account.
+// Cognito accepts the sub as the username.
+func (c *Cognito) AccountEnabled(ctx context.Context, userID string) (bool, error) {
+	sub, err := c.ids.subByUserID(ctx, c.poolID, userID)
+	if err != nil {
+		return false, err
+	}
+	if sub == "" {
+		return false, idperr.ErrUserNotFound
+	}
+	out, err := c.api.AdminGetUser(ctx, &cip.AdminGetUserInput{UserPoolId: &c.poolID, Username: &sub})
+	if err != nil {
+		return false, MapCognitoError(err)
+	}
+	return out.Enabled, nil
+}
+
 // SendPasswordResetCode has Cognito email the user a reset code.
 func (c *Cognito) SendPasswordResetCode(ctx context.Context, email string) error {
 	email = strings.TrimSpace(email)

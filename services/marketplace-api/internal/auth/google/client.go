@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"time"
 
 	gooidc "github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -36,11 +38,19 @@ const (
 type Client struct {
 	oauth    *oauth2.Config
 	verifier *gooidc.IDTokenVerifier
+	http     *http.Client
 }
 
 // NewClient builds the Google client. It makes no network call.
 func NewClient(ctx context.Context, clientID, clientSecret, redirectURL string) *Client {
-	p := (&gooidc.ProviderConfig{IssuerURL: issuer, AuthURL: authURL, TokenURL: tokenURL, JWKSURL: jwksURL}).NewProvider(ctx)
+	return newClient(ctx, gooidc.ProviderConfig{IssuerURL: issuer, AuthURL: authURL, TokenURL: tokenURL, JWKSURL: jwksURL},
+		clientID, clientSecret, redirectURL)
+}
+
+func newClient(ctx context.Context, pc gooidc.ProviderConfig, clientID, clientSecret, redirectURL string) *Client {
+	hc := &http.Client{Timeout: 10 * time.Second}
+	// The JWKS fetches use the client stored in this context.
+	p := pc.NewProvider(gooidc.ClientContext(ctx, hc))
 	return &Client{
 		oauth: &oauth2.Config{
 			ClientID:     clientID,
@@ -50,6 +60,7 @@ func NewClient(ctx context.Context, clientID, clientSecret, redirectURL string) 
 			Scopes:       []string{gooidc.ScopeOpenID, "email", "profile"},
 		},
 		verifier: p.Verifier(&gooidc.Config{ClientID: clientID}),
+		http:     hc,
 	}
 }
 
@@ -64,7 +75,7 @@ func (c *Client) AuthCodeURL(state, nonce, verifier string) string {
 
 // Exchange implements Provider.
 func (c *Client) Exchange(ctx context.Context, code, verifier, nonce string) (*Claims, error) {
-	tok, err := c.oauth.Exchange(ctx, code, oauth2.VerifierOption(verifier))
+	tok, err := c.oauth.Exchange(context.WithValue(ctx, oauth2.HTTPClient, c.http), code, oauth2.VerifierOption(verifier))
 	if err != nil {
 		return nil, fmt.Errorf("google: exchange: %w", err)
 	}

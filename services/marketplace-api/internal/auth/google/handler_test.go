@@ -48,13 +48,24 @@ func (f *fakeGoogle) Exchange(_ context.Context, code, verifier, nonce string) (
 	return &c, nil
 }
 
-type fakeSellers map[string]string // email -> user id
+type fakeSellers struct {
+	ids      map[string]string // email -> user id
+	disabled map[string]bool   // user id -> disabled
+	err      error             // AccountEnabled failure
+}
 
 func (f fakeSellers) ResolveUserIDByEmail(_ context.Context, email string) (string, error) {
-	if id, ok := f[email]; ok {
+	if id, ok := f.ids[email]; ok {
 		return id, nil
 	}
 	return "", idperr.ErrUserNotFound
+}
+
+func (f fakeSellers) AccountEnabled(_ context.Context, userID string) (bool, error) {
+	if f.err != nil {
+		return false, f.err
+	}
+	return !f.disabled[userID], nil
 }
 
 type members map[string][]string
@@ -125,7 +136,7 @@ func newEnv(t *testing.T, mfa bool) *env {
 		Key:            testKey,
 		RedirectURL:    testRedirect,
 		InternalSecret: testSecret,
-		Sellers:        fakeSellers{"owner@example.com": "u-1"},
+		Sellers:        fakeSellers{ids: map[string]string{"owner@example.com": "u-1"}},
 		Tenants:        members{"u-1": {"tenant-a"}},
 		Complete: autologin.NewService(autologin.Config{
 			FGA: members{"u-1": {"tenant-a"}}, Sessions: mgr, MFA: mfaOn(mfa),
@@ -327,10 +338,52 @@ func TestSellerWithTOTPGetsChallengeNotSession(t *testing.T) {
 	if w.Code != http.StatusOK || data(out)["mfa_required"] != true {
 		t.Fatalf("%d %v", w.Code, out)
 	}
+	pending := false
 	for _, c := range w.Result().Cookies() {
 		if c.Name == "m8_session" && c.MaxAge >= 0 && c.Value != "" {
 			t.Fatal("a TOTP seller got a session cookie")
 		}
+		pending = pending || (c.Name == session.PendingCookieName && c.Value != "")
+	}
+	if !pending {
+		t.Fatal("no MFA pending cookie")
+	}
+}
+
+func TestDisabledSellerIsRefused(t *testing.T) {
+	e := newEnv(t, false)
+	e.h.cfg.Sellers = fakeSellers{ids: map[string]string{"owner@example.com": "u-1"}, disabled: map[string]bool{"u-1": true}}
+	st, binding := e.start(t, map[string]any{"kind": "seller"})
+	w, out := e.post(t, "/auth/google/callback", map[string]any{"code": "good-code", "state": st, "binding": binding}, true)
+	if w.Code != http.StatusForbidden || out["error"] != "account_disabled" || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("%d %v cookies %v", w.Code, out, w.Result().Cookies())
+	}
+}
+
+func TestSellerCognitoDownFailsClosed(t *testing.T) {
+	e := newEnv(t, false)
+	e.h.cfg.Sellers = fakeSellers{ids: map[string]string{"owner@example.com": "u-1"}, err: errors.New("cognito down")}
+	st, binding := e.start(t, map[string]any{"kind": "seller"})
+	w, out := e.post(t, "/auth/google/callback", map[string]any{"code": "good-code", "state": st, "binding": binding}, true)
+	if w.Code != http.StatusServiceUnavailable || out["error"] != "unavailable" || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("%d %v", w.Code, out)
+	}
+}
+
+// The state key and the handoff key are different keys: neither token is
+// accepted where the other belongs.
+func TestStateAndHandoffKeysAreSeparate(t *testing.T) {
+	e := newEnv(t, false)
+	st, binding := e.start(t, map[string]any{"kind": "shopper", "store_slug": "bondi"})
+	w, out := e.post(t, "/auth/google/redeem", map[string]any{"handoff_code": st, "store_slug": "bondi"}, true)
+	if w.Code != http.StatusBadRequest || out["error"] != "invalid_code" {
+		t.Fatalf("state as handoff: %d %v", w.Code, out)
+	}
+	_, out = e.post(t, "/auth/google/callback", map[string]any{"code": "good-code", "state": st, "binding": binding}, true)
+	code, _ := data(out)["handoff_code"].(string)
+	w, out = e.post(t, "/auth/google/callback", map[string]any{"code": "good-code", "state": code, "binding": binding}, true)
+	if w.Code != http.StatusBadRequest || out["error"] != "invalid_state" {
+		t.Fatalf("handoff as state: %d %v", w.Code, out)
 	}
 }
 
@@ -397,5 +450,15 @@ func TestNewHandlerValidatesConfig(t *testing.T) {
 	}
 	if _, err := NewHandler(Config{Provider: &fakeGoogle{}, Key: "", RedirectURL: testRedirect}); err == nil {
 		t.Fatal("empty key accepted")
+	}
+	for _, u := range []string{"http://admin.dev.mark8ly.com/auth/google/callback", "ftp://admin.dev.mark8ly.com/cb"} {
+		if _, err := NewHandler(Config{Provider: &fakeGoogle{}, Key: testKey, RedirectURL: u}); err == nil {
+			t.Fatalf("%s accepted", u)
+		}
+	}
+	for _, u := range []string{"http://admin.localhost:3001/auth/google/callback", "https://admin.dev.mark8ly.com/cb"} {
+		if _, err := NewHandler(Config{Provider: &fakeGoogle{}, Key: testKey, RedirectURL: u}); err != nil {
+			t.Fatalf("%s refused: %v", u, err)
+		}
 	}
 }

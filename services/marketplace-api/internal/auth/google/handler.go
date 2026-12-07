@@ -37,11 +37,12 @@ const (
 	handoffTTL = 30 * time.Second
 )
 
-// SellerResolver maps a verified email to an existing seller's user id;
-// idperr.ErrUserNotFound when there is none. *identity.Cognito is the
-// production one.
+// SellerResolver maps a verified email to an existing seller's user id
+// (idperr.ErrUserNotFound when there is none) and says whether that seller's
+// Cognito account is enabled. *identity.Cognito is the production one.
 type SellerResolver interface {
 	ResolveUserIDByEmail(ctx context.Context, email string) (string, error)
+	AccountEnabled(ctx context.Context, userID string) (bool, error)
 }
 
 // ShopperAccounts finds or creates the shopper-pool account for an email.
@@ -85,6 +86,10 @@ func NewHandler(cfg Config) (*Handler, error) {
 	u, err := url.Parse(cfg.RedirectURL)
 	if err != nil || u.Host == "" || !strings.HasPrefix(u.Host, "admin.") {
 		return nil, fmt.Errorf("google: redirect URL must be on admin.<base>")
+	}
+	if host := u.Hostname(); u.Scheme != "https" &&
+		(u.Scheme != "http" || (host != "localhost" && host != "127.0.0.1" && !strings.HasSuffix(host, ".localhost"))) {
+		return nil, fmt.Errorf("google: redirect URL must be https (http only on localhost)")
 	}
 	st, err := newSealer(cfg.Key, stateInfo)
 	if err != nil {
@@ -263,6 +268,21 @@ func (h *Handler) seller(c *gin.Context, st state, email string) {
 	case err != nil:
 		h.cfg.Logger.Error("google: resolve seller", "err", err)
 		fail(c, http.StatusServiceUnavailable, "unavailable", "")
+		return
+	}
+	// A password login is refused by Cognito for a disabled account; Google
+	// bypasses Cognito, so ask it. Unreachable fails closed.
+	enabled, err := h.cfg.Sellers.AccountEnabled(ctx, userID)
+	switch {
+	case errors.Is(err, idperr.ErrUserNotFound):
+		fail(c, http.StatusUnauthorized, "no_account", "")
+		return
+	case err != nil:
+		h.cfg.Logger.Error("google: seller account status", "err", err, "user_id", userID)
+		fail(c, http.StatusServiceUnavailable, "unavailable", "")
+		return
+	case !enabled:
+		fail(c, http.StatusForbidden, "account_disabled", "")
 		return
 	}
 	var tenantID string

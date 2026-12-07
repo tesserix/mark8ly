@@ -80,9 +80,9 @@ func (h *OrderDetailHandler) RequestReturn(c *gin.Context) {
 		return
 	}
 
-	// Identify the customer: a logged-in session profile, or the Otto assistant
+	// Identify the customer: a logged-in session profile, or a trusted backend caller
 	// acting for a verified customer (X-Customer-Email, gated by the storefront
-	// key). profile may be nil on the assistant path — it's only used for the
+	// key). profile may be nil on the backend-caller path — it's only used for the
 	// notification display name below.
 	profileVal, _ := c.Get(CustomerProfileKey)
 	profile, _ := profileVal.(*customer.CustomerProfile)
@@ -243,7 +243,7 @@ func (h *OrderDetailHandler) ListReturnsForOrder(c *gin.Context) {
 		return
 	}
 
-	// Identify the customer: a logged-in session profile, or the Otto assistant
+	// Identify the customer: a logged-in session profile, or a trusted backend caller
 	// acting for a verified customer (X-Customer-Email, gated by the storefront
 	// key). No identifiable customer → empty list (never leak others' returns).
 	pid, email, identified := resolveCallerCustomer(c)

@@ -82,7 +82,7 @@ function hrefFor(n: NotificationItem): string | null {
       return "/customers/reviews";
     case "low_stock":
       return id ? `/products/${id}` : "/products";
-    // Live chat is off while Otto is shut down (docs/otto-disabled.md).
+    // Live chat no longer exists; these notifications have no destination.
     case "new_support_message":
     case "support_chat_pending":
     case "support_escalated":

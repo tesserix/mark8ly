@@ -9,8 +9,8 @@ import { createApiClient } from "@repo/mobile-shared/api/client";
  *
  * This mocks `json()` to reject exactly as RN does on an empty body, and
  * asserts the client resolves to `undefined` instead of propagating that
- * rejection. Sibling clients already guard this (storefront-client.ts:104,
- * support/client.ts:127) — the admin client must too.
+ * rejection. The storefront client already guards this (storefront-client.ts:104) — the
+ * admin client must too.
  */
 function noContentResponse(): Response {
   return {

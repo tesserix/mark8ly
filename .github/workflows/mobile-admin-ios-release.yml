@@ -69,8 +69,8 @@ jobs:
       require_sentry_for_production: true
     secrets:
       expo_token: ${{ secrets.EXPO_TOKEN }}
-      # @tesserix/otto-widget is on GitHub Packages, so `npm ci` 401s without
-      # this. Not optional for this repo despite being optional in the callee.
+      # Read token for private GitHub Packages installs. Not optional for
+      # this repo despite being optional in the callee.
       package_read_token: ${{ secrets.GHCR_PAT }}
       # Source-map upload. sentry-cli runs inside the Xcode "Bundle React
       # Native code and images" phase and needs this; without it the archive

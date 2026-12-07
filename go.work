@@ -4,6 +4,5 @@ use (
 	./packages/platformauth
 	./services/auth-bff
 	./services/marketplace-api
-	./services/otto
 	./services/platform-api
 )

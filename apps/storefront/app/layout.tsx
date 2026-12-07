@@ -24,8 +24,6 @@ import { StoreProvider } from "@/components/StoreProvider";
 import { Footer } from "@/components/Footer";
 import { PromotionBar } from "@/components/PromotionBar";
 import { DemoStoreBanner } from "@/components/DemoStoreBanner";
-// Otto is shut down (docs/otto-disabled.md); re-enable by restoring this.
-// import { OttoSupportChat } from "@/components/OttoSupportChat";
 import { Toaster } from "@/components/Toaster";
 import { resolveStoreSlug } from "@/lib/slug";
 import { isDemoStore } from "@/lib/demo-store";
@@ -306,7 +304,6 @@ export default async function RootLayout({ children }: RootLayoutProps) {
           >
             <CartProvider storeSlug={storeSlug}>{children}</CartProvider>
             <Footer branding={brandingData?.branding ?? null} storeName={storeName} />
-            {/* <OttoSupportChat storeName={storeName ?? undefined} /> */}
           </StoreProvider>
         </CustomerAuthProvider>
         <Toaster />

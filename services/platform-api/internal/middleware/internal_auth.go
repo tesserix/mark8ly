@@ -21,7 +21,7 @@ import (
 // makes the cutover safe: ship the binary first, populate the secret +
 // caller headers next, and only then will real traffic require the header.
 //
-// The marketplace-api / auth-bff / otto services use the identical
+// The marketplace-api / auth-bff services use the identical
 // pattern; this exists so platform-api can match them without depending
 // on the marketplace-api package.
 func RequireInternalAuth(secret string) gin.HandlerFunc {

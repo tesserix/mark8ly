@@ -51,9 +51,6 @@ type MobileDeps struct {
 	// (fail-closed, never-abort) FGA-error logging. May be nil.
 	TenantMembershipLogger *slog.Logger
 	PushTokenHandler       *PushTokenHandler
-	// PlatformSupportHandler bridges merchant→platform support chat to
-	// otto's platform tenant. Nil when otto isn't wired.
-	PlatformSupportHandler *PlatformSupportHandler
 	// TeamHandler proxies tenant team management to platform-api. Nil when
 	// the platform client isn't configured (MARKETPLACE_PLATFORM_API_URL empty).
 	TeamHandler *TeamHandler
@@ -127,14 +124,6 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 		tenantMW = append(tenantMW, deps.TenantGate)
 	}
 	tenantMW = append(tenantMW, rateLimiter)
-
-	// Platform support chat — merchant admin → Tesserix platform team.
-	// Not store-scoped: it rides the admin's tenant from the bearer token,
-	// so any authenticated merchant admin can open a platform chat.
-	if deps.PlatformSupportHandler != nil {
-		ps := router.Group("/mobile/admin/platform-support", tenantMW...)
-		deps.PlatformSupportHandler.Register(ps)
-	}
 
 	// Account deletion — proxies to platform-api. Not store-scoped: it rides
 	// the caller's tenant + UID from the bearer token, so any tenant member

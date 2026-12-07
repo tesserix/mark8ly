@@ -31,7 +31,6 @@ mark8ly/
 │   ├── auth-bff/            Go — HttpOnly session cookies, CSRF, WS tickets
 │   ├── platform-api/        Go — tenants, users, onboarding, settings, FGA bootstrap
 │   ├── marketplace-api/     Go — catalog, orders, checkout, billing, white-label app creds
-│   ├── otto/                Go — real-time support chat (MongoDB + WebSocket)
 │   ├── products/            Go — product catalog
 │   ├── categories/          Go — category taxonomy
 │   ├── customers/           Go — customer profiles
@@ -40,7 +39,6 @@ mark8ly/
 │   └── tax/                 Go — tax engine
 ├── packages/
 │   ├── ui/                  Shared React compositions
-│   ├── otto-widget/         Reusable support-chat widget + admin inbox
 │   ├── eslint-config/
 │   └── typescript-config/
 ├── infra/                   docker-compose dev stack, OpenFGA model, seed scripts
@@ -138,8 +136,8 @@ CI runs a reusable security workflow per change:
 
 | Check            | Scope                                                            |
 |------------------|------------------------------------------------------------------|
-| `npm audit`      | HIGH+ on the production workspaces (`admin`, `storefront`, `onboarding`, `@repo/ui`, `@repo/otto-widget`). |
-| `govulncheck`    | Per Go service (`platform-api`, `auth-bff`, `marketplace-api`, `otto`). Reachability-narrowed CVEs. |
+| `npm audit`      | HIGH+ on the production workspaces (`admin`, `storefront`, `onboarding`, `@repo/ui`). |
+| `govulncheck`    | Per Go service (`platform-api`, `auth-bff`, `marketplace-api`). Reachability-narrowed CVEs. |
 | `Trivy` (image)  | CRITICAL + HIGH on every published image, `ignore-unfixed: true`. |
 
 All three fail the build on finding. On failure, the
@@ -180,7 +178,6 @@ without a manual trigger.
 | auth-bff          | `mark8ly-auth-bff`            | `mp-auth-bff`            |
 | platform-api      | `mark8ly-platform-api`        | `mp-platform-api`        |
 | marketplace-api   | `mark8ly-marketplace-api`     | `mp-marketplace-api`     |
-| otto              | `mark8ly-otto`                | `mp-otto`                |
 | products          | `mark8ly-products`            | `mp-products`            |
 | categories        | `mark8ly-categories`          | `mp-categories`          |
 | customers         | `mark8ly-customers`           | `mp-customers`           |

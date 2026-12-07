@@ -58,9 +58,6 @@ jobs:
           - service: marketplace-api
             directory: services/marketplace-api
             coverage: 21
-          - service: otto
-            directory: services/otto
-            coverage: 4
           - service: platformauth
             directory: packages/platformauth
             coverage: 80

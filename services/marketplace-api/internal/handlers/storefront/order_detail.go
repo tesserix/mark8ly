@@ -275,10 +275,9 @@ type storefrontAddressResponse struct {
 // resolveCallerCustomer identifies which customer a storefront order request is
 // acting for, so reads/writes can be scoped to that customer. It prefers a
 // logged-in session profile (CustomerProfileKey, set by the optional
-// customer-auth middleware); failing that, a trusted backend caller — the Otto
-// support assistant, already authenticated by the storefront key — may act for a
-// verified customer via the X-Customer-Email header (the conversation's
-// OTP/session-verified email). ok=false means no customer is identifiable (e.g.
+// customer-auth middleware); failing that, a trusted backend caller, already
+// authenticated by the storefront key, may act for a verified customer via the
+// X-Customer-Email header. ok=false means no customer is identifiable (e.g.
 // the post-checkout confirmation view), which stays store-scoped only.
 func resolveCallerCustomer(c *gin.Context) (profileID, email string, ok bool) {
 	if pv, exists := c.Get(CustomerProfileKey); exists {
@@ -293,7 +292,7 @@ func resolveCallerCustomer(c *gin.Context) (profileID, email string, ok bool) {
 }
 
 // orderMatchesCaller reports whether order o belongs to the resolved caller —
-// by customer profile id (logged-in) or by email (trusted assistant call).
+// by customer profile id (logged-in) or by email (trusted backend call).
 func orderMatchesCaller(o *order.Order, profileID, email string) bool {
 	if profileID != "" {
 		return o.CustomerID != nil && o.CustomerID.String() == profileID
@@ -339,8 +338,8 @@ func (h *OrderDetailHandler) GetOrder(c *gin.Context) {
 		return
 	}
 
-	// Scope to the requesting customer: a logged-in customer or the Otto
-	// assistant (acting for a verified customer via X-Customer-Email) may only
+	// Scope to the requesting customer: a logged-in customer or a trusted
+	// backend caller (acting for a verified customer via X-Customer-Email) may only
 	// read THEIR own order. Anonymous storefront-key reads (the post-checkout
 	// confirmation view) stay store-scoped. Same not_found on a mismatch so an
 	// order id can't be probed for existence.

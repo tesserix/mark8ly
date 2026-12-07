@@ -13,9 +13,8 @@ kubectl create namespace mark8ly --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -f k8s/secrets.yaml
 ```
 
-Deploy the shared `local-infra` datastores (CNPG Postgres + Redis + NATS +
-Mongo) FIRST — it provisions mark8ly's Postgres role/DBs, Redis logical DB, and
-the `mark8ly_otto` Mongo DB, and reflects `local-infra-creds` (same throwaway
+Deploy the shared `local-infra` datastores (CNPG Postgres + Redis + NATS)
+FIRST — it provisions mark8ly's Postgres role/DBs, and Redis logical DB, and reflects `local-infra-creds` (same throwaway
 password) into this namespace. Then install the service charts from
 `tesserix-k8s` with their `values-local.yaml` overlays:
 
@@ -29,7 +28,6 @@ helm upgrade --install mark8ly-marketplace-api-storefront $K/mark8ly-marketplace
 helm upgrade --install mark8ly-auth-bff                 $K/mark8ly-auth-bff                 -n mark8ly -f $K/mark8ly-auth-bff/values-local.yaml
 helm upgrade --install mark8ly-admin                    $K/mark8ly-admin                    -n mark8ly -f $K/mark8ly-admin/values-local.yaml
 helm upgrade --install mark8ly-storefront              $K/mark8ly-storefront              -n mark8ly -f $K/mark8ly-storefront/values-local.yaml
-helm upgrade --install mark8ly-otto                     $K/mark8ly-otto                     -n mark8ly -f $K/mark8ly-otto/values-local.yaml   # uses shared mongodb.local-infra
 ```
 
 Reach the UIs / APIs with `kubectl port-forward` (kind has no Istio gateway):
@@ -53,10 +51,10 @@ this single Secret. Keys:
 | `SESSION_ENCRYPT_KEY` | marketplace-api, admin, storefront, auth-bff | session/handoff signing |
 | `ENCRYPTION_KEY` | marketplace-api (admin+storefront) | field encryption (non-optional) |
 | `STOREFRONT_KEY` | marketplace-api-storefront, storefront | storefront trust boundary |
-| `CUSTOMER_SESSION_SECRET` | otto | customer session (non-optional) |
+| `CUSTOMER_SESSION_SECRET` | marketplace-api | customer session (non-optional) |
 | `GIP_WEB_API_KEY` | auth-bff, admin, storefront | non-optional key; empty OK locally (GIP no-op) |
 | `OAUTH_CLIENT_SECRET` | auth-bff | non-optional key; empty OK locally |
-| `SENDGRID_API_KEY` | platform-api, marketplace-api, otto | optional; empty → stdout mailer |
+| `SENDGRID_API_KEY` | platform-api, marketplace-api | optional; empty → stdout mailer |
 | `AUDIT_INGEST_SECRET` | platform-api, marketplace-api, auth-bff | optional |
 | `SENTRY_DSN` | marketplace-api | optional |
 | `STRIPE_BILLING_SECRET_KEY` / `STRIPE_BILLING_WEBHOOK_SECRET` | marketplace-api-admin | optional |
@@ -88,7 +86,6 @@ from GCP Secret Manager (project `tesseracthub-480811`):
 | ENCRYPTION_KEY | prod-mark8ly-marketplace-api-encryption-key |
 | STOREFRONT_KEY | prod-mark8ly-marketplace-api-storefront-key |
 | INTERNAL_AUTH_SECRET | prod-mark8ly-{marketplace,platform}-api-internal-auth |
-| CUSTOMER_SESSION_SECRET | prod-mark8ly-otto-session-secret |
 | AUDIT_INGEST_SECRET | prod-mark8ly-audit-ingest-secret |
 | SENDGRID_API_KEY | prod-mark8ly-sendgrid-api-key |
 | SENTRY_DSN | prod-mark8ly-sentry-dsn |

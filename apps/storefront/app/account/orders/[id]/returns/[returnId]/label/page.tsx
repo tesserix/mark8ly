@@ -1,7 +1,7 @@
 // Printable return authorization. Customers land here from the
 // "Print return label" button on the order page once the request is
 // approved. The page is intentionally un-chromeless — no header, no
-// footer, no Otto widget — so browser-print renders a clean one-page
+// footer — so browser-print renders a clean one-page
 // document the customer can hand to the pickup courier.
 
 import { cookies, headers } from "next/headers";

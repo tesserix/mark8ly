@@ -86,7 +86,7 @@ type Ticket struct {
 	Priority         TicketPriority `gorm:"column:priority;type:varchar(10);not null;default:medium"`
 	SubmittedByName  string         `gorm:"column:submitted_by_name;type:varchar(200);not null"`
 	SubmittedByEmail string         `gorm:"column:submitted_by_email;type:varchar(300);not null"`
-	// ConversationID links a ticket back to the Otto chat that
+	// ConversationID links a ticket back to the chat that
 	// spawned it. Optional: tickets opened manually by a merchant
 	// from the admin UI have no conversation. When set, the admin
 	// inbox can open the live transcript inline.

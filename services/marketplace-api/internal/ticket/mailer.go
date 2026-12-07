@@ -4,7 +4,7 @@
 // flow needs:
 //
 //   - NotifyTicketCreated:  fired by InternalHandler when slm-router
-//     escalates an Otto chat to a human. Tells the customer their
+//     escalates a chat to a human. Tells the customer their
 //     ticket is logged and the merchant will respond.
 //   - NotifyTicketResolved: fired by Service.UpdateStatus on every
 //     transition to "resolved". Confirms the merchant marked it
@@ -27,7 +27,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/storeidentity"
 )
 
-// EmailNotifier implements TicketNotifier on top of the shared
+// EmailNotifier is the Service's Notifier, on top of the shared
 // internal/email transport. Mirrors the orderdoc mailer shape so
 // future template/translation work can extract a shared helper.
 type EmailNotifier struct {

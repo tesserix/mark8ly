@@ -7,9 +7,7 @@ import { reactHooksStrict } from "@repo/eslint-config/react-hooks-strict";
  * package sits outside both of their base paths, so eslint reported
  * "File ignored because outside of base path" and the rule ran against
  * none of it. That is the same gap as the apps before #1018, one level
- * down — and it is not an empty one: useSupportChat.ts carried two
- * exhaustive-deps suppressions, one hiding a self-referential useCallback
- * and one a socket-opening effect.
+ * down.
  *
  * Deliberately the strict hooks gate and nothing else. The shared base
  * config loads eslint-plugin-only-warn, which downgrades every rule

@@ -8,7 +8,6 @@ import { resolveStoreSlug } from "@/lib/slug";
 import { ReplyForm } from "./ReplyForm";
 import { StatusActions } from "./StatusActions";
 import { TicketStatusStepper } from "./TicketStatusStepper";
-import { TranscriptSection } from "./TranscriptSection";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -30,7 +29,6 @@ interface TicketDetail {
   created_at: string;
   updated_at: string;
   description: string;
-  conversation_id?: string;
   replies: TicketReply[];
 }
 
@@ -189,13 +187,6 @@ export default async function TicketDetailPage({
           disabledReason="This ticket is closed. Open a new one if you need further help."
         />
       </div>
-
-      {/* Otto transcript — only rendered when the ticket was opened
-          from a chat session. The section is collapsed by default and
-          lazy-loads the messages on expand so the page paints fast. */}
-      {ticket.conversation_id && (
-        <TranscriptSection ticketId={ticket.id} />
-      )}
     </div>
   );
 }

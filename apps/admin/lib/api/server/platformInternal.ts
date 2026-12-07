@@ -13,7 +13,7 @@ const PLATFORM_API_URL =
 // Strip surrounding whitespace / trailing newlines that GCP Secret Manager
 // sometimes persists on random-base64 secrets — HTTP would silently drop
 // the trailing LF and the constant-time compare on platform-api's side
-// would 401 every request. Same defensive trim used in otto's _proxy.ts.
+// would 401 every request. Defensive trim.
 function platformInternalAuth(): string {
   return (process.env.PLATFORM_INTERNAL_AUTH_SECRET ?? "").trim();
 }

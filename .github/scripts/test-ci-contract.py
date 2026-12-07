@@ -71,7 +71,6 @@ class ReusableCIContract(unittest.TestCase):
             "platform-api": 25,
             "auth-bff": 31,
             "marketplace-api": 21,
-            "otto": 4,
         }.items():
             self.assertRegex(
                 workflow,
@@ -87,7 +86,6 @@ class ReusableCIContract(unittest.TestCase):
                 "mark8ly-platform-api",
                 "mark8ly-auth-bff",
                 "mark8ly-marketplace-api",
-                "mark8ly-otto",
                     "mark8ly-onboarding",
                 "mark8ly-admin",
                 "mark8ly-storefront",
@@ -100,7 +98,6 @@ class ReusableCIContract(unittest.TestCase):
             "mark8ly-platform-api": ("server", 0, "/health"),
             "mark8ly-auth-bff": ("server", 0, "/health"),
             "mark8ly-marketplace-api": ("runtime", 0, "/health"),
-            "mark8ly-otto": ("server", 0, "/health"),
             "mark8ly-onboarding": ("runtime", 4201, "/api/health"),
             "mark8ly-admin": ("runtime", 4202, "/api/health"),
             "mark8ly-storefront": ("runtime", 4203, "/api/health"),
@@ -141,13 +138,12 @@ class ReusableCIContract(unittest.TestCase):
                 "platform-api",
                 "auth-bff",
                 "marketplace-api",
-                "otto",
                 "onboarding",
                 "admin",
                 "storefront",
             }
         ]
-        self.assertEqual(7, len(selected))
+        self.assertEqual(6, len(selected))
         for path in selected:
             contents = path.read_text()
             with self.subTest(path=path.relative_to(ROOT)):

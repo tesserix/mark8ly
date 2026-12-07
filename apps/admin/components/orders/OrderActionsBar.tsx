@@ -50,11 +50,13 @@ interface OrderActionsBarProps {
    * the shipment on the backend.
    */
   shipmentStatus?: string | null;
+  /** Cancel and refund are admin-tier; staff confirm and fulfil only. Defaults on. */
+  moneyActions?: boolean;
 }
 
 type Panel = "none" | "confirm" | "cancel" | "refund" | "fulfill";
 
-export function OrderActionsBar({ order, shipmentStatus }: OrderActionsBarProps) {
+export function OrderActionsBar({ order, shipmentStatus, moneyActions = true }: OrderActionsBarProps) {
   const { toast } = useToast();
   const [panel, setPanel] = useState<Panel>("none");
   const [pending, startTransition] = useTransition();
@@ -62,10 +64,11 @@ export function OrderActionsBar({ order, shipmentStatus }: OrderActionsBarProps)
 
   const canConfirm = order.status === "pending";
   const canFulfill = order.status === "confirmed";
-  const canCancel = order.status === "pending" || order.status === "confirmed";
+  const canCancel = moneyActions && (order.status === "pending" || order.status === "confirmed");
   // An in-store sale was paid outside mark8ly; there is no provider payment
   // to refund (recording one is #1110).
   const canRefund =
+    moneyActions &&
     order.channel !== "in_store" &&
     (order.payment_status === "paid" ||
       order.payment_status === "partially_refunded");

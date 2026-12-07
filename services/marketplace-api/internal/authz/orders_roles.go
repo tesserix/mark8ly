@@ -34,9 +34,14 @@ package authz
 // business (owner decision 2026-12-07); writes stay OrdersEditRole.
 var OrdersViewRole = RoleViewer
 
-// OrdersEditRole gates non-financial mutating endpoints: confirm,
-// fulfill, cancel, edit notes. Admin tier — staff cannot mutate orders.
+// OrdersEditRole gates order creation and cancel. Admin tier: cancelling
+// a paid order refunds it.
 var OrdersEditRole = RoleAdmin
+
+// OrdersFulfilRole gates the fulfilment work: confirm, fulfil, every
+// shipment action, and re-sending the invoice or receipt. Staff tier
+// (owner decision 2026-12-07); refunds, cancel and returns stay admin.
+var OrdersFulfilRole = RoleStaff
 
 // OrdersRefundRole gates refund and partial-refund endpoints. Same tier
 // as edit in slice 1; the seam exists so a future policy change can

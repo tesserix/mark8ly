@@ -16,8 +16,6 @@ COPY vendor ./vendor
 COPY apps/onboarding/package.json ./apps/onboarding/
 COPY apps/admin/package.json ./apps/admin/
 COPY apps/storefront/package.json ./apps/storefront/
-COPY services/platform-api/package.json ./services/platform-api/
-COPY services/auth-bff/package.json ./services/auth-bff/
 COPY packages/eslint-config/package.json ./packages/eslint-config/
 COPY packages/typescript-config/package.json ./packages/typescript-config/
 COPY packages/ui/package.json ./packages/ui/

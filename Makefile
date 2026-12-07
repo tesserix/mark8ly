@@ -2,7 +2,7 @@
 #
 # Conventions:
 #   - All commands are runnable from the repo root.
-#   - SERVICE=<name> selects which Go service for migrate/seed targets.
+#   - migrate-*/seed targets run against services/marketplace-api and read DATABASE_URL.
 #   - Local stack lives in infra/dev/docker-compose.yml.
 
 # docker compose auto-merges docker-compose.override.yml ONLY when no -f is
@@ -39,10 +39,8 @@ build: ## Turborepo build of every workspace
 test: test-unit ## Run all unit tests (alias for test-unit)
 
 test-unit: ## Run unit tests across every Go service and TS workspace
-	@echo "▶ platform-api"
-	@cd services/platform-api && go test ./...
-	@echo "▶ auth-bff"
-	@cd services/auth-bff && go test ./...
+	@echo "▶ platformauth"
+	@cd packages/platformauth && go test ./...
 	@# marketplace-api was missing here while the target's own help text claimed
 	@# "every Go service" (#446). CI covered it, so nothing was unverified — but
 	@# it meant the untagged guards in this service, including the test-int
@@ -54,14 +52,6 @@ test-unit: ## Run unit tests across every Go service and TS workspace
 	@npx turbo run test
 
 test-int: ## Run integration tests against the running `make dev` stack
-	@echo "▶ platform-api integration"
-	@cd services/platform-api && \
-	  TEST_DATABASE_URL='postgres://dev:dev@localhost:5432/platform_api?sslmode=disable' \
-	  go test -tags=integration ./...
-	@echo "▶ auth-bff integration"
-	@cd services/auth-bff && \
-	  TEST_DATABASE_URL='postgres://dev:dev@localhost:5432/auth_bff?sslmode=disable' \
-	  go test -tags=integration ./...
 	@echo "▶ marketplace-api integration"
 	@# -p 1: these share one local Postgres, and parallel package execution
 	@# exhausts its connection limit ("sorry, too many clients already").
@@ -189,9 +179,9 @@ test-int: ## Run integration tests against the running `make dev` stack
 	  TEST_DATABASE_URL='postgres://dev:dev@localhost:5432/marketplace_db?sslmode=disable' \
 	  go run ./cmd/testdb-leakcheck
 
-cover: ## Coverage report for both Go services
-	@cd services/platform-api && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -5
-	@cd services/auth-bff && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -5
+cover: ## Coverage report for the Go modules
+	@cd services/marketplace-api && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -5
+	@cd packages/platformauth && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -5
 
 lint: ## Run all linters
 	npx turbo run lint
@@ -204,37 +194,32 @@ e2e: ## Playwright e2e suite (Phase G)
 
 # --- Go service helpers ----------------------------------------------------
 
-migrate-up: ## SERVICE=<name> apply pending migrations
-	@test -n "$(SERVICE)" || (echo "SERVICE=<name> required" && exit 1)
-	cd services/$(SERVICE) && go run ./cmd/migrate up
+migrate-up: ## Apply pending marketplace-api migrations (DATABASE_URL)
+	cd services/marketplace-api && go run ./cmd/migrate up
 
-migrate-down: ## SERVICE=<name> roll back 1 migration
-	@test -n "$(SERVICE)" || (echo "SERVICE=<name> required" && exit 1)
-	cd services/$(SERVICE) && go run ./cmd/migrate down 1
+migrate-down: ## Roll back 1 marketplace-api migration (DATABASE_URL)
+	cd services/marketplace-api && go run ./cmd/migrate down 1
 
-migrate-version: ## SERVICE=<name> print current schema version
-	@test -n "$(SERVICE)" || (echo "SERVICE=<name> required" && exit 1)
-	cd services/$(SERVICE) && go run ./cmd/migrate version
+migrate-version: ## Print the marketplace-api schema version (DATABASE_URL)
+	cd services/marketplace-api && go run ./cmd/migrate version
 
-migrate-new: ## SERVICE=<name> NAME=<slug> scaffold a new migration pair
-	@test -n "$(SERVICE)" || (echo "SERVICE=<name> required" && exit 1)
+migrate-new: ## NAME=<slug> scaffold a new marketplace-api migration pair
 	@test -n "$(NAME)" || (echo "NAME=<slug> required" && exit 1)
-	@cd services/$(SERVICE)/migrations && \
-	  N=$$(printf "%04d" $$(( $$(ls *.up.sql 2>/dev/null | wc -l | tr -d ' ') + 1 ))); \
+	@cd services/marketplace-api/migrations && \
+	  N=$$(printf "%06d" $$(( 10#$$(ls *.up.sql | sort | tail -1 | cut -d_ -f1) + 1 ))); \
 	  touch $${N}_$(NAME).up.sql $${N}_$(NAME).down.sql && \
 	  echo "created $${N}_$(NAME).{up,down}.sql"
 
-seed: ## SERVICE=<name> run the seed binary
-	@test -n "$(SERVICE)" || (echo "SERVICE=<name> required" && exit 1)
-	cd services/$(SERVICE) && go run ./cmd/seed
+seed: ## Load platform reference data (countries, currencies...) (DATABASE_URL)
+	cd services/marketplace-api && go run ./cmd/platform-seed
 
-go-tidy: ## go mod tidy in every Go service
-	cd services/platform-api && go mod tidy
-	cd services/auth-bff && go mod tidy
+go-tidy: ## go mod tidy in every Go module
+	cd services/marketplace-api && go mod tidy
+	cd packages/platformauth && go mod tidy
 
-go-build: ## go build every Go service (no Docker)
-	cd services/platform-api && go build ./...
-	cd services/auth-bff && go build ./...
+go-build: ## go build every Go module (no Docker)
+	cd services/marketplace-api && go build ./...
+	cd packages/platformauth && go build ./...
 
 clean: ## Remove all build artifacts
 	rm -rf services/*/bin

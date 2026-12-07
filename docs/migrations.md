@@ -8,78 +8,72 @@
 ## The rules
 
 1. **No GORM AutoMigrate anywhere.** Every schema change is a pair of
-   files under `services/<svc>/migrations/`.
-2. **Server refuses to start on schema mismatch.** `cmd/server/main.go`
-   calls `migrate.AssertVersion(platformapi.ExpectedSchemaVersion)`
-   before opening a single route. A stale binary can never touch a
-   newer DB, a newer binary can never touch a stale DB.
-3. **Every Up has a Down.** The Down must be a true inverse — enforced
-   by the migration integration test in
-   `services/platform-api/pkg/migrate/migrate_integration_test.go`
-   which exercises the up/down/up cycle on every commit.
+   files under `services/marketplace-api/migrations/` (public schema) or
+   `services/marketplace-api/internal/platform/migrations/` (the
+   `platform` schema, formerly platform-api's own database).
+2. **Server refuses to start on schema mismatch.**
+   `cmd/marketplace-api/main.go` calls
+   `migrate.AssertVersion(marketplaceapi.ExpectedSchemaVersion)` (and the
+   platform server does the same with `platformapi.ExpectedSchemaVersion`)
+   before opening a single route. A stale binary can never touch a newer
+   DB, a newer binary can never touch a stale DB.
+3. **Every Up has a Down.** The Down must be a true inverse.
 4. **Migrations are backwards-compatible.** The new binary runs against
    the old schema during rollout; the old binary runs against the new
    schema after a partial rollback. This rules out destructive column
    changes in a single migration — see the multi-step pattern below.
-5. **Every migration is idempotent under re-run.** `migrate.Up()` is
-   called by an init container on every `make dev`. If a migration
-   fails halfway the DB is marked dirty and manual intervention is
-   required — dirty state is a loud failure, not a silent one.
+5. **Every migration is idempotent under re-run.** `make dev` runs the
+   `migrate` and `platform-migrate` one-shot jobs on every start. If a
+   migration fails halfway the DB is marked dirty and manual intervention
+   is required — dirty state is a loud failure, not a silent one.
 
 ## Where files live
 
 ```
-services/platform-api/
-└── migrations/
-    ├── 0001_init.up.sql
-    ├── 0001_init.down.sql
-    ├── 0002_create_locations.up.sql
-    ├── 0002_create_locations.down.sql
-    ├── 0003_create_tenants.up.sql
-    ├── 0003_create_tenants.down.sql
-    ├── 0004_create_onboarding.up.sql
-    ├── 0004_create_onboarding.down.sql
-    ├── 0005_create_verification.up.sql
-    ├── 0005_create_verification.down.sql
-    ├── 0006_create_outbox.up.sql
-    └── 0006_create_outbox.down.sql
+services/marketplace-api/
+├── migrations/                      public schema, cmd/migrate
+│   ├── 000001_products_initial.up.sql
+│   ├── 000001_products_initial.down.sql
+│   └── ...
+├── migrations.go                    //go:embed + ExpectedSchemaVersion
+└── internal/platform/
+    ├── migrations/                  platform schema, cmd/platform-migrate
+    │   ├── 0001_init.up.sql
+    │   └── ...
+    └── migrations.go                //go:embed + ExpectedSchemaVersion
 ```
 
-- **Naming:** four-digit version prefix, snake_case slug, `.up.sql` /
-  `.down.sql` suffix. Enforced by `make migrate-new`.
+- **Naming:** zero-padded version prefix (six digits for the public
+  schema, four for platform), snake_case slug, `.up.sql` / `.down.sql`
+  suffix. `make migrate-new` scaffolds a public-schema pair.
 - **Embedding:** all files are embedded at build time via
-  `//go:embed migrations/*.sql` in
-  `services/platform-api/migrations.go`. The binary is self-contained
-  — there's no file-system lookup at runtime.
-- **Version constant:** `services/platform-api/migrations.go` exports
-  `ExpectedSchemaVersion`. **Bump this number in the same commit that
-  adds the migration.** CI will fail otherwise.
+  `//go:embed migrations/*.sql`. The binary is self-contained — there's
+  no file-system lookup at runtime.
+- **Version constant:** each `migrations.go` exports
+  `ExpectedSchemaVersion`. **Bump it in the same commit that adds the
+  migration.** `migrations_test.go` next to it fails otherwise.
 
 ## Adding a migration
 
 ```bash
-# 1. Scaffold the pair.
-make migrate-new SERVICE=platform-api NAME=add_tenant_billing_email
+# 1. Scaffold the pair (public schema).
+make migrate-new NAME=add_tenant_billing_email
 
 # Two empty files appear:
-#   services/platform-api/migrations/0007_add_tenant_billing_email.up.sql
-#   services/platform-api/migrations/0007_add_tenant_billing_email.down.sql
+#   services/marketplace-api/migrations/000161_add_tenant_billing_email.up.sql
+#   services/marketplace-api/migrations/000161_add_tenant_billing_email.down.sql
 
 # 2. Write the Up and the Down. Both must be valid SQL on their own
 #    and the Down must undo exactly what the Up did.
 
-# 3. Bump ExpectedSchemaVersion in services/platform-api/migrations.go
-#    from 6 to 7.
+# 3. Bump ExpectedSchemaVersion in services/marketplace-api/migrations.go.
 
-# 4. Apply locally.
-make migrate-up SERVICE=platform-api
-make migrate-version SERVICE=platform-api   # should print 7
+# 4. Apply locally against the make dev Postgres.
+export DATABASE_URL='postgres://dev:dev@localhost:5432/marketplace_db?sslmode=disable'
+make migrate-up
+make migrate-version                  # should print the new version
 
-# 5. Run the migration cycle test to catch Down breakage early.
-cd services/platform-api
-go test -tags integration ./pkg/migrate/...
-
-# 6. Run the relevant integration tests so any tables you touched
+# 5. Run the relevant integration tests so any tables you touched
 #    still pass under the new schema.
 make test-int
 ```
@@ -148,10 +142,10 @@ DROP INDEX IF EXISTS idx_tenants_slug;
 
 ```bash
 # Roll back exactly one migration.
-make migrate-down SERVICE=platform-api
+make migrate-down
 
 # Check where you are.
-make migrate-version SERVICE=platform-api
+make migrate-version
 ```
 
 For multi-step rollbacks, run `migrate-down` repeatedly — the Makefile
@@ -180,7 +174,7 @@ production-destined migration touches a large table:
    gcloud sql instances clone mark8ly-prod mark8ly-migrate-test \
      --point-in-time=$(date -u +%Y-%m-%dT%H:%M:%SZ)
    ```
-2. **Point a local platform-api at the clone.** Set
+2. **Point a local marketplace-api at the clone.** Set
    `DATABASE_URL=postgres://.../mark8ly-migrate-test?sslmode=require`
    in `.env` and start the migrate binary only (not the server) so
    nothing writes in parallel.
@@ -196,31 +190,6 @@ production-destined migration touches a large table:
 
 This isn't a regular developer workflow — it's a production-readiness
 gate for migrations that can't be validated against a 100-row dev DB.
-
-## The integration test
-
-`services/platform-api/pkg/migrate/migrate_integration_test.go` is the
-CI-friendly version of the production dance. On every run it:
-
-1. Creates a uniquely-named throwaway database on the same Postgres
-   instance as `TEST_DATABASE_URL`.
-2. Runs `Up` — asserts version equals `ExpectedSchemaVersion`.
-3. Runs `Up` again — asserts it's idempotent and version is unchanged.
-4. Runs `Down` all the way to version 0.
-5. Runs `Up` again — asserts the restore path works.
-6. Drops the throwaway database.
-
-Run it locally with:
-
-```bash
-make dev                              # for TEST_DATABASE_URL to resolve
-cd services/platform-api
-go test -tags integration ./pkg/migrate/...
-```
-
-If this test ever fails, a migration is non-idempotent, has a broken
-Down, or the embedded migrationsFS is missing files. Fix the migration
-before shipping.
 
 ## Troubleshooting
 
@@ -246,10 +215,10 @@ state without a postmortem.
 **`no migration found for version N`**
 The embedded migrationsFS doesn't contain file `000N_*.up.sql`. You
 either forgot to commit the file or bumped `ExpectedSchemaVersion` too
-aggressively. Diff `git status` and check `services/<svc>/migrations.go`
-embed directive.
+aggressively. Diff `git status` and check the `migrations.go`
+embed directive next to it.
 
 **`AssertVersion: expected N, got M` on boot**
 The server binary was built against a newer migration set than the DB
-has applied. Run `make migrate-up SERVICE=<svc>` to catch up, or roll
+has applied. Run `make migrate-up` (or `go run ./cmd/platform-migrate up`) to catch up, or roll
 back the binary to match the DB.

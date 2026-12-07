@@ -11,8 +11,7 @@
 # Build context MUST be the monorepo root (mark8ly#720): marketplace-api's
 # go.mod holds `replace github.com/mark8ly/platformauth =>
 # ../../packages/platformauth`, a sibling module outside a
-# services/marketplace-api-scoped context. platform-api's Dockerfile follows
-# the same pattern for the same reason.
+# services/marketplace-api-scoped context.
 
 # ─── builder ────────────────────────────────────────────────────────────
 FROM ghcr.io/tesserix/base-go-builder:20261128@sha256:3383059c332857daa28e2b44db3db1d05c95c58bf8b936fdfaa14bf912e4bdd9 AS builder

@@ -5,6 +5,15 @@
 > the design trade-offs behind every choice, read `docs/planning/` in
 > numerical order after this.
 
+> **Where the services went.** platform-api and auth-bff no longer exist as
+> separate services: both are inside `services/marketplace-api` — the
+> platform domains in `internal/platform/` (served under `/platform`) and
+> sign-in/sessions in `internal/auth/`. The diagram and the onboarding flow
+> below describe the original onboarding slice (Firebase/GIP, OpenFGA
+> tuples); local dev and AWS now sign in through Cognito and answer roles
+> from Postgres (`AUTHZ_BACKEND=postgres`), with OpenFGA kept only for
+> `AUTHZ_BACKEND=fga`.
+
 ## System diagram
 
 ```
@@ -43,7 +52,7 @@
 
 ## Services
 
-### `services/platform-api` — Go control plane
+### Platform domains — `services/marketplace-api/internal/platform` (formerly platform-api)
 
 Single Go process that owns every tenant-scoped domain in the
 onboarding slice. Domains:
@@ -61,23 +70,22 @@ onboarding slice. Domains:
   OpenFGA. Lives in the same binary as the API; not a separate worker.
 - **notification** — SendGrid wrapper. Inlined, not a separate service.
 - **test** — non-prod-only e2e helper endpoint. Gated at wire time in
-  `cmd/server/main.go`; the package does not exist on the hot path in
-  production.
-
-Two binaries live under `cmd/`:
+  `internal/platform/server/main.go`; the package does not exist on the
+  hot path in production.
 
 ```
-services/platform-api/
+services/marketplace-api/
 ├── cmd/
-│   ├── server/main.go     # starts the API; calls migrate.AssertVersion on boot
-│   ├── migrate/main.go    # up / down / version / new
-│   └── seed/main.go       # idempotent reference data (locations etc.)
-├── internal/              # one directory per domain, handler/service/repository layering
-├── migrations/            # 0001_init.up.sql, 0001_init.down.sql, …
-└── pkg/                   # cross-domain utilities (db, httpserver, logger, errors, migrate, testdb)
+│   ├── platform-migrate/  # up / down / version for the "platform" schema
+│   └── platform-seed/     # idempotent reference data (locations etc.)
+└── internal/platform/
+    ├── server/            # mounts the platform routes; calls AssertVersion on boot
+    ├── <domain>/          # one directory per domain, handler/service/repository layering
+    ├── migrations/        # 0001_init.up.sql, 0001_init.down.sql, …
+    └── pkg/               # cross-domain utilities (config, testdb)
 ```
 
-### `services/auth-bff` — Go security boundary
+### Sign-in and sessions — `services/marketplace-api/internal/auth` (formerly auth-bff)
 
 Verifies Firebase / GIP ID tokens, mints encrypted session cookies,
 and handles the post-onboarding auto-login handshake with the
@@ -184,9 +192,9 @@ invisible.
 
 ## The test helper bypass (non-prod only)
 
-`internal/test/` exposes `GET /api/v1/test/verification/latest?email=...`
+`internal/platform/test/` exposes `GET /api/v1/test/verification/latest?email=...`
 that returns the most recent plaintext magic-link token for an email.
-Wired up in `cmd/server/main.go` only when `cfg.Env != "prod"`. Used by
+Wired up in `internal/platform/server/main.go` only when `cfg.Env != "prod"`. Used by
 the Playwright suite to walk the golden path without a real inbox. The
 handler and the in-memory `TokenRecorder` do not exist on the hot path
 in production — the recorder field on `verification.Service` is nil,
@@ -217,14 +225,10 @@ AWS_ENDPOINT_URL_COGNITO_IDENTITY_PROVIDER.
 - **Go unit tests** — next to the code under test
   (`internal/<domain>/service_test.go`). Pure, no DB.
 - **Go integration tests** — `//go:build integration` tag, use the
-  `pkg/testdb` fixture to get a real Postgres connection:
-  - `internal/onboarding/completion_integration_test.go` — outbox atomicity
-  - `internal/outbox/outbox_integration_test.go` — drainer recovery
-  - `internal/tenant/repository_integration_test.go` — slug uniqueness
-  - `pkg/migrate/migrate_integration_test.go` — up/down/idempotency against a throwaway DB
-- **Auth-bff tests** — `internal/gip/verifier_test.go` and
-  `internal/autologin/service_test.go` cover the GIP pool isolation
-  regression (auth-bug #5).
+  `pkg/testdb` fixture to get a real Postgres connection, run by
+  `make test-int` against the `make dev` Postgres:
+  - `internal/platform/onboarding/completion_integration_test.go` — outbox atomicity
+  - `internal/platform/tenant/repository_integration_test.go` — slug uniqueness
 - **Playwright e2e** — `apps/onboarding/tests/e2e/`. Six specs covering
   the golden path, form validation, slug collision, invalid token,
   browser-close-and-resume.
@@ -297,24 +301,3 @@ with `RBAC: access denied` from `marketplace-api`, check whether the route
 is inside one of `require-customer-auth`'s prefixes before debugging the
 request signature — the policy itself lives in `tesserix-k8s`, not this
 repo.
-
-## What's deliberately NOT here (yet)
-
-This slice ends at the welcome page. Everything below is next-phase
-work and is intentionally absent from the current codebase:
-
-- **marketplace-api** — separate Go service for products, orders,
-  inventory, payments. Deferred until after the onboarding slice is
-  shipped in prod.
-- **admin** and **storefront** Next.js apps. Deferred.
-- **payment processing** — stubbed in dev. No Stripe wiring yet.
-- **notification-service** / **document-service** as separate
-  microservices — inlined into platform-api, will split only if a
-  second consumer forces the issue.
-- **Production infra** — no Terraform, no GKE, no ArgoCD in this repo.
-  The cloud deploy lives in `tesserix-infra/` which is not pulled in
-  here.
-- **CI/CD pipeline** — Makefile targets and test harness exist, but no
-  GitHub Actions workflow. Adding one is a trivial follow-up; the
-  guarantee is that `make test-unit && make test-int && make e2e` must
-  pass on a clean clone.

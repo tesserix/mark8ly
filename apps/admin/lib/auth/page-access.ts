@@ -49,8 +49,9 @@ export const PAGE_ACCESS: Record<string, PageAccess> = {
   // A CSVImportRole admin (history is CSVImportViewRole staff, but the page is the upload)
   "/products/import": { title: "Import products", view: "admin", edit: "admin" },
 
-  // A OrdersViewRole viewer, OrdersEditRole admin
-  "/orders": { title: "Orders", view: "viewer", edit: "admin" },
+  // A OrdersViewRole viewer, OrdersFulfilRole staff (confirm, fulfil, ship);
+  // cancel and refund (admin) are gated inside OrderActionsBar.
+  "/orders": { title: "Orders", view: "viewer", edit: "staff" },
   // A ReturnsViewRole viewer, ReturnsEditRole admin
   "/orders/returns": { title: "Returns & replacements", view: "viewer", edit: "admin" },
   // A InStoreSellRole = can_sell_in_store

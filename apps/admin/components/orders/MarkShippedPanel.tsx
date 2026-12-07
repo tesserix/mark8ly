@@ -24,6 +24,8 @@ interface Props {
   /** The delivery option the buyer chose at checkout. */
   optionName?: string;
   optionEstimate?: string;
+  /** Couriers live in Settings → Shipping, which only the owner can open. */
+  canManageCouriers?: boolean;
 }
 
 const ACTIONABLE_STATUSES = new Set(["pending", "confirmed", "fulfilled"]);
@@ -58,6 +60,7 @@ export function MarkShippedPanel({
   initialShipment,
   optionName,
   optionEstimate,
+  canManageCouriers = true,
 }: Props) {
   const [shipment, setShipment] = useState(
     // A cancelled shipment no longer counts: the backend allows shipping again.
@@ -171,6 +174,12 @@ export function MarkShippedPanel({
           Edit tracking
         </button>
       </>
+    );
+  } else if (!shipment && couriers.length === 0 && !canManageCouriers) {
+    body = (
+      <p className="text-sm text-foreground-tertiary">
+        No couriers are set up yet. Ask the store owner to add one in Settings → Shipping.
+      </p>
     );
   } else if (!shipment && couriers.length === 0) {
     body = (

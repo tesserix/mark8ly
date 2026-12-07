@@ -90,7 +90,7 @@ describe("PAGE_ACCESS pin", () => {
       "/products/[id]": "viewer/admin",
       "/products/categories": "viewer/admin",
       "/products/import": "admin/admin",
-      "/orders": "viewer/admin",
+      "/orders": "viewer/staff",
       "/orders/returns": "viewer/admin",
       "/sell": "sell/sell",
       "/customers": "viewer/admin",

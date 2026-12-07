@@ -48,6 +48,8 @@ interface ShippingLabelPanelProps {
    */
   customerCarrier?: string;
   customerService?: string;
+  /** Below the orders edit role: show the shipment and its label download only. */
+  readOnly?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -62,6 +64,7 @@ export function ShippingLabelPanel({
   orderStatus,
   customerCarrier,
   customerService,
+  readOnly = false,
 }: ShippingLabelPanelProps) {
   const [shipment, setShipment] = useState<ShipmentResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -117,10 +120,13 @@ export function ShippingLabelPanel({
           shipment={shipment}
           onUpdated={setShipment}
           onCleared={() => setShipment(null)}
+          readOnly={readOnly}
         />
       </section>
     );
   }
+
+  if (readOnly) return null;
 
   return (
     <section aria-labelledby="shipping-heading" className="flex flex-col gap-4">
@@ -165,12 +171,14 @@ function ShipmentDetails({
   shipment,
   onUpdated,
   onCleared,
+  readOnly,
 }: {
   storeId: string;
   orderId: string;
   shipment: ShipmentResponse;
   onUpdated: (s: ShipmentResponse) => void;
   onCleared: () => void;
+  readOnly: boolean;
 }) {
   const eta = shipment.estimated_delivery
     ? new Date(shipment.estimated_delivery).toLocaleDateString(undefined, {
@@ -272,13 +280,16 @@ function ShipmentDetails({
         isStub={isStub}
         onUpdated={onUpdated}
         onCleared={onCleared}
+        readOnly={readOnly}
       />
-      <AdvanceStatusBar
-        storeId={storeId}
-        orderId={orderId}
-        shipment={shipment}
-        onUpdated={onUpdated}
-      />
+      {readOnly ? null : (
+        <AdvanceStatusBar
+          storeId={storeId}
+          orderId={orderId}
+          shipment={shipment}
+          onUpdated={onUpdated}
+        />
+      )}
     </div>
   );
 }
@@ -291,6 +302,7 @@ function LabelActions({
   isStub,
   onUpdated,
   onCleared,
+  readOnly,
 }: {
   storeId: string;
   orderId: string;
@@ -299,6 +311,7 @@ function LabelActions({
   isStub: boolean;
   onUpdated: (s: ShipmentResponse) => void;
   onCleared: () => void;
+  readOnly: boolean;
 }) {
   const { toast } = useToast();
   const [showEmailForm, setShowEmailForm] = useState(false);
@@ -469,18 +482,21 @@ function LabelActions({
         >
           {downloadPending ? "Fetching…" : "Download label"}
         </button>
-        <GhostBtn
-          onClick={() => setShowEmailForm((v) => !v)}
-          disabled={isStub}
-          active={showEmailForm}
-        >
-          {showEmailForm ? "Cancel email" : "Email label"}
-        </GhostBtn>
+        {readOnly ? null : (
+          <GhostBtn
+            onClick={() => setShowEmailForm((v) => !v)}
+            disabled={isStub}
+            active={showEmailForm}
+          >
+            {showEmailForm ? "Cancel email" : "Email label"}
+          </GhostBtn>
+        )}
       </div>
 
       {/* Tier 2 — utility actions. Text-only links with bullet separators
           so they visually recede behind the primary CTAs without needing
           their own bordered buttons fighting for attention. */}
+      {readOnly ? null : (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground-secondary">
         <TextLink onClick={refresh} disabled={refreshPending || isStub}>
           {refreshPending ? "Syncing tracking…" : "Refresh tracking"}
@@ -512,6 +528,7 @@ function LabelActions({
           {deletePending ? "Deleting…" : "Delete shipment"}
         </TextLink>
       </div>
+      )}
       {downloadErr && (
         <p role="alert" className="text-xs text-[color:var(--danger)]">
           {downloadErr}

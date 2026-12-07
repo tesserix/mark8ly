@@ -32,6 +32,16 @@ describe("OrderActionsBar refunds", () => {
   });
 });
 
+describe("OrderActionsBar for staff", () => {
+  it("hides cancel and refund but keeps confirm", () => {
+    const pending = { ...order("online"), status: "pending" } as AdminOrder;
+    render(<OrderActionsBar order={pending} shipmentStatus={null} moneyActions={false} />);
+    expect(screen.getByRole("button", { name: /confirm order/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /cancel order/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /issue refund/i })).not.toBeInTheDocument();
+  });
+});
+
 describe("OrderActionsBar fully refunded note", () => {
   const refunded = (channel: AdminOrder["channel"]) => ({ ...order(channel), payment_status: "refunded" as const });
 

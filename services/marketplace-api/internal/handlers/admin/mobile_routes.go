@@ -266,10 +266,10 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole),
 					deps.OrdersHandler.Get)
 				orders.POST("/:id/confirm",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 					deps.OrdersHandler.Confirm)
 				orders.POST("/:id/fulfill",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 					deps.OrdersHandler.MarkFulfilled)
 				orders.POST("/:id/cancel",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
@@ -282,10 +282,10 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 				// Resend the invoice / receipt on demand (same handlers, same
 				// authz as web; only the route group differs).
 				orders.POST("/:id/invoice/email",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 					deps.OrdersHandler.EmailInvoice)
 				orders.POST("/:id/receipt/email",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 					deps.OrdersHandler.EmailReceipt)
 
 				// Buyer artwork (#968). Mirrored rather than web-only: a
@@ -307,34 +307,34 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 				// route-clean. Handler/service/DTO shared with web.
 				if deps.ShipmentsHandler != nil {
 					orders.POST("/:id/shipments",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.Create)
 					orders.POST("/:id/shipments/manual",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.CreateManual)
 					orders.PATCH("/:id/shipments/:shipmentId/tracking",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.UpdateTracking)
 					orders.GET("/:id/shipments",
 						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole),
 						deps.ShipmentsHandler.GetByOrder)
 					orders.PATCH("/:id/shipments/:shipmentId/status",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.UpdateStatus)
 					orders.GET("/:id/shipments/:shipmentId/label",
 						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole),
 						deps.ShipmentsHandler.DownloadLabel)
 					orders.POST("/:id/shipments/:shipmentId/label/email",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.EmailLabel)
 					orders.POST("/:id/shipments/:shipmentId/tracking/refresh",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.RefreshTracking)
 					orders.DELETE("/:id/shipments/:shipmentId",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.Delete)
 					orders.POST("/:id/shipments/:shipmentId/pickup/schedule",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.SchedulePickup)
 					// "Cancel / return shipment". Landed on the web table
 					// (routes.go) after this group was copied from it — the
@@ -343,7 +343,7 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 					// api/shipments.ts → ShippingPanel), so every tap 404'd at
 					// the gin tree with the handler never reached.
 					orders.POST("/:id/shipments/:shipmentId/cancel",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.CancelShipment)
 				}
 			}

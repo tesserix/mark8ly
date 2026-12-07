@@ -25,6 +25,7 @@ import { getOrder } from "@/lib/api/marketplace-api";
 import { getDeliverySettings } from "@/lib/api/delivery-api";
 import { getOrderShipment } from "@/lib/api/shipping-api";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
+import { canEdit, canView } from "@/lib/auth/page-access";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -112,10 +113,16 @@ export default async function OrderDetailPage({ params }: PageProps) {
         <aside className="flex flex-col gap-8 lg:sticky lg:top-8 lg:self-start">
           <WriteControls route="/orders/[id]" className="flex flex-col gap-8">
           <InStoreSaleCard order={order} />
-          <OrderActionsBar order={order} shipmentStatus={shipment?.status ?? null} />
+          <OrderActionsBar
+            order={order}
+            shipmentStatus={shipment?.status ?? null}
+            moneyActions={role === "owner" || role === "admin"}
+          />
+          </WriteControls>
           {showsShipping(order) ? (
             <div className="border-t border-border-subtle pt-8">
               {ownDelivery ? (
+                <WriteControls route="/orders/[id]">
                 <MarkShippedPanel
                   storeId={currentStore.id}
                   orderId={order.id}
@@ -124,7 +131,9 @@ export default async function OrderDetailPage({ params }: PageProps) {
                   initialShipment={shipment}
                   optionName={order.shipping_option_name}
                   optionEstimate={order.shipping_option_estimate}
+                  canManageCouriers={canView(role, "/settings/shipping")}
                 />
+                </WriteControls>
               ) : (
                 <ShippingLabelPanel
                   storeId={currentStore.id}
@@ -132,10 +141,12 @@ export default async function OrderDetailPage({ params }: PageProps) {
                   orderStatus={order.status}
                   customerCarrier={order.shipping_carrier}
                   customerService={order.shipping_service}
+                  readOnly={!canEdit(role, "/orders/[id]")}
                 />
               )}
             </div>
           ) : null}
+          <WriteControls route="/orders/[id]" className="flex flex-col gap-8">
           <InStoreReceiptCard storeId={currentStore.id} orderId={order.id} channel={order.channel} />
           {/* Refunds made outside mark8ly (#1110): in-store sales, owner and admin. */}
           {order.channel === "in_store" &&

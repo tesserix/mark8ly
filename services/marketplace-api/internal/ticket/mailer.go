@@ -27,7 +27,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/storeidentity"
 )
 
-// EmailNotifier implements TicketNotifier on top of the shared
+// EmailNotifier is the Service's Notifier, on top of the shared
 // internal/email transport. Mirrors the orderdoc mailer shape so
 // future template/translation work can extract a shared helper.
 type EmailNotifier struct {

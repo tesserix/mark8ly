@@ -896,7 +896,6 @@ func main() {
 		Logger:   log,
 		Notifier: ticketNotifier,
 	})
-	ticketInternalHandler := ticket.NewInternalHandler(ticketSvc, ticketNotifier)
 
 	// Hoisted out of the admin block below so the CSV dispatcher, which is
 	// wired much further down, can reach them. Both stay nil outside admin
@@ -3161,10 +3160,6 @@ func main() {
 				WithTrialExtender(trial.NewExtender(promoTrialStripe(billingStripeClient)))}).
 			WithPromoAudit(signupPromoAuditAdapter{emitter: auditEmitter}).
 			RegisterRoutes(r.Group("/internal"), cfg.InternalAuthSecret)
-		// Chat escalation hook — POST /internal/v1/tickets/from-conversation
-		// opens a support ticket from a chat handoff (idempotent on
-		// conversation_id).
-		ticketInternalHandler.RegisterRoutes(r.Group("/internal"))
 		// CSM fast-path review action — POST /internal/csm/migration-fast-path/
 		// :id/review. Was implemented and tested but never mounted (#281);
 		// mounted here and on the mode.Admin engine below via the same
@@ -3342,14 +3337,6 @@ func main() {
 					WithTrialExtender(trial.NewExtender(promoTrialStripe(billingStripeClient)))}).
 				WithPromoAudit(signupPromoAuditAdapter{emitter: auditEmitter}).
 				RegisterRoutes(engine.Group("/internal"), cfg.InternalAuthSecret)
-			// slm-router escalation hook + the mark8ly-mcp
-			// create_support_ticket tool both POST /internal/v1/tickets/
-			// from-conversation to open a support ticket from an AI chat
-			// (idempotent on conversation_id, for traceability).
-			// Previously only registered in mode-Both, so the split admin
-			// service 404'd it — register on the admin engine (the
-			// dashboard that owns tickets).
-			ticketInternalHandler.RegisterRoutes(engine.Group("/internal"))
 			// CSM fast-path review action — mirrors the mode.Both mount
 			// above via the same RegisterInternalRoutes method, so
 			// MODE=admin (production) and local mode.Both dev never drift

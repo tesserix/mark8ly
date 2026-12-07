@@ -381,7 +381,6 @@ var mountsOutsideManifest = map[string]string{
 	"internalDomainsHandler.Register":                                         "/internal domain re-verify + cert refresh — super-admin actions via the console's own backend, not the browser",
 	"stores.NewInternalHandler.RegisterRoutes":                                "/internal stores mirror — written by platform-api at onboarding completion",
 	"subscription.NewInternalHandler.WithPromo.WithPromoAudit.RegisterRoutes": "/internal signup subscription + promo callback — called by onboarding's backend with MARKETPLACE_INTERNAL_AUTH_SECRET",
-	"ticketInternalHandler.RegisterRoutes":                                    "/internal ticket-from-conversation — posted on chat-to-human handoff",
 	"migrationHandler.RegisterInternalRoutes":                                 "/internal CSM migration fast-path review — operator action through the console backend",
 	"internalsvc.NewAuditIngestHandler.Register":                              "/internal audit ingest — auth-bff and platform-api post login/logout and staff invite events",
 	"internalsvc.NewStorefrontStatusHandler.Register":                         "/internal storefront status — read at the edge by the storefront-gate Cloudflare Worker",

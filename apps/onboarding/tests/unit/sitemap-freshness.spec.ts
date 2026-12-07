@@ -31,7 +31,8 @@ const APP_ROOT = path.resolve(__dirname, "..", "..");
  * would read. Full or abbreviated hashes, one per line, with a note.
  */
 const CONTENT_NEUTRAL_COMMITS: ReadonlyArray<string> = [
-  // none yet
+  "3636c2fa4ad20e2e83be6d42733282f99f11bd14", // #1147 moved the testimonials block on / (same content)
+  "da2d3f0e584a00f92500bd89b211580fe1bbce44", // #1194 removed a code comment from app/help/page.tsx
 ];
 
 function git(...args: string[]): string | null {

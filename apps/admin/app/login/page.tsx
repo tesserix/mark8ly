@@ -22,6 +22,9 @@ interface PageProps {
     // still refused on that path (they need a session id/token this page
     // must never receive in a URL), so nothing else may open the code
     // screen from a query string.
+    // Under Cognito app/auth/google/callback/route.ts also sends "mfa":
+    // marketplace-api's TOTP step resumes from the m8_mfa_pending cookie
+    // alone, so nothing secret rides in the URL.
     challenge?: string;
     // "1" when the resolved account belongs to more than one store, so
     // the post-code redirect goes to /pick-tenant instead of /dashboard.
@@ -96,7 +99,11 @@ export default async function LoginPage({ searchParams }: PageProps) {
             returnUrl={safeReturnUrl}
             authRequestId={authRequest}
             googleErrorCode={googleErrorCode || undefined}
-            initialChallenge={challenge === "email_otp" ? "email_otp" : undefined}
+            initialChallenge={
+              challenge === "email_otp" || (isCognito && challenge === "mfa")
+                ? challenge
+                : undefined
+            }
             initialMultipleTenants={multi === "1"}
           />
           {/* Operator disclosure on the sign-in screen: this is where a

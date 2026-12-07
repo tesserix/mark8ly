@@ -20,7 +20,7 @@ import { Input, AuthOtpStep } from "@tesserix/web";
 import { Field } from "@repo/ui/field";
 import { GoogleMark } from "@repo/ui/google-mark";
 
-import { publicConfig, isCognito } from "@/lib/config";
+import { publicConfig, isCognito, cognitoGoogleSignIn } from "@/lib/config";
 import { isTrustedZitadelHostedUrl, isTrustedCallbackUrl } from "@/lib/auth/zitadel-oidc";
 import {
   signInWithZitadel,
@@ -30,8 +30,11 @@ import {
   confirmEmailOTPLogin,
   resendEmailOTPCode,
 } from "@/app/login/actions";
-import { startAdminGoogleSignIn } from "@/app/auth/idp/actions";
-import { messageForAdminGoogleError } from "@/lib/auth/google-sign-in-admin";
+import { startAdminGoogleSignIn, startCognitoGoogleSignIn } from "@/app/auth/idp/actions";
+import {
+  messageForAdminGoogleError,
+  messageForCognitoGoogleError,
+} from "@/lib/auth/google-sign-in-admin";
 import { prepareCrossDomainNavigation } from "@/lib/auth/cross-domain-handoff";
 
 const MARKETING_URL =
@@ -82,9 +85,11 @@ interface SignInFormProps {
    * Deliberately narrower than the internal `challenge` state: "mfa" is
    * not accepted, because auth-bff's usermfa gate and Zitadel's own TOTP
    * step-up are still refused on the redirect path (they need a session
-   * id/token that must never travel in a URL).
+   * id/token that must never travel in a URL). Under Cognito "mfa" is
+   * accepted: app/auth/google/callback/route.ts sends it, and
+   * confirmMFALogin resumes from the m8_mfa_pending cookie alone.
    */
-  initialChallenge?: "email_otp";
+  initialChallenge?: "email_otp" | "mfa";
   /**
    * Whether the account resolved to more than one store, carried across
    * the same redirect so the post-code landing is /pick-tenant rather
@@ -126,7 +131,11 @@ export function SignInForm({
   }
 
   const [submitError, setSubmitError] = useState<string | null>(
-    googleErrorCode ? messageForAdminGoogleError(googleErrorCode) : null,
+    googleErrorCode
+      ? isCognito
+        ? messageForCognitoGoogleError(googleErrorCode)
+        : messageForAdminGoogleError(googleErrorCode)
+      : null,
   );
   const [pending, startTransition] = useTransition();
   const [googlePending, setGooglePending] = useState(false);
@@ -314,7 +323,9 @@ export function SignInForm({
     setSubmitError(null);
     setGooglePending(true);
     try {
-      const result = await startAdminGoogleSignIn(authRequestId ?? "");
+      const result = isCognito
+        ? await startCognitoGoogleSignIn(returnUrl)
+        : await startAdminGoogleSignIn(authRequestId ?? "");
       if (!result.ok) {
         setSubmitError(result.message);
         setGooglePending(false);
@@ -357,7 +368,8 @@ export function SignInForm({
     // /login/authorize for a fresh one instead. The password path never
     // takes this branch — initialChallenge is undefined there — so its
     // behaviour is unchanged.
-    if (initialChallenge && typeof window !== "undefined") {
+    // Cognito has no auth request to refresh: the password form just works.
+    if (initialChallenge && !isCognito && typeof window !== "undefined") {
       window.location.assign("/login/authorize");
       return;
     }
@@ -560,8 +572,8 @@ export function SignInForm({
           {pending ? "Signing in…" : "Sign in"}
         </button>
 
-        {/* No IdP sign-in under Cognito: there is no hosted Google/Apple flow on AWS. */}
-        {!isCognito && (
+        {/* Under Cognito, Google only when NEXT_PUBLIC_GOOGLE_SIGNIN=true (marketplace-api's own flow). */}
+        {(!isCognito || cognitoGoogleSignIn) && (
           <>
             <div className="relative py-1">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">

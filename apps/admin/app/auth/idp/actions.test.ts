@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let headerMap: Map<string, string>;
 
+const cookieSet = vi.fn();
 vi.mock("next/headers", () => ({
   headers: async () => ({
     get: (key: string) => headerMap.get(key.toLowerCase()) ?? null,
   }),
+  cookies: async () => ({ set: cookieSet }),
 }));
 
 vi.mock("@/lib/auth/auth-bff", async () => {
@@ -15,11 +17,12 @@ vi.mock("@/lib/auth/auth-bff", async () => {
   return {
     ...actual,
     startZitadelIDPIntent: vi.fn(),
+    googleStart: vi.fn(),
   };
 });
 
-import { startZitadelIDPIntent, AuthBffError } from "@/lib/auth/auth-bff";
-import { startAdminGoogleSignIn } from "./actions";
+import { startZitadelIDPIntent, googleStart, AuthBffError } from "@/lib/auth/auth-bff";
+import { startAdminGoogleSignIn, startCognitoGoogleSignIn } from "./actions";
 
 const startZitadelIDPIntentMock = vi.mocked(startZitadelIDPIntent);
 
@@ -76,5 +79,48 @@ describe("startAdminGoogleSignIn", () => {
 
     expect(result.ok).toBe(false);
     expect(startZitadelIDPIntentMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("startCognitoGoogleSignIn", () => {
+  const googleStartMock = vi.mocked(googleStart);
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("sets the binding cookie on the session cookie domain and returns Google's URL", async () => {
+    vi.stubEnv("SESSION_COOKIE_DOMAIN", ".dev.mark8ly.com");
+    googleStartMock.mockResolvedValue({ authUrl: "https://accounts.google.com/a", binding: "bind-1" });
+
+    const result = await startCognitoGoogleSignIn("https://bondi-admin.dev.mark8ly.com/orders");
+
+    expect(result).toEqual({ ok: true, authUrl: "https://accounts.google.com/a" });
+    expect(googleStartMock).toHaveBeenCalledWith("https://bondi-admin.dev.mark8ly.com/orders");
+    expect(cookieSet).toHaveBeenCalledWith({
+      name: "m8_google_bind",
+      value: "bind-1",
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+      domain: ".dev.mark8ly.com",
+      maxAge: 600,
+    });
+  });
+
+  it("drops a foreign returnUrl before it reaches marketplace-api", async () => {
+    googleStartMock.mockResolvedValue({ authUrl: "https://accounts.google.com/a", binding: "b" });
+    await startCognitoGoogleSignIn("https://evil.example/");
+    expect(googleStartMock).toHaveBeenCalledWith(undefined);
+  });
+
+  it("returns the generic message and sets no cookie when the start fails", async () => {
+    googleStartMock.mockRejectedValue(new AuthBffError(503, "not_configured", "HTTP 503"));
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await startCognitoGoogleSignIn();
+
+    expect(result).toEqual({ ok: false, message: "Sign-in is unavailable right now. Try again shortly." });
+    expect(cookieSet).not.toHaveBeenCalled();
+    errSpy.mockRestore();
   });
 });

@@ -18,6 +18,7 @@ import {
   zitadelIdpFinish,
   zitadelIdpComplete,
   passwordLogin,
+  googleCallback,
   AuthBffError,
 } from "@/lib/auth/auth-bff";
 import { loginErrorMessage, type LoginOutcome } from "@/lib/auth/login-response";
@@ -270,15 +271,66 @@ export async function signInWithPassword(
       viewerCountry: h.get("cloudfront-viewer-country") ?? undefined,
       cfIpCountry: h.get("cf-ipcountry") ?? undefined,
     });
-    // Only the picker-vs-dashboard choice rides on this; a failed lookup
-    // must not fail a sign-in whose cookie is already minted.
-    const tenants = outcome.uid
-      ? await listMemberTenants(outcome.uid).catch(() => [])
-      : [];
-    const tenantId = outcome.kind === "complete" ? (outcome.tenantId ?? "") : "";
-    return await mapZitadelOutcome(outcome, tenantId, tenants.length > 1);
+    return await mapCognitoLogin(outcome);
   } catch (err) {
     return fail(err);
+  }
+}
+
+/**
+ * mapCognitoLogin is the post-login outcome handling shared by a Cognito
+ * password sign-in and a Google seller sign-in (both are marketplace-api
+ * /auth/login answers): forward the cookies, flag step-ups, and look up
+ * whether the account needs the tenant picker.
+ */
+async function mapCognitoLogin(
+  outcome: LoginOutcome & { uid: string; setCookies: string[] },
+): Promise<Result<SignInSuccess>> {
+  // Only the picker-vs-dashboard choice rides on this; a failed lookup
+  // must not fail a sign-in whose cookie is already minted.
+  const tenants = outcome.uid
+    ? await listMemberTenants(outcome.uid).catch(() => [])
+    : [];
+  const tenantId = outcome.kind === "complete" ? (outcome.tenantId ?? "") : "";
+  return await mapZitadelOutcome(outcome, tenantId, tenants.length > 1);
+}
+
+export type CognitoGoogleResult =
+  | { ok: true; kind: "seller"; returnTo: string; data: SignInSuccess }
+  | { ok: true; kind: "shopper"; storeSlug: string; returnTo: string; handoffCode: string }
+  | { ok: false; code: string; storeSlug?: string };
+
+/**
+ * finishCognitoGoogleSignIn is the Cognito-stack Google callback's call to
+ * marketplace-api (app/auth/google/callback/route.ts). A seller answer goes
+ * through mapCognitoLogin exactly like a password sign-in; a shopper answer
+ * is passed back for the route to hand to the store. The browser's device
+ * headers are forwarded for the new-device guard, as signInWithPassword does.
+ */
+export async function finishCognitoGoogleSignIn(input: {
+  code: string;
+  state: string;
+  binding: string;
+}): Promise<CognitoGoogleResult> {
+  try {
+    const h = await headers();
+    const result = await googleCallback({
+      ...input,
+      userAgent: h.get("user-agent") ?? undefined,
+      forwardedFor: h.get("x-forwarded-for") ?? undefined,
+      viewerCountry: h.get("cloudfront-viewer-country") ?? undefined,
+      cfIpCountry: h.get("cf-ipcountry") ?? undefined,
+    });
+    if (result.kind === "shopper") return { ok: true, ...result };
+    const mapped = await mapCognitoLogin(result.login);
+    if (!mapped.ok) return { ok: false, code: mapped.code };
+    return { ok: true, kind: "seller", returnTo: result.returnTo, data: mapped.data };
+  } catch (err) {
+    if (err instanceof AuthBffError) {
+      return { ok: false, code: err.code, ...(err.storeSlug ? { storeSlug: err.storeSlug } : {}) };
+    }
+    console.error("google callback failed with an unexpected error", err);
+    return { ok: false, code: "internal_error" };
   }
 }
 

@@ -1242,7 +1242,7 @@ func main() {
 		})
 		giftCardThemeLoader := giftcard.NewStoreThemeLoader(conn, giftCardBrandingSvc, cfg.StorefrontBaseURLTemplate)
 		giftCardSvc := giftcard.NewServiceWithMailer(conn, giftCardRepo, giftCardMailer, giftCardThemeLoader, log)
-		giftCardHandler := admin.NewGiftCardHandler(giftCardSvc, log)
+		giftCardHandler := admin.NewGiftCardHandler(giftCardSvc, fgaClient, log)
 
 		// Loyalty M3 wiring.
 		loyaltyRepo := loyalty.NewRepository()

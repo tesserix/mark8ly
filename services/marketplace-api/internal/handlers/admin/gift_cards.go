@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/mark8ly/marketplace-api/internal/audit"
+	"github.com/mark8ly/marketplace-api/internal/authz"
 	"github.com/mark8ly/marketplace-api/internal/giftcard"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
@@ -16,13 +17,15 @@ import (
 // GiftCardHandler handles admin gift card endpoints.
 type GiftCardHandler struct {
 	svc    *giftcard.Service
+	roles  authz.Client   // answers whether the caller may see full codes
 	audit  *audit.Emitter // optional — nil-safe
 	logger *slog.Logger
 }
 
-// NewGiftCardHandler constructs a GiftCardHandler.
-func NewGiftCardHandler(svc *giftcard.Service, logger *slog.Logger) *GiftCardHandler {
-	return &GiftCardHandler{svc: svc, logger: logger}
+// NewGiftCardHandler constructs a GiftCardHandler. roles decides who sees
+// redeemable codes: staff and above; anyone else gets them masked.
+func NewGiftCardHandler(svc *giftcard.Service, roles authz.Client, logger *slog.Logger) *GiftCardHandler {
+	return &GiftCardHandler{svc: svc, roles: roles, logger: logger}
 }
 
 // WithAudit attaches an audit emitter so gift card lifecycle events show
@@ -60,9 +63,14 @@ func (h *GiftCardHandler) List(c *gin.Context) {
 		return
 	}
 
+	full := h.mayReadCodes(c)
 	out := make([]AdminGiftCardResponse, 0, len(cards))
 	for i := range cards {
-		out = append(out, toAdminGiftCardResponse(&cards[i]))
+		resp := toAdminGiftCardResponse(&cards[i])
+		if !full {
+			resp.maskCode()
+		}
+		out = append(out, resp)
 	}
 
 	totalPages := int(total) / pageSize
@@ -79,6 +87,20 @@ func (h *GiftCardHandler) List(c *gin.Context) {
 			"total_pages": totalPages,
 		},
 	})
+}
+
+// mayReadCodes reports whether the caller is staff or above. A viewer can
+// read gift cards but must never receive a redeemable code; any doubt
+// (no client, a failed check) masks.
+func (h *GiftCardHandler) mayReadCodes(c *gin.Context) bool {
+	if h.roles == nil {
+		return false
+	}
+	ok, err := h.roles.Check(c.Request.Context(), c.GetString("user_id"), string(authz.RoleStaff), c.GetString("tenant_id"))
+	if err != nil && h.logger != nil {
+		h.logger.Warn("gift card code role check failed; masking", "err", err)
+	}
+	return err == nil && ok
 }
 
 // Issue handles POST /admin/stores/:storeId/gift-cards.
@@ -157,6 +179,9 @@ func (h *GiftCardHandler) Get(c *gin.Context) {
 	resp := AdminGiftCardDetailResponse{
 		AdminGiftCardResponse: toAdminGiftCardResponse(gc),
 		Transactions:          txnResponses,
+	}
+	if !h.mayReadCodes(c) {
+		resp.maskCode()
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": resp})

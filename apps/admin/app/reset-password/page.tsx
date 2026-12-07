@@ -25,7 +25,7 @@ export default async function ResetPasswordPage({
 
   return (
     <>
-      <BrandBar />
+      <BrandBar homeHref="/login" />
       <main id="main" className="px-6 py-16 sm:py-24">
         <div className="mx-auto w-full max-w-md">
           <ResetPasswordForm email={email} />

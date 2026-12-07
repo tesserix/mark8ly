@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { listCoupons, type ListCouponsQuery } from "@/lib/api/coupons-api";
 
@@ -52,6 +52,7 @@ export default async function CouponsPage({ searchParams }: CouponsPageProps) {
   return (
           <main className="flex flex-col gap-8">
         <CouponsListHeader canCreate={canCreate} />
+        <ReadOnlyFor route="/marketing/coupons" />
         <CouponsListFilters />
         <hr className="border-border-subtle" />
         {coupons.length === 0 ? (

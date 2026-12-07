@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
 import { SafeLink } from "@/components/SafeLink";
@@ -41,7 +41,7 @@ export default async function ProductsPage({
 
   if (!currentStore) {
     return (
-      <AdminPage eyebrow="Catalogue" title="Products" description={description}>
+      <AdminPage readOnlyNotice={<ReadOnlyFor route="/products" />} eyebrow="Catalogue" title="Products" description={description}>
         <ProductsListEmpty variant="no-products" />
       </AdminPage>
     );
@@ -83,7 +83,7 @@ export default async function ProductsPage({
   };
 
   return (
-    <AdminPage
+    <AdminPage readOnlyNotice={<ReadOnlyFor route="/products" />}
       eyebrow="Catalogue"
       title="Products"
       description={description}

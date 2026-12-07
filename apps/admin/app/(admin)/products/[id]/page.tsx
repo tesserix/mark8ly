@@ -3,7 +3,7 @@
 // Product detail edit page. Fetches the product + categories server-side
 // and renders the shared ProductForm in "edit" mode.
 
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor, WriteControls } from "@/components/layout/NoAccess";
 import { notFound } from "next/navigation";
 
 import { getServerSessionContext } from "@/lib/auth/serverSession";
@@ -55,20 +55,23 @@ export default async function ProductDetailPage({ params }: PageProps) {
           { label: product.title },
         ]}
       />
-      <ProductForm
-        mode="edit"
-        storeId={currentStore.id}
-        initialProduct={product}
-        categories={categories}
-        currencyCode={currentStore.currency_code}
-        storeCountryCode={currentStore.country_code}
-        canDelete={role === "owner"}
-        canArchive={role === "owner" || role === "admin"}
-        session={{ userId, tenantId }}
-        storeSlug={currentStore.slug}
-        warehouses={warehouses}
-        initialPersonalisationFields={personalisationFields}
-      />
+      <ReadOnlyFor route="/products/[id]" />
+      <WriteControls route="/products/[id]">
+        <ProductForm
+          mode="edit"
+          storeId={currentStore.id}
+          initialProduct={product}
+          categories={categories}
+          currencyCode={currentStore.currency_code}
+          storeCountryCode={currentStore.country_code}
+          canDelete={role === "owner"}
+          canArchive={role === "owner" || role === "admin"}
+          session={{ userId, tenantId }}
+          storeSlug={currentStore.slug}
+          warehouses={warehouses}
+          initialPersonalisationFields={personalisationFields}
+        />
+      </WriteControls>
     </main>
   );
 }

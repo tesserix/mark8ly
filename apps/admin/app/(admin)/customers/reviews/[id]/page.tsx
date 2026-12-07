@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor, WriteControls } from "@/components/layout/NoAccess";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -61,6 +61,7 @@ export default async function ReviewDetailPage({
           { label: review.title || "Untitled review" },
         ]}
       />
+      <ReadOnlyFor route="/customers/reviews/[id]" />
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-2">
@@ -113,12 +114,15 @@ export default async function ReviewDetailPage({
               </h2>
               <ReviewReplyList replies={review.replies} />
               <div className="pt-2">
-                <ReviewReplyForm reviewId={review.id} />
+                <WriteControls route="/customers/reviews/[id]">
+                  <ReviewReplyForm reviewId={review.id} />
+                </WriteControls>
               </div>
             </section>
           </div>
 
           <aside className="flex flex-col gap-8 lg:w-72 lg:shrink-0 lg:sticky lg:top-8 lg:self-start">
+            <WriteControls route="/customers/reviews/[id]" className="flex flex-col gap-8">
             <section className="flex flex-col gap-3">
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-foreground-tertiary">
                 Actions
@@ -192,6 +196,7 @@ export default async function ReviewDetailPage({
                 </div>
               </dl>
             </section>
+            </WriteControls>
           </aside>
         </div>
       </section>

@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getCoupon } from "@/lib/api/coupons-api";
 import { Breadcrumbs } from "@/components/layout";
@@ -38,6 +38,7 @@ export default async function CouponDetailPage({
           { label: response.data.code },
         ]}
       />
+      <ReadOnlyFor route="/marketing/coupons/[id]" />
 
       <header className="flex flex-col gap-2">
         <p className="eyebrow">Coupon</p>

@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { revalidatePath } from "next/cache";
 import {
   canEditSettings,
@@ -41,6 +41,7 @@ export default async function LoyaltyPage() {
           <p className="max-w-2xl text-base leading-7 text-foreground-secondary">
             Configure your loyalty program, view members, and manage referrals.
           </p>
+          <ReadOnlyFor route="/marketing/loyalty" />
         </header>
 
         {currentStore ? (

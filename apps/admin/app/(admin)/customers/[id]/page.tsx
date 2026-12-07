@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor, WriteControls } from "@/components/layout/NoAccess";
 import { notFound } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/layout";
@@ -51,6 +51,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           { label: displayName },
         ]}
       />
+      <ReadOnlyFor route="/customers/[id]" />
 
       <CustomerDetailHeader customer={customer} />
 
@@ -64,6 +65,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
 
         <aside className="flex flex-col gap-8 lg:sticky lg:top-8 lg:self-start">
+          <WriteControls route="/customers/[id]" className="flex flex-col gap-8">
           <CustomerTagsEditor
             customerId={customer.id}
             initialTags={customer.tags}
@@ -84,6 +86,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
               unblockAction={unblockCustomerAction}
             />
           </div>
+          </WriteControls>
         </aside>
       </div>
     </main>

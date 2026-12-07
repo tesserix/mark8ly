@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor, WriteControls } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getTicket } from "@/lib/api/marketplace-api";
 import { Breadcrumbs } from "@/components/layout";
@@ -39,6 +39,7 @@ export default async function TicketDetailPage({
           { label: ticket ? `#${ticket.id.slice(0, 8)}` : "Not found" },
         ]}
       />
+      <ReadOnlyFor route="/support/tickets/[id]" />
 
       {!ticket ? (
         <div className="py-12 text-center" role="alert">
@@ -50,7 +51,9 @@ export default async function TicketDetailPage({
           </p>
         </div>
       ) : (
-        <TicketDetail ticket={ticket} />
+        <WriteControls route="/support/tickets/[id]">
+          <TicketDetail ticket={ticket} />
+        </WriteControls>
       )}
     </div>
   );

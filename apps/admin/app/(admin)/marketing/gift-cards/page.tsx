@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { listGiftCards, type ListGiftCardsQuery } from "@/lib/api/marketplace-api";
 import { GiftCardsList } from "@/components/marketing/gift-cards/GiftCardsList";
@@ -50,6 +50,7 @@ export default async function GiftCardsPage({ searchParams }: GiftCardsPageProps
             </Link>
           )}
         </div>
+        <ReadOnlyFor route="/marketing/gift-cards" />
 
         {giftCards.length === 0 ? (
           <GiftCardsListEmpty variant="no-gift-cards" canIssue={canIssue} />

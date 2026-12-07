@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
 import { AdminPage } from "@/components/layout";
@@ -27,7 +27,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
 
   if (!currentStore) {
     return (
-      <AdminPage eyebrow="Operations" title="Orders" description={DESCRIPTION}>
+      <AdminPage readOnlyNotice={<ReadOnlyFor route="/orders" />} eyebrow="Operations" title="Orders" description={DESCRIPTION}>
         <OrdersListEmpty variant="no-orders" />
       </AdminPage>
     );
@@ -49,7 +49,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const isEmpty = orders.length === 0;
 
   return (
-    <AdminPage eyebrow="Operations" title="Orders" description={DESCRIPTION}>
+    <AdminPage readOnlyNotice={<ReadOnlyFor route="/orders" />} eyebrow="Operations" title="Orders" description={DESCRIPTION}>
       <OrdersFilterBar query={query} total={meta.total} clearable={hasActiveFilters} />
       {isEmpty ? (
         <OrdersListEmpty

@@ -13,6 +13,9 @@
 // When a route's role changes there, change the row here; page-access.test.ts
 // pins the table so the change is deliberate.
 //
+// A viewer reads the business but changes nothing (owner decision
+// 2026-12-07); settings stay admin or above.
+//
 // Roles rank as authz.rolePriority does: owner > admin > staff > viewer.
 // "sell" is can_sell_in_store: cashier, or staff and above. A cashier is
 // outside the ranking and reaches only "sell" pages. Store-scoped roles
@@ -34,44 +37,44 @@ export interface PageAccess {
 // Keys are route patterns; a [segment] matches any value, and the longest
 // matching key wins, so "/orders" covers "/orders/[id]" unless listed.
 export const PAGE_ACCESS: Record<string, PageAccess> = {
-  // R GET /dashboard, /dashboard/metrics/*, /dashboard/setup-progress: staff
-  "/dashboard": { title: "Dashboard", view: "staff" },
+  // R GET /dashboard, /dashboard/metrics/*, /dashboard/setup-progress: viewer
+  "/dashboard": { title: "Dashboard", view: "viewer" },
 
-  // R products GET staff; POST/PATCH admin, DELETE owner
-  "/products": { title: "Products", view: "staff", edit: "admin" },
+  // R products GET viewer; POST/PATCH admin, DELETE owner
+  "/products": { title: "Products", view: "viewer", edit: "admin" },
   "/products/new": { title: "New product", view: "admin", edit: "admin" },
-  "/products/[id]": { title: "Products", view: "staff", edit: "admin" },
-  // R categories GET staff; writes admin
-  "/products/categories": { title: "Categories", view: "staff", edit: "admin" },
+  "/products/[id]": { title: "Products", view: "viewer", edit: "admin" },
+  // R categories GET viewer; writes admin
+  "/products/categories": { title: "Categories", view: "viewer", edit: "admin" },
   // A CSVImportRole admin (history is CSVImportViewRole staff, but the page is the upload)
   "/products/import": { title: "Import products", view: "admin", edit: "admin" },
 
-  // A OrdersViewRole staff, OrdersEditRole admin
-  "/orders": { title: "Orders", view: "staff", edit: "admin" },
-  // A ReturnsViewRole staff, ReturnsEditRole admin
-  "/orders/returns": { title: "Returns & replacements", view: "staff", edit: "admin" },
+  // A OrdersViewRole viewer, OrdersEditRole admin
+  "/orders": { title: "Orders", view: "viewer", edit: "admin" },
+  // A ReturnsViewRole viewer, ReturnsEditRole admin
+  "/orders/returns": { title: "Returns & replacements", view: "viewer", edit: "admin" },
   // A InStoreSellRole = can_sell_in_store
   "/sell": { title: "In-store sale", view: "sell", edit: "sell" },
 
-  // A CustomersViewRole staff, CustomersEditRole admin
-  "/customers": { title: "Customers", view: "staff", edit: "admin" },
-  // A ReviewsViewRole staff, ReviewsEditRole admin
-  "/customers/reviews": { title: "Reviews", view: "staff", edit: "admin" },
+  // A CustomersViewRole viewer, CustomersEditRole admin
+  "/customers": { title: "Customers", view: "viewer", edit: "admin" },
+  // A ReviewsViewRole viewer, ReviewsEditRole admin
+  "/customers/reviews": { title: "Reviews", view: "viewer", edit: "admin" },
 
-  // A CampaignsViewRole staff, CampaignsEditRole admin (segments share them)
-  "/marketing/campaigns": { title: "Campaigns", view: "staff", edit: "admin" },
+  // A CampaignsViewRole viewer, CampaignsEditRole admin (segments share them)
+  "/marketing/campaigns": { title: "Campaigns", view: "viewer", edit: "admin" },
   "/marketing/campaigns/new": { title: "New campaign", view: "admin", edit: "admin" },
-  "/marketing/segments": { title: "Segments", view: "staff", edit: "admin" },
+  "/marketing/segments": { title: "Segments", view: "viewer", edit: "admin" },
   "/marketing/segments/new": { title: "New segment", view: "admin", edit: "admin" },
   "/marketing/segments/[id]/edit": { title: "Edit segment", view: "admin", edit: "admin" },
-  // R coupons GET staff; writes admin
-  "/marketing/coupons": { title: "Coupons", view: "staff", edit: "admin" },
+  // R coupons GET viewer; writes admin
+  "/marketing/coupons": { title: "Coupons", view: "viewer", edit: "admin" },
   "/marketing/coupons/new": { title: "New coupon", view: "admin", edit: "admin" },
-  // A GiftCardsViewRole staff, GiftCardsEditRole admin
-  "/marketing/gift-cards": { title: "Gift cards", view: "staff", edit: "admin" },
+  // A GiftCardsViewRole viewer, GiftCardsEditRole admin
+  "/marketing/gift-cards": { title: "Gift cards", view: "viewer", edit: "admin" },
   "/marketing/gift-cards/new": { title: "Issue gift card", view: "admin", edit: "admin" },
-  // A LoyaltyViewRole staff, LoyaltyEditRole admin
-  "/marketing/loyalty": { title: "Loyalty", view: "staff", edit: "admin" },
+  // A LoyaltyViewRole viewer, LoyaltyEditRole admin
+  "/marketing/loyalty": { title: "Loyalty", view: "viewer", edit: "admin" },
 
   // P stores list + locations are member reads; writes can_manage_stores /
   // can_edit_settings (owner, admin)
@@ -85,9 +88,9 @@ export const PAGE_ACCESS: Record<string, PageAccess> = {
   // R supported-providers, payments GET, settings/tax GET: admin; PUT owner
   "/settings/payments": { title: "Payments", view: "admin", edit: "owner" },
   // R supported-providers, settings/shipping GET, warehouses GET,
-  // settings/delivery: admin. Carrier and warehouse writes are owner;
-  // delivery writes are admin, so admin can change part of the page.
-  "/settings/shipping": { title: "Shipping", view: "admin", edit: "admin" },
+  // settings/delivery: admin. Carrier and warehouse writes are owner, so the
+  // page is editable for owners only (delivery writes allow admin too).
+  "/settings/shipping": { title: "Shipping", view: "admin", edit: "owner" },
   // R GET/PUT /in-store/settings: admin
   "/settings/in-store": { title: "In-store sales", view: "admin", edit: "admin" },
   // P GET /internal/tenants/:id/members has no role check (any member);
@@ -97,15 +100,15 @@ export const PAGE_ACCESS: Record<string, PageAccess> = {
   "/settings/sso": { title: "Single sign-on", view: "admin", edit: "owner" },
   // A AuditLogsViewRole staff
   "/settings/audit-logs": { title: "Audit logs", view: "staff" },
-  // A AccountViewRole staff, AccountEditRole admin
-  "/settings/account": { title: "Account", view: "staff", edit: "admin" },
+  // A AccountViewRole viewer, AccountEditRole admin
+  "/settings/account": { title: "Account", view: "viewer", edit: "admin" },
   // P testimonial: can_edit_store_settings (tenant admin+) to read; the
   // handler lets only the owner write
   "/settings/testimonial": { title: "Your testimonial", view: "admin", edit: "owner" },
   // auth-bff: the signed-in user's own sign-in methods
   "/settings/security": { title: "Security", view: "viewer", edit: "viewer" },
-  // A NotificationsViewRole staff, NotificationsEditRole staff
-  "/settings/notifications": { title: "Notifications", view: "staff", edit: "staff" },
+  // A NotificationsViewRole viewer, NotificationsEditRole staff
+  "/settings/notifications": { title: "Notifications", view: "viewer", edit: "staff" },
   // A SubscriptionViewRole admin, SubscriptionEditRole owner
   "/settings/billing": { title: "Billing", view: "admin", edit: "owner" },
   // R tax routes are SubscriptionEditRole (owner); the pages are only the form
@@ -116,8 +119,9 @@ export const PAGE_ACCESS: Record<string, PageAccess> = {
   // subscription downgrade flow: SubscriptionViewRole admin, edit owner
   "/stores/close-before-downgrade": { title: "Close stores", view: "admin", edit: "owner" },
 
-  // A TicketsViewRole staff, TicketsEditRole staff
-  "/support/tickets": { title: "Support tickets", view: "staff", edit: "staff" },
+  // A TicketsViewRole viewer, TicketsEditRole staff
+  "/support/tickets": { title: "Support tickets", view: "viewer", edit: "staff" },
+  "/support/tickets/new": { title: "New ticket", view: "staff", edit: "staff" },
   // Static help articles
   "/support/help": { title: "Help Center", view: "viewer" },
   // tesserix platform tickets: service-to-service, tenant-scoped, no role check

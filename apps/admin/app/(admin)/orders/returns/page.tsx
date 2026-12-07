@@ -4,7 +4,8 @@
 // component (ReturnsInbox) via the same-origin proxy under
 // /api/admin/stores/:storeId/returns/*.
 
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
+import { canEdit } from "@/lib/auth/page-access";
 import { AdminPage } from "@/components/layout";
 import { ReturnsInbox } from "@/components/orders/ReturnsInbox";
 import { listReturns } from "@/lib/api/marketplace-api";
@@ -18,11 +19,11 @@ export default async function ReturnsPage() {
   if (denied) return denied;
 
   const session = await getServerSessionContext();
-  const { currentStore, userId, tenantId } = session;
+  const { currentStore, userId, tenantId, role } = session;
 
   if (!currentStore) {
     return (
-      <AdminPage eyebrow="Operations" title="Returns & replacements" description={DESCRIPTION}>
+      <AdminPage readOnlyNotice={<ReadOnlyFor route="/orders/returns" />} eyebrow="Operations" title="Returns & replacements" description={DESCRIPTION}>
         <p className="text-sm text-foreground-tertiary">
           Select a store to view return requests.
         </p>
@@ -34,7 +35,7 @@ export default async function ReturnsPage() {
     (await listReturns(currentStore.id, { userId, tenantId })) ?? [];
 
   return (
-    <AdminPage
+    <AdminPage readOnlyNotice={<ReadOnlyFor route="/orders/returns" />}
       eyebrow="Operations"
       title="Returns & replacements"
       description={DESCRIPTION}
@@ -42,6 +43,7 @@ export default async function ReturnsPage() {
       <ReturnsInbox
         storeId={currentStore.id}
         initialReturns={initialReturns}
+        editable={canEdit(role, "/orders/returns")}
       />
     </AdminPage>
   );

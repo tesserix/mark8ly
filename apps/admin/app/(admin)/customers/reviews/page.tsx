@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { ReviewsList } from "@/components/customers/reviews/ReviewsList";
 import { ReviewsListEmpty } from "@/components/customers/reviews/ReviewsListEmpty";
 import { ReviewsListHeader } from "@/components/customers/reviews/ReviewsListHeader";
@@ -88,6 +88,7 @@ export default async function ReviewsPage({ searchParams }: ReviewsPageProps) {
         aria-labelledby="reviews-heading"
       >
         <ReviewsListHeader activeStatus={query.status} />
+        <ReadOnlyFor route="/customers/reviews" />
 
         {isEmpty ? (
           <ReviewsListEmpty

@@ -1,7 +1,7 @@
 import { noAccess } from "@/components/layout/NoAccess";
+import { canEdit } from "@/lib/auth/page-access";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import {
-  canEditSettings,
   getServerSessionContext,
 } from "@/lib/auth/serverSession";
 import { getNotificationPreferences } from "@/lib/api/settings-tier2-api";
@@ -17,7 +17,7 @@ export default async function NotificationSettingsPage() {
   const { tenantName, email, role, memberships, tenantId, userId, currentStore } =
     await getServerSessionContext();
 
-  const editable = canEditSettings(role);
+  const editable = canEdit(role, "/settings/notifications");
 
   return (
           <AdminPage

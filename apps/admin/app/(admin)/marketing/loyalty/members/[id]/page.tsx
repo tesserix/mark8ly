@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import {
   canEditSettings,
   getServerSessionContext,
@@ -51,6 +51,7 @@ export default async function MemberDetailPage({
             { label: "Not found" },
           ]}
         />
+        <ReadOnlyFor route="/marketing/loyalty/members/[id]" />
         <p className="text-sm text-foreground-tertiary">Member not found.</p>
       </div>
     );
@@ -80,6 +81,7 @@ export default async function MemberDetailPage({
           { label: displayName },
         ]}
       />
+      <ReadOnlyFor route="/marketing/loyalty/members/[id]" />
       <MemberDetailPanel
         member={result.data}
         transactions={result.transactions}

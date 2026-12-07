@@ -1,4 +1,4 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getCampaign } from "@/lib/api/campaigns-api";
 import { Breadcrumbs } from "@/components/layout";
@@ -58,6 +58,7 @@ export default async function CampaignDetailPage({
           { label: campaign.name || "Campaign" },
         ]}
       />
+      <ReadOnlyFor route="/marketing/campaigns/[id]" />
       <CampaignAnalytics campaign={campaign} />
     </main>
   );

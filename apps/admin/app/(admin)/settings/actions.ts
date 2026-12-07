@@ -35,6 +35,7 @@ import type {
   AuditLogsQuery,
 } from "@/lib/api/settings-tier2-api";
 import { canEditSettings, resolveStoreId } from "@/lib/auth/serverSession";
+import { canEdit } from "@/lib/auth/page-access";
 import { deleteTenantAccount, PlatformApiError, type ExitReason } from "@/lib/api/platform-api";
 import type { TenantRole } from "@/lib/api/platform-api";
 
@@ -387,7 +388,8 @@ export async function updateNotificationPreferencesAction(
 ): Promise<ActionResult> {
   const { userId, tenantId, email, role, storeId } = await getSession();
   if (!userId || !tenantId || !storeId) return noSession();
-  if (!canEditSettings(role)) return forbidden();
+  // NotificationsEditRole is staff: staff manage their own notifications.
+  if (!canEdit(role, "/settings/notifications")) return forbidden();
 
   const result = await updatePrefsApi(storeId, prefs, { userId, tenantId, email });
   if (!result.ok) {

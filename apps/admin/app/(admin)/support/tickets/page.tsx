@@ -1,4 +1,5 @@
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
+import { canView } from "@/lib/auth/page-access";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
@@ -53,6 +54,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
               team.
             </p>
           </div>
+          {canView(role, "/support/tickets/new") && (
           <Link
             href="/support/tickets/new"
             className="inline-flex h-11 min-h-[44px] shrink-0 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
@@ -60,7 +62,9 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
             <Plus className="h-4 w-4" aria-hidden="true" />
             New ticket
           </Link>
+          )}
         </header>
+        <ReadOnlyFor route="/support/tickets" />
 
         {!currentStore ? (
           <p className="text-sm text-danger" role="alert">

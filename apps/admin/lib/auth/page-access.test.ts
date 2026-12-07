@@ -15,12 +15,29 @@ describe("canView / canEdit", () => {
     expect(canEdit("owner", "/settings/domains")).toBe(true);
   });
 
-  // Staff-gated reads (RequireTenantRelation(RoleStaff)) exclude a viewer.
-  it("keeps a viewer out of staff-gated pages", () => {
-    expect(canView("staff", "/orders")).toBe(true);
-    expect(canView("viewer", "/orders")).toBe(false);
-    expect(canView("viewer", "/settings/stores")).toBe(true);
-    expect(canEdit("viewer", "/settings/stores")).toBe(false);
+  // A viewer reads the business, changes nothing, and sees no settings.
+  it("lets a viewer read business pages but not change them", () => {
+    for (const path of ["/dashboard", "/orders", "/orders/o1", "/products", "/customers", "/marketing/coupons", "/support/tickets", "/settings/notifications", "/settings/account"]) {
+      expect(canView("viewer", path), path).toBe(true);
+      expect(canEdit("viewer", path), path).toBe(false);
+    }
+    for (const path of ["/settings/payments", "/settings/shipping", "/settings/domains", "/settings/in-store", "/settings/billing", "/support/tickets/new", "/products/new"]) {
+      expect(canView("viewer", path), path).toBe(false);
+    }
+  });
+
+  it("keeps Domains, Payments and Shipping writes for the owner", () => {
+    for (const path of ["/settings/domains", "/settings/payments", "/settings/shipping"]) {
+      expect(canView("admin", path)).toBe(true);
+      expect(canEdit("admin", path)).toBe(false);
+      expect(canEdit("owner", path)).toBe(true);
+      expect(canView("staff", path)).toBe(false);
+    }
+  });
+
+  it("lets staff change their notification preferences", () => {
+    expect(canEdit("staff", "/settings/notifications")).toBe(true);
+    expect(canEdit("viewer", "/settings/notifications")).toBe(false);
   });
 
   it("lets a cashier reach only the sale screen", () => {
@@ -33,9 +50,9 @@ describe("canView / canEdit", () => {
   it("matches dynamic segments and the longest pattern", () => {
     expect(accessFor("/orders/0b6c")?.title).toBe("Orders");
     expect(accessFor("/marketing/segments/abc/edit")?.view).toBe("admin");
-    expect(accessFor("/marketing/segments")?.view).toBe("staff");
+    expect(accessFor("/marketing/segments")?.view).toBe("viewer");
     expect(accessFor("/products/new")?.view).toBe("admin");
-    expect(accessFor("/products/123")?.view).toBe("staff");
+    expect(accessFor("/products/123")?.view).toBe("viewer");
     expect(accessFor("/settings/billing/plan-change?x=1")?.title).toBe("Billing");
   });
 
@@ -67,47 +84,48 @@ describe("PAGE_ACCESS pin", () => {
       Object.entries(PAGE_ACCESS).map(([k, v]) => [k, `${v.view}/${v.edit ?? "-"}`]),
     );
     expect(flat).toEqual({
-      "/dashboard": "staff/-",
-      "/products": "staff/admin",
+      "/dashboard": "viewer/-",
+      "/products": "viewer/admin",
       "/products/new": "admin/admin",
-      "/products/[id]": "staff/admin",
-      "/products/categories": "staff/admin",
+      "/products/[id]": "viewer/admin",
+      "/products/categories": "viewer/admin",
       "/products/import": "admin/admin",
-      "/orders": "staff/admin",
-      "/orders/returns": "staff/admin",
+      "/orders": "viewer/admin",
+      "/orders/returns": "viewer/admin",
       "/sell": "sell/sell",
-      "/customers": "staff/admin",
-      "/customers/reviews": "staff/admin",
-      "/marketing/campaigns": "staff/admin",
+      "/customers": "viewer/admin",
+      "/customers/reviews": "viewer/admin",
+      "/marketing/campaigns": "viewer/admin",
       "/marketing/campaigns/new": "admin/admin",
-      "/marketing/segments": "staff/admin",
+      "/marketing/segments": "viewer/admin",
       "/marketing/segments/new": "admin/admin",
       "/marketing/segments/[id]/edit": "admin/admin",
-      "/marketing/coupons": "staff/admin",
+      "/marketing/coupons": "viewer/admin",
       "/marketing/coupons/new": "admin/admin",
-      "/marketing/gift-cards": "staff/admin",
+      "/marketing/gift-cards": "viewer/admin",
       "/marketing/gift-cards/new": "admin/admin",
-      "/marketing/loyalty": "staff/admin",
+      "/marketing/loyalty": "viewer/admin",
       "/settings/stores": "viewer/admin",
       "/settings/themes": "staff/admin",
       "/settings/pages": "staff/admin",
       "/settings/domains": "admin/owner",
       "/settings/payments": "admin/owner",
-      "/settings/shipping": "admin/admin",
+      "/settings/shipping": "admin/owner",
       "/settings/in-store": "admin/admin",
       "/settings/team": "viewer/admin",
       "/settings/sso": "admin/owner",
       "/settings/audit-logs": "staff/-",
-      "/settings/account": "staff/admin",
+      "/settings/account": "viewer/admin",
       "/settings/testimonial": "admin/owner",
       "/settings/security": "viewer/viewer",
-      "/settings/notifications": "staff/staff",
+      "/settings/notifications": "viewer/staff",
       "/settings/billing": "admin/owner",
       "/settings/attestation": "owner/owner",
       "/settings/tax-id": "owner/owner",
       "/settings/webhooks": "staff/admin",
       "/stores/close-before-downgrade": "admin/owner",
-      "/support/tickets": "staff/staff",
+      "/support/tickets": "viewer/staff",
+      "/support/tickets/new": "staff/staff",
       "/support/help": "viewer/-",
       "/support/platform": "viewer/viewer",
     });

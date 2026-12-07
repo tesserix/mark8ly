@@ -40,10 +40,12 @@ describe("navigationFor", () => {
     expect(hrefs("admin")).toContain("/settings/shipping");
   });
 
-  it("drops a section whose pages a viewer cannot read", () => {
-    const viewer = navigationFor("viewer", true);
-    expect(viewer.map((s) => s.key)).not.toContain("marketing");
-    expect(hrefs("viewer")).not.toContain("/dashboard");
-    expect(hrefs("viewer")).toEqual(expect.arrayContaining(["/settings/stores", "/settings/team", "/support/help"]));
+  // A viewer reads the business but sees no settings that need admin.
+  it("shows a viewer the business pages and no admin settings", () => {
+    const viewer = hrefs("viewer");
+    expect(viewer).toEqual(expect.arrayContaining(["/dashboard", "/products", "/orders", "/customers", "/marketing/coupons", "/support/tickets", "/settings/notifications"]));
+    for (const href of ["/settings/payments", "/settings/shipping", "/settings/domains", "/settings/in-store", "/settings/billing", "/sell"]) {
+      expect(viewer).not.toContain(href);
+    }
   });
 });

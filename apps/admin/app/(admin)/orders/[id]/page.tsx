@@ -4,7 +4,7 @@
 // composes the editorial detail layout: header (number + status badges) →
 // items table → addresses → totals → actions bar (client component).
 
-import { noAccess } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor, WriteControls } from "@/components/layout/NoAccess";
 import { notFound } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/layout";
@@ -67,6 +67,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
           { label: order.order_number },
         ]}
       />
+      <ReadOnlyFor route="/orders/[id]" />
 
       {/* Masthead — serif order number + serif grand total on a single
           baseline. Meta row carries placed date, customer, item count. */}
@@ -109,6 +110,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
         {/* Aside — sticky action workspace. All three sections use the
             hairline system; no elevated cards inside. */}
         <aside className="flex flex-col gap-8 lg:sticky lg:top-8 lg:self-start">
+          <WriteControls route="/orders/[id]" className="flex flex-col gap-8">
           <InStoreSaleCard order={order} />
           <OrderActionsBar order={order} shipmentStatus={shipment?.status ?? null} />
           {showsShipping(order) ? (
@@ -159,6 +161,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
               />
             </div>
           ) : null}
+          </WriteControls>
         </aside>
       </div>
     </main>

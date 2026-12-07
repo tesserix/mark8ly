@@ -195,24 +195,22 @@ every call is a no-op, and the route is not registered.
 ## Local development topology
 
 ```
-make dev → docker compose -f infra/dev/docker-compose.yml up
+make dev → docker compose -f infra/dev/docker-compose.yml up --build
 
-postgres           :5432   platform_api, auth_bff, openfga databases
-firebase-emulator  :9099   GIP identity emulator
-openfga            :8089   http :8090 grpc
-openfga-migrate    init    runs openfga migrate then exits
-fga-seed           init    creates the mark8ly-platform store + model
-gip-seed           init    creates platform / mp-internal / mp-customer tenants
-platform-api       :8086   migrations run via a separate init container
-auth-bff           :8080
-apps/onboarding    :4201   Next.js dev server (npm workspace)
+postgres                 :5432   marketplace_db (public + "platform" schema)
+cognito-seed             init    copies the fixed Sellers/Shoppers pools into cognito-local's volume
+cognito-local            :9229   Cognito stand-in (pools local_sellers, local_shoppers)
+marketplace-api-migrate  init    migrate up
+platform-migrate         init    platform-migrate up ("platform" schema)
+platform-seed            init    countries, states, currencies, timezones
+marketplace-api          :8091   MODE=both; former platform-api under /platform
+apps/*                   :4201-4203  Next.js dev servers on the host
 ```
 
-Everything is wired so that a fresh clone + `make dev` brings the
-entire dependency graph up in one command. The `postgres-init.sh`
-script creates the three databases the first time the volume is empty;
-every service owns its own database and runs its own migrations in
-its own init container.
+This is the AWS shape (infra/aws/sst.config.ts) on one machine:
+IDENTITY_PROVIDER=cognito, AUTHZ_BACKEND=postgres, AUTH_ROUTES_ENABLED=true.
+The AWS SDK reaches cognito-local through
+AWS_ENDPOINT_URL_COGNITO_IDENTITY_PROVIDER.
 
 ## Where the tests live
 

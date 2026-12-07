@@ -58,9 +58,9 @@ npm workspaces.
 # 1. Install JS deps (npm workspaces)
 npm install
 
-# 2. Pull local secrets + bring up the local stack
-#    Postgres, OpenFGA, Firebase Auth emulator, platform-api,
-#    auth-bff, marketplace-api, onboarding, admin, storefront.
+# 2. Bring up the local stack: Postgres, cognito-local (Cognito
+#    stand-in) and marketplace-api on :8091 (see infra/dev/docker-compose.yml).
+#    The Next apps run on the host (`cd apps/<app> && npm run dev`).
 make dev
 
 # 3. Visit
@@ -69,11 +69,9 @@ open http://localhost:4202    # admin (once a tenant exists)
 open http://localhost:4203    # storefront
 ```
 
-`make dev` shells out to `make dev-secrets` first, which populates
-`infra/dev/.env.local` from GCP Secret Manager. Run
-`gcloud auth application-default login` once if this is your first
-time. Without GCP access, drop a hand-written `.env.local` in
-`infra/dev/` with your GIP/OpenFGA values and `make dev` will use it.
+`make dev` needs no cloud credentials: every value the stack reads is a
+dev-only constant in `infra/dev/docker-compose.yml`, mirroring the AWS
+configuration in `infra/aws/sst.config.ts`.
 
 ## Common commands
 
@@ -203,8 +201,8 @@ WIF provider + CI service account are repo variables.
 ## Environment files
 
 Every app and service ships a `.env.example` listing every variable it
-reads. `make dev-secrets` injects values from GCP Secret Manager into
-the compose stack so secrets never land in the repo.
+reads. The local compose stack uses dev-only constants; deployed
+environments read real values from their secret stores.
 
 ```
 apps/admin/.env.example

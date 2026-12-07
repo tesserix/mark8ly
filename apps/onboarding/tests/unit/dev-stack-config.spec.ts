@@ -4,15 +4,6 @@ import { expect, test } from "@playwright/test";
 
 const root = join(__dirname, "../../../..");
 
-// GIP was removed on 2026-09-08 (#GIP removal, 21/21). A secret loader that
-// still pulls GIP_* values makes `make dev` depend on GCP for credentials
-// nothing reads, which is why the local stack was unusable.
-test("the dev secret loader no longer pulls GIP values", () => {
-  const sh = readFileSync(join(root, "infra/dev/load-secrets.sh"), "utf8");
-  expect(sh).not.toMatch(/GIP_/);
-  expect(sh).not.toMatch(/NEXT_PUBLIC_GIP_/);
-});
-
 // The compose header told developers auth-bff talks to Google Identity
 // Platform. It does not, and a stale orientation comment is worse than none.
 test("the compose header does not claim a GIP dependency", () => {
@@ -86,43 +77,40 @@ test('no docker-compose service uses a bare command: ["up"]', () => {
   }
 });
 
-// platform-api must reach marketplace-api by its compose name (#858).
-//
-// Its config default is the production k8s DNS name. Unset here, every
-// onboarding Complete fails DNS three times with backoff -- ensure-self-vendor,
-// ensure-self-store, ensure-subscription -- taking ~20s and logging
-// "THIS STORE HAS NO TRIAL CLOCK". The store is still created and the request
-// still returns 200, so nothing fails: the dev stack silently produced
-// trial-less stores, and the e2e specs merely timed out at 15s looking like a
-// backend problem.
-test("platform-api reaches marketplace-api by its compose service name", () => {
+// The platform half of marketplace-api must reach the marketplace half by
+// loopback (#858). Its config default is the production k8s DNS name; unset,
+// every onboarding Complete fails DNS three times with backoff
+// (ensure-self-vendor, ensure-self-store, ensure-subscription), takes ~20s and
+// produces a store with no trial clock while still answering 200.
+test("marketplace-api's platform half reaches itself by loopback", () => {
   const yml = readFileSync(join(root, "infra/dev/docker-compose.yml"), "utf8");
-  const block = yml.match(/^ {2}platform-api:\n((?: {4}.*\n|\n)*)/m)?.[1];
-  expect(block, "platform-api service block not found").toBeTruthy();
+  const block = yml.match(/^ {2}marketplace-api:\n((?: {4}.*\n|\n)*)/m)?.[1];
+  expect(block, "marketplace-api service block not found").toBeTruthy();
+  const port = block?.match(/^ {6}HTTP_PORT:\s*"?(\d+)"?/m)?.[1];
   const url = block?.match(/^ {6}MARKETPLACE_API_URL:\s*(\S+)/m)?.[1];
-  expect(
-    url,
-    "platform-api has no MARKETPLACE_API_URL, so it keeps the k8s production " +
-      "default and every onboarding Complete is slow and trial-less",
-  ).toBeTruthy();
-  expect(url).toMatch(/^http:\/\/marketplace-api:/);
+  expect(url).toBe(`http://localhost:${port}`);
 });
 
-// Zitadel mints its bootstrap PAT only when an expiry is declared (#858).
-//
-// With the machine-user keys but no PAT block, v4.15.3 starts cleanly, serves
-// healthz, and writes NOTHING to PATPATH -- so the bootstrap fails later with
-// an empty token file and the cause is three steps upstream.
-test("zitadel declares a first-instance PAT expiry, or no token is minted", () => {
+// cognito-local's pool and client ids are fixed by the files in
+// infra/dev/cognito. If compose names an id those files do not define, the
+// stack starts and every sign-in fails with ResourceNotFoundException.
+test("compose's Cognito ids exist in the cognito-local seed", () => {
   const yml = readFileSync(join(root, "infra/dev/docker-compose.yml"), "utf8");
-  const block = yml.match(/^ {2}zitadel:\n((?: {4}.*\n|\n)*)/m)?.[1];
-  expect(block, "zitadel service block not found").toBeTruthy();
-  expect(block).toMatch(/ZITADEL_FIRSTINSTANCE_PATPATH:/);
-  expect(
-    block,
-    "ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE is required: " +
-      "without it the machine user exists but no PAT is ever written",
-  ).toMatch(/ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE:/);
+  const clients = JSON.parse(
+    readFileSync(join(root, "infra/dev/cognito/clients.json"), "utf8"),
+  ).Clients as Record<string, { UserPoolId: string }>;
+  for (const kind of ["SELLER", "SHOPPER"]) {
+    const pool = yml.match(new RegExp(`COGNITO_${kind}_POOL_ID:\\s*(\\S+)`))?.[1];
+    const client = yml.match(new RegExp(`COGNITO_${kind}_CLIENT_ID:\\s*(\\S+)`))?.[1];
+    expect(pool, `COGNITO_${kind}_POOL_ID missing`).toBeTruthy();
+    expect(client, `COGNITO_${kind}_CLIENT_ID missing`).toBeTruthy();
+    expect(clients[client!]?.UserPoolId).toBe(pool);
+    const poolFile = JSON.parse(
+      readFileSync(join(root, `infra/dev/cognito/${pool}.json`), "utf8"),
+    );
+    expect(poolFile.Options.Id).toBe(pool);
+    expect(poolFile.Options.UsernameAttributes).toEqual(["email"]);
+  }
 });
 
 // A distroless runtime cannot run a shell-based healthcheck (#858).

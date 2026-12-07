@@ -13,13 +13,11 @@ implementation plans.
 Run the dev stack from the repo root:
 
 ```bash
-docker compose -f infra/dev/docker-compose.yml up -d postgres marketplace-api-migrate marketplace-api
+docker compose -f infra/dev/docker-compose.yml up -d --build marketplace-api
 ```
 
-(Or whatever `make dev` target wires these up once added to the Makefile.)
-
-This brings up Postgres, OpenFGA, auth-bff, platform-api, and marketplace-api
-via docker-compose. marketplace-api listens on `http://localhost:8091`.
+(or `make dev-min`). This brings up Postgres, cognito-local, the migration
+jobs and marketplace-api, which listens on `http://localhost:8091`.
 
 Verify:
 

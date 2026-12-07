@@ -56,6 +56,10 @@ export default $config({
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;
     const paramArn = (name: string) => `arn:aws:ssm:${region}:${account}:parameter${ssmPrefix}/${name}`;
+    // The Parameters and Secrets extension serves SSM_ENV to the Lambdas.
+    const ssmLayer = aws.ssm.getParameterOutput({
+      name: "/aws/service/aws-parameters-and-secrets-lambda-extension/arm64/latest",
+    }).value;
 
     // ─── Network (owned by aws-foundation) ──────────────────────────────
     const net = (n: string) => aws.ssm.getParameterOutput({ name: `/platform/network/${n}` }).value;
@@ -131,6 +135,8 @@ export default $config({
       // mark8ly's own subscription billing (test-mode key on development).
       STRIPE_BILLING_SECRET_KEY: "stripe/billing-secret-key",
       STRIPE_BILLING_WEBHOOK_SECRET: "stripe/billing-webhook-secret",
+      // Copied unchanged from OpenBao (homechef/homechef-api/fe3dr-resend-api-key, shared).
+      RESEND_API_KEY: "resend/api-key",
       ...(googleSignin ? { GOOGLE_CLIENT_ID: "google/client-id", GOOGLE_CLIENT_SECRET: "google/client-secret" } : {}),
     };
     const asLambdaSsm = (s: Record<string, string>) => ({
@@ -183,7 +189,12 @@ export default $config({
       MARKETPLACE_MEDIA_PUBLIC_BASE_URL: `https://cdn.${base}`,
     };
 
-    // ─── Mail: SES, sandboxed ───────────────────────────────────────────
+    // ─── Mail: Resend; SES kept as the sending identity for a later fallback ─────
+    // SES production access was refused, so all mail (API and Cognito codes) goes through
+    // Resend from mark8ly.com, its verified domain. Development carries a copy of prod data,
+    // so there EMAIL_RECIPIENT_ALLOWLIST (the same dev-recipients list) is the only way out.
+    let emailAllowlist = "";
+    // ─── SES, sandboxed ─────────────────────────────────────────────────
     // The stage's domain is the sending identity (DKIM in its zone). Until the account leaves the
     // SES sandbox, mail only reaches verified addresses: development's come from the gitignored
     // dev-recipients.json (see dev-recipients.example.json); each one gets a confirmation email.
@@ -204,8 +215,35 @@ export default $config({
       if (!Array.isArray(recipients) || !recipients.every((r) => typeof r === "string" && r.includes("@")))
         throw new Error("dev-recipients.json must be a JSON array of email addresses");
       recipients.forEach((email, i) => new aws.sesv2.EmailIdentity(`MailRecipient${i}`, { emailIdentity: email }));
+      emailAllowlist = recipients.join(",");
+      // Without the list, development would mail real customers through Resend.
+      if (!emailAllowlist) throw new Error("development needs dev-recipients.json or DEV_RECIPIENTS: it is the mail allowlist");
     }
     const sender = `noreply@${base}`;
+    const resendFrom = "noreply@mark8ly.com";
+    // Cognito encrypts each code with this key for the CustomEmailSender trigger.
+    const cognitoMailKey = new aws.kms.Key("CognitoMailKey", {
+      description: `mark8ly ${stage} Cognito custom email sender`,
+      enableKeyRotation: true,
+      deletionWindowInDays: 7,
+      // The default policy trusts only the account; Cognito itself must be allowed to encrypt.
+      policy: JSON.stringify({
+        Version: "2012-10-17",
+        Statement: [
+          { Effect: "Allow", Principal: { AWS: `arn:aws:iam::${account}:root` }, Action: "kms:*", Resource: "*" },
+          {
+            Effect: "Allow",
+            Principal: { Service: "cognito-idp.amazonaws.com" },
+            Action: "kms:Encrypt",
+            Resource: "*",
+            Condition: {
+              StringEquals: { "aws:SourceAccount": account },
+              ArnLike: { "aws:SourceArn": `arn:aws:cognito-idp:${region}:${account}:userpool/*` },
+            },
+          },
+        ],
+      }),
+    });
     // Sandbox SendEmail also checks the recipient identities, hence identity/* (all ours).
     const sendMail = {
       actions: ["ses:SendEmail"],
@@ -218,15 +256,33 @@ export default $config({
     // ─── Sign-in: Cognito ───────────────────────────────────────────────
     // Username is the email; the API checks passwords server-side with USER_PASSWORD_AUTH through
     // an app client without a secret. Policy = Zitadel's (12, upper, lower, number, symbol).
-    // Cognito's own codes (sign-up, reset) go out through SES from the same sender, as
-    // mark8ly-branded HTML from the CustomMessage trigger (packages/aws-runtime).
+    // Cognito's own codes (sign-up, reset) go out through Resend: the CustomEmailSender
+    // trigger decrypts each code and sends the branded HTML (packages/aws-runtime).
     const userPool = (name: string, kind: "sellers" | "shoppers") => {
       const pool = new sst.aws.CognitoUserPool(name, {
         usernames: ["email"],
         triggers: {
-          customMessage: {
-            handler: "functions/cognito-custom-message.handler",
-            environment: { COGNITO_POOL: kind },
+          kmsKey: cognitoMailKey.arn,
+          customEmailSender: {
+            handler: "functions/cognito-email-sender.handler",
+            architecture: "arm64",
+            layers: [ssmLayer],
+            environment: {
+              COGNITO_POOL: kind,
+              KMS_KEY_ARN: cognitoMailKey.arn,
+              EMAIL_FROM: resendFrom,
+              EMAIL_RECIPIENT_ALLOWLIST: emailAllowlist,
+              SSM_ENV: `RESEND_API_KEY=${ssmPrefix}/resend/api-key`,
+            },
+            permissions: [
+              { actions: ["kms:Decrypt"], resources: [cognitoMailKey.arn] },
+              { actions: ["ssm:GetParameter"], resources: [paramArn("resend/api-key")] },
+              {
+                actions: ["kms:Decrypt"],
+                resources: ["*"],
+                conditions: [{ test: "StringEquals", variable: "kms:ViaService", values: [`ssm.${region}.amazonaws.com`] }],
+              },
+            ],
           },
         },
         verify: {
@@ -343,10 +399,11 @@ export default $config({
       // The former platform-api, served under /platform. Its mail (sign-in codes, invites,
       // resets) goes through SES; in the sandbox only to verified recipients.
       PLATFORM_ENABLED: "true",
-      EMAIL_PROVIDER: "ses",
-      // Marketplace mail (billing, store notifications, campaigns) also goes through SES.
-      EMAIL_PRIMARY_PROVIDER: "ses",
-      EMAIL_FROM: sender,
+      // Empty EMAIL_PROVIDER keeps the keyed provider chain; Resend is its only key.
+      EMAIL_PROVIDER: "",
+      EMAIL_PRIMARY_PROVIDER: "resend",
+      EMAIL_FROM: resendFrom,
+      EMAIL_RECIPIENT_ALLOWLIST: emailAllowlist,
       ADMIN_BASE_URL_TEMPLATE: `https://{slug}-admin.${base}`,
       STOREFRONT_BASE_URL_TEMPLATE: `https://{slug}.${base}`,
       ONBOARDING_BASE_URL: `https://${base}`,
@@ -486,9 +543,6 @@ export default $config({
     // The Go server runs unchanged as the Lambda bootstrap; the Lambda Web Adapter layer turns
     // invocations into HTTP on PORT. The Parameters and Secrets extension serves SSM_ENV.
     const lwaLayer = `arn:aws:lambda:${region}:753240598075:layer:LambdaAdapterLayerArm64:30`;
-    const ssmLayer = aws.ssm.getParameterOutput({
-      name: "/aws/service/aws-parameters-and-secrets-lambda-extension/arm64/latest",
-    }).value;
 
     // shortcut: we build the Go binary ourselves. SST 4.17's Go runtime runs `go build <rel>`
     // without a leading ./, so any main package below the module root resolves as a stdlib

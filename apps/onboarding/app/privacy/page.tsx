@@ -16,7 +16,7 @@ export default function PrivacyPolicyPage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Last updated · April 2026"
+        eyebrow="Last updated · December 2026"
         title={<>Privacy policy.</>}
         lede="Your data is yours. We only collect what we need to run the service and we&rsquo;re direct about how we use it."
       />
@@ -140,7 +140,7 @@ export default function PrivacyPolicyPage() {
         <p>We take security seriously:</p>
         <ul>
           <li>TLS 1.2+ encryption for every connection</li>
-          <li>AES-256 at rest on managed Google Cloud services</li>
+          <li>Encryption at rest on Amazon Web Services (AES-256 for stored files)</li>
           <li>
             PCI DSS-compliant payment routing through Stripe, Razorpay, and
             Cashfree Payments
@@ -158,7 +158,8 @@ export default function PrivacyPolicyPage() {
           Personal information may be processed in Australia, India, the
           European Economic Area, the United Kingdom, and the United States
           by Tesserix Pty Ltd and our sub-processors. Our primary processing
-          region is <strong>asia-south1 (Mumbai)</strong>. Where we transfer
+          region is <strong>ap-south-1 (Mumbai)</strong> on Amazon Web Services.
+          Where we transfer
           personal information out of the EEA or UK to a country without an
           adequacy decision, we rely on the EU Standard Contractual Clauses
           and the UK International Data Transfer Addendum. Where we transfer

@@ -40,7 +40,8 @@ export default function CookiePolicyPage() {
           the service.
         </p>
         <ul>
-          <li><strong>Session</strong> — identifies your authenticated session</li>
+          <li><strong>Session</strong> — identifies your signed-in session: a Mark8ly session cookie for sellers, and a store session cookie for shoppers. Both are first-party cookies set by Mark8ly.</li>
+          <li><strong>Google sign-in</strong> — a short-lived cookie (about 10 minutes) that protects the round trip to Google when you choose Sign in with Google</li>
           <li><strong>CSRF token</strong> — prevents cross-site request forgery</li>
           <li><strong>Tenant context</strong> — routes you to the right store backend</li>
         </ul>
@@ -82,7 +83,6 @@ export default function CookiePolicyPage() {
           this list short and review it when a new vendor is added.
         </p>
         <ul>
-          <li><strong>Google Identity Platform</strong> — authentication; a short-lived token cookie is set when you sign in</li>
           <li><strong>Cloudflare</strong> — DDoS protection and routing; a short-lived anti-bot cookie may be set on some requests</li>
           <li><strong>Stripe</strong> — when you reach a checkout page powered by Stripe, Stripe sets its own cookies for fraud detection. Stripe&rsquo;s cookie policy applies in that context.</li>
         </ul>
@@ -129,7 +129,7 @@ export default function CookiePolicyPage() {
         <p>
           Mark8ly is a product of <strong>Tesserix Pty Ltd</strong> (ACN 694
           070 865, ABN 59 694 070 865), registered in New South Wales,
-          Australia. Primary processing region: asia-south1 (Mumbai).
+          Australia. Primary processing region: ap-south-1 (Mumbai).
         </p>
       </Prose>
     </MarketingPage>

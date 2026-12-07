@@ -22,11 +22,18 @@ interface SubProcessor {
 
 const SUB_PROCESSORS: ReadonlyArray<SubProcessor> = [
   {
-    vendor: "Google Cloud Platform",
-    purpose: "Hosting, Cloud SQL (PostgreSQL), Pub/Sub, Cloud Storage, Secret Manager, Google Identity Platform",
-    data: "All customer and merchant data at rest, authentication tokens, event streams",
-    location: "asia-south1 (Mumbai, primary); limited control-plane metadata in global GCP regions",
-    transfer: "Standard Contractual Clauses; GCP privacy addendum; EU and UK addenda where required",
+    vendor: "Amazon Web Services",
+    purpose: "Hosting and compute (AWS Lambda, Amazon ECS on Fargate), Amazon RDS for PostgreSQL, Amazon S3 (media and files), Amazon CloudFront (content delivery), Amazon Cognito (sign-in), Amazon SES (transactional email), AWS Systems Manager Parameter Store with AWS KMS (secrets), Amazon Route 53 (DNS for AWS-hosted domains), Amazon CloudWatch (logs)",
+    data: "All customer and merchant data at rest, sign-in credentials, transactional email recipients and content, application logs",
+    location: "ap-south-1 (Mumbai, India); cached public pages and images are served from CloudFront edge locations worldwide",
+    transfer: "Standard Contractual Clauses via the AWS Data Processing Addendum; UK and Swiss addenda where required",
+  },
+  {
+    vendor: "Google LLC (Sign in with Google)",
+    purpose: "Optional sign-in with a Google account",
+    data: "The sign-in request; Google returns the user's verified email address and name to Mark8ly",
+    location: "Global (Google infrastructure)",
+    transfer: "Standard Contractual Clauses via Google DPA",
   },
   {
     vendor: "Cloudflare",
@@ -57,11 +64,11 @@ const SUB_PROCESSORS: ReadonlyArray<SubProcessor> = [
     transfer: "Domestic (within India); DPDP-aligned",
   },
   {
-    vendor: "SendGrid (Twilio)",
-    purpose: "Transactional email delivery (receipts, invites, password resets)",
+    vendor: "Resend",
+    purpose: "Fallback transactional email delivery (receipts, invites, password resets) when Amazon SES is unavailable",
     data: "Recipient email, message content, delivery status",
     location: "United States (primary processing)",
-    transfer: "Standard Contractual Clauses via Twilio DPA",
+    transfer: "Standard Contractual Clauses via Resend DPA",
   },
   {
     vendor: "Firebase Cloud Messaging",
@@ -148,9 +155,9 @@ export default function SubProcessorsPage() {
 
         <h2>2. Primary processing region</h2>
         <p>
-          The Mark8ly cluster runs in <strong>asia-south1 (Mumbai)</strong>.
-          Customer data at rest — databases, object storage, event streams —
-          lives in Mumbai by default. Some sub-processors above (payment
+          Mark8ly runs on Amazon Web Services in{" "}
+          <strong>ap-south-1 (Mumbai)</strong>. Customer data at rest —
+          databases and object storage — lives in Mumbai by default. Some sub-processors above (payment
           providers, email delivery, push notifications, source control) are
           hosted elsewhere; their entries above name the region.
         </p>

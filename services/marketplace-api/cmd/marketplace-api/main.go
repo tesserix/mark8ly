@@ -903,7 +903,7 @@ func main() {
 	// Hoisted out of the admin block below so the CSV dispatcher, which is
 	// wired much further down, can reach them. Both stay nil outside admin
 	// mode, and csvStore stays nil when no bucket is configured.
-	var csvStore *csvjob.GCSStore
+	var csvStore csvjob.ObjectStore
 	var csvProductSvc csvjob.ProductCreator
 
 	if m == mode.Admin || m == mode.Both {
@@ -1126,10 +1126,14 @@ func main() {
 		// rather than queueing a job whose CSV was never stored — the
 		// failure mode that made import look functional and do nothing
 		// (#897).
-		if gcsClient != nil {
+		// On S3 the CSVs go in the private bucket; the public one is behind the CDN.
+		switch {
+		case s3Client != nil && privateMediaBucket != "":
+			csvStore = csvjob.NewS3Store(s3Client, privateMediaBucket)
+		case gcsClient != nil:
 			csvStore = csvjob.NewGCSStore(gcsClient, mediaBucket)
-		} else {
-			log.Warn("csvjob: no GCS bucket configured, CSV import is disabled")
+		default:
+			log.Warn("csvjob: no object storage configured, CSV import is disabled")
 		}
 		csvProductSvc = productSvc
 		var csvUploader admin.CSVUploader

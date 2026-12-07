@@ -26,11 +26,13 @@ function onHost(hostname: string) {
 }
 
 async function resetPassword() {
-  render(<ResetPasswordForm oobCode="oob" />);
+  render(<ResetPasswordForm email="founder@example.com" />);
+  await userEvent.type(screen.getByLabelText(/^reset code$/i), "123456");
   await userEvent.type(screen.getByLabelText(/^new password$/i), "Not-A-Real-Password-1!");
   await userEvent.type(screen.getByLabelText(/^confirm new password$/i), "Not-A-Real-Password-1!");
   await userEvent.click(screen.getByRole("button", { name: /save new password/i }));
   await screen.findByText("Password updated.");
+  expect(confirm).toHaveBeenCalledWith("123456", "Not-A-Real-Password-1!", "founder@example.com");
 }
 
 beforeEach(() => {

@@ -5,15 +5,11 @@ import { WelcomeCta } from "@/components/onboarding/WelcomeCta";
 
 // Welcome page shown after successful onboarding.
 //
-// On the GIP path the session cookie has already been minted by the time
-// the user lands here, so the primary CTA into admin works immediately.
-// On the Zitadel path it has NOT: the admin is on a different origin and
-// Zitadel's login-client model has no session this app could mint for
-// it, so the merchant signs in there once with the password they just
-// chose (see completeOnboarding's doc). The copy below must
-// not claim otherwise — telling someone they are signed in and then
-// showing them a login screen is the same class of misleading message
-// #685 exists to remove.
+// No session exists yet: the admin is on a different origin, so the
+// merchant signs in there once with the password they just chose (see
+// completeOnboarding's doc). The copy below must not claim otherwise —
+// telling someone they are signed in and then showing them a login screen
+// is the same class of misleading message #685 exists to remove.
 // The CTA itself is a client component so it can read the freshly
 // onboarded tenant slug from the zustand store and build a per-tenant
 // admin URL — see components/onboarding/WelcomeCta.tsx.

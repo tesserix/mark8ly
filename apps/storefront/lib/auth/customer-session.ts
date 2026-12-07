@@ -3,8 +3,7 @@
 // apps/storefront/app/sign-in/actions.ts, a `"use server"` module.
 //
 // They live here instead, in a plain module, because neither is a
-// server action: only customerSignIn and confirmCustomerTotp (still in
-// actions.ts) are ever called from a client component. Next.js has not
+// server action: only customerSignIn (still in actions.ts) is ever called from a client component. Next.js has not
 // registered completeCustomerSignIn/resolveStore in the server-actions
 // manifest today because nothing imports them from client code, but
 // that is a property of the current call graph, not of the module they
@@ -18,10 +17,10 @@
 // issueCustomerSession stays the ONLY place that mints
 // `mp_customer_session`, and only completeCustomerSignIn and
 // completeCustomerStoreJoin (both below) call it —
-// apps/storefront/app/sign-in/actions.ts's customerSignIn and
-// confirmCustomerTotp, app/create-account/actions.ts's
-// verifyCustomerEmail, app/join/actions.ts's joinThisStore, and
-// app/auth/idp/finish/route.ts (the Zitadel Google finish route) all go
+// apps/storefront/app/sign-in/actions.ts's customerSignIn,
+// app/create-account/actions.ts's verifyCustomerEmail,
+// app/join/actions.ts's joinThisStore, and app/auth/google/finish/route.ts
+// all go
 // through those two rather than each minting their own cookie. A second
 // cookie-minting path would drift from this one the same way a second
 // copy of this function's logic would.
@@ -45,7 +44,7 @@ function storefrontKey(): string {
 /**
  * resolveStore looks up a store's tenant_id/store_id by slug via
  * platform-api. Used by both apps/storefront/app/sign-in/actions.ts and
- * apps/storefront/app/auth/idp/finish/route.ts so they share one copy
+ * apps/storefront/app/auth/google/finish/route.ts so they share one copy
  * of this lookup rather than each carrying its own.
  */
 export async function resolveStore(
@@ -207,10 +206,9 @@ async function ensureLoyaltyEnrollment(
 /**
  * completeCustomerSignIn is the tail shared by every path that ends in a
  * verified {uid, email}: apps/storefront/app/sign-in/actions.ts's
- * customerSignIn (password/id-token) and confirmCustomerTotp
- * (authenticator code), apps/storefront/app/create-account/actions.ts's
- * verifyCustomerEmail, and apps/storefront/app/auth/idp/finish/route.ts
- * (the Zitadel Google finish route) all call this instead of each
+ * customerSignIn, apps/storefront/app/create-account/actions.ts's
+ * verifyCustomerEmail, and apps/storefront/app/auth/google/finish/route.ts
+ * all call this instead of each
  * carrying their own copy.
  *
  * A verified credential is NOT on its own permission to be here. One

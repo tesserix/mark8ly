@@ -154,8 +154,7 @@ describe("GET /auth/google/callback — seller", () => {
     expect(loc.pathname).toBe("/login");
     expect(loc.searchParams.get("challenge")).toBe("mfa");
     expect(loc.searchParams.get("returnUrl")).toBe("https://bondi-admin.dev.mark8ly.com/");
-    // past middleware's canonical-/login gate
-    expect(loc.searchParams.get("authRequest")).toBe("recovery");
+    expect(loc.searchParams.has("authRequest")).toBe(false);
     expect(cookieNamed("m8_mfa_pending")).toHaveLength(1);
     expect(cookieNamed("m8_session")).toHaveLength(0);
   });
@@ -181,7 +180,7 @@ describe("GET /auth/google/callback — seller", () => {
     expect(loc.host).toBe(HOST);
     expect(loc.pathname).toBe("/login");
     expect(loc.searchParams.get("error")).toBe(code);
-    expect(loc.searchParams.get("authRequest")).toBe("recovery");
+    expect(loc.searchParams.has("authRequest")).toBe(false);
   });
 });
 

@@ -7,7 +7,7 @@
  * 'strict-dynamic' is present; it stays as the CSP2 fallback.
  *
  * Google Identity Services and Apple's JS SDK are no longer allowlisted:
- * Google sign-in is a full-page redirect through Zitadel's IDP intent,
+ * Google sign-in is a full-page redirect through marketplace-api,
  * and nothing in this app injects a third-party auth script any more.
  */
 export function buildCsp(nonce: string, env = process.env.NODE_ENV): string {

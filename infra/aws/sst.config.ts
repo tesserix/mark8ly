@@ -592,8 +592,7 @@ export default $config({
         MARKETPLACE_API_URL: storefrontUrl,
         PLATFORM_API_URL: $interpolate`${storefrontUrl}/platform`,
         STOREFRONT_BASE_DOMAIN: base,
-        NEXT_PUBLIC_AUTH_PROVIDER: "cognito", // build time
-        NEXT_PUBLIC_GOOGLE_SIGNIN: googleSignin ? "true" : "false",
+        NEXT_PUBLIC_GOOGLE_SIGNIN: googleSignin ? "true" : "false", // build time
       },
       {
         MARKETPLACE_STOREFRONT_KEY: "storefront-key",
@@ -696,7 +695,6 @@ export default $config({
             PLATFORM_API_URL: $interpolate`${adminUrl}/platform`,
             AUTH_BFF_URL: adminUrl,
             // NEXT_PUBLIC_* are fixed at build time.
-            NEXT_PUBLIC_AUTH_PROVIDER: "cognito",
             NEXT_PUBLIC_GOOGLE_SIGNIN: googleSignin ? "true" : "false",
             NEXT_PUBLIC_PLATFORM_SUPPORT_ENABLED: "false",
             NEXT_PUBLIC_ADMIN_URL: `https://admin.${base}`,

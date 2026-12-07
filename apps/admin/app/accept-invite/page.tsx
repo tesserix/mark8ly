@@ -16,8 +16,7 @@ interface PageProps {
  * Verifies the invitation token server-side and renders either an
  * error message or the AcceptInviteForm with the verified context.
  * The form collects a password and hands it to platform-api, which
- * provisions the account through its identity provider (Zitadel or
- * Cognito) and writes the role, then sends the invitee to sign in.
+ * provisions the account in Cognito and writes the role, then sends the invitee to sign in.
  * See issue #679.
  */
 export default async function AcceptInvitePage({ searchParams }: PageProps) {

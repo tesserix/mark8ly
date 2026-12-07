@@ -171,6 +171,7 @@ describe("startCustomerGoogleSignIn on Cognito", () => {
     const result = await startCustomerGoogleSignIn("/account");
     expect(result.ok).toBe(false);
     expect(start).not.toHaveBeenCalled();
+    expect(cookieSet).not.toHaveBeenCalled();
   });
 
   it("sets no cookie when the backend refuses", async () => {

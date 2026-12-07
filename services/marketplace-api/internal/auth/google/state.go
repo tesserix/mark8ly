@@ -41,7 +41,10 @@ type handoff struct {
 	UID       string `json:"uid"`
 	Email     string `json:"email"`
 	StoreSlug string `json:"store_slug"`
-	Exp       int64  `json:"exp"`
+	// BindingHash is the state's: the storefront must present the same
+	// m8_google_bind cookie, so the code only works in the starting browser.
+	BindingHash string `json:"binding_hash"`
+	Exp         int64  `json:"exp"`
 }
 
 // sealer is AES-GCM under a key derived from the session secret.

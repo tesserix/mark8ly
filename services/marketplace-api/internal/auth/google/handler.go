@@ -343,11 +343,12 @@ func (h *Handler) shopper(c *gin.Context, st state, email string) {
 		return
 	}
 	code, err := h.handoff.seal(handoff{
-		JTI:       randomToken(16),
-		UID:       sub,
-		Email:     email,
-		StoreSlug: st.StoreSlug,
-		Exp:       h.cfg.Now().Add(handoffTTL).Unix(),
+		JTI:         randomToken(16),
+		UID:         sub,
+		Email:       email,
+		StoreSlug:   st.StoreSlug,
+		BindingHash: st.BindingHash,
+		Exp:         h.cfg.Now().Add(handoffTTL).Unix(),
 	})
 	if err != nil {
 		h.cfg.Logger.Error("google: seal handoff", "err", err)
@@ -362,6 +363,7 @@ func (h *Handler) shopper(c *gin.Context, st state, email string) {
 type redeemRequest struct {
 	HandoffCode string `json:"handoff_code"`
 	StoreSlug   string `json:"store_slug"`
+	Binding     string `json:"binding"`
 }
 
 func (h *Handler) redeem(c *gin.Context) {
@@ -372,7 +374,9 @@ func (h *Handler) redeem(c *gin.Context) {
 	}
 	var ho handoff
 	if err := h.handoff.open(req.HandoffCode, &ho); err != nil || ho.StoreSlug != req.StoreSlug ||
-		h.cfg.Now().Unix() > ho.Exp || ho.JTI == "" {
+		h.cfg.Now().Unix() > ho.Exp || ho.JTI == "" || req.Binding == "" ||
+		subtle.ConstantTimeCompare([]byte(hashBinding(req.Binding)), []byte(ho.BindingHash)) != 1 {
+		// Checked before the claim, so a wrong-browser attempt does not burn the code.
 		fail(c, http.StatusBadRequest, "invalid_code", "")
 		return
 	}

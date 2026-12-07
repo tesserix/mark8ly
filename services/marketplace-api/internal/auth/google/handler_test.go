@@ -404,17 +404,41 @@ func TestShopperHandoffRedeemsOnce(t *testing.T) {
 	code, _ := d["handoff_code"].(string)
 
 	// Another store's storefront cannot redeem it.
-	w, out = e.post(t, "/auth/google/redeem", map[string]any{"handoff_code": code, "store_slug": "other"}, true)
+	w, out = e.post(t, "/auth/google/redeem", map[string]any{"handoff_code": code, "store_slug": "other", "binding": binding}, true)
 	if w.Code != http.StatusBadRequest || out["error"] != "invalid_code" {
 		t.Fatalf("wrong store: %d %v", w.Code, out)
 	}
-	w, out = e.post(t, "/auth/google/redeem", map[string]any{"handoff_code": code, "store_slug": "bondi"}, true)
+	w, out = e.post(t, "/auth/google/redeem", map[string]any{"handoff_code": code, "store_slug": "bondi", "binding": binding}, true)
 	if w.Code != http.StatusOK || data(out)["uid"] != "sub-owner@example.com" || data(out)["email"] != "owner@example.com" {
 		t.Fatalf("redeem: %d %v", w.Code, out)
 	}
-	w, out = e.post(t, "/auth/google/redeem", map[string]any{"handoff_code": code, "store_slug": "bondi"}, true)
+	w, out = e.post(t, "/auth/google/redeem", map[string]any{"handoff_code": code, "store_slug": "bondi", "binding": binding}, true)
 	if w.Code != http.StatusBadRequest || out["error"] != "invalid_code" {
 		t.Fatalf("replay: %d %v", w.Code, out)
+	}
+}
+
+// The handoff is bound to the browser that started the login: a code
+// replayed into another browser (login CSRF) is refused, and refusing it
+// does not burn the code.
+func TestShopperHandoffNeedsTheBinding(t *testing.T) {
+	e := newEnv(t, false)
+	st, binding := e.start(t, map[string]any{"kind": "shopper", "store_slug": "bondi"})
+	_, out := e.post(t, "/auth/google/callback", map[string]any{"code": "good-code", "state": st, "binding": binding}, true)
+	code, _ := data(out)["handoff_code"].(string)
+	for name, body := range map[string]map[string]any{
+		"wrong":   {"handoff_code": code, "store_slug": "bondi", "binding": "someone-elses"},
+		"missing": {"handoff_code": code, "store_slug": "bondi"},
+		"empty":   {"handoff_code": code, "store_slug": "bondi", "binding": ""},
+	} {
+		w, out := e.post(t, "/auth/google/redeem", body, true)
+		if w.Code != http.StatusBadRequest || out["error"] != "invalid_code" {
+			t.Fatalf("%s binding: %d %v", name, w.Code, out)
+		}
+	}
+	w, out := e.post(t, "/auth/google/redeem", map[string]any{"handoff_code": code, "store_slug": "bondi", "binding": binding}, true)
+	if w.Code != http.StatusOK || data(out)["uid"] != "sub-owner@example.com" {
+		t.Fatalf("right binding after refusals: %d %v", w.Code, out)
 	}
 }
 
@@ -424,7 +448,7 @@ func TestShopperHandoffExpires(t *testing.T) {
 	_, out := e.post(t, "/auth/google/callback", map[string]any{"code": "good-code", "state": st, "binding": binding}, true)
 	code, _ := data(out)["handoff_code"].(string)
 	e.now = e.now.Add(31 * time.Second)
-	w, out := e.post(t, "/auth/google/redeem", map[string]any{"handoff_code": code, "store_slug": "bondi"}, true)
+	w, out := e.post(t, "/auth/google/redeem", map[string]any{"handoff_code": code, "store_slug": "bondi", "binding": binding}, true)
 	if w.Code != http.StatusBadRequest || out["error"] != "invalid_code" {
 		t.Fatalf("%d %v", w.Code, out)
 	}

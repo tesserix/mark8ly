@@ -624,16 +624,19 @@ export type CognitoGoogleRedeemOutcome =
 export async function redeemCognitoGoogle(args: {
   handoffCode: string;
   storeSlug: string;
+  /** The m8_google_bind cookie: the code only redeems in the browser that started. */
+  binding: string;
 }): Promise<CognitoGoogleRedeemOutcome> {
   const res = await postToCustomerEndpoint("/auth/google/redeem", {
     handoff_code: args.handoffCode,
     store_slug: args.storeSlug,
+    binding: args.binding,
   });
   if (!res.ok) return { kind: "failed", code: await readErrorCode(res) };
   try {
     const body = (await res.json()) as { data?: { uid?: unknown; email?: unknown } };
     const { uid, email } = body.data ?? {};
-    if (typeof uid === "string" && uid && typeof email === "string") {
+    if (typeof uid === "string" && uid && typeof email === "string" && email) {
       return { kind: "complete", uid, email };
     }
   } catch {

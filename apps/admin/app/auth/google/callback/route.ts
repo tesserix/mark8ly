@@ -11,7 +11,9 @@
 //   shopper -> 303 to https://<slug>.<base>/auth/google/finish with the
 //              30-second handoff code; the storefront redeems it.
 //
-// The binding cookie is single-use: cleared on every branch.
+// The binding cookie is cleared on every branch except a shopper success:
+// the store's finish route must present it to redeem the handoff code (and
+// clears it there).
 
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -44,7 +46,7 @@ export async function GET(req: Request): Promise<Response> {
 
   const jar = await cookies();
   const binding = jar.get(GOOGLE_BIND_COOKIE)?.value ?? "";
-  jar.set(googleBindCookie("", 0));
+  const clearBinding = () => jar.set(googleBindCookie("", 0));
 
   // /login on the canonical host 404s in middleware without an authRequest
   // or a slug returnUrl; the recovery sentinel is the existing way past it
@@ -55,6 +57,7 @@ export async function GET(req: Request): Promise<Response> {
   }
 
   function fail(code: string, storeSlug?: string): Response {
+    clearBinding();
     if (storeSlug && SLUG.test(storeSlug) && storeBase) {
       const q = new URLSearchParams({ error: code });
       return NextResponse.redirect(`https://${storeSlug}.${storeBase}/sign-in?${q.toString()}`, {
@@ -86,6 +89,7 @@ export async function GET(req: Request): Promise<Response> {
       { status: 303 },
     );
   }
+  clearBinding();
 
   // Seller. Like the password form's goToDestination, a return_to on a
   // store's own admin host wins; otherwise a multi-store account picks.

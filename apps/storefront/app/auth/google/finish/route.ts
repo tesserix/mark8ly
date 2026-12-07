@@ -4,10 +4,13 @@
 //
 // The handoff code is single-use and lives 30 s; marketplace-api refuses
 // it for any store but the one it was minted for, so it is redeemed with
-// the slug THIS host resolves to. The session is minted by the same
+// the slug THIS host resolves to, and for any browser but the one that
+// started the login, so it is redeemed with this browser's m8_google_bind
+// cookie (cleared here on every branch). The session is minted by the same
 // completeCustomerSignIn tail password sign-in uses (membership/join,
 // loyalty). return_to is followed only when it is this very host.
 
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { resolveStoreSlug } from "@/lib/slug";
 import { sanitizeHost } from "@/lib/host";
@@ -21,25 +24,40 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request): Promise<Response> {
   if (!cognitoGoogleSignIn()) return new NextResponse(null, { status: 404 });
 
+  const jar = await cookies();
+  const binding = jar.get("m8_google_bind")?.value ?? "";
+  jar.set({
+    name: "m8_google_bind",
+    value: "",
+    domain: `.${process.env.STOREFRONT_BASE_DOMAIN ?? ""}`,
+    path: "/",
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    maxAge: 0,
+  });
+
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const forwardedHost = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
-  const proto = req.headers.get("x-forwarded-proto") ?? "https";
-  const origin = `${proto}://${forwardedHost}`;
-  const fail = (c: string) =>
-    NextResponse.redirect(`${origin}/sign-in?error=${encodeURIComponent(c)}`, { status: 303 });
-
-  if (!code) return fail("invalid_code");
-
   const cookieHost = sanitizeHost(forwardedHost);
+  // Only a validated host goes into a redirect; without one, a relative Location.
+  const origin = cookieHost ? `https://${cookieHost}` : "";
+  const fail = (c: string) =>
+    new Response(null, {
+      status: 303,
+      headers: { location: `${origin}/sign-in?error=${encodeURIComponent(c)}` },
+    });
+
+  if (!code || !binding) return fail("invalid_code");
   if (!cookieHost) return fail("invalid_host");
-  const storeSlug = await resolveStoreSlug(forwardedHost);
+  const storeSlug = await resolveStoreSlug(cookieHost);
   const store = await resolveStore(storeSlug);
   if (!store) return fail("store_not_found");
 
   let outcome;
   try {
-    outcome = await redeemCognitoGoogle({ handoffCode: code, storeSlug });
+    outcome = await redeemCognitoGoogle({ handoffCode: code, storeSlug, binding });
   } catch {
     outcome = { kind: "failed" as const, code: "unavailable" };
   }
@@ -62,7 +80,7 @@ export async function GET(req: Request): Promise<Response> {
     return fail("unavailable");
   }
 
-  return NextResponse.redirect(sameHostOr(url.searchParams.get("return_to"), forwardedHost, `${origin}/account`), {
+  return NextResponse.redirect(sameHostOr(url.searchParams.get("return_to"), cookieHost, `${origin}/account`), {
     status: 303,
   });
 }

@@ -229,7 +229,8 @@ describe("GET /auth/google/callback — shopper", () => {
     expect(loc.pathname).toBe("/auth/google/finish");
     expect(loc.searchParams.get("code")).toBe("hc-1");
     expect(loc.searchParams.get("return_to")).toBe("https://bondi.dev.mark8ly.com/products/a?x=1&y=2");
-    expect(cookieSet.mock.calls.filter((c) => c[0].name !== "m8_google_bind")).toHaveLength(0);
+    // The store's finish route needs the binding cookie to redeem the code.
+    expect(cookieSet).not.toHaveBeenCalled();
   });
 
   it("an error naming a store goes to that store's sign-in page", async () => {
@@ -260,13 +261,19 @@ describe("GET /auth/google/callback — refusals", () => {
   });
 
   it.each([
-    ["success", () => respond(200, { data: { kind: "seller", uid: "u1", tenant_id: "t", return_to: "" } })],
+    ["seller success", () => respond(200, { data: { kind: "seller", uid: "u1", tenant_id: "t", return_to: "" } })],
+    [
+      "seller step-up",
+      () => respond(200, { data: { kind: "seller", uid: "u1", email_otp_required: true, return_to: "" } }),
+    ],
     ["backend error", () => respond(401, { error: "no_account" })],
+    ["store-named error", () => respond(401, { error: "google_failed", store_slug: "bondi" })],
+    ["Google error param", () => {}, "?error=access_denied&state=sealed"],
     ["missing binding", () => cookieJar.clear()],
-  ])("clears the binding cookie on %s", async (_name, arrange) => {
+  ])("clears the binding cookie on %s", async (_name, arrange, search?: string) => {
     arrange();
 
-    await call();
+    await call(search);
 
     expect(cookieNamed("m8_google_bind")).toEqual([
       expect.objectContaining({ value: "", maxAge: 0, domain: ".dev.mark8ly.com", path: "/" }),

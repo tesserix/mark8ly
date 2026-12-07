@@ -226,6 +226,23 @@ export default $config({
       description: `mark8ly ${stage} Cognito custom email sender`,
       enableKeyRotation: true,
       deletionWindowInDays: 7,
+      // The default policy trusts only the account; Cognito itself must be allowed to encrypt.
+      policy: JSON.stringify({
+        Version: "2012-10-17",
+        Statement: [
+          { Effect: "Allow", Principal: { AWS: `arn:aws:iam::${account}:root` }, Action: "kms:*", Resource: "*" },
+          {
+            Effect: "Allow",
+            Principal: { Service: "cognito-idp.amazonaws.com" },
+            Action: "kms:Encrypt",
+            Resource: "*",
+            Condition: {
+              StringEquals: { "aws:SourceAccount": account },
+              ArnLike: { "aws:SourceArn": `arn:aws:cognito-idp:${region}:${account}:userpool/*` },
+            },
+          },
+        ],
+      }),
     });
     // Sandbox SendEmail also checks the recipient identities, hence identity/* (all ours).
     const sendMail = {

@@ -41,7 +41,7 @@ export default async function AcceptInvitePage({ searchParams }: PageProps) {
 
   return (
     <>
-      <BrandBar />
+      <BrandBar homeHref="/login" />
       <main id="main" className="px-6 py-16 sm:py-24">
         <div className="mx-auto w-full max-w-md space-y-10">
           <header className="space-y-2">
@@ -63,7 +63,7 @@ export default async function AcceptInvitePage({ searchParams }: PageProps) {
 function ErrorShell({ title, message }: { title: string; message: string }) {
   return (
     <>
-      <BrandBar />
+      <BrandBar homeHref="/login" />
       <main id="main" className="px-6 py-16 sm:py-24">
         <div className="mx-auto w-full max-w-md space-y-3">
           <p className="eyebrow">Invite status</p>

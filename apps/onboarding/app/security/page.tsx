@@ -39,8 +39,8 @@ export default function SecurityPage() {
         <ul>
           <li>Least-privilege IAM roles for each service on AWS, and least-privilege access in the application layer</li>
           <li>Multi-factor authentication required for every staff account with production access</li>
-          <li>Production access is audit-logged; break-glass access triggers an alert</li>
-          <li>Fine-grained authorisation inside the product is modelled in OpenFGA</li>
+          <li>Changes to our AWS accounts are recorded by AWS CloudTrail</li>
+          <li>Roles and permissions inside the product are checked on the server for every request</li>
           <li>End-user authentication is handled by Amazon Cognito — passwords are stored and checked by Cognito, not by Mark8ly. Sign in with Google is also offered.</li>
         </ul>
 

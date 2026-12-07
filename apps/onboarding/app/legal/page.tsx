@@ -98,7 +98,7 @@ export default function LegalHubPage() {
             <p>
               Mark8ly is a product of <strong>Tesserix Pty Ltd</strong> (ACN
               694 070 865, ABN 59 694 070 865), registered in New South Wales,
-              Australia. Primary processing region: asia-south1 (Mumbai).
+              Australia. Primary processing region: ap-south-1 (Mumbai) on Amazon Web Services.
             </p>
             <p className="mt-3">
               Questions?{" "}

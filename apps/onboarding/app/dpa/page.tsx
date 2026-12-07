@@ -17,7 +17,7 @@ export default function DpaPage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Last updated · April 2026"
+        eyebrow="Last updated · December 2026"
         title={<>Data Processing Addendum.</>}
         lede="Our contract when you act as a data controller and Mark8ly processes personal data on your behalf."
       />
@@ -75,7 +75,7 @@ export default function DpaPage() {
           <li>Identification data (name, email, phone)</li>
           <li>Billing and shipping address</li>
           <li>Transaction data (order history, amounts — not full card numbers)</li>
-          <li>Account credentials (managed through Google Identity Platform)</li>
+          <li>Account credentials (managed through Amazon Cognito)</li>
           <li>Communications between Controller and end customers</li>
           <li>Usage data and IP addresses</li>
         </ul>
@@ -105,11 +105,11 @@ export default function DpaPage() {
         </p>
         <ul>
           <li>TLS 1.2 or higher for all data in transit</li>
-          <li>AES-256 encryption for data at rest on managed GCP services</li>
+          <li>Encryption at rest for the Amazon RDS database and Amazon S3 file storage (AES-256 for S3)</li>
           <li>Least-privilege access with MFA required for staff production access</li>
           <li>Audit logging on production access</li>
-          <li>Secrets managed through GCP Secret Manager and External Secrets Operator; no secrets in source</li>
-          <li>Regular dependency scanning and container image signing</li>
+          <li>Secrets stored in AWS Systems Manager Parameter Store, encrypted with AWS KMS; no secrets in source</li>
+          <li>Regular dependency scanning</li>
         </ul>
 
         <h2>5. Sub-processors</h2>
@@ -148,7 +148,8 @@ export default function DpaPage() {
 
         <h2>8. International transfers</h2>
         <p>
-          Mark8ly&rsquo;s primary processing region is asia-south1 (Mumbai).
+          Mark8ly&rsquo;s primary processing region is ap-south-1 (Mumbai)
+          on Amazon Web Services.
           Where Personal Data is transferred out of the European Economic
           Area or the United Kingdom to a country that does not benefit from
           an adequacy decision, the parties incorporate by reference:

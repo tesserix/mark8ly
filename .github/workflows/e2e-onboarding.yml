@@ -6,7 +6,8 @@ env:
 # mark8ly#858 — Stage 1 of running the e2e suite against a real backend.
 #
 # Unlike e2e-runnable.yml, which runs the one spec needing no backend at all,
-# this job stands up postgres, OpenFGA and platform-api from the SAME
+# this job stands up postgres, cognito-local and marketplace-api (which
+# serves the former platform-api under /platform) from the SAME
 # infra/dev/docker-compose.yml a developer uses, so the two cannot drift.
 #
 # Triggered on pull_request, but ONLY through the same paths filter the push
@@ -31,8 +32,9 @@ env:
 #
 # #858 stage 3 removed the previous three-spec pin. The four excluded
 # specs (cross-device-verify, golden-path, resume, slug-collision) needed
-# Zitadel to get past set-password → /welcome, which this stack now
-# provides. All four turned out to ALSO carry spec drift that only a real
+# an identity provider to get past set-password → /welcome, which this
+# stack provides (Zitadel then, cognito-local now). All four turned out
+# to ALSO carry spec drift that only a real
 # run could surface: a required name field they never filled, a password
 # that failed the policy, a renamed welcome CTA, and one asserting a
 # submit button disables when it deliberately does not.
@@ -43,17 +45,15 @@ on:
   pull_request:
     paths:
       - "apps/onboarding/**"
-      - "services/platform-api/**"
+      - "services/marketplace-api/**"
       - "infra/dev/**"
-      - "infra/openfga/**"
       - ".github/workflows/e2e-onboarding.yml"
   push:
     branches: [main]
     paths:
       - "apps/onboarding/**"
-      - "services/platform-api/**"
+      - "services/marketplace-api/**"
       - "infra/dev/**"
-      - "infra/openfga/**"
       - ".github/workflows/e2e-onboarding.yml"
   schedule:
     - cron: "0 16 * * *" # 02:00 AEST
@@ -68,7 +68,7 @@ concurrency:
 
 jobs:
   onboarding:
-    name: onboarding suite vs real platform-api
+    name: onboarding suite vs real stack
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -79,48 +79,34 @@ jobs:
           # comment used to point at. test-ci-contract.py fails if it drifts.
           node-version: "24"
 
-      - name: Bring up the Tier-B stack
+      - name: Bring up the local stack
         # No compose override here: on a clean runner 5432 is free, and the
         # override that a developer needs locally is deliberately not
         # committed. If this step ever fails on a port bind, the runner image
         # has started shipping a postgres and this needs the same treatment.
-        run: |
-          touch infra/dev/.env.local
-          make dev-zitadel
+        run: make dev-min
 
       - name: Prove the backend is reachable, not merely running
         # A stack that is "up" but unseeded renders /onboarding as a 500 and
         # every spec then fails on a timeout that names nothing useful.
         run: |
           for i in $(seq 1 60); do
-            curl -fsS http://localhost:8086/health >/dev/null 2>&1 && break
+            curl -fsS http://localhost:8091/health >/dev/null 2>&1 && break
             sleep 2
           done
-          curl -fsS http://localhost:8086/health >/dev/null \
-            || { echo "::error::platform-api never became healthy"; docker compose -f infra/dev/docker-compose.yml logs platform-api; exit 1; }
-          countries=$(curl -fsS http://localhost:8086/api/v1/locations/countries | jq '.data | length')
+          curl -fsS http://localhost:8091/health >/dev/null \
+            || { echo "::error::marketplace-api never became healthy"; docker compose -f infra/dev/docker-compose.yml logs marketplace-api; exit 1; }
+          countries=$(curl -fsS http://localhost:8091/platform/api/v1/locations/countries | jq '.data | length')
           [ "$countries" -gt 0 ] \
-            || { echo "::error::locations seed is empty ($countries) — platform-api-seed did not run"; exit 1; }
-          store=$(curl -fsS http://localhost:8089/stores | jq -r '.stores[] | select(.name=="mark8ly-platform") | .id')
-          [ -n "$store" ] \
-            || { echo "::error::openfga store mark8ly-platform missing — openfga-seed did not run"; exit 1; }
-          # Zitadel resolves the instance from the Host header; without it
-          # every request 404s "Instance not found" no matter how healthy
-          # the process is. Assert with the header the stack actually uses.
-          curl -fsS -H 'Host: zitadel:8080' http://localhost:8092/debug/healthz >/dev/null \
-            || { echo "::error::zitadel not ready"; docker compose -f infra/dev/docker-compose.yml logs zitadel; exit 1; }
-          # The bootstrap's output is what platform-api reads. An empty or
-          # missing file means it silently started with ZITADEL_ENABLED
-          # false and every set-password submit would stall at 500.
-          grep -q '^ZITADEL_ADMIN_PROJECT_ID=[0-9]' infra/dev/.env.zitadel \
-            || { echo "::error::zitadel bootstrap produced no admin project id"; cat infra/dev/.env.zitadel; exit 1; }
-          # platform-api must reach marketplace-api by its COMPOSE name. On
-          # the k8s default it fails DNS three times per onboarding (~20s)
-          # and leaves the store with no trial clock — the suite still
-          # passes, just slowly, so this is asserted rather than observed.
-          docker compose -f infra/dev/docker-compose.yml exec -T platform-api \
-            printenv MARKETPLACE_API_URL 2>/dev/null | grep -q '^http://marketplace-api:' \
-            || echo "::warning::MARKETPLACE_API_URL is not the compose name; onboarding will be slow and trial-less"
+            || { echo "::error::locations seed is empty ($countries) — platform-seed did not run"; exit 1; }
+          # Set-password creates the seller in cognito-local. A missing pool
+          # means the seed never reached its data dir, and every submit would
+          # stall at 500.
+          curl -fsS -X POST http://localhost:9229/ \
+            -H 'Content-Type: application/x-amz-json-1.1' \
+            -H 'X-Amz-Target: AWSCognitoIdentityProviderService.DescribeUserPool' \
+            -d '{"UserPoolId":"local_sellers"}' >/dev/null \
+            || { echo "::error::cognito-local has no local_sellers pool"; docker compose -f infra/dev/docker-compose.yml logs cognito-local; exit 1; }
 
       - name: Install dependencies
         run: npm ci
@@ -135,13 +121,15 @@ jobs:
         # routinely exceeds three minutes and would red the job on the build
         # clock rather than on anything a spec asserts.
         env:
-          PLATFORM_API_URL: http://localhost:8086
+          MARKETPLACE_API_URL: http://localhost:8091
+          PLATFORM_API_URL: http://localhost:8091/platform
         run: npm run build
 
       - name: Start onboarding
         working-directory: apps/onboarding
         env:
-          PLATFORM_API_URL: http://localhost:8086
+          MARKETPLACE_API_URL: http://localhost:8091
+          PLATFORM_API_URL: http://localhost:8091/platform
           PORT: "4201"
         run: |
           npm run start &
@@ -157,7 +145,7 @@ jobs:
         working-directory: apps/onboarding
         env:
           BASE_URL: http://localhost:4201
-          API_URL: http://localhost:8086
+          API_URL: http://localhost:8091/platform
         # FOUR gates, as in e2e-runnable.yml (was three; skips are now
         # counted too — see below). None is sufficient alone:
         #  - playwright's exit status;

@@ -2,7 +2,5 @@ go 1.26.11
 
 use (
 	./packages/platformauth
-	./services/auth-bff
 	./services/marketplace-api
-	./services/platform-api
 )

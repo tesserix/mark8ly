@@ -2,7 +2,7 @@
 #
 # Conventions:
 #   - All commands are runnable from the repo root.
-#   - SERVICE=<name> selects which Go service for migrate/seed targets.
+#   - migrate-*/seed targets run against services/marketplace-api and read DATABASE_URL.
 #   - Local stack lives in infra/dev/docker-compose.yml.
 
 # docker compose auto-merges docker-compose.override.yml ONLY when no -f is
@@ -12,43 +12,17 @@
 COMPOSE_OVERRIDE := $(wildcard infra/dev/docker-compose.override.yml)
 COMPOSE := docker compose -f infra/dev/docker-compose.yml $(if $(COMPOSE_OVERRIDE),-f $(COMPOSE_OVERRIDE),) --project-directory infra/dev
 
-.PHONY: help dev dev-min dev-secrets dev-down dev-logs dev-clean build test test-unit test-int cover lint check-types e2e \
+.PHONY: help dev dev-min dev-down dev-logs dev-clean build test test-unit test-int cover lint check-types e2e \
         migrate-up migrate-down migrate-version migrate-new seed go-tidy go-build clean
 
 help:
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-dev-secrets: ## Pull GIP/OAuth secrets from GCP Secret Manager into infra/dev/.env.local
-	@./infra/dev/load-secrets.sh
-
-dev: dev-secrets ## Bring up the full local stack (auto-loads secrets first)
+dev: ## Bring up the local stack (postgres, cognito-local, marketplace-api) in the foreground
 	$(COMPOSE) up --build
 
-dev-min: ## Bring up the Tier-B stack (postgres, OpenFGA, platform-api) with no GCP access
-	$(COMPOSE) up -d postgres openfga-migrate openfga openfga-seed \
-	                platform-api-migrate platform-api-seed platform-api
-
-dev-zitadel: ## Bring up the Tier-D stack (dev-min + Zitadel, bootstrapped) with no GCP access
-	$(COMPOSE) up -d postgres zitadel
-	@# Zitadel writes the PAT during setup, not at container start: on a cold
-	@# volume it runs ~40 migrations first. Reading the file before then gets
-	@# "No such file or directory". Wait on healthz, which is only served once
-	@# setup has completed -- and send the Host header, or it 404s forever.
-	@printf 'waiting for zitadel'
-	@for i in $$(seq 1 80); do \
-		if [ "$$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: zitadel:8080' \
-			http://localhost:8092/debug/healthz)" = "200" ]; then echo " ready"; break; fi; \
-		printf '.'; sleep 3; \
-	done
-	@docker run --rm -v $$(docker volume ls -q -f name=zitadel-pat | head -1):/pat alpine \
-		cat /pat/pat > infra/dev/.pat.tmp
-	python3 infra/dev/zitadel-bootstrap.py \
-		--pat-file infra/dev/.pat.tmp --env-out infra/dev/.env.zitadel
-	@rm -f infra/dev/.pat.tmp
-	$(COMPOSE) up -d openfga-migrate openfga openfga-seed \
-	                platform-api-migrate platform-api-seed platform-api \
-	                marketplace-api-migrate marketplace-api \
-	                auth-bff-migrate auth-bff
+dev-min: ## Same stack, detached (for CI and scripts); needs no cloud credentials
+	$(COMPOSE) up -d --build
 
 dev-down: ## Stop the local stack
 	$(COMPOSE) down
@@ -65,10 +39,8 @@ build: ## Turborepo build of every workspace
 test: test-unit ## Run all unit tests (alias for test-unit)
 
 test-unit: ## Run unit tests across every Go service and TS workspace
-	@echo "▶ platform-api"
-	@cd services/platform-api && go test ./...
-	@echo "▶ auth-bff"
-	@cd services/auth-bff && go test ./...
+	@echo "▶ platformauth"
+	@cd packages/platformauth && go test ./...
 	@# marketplace-api was missing here while the target's own help text claimed
 	@# "every Go service" (#446). CI covered it, so nothing was unverified — but
 	@# it meant the untagged guards in this service, including the test-int
@@ -80,14 +52,6 @@ test-unit: ## Run unit tests across every Go service and TS workspace
 	@npx turbo run test
 
 test-int: ## Run integration tests against the running `make dev` stack
-	@echo "▶ platform-api integration"
-	@cd services/platform-api && \
-	  TEST_DATABASE_URL='postgres://dev:dev@localhost:5432/platform_api?sslmode=disable' \
-	  go test -tags=integration ./...
-	@echo "▶ auth-bff integration"
-	@cd services/auth-bff && \
-	  TEST_DATABASE_URL='postgres://dev:dev@localhost:5432/auth_bff?sslmode=disable' \
-	  go test -tags=integration ./...
 	@echo "▶ marketplace-api integration"
 	@# -p 1: these share one local Postgres, and parallel package execution
 	@# exhausts its connection limit ("sorry, too many clients already").
@@ -215,9 +179,9 @@ test-int: ## Run integration tests against the running `make dev` stack
 	  TEST_DATABASE_URL='postgres://dev:dev@localhost:5432/marketplace_db?sslmode=disable' \
 	  go run ./cmd/testdb-leakcheck
 
-cover: ## Coverage report for both Go services
-	@cd services/platform-api && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -5
-	@cd services/auth-bff && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -5
+cover: ## Coverage report for the Go modules
+	@cd services/marketplace-api && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -5
+	@cd packages/platformauth && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -5
 
 lint: ## Run all linters
 	npx turbo run lint
@@ -230,37 +194,32 @@ e2e: ## Playwright e2e suite (Phase G)
 
 # --- Go service helpers ----------------------------------------------------
 
-migrate-up: ## SERVICE=<name> apply pending migrations
-	@test -n "$(SERVICE)" || (echo "SERVICE=<name> required" && exit 1)
-	cd services/$(SERVICE) && go run ./cmd/migrate up
+migrate-up: ## Apply pending marketplace-api migrations (DATABASE_URL)
+	cd services/marketplace-api && go run ./cmd/migrate up
 
-migrate-down: ## SERVICE=<name> roll back 1 migration
-	@test -n "$(SERVICE)" || (echo "SERVICE=<name> required" && exit 1)
-	cd services/$(SERVICE) && go run ./cmd/migrate down 1
+migrate-down: ## Roll back 1 marketplace-api migration (DATABASE_URL)
+	cd services/marketplace-api && go run ./cmd/migrate down 1
 
-migrate-version: ## SERVICE=<name> print current schema version
-	@test -n "$(SERVICE)" || (echo "SERVICE=<name> required" && exit 1)
-	cd services/$(SERVICE) && go run ./cmd/migrate version
+migrate-version: ## Print the marketplace-api schema version (DATABASE_URL)
+	cd services/marketplace-api && go run ./cmd/migrate version
 
-migrate-new: ## SERVICE=<name> NAME=<slug> scaffold a new migration pair
-	@test -n "$(SERVICE)" || (echo "SERVICE=<name> required" && exit 1)
+migrate-new: ## NAME=<slug> scaffold a new marketplace-api migration pair
 	@test -n "$(NAME)" || (echo "NAME=<slug> required" && exit 1)
-	@cd services/$(SERVICE)/migrations && \
-	  N=$$(printf "%04d" $$(( $$(ls *.up.sql 2>/dev/null | wc -l | tr -d ' ') + 1 ))); \
+	@cd services/marketplace-api/migrations && \
+	  N=$$(printf "%06d" $$(( 10#$$(ls *.up.sql | sort | tail -1 | cut -d_ -f1) + 1 ))); \
 	  touch $${N}_$(NAME).up.sql $${N}_$(NAME).down.sql && \
 	  echo "created $${N}_$(NAME).{up,down}.sql"
 
-seed: ## SERVICE=<name> run the seed binary
-	@test -n "$(SERVICE)" || (echo "SERVICE=<name> required" && exit 1)
-	cd services/$(SERVICE) && go run ./cmd/seed
+seed: ## Load platform reference data (countries, currencies...) (DATABASE_URL)
+	cd services/marketplace-api && go run ./cmd/platform-seed
 
-go-tidy: ## go mod tidy in every Go service
-	cd services/platform-api && go mod tidy
-	cd services/auth-bff && go mod tidy
+go-tidy: ## go mod tidy in every Go module
+	cd services/marketplace-api && go mod tidy
+	cd packages/platformauth && go mod tidy
 
-go-build: ## go build every Go service (no Docker)
-	cd services/platform-api && go build ./...
-	cd services/auth-bff && go build ./...
+go-build: ## go build every Go module (no Docker)
+	cd services/marketplace-api && go build ./...
+	cd packages/platformauth && go build ./...
 
 clean: ## Remove all build artifacts
 	rm -rf services/*/bin

@@ -1,4 +1,0 @@
-DROP TABLE IF EXISTS timezones;
-DROP TABLE IF EXISTS currencies;
-DROP TABLE IF EXISTS states;
-DROP TABLE IF EXISTS countries;

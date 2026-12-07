@@ -28,9 +28,8 @@ mark8ly/
 │   ├── onboarding/          Next.js 16 marketing + onboarding wizard (port 4201)
 │   └── mobile-admin/        (stub) future Expo admin
 ├── services/
-│   ├── auth-bff/            Go — HttpOnly session cookies, CSRF, WS tickets
-│   ├── platform-api/        Go — tenants, users, onboarding, settings, FGA bootstrap
-│   ├── marketplace-api/     Go — catalog, orders, checkout, billing, white-label app creds
+│   ├── marketplace-api/     Go — catalog, orders, checkout, billing, sign-in and sessions,
+│   │                        and the platform routes (tenants, onboarding) under /platform
 │   ├── products/            Go — product catalog
 │   ├── categories/          Go — category taxonomy
 │   ├── customers/           Go — customer profiles
@@ -39,15 +38,16 @@ mark8ly/
 │   └── tax/                 Go — tax engine
 ├── packages/
 │   ├── ui/                  Shared React compositions
+│   ├── platformauth/        Go — signed service-to-service request verification
 │   ├── eslint-config/
 │   └── typescript-config/
-├── infra/                   docker-compose dev stack, OpenFGA model, seed scripts
+├── infra/                   docker-compose dev stack (infra/dev), AWS (infra/aws), OpenFGA model
 ├── docs/                    Architecture, migrations, planning, postmortems
 └── .github/workflows/       CI + security + base-image-refresh
 ```
 
-Every Go service owns its own `go.mod` (no Go workspace, keeps services
-independently releasable). Frontends share a single `package.json` via
+Each Go module owns its own `go.mod`; `go.work` ties marketplace-api and
+packages/platformauth together for local builds. Frontends share a single `package.json` via
 npm workspaces.
 
 ---
@@ -58,9 +58,9 @@ npm workspaces.
 # 1. Install JS deps (npm workspaces)
 npm install
 
-# 2. Pull local secrets + bring up the local stack
-#    Postgres, OpenFGA, Firebase Auth emulator, platform-api,
-#    auth-bff, marketplace-api, onboarding, admin, storefront.
+# 2. Bring up the local stack: Postgres, cognito-local (Cognito
+#    stand-in) and marketplace-api on :8091 (see infra/dev/docker-compose.yml).
+#    The Next apps run on the host (`cd apps/<app> && npm run dev`).
 make dev
 
 # 3. Visit
@@ -69,11 +69,9 @@ open http://localhost:4202    # admin (once a tenant exists)
 open http://localhost:4203    # storefront
 ```
 
-`make dev` shells out to `make dev-secrets` first, which populates
-`infra/dev/.env.local` from GCP Secret Manager. Run
-`gcloud auth application-default login` once if this is your first
-time. Without GCP access, drop a hand-written `.env.local` in
-`infra/dev/` with your GIP/OpenFGA values and `make dev` will use it.
+`make dev` needs no cloud credentials: every value the stack reads is a
+dev-only constant in `infra/dev/docker-compose.yml`, mirroring the AWS
+configuration in `infra/aws/sst.config.ts`.
 
 ## Common commands
 
@@ -91,14 +89,14 @@ make lint                                # every linter
 make check-types                         # tsc --noEmit across TS workspaces
 make e2e                                 # Playwright suite against make dev
 
-make migrate-up SERVICE=platform-api     # apply pending migrations
-make migrate-down SERVICE=platform-api   # roll back one migration
-make migrate-version SERVICE=platform-api
-make migrate-new SERVICE=platform-api NAME=add_tenants
-make seed SERVICE=platform-api
+make migrate-up                          # marketplace-api migrations (reads DATABASE_URL)
+make migrate-down                        # roll back one migration
+make migrate-version
+make migrate-new NAME=add_tenants
+make seed                                # platform reference data (countries, currencies...)
 
-make go-build                            # go build every Go service
-make go-tidy                             # go mod tidy every Go service
+make go-build                            # go build every Go module
+make go-tidy                             # go mod tidy every Go module
 ```
 
 ---
@@ -106,17 +104,16 @@ make go-tidy                             # go mod tidy every Go service
 ## Architecture (one page)
 
 - **Hostname-based tenant isolation** — Next.js middleware resolves
-  subdomain → tenant via `platform-api`, then pins `x-tenant-id` on
+  subdomain → tenant via marketplace-api's `/platform` routes, then pins `x-tenant-id` on
   every downstream request. That header always overrides JWT claims to
   avoid cross-tenant smear.
-- **BFF auth** — `auth-bff` owns the HttpOnly session cookie; the
-  admin/storefront never see a raw JWT. `/bff/login` → Keycloak →
-  callback → session.
-- **OpenFGA** — role chain is `owner` → `admin` → `manager` → `staff`
+- **Session auth** — marketplace-api owns the HttpOnly session cookie
+  (sign-in against Cognito on AWS, cognito-local in `make dev`); the
+  admin/storefront never see a raw JWT.
+- **Roles** — role chain is `owner` → `admin` → `manager` → `staff`
   → `viewer`. Derived permissions (`can_manage_settings`,
-  `can_read_settings`, …) come from the model. Staff bootstrap writes
-  FGA tuples in the same DB transaction as the tenant row, via an
-  outbox.
+  `can_read_settings`, …) come from `infra/openfga/model.fga`, answered
+  from Postgres (`AUTHZ_BACKEND=postgres`) or OpenFGA (`AUTHZ_BACKEND=fga`).
 - **Istio wildcard routing** — `*-admin.mark8ly.com` → admin,
   `*.mark8ly.com` → storefront. Custom domains are provisioned by
   `tenant-router-service` (clones the wildcard VS templates).
@@ -137,7 +134,7 @@ CI runs a reusable security workflow per change:
 | Check            | Scope                                                            |
 |------------------|------------------------------------------------------------------|
 | `npm audit`      | HIGH+ on the production workspaces (`admin`, `storefront`, `onboarding`, `@repo/ui`). |
-| `govulncheck`    | Per Go service (`platform-api`, `auth-bff`, `marketplace-api`). Reachability-narrowed CVEs. |
+| `govulncheck`    | Per Go module (`marketplace-api`, `platformauth`). Reachability-narrowed CVEs. |
 | `Trivy` (image)  | CRITICAL + HIGH on every published image, `ignore-unfixed: true`. |
 
 All three fail the build on finding. On failure, the
@@ -175,8 +172,6 @@ without a manual trigger.
 | admin             | `mark8ly-admin`               | `marketplace-admin`      |
 | storefront        | `mark8ly-storefront`          | `mp-storefront`          |
 | onboarding        | `mark8ly-onboarding`          | `marketplace-onboarding` |
-| auth-bff          | `mark8ly-auth-bff`            | `mp-auth-bff`            |
-| platform-api      | `mark8ly-platform-api`        | `mp-platform-api`        |
 | marketplace-api   | `mark8ly-marketplace-api`     | `mp-marketplace-api`     |
 | products          | `mark8ly-products`            | `mp-products`            |
 | categories        | `mark8ly-categories`          | `mp-categories`          |
@@ -203,15 +198,13 @@ WIF provider + CI service account are repo variables.
 ## Environment files
 
 Every app and service ships a `.env.example` listing every variable it
-reads. `make dev-secrets` injects values from GCP Secret Manager into
-the compose stack so secrets never land in the repo.
+reads. The local compose stack uses dev-only constants; deployed
+environments read real values from their secret stores.
 
 ```
 apps/admin/.env.example
 apps/storefront/.env.example
 apps/onboarding/.env.example
-services/platform-api/.env.example
-services/auth-bff/.env.example
 services/marketplace-api/.env.example
 # (and one per service)
 ```

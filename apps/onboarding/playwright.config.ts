@@ -3,8 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * Playwright config for the onboarding e2e suite.
  *
- * Assumes the local stack (`make dev`) is already up — Postgres, OpenFGA,
- * platform-api, and the onboarding Next.js server on :4201. The suite
+ * Assumes the local stack (`make dev`) is already up — Postgres,
+ * cognito-local, marketplace-api, and the onboarding Next.js server on :4201. The suite
  * never spawns these itself; spawning a full Go/Postgres stack from inside
  * Playwright would couple two unrelated lifecycles and make CI failures
  * harder to debug.

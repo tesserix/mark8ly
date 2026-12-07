@@ -1,30 +1,6 @@
 {
   "include": [
     {
-      "name": "mark8ly-platform-api",
-      "context": ".",
-      "dockerfile": "services/platform-api/Dockerfile",
-      "target": "server",
-      "source_root": "services/platform-api",
-      "build_args": "",
-      "requires_application_build_secret": false,
-      "trivy_ignore_file": ".trivyignore",
-      "smoke_port": 0,
-      "smoke_path": "/health"
-    },
-    {
-      "name": "mark8ly-auth-bff",
-      "context": "services/auth-bff",
-      "dockerfile": "services/auth-bff/Dockerfile",
-      "target": "server",
-      "source_root": "services/auth-bff",
-      "build_args": "",
-      "requires_application_build_secret": false,
-      "trivy_ignore_file": ".trivyignore",
-      "smoke_port": 0,
-      "smoke_path": "/health"
-    },
-    {
       "name": "mark8ly-marketplace-api",
       "context": ".",
       "dockerfile": "services/marketplace-api/Dockerfile",

@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
-export const API_URL = process.env.API_URL ?? "http://localhost:8086";
+export const API_URL = process.env.API_URL ?? "http://localhost:8091/platform";
 export const ONBOARDING_URL =
   process.env.ONBOARDING_URL ?? "http://localhost:4201";
 export const STOREFRONT_URL =

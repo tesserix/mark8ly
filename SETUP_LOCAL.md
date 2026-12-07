@@ -80,8 +80,6 @@ each builds from its own dir (`--repo`) and uses its chart. `values-local.yaml`
 is auto-selected; URL = the `--name` you pass:
 
 ```sh
-sandboxctl deploy --repo services/platform-api  --chart ../tesserix-k8s/charts/apps/mark8ly-platform-api               --name mark8ly-platform-api  --purge-old-tags
-sandboxctl deploy --repo services/auth-bff       --chart ../tesserix-k8s/charts/apps/mark8ly-auth-bff                   --name mark8ly-auth-bff      --purge-old-tags
 sandboxctl deploy --repo .                       --chart ../tesserix-k8s/charts/apps/mark8ly-marketplace-api-admin      --name mp-marketplace-admin  --purge-old-tags
 sandboxctl deploy --repo .                       --chart ../tesserix-k8s/charts/apps/mark8ly-marketplace-api-storefront --name mp-marketplace-store  --purge-old-tags
 sandboxctl deploy --repo .                       --chart ../tesserix-k8s/charts/apps/mark8ly-admin                      --name marketplace-admin     --purge-old-tags
@@ -89,8 +87,9 @@ sandboxctl deploy --repo .                       --chart ../tesserix-k8s/charts/
 ```
 
 > **Frontends** (`admin`, `storefront`, marketplace-api UIs) build from the
-> monorepo root (pnpm workspace) — that's why their `--repo` is `.`. The Go
-> services build from their `services/<name>` dir.
+> monorepo root (npm workspaces) — that's why their `--repo` is `.`.
+> marketplace-api also builds from the root (its Dockerfile copies
+> `packages/platformauth`).
 
 URLs (once each shows `Synced + Healthy`):
 `https://marketplace-admin.sandbox.app:8443`, `https://mp-storefront.sandbox.app:8443`, …
@@ -131,7 +130,7 @@ other products are untouched:
 ## 8. Redeploy / tear down
 
 ```sh
-sandboxctl deploy --repo services/platform-api --chart ../tesserix-k8s/charts/apps/mark8ly-platform-api --name mark8ly-platform-api --purge-old-tags   # after a change
-sandboxctl undeploy --name mark8ly-platform-api    # remove one app
+sandboxctl deploy --repo . --chart ../tesserix-k8s/charts/apps/mark8ly-marketplace-api-admin --name mp-marketplace-admin --purge-old-tags   # after a change
+sandboxctl undeploy --name mp-marketplace-admin    # remove one app
 sandboxctl down                                    # wipe the whole sandbox
 ```

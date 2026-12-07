@@ -3,14 +3,14 @@ import { expect, type APIRequestContext } from "@playwright/test";
 /**
  * Helpers for the onboarding e2e suite.
  *
- * The platform-api exposes a non-prod-only test endpoint at
- * /api/v1/test/verification/latest?email=... that returns the most-recent
+ * marketplace-api exposes a non-prod-only test endpoint at
+ * /platform/api/v1/test/verification/latest?email=... that returns the most-recent
  * plaintext magic-link token for an email. We use it to bypass the inbox
  * during e2e runs.
  */
 
 export const API_URL =
-  process.env.API_URL ?? "http://localhost:8086";
+  process.env.API_URL ?? "http://localhost:8091/platform";
 
 /** A unique email per test run so Postgres state from a previous run
  * doesn't collide with the new one. The slug is derived from the local
@@ -19,8 +19,8 @@ export const API_URL =
  * Phase M added a required password field on the signup form, so each
  * generated identity also carries a default e2e password.
  *
- * #858 stage 3 added `name`. The set-password form requires it -- Zitadel
- * needs a givenName/familyName and platform-api splits this single field to
+ * #858 stage 3 added `name`. The set-password form requires it -- Cognito
+ * needs a given_name/family_name and onboarding splits this single field to
  * get them. These four specs were written before that field existed and had
  * never once run, so they submitted a blank name and sat on
  * "Your name is required" forever, which reads as a broken backend. */

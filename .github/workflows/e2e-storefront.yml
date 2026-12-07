@@ -19,7 +19,8 @@ env:
 # code or its proxy routes. Not one was caught by a test, because for this app
 # there were none that ran.
 #
-# Modelled on e2e-admin.yml deliberately — same stack, same health gate, same
+# Modelled on e2e-admin.yml deliberately — same stack (postgres,
+# cognito-local, marketplace-api), same health gate, same
 # exact-pass-count canary. A suite that silently runs nothing must not report
 # green, which is precisely what the storefront did by running nothing at all.
 #
@@ -71,10 +72,7 @@ on:
       - "apps/storefront/**"
       - "packages/ui/**"
       - "services/marketplace-api/**"
-      - "services/platform-api/**"
-      - "services/auth-bff/**"
       - "infra/dev/**"
-      - "infra/openfga/**"
       - "package-lock.json"
       - ".github/workflows/e2e-storefront.yml"
   push:
@@ -83,10 +81,7 @@ on:
       - "apps/storefront/**"
       - "packages/ui/**"
       - "services/marketplace-api/**"
-      - "services/platform-api/**"
-      - "services/auth-bff/**"
       - "infra/dev/**"
-      - "infra/openfga/**"
       - "package-lock.json"
       - ".github/workflows/e2e-storefront.yml"
   schedule:
@@ -110,10 +105,8 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Bring up the Tier-D stack
-        run: |
-          touch infra/dev/.env.local
-          make dev-zitadel
+      - name: Bring up the local stack
+        run: make dev-min
 
       - name: Prove the backend is reachable, not merely running
         # Waits for EACH service rather than polling one and assuming the
@@ -121,23 +114,23 @@ jobs:
         # whichever service came up slowest decided the outcome.
         run: |
           wait_for() {
-            local name="$1" url="$2" host="$3" i
+            local name="$1" url="$2" i
+            shift 2
             for i in $(seq 1 60); do
-              if [ -n "$host" ]; then
-                curl -fsS -H "Host: $host" "$url" >/dev/null 2>&1 && return 0
-              else
-                curl -fsS "$url" >/dev/null 2>&1 && return 0
-              fi
+              curl -fsS "$@" "$url" >/dev/null 2>&1 && return 0
               sleep 2
             done
             echo "::error::$name never became healthy at $url"
             docker compose -f infra/dev/docker-compose.yml logs --tail=40 || true
             return 1
           }
-          wait_for platform-api    http://localhost:8086/health        ''
-          wait_for auth-bff        http://localhost:8087/health        ''
-          wait_for marketplace-api http://localhost:8091/health        ''
-          wait_for zitadel         http://localhost:8092/debug/healthz 'zitadel:8080'
+          wait_for marketplace-api http://localhost:8091/health
+          # cognito-local answers only the Cognito JSON protocol; asking for
+          # the seeded pool proves both that it is up and that the seed landed.
+          wait_for cognito-local   http://localhost:9229/ \
+            -X POST -H 'Content-Type: application/x-amz-json-1.1' \
+            -H 'X-Amz-Target: AWSCognitoIdentityProviderService.DescribeUserPool' \
+            -d '{"UserPoolId":"local_shoppers"}'
 
       - name: Install dependencies
         run: npm ci
@@ -147,27 +140,27 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Build onboarding and storefront
-        env:
-          PLATFORM_API_URL: http://localhost:8086
-          MARKETPLACE_API_URL: http://localhost:8091
-          AUTH_BFF_URL: http://localhost:8087
-          SESSION_ENCRYPT_KEY: dev-session-encrypt-key-32-bytes
+        # The env infra/aws/sst.config.ts gives the AWS apps, pointed at the
+        # one local marketplace-api. NEXT_PUBLIC_* is inlined at BUILD time.
         # Onboarding too: the storefront specs create a store through it,
-        # the same way the admin specs do. Zitadel must already be
-        # bootstrapped because NEXT_PUBLIC_ZITADEL_* is inlined at BUILD time.
+        # the same way the admin specs do.
+        env:
+          MARKETPLACE_API_URL: http://localhost:8091
+          PLATFORM_API_URL: http://localhost:8091/platform
+          NEXT_PUBLIC_AUTH_PROVIDER: cognito
         run: |
-          set -a; . ./infra/dev/.env.zitadel; set +a
-          export NEXT_PUBLIC_ZITADEL_ISSUER=http://localhost:8092
-          export NEXT_PUBLIC_ZITADEL_ADMIN_CLIENT_ID="$ZITADEL_ADMIN_CLIENT_ID"
           npm run build --workspace @mark8ly/onboarding
           npm run build --workspace @mark8ly/storefront
 
       - name: Start onboarding and storefront
         env:
-          PLATFORM_API_URL: http://localhost:8086
           MARKETPLACE_API_URL: http://localhost:8091
-          AUTH_BFF_URL: http://localhost:8087
+          PLATFORM_API_URL: http://localhost:8091/platform
+          NEXT_PUBLIC_AUTH_PROVIDER: cognito
+          # Signs shopper sessions; on AWS it is marketplace-api's customer
+          # session secret. The local API runs ENV=dev without one.
           SESSION_ENCRYPT_KEY: dev-session-encrypt-key-32-bytes
+          MARKETPLACE_INTERNAL_AUTH_SECRET: dev-internal-auth-secret-not-a-real-key
           PLATFORM_INTERNAL_AUTH_SECRET: dev-internal-auth-secret-not-a-real-key
           MARKETPLACE_STOREFRONT_KEY: dev-storefront-key
         run: |
@@ -187,8 +180,7 @@ jobs:
         env:
           STOREFRONT_BASE_URL: http://localhost:4203
           ONBOARDING_URL: http://localhost:4201
-          API_URL: http://localhost:8086
-          AUTH_BFF_URL: http://localhost:8087
+          API_URL: http://localhost:8091/platform
           MARKETPLACE_API_URL: http://localhost:8091
           INTERNAL_AUTH_SECRET: dev-internal-auth-secret-not-a-real-key
         # Same three gates as e2e-admin.yml. The pass count is the one that

@@ -4,23 +4,25 @@ env:
 
 # =============================================================================
 # mark8ly#858 stage 3b — the admin suite against the same Tier-D stack
-# infra/dev/docker-compose.yml gives a developer: postgres, OpenFGA,
-# Zitadel, platform-api, marketplace-api and auth-bff.
+# infra/dev/docker-compose.yml gives a developer, which is the AWS shape:
+# postgres, cognito-local (the Cognito stand-in) and marketplace-api, which
+# also serves sign-in (/auth) and the former platform-api (/platform).
 #
-# Pinned to the FIVE spec files that pass end to end today, gated on exactly
-# 10 passed. The other nine are excluded deliberately and visibly, not
+# Pinned to the SIX spec files that pass end to end today, gated on exactly
+# 12 passed. The other eight are excluded deliberately and visibly, not
 # silently: each carries UI drift that needs a judgement about whether the
 # app or the spec is right, and guessing bakes a false assertion into CI —
 # the exact failure this issue exists to prevent.
 #
-# Admin /login cannot render on a local stack BY DESIGN (middleware 404s
-# canonical /login without an https {slug}-admin.mark8ly.com returnUrl), so
-# specs mint a real session through auth-bff's existing
+# Admin /login renders on a local stack only with an https
+# {slug}-admin.mark8ly.com returnUrl (middleware 404s it otherwise), and
+# nothing serves https locally. sign-in.spec.ts drives the real form with
+# that returnUrl and stops at the hand-off to the slug host; the other
+# specs mint a real session through marketplace-api's existing
 # POST /internal/mint-session and Chromium maps *-admin.mark8ly.com to the
 # local server. Nothing in the app is relaxed to accommodate the tests.
 #
 # Excluded, with reasons:
-#   sign-in                 tests the login FORM, so it cannot use the bypass
 #   stores-multi            asserts create-store switches to it; measured, it
 #                           does not — a product decision, left red on purpose
 #   auth-handoff            not converted; different session pattern
@@ -38,22 +40,16 @@ on:
     paths:
       - "apps/admin/**"
       - "apps/onboarding/**"
-      - "services/platform-api/**"
       - "services/marketplace-api/**"
-      - "services/auth-bff/**"
       - "infra/dev/**"
-      - "infra/openfga/**"
       - ".github/workflows/e2e-admin.yml"
   push:
     branches: [main]
     paths:
       - "apps/admin/**"
       - "apps/onboarding/**"
-      - "services/platform-api/**"
       - "services/marketplace-api/**"
-      - "services/auth-bff/**"
       - "infra/dev/**"
-      - "infra/openfga/**"
       - ".github/workflows/e2e-admin.yml"
   schedule:
     - cron: "0 16 * * *" # 02:00 AEST
@@ -76,10 +72,8 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Bring up the Tier-D stack
-        run: |
-          touch infra/dev/.env.local
-          make dev-zitadel
+      - name: Bring up the local stack
+        run: make dev-min
 
       - name: Prove the backend is reachable, not merely running
         # Waits for EACH service, not just the first. The original version
@@ -91,25 +85,23 @@ jobs:
         # people to re-run.
         run: |
           wait_for() {
-            local name="$1" url="$2" host="$3" i
+            local name="$1" url="$2" i
+            shift 2
             for i in $(seq 1 60); do
-              if [ -n "$host" ]; then
-                curl -fsS -H "Host: $host" "$url" >/dev/null 2>&1 && return 0
-              else
-                curl -fsS "$url" >/dev/null 2>&1 && return 0
-              fi
+              curl -fsS "$@" "$url" >/dev/null 2>&1 && return 0
               sleep 2
             done
             echo "::error::$name never became healthy at $url"
             docker compose -f infra/dev/docker-compose.yml logs --tail=40 || true
             return 1
           }
-          wait_for platform-api    http://localhost:8086/health        ''
-          wait_for auth-bff        http://localhost:8087/health        ''
-          wait_for marketplace-api http://localhost:8091/health        ''
-          # Zitadel resolves the instance from the Host header; without it
-          # every request 404s no matter how healthy the process is.
-          wait_for zitadel         http://localhost:8092/debug/healthz 'zitadel:8080'
+          wait_for marketplace-api http://localhost:8091/health
+          # cognito-local answers only the Cognito JSON protocol; asking for
+          # the seeded pool proves both that it is up and that the seed landed.
+          wait_for cognito-local   http://localhost:9229/ \
+            -X POST -H 'Content-Type: application/x-amz-json-1.1' \
+            -H 'X-Amz-Target: AWSCognitoIdentityProviderService.DescribeUserPool' \
+            -d '{"UserPoolId":"local_sellers"}'
 
       - name: Install dependencies
         run: npm ci
@@ -119,34 +111,35 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Build onboarding and admin
-        env:
-          PLATFORM_API_URL: http://localhost:8086
-          MARKETPLACE_API_URL: http://localhost:8091
-          AUTH_BFF_URL: http://localhost:8087
-          SESSION_ENCRYPT_KEY: dev-session-encrypt-key-32-bytes
+        # The env infra/aws/sst.config.ts gives the AWS apps, pointed at the
+        # one local marketplace-api. NEXT_PUBLIC_* is inlined at BUILD time.
         # Every admin spec onboards through the onboarding app first, so both
-        # have to be built. Zitadel must already be bootstrapped: the admin
-        # app inlines NEXT_PUBLIC_ZITADEL_* at BUILD time.
+        # have to be built.
+        env:
+          MARKETPLACE_API_URL: http://localhost:8091
+          PLATFORM_API_URL: http://localhost:8091/platform
+          AUTH_BFF_URL: http://localhost:8091
+          NEXT_PUBLIC_AUTH_PROVIDER: cognito
         run: |
-          set -a; . ./infra/dev/.env.zitadel; set +a
-          export NEXT_PUBLIC_ZITADEL_ISSUER=http://localhost:8092
-          export NEXT_PUBLIC_ZITADEL_ADMIN_CLIENT_ID="$ZITADEL_ADMIN_CLIENT_ID"
           npm run build --workspace @mark8ly/onboarding
           npm run build --workspace @mark8ly/admin
 
       - name: Start onboarding and admin
         env:
-          PLATFORM_API_URL: http://localhost:8086
           MARKETPLACE_API_URL: http://localhost:8091
-          AUTH_BFF_URL: http://localhost:8087
+          PLATFORM_API_URL: http://localhost:8091/platform
+          AUTH_BFF_URL: http://localhost:8091
+          NEXT_PUBLIC_AUTH_PROVIDER: cognito
+          # Must match marketplace-api's in infra/dev/docker-compose.yml:
+          # middleware reads the session cookie by this name.
+          SESSION_COOKIE_NAME: m8dev_session
+          SESSION_COOKIE_DOMAIN: localhost
           SESSION_ENCRYPT_KEY: dev-session-encrypt-key-32-bytes
-          # Without this admin's middleware role lookup 401s and EVERY
+          # Without these admin's middleware role lookup 401s and EVERY
           # authenticated page fails closed to a login that then 404s.
+          MARKETPLACE_INTERNAL_AUTH_SECRET: dev-internal-auth-secret-not-a-real-key
           PLATFORM_INTERNAL_AUTH_SECRET: dev-internal-auth-secret-not-a-real-key
         run: |
-          set -a; . ./infra/dev/.env.zitadel; set +a
-          export NEXT_PUBLIC_ZITADEL_ISSUER=http://localhost:8092
-          export NEXT_PUBLIC_ZITADEL_ADMIN_CLIENT_ID="$ZITADEL_ADMIN_CLIENT_ID"
           npm run start --workspace @mark8ly/onboarding &
           npm run start --workspace @mark8ly/admin &
           for i in $(seq 1 40); do
@@ -163,11 +156,11 @@ jobs:
         env:
           ADMIN_URL: http://localhost:4202
           ONBOARDING_URL: http://localhost:4201
-          API_URL: http://localhost:8086
-          AUTH_BFF_URL: http://localhost:8087
           MARKETPLACE_API_URL: http://localhost:8091
-          OPENFGA_URL: http://localhost:8089
           INTERNAL_AUTH_SECRET: dev-internal-auth-secret-not-a-real-key
+          # settings-role-gate swaps a tenant_members row with psql (the
+          # runner image ships the client); see setTenantRole in helpers.ts.
+          E2E_DATABASE_URL: postgres://dev:dev@localhost:5432/marketplace_db
         # Same three gates as e2e-onboarding.yml. The pass count is the one
         # that matters: an all-skipped run also exits 0.
         run: |
@@ -179,6 +172,7 @@ jobs:
             tests/e2e/settings-role-gate.spec.ts \
             tests/e2e/settings-stores.spec.ts \
             tests/e2e/settings-themes.spec.ts \
+            tests/e2e/sign-in.spec.ts \
             --reporter=line 2>&1) || status=$?
           printf '%s\n' "$out"
           fail=0
@@ -195,8 +189,8 @@ jobs:
             echo "::error::a test is FLAKY (passed only on retry) — the exact pass count below will also fail; fix the intermittency rather than re-running"
             fail=1
           fi
-          grep -qE '(^|[^0-9])10 passed' <<<"$out" || {
-            echo "::error::did not see exactly 10 passed — the admin suite is not actually executing and passing"
+          grep -qE '(^|[^0-9])12 passed' <<<"$out" || {
+            echo "::error::did not see exactly 12 passed — the admin suite is not actually executing and passing"
             fail=1
           }
           if grep -qE '(^|[^0-9])[0-9]+ (failed|timed out)' <<<"$out"; then

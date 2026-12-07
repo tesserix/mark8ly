@@ -2,5 +2,6 @@ package authz
 
 // Tickets D2 role constants.
 
-var TicketsViewRole = RoleStaff
+// Viewer reads the business read-only (owner decision 2026-12-07).
+var TicketsViewRole = RoleViewer
 var TicketsEditRole = RoleStaff

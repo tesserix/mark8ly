@@ -68,3 +68,25 @@ jobs:
         if: steps.infra.outputs.present == 'true'
         working-directory: infra/aws
         run: npx sst deploy --stage development
+      # The deploy ships code that may expect a newer schema, and the API refuses to start on a
+      # mismatch. Migrate straight after (the tasks run the image this deploy just pushed), then
+      # restart the Backend task so it is not left on a crash-loop from before the migration.
+      - name: Migrate
+        if: steps.infra.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          cluster=$(aws ecs list-clusters --query "clusterArns[?contains(@, 'mark8ly-development-')] | [0]" --output text)
+          backend=$(aws ecs list-services --cluster "$cluster" --query "serviceArns[?contains(@, 'Backend')] | [0]" --output text)
+          network=$(aws ecs describe-services --cluster "$cluster" --services "$backend" --query 'services[0].networkConfiguration' --output json)
+          for task in MarketplaceMigrate PlatformMigrate; do
+            def=$(aws ecs list-task-definitions --sort DESC --query 'taskDefinitionArns' --output text | tr '\t' '\n' | grep -- "-${task}:" | head -1)
+            test -n "$def" || { echo "::error::no task definition for $task"; exit 1; }
+            arn=$(aws ecs run-task --cluster "$cluster" --task-definition "$def" --launch-type FARGATE \
+              --network-configuration "$network" --query 'tasks[0].taskArn' --output text)
+            aws ecs wait tasks-stopped --cluster "$cluster" --tasks "$arn"
+            code=$(aws ecs describe-tasks --cluster "$cluster" --tasks "$arn" --query 'tasks[0].containers[0].exitCode' --output text)
+            echo "$task exit code: $code"
+            test "$code" = "0" || { echo "::error::$task failed (exit $code); see its CloudWatch logs"; exit 1; }
+          done
+          aws ecs update-service --cluster "$cluster" --service "$backend" --force-new-deployment --query 'service.serviceName' --output text
+          aws ecs wait services-stable --cluster "$cluster" --services "$backend"

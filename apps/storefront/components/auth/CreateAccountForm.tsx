@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { registerCustomer, verifyCustomerEmail } from "@/app/create-account/actions";
 import { resolveGoogleSignInUrl } from "@/lib/auth/google-sign-in";
-import { isCognito } from "@/lib/auth/auth-provider";
+import { isCognito, showGoogleSignIn } from "@/lib/auth/auth-provider";
 import {
   applyRegisterResult,
   applyVerifyResult,
@@ -203,7 +203,7 @@ export function CreateAccountForm({
         {pending ? "Creating account..." : "Create account"}
       </button>
 
-      {!isCognito() && (
+      {showGoogleSignIn() && (
         <>
           <div className="relative py-1">
             <div className="absolute inset-0 flex items-center" aria-hidden="true">

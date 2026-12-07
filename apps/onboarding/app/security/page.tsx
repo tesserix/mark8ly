@@ -16,7 +16,7 @@ export default function SecurityPage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Last updated · April 2026"
+        eyebrow="Last updated · December 2026"
         title={<>Security.</>}
         lede="How we protect your store, your customers&rsquo; data, and ourselves. Concrete, not buzzwords."
       />
@@ -30,44 +30,40 @@ export default function SecurityPage() {
 
         <h2>1. Encryption</h2>
         <ul>
-          <li><strong>In transit:</strong> TLS 1.2 or higher on every public endpoint. mTLS between internal services via Istio service mesh.</li>
-          <li><strong>At rest:</strong> AES-256 encryption on Cloud SQL, Cloud Storage, and persistent volumes, managed by Google Cloud Platform. Customer-managed encryption keys (CMEK) are available on request for enterprise accounts.</li>
-          <li><strong>Secrets:</strong> Stored in Google Cloud Secret Manager and surfaced to workloads via the External Secrets Operator. No secrets live in source code or container images.</li>
+          <li><strong>In transit:</strong> TLS 1.2 or higher on every public endpoint.</li>
+          <li><strong>At rest:</strong> the Amazon RDS for PostgreSQL database and Amazon S3 file storage are encrypted at rest; files in S3 use AES-256.</li>
+          <li><strong>Secrets:</strong> Stored in AWS Systems Manager Parameter Store, encrypted with AWS KMS. No secrets live in source code or container images.</li>
         </ul>
 
         <h2>2. Access controls</h2>
         <ul>
-          <li>Least-privilege IAM across GCP, Kubernetes, and application layers</li>
+          <li>Least-privilege IAM roles for each service on AWS, and least-privilege access in the application layer</li>
           <li>Multi-factor authentication required for every staff account with production access</li>
-          <li>Production access is audit-logged; break-glass access triggers an alert</li>
-          <li>Fine-grained authorisation inside the product is modelled in OpenFGA</li>
-          <li>End-user authentication is handled by Google Identity Platform — password storage is Google&rsquo;s problem, not ours</li>
+          <li>Changes to our AWS accounts are recorded by AWS CloudTrail</li>
+          <li>Roles and permissions inside the product are checked on the server for every request</li>
+          <li>End-user authentication is handled by Amazon Cognito — passwords are stored and checked by Cognito, not by Mark8ly. Sign in with Google is also offered.</li>
         </ul>
 
         <h2>3. Infrastructure</h2>
         <ul>
-          <li>Google Kubernetes Engine (GKE) Autopilot for workload isolation and managed upgrades</li>
-          <li>Knative Serving for scale-to-zero and concurrency-based autoscaling</li>
-          <li>Istio service mesh with sidecar injection and default mTLS between services</li>
-          <li>Cloud SQL PostgreSQL for relational data, with automated backups and point-in-time recovery</li>
+          <li>Amazon Web Services: AWS Lambda and Amazon ECS on Fargate for compute</li>
+          <li>Amazon RDS for PostgreSQL for relational data, encrypted at rest</li>
+          <li>Amazon S3 for media and files, encrypted at rest (AES-256)</li>
+          <li>Amazon CloudFront for content delivery, serving cached public pages and images from edge locations worldwide</li>
           <li>Cloudflare in front of the stack for DDoS protection, bot management, and edge caching</li>
-          <li>Primary processing region: <strong>asia-south1 (Mumbai)</strong></li>
+          <li>Primary processing region: <strong>ap-south-1 (Mumbai)</strong></li>
         </ul>
 
         <h2>4. Secure development lifecycle</h2>
         <ul>
           <li>Mandatory code review on every change; no direct pushes to main branches</li>
           <li>Dependency and vulnerability scanning in CI</li>
-          <li>Container images built with distroless or Alpine base, signed, and pushed to Google Artifact Registry with image retention rules</li>
-          <li>No long-lived service account keys — GitHub Actions authenticates to GCP via Workload Identity Federation</li>
+          <li>No long-lived cloud keys — deploys run from GitHub Actions using short-lived AWS credentials obtained through OpenID Connect</li>
         </ul>
 
         <h2>5. Logging and monitoring</h2>
         <p>
-          Application and infrastructure logs are centralised in Google Cloud
-          Logging. Prometheus-compatible metrics and OpenTelemetry traces
-          give us an alertable view of production health. Security-relevant
-          events are routed to a separate audit trail.
+          Application logs are centralised in Amazon CloudWatch.
         </p>
 
         <h2>6. Incident response</h2>
@@ -103,7 +99,9 @@ export default function SecurityPage() {
 
         <h2>8. Data residency and transfers</h2>
         <p>
-          Customer data at rest is stored in asia-south1 (Mumbai). Some
+          Customer data at rest is stored in ap-south-1 (Mumbai). Cached
+          copies of public pages and images are served from Amazon
+          CloudFront edge locations worldwide. Some
           third-party sub-processors — for payments, email delivery, source
           control, and push notifications — are hosted elsewhere. See{" "}
           <a href="/sub-processors">/sub-processors</a> for the full list and

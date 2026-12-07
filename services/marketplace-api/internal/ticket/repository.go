@@ -73,7 +73,7 @@ type Repository interface {
 	GetByIDForCustomerEmail(ctx context.Context, db *gorm.DB, storeID, id uuid.UUID, email string) (*Ticket, error)
 
 	// GetByConversation returns the (at most one) ticket linked to a
-	// given Otto conversation_id within a store. Used by the
+	// given chat conversation_id within a store. Used by the
 	// slm-router escalation hook to make ticket creation idempotent on
 	// conversation_id.
 	GetByConversation(ctx context.Context, db *gorm.DB, storeID uuid.UUID, conversationID string) (*Ticket, error)

@@ -40,8 +40,6 @@ type MobileDeps struct {
 	// Mobile-specific.
 	PushTokenHandler *PushTokenHandler
 	NotifyMeHandler  *NotifyMeHandler
-	// Support chat — bridges to the otto service (customer→merchant).
-	SupportHandler *MobileSupportHandler
 	// Buyer artwork (#969). Nil when no private bucket is configured, in
 	// which case the routes are not mounted — same rule as routes.go.
 	PersonalisationUploadsHandler *PersonalisationUploadsHandler
@@ -249,13 +247,6 @@ func RegisterMobileStorefront(router *gin.RouterGroup, deps MobileDeps) {
 			if deps.NotifyMeHandler != nil {
 				authed.POST("/products/:handle/notify-me", deps.NotifyMeHandler.Subscribe)
 				authed.DELETE("/products/:handle/notify-me/:notifyType", deps.NotifyMeHandler.Unsubscribe)
-			}
-
-			// Support chat — bridges to otto (customer→merchant). Mounted
-			// under the authed group so every conversation is attributed to
-			// the logged-in customer and otto skips the anonymous OTP step.
-			if deps.SupportHandler != nil {
-				deps.SupportHandler.Register(authed.Group("/support"))
 			}
 		}
 	}

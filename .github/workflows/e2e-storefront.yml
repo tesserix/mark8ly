@@ -24,8 +24,7 @@ env:
 # green, which is precisely what the storefront did by running nothing at all.
 #
 # PINNED TO TWO TESTS. Three were driven green against a real stack; the
-# support-widget spec was dropped on 3 Dec 2026 when the Otto chat widget
-# was unmounted (docs/otto-disabled.md). Re-add it with the widget.
+# support-widget spec was dropped when the chat widget was removed.
 #
 # The original six exclusions shared three causes, none of them a bug in
 # the storefront. The specs had simply never run, so they still described

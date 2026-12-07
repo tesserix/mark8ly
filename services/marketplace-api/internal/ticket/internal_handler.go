@@ -1,7 +1,7 @@
 // Package ticket — internal_handler.go
 //
 // POST /internal/v1/tickets/from-conversation is the slm-router escalation
-// hook. When the Otto AI decides to hand a chat off to a human (low
+// hook. When an AI assistant decides to hand a chat off to a human (low
 // confidence, customer explicitly asked, tool failure, etc.) slm-router
 // flips conversation.needs_human=true in Mongo and then POSTs here with
 // the conversation context so a durable Ticket lands in the merchant's
@@ -80,7 +80,7 @@ type fromConversationResponse struct {
 }
 
 // fromConversation creates (or returns the existing) ticket for a
-// given otto conversation. Idempotent on conversation_id.
+// given chat conversation. Idempotent on conversation_id.
 func (h *InternalHandler) fromConversation(c *gin.Context) {
 	var req fromConversationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

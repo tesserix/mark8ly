@@ -170,13 +170,6 @@ const navigation: NavSection[] = [
     label: "Support",
     icon: HelpCircle,
     children: [
-      // Otto real-time support: the staff inbox for customer live chats
-      // (and its audit trail). Routes + components live under
-      // app/(admin)/support/{live-chat,audit-log}.
-      // Live chat is off while Otto is shut down — see docs/otto-disabled.md.
-      // { label: "Live chat", href: "/support/live-chat" },
-      // Audit log route still returns notFound() — see docs/otto-disabled.md.
-      // { label: "Audit log", href: "/support/audit-log" },
       { label: "Tickets", href: "/support/tickets" },
       { label: "Help Center", href: "/support/help" },
       ...(publicConfig.platformSupportEnabled
@@ -714,12 +707,6 @@ function getPageTitle(pathname: string | null): {
   }
   if (pathname.startsWith("/settings")) {
     return { eyebrow: "Configuration", title: "Settings" };
-  }
-  if (pathname.startsWith("/support/live-chat")) {
-    return { eyebrow: "Support", title: "Live chat" };
-  }
-  if (pathname.startsWith("/support/audit-log")) {
-    return { eyebrow: "Support", title: "Audit log" };
   }
   if (pathname.startsWith("/support/tickets")) {
     return { eyebrow: "Support", title: "Tickets" };

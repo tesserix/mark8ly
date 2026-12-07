@@ -4,7 +4,7 @@
 // flow needs:
 //
 //   - NotifyTicketCreated:  fired by InternalHandler when slm-router
-//     escalates an Otto chat to a human. Tells the customer their
+//     escalates a chat to a human. Tells the customer their
 //     ticket is logged and the merchant will respond.
 //   - NotifyTicketResolved: fired by Service.UpdateStatus on every
 //     transition to "resolved". Confirms the merchant marked it

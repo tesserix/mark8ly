@@ -66,7 +66,7 @@ type CreateInput struct {
 	SubmittedByName  string
 	SubmittedByEmail string
 	// ConversationID is set when the ticket is auto-created from an
-	// Otto chat that the customer escalated to a human. Empty when
+	// chat that the customer escalated to a human. Empty when
 	// the merchant opens the ticket manually from the admin UI.
 	ConversationID string
 }
@@ -130,7 +130,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Ticket, error) {
 	return created, nil
 }
 
-// GetByConversation returns the ticket created from a specific Otto
+// GetByConversation returns the ticket created from a specific chat
 // conversation, or apperrors.NotFound if none exists. Used by the
 // /internal/v1/tickets/from-conversation handler to short-circuit
 // duplicate POSTs (slm-router retries on transient failure).

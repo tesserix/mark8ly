@@ -36,7 +36,7 @@ $EDITOR k8s/secrets.yaml
 ```
 
 `mark8ly-local-secrets` carries every key the core deployments reference (DB
-passwords, GIP/OAuth, session/encryption/internal-auth, otto session). The
+passwords, GIP/OAuth, session/encryption/internal-auth). The
 **“Prod source — GCP Secret Manager mapping”** table in
 [`k8s/README.md`](k8s/README.md) shows where each value comes from in prod.
 
@@ -63,8 +63,7 @@ sandboxctl deploy --chart ../tesserix-k8s/charts/apps/local-infra \
 ```
 
 The mark8ly Postgres role (`mark8ly`) + DBs (`mark8ly_platform_api`,
-`mark8ly_marketplace_api`, `mark8ly_openfga`), the Redis logical DB index, and
-the `mark8ly_otto` Mongo DB are all provisioned by local-infra.
+`mark8ly_marketplace_api`, `mark8ly_openfga`), and the Redis logical DB index are all provisioned by local-infra.
 
 ## 3. Credentials & status
 
@@ -87,7 +86,6 @@ sandboxctl deploy --repo .                       --chart ../tesserix-k8s/charts/
 sandboxctl deploy --repo .                       --chart ../tesserix-k8s/charts/apps/mark8ly-marketplace-api-storefront --name mp-marketplace-store  --purge-old-tags
 sandboxctl deploy --repo .                       --chart ../tesserix-k8s/charts/apps/mark8ly-admin                      --name marketplace-admin     --purge-old-tags
 sandboxctl deploy --repo .                       --chart ../tesserix-k8s/charts/apps/mark8ly-storefront                 --name mp-storefront         --purge-old-tags
-sandboxctl deploy --repo services/otto           --chart ../tesserix-k8s/charts/apps/mark8ly-otto                       --name mark8ly-otto          --purge-old-tags
 ```
 
 > **Frontends** (`admin`, `storefront`, marketplace-api UIs) build from the
@@ -106,10 +104,6 @@ multi-image build manifest at the repo root declaring each service's
 
 ## 5. Dependencies not covered by these charts
 
-- **otto's MongoDB** is the shared `mongodb.local-infra.svc.cluster.local` from
-  the local-infra release (step 2a) — its `values-local.yaml` already points
-  `mongo.url` there (DB `mark8ly_otto`, root user, shared password). No
-  per-namespace Mongo chart is needed.
 - **OpenFGA** (`mark8ly-openfga`) is deferred; deploy it the same way as the core
   services if you need authorization checks. Its Postgres DB (`mark8ly_openfga`)
   is already provisioned on the shared local-infra Postgres.

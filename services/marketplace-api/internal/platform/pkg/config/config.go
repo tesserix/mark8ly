@@ -102,7 +102,7 @@ type Config struct {
 	AuditIngestSecret string `envconfig:"AUDIT_INGEST_SECRET"`
 
 	// InternalAuthSecret gates this service's own /internal/* surface.
-	// Mirrors marketplace-api / auth-bff / otto: when set, every request
+	// Mirrors marketplace-api / auth-bff: when set, every request
 	// to /internal/* must carry a matching X-Internal-Auth header.
 	// Empty = the gate is a no-op (rollout-safe default for dev and for
 	// the cutover window before in-cluster callers start sending the
@@ -191,7 +191,7 @@ func Load() (*Config, error) {
 	// trailing newline that openssl + gcloud secrets create both emit.
 	// HTTP strips trailing LF from header values in transit, so the env
 	// value (with newline) and the X-Internal-Auth header (without)
-	// would never constant-time-equal. otto + marketplace-api already
+	// would never constant-time-equal. marketplace-api already
 	// trim defensively; mirror that here so the gate works the moment
 	// the secret syncs.
 	cfg.InternalAuthSecret = strings.TrimSpace(cfg.InternalAuthSecret)

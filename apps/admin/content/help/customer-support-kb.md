@@ -4,19 +4,14 @@ category: Customer Support
 order: 1
 ---
 
-This is the canonical knowledge base for the Otto AI support assistant on
-every mark8ly storefront. The same content seeds the `kb_mark8ly` pgvector
-namespace, so any edit you make here should be mirrored in
-`tesserix-k8s/charts/apps/support-platform-kb-seed/values.yaml` under
-`content.mark8ly` and pushed — the next CronJob run re-embeds and the SLM
-picks it up.
+Answers to the issues customers most often raise on a mark8ly storefront.
 
-Each entry follows the same shape so the SLM can quote it verbatim:
+Each entry follows the same shape:
 
 - **Issue** — what the customer literally says.
 - **Cause** — most likely root cause, derived from the code.
-- **Solution** — the 1–2 line answer the SLM should give.
-- **Escalate** — the trigger that flips `needs_human = true`.
+- **Solution** — the 1–2 line answer to give.
+- **Escalate** — when to hand the customer to a human.
 
 ---
 

@@ -43,7 +43,7 @@ func TestOrderMatchesCaller(t *testing.T) {
 func TestResolveCallerCustomer(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	// Trusted backend caller (Otto MCP) via X-Customer-Email header.
+	// Trusted backend caller  via X-Customer-Email header.
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest("GET", "/", nil)
 	c.Request.Header.Set("X-Customer-Email", "  a@b.com  ")

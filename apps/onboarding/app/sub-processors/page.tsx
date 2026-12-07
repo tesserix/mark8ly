@@ -23,7 +23,7 @@ interface SubProcessor {
 const SUB_PROCESSORS: ReadonlyArray<SubProcessor> = [
   {
     vendor: "Amazon Web Services",
-    purpose: "Hosting and compute (AWS Lambda, Amazon ECS on Fargate), Amazon RDS for PostgreSQL, Amazon S3 (media and files), Amazon CloudFront (content delivery), Amazon Cognito (sign-in), Amazon SES (transactional email), AWS Systems Manager Parameter Store with AWS KMS (secrets), Amazon Route 53 (DNS for AWS-hosted domains), Amazon CloudWatch (logs)",
+    purpose: "Hosting and compute (AWS Lambda, Amazon ECS on Fargate), Amazon RDS for PostgreSQL, Amazon S3 (media and files), Amazon CloudFront (content delivery), Amazon Cognito (sign-in), Amazon SES (backup transactional email), AWS Systems Manager Parameter Store with AWS KMS (secrets), Amazon Route 53 (DNS for AWS-hosted domains), Amazon CloudWatch (logs)",
     data: "All customer and merchant data at rest, sign-in credentials, transactional email recipients and content, application logs",
     location: "ap-south-1 (Mumbai, India); cached public pages and images are served from CloudFront edge locations worldwide",
     transfer: "Standard Contractual Clauses via the AWS Data Processing Addendum; UK and Swiss addenda where required",
@@ -65,7 +65,7 @@ const SUB_PROCESSORS: ReadonlyArray<SubProcessor> = [
   },
   {
     vendor: "Resend",
-    purpose: "Fallback transactional email delivery (receipts, invites, password resets) when Amazon SES is unavailable",
+    purpose: "Transactional email delivery (receipts, invites, sign-in and password reset codes)",
     data: "Recipient email, message content, delivery status",
     location: "United States (primary processing)",
     transfer: "Standard Contractual Clauses via Resend DPA",

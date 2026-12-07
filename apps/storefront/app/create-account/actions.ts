@@ -2,25 +2,19 @@
 
 // Server actions for storefront customer account creation.
 //
-// A real two-step sign-up, because an email/password account created
-// against Zitadel starts life UNVERIFIED (see services/auth-bff's customer_handler.go).
-// Why that verification step exists at all — and why it is not
-// decorative — matters for the copy this file returns: the storefront's
-// Google-through-Zitadel path (auth/idp/finish/route.ts) deliberately
-// refuses to link a Google identity to an account whose email is
-// unverified. Skip verification here and every shopper who later clicks
-// "Continue with Google" would be permanently locked out of linking that
-// address. So:
+// A real two-step sign-up, because an email/password account created in
+// Cognito starts life UNCONFIRMED and cannot sign in until its email is
+// verified. So:
 //
 //   1. registerCustomer  -> POST /auth/customer/register (creates the
 //      account, emails a 6-character code; the code itself never leaves
-//      auth-bff — see lib/auth/auth-bff-customer.ts's
+//      the server — see lib/auth/auth-bff-customer.ts's
 //      registerCustomerAccount doc).
 //   2. The form shows a "check your email" step.
 //   3. verifyCustomerEmail -> POST /auth/customer/verify-email (submits
 //      the code) and, ONLY on success, mints the session via the shared
-//      completeCustomerSignIn tail — the SAME function customerSignIn,
-//      confirmCustomerTotp, and the Google idp/finish route all call.
+//      completeCustomerSignIn tail — the SAME function customerSignIn and
+//      the Google finish route call.
 //      There is exactly one cookie-minting path in this app; this file
 //      does not add a second.
 //
@@ -87,7 +81,7 @@ export async function registerCustomer(
     if (outcome.kind === "created") {
       const normalizedEmail = normalizeCustomerEmail(outcome.email);
       // Sign {uid, email} together NOW, from the values THIS server just
-      // got back from Zitadel — never from anything the client sends.
+      // got back from the server — never from anything the client sends.
       // verifyCustomerEmail below refuses to proceed unless this exact
       // token comes back with an exactly matching {uid, email}. See
       // @/lib/auth/pending-signup-token's file header for the
@@ -108,8 +102,8 @@ export async function registerCustomer(
     }
     return {
       ok: false,
-      code: "zitadel_unavailable",
-      message: customerSignupErrorMessage("zitadel_unavailable"),
+      code: "auth_unavailable",
+      message: customerSignupErrorMessage("auth_unavailable"),
     };
   }
 }
@@ -123,7 +117,7 @@ interface VerifyCustomerEmailInput {
    * POST /auth/customer/verify-email's 2xx body carries no email for this
    * function to check it against, so without `token` below an attacker
    * could register their own address (a genuine uid + code, delivered to
-   * their own inbox — Zitadel's verify checks only {uid, code}, never
+   * their own inbox — the provider's verify checks only the code, never
    * email) and then replay this call with a victim's email instead,
    * minting a session — and upserting a marketplace-api customer profile
    * — under the victim's identity with no interaction from the victim at
@@ -184,7 +178,7 @@ export async function verifyCustomerEmail(
     // either way.
     const email = normalizeCustomerEmail(input.email);
 
-    // Refuse BEFORE spending a Zitadel call or looking at the code at all:
+    // Refuse BEFORE spending a verify-email call or looking at the code at all:
     // if {uid, email} doesn't match what registerCustomer actually signed,
     // `email` cannot be trusted for anything downstream — completeCustomerSignIn
     // would otherwise mint a session under whatever address the caller
@@ -232,8 +226,8 @@ export async function verifyCustomerEmail(
     }
     return {
       ok: false,
-      code: "zitadel_unavailable",
-      message: customerSignupErrorMessage("zitadel_unavailable"),
+      code: "auth_unavailable",
+      message: customerSignupErrorMessage("auth_unavailable"),
     };
   }
 }

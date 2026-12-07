@@ -8,7 +8,7 @@
 // handed it to completeCustomerSignIn, which signs it into the session
 // cookie AND upserts a marketplace-api customer profile keyed on
 // (store_id, email). An attacker could register their OWN address
-// (receiving a genuine uid + code in their own inbox — Zitadel checks
+// (receiving a genuine uid + code in their own inbox — the provider checks
 // only {uid, code}, never email, when verifying), then replay the verify
 // call with `email` swapped to a victim's address. The session would mint
 // under the victim's identity — their order history, addresses, loyalty
@@ -17,7 +17,7 @@
 //
 // The fix: registerCustomer signs the {uid, email} pair it just created
 // and hands the client an opaque token alongside them. verifyCustomerEmail
-// refuses to proceed — no Zitadel call, no completeCustomerSignIn, no
+// refuses to proceed — no verify-email call, no completeCustomerSignIn, no
 // cookie — unless the token verifies against the EXACT {uid, email} it
 // receives. An attacker who swaps `email` after register also has to swap
 // `token` (or leave it matching the original email), and either way this
@@ -34,8 +34,8 @@
 // value valid for one is never even shaped like a candidate for the
 // other.
 //
-// Deliberately UNEXPIRING: the code itself (verified by Zitadel, see
-// customerVerificationCodeTTL in services/auth-bff) is what bounds how
+// Deliberately UNEXPIRING: the code itself (verified by the identity
+// provider, which expires it) is what bounds how
 // long a shopper has to finish signing up, and this token's only job is
 // to keep the email attached to that code from being swapped in transit
 // — it does not need its own clock.
@@ -62,7 +62,7 @@ function sessionKey(): string {
  * JSON-encodes the tuple rather than joining with a delimiter (an earlier
  * "|"-joined version made `("a|b", "c")` and `("a", "b|c")` collide on the
  * identical payload/token — unreachable today only because a shifted uid
- * fails Zitadel's own {uid, code} check, and Zitadel uids happen to be
+ * fails the provider's own code check, and provider uids happen to be
  * numeric). JSON.stringify escapes embedded quotes/backslashes and encodes
  * each element's length implicitly via its own quoting, so no two distinct
  * (uid, email) pairs can ever produce the same string.
@@ -73,7 +73,7 @@ function payloadFor(uid: string, email: string): string {
 
 /**
  * signPendingSignup signs the {uid, email} pair registerCustomer just
- * created with Zitadel, for verifyCustomerEmail to check later. Called
+ * created with the identity provider, for verifyCustomerEmail to check later. Called
  * exactly once, immediately after a successful register — never re-signed
  * for a client-supplied email, or this would just move the trust problem
  * one step over.

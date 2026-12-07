@@ -3,8 +3,8 @@
  * cookie detection. Used by the root layout to hydrate CustomerAuthProvider.
  *
  * Sign-in and sign-out are hosted on the storefront itself:
- *   /sign-in       — client-side GIP form → server action sets cookie
- *   /create-account — same flow but with GIP signUp
+ *   /sign-in       — form → server action sets cookie
+ *   /create-account — register + verify-email, then the same cookie
  *   /sign-out      — clears the session cookie
  *
  * The session cookie (`mp_customer_session`) is a base64-encoded JSON

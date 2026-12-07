@@ -19,8 +19,8 @@ export function buildCsp(nonce: string, env = process.env.NODE_ENV): string {
   const devEval = env === "development" ? " 'unsafe-eval'" : "";
   return [
     "default-src 'self'",
-    // Customer Google sign-in is a full-page redirect through Zitadel's
-    // IDP intent — no Google Identity Services script is loaded, here or
+    // Customer Google sign-in is a full-page redirect through
+    // marketplace-api — no Google Identity Services script is loaded, here or
     // anywhere else in the estate, so accounts.google.com is not
     // allowlisted. Razorpay
     // are allowlisted by wildcard, per their own documented CSPs:

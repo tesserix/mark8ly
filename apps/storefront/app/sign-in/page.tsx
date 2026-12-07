@@ -29,7 +29,7 @@ function sanitizeNextPath(next: string | undefined): string {
  *
  * Server component resolves the store context and hands it to the
  * client-side form. The form posts the credentials to a server action,
- * which mints the session via auth-bff.
+ * which mints the session via marketplace-api.
  */
 export default async function SignInPage({
   searchParams,
@@ -38,12 +38,10 @@ export default async function SignInPage({
 }) {
   const { next, error } = await searchParams;
   const safeNext = sanitizeNextPath(next);
-  // Populated only when the browser was just bounced back here by
-  // apps/storefront/app/auth/idp/finish/route.ts's ?error=<code> redirect
-  // (the Zitadel Google flow's failure path). `error` is always one of a
-  // small fixed set of codes that route itself put in the URL — never raw
-  // text from auth-bff/Zitadel — so this lookup never risks rendering an
-  // internal error string; see googleIdpErrorMessage's file header.
+  // Populated only when the browser was just bounced back here by a
+  // Google sign-in's ?error=<code> redirect. Unknown codes map to a
+  // generic message, so this lookup never renders raw provider text; see
+  // googleIdpErrorMessage's file header.
   const googleError = googleIdpErrorMessage(error);
   const h = await headers();
   const host = h.get("host");

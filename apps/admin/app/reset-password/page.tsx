@@ -13,19 +13,14 @@ interface ResetPasswordPageProps {
 }
 
 /**
- * /reset-password — branded landing page for the password reset link
- * sent by platform-api. The previous flow sent users to Firebase's
- * hosted auth action URL, exposing the GCP project. Now the email
- * lands users here with the oobCode in the query string, and our own
- * form drives `accounts:resetPassword` via platform-api.
+ * /reset-password — code-entry page /forgot-password sends merchants to
+ * after Cognito emails them a reset code.
  */
 export default async function ResetPasswordPage({
   searchParams,
 }: ResetPasswordPageProps) {
   const params = await searchParams;
-  const raw = params.oobCode ?? params.oob_code;
-  const oobCode = typeof raw === "string" ? raw : "";
-  // Cognito code entry: /forgot-password passes the address it sent the code to.
+  // /forgot-password passes the address it sent the code to.
   const email = typeof params.email === "string" ? params.email : "";
 
   return (
@@ -33,7 +28,7 @@ export default async function ResetPasswordPage({
       <BrandBar />
       <main id="main" className="px-6 py-16 sm:py-24">
         <div className="mx-auto w-full max-w-md">
-          <ResetPasswordForm oobCode={oobCode} email={email} />
+          <ResetPasswordForm email={email} />
         </div>
       </main>
     </>

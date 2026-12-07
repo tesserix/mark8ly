@@ -41,7 +41,6 @@ function bindingCleared() {
 }
 
 beforeEach(() => {
-  vi.stubEnv("NEXT_PUBLIC_AUTH_PROVIDER", "cognito");
   vi.stubEnv("NEXT_PUBLIC_GOOGLE_SIGNIN", "true");
   vi.stubEnv("STOREFRONT_BASE_DOMAIN", "dev.mark8ly.com");
   cookieJar = new Map([["m8_google_bind", "bind-1"]]);
@@ -151,12 +150,8 @@ describe("GET /auth/google/finish", () => {
     expect(res.headers.get("location")).toBe(`https://${HOST}/join`);
   });
 
-  it.each([
-    ["flag off", "cognito", "false"],
-    ["Zitadel stack", "", "true"],
-  ])("404s when the Cognito Google flow is off (%s)", async (_n, provider, flag) => {
-    vi.stubEnv("NEXT_PUBLIC_AUTH_PROVIDER", provider);
-    vi.stubEnv("NEXT_PUBLIC_GOOGLE_SIGNIN", flag);
+  it("404s when the Google flow is off", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_SIGNIN", "false");
     const res = await GET(req("?code=hc1"));
     expect(res.status).toBe(404);
     expect(redeem).not.toHaveBeenCalled();

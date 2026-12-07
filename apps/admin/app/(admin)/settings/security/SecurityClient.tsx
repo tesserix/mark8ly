@@ -18,10 +18,8 @@ export function SecurityClient({
   const [providers] = useState<LinkedProvider[]>(initialProviders);
   const [error, setError] = useState<string | null>(loadError);
 
-  // Linking a provider from this panel was a GIP-only flow (a GSI popup
-  // exchanged at Identity Toolkit). It has no Zitadel equivalent yet:
-  // Zitadel links an IDP through an auth-request-scoped intent, which
-  // this settings page cannot mint. Surface that plainly rather than
+  // There is no "link a provider to this account" endpoint: Google sign-in
+  // goes through the sign-in screen. Surface that plainly rather than
   // pretending to start a flow.
   async function handleLinkGoogle() {
     setError(

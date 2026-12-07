@@ -28,7 +28,7 @@ describe("resolveGoogleSignInUrl", () => {
   it("calls startCustomerGoogleSignIn and returns its authUrl", async () => {
     startCustomerGoogleSignInMock.mockResolvedValue({
       ok: true,
-      authUrl: "https://zitadel.example.com/idp/authorize/abc",
+      authUrl: "https://accounts.google.com/o/oauth2/v2/auth?abc",
     });
 
     const result = await resolveGoogleSignInUrl(args);
@@ -36,7 +36,7 @@ describe("resolveGoogleSignInUrl", () => {
     expect(startCustomerGoogleSignInMock).toHaveBeenCalledWith("/account");
     expect(result).toEqual({
       ok: true,
-      url: "https://zitadel.example.com/idp/authorize/abc",
+      url: "https://accounts.google.com/o/oauth2/v2/auth?abc",
     });
   });
 

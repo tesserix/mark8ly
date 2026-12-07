@@ -1,4 +1,4 @@
-// Pure state-transition logic for the Zitadel-flagged create-account flow
+// Pure state-transition logic for the create-account flow
 // (components/auth/CreateAccountForm.tsx): register -> "check your email"
 // step -> verify -> completeCustomerSignIn.
 //
@@ -60,7 +60,7 @@ export const INITIAL_CREATE_ACCOUNT_STATE: CreateAccountFormState = {
 /**
  * applyRegisterResult folds a registerCustomer result into form state: a
  * success moves to the verify step (carrying the server-trusted uid/
- * email); ANY failure — email_taken, weak_password, zitadel_unavailable,
+ * email); ANY failure — email_taken, weak_password, auth_unavailable,
  * whatever — stays on the form step with that outcome's own message. It
  * never partially advances: there is no uid/email to carry forward on a
  * failure to begin with.
@@ -82,7 +82,7 @@ export function applyRegisterResult(
  * given the verify step it was called from. A success clears the error
  * (the caller is expected to navigate away — completeCustomerSignIn has
  * already minted the session by this point, so there is no further step to
- * render). ANY failure — a wrong/expired code, zitadel_unavailable, an
+ * render). ANY failure — a wrong/expired code, auth_unavailable, an
  * expired host/store lookup, whatever — returns the IDENTICAL verify step
  * object (same uid, same email) with only the error message replaced, so
  * the shopper stays exactly where they were and can simply retry the code

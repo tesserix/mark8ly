@@ -16,7 +16,6 @@ vi.mock("@/lib/auth/auth-bff", async () => {
   );
   return {
     ...actual,
-    startZitadelIDPIntent: vi.fn(),
     googleStart: vi.fn(),
   };
 });
@@ -32,10 +31,8 @@ vi.mock("@/lib/config", async () => {
   };
 });
 
-import { startZitadelIDPIntent, googleStart, AuthBffError } from "@/lib/auth/auth-bff";
-import { startAdminGoogleSignIn, startCognitoGoogleSignIn } from "./actions";
-
-const startZitadelIDPIntentMock = vi.mocked(startZitadelIDPIntent);
+import { googleStart, AuthBffError } from "@/lib/auth/auth-bff";
+import { startCognitoGoogleSignIn } from "./actions";
 
 beforeEach(() => {
   // The real canonical host — the admin /login page (and this flow) is
@@ -46,51 +43,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
-});
-
-describe("startAdminGoogleSignIn", () => {
-  it("builds the return_url from the request host and the supplied auth_request_id", async () => {
-    startZitadelIDPIntentMock.mockResolvedValue("https://zitadel.example/idp/authorize");
-
-    const result = await startAdminGoogleSignIn("ar-1");
-
-    expect(result).toEqual({ ok: true, authUrl: "https://zitadel.example/idp/authorize" });
-    expect(startZitadelIDPIntentMock).toHaveBeenCalledWith(
-      "https://admin.mark8ly.com/auth/idp/finish?auth_request_id=ar-1",
-    );
-  });
-
-  it("refuses without an auth_request_id rather than sending an empty one", async () => {
-    const result = await startAdminGoogleSignIn("");
-
-    expect(result.ok).toBe(false);
-    expect(startZitadelIDPIntentMock).not.toHaveBeenCalled();
-  });
-
-  it("returns a generic message and logs the code when auth-bff rejects the request", async () => {
-    startZitadelIDPIntentMock.mockRejectedValue(
-      new AuthBffError(400, "invalid_return_url", "http_400"),
-    );
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const result = await startAdminGoogleSignIn("ar-1");
-
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.message).not.toContain("invalid_return_url");
-      expect(result.message.length).toBeGreaterThan(0);
-    }
-    errSpy.mockRestore();
-  });
-
-  it("returns a generic message when there is no request host", async () => {
-    headerMap = new Map();
-
-    const result = await startAdminGoogleSignIn("ar-1");
-
-    expect(result.ok).toBe(false);
-    expect(startZitadelIDPIntentMock).not.toHaveBeenCalled();
-  });
 });
 
 describe("startCognitoGoogleSignIn", () => {

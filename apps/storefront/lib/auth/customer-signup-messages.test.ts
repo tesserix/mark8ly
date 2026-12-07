@@ -39,7 +39,7 @@ describe("customerSignupErrorMessage", () => {
       "invalid_verification_code",
       "email_not_verified",
       "verification_email_failed",
-      "zitadel_unavailable",
+      "auth_unavailable",
     ];
     const messages = codes.map((code) => customerSignupErrorMessage(code));
     expect(new Set(messages).size).toBe(codes.length);
@@ -53,7 +53,7 @@ describe("customerSignupErrorMessage", () => {
       "invalid_verification_code",
       "email_not_verified",
       "verification_email_failed",
-      "zitadel_unavailable",
+      "auth_unavailable",
     ];
     for (const code of codes) {
       const message = customerSignupErrorMessage(code);

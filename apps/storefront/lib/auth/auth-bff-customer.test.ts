@@ -2,15 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   AuthBffCustomerError,
-  finishCustomerIDPIntent,
   redeemCognitoGoogle,
   registerCustomerAccount,
   requestCustomerPasswordReset,
   resetCustomerPassword,
-  startCustomerIDPIntent,
   verifyCustomerCredential,
   verifyCustomerEmailCode,
-  verifyCustomerTotp,
 } from "./auth-bff-customer";
 
 const SECRET_PASSWORD = "correct-horse-battery-staple";
@@ -45,7 +42,7 @@ describe("verifyCustomerCredential", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("http://localhost:8087/auth/customer/login");
+    expect(url).toBe("http://localhost:8088/auth/customer/login");
     const parsedBody = JSON.parse(init.body as string);
     expect(parsedBody).toEqual({
       login_name: "customer@example.com",
@@ -65,36 +62,15 @@ describe("verifyCustomerCredential", () => {
     });
   });
 
-  it("maps a totp_required response to the factor-required outcome", async () => {
-    stubFetch(200, {
-      totp_required: true,
-      session_id: "sess-1",
-      session_token: "sess-token-1",
-    });
+  it("fails closed on a step-up shape it has no screen for, even with an identity", async () => {
+    stubFetch(200, { totp_required: true, data: { uid: "u1", email: "customer@example.com" } });
+    await expect(verifyCustomerCredential(loginArgs)).rejects.toBeInstanceOf(AuthBffCustomerError);
 
-    const outcome = await verifyCustomerCredential(loginArgs);
-
-    expect(outcome).toEqual({
-      kind: "totp_required",
-      sessionId: "sess-1",
-      sessionToken: "sess-token-1",
-    });
+    stubFetch(200, { handoff_url: "https://example.test/ui", data: { uid: "u1", email: "customer@example.com" } });
+    await expect(verifyCustomerCredential(loginArgs)).rejects.toBeInstanceOf(AuthBffCustomerError);
   });
 
-  it("maps a handoff response to the handoff outcome", async () => {
-    stubFetch(200, {
-      handoff_url: "https://zitadel.example.com/ui/v2/login/login",
-    });
-
-    const outcome = await verifyCustomerCredential(loginArgs);
-
-    expect(outcome).toEqual({
-      kind: "handoff",
-      handoffUrl: "https://zitadel.example.com/ui/v2/login/login",
-    });
-  });
-
-  it("collapses a 401 to the single rejected outcome regardless of which error auth-bff logged internally", async () => {
+  it("collapses a 401 to the single rejected outcome regardless of which error the server logged internally", async () => {
     stubFetch(401, { error: "invalid_credentials" });
 
     const outcome = await verifyCustomerCredential(loginArgs);
@@ -113,7 +89,7 @@ describe("verifyCustomerCredential", () => {
   });
 
   it("surfaces a 401 email_not_verified as its own outcome instead of collapsing it", async () => {
-    // Unlike invalid_credentials/invalid_totp above, this ONE 401 code is
+    // Unlike invalid_credentials above, this ONE 401 code is
     // safe to distinguish — reaching it already required
     // CreatePasswordSession to succeed (see customer_handler.go:363-369),
     // so the caller already holds the correct password.
@@ -141,7 +117,7 @@ describe("verifyCustomerCredential", () => {
   });
 
   it("throws a distinguishable error on a 5xx, not the credential-rejection outcome", async () => {
-    stubFetch(503, { error: "zitadel_unavailable" });
+    stubFetch(503, { error: "unavailable" });
 
     await expect(verifyCustomerCredential(loginArgs)).rejects.toBeInstanceOf(
       AuthBffCustomerError,
@@ -182,198 +158,8 @@ describe("verifyCustomerCredential", () => {
   });
 });
 
-describe("verifyCustomerTotp", () => {
-  const totpArgs = {
-    sessionId: "sess-1",
-    sessionToken: "sess-token-1",
-    code: "123456",
-  };
-
-  it("sends the exact snake_case wire fields for /auth/customer/totp", async () => {
-    const fetchMock = stubFetch(200, {
-      data: { uid: "u1", email: "customer@example.com" },
-    });
-
-    await verifyCustomerTotp(totpArgs);
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("http://localhost:8087/auth/customer/totp");
-    const parsedBody = JSON.parse(init.body as string);
-    expect(parsedBody).toEqual({
-      session_id: "sess-1",
-      session_token: "sess-token-1",
-      code: "123456",
-    });
-  });
-
-  it("maps a 2xx identity response to the completed outcome", async () => {
-    stubFetch(200, { data: { uid: "u1", email: "customer@example.com" } });
-
-    const outcome = await verifyCustomerTotp(totpArgs);
-
-    expect(outcome).toEqual({
-      kind: "complete",
-      uid: "u1",
-      email: "customer@example.com",
-    });
-  });
-
-  it("collapses a 401 (bad code or vanished session) to the single rejected outcome", async () => {
-    stubFetch(401, { error: "invalid_totp" });
-
-    const outcome = await verifyCustomerTotp(totpArgs);
-
-    expect(outcome).toEqual({ kind: "rejected" });
-  });
-
-  it("throws a distinguishable error on a 5xx", async () => {
-    stubFetch(503, { error: "zitadel_unavailable" });
-
-    await expect(verifyCustomerTotp(totpArgs)).rejects.toBeInstanceOf(
-      AuthBffCustomerError,
-    );
-  });
-});
-
-describe("startCustomerIDPIntent", () => {
-  it("sends the exact snake_case wire field for /auth/customer/idp/start", async () => {
-    const fetchMock = stubFetch(200, {
-      auth_url: "https://zitadel.example.com/idp/authorize/abc",
-    });
-
-    await startCustomerIDPIntent("https://shop.mark8ly.com/auth/idp/finish");
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("http://localhost:8087/auth/customer/idp/start");
-    const parsedBody = JSON.parse(init.body as string);
-    expect(parsedBody).toEqual({
-      return_url: "https://shop.mark8ly.com/auth/idp/finish",
-    });
-  });
-
-  it("returns the auth_url on a 2xx response", async () => {
-    stubFetch(200, { auth_url: "https://zitadel.example.com/idp/authorize/abc" });
-
-    const authUrl = await startCustomerIDPIntent(
-      "https://shop.mark8ly.com/auth/idp/finish",
-    );
-
-    expect(authUrl).toBe("https://zitadel.example.com/idp/authorize/abc");
-  });
-
-  it("throws a distinguishable error on invalid_return_url (400)", async () => {
-    stubFetch(400, { error: "invalid_return_url" });
-
-    const rejection = startCustomerIDPIntent("https://evil.example.com/x");
-    await expect(rejection).rejects.toBeInstanceOf(AuthBffCustomerError);
-    await expect(rejection).rejects.toMatchObject({
-      status: 400,
-      code: "invalid_return_url",
-    });
-  });
-
-  it("throws a distinguishable error on a 5xx", async () => {
-    stubFetch(503, { error: "zitadel_unavailable" });
-
-    await expect(
-      startCustomerIDPIntent("https://shop.mark8ly.com/auth/idp/finish"),
-    ).rejects.toMatchObject({ status: 503, code: "zitadel_unavailable" });
-  });
-});
-
-describe("finishCustomerIDPIntent", () => {
-  const finishArgs = { intentId: "intent-1", intentToken: "intent-token-1" };
-
-  it("sends the exact snake_case wire fields for /auth/customer/idp/finish, and NEVER a user field", async () => {
-    const fetchMock = stubFetch(200, {
-      data: { uid: "u1", email: "customer@example.com" },
-    });
-
-    await finishCustomerIDPIntent(finishArgs);
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("http://localhost:8087/auth/customer/idp/finish");
-    const parsedBody = JSON.parse(init.body as string);
-    expect(parsedBody).toEqual({
-      intent_id: "intent-1",
-      intent_token: "intent-token-1",
-    });
-    expect(parsedBody).not.toHaveProperty("user");
-  });
-
-  it("has no parameter for a `user` value at all — a tampered one has nothing to attach to", async () => {
-    stubFetch(200, { data: { uid: "u1", email: "customer@example.com" } });
-
-    // finishCustomerIDPIntent's signature only accepts intentId/intentToken
-    // (see FinishCustomerIDPArgs) — there is no field to smuggle an
-    // attacker-controlled `user` value through even if a caller tried.
-    const outcome = await finishCustomerIDPIntent({
-      ...finishArgs,
-      // @ts-expect-error — proving the extra field is not part of the type
-      user: "attacker@evil.com",
-    });
-
-    expect(outcome).toEqual({ kind: "complete", uid: "u1", email: "customer@example.com" });
-  });
-
-  it("maps a 2xx identity response to the completed outcome", async () => {
-    stubFetch(200, { data: { uid: "u1", email: "customer@example.com" } });
-
-    const outcome = await finishCustomerIDPIntent(finishArgs);
-
-    expect(outcome).toEqual({
-      kind: "complete",
-      uid: "u1",
-      email: "customer@example.com",
-    });
-  });
-
-  it.each([
-    ["email_not_verified", 401],
-    ["email_taken", 409],
-    ["email_ambiguous", 409],
-    ["unexpected_idp", 401],
-    ["invalid_intent", 401],
-    ["zitadel_unavailable", 503],
-  ])(
-    "maps %s (%i) to a distinct failed outcome, not a thrown error",
-    async (code, status) => {
-      stubFetch(status, { error: code });
-
-      const outcome = await finishCustomerIDPIntent(finishArgs);
-
-      expect(outcome).toEqual({ kind: "failed", code });
-    },
-  );
-
-  it("email_taken and email_ambiguous stay distinguishable from each other", async () => {
-    stubFetch(409, { error: "email_taken" });
-    const taken = await finishCustomerIDPIntent(finishArgs);
-
-    stubFetch(409, { error: "email_ambiguous" });
-    const ambiguous = await finishCustomerIDPIntent(finishArgs);
-
-    expect(taken).toEqual({ kind: "failed", code: "email_taken" });
-    expect(ambiguous).toEqual({ kind: "failed", code: "email_ambiguous" });
-    expect(taken).not.toEqual(ambiguous);
-  });
-
-  it("throws (not a failed outcome) on a transport failure", async () => {
-    const fn = vi.fn().mockRejectedValue(new Error("ECONNREFUSED"));
-    vi.stubGlobal("fetch", fn);
-
-    await expect(finishCustomerIDPIntent(finishArgs)).rejects.toBeInstanceOf(
-      AuthBffCustomerError,
-    );
-  });
-});
-
-// The X-Internal-Auth header is what stops auth-bff's publicly reachable
-// /auth/customer/{login,totp} from being a credential-validity oracle over
-// every user in the Zitadel instance. These pin that this server-side-only
+// The X-Internal-Auth header is what stops /auth/customer/login from being
+// a credential-validity oracle over every shopper. These pin that this server-side-only
 // client actually sends it, and that it never comes from a NEXT_PUBLIC_*
 // variable (which would ship the secret to the browser bundle).
 describe("internal auth header", () => {
@@ -381,12 +167,6 @@ describe("internal auth header", () => {
     loginName: "customer@example.com",
     password: SECRET_PASSWORD,
   };
-  const totpArgs = {
-    sessionId: "s1",
-    sessionToken: "tok-1",
-    code: "123456",
-  };
-
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -398,19 +178,6 @@ describe("internal auth header", () => {
     });
 
     await verifyCustomerCredential(loginArgs);
-
-    const [, init] = fetchMock.mock.calls[0]!;
-    const headers = init.headers as Record<string, string>;
-    expect(headers["X-Internal-Auth"]).toBe("s3cret-internal");
-  });
-
-  it("sends X-Internal-Auth on /auth/customer/totp", async () => {
-    vi.stubEnv("MARKETPLACE_INTERNAL_AUTH_SECRET", "s3cret-internal");
-    const fetchMock = stubFetch(200, {
-      data: { uid: "u1", email: "customer@example.com" },
-    });
-
-    await verifyCustomerTotp(totpArgs);
 
     const [, init] = fetchMock.mock.calls[0]!;
     const headers = init.headers as Record<string, string>;
@@ -448,7 +215,7 @@ describe("registerCustomerAccount", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("http://localhost:8087/auth/customer/register");
+    expect(url).toBe("http://localhost:8088/auth/customer/register");
     const parsedBody = JSON.parse(init.body as string);
     expect(parsedBody).toEqual({
       email: registerArgs.email,
@@ -479,7 +246,7 @@ describe("registerCustomerAccount", () => {
     ["email_ambiguous", 409],
     ["weak_password", 400],
     ["verification_email_failed", 503],
-    ["zitadel_unavailable", 503],
+    ["unavailable", 503],
   ])(
     "maps %s (%i) to a distinct failed outcome, not a thrown error",
     async (code, status) => {
@@ -513,7 +280,7 @@ describe("registerCustomerAccount", () => {
   });
 
   it("rejects a 2xx body missing/mistyped email as unrecognised, rather than passing `undefined` through as if it were a real address", async () => {
-    // If auth-bff ever stopped sending `email`, the untyped field would
+    // If the server ever stopped sending `email`, the untyped field would
     // otherwise flow straight into a `email: string`-typed outcome — and
     // from there into signPendingSignup, which would happily sign the
     // literal string "undefined" (see app/create-account/actions.ts).
@@ -549,7 +316,7 @@ describe("verifyCustomerEmailCode", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("http://localhost:8087/auth/customer/verify-email");
+    expect(url).toBe("http://localhost:8088/auth/customer/verify-email");
     const parsedBody = JSON.parse(init.body as string);
     expect(parsedBody).toEqual({ uid: "u-new", code: SECRET_TEST_CODE });
   });
@@ -564,7 +331,7 @@ describe("verifyCustomerEmailCode", () => {
 
   it.each([
     ["invalid_verification_code", 400],
-    ["zitadel_unavailable", 503],
+    ["unavailable", 503],
   ])("maps %s (%i) to a distinct failed outcome, not a thrown error", async (code, status) => {
     stubFetch(status, { error: code });
 
@@ -610,13 +377,12 @@ describe("verifyCustomerEmailCode", () => {
   });
 });
 
-describe("under NEXT_PUBLIC_AUTH_PROVIDER=cognito", () => {
+describe("against marketplace-api", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
   function cognito() {
-    vi.stubEnv("NEXT_PUBLIC_AUTH_PROVIDER", "cognito");
     vi.stubEnv("MARKETPLACE_API_URL", "https://api.example.test");
     vi.stubEnv("MARKETPLACE_INTERNAL_AUTH_SECRET", "internal-s3cret");
   }
@@ -707,13 +473,4 @@ describe("under NEXT_PUBLIC_AUTH_PROVIDER=cognito", () => {
     expect(outcome).toEqual({ kind: "failed", code: "unrecognised_response_shape" });
   });
 
-  it("without the flag, verify-email keeps auth-bff's {uid, code}", async () => {
-    const fetchMock = stubFetch(200, { data: { verified: true } });
-
-    await verifyCustomerEmailCode({ uid: "u1", email: "c@example.com", code: SECRET_TEST_CODE });
-
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("http://localhost:8087/auth/customer/verify-email");
-    expect(JSON.parse(init.body as string)).toEqual({ uid: "u1", code: SECRET_TEST_CODE });
-  });
 });

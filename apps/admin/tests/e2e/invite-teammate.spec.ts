@@ -22,7 +22,7 @@ import {
  *      no session cookie.
  *   6. Pick the "create new account" path, submit a password.
  *   7. Accept flow: accept endpoint provisions the account and writes
- *      the FGA tuple, then hands the browser to /login/authorize.
+ *      the role, then hands the browser to the store's admin.
  *   8. Navigate to /settings/general — assert the Phase O read-only
  *      banner is visible (B is a viewer, not an editor).
  *

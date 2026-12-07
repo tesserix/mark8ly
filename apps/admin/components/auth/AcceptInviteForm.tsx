@@ -24,7 +24,7 @@ interface AcceptInviteFormProps {
 }
 
 /**
- * The resolver floor. The real Zitadel policy (12 characters, upper,
+ * The resolver floor. The real policy (12 characters, upper,
  * lower, number, symbol — see lib/auth/password-policy.ts) is applied on
  * top of this in onValid rather than in the schema, so react-hook-form
  * keeps one stable resolver.
@@ -81,10 +81,8 @@ export function AcceptInviteForm({
    * browser to create first.
    *
    * On success the browser is handed to result.signInUrl with a
-   * full-page navigation, not router.push: on Zitadel that is
-   * /login/authorize, a Route Handler that writes the PKCE/state
-   * cookies and 302s to Zitadel; on Cognito it is the store's admin on
-   * another host. A client-side navigation would reach neither.
+   * full-page navigation, not router.push: it is the store's admin on
+   * another host, which a client-side navigation cannot reach.
    */
   function submitAccept(password: string) {
     startTransition(async () => {
@@ -296,7 +294,7 @@ const modeOptions: Array<{ value: Mode; title: string; body: string }> = [
 
 /**
  * Submit-button copy. This form never signs the invitee in — it
- * provisions the account and hands the browser to /login/authorize — so
+ * provisions the account and hands the browser to the store's admin — so
  * "Sign in and accept invite" would promise something it does not do.
  */
 function submitLabel({

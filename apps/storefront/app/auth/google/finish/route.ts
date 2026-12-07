@@ -1,4 +1,4 @@
-// Cognito stack: where the admin app's Google callback hands a shopper
+// Where the admin app's Google callback hands a shopper
 // back to their store (apps/admin/app/auth/google/callback/route.ts):
 //   https://<slug>.<base>/auth/google/finish?code=<handoff>&return_to=<url>
 //
@@ -71,7 +71,7 @@ export async function GET(req: Request): Promise<Response> {
     email: outcome.email,
   });
   if (!result.ok) {
-    // Same as the Zitadel finish: a verified shopper with no account here
+    // Same as password sign-in: a verified shopper with no account here
     // gets the join screen (completeCustomerSignIn set the join grant).
     if (result.code === "membership_required") {
       return NextResponse.redirect(`${origin}/join`, { status: 303 });

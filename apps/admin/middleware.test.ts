@@ -124,12 +124,9 @@ describe("admin middleware — tenant status gate", () => {
   });
 });
 
-// Critical 2 fix (whole-branch review, phase 3a): canonical /login 404s
-// unless it carries a valid slug returnUrl — but Zitadel's login-client
-// model bounces the browser back to canonical /login?authRequest=V2_…
-// with no returnUrl (it lives in an httpOnly cookie instead). Without a
-// carve-out for `authRequest`, that return trip 404s and the Zitadel flag
-// can never be switched on.
+// Canonical /login 404s unless it carries a valid slug returnUrl — except
+// the Google callback's own redirects back here, which carry `error` or a
+// step-up `challenge` and must render.
 describe("admin middleware — canonical /login gate", () => {
   const originalFetch = global.fetch;
 
@@ -137,45 +134,34 @@ describe("admin middleware — canonical /login gate", () => {
     global.fetch = originalFetch;
   });
 
-  it("passes /login?authRequest=V2_x on the canonical host with no returnUrl", async () => {
-    const req = new NextRequest(
-      "https://admin.mark8ly.com/login?authRequest=V2_x",
-      { headers: { host: "admin.mark8ly.com" } },
-    );
-    const res = await middleware(req);
-    expect(res.status).not.toBe(404);
-  });
+  it.each(["error=no_account", "challenge=mfa", "challenge=email_otp"])(
+    "passes /login?%s on the canonical host with no returnUrl",
+    async (query) => {
+      const req = new NextRequest(`https://admin.mark8ly.com/login?${query}`, {
+        headers: { host: "admin.mark8ly.com" },
+      });
+      const res = await middleware(req);
+      expect(res.status).not.toBe(404);
+    },
+  );
 
-  it("still 404s canonical /login with neither authRequest nor a valid slug returnUrl", async () => {
+  it("still 404s canonical /login with no returnUrl, error or challenge", async () => {
     const req = new NextRequest("https://admin.mark8ly.com/login", {
       headers: { host: "admin.mark8ly.com" },
     });
     const res = await middleware(req);
     expect(res.status).toBe(404);
   });
-});
 
-// Task 4 (#524, phase 3c2b): a merchant returning from Google lands on
-// `/auth/idp/finish` with no `m8_session` cookie yet — auth-bff mints the
-// session inside that handler. Same shape as /auth/callback (phase 3a):
-// without an allowlist entry, the canonical-host "no cookie" branch 404s
-// the request before the route ever runs.
-describe("admin middleware — Google IdP finish route", () => {
-  const originalFetch = global.fetch;
-
-  afterEach(() => {
-    global.fetch = originalFetch;
-  });
-
-  it("lets /auth/idp/finish through on the canonical host with no session", async () => {
-    const req = new NextRequest("https://admin.mark8ly.com/auth/idp/finish?code=abc", {
+  it("no longer passes a bare Zitadel authRequest", async () => {
+    const req = new NextRequest("https://admin.mark8ly.com/login?authRequest=V2_x", {
       headers: { host: "admin.mark8ly.com" },
     });
     const res = await middleware(req);
-    expect(res.status).not.toBe(404);
+    expect(res.status).toBe(404);
   });
 
-  it("still blocks an unrelated protected path with no session — allowlist did not widen", async () => {
+  it("still blocks an unrelated protected path with no session", async () => {
     const req = new NextRequest("https://admin.mark8ly.com/dashboard", {
       headers: { host: "admin.mark8ly.com" },
     });

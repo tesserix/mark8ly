@@ -2,10 +2,10 @@
 
 // Returning-user sign-in for the admin app. Two paths:
 //
-//   1. Email + password — the signInWithZitadel server action, which
-//      drives Zitadel's session API against the page's auth_request_id.
-//   2. Continue with Google — a full-page navigation to the Google
-//      authUrl auth-bff hands back, returning at /auth/idp/finish.
+//   1. Email + password — the signInWithPassword server action
+//      (marketplace-api /auth/login, Cognito).
+//   2. Continue with Google (when NEXT_PUBLIC_GOOGLE_SIGNIN=true) — a
+//      full-page navigation to Google, returning at /auth/google/callback.
 //
 // Both paths land at /dashboard on success (or /pick-tenant when the user
 // belongs to multiple stores).
@@ -16,25 +16,19 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Input, AuthOtpStep } from "@tesserix/web";
+import { Input } from "@tesserix/web";
 import { Field } from "@repo/ui/field";
 import { GoogleMark } from "@repo/ui/google-mark";
 
-import { publicConfig, isCognito, cognitoGoogleSignIn } from "@/lib/config";
-import { isTrustedZitadelHostedUrl, isTrustedCallbackUrl } from "@/lib/auth/zitadel-oidc";
+import { cognitoGoogleSignIn } from "@/lib/config";
 import {
-  signInWithZitadel,
   signInWithPassword,
-  confirmZitadelTotp,
   confirmMFALogin,
   confirmEmailOTPLogin,
   resendEmailOTPCode,
 } from "@/app/login/actions";
-import { startAdminGoogleSignIn, startCognitoGoogleSignIn } from "@/app/auth/idp/actions";
-import {
-  messageForAdminGoogleError,
-  messageForCognitoGoogleError,
-} from "@/lib/auth/google-sign-in-admin";
+import { startCognitoGoogleSignIn } from "@/app/auth/idp/actions";
+import { messageForCognitoGoogleError } from "@/lib/auth/google-sign-in-admin";
 import { prepareCrossDomainNavigation } from "@/lib/auth/cross-domain-handoff";
 
 const MARKETING_URL =
@@ -59,35 +53,18 @@ interface SignInFormProps {
    */
   returnUrl?: string;
   /**
-   * Zitadel's `auth_request_id`, present once `/login` has bounced
-   * through Zitadel's `/authorize` and back (see
-   * app/login/authorize/route.ts and app/auth/callback/route.ts).
-   * Wired into `signInWithZitadel` below.
-   */
-  authRequestId?: string;
-  /**
-   * An outcome code from a completed (and rejected, or interrupted)
-   * Google-through-Zitadel sign-in attempt — set by app/login/page.tsx
-   * from `?error=` when app/auth/idp/finish/route.ts redirects back here.
-   * Mapped to a truthful, distinct message via messageForAdminGoogleError
-   * rather than rendered directly — this value is a fixed code, never an
-   * internal error string.
+   * An outcome code from a rejected or interrupted Google sign-in — set by
+   * app/login/page.tsx from `?error=` when app/auth/google/callback/route.ts
+   * redirects back here. Mapped to copy via messageForCognitoGoogleError
+   * rather than rendered directly, so an unknown code never echoes.
    */
   googleErrorCode?: string;
   /**
-   * Set only when app/auth/idp/finish/route.ts redirected here because a
-   * Google-through-Zitadel sign-in hit auth-bff's email-OTP gate. The form
-   * then OPENS on the code step instead of the password fields: the
-   * pending cookie auth-bff minted rode in on that redirect, and
-   * `confirmEmailOTPLogin` resumes from that cookie plus the typed code
-   * alone — nothing else has to survive the navigation.
-   *
-   * Deliberately narrower than the internal `challenge` state: "mfa" is
-   * not accepted, because auth-bff's usermfa gate and Zitadel's own TOTP
-   * step-up are still refused on the redirect path (they need a session
-   * id/token that must never travel in a URL). Under Cognito "mfa" is
-   * accepted: app/auth/google/callback/route.ts sends it, and
-   * confirmMFALogin resumes from the m8_mfa_pending cookie alone.
+   * Set only when app/auth/google/callback/route.ts redirected here because
+   * a Google sign-in hit a step-up. The form then OPENS on the code step
+   * instead of the password fields: the pending cookie rode in on that
+   * redirect, and confirmEmailOTPLogin / confirmMFALogin resume from that
+   * cookie plus the typed code alone — nothing secret travels in the URL.
    */
   initialChallenge?: "email_otp" | "mfa";
   /**
@@ -101,7 +78,6 @@ interface SignInFormProps {
 
 export function SignInForm({
   returnUrl,
-  authRequestId,
   googleErrorCode,
   initialChallenge,
   initialMultipleTenants,
@@ -131,11 +107,7 @@ export function SignInForm({
   }
 
   const [submitError, setSubmitError] = useState<string | null>(
-    googleErrorCode
-      ? isCognito
-        ? messageForCognitoGoogleError(googleErrorCode)
-        : messageForAdminGoogleError(googleErrorCode)
-      : null,
+    googleErrorCode ? messageForCognitoGoogleError(googleErrorCode) : null,
   );
   const [pending, startTransition] = useTransition();
   const [googlePending, setGooglePending] = useState(false);
@@ -163,20 +135,6 @@ export function SignInForm({
     initialMultipleTenants ?? false,
   );
 
-  // Zitadel's own TOTP step-up — a different mechanism from auth-bff's
-  // `usermfa` gate above. Zitadel itself demands a verified
-  // authenticator code before the auth request can complete, and hands
-  // back a session id/token plus a server-signed tenant code that must
-  // ride unchanged into confirmZitadelTotp.
-  const [zitadelTotpStep, setZitadelTotpStep] = useState(false);
-  const [zitadelTotpCode, setZitadelTotpCode] = useState("");
-  const [zitadelTotpPending, setZitadelTotpPending] = useState(false);
-  const [zitadelTotpChallenge, setZitadelTotpChallenge] = useState<{
-    sessionId: string;
-    sessionToken: string;
-    tenantCode: string;
-  } | null>(null);
-
   const {
     register,
     handleSubmit,
@@ -191,12 +149,8 @@ export function SignInForm({
 
   const disabled = pending || googlePending;
 
-  // Shared by the Zitadel sign-in call and the Zitadel TOTP confirmation
-  // below — both return the same `Result<SignInSuccess>` shape, so the
-  // mfa/email-otp/totp/handoff/redirect branching only needs to live
-  // once.
-  async function afterZitadelResult(
-    r: Awaited<ReturnType<typeof signInWithZitadel>>,
+  async function afterSignIn(
+    r: Awaited<ReturnType<typeof signInWithPassword>>,
   ) {
     if (!r.ok) {
       if (r.code === "tenant_not_found") {
@@ -209,63 +163,11 @@ export function SignInForm({
       return;
     }
     const { data } = r;
-    if (data.totpRequired) {
-      setMfaMultipleTenants(data.multipleTenants);
-      setZitadelTotpChallenge({
-        sessionId: data.zitadelSessionId ?? "",
-        sessionToken: data.zitadelSessionToken ?? "",
-        tenantCode: data.zitadelTenantCode ?? "",
-      });
-      setZitadelTotpStep(true);
-      return;
-    }
     if (data.mfaRequired || data.emailOtpRequired) {
       setMfaMultipleTenants(data.multipleTenants);
       setChallenge(data.mfaRequired ? "mfa" : "email_otp");
       setMfaStep(true);
       return;
-    }
-    if (data.handoffUrl) {
-      // Server-supplied URL — validate against the one legitimate target
-      // (Zitadel's own hosted login UI) before navigating. A bare
-      // window.location.assign on an unchecked server value is an open
-      // redirect if auth-bff (or anything sitting in front of it) is
-      // ever compromised or mis-configured.
-      if (
-        typeof window !== "undefined" &&
-        isTrustedZitadelHostedUrl(data.handoffUrl, publicConfig.zitadelIssuer)
-      ) {
-        window.location.assign(data.handoffUrl);
-      }
-      return;
-    }
-    if (data.callbackUrl) {
-      // A completed Zitadel login carries its own /auth/callback URL —
-      // navigate there instead of straight to the dashboard so that
-      // route can verify state, clear the flow cookies, and only then
-      // land the user on their destination. Skipping this made Task 4
-      // (the callback route, the PKCE pair, the state check) dead code
-      // the flow never traversed, and left the flow cookies alive for
-      // their full TTL.
-      //
-      // Validate first: the state check on /auth/callback only runs if
-      // the browser lands there at all — callbackUrl is what decides
-      // where the browser goes, so an unchecked server value here is an
-      // open redirect on a freshly-authenticated session. The only
-      // legitimate target is this app's own /auth/callback, on this
-      // app's own origin.
-      if (
-        typeof window !== "undefined" &&
-        isTrustedCallbackUrl(data.callbackUrl, window.location.origin)
-      ) {
-        window.location.assign(data.callbackUrl);
-        return;
-      }
-      // Untrusted callbackUrl: the session is already valid at this
-      // point, so don't strand the merchant — log the rejection and
-      // fall through to the normal destination logic below, exactly as
-      // if no callbackUrl had been supplied.
-      console.error("rejected an untrusted Zitadel callbackUrl", data.callbackUrl);
     }
     await goToDestination(data.multipleTenants ? "/pick-tenant" : "/dashboard");
   }
@@ -275,47 +177,16 @@ export function SignInForm({
     const trimmedEmail = values.email.trim().toLowerCase();
 
     startTransition(async () => {
-      const r = isCognito
-        ? await signInWithPassword({ email: trimmedEmail, password: values.password })
-        : await signInWithZitadel({
-            email: trimmedEmail,
-            password: values.password,
-            authRequestId: authRequestId ?? "",
-          });
-      await afterZitadelResult(r);
+      const r = await signInWithPassword({ email: trimmedEmail, password: values.password });
+      await afterSignIn(r);
     });
   }
 
-  async function handleZitadelTotp(code: string) {
-    if (!zitadelTotpChallenge) return;
-    setSubmitError(null);
-    setZitadelTotpPending(true);
-    try {
-      const r = await confirmZitadelTotp({
-        authRequestId: authRequestId ?? "",
-        sessionId: zitadelTotpChallenge.sessionId,
-        sessionToken: zitadelTotpChallenge.sessionToken,
-        code,
-        zitadelTenantCode: zitadelTotpChallenge.tenantCode,
-      });
-      await afterZitadelResult(r);
-    } finally {
-      setZitadelTotpPending(false);
-    }
-  }
-
-  function cancelZitadelTotp() {
-    setZitadelTotpStep(false);
-    setZitadelTotpChallenge(null);
-    setZitadelTotpCode("");
-    setSubmitError(null);
-  }
-
   /**
-   * There is no popup/credential exchange: this asks auth-bff (via
-   * startAdminGoogleSignIn) for a Google authUrl and does a full-page
+   * There is no popup/credential exchange: this asks marketplace-api (via
+   * startCognitoGoogleSignIn) for a Google authUrl and does a full-page
    * navigation there. The browser leaves this page entirely and comes
-   * back at app/auth/idp/finish/route.ts, which mints the session and
+   * back at app/auth/google/callback/route.ts, which mints the session and
    * redirects onward — there is nothing further for this function to do
    * on success.
    */
@@ -323,9 +194,7 @@ export function SignInForm({
     setSubmitError(null);
     setGooglePending(true);
     try {
-      const result = isCognito
-        ? await startCognitoGoogleSignIn(returnUrl)
-        : await startAdminGoogleSignIn(authRequestId ?? "");
+      const result = await startCognitoGoogleSignIn(returnUrl);
       if (!result.ok) {
         setSubmitError(result.message);
         setGooglePending(false);
@@ -361,18 +230,6 @@ export function SignInForm({
   }
 
   function cancelMFA() {
-    // Arrived here by redirect from the Google flow: the auth_request_id
-    // on this page was already spent by idp/complete, so simply revealing
-    // the password fields would hand the merchant a form Zitadel rejects
-    // ("No valid authentication request found"). Re-enter through
-    // /login/authorize for a fresh one instead. The password path never
-    // takes this branch — initialChallenge is undefined there — so its
-    // behaviour is unchanged.
-    // Cognito has no auth request to refresh: the password form just works.
-    if (initialChallenge && !isCognito && typeof window !== "undefined") {
-      window.location.assign("/login/authorize");
-      return;
-    }
     setMfaStep(false);
     setChallenge(null);
     setMfaCode("");
@@ -392,44 +249,6 @@ export function SignInForm({
     } finally {
       setMfaPending(false);
     }
-  }
-
-  if (zitadelTotpStep) {
-    return (
-      <div className="w-full max-w-md">
-        <div className="space-y-2">
-          <p className="eyebrow">mark8ly admin</p>
-          <h1 className="font-serif text-4xl font-medium tracking-tight text-foreground">
-            Two-factor check
-          </h1>
-          <p className="text-base leading-7 text-foreground-secondary">
-            Enter the 6-digit code from your authenticator app to finish signing in.
-          </p>
-        </div>
-
-        <div className="mt-8">
-          <AuthOtpStep
-            value={zitadelTotpCode}
-            onValueChange={setZitadelTotpCode}
-            onSubmit={handleZitadelTotp}
-            factor="totp"
-            length={6}
-            loading={zitadelTotpPending}
-            error={submitError}
-            label="Verification code"
-            submitLabel={zitadelTotpPending ? "Verifying…" : "Verify and continue"}
-          />
-        </div>
-
-        <button
-          type="button"
-          onClick={cancelZitadelTotp}
-          className="mt-5 inline-flex h-11 w-full items-center justify-center text-sm text-foreground-secondary underline underline-offset-4 decoration-border-subtle hover:text-foreground"
-        >
-          Use a different account
-        </button>
-      </div>
-    );
   }
 
   if (mfaStep) {
@@ -572,8 +391,8 @@ export function SignInForm({
           {pending ? "Signing in…" : "Sign in"}
         </button>
 
-        {/* Under Cognito, Google only when NEXT_PUBLIC_GOOGLE_SIGNIN=true (marketplace-api's own flow). */}
-        {(!isCognito || cognitoGoogleSignIn) && (
+        {/* Google only when NEXT_PUBLIC_GOOGLE_SIGNIN=true (marketplace-api's own flow). */}
+        {cognitoGoogleSignIn && (
           <>
             <div className="relative py-1">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">

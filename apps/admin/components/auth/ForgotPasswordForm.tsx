@@ -2,13 +2,8 @@
 
 // Forgot password funnel.
 //
-// Collects the merchant's email and POSTs to platform-api's
-// /internal/auth/password-reset/request endpoint. Platform-api asks GIP
-// for an oobCode with returnOobLink=true (so GIP does NOT send its
-// default email) and dispatches our own branded HTML email via SendGrid
-// that links to /reset-password in this very admin app. This replaces
-// the previous direct-to-GIP flow which exposed the Firebase auth
-// action URL and sent a plain-text default email.
+// Collects the merchant's email and asks for a reset code (Cognito emails
+// it), then goes straight to /reset-password to enter the code.
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -19,7 +14,6 @@ import { z } from "zod";
 import { Input } from "@tesserix/web";
 import { Field } from "@repo/ui/field";
 import { signInHref } from "@/lib/auth/sign-in-href";
-import { isCognito } from "@/lib/config";
 
 import { requestPasswordResetAction } from "@/app/forgot-password/actions";
 
@@ -39,7 +33,6 @@ export function ForgotPasswordForm() {
   const backHref = signInHref(searchParams.get("returnUrl"));
   const router = useRouter();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const {
@@ -59,44 +52,15 @@ export function ForgotPasswordForm() {
         values.email.trim().toLowerCase(),
       );
       if (result.ok) {
-        if (isCognito) {
-          // Cognito emails a code, not a link: go straight to the code-entry form.
-          const next = new URLSearchParams({ email: values.email.trim().toLowerCase() });
-          const returnUrl = searchParams.get("returnUrl");
-          if (returnUrl) next.set("returnUrl", returnUrl);
-          router.push(`/reset-password?${next.toString()}`);
-          return;
-        }
-        setSent(true);
+        // Cognito emails a code, not a link: go straight to the code-entry form.
+        const next = new URLSearchParams({ email: values.email.trim().toLowerCase() });
+        const returnUrl = searchParams.get("returnUrl");
+        if (returnUrl) next.set("returnUrl", returnUrl);
+        router.push(`/reset-password?${next.toString()}`);
         return;
       }
       setSubmitError(result.message);
     });
-  }
-
-  if (sent) {
-    return (
-      <div className="w-full space-y-6">
-        <div className="space-y-3">
-          <p className="eyebrow">Check your inbox</p>
-          <h1 className="font-serif text-4xl font-medium leading-[1.1] tracking-tight text-foreground">
-            Reset link sent.
-          </h1>
-          <p className="max-w-md text-[15px] leading-relaxed text-foreground-secondary">
-            If an account exists for that email, we&rsquo;ve sent a password
-            reset link. Check your inbox and follow the instructions to
-            choose a new password.
-          </p>
-        </div>
-        {backHref ? (
-          <Link href={backHref} className="inline-flex h-10 items-center rounded-md bg-[color:var(--ink-900)] px-5 text-sm font-medium text-white transition-colors hover:bg-[color:var(--ink-800)]">
-            Back to sign in
-          </Link>
-        ) : (
-          <p className="max-w-md text-xs leading-relaxed text-foreground-secondary">Sign in from your store&rsquo;s own admin address &mdash; the one ending in <span className="whitespace-nowrap">-admin.mark8ly.com</span>.</p>
-        )}
-      </div>
-    );
   }
 
   return (
@@ -108,7 +72,7 @@ export function ForgotPasswordForm() {
         </h1>
         <p className="max-w-md text-[15px] leading-relaxed text-foreground-secondary">
           Enter the email you used to sign up and we&rsquo;ll send you a{" "}
-          {isCognito ? "code" : "link"} to choose a new one.
+          code to choose a new one.
         </p>
       </div>
 
@@ -139,7 +103,7 @@ export function ForgotPasswordForm() {
           disabled={pending}
           className="inline-flex h-12 w-full items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-ink-600"
         >
-          {pending ? "Sending…" : isCognito ? "Send reset code" : "Send reset link"}
+          {pending ? "Sending…" : "Send reset code"}
         </button>
 
         <div className="flex justify-center">

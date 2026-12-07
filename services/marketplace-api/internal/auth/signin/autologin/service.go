@@ -212,6 +212,8 @@ type LoginContext struct {
 	IPAddress string
 	Device    string
 	Country   string
+	// Provider labels the audit event; empty is "cognito" (the password login).
+	Provider string
 }
 
 // CompleteForProvider is the exported entry point for an identity provider
@@ -225,11 +227,15 @@ type LoginContext struct {
 // a constant every user would share — silently collapsing new-device
 // detection for every login.
 func (s *Service) CompleteForProvider(ctx context.Context, w http.ResponseWriter, lc LoginContext) (*Result, error) {
+	provider := lc.Provider
+	if provider == "" {
+		provider = "cognito"
+	}
 	return s.completeLogin(ctx, w, Identity{
 		UID:      lc.UID,
 		Email:    lc.Email,
 		TenantID: lc.TenantID,
-		Provider: "cognito",
+		Provider: provider,
 	}, Request{
 		WorkspaceTenant: lc.TenantID,
 		Device:          lc.Device,

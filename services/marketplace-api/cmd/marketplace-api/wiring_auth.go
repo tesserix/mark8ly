@@ -15,6 +15,7 @@ import (
 
 	mpaudit "github.com/mark8ly/marketplace-api/internal/audit"
 	"github.com/mark8ly/marketplace-api/internal/auth/customer"
+	"github.com/mark8ly/marketplace-api/internal/auth/google"
 	"github.com/mark8ly/marketplace-api/internal/auth/session"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/adminhandoff"
@@ -48,6 +49,10 @@ type authRouteDeps struct {
 	tenants signin.TenantLister
 	// password checks email + password; *identity.Cognito in production.
 	password signin.Authenticator
+	// sellers and shoppers back Google sign-in (GOOGLE_CLIENT_ID set): the
+	// seller-pool email lookup and the shopper-pool ensure-account.
+	sellers  google.SellerResolver
+	shoppers google.ShopperAccounts
 	// send delivers sign-in codes and new-device alerts; nil when the
 	// platform half (and so its notification sender) is off.
 	send notify.SendFunc
@@ -76,12 +81,16 @@ func setupAuthRoutes(cfg *config.Config, conn *gorm.DB, roles authz.Client, send
 	}
 	ingest := gin.New()
 	internalsvc.NewAuditIngestHandler(emitter, storeRepo, log).Register(ingest.Group("/internal"), "")
+	cognito := cip.NewFromConfig(awsCfg)
+	sellers := identity.NewCognito(cognito, db, cfg.CognitoSellerPoolID, cfg.CognitoSellerClientID)
 	return buildAuthRoutes(authRouteDeps{
 		cfg:         cfg,
 		db:          db,
 		authz:       roles,
 		tenants:     tenants,
-		password:    identity.NewCognito(cip.NewFromConfig(awsCfg), db, cfg.CognitoSellerPoolID, cfg.CognitoSellerClientID),
+		password:    sellers,
+		sellers:     sellers,
+		shoppers:    customer.NewAccounts(cognito, cfg.CognitoShopperPoolID),
 		send:        send,
 		auditIngest: ingest,
 		log:         log,
@@ -89,14 +98,60 @@ func setupAuthRoutes(cfg *config.Config, conn *gorm.DB, roles authz.Client, send
 }
 
 // setupCustomerAuthRoutes builds the storefront's /auth/customer/* on the
-// Cognito shoppers pool, gated by the internal secret like auth-bff's were.
-func setupCustomerAuthRoutes(cfg *config.Config, log *slog.Logger) (func(*gin.Engine), error) {
+// Cognito shoppers pool, gated by the internal secret like auth-bff's were,
+// and Google sign-in's start and redeem when GOOGLE_CLIENT_ID is set.
+func setupCustomerAuthRoutes(cfg *config.Config, conn *gorm.DB, log *slog.Logger) (func(*gin.Engine), error) {
 	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
 	if err != nil {
 		return nil, err
 	}
 	customerAuth := customer.NewHandler(cip.NewFromConfig(awsCfg), cfg.CognitoShopperPoolID, cfg.CognitoShopperClientID, cfg.InternalAuthSecret, log)
-	return func(e *gin.Engine) { customerAuth.Register(e.Group("/auth")) }, nil
+	var googleAuth *google.Handler
+	if cfg.GoogleClientID != "" {
+		db, err := conn.DB()
+		if err != nil {
+			return nil, err
+		}
+		if googleAuth, err = newGoogleHandler(cfg, google.Config{Replay: google.NewPostgresReplay(db)}, log); err != nil {
+			return nil, err
+		}
+	}
+	return mountCustomerAuth(customerAuth, googleAuth), nil
+}
+
+// mountCustomerAuth mounts the storefront engine's sign-in routes; googleAuth
+// is nil when Google sign-in is off.
+func mountCustomerAuth(customerAuth *customer.Handler, googleAuth *google.Handler) func(*gin.Engine) {
+	return func(e *gin.Engine) {
+		a := e.Group("/auth")
+		customerAuth.Register(a)
+		if googleAuth != nil {
+			// MODE=both mounts the admin routes on this same engine first.
+			if !hasRoute(e, http.MethodPost, "/auth/google/start") {
+				googleAuth.RegisterStart(a)
+			}
+			googleAuth.RegisterRedeem(a)
+		}
+	}
+}
+
+// newGoogleHandler fills in what every Google sign-in handler shares.
+func newGoogleHandler(cfg *config.Config, gc google.Config, log *slog.Logger) (*google.Handler, error) {
+	gc.Provider = google.NewClient(context.Background(), cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleRedirectURL)
+	gc.Key = cfg.SessionEncryptKey
+	gc.RedirectURL = cfg.GoogleRedirectURL
+	gc.InternalSecret = cfg.InternalAuthSecret
+	gc.Logger = log
+	return google.NewHandler(gc)
+}
+
+func hasRoute(e *gin.Engine, method, path string) bool {
+	for _, r := range e.Routes() {
+		if r.Method == method && r.Path == path {
+			return true
+		}
+	}
+	return false
 }
 
 // buildAuthRoutes builds every sign-in handler and returns the function that
@@ -205,6 +260,18 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		WithLinkedProviders(passwordOnly)
 	mintSession := session.NewMintSessionHandler(sessions, cfg.InternalAuthSecret, log)
 	mfaHandler := usermfa.NewHandler(mfaSvc, log)
+	var googleAuth *google.Handler
+	if cfg.GoogleClientID != "" {
+		googleAuth, err = newGoogleHandler(cfg, google.Config{
+			Sellers:  d.sellers,
+			Tenants:  d.tenants,
+			Complete: autologinSvc,
+			Shoppers: d.shoppers,
+		}, log)
+		if err != nil {
+			return nil, err
+		}
+	}
 
 	return func(e *gin.Engine) {
 		a := e.Group("/auth")
@@ -213,6 +280,10 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		login.Register(a)
 		if otpHandler != nil {
 			otpHandler.Register(a)
+		}
+		if googleAuth != nil {
+			googleAuth.RegisterStart(a)
+			googleAuth.RegisterCallback(a)
 		}
 		api := e.Group("/api/v1", session.RequireInternalAuthForUserHeader(cfg.InternalAuthSecret))
 		sessionHandler.RegisterAPI(api)

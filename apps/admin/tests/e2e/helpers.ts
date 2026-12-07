@@ -42,6 +42,9 @@ export const ADMIN_URL = process.env.ADMIN_URL ?? "http://localhost:4202";
 export const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8091";
 export const API_URL = process.env.API_URL ?? `${MARKETPLACE_API_URL}/platform`;
+// Sign-in routes keep the auth-bff contract (route-manifest.json exempts them), so they are
+// reached through AUTH_BFF_URL exactly as apps/admin does; on the Cognito stack it is marketplace-api.
+export const AUTH_BFF_URL = process.env.AUTH_BFF_URL ?? MARKETPLACE_API_URL;
 // The local stack's database, for setTenantRole only.
 export const E2E_DATABASE_URL =
   process.env.E2E_DATABASE_URL ??
@@ -272,7 +275,7 @@ export async function signInAsOwner(
   const authHeaders = { "X-Internal-Auth": secret };
   const tenant = await waitForOwnerRole(request, details.email);
 
-  const mintRes = await request.post(`${MARKETPLACE_API_URL}/internal/mint-session`, {
+  const mintRes = await request.post(`${AUTH_BFF_URL}/internal/mint-session`, {
     headers: authHeaders,
     data: {
       tenant_id: tenant.id,

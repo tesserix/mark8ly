@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@aws-crypto/client-node": "^4.2.4",
     "aws4fetch": "^1.0.20"
   },
   "devDependencies": {

@@ -49,7 +49,7 @@ import {
 
 import { RoleBadge } from "@repo/ui/role-badge";
 import { publicConfig } from "@/lib/config";
-import { canView } from "@/lib/auth/page-access";
+import { canEdit, canView } from "@/lib/auth/page-access";
 
 import type { Membership, Store, TenantRole } from "@/lib/api/platform-api";
 import { UserMenu } from "./UserMenu";
@@ -383,6 +383,7 @@ function AdminShellFrame({
                     storeId={currentStoreId}
                     userId={userId}
                     tenantId={tenantId}
+                    canMarkRead={canEdit(role, "/settings/notifications")}
                   />
                 </div>
               )}

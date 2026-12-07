@@ -358,8 +358,9 @@ export async function createPortal(): Promise<ActionResultWithData<{ portal_url:
 export async function markNotificationReadAction(
   notificationId: string,
 ): Promise<ActionResult> {
-  const { userId, tenantId, email, storeId } = await getSession();
+  const { userId, tenantId, email, role, storeId } = await getSession();
   if (!userId || !tenantId || !storeId) return noSession();
+  if (!canEdit(role, "/settings/notifications")) return forbidden();
 
   const result = await markReadApi(storeId, notificationId, { userId, tenantId, email });
   if (!result.ok) {
@@ -371,8 +372,9 @@ export async function markNotificationReadAction(
 }
 
 export async function markAllNotificationsReadAction(): Promise<ActionResult> {
-  const { userId, tenantId, email, storeId } = await getSession();
+  const { userId, tenantId, email, role, storeId } = await getSession();
   if (!userId || !tenantId || !storeId) return noSession();
+  if (!canEdit(role, "/settings/notifications")) return forbidden();
 
   const result = await markAllReadApi(storeId, { userId, tenantId, email });
   if (!result.ok) {

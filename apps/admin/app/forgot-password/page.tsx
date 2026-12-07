@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 export default function ForgotPasswordPage() {
   return (
     <>
-      <BrandBar homeHref="/login" />
+      <BrandBar homeHref={process.env.NEXT_PUBLIC_MARKETING_URL || "https://mark8ly.com"} />
       <main id="main" className="px-6 py-16 sm:py-24">
         <div className="mx-auto w-full max-w-md">
           <ForgotPasswordForm />

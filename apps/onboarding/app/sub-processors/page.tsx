@@ -64,11 +64,11 @@ const SUB_PROCESSORS: ReadonlyArray<SubProcessor> = [
     transfer: "Domestic (within India); DPDP-aligned",
   },
   {
-    vendor: "SendGrid (Twilio)",
-    purpose: "Transactional email delivery (receipts, invites, password resets)",
+    vendor: "Resend",
+    purpose: "Fallback transactional email delivery (receipts, invites, password resets) when Amazon SES is unavailable",
     data: "Recipient email, message content, delivery status",
     location: "United States (primary processing)",
-    transfer: "Standard Contractual Clauses via Twilio DPA",
+    transfer: "Standard Contractual Clauses via Resend DPA",
   },
   {
     vendor: "Firebase Cloud Messaging",

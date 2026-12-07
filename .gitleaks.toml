@@ -38,10 +38,15 @@
 useDefault = true
 
 [allowlist]
-description = "IndexNow ownership key and the watermark logo hostname — both public"
+description = "IndexNow ownership key, the watermark logo hostname, and the test-only AES key — none secret"
 regexes = [
   '''e34fd3ce8f958568aee4d51b05b53271''',
   '''^cdn\.mark8ly\.com$''',
+  # THIRD ENTRY: the AES-256 test key fixture ("0123456789abcdef" twice) used by the session,
+  # sign-in and Google sign-in tests. A key that obvious is never a real one; anchored so a
+  # longer or different value still fails. Replaces per-commit fingerprints, which every
+  # squash-merge invalidates (the main CI run for #1195 failed that way).
+  '''^0123456789abcdef0123456789abcdef$''',
 ]
 paths = [
   '''apps/onboarding/public/[0-9a-f]{32}\.txt''',

@@ -10,6 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/mark8ly/marketplace-api/internal/auth/customer"
+	"github.com/mark8ly/marketplace-api/internal/auth/google"
 	"github.com/mark8ly/marketplace-api/internal/authz"
 	"github.com/mark8ly/marketplace-api/pkg/config"
 )
@@ -119,5 +121,71 @@ func TestMyProvidersIsPasswordOnly(t *testing.T) {
 	e.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || w.Body.String() != `{"data":{"providers":[{"provider_id":"password"}]}}` {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+}
+
+func routeSet(e *gin.Engine) map[string]bool {
+	got := map[string]bool{}
+	for _, r := range e.Routes() {
+		got[r.Method+" "+r.Path] = true
+	}
+	return got
+}
+
+// Google sign-in mounts only with GOOGLE_CLIENT_ID: start and callback on
+// the admin engine, start and redeem on the storefront engine, and MODE=both
+// (one engine) mounts start once instead of panicking.
+func TestGoogleRoutesMount(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := &config.Config{
+		Env:                "dev",
+		SessionCookieName:  "m8_session",
+		SessionEncryptKey:  "0123456789abcdef0123456789abcdef",
+		InternalAuthSecret: "s3cret",
+		GoogleClientID:     "cid",
+		GoogleClientSecret: "secret",
+		GoogleRedirectURL:  "https://admin.dev.mark8ly.com/auth/google/callback",
+	}
+	log := slog.New(slog.DiscardHandler)
+	mountAdmin, err := buildAuthRoutes(authRouteDeps{
+		cfg: cfg, authz: authz.NewFakeClient(), password: noPassword{}, auditIngest: http.NotFoundHandler(), log: log,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	googleAuth, err := newGoogleHandler(cfg, google.Config{}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mountStore := mountCustomerAuth(customer.NewHandler(nil, "", "", "s3cret", log), googleAuth)
+
+	admin := gin.New()
+	mountAdmin(admin)
+	if got := routeSet(admin); !got["POST /auth/google/start"] || !got["POST /auth/google/callback"] || got["POST /auth/google/redeem"] {
+		t.Fatalf("admin routes: %v", got)
+	}
+	store := gin.New()
+	mountStore(store)
+	if got := routeSet(store); !got["POST /auth/google/start"] || !got["POST /auth/google/redeem"] || got["POST /auth/google/callback"] {
+		t.Fatalf("storefront routes: %v", got)
+	}
+	both := gin.New()
+	mountAdmin(both)
+	mountStore(both)
+	if got := routeSet(both); !got["POST /auth/google/callback"] || !got["POST /auth/google/redeem"] {
+		t.Fatalf("both: %v", got)
+	}
+
+	cfg.GoogleClientID = ""
+	mountOff, err := buildAuthRoutes(authRouteDeps{
+		cfg: cfg, authz: authz.NewFakeClient(), password: noPassword{}, auditIngest: http.NotFoundHandler(), log: log,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := gin.New()
+	mountOff(off)
+	if routeSet(off)["POST /auth/google/start"] {
+		t.Fatal("Google routes mounted without GOOGLE_CLIENT_ID")
 	}
 }

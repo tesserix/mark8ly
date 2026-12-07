@@ -6,7 +6,7 @@ import Link from "next/link";
 import { customerSignIn, confirmCustomerTotp } from "@/app/sign-in/actions";
 import { isTotpRequiredResult } from "@/lib/auth/customer-sign-in-result";
 import { resolveGoogleSignInUrl } from "@/lib/auth/google-sign-in";
-import { isCognito } from "@/lib/auth/auth-provider";
+import { isCognito, showGoogleSignIn } from "@/lib/auth/auth-provider";
 
 interface CustomerSignInFormProps {
   storeSlug: string;
@@ -285,7 +285,7 @@ export function CustomerSignInForm({
         {pending ? "Signing in..." : "Sign in"}
       </button>
 
-      {!isCognito() && (
+      {showGoogleSignIn() && (
         <>
           <div className="relative py-1">
             <div className="absolute inset-0 flex items-center" aria-hidden="true">

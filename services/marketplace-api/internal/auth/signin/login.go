@@ -146,7 +146,7 @@ func (h *LoginHandler) login(c *gin.Context) {
 		TenantID:  tenantID,
 		UserAgent: ua,
 		IPAddress: c.ClientIP(),
-		Device:    deviceFromUA(ua),
+		Device:    DeviceFromUA(ua),
 		Country:   geoip.CountryFromHeaders(c.Request.Header),
 	})
 	switch {
@@ -168,9 +168,9 @@ func (h *LoginHandler) login(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": data})
 }
 
-// deviceFromUA is the short device label the sessions UI shows, the same
+// DeviceFromUA is the short device label the sessions UI shows, the same
 // heuristic auth-bff's login used.
-func deviceFromUA(ua string) string {
+func DeviceFromUA(ua string) string {
 	ua = strings.ToLower(ua)
 	switch {
 	case ua == "":

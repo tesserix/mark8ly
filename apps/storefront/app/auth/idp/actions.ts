@@ -14,11 +14,16 @@
 // caused in an earlier phase), so any future addition here must stay
 // async or move to lib/.
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import {
   AuthBffCustomerError,
+  startCognitoGoogle,
   startCustomerIDPIntent,
 } from "@/lib/auth/auth-bff-customer";
+import { cognitoGoogleSignIn, isCognito } from "@/lib/auth/auth-provider";
+import { googleIdpErrorMessage } from "@/lib/auth/google-idp-error-messages";
+import { sanitizeHost } from "@/lib/host";
+import { resolveStoreSlug } from "@/lib/slug";
 import {
   isGoogleSignInDest,
   type GoogleSignInDest,
@@ -59,6 +64,8 @@ export async function startCustomerGoogleSignIn(
     };
   }
 
+  if (isCognito()) return startCognitoGoogleSignIn(forwardedHost, safeDest);
+
   const returnUrl = `https://${forwardedHost}/auth/idp/finish?dest=${encodeURIComponent(safeDest)}`;
 
   try {
@@ -75,4 +82,61 @@ export async function startCustomerGoogleSignIn(
       message: "Google sign-in is temporarily unavailable. Please try again shortly.",
     };
   }
+}
+
+/**
+ * Cognito: marketplace-api seals the state and hands back a binding value
+ * that must come back as the m8_google_bind cookie on admin.<base>'s
+ * callback. So the cookie goes on `.<base>`, and the flow is only offered
+ * on `{slug}.<base>` itself: on a custom domain (or with no base
+ * configured) the callback could never read it, and the backend would not
+ * accept that host as return_to anyway.
+ */
+async function startCognitoGoogleSignIn(
+  forwardedHost: string,
+  dest: GoogleSignInDest,
+): Promise<StartGoogleSignInResult> {
+  const failed = {
+    ok: false as const,
+    message: googleIdpErrorMessage("google_failed") ?? "",
+  };
+  if (!cognitoGoogleSignIn()) return failed;
+
+  const base = process.env.STOREFRONT_BASE_DOMAIN ?? "";
+  const host = sanitizeHost(forwardedHost);
+  const storeSlug = host ? await resolveStoreSlug(host) : "";
+  if (!base || !host || host !== `${storeSlug}.${base}`) {
+    console.error("startCustomerGoogleSignIn: host is not a {slug}.<base> store host");
+    return failed;
+  }
+
+  let outcome;
+  try {
+    outcome = await startCognitoGoogle({ storeSlug, returnTo: `https://${host}${dest}` });
+  } catch (err) {
+    console.error(
+      "startCustomerGoogleSignIn: marketplace-api call failed",
+      err instanceof AuthBffCustomerError ? err.code : err,
+    );
+    outcome = { kind: "failed" as const, code: "unavailable" };
+  }
+  if (outcome.kind !== "ok") {
+    console.error("startCustomerGoogleSignIn: google start rejected", outcome.code);
+    return {
+      ok: false,
+      message: "Google sign-in is temporarily unavailable. Please try again shortly.",
+    };
+  }
+
+  (await cookies()).set({
+    name: "m8_google_bind",
+    value: outcome.binding,
+    domain: `.${base}`,
+    path: "/",
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    maxAge: 600,
+  });
+  return { ok: true, authUrl: outcome.authUrl };
 }

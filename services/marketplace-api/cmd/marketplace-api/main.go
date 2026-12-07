@@ -3015,7 +3015,7 @@ func main() {
 	// Shopper sign-in on the Cognito shoppers pool. Storefront engine only.
 	var mountCustomerAuthRoutes func(*gin.Engine)
 	if cfg.AuthRoutesEnabled && cfg.IdentityProvider == "cognito" && (m == mode.Storefront || m == mode.Both) {
-		mountCustomerAuthRoutes, err = setupCustomerAuthRoutes(cfg, log)
+		mountCustomerAuthRoutes, err = setupCustomerAuthRoutes(cfg, conn, log)
 		if err != nil {
 			log.Error("customer auth routes", "err", err)
 			os.Exit(1)

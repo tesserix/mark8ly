@@ -31,6 +31,13 @@ const MESSAGES: Record<string, string> = {
   invalid_request: "Something went wrong with that Google sign-in link. Please try again.",
   google_sign_in_unavailable:
     "Google sign-in didn't complete. Please try again.",
+  // Cognito stack (marketplace-api /auth/google/*, via the admin callback
+  // and app/auth/google/finish). email_not_verified above serves both.
+  invalid_code: "That sign-in link expired. Try again.",
+  invalid_state: "That sign-in link expired. Try again.",
+  google_failed: "Google sign-in didn't complete. Try again.",
+  unavailable: "Sign-in is unavailable right now. Try again shortly.",
+  internal_error: "Sign-in is unavailable right now. Try again shortly.",
 };
 
 const DEFAULT_MESSAGE =

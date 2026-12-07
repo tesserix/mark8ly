@@ -113,6 +113,9 @@ export default $config({
     // SSM SecureStrings, values set by hand (console or stdin, never --value). Each consumer is
     // granted exactly the names it lists. The platform half of the binary signs and checks its
     // internal calls with the same two parameters the marketplace half uses for the other side.
+    // Google sign-in (sellers in admin, shoppers on storefronts), handled by marketplace-api.
+    // Its two parameters must exist before a stage turns this on: a missing one stops the API.
+    const googleSignin = !prod;
     const marketplaceSecrets: Record<string, string> = {
       DATABASE_URL: "marketplace-api/database-url",
       MARKETPLACE_INTERNAL_AUTH_SECRET: "internal-auth-secret",
@@ -128,6 +131,7 @@ export default $config({
       // mark8ly's own subscription billing (test-mode key on development).
       STRIPE_BILLING_SECRET_KEY: "stripe/billing-secret-key",
       STRIPE_BILLING_WEBHOOK_SECRET: "stripe/billing-webhook-secret",
+      ...(googleSignin ? { GOOGLE_CLIENT_ID: "google/client-id", GOOGLE_CLIENT_SECRET: "google/client-secret" } : {}),
     };
     const asLambdaSsm = (s: Record<string, string>) => ({
       SSM_ENV: Object.entries(s).map(([k, v]) => `${k}=${ssmPrefix}/${v}`).join(","),
@@ -309,7 +313,14 @@ export default $config({
     ];
     const authPermissions = [
       { actions: ["cognito-idp:Admin*"], resources: [sellers.pool.arn] },
-      { actions: ["cognito-idp:AdminGetUser", "cognito-idp:AdminDeleteUser"], resources: [shoppers.pool.arn] },
+      {
+        // Google sign-in creates and confirms shopper accounts (internal/auth/customer/accounts.go).
+        actions: [
+          "cognito-idp:AdminGetUser", "cognito-idp:AdminDeleteUser",
+          ...(googleSignin ? ["cognito-idp:AdminCreateUser", "cognito-idp:AdminSetUserPassword"] : []),
+        ],
+        resources: [shoppers.pool.arn],
+      },
       sendMail,
     ];
     const sessionCookie = { SESSION_COOKIE_NAME: prod ? "m8_session" : "m8dev_session", SESSION_COOKIE_DOMAIN: `.${base}` };
@@ -348,6 +359,7 @@ export default $config({
       COGNITO_SELLER_CLIENT_ID: sellers.client.id,
       COGNITO_SHOPPER_POOL_ID: shoppers.pool.id,
       COGNITO_SHOPPER_CLIENT_ID: shoppers.client.id,
+      ...(googleSignin ? { GOOGLE_REDIRECT_URL: `https://admin.${base}/auth/google/callback` } : {}),
       ...sessionCookie,
       ...mediaEnv,
     };
@@ -581,6 +593,7 @@ export default $config({
         PLATFORM_API_URL: $interpolate`${storefrontUrl}/platform`,
         STOREFRONT_BASE_DOMAIN: base,
         NEXT_PUBLIC_AUTH_PROVIDER: "cognito", // build time
+        NEXT_PUBLIC_GOOGLE_SIGNIN: googleSignin ? "true" : "false",
       },
       {
         MARKETPLACE_STOREFRONT_KEY: "storefront-key",
@@ -684,6 +697,7 @@ export default $config({
             AUTH_BFF_URL: adminUrl,
             // NEXT_PUBLIC_* are fixed at build time.
             NEXT_PUBLIC_AUTH_PROVIDER: "cognito",
+            NEXT_PUBLIC_GOOGLE_SIGNIN: googleSignin ? "true" : "false",
             NEXT_PUBLIC_PLATFORM_SUPPORT_ENABLED: "false",
             NEXT_PUBLIC_ADMIN_URL: `https://admin.${base}`,
             NEXT_PUBLIC_MARKETING_URL: `https://${base}`,

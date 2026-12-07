@@ -36,6 +36,8 @@ export class AuthBffError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** Google callback only: the store a shopper attempt named, so the error can go back to that store. */
+    public storeSlug?: string,
   ) {
     super(message);
   }
@@ -331,9 +333,10 @@ interface PasswordLoginRequest {
  * and only a pending cookie. `uid` is returned on both so the caller can
  * look up the account's other tenants.
  */
-export async function passwordLogin(
-  req: PasswordLoginRequest,
-): Promise<LoginOutcome & { uid: string; setCookies: string[] }> {
+/** The browser's device headers marketplace-api's new-device guard reads. */
+type DeviceHeaders = Pick<PasswordLoginRequest, "userAgent" | "forwardedFor" | "viewerCountry" | "cfIpCountry">;
+
+function deviceRequestHeaders(req: DeviceHeaders): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...internalAuthHeader(),
@@ -342,6 +345,13 @@ export async function passwordLogin(
   if (req.forwardedFor) headers["X-Forwarded-For"] = req.forwardedFor;
   if (req.viewerCountry) headers["CloudFront-Viewer-Country"] = req.viewerCountry;
   if (req.cfIpCountry) headers["CF-IPCountry"] = req.cfIpCountry;
+  return headers;
+}
+
+export async function passwordLogin(
+  req: PasswordLoginRequest,
+): Promise<LoginOutcome & { uid: string; setCookies: string[] }> {
+  const headers = deviceRequestHeaders(req);
 
   const res = await fetch(`${base}/auth/login`, {
     method: "POST",
@@ -372,6 +382,80 @@ export async function passwordLogin(
   const outcome = parseLoginResponse(body);
   const uid = typeof body.data?.uid === "string" ? body.data.uid : "";
   return { ...outcome, uid, setCookies: readAllSetCookies(res) };
+}
+
+// ---------------------------------------------------------------------------
+// Google sign-in on the Cognito stack: marketplace-api holds the Google
+// client, seals the OAuth state and does the code exchange. Errors are
+// {"error":"<code>"} plus "store_slug" when a shopper's state named a store.
+
+async function googleError(res: Response): Promise<AuthBffError> {
+  let body: { error?: unknown; store_slug?: unknown } = {};
+  try {
+    body = await res.json();
+  } catch {
+    // ignore
+  }
+  const code = typeof body.error === "string" ? body.error : `http_${res.status}`;
+  const storeSlug = typeof body.store_slug === "string" ? body.store_slug : undefined;
+  return new AuthBffError(res.status, code, `HTTP ${res.status}`, storeSlug);
+}
+
+/** POST /auth/google/start for a seller. `binding` goes in the m8_google_bind cookie. */
+export async function googleStart(returnTo?: string): Promise<{ authUrl: string; binding: string }> {
+  const res = await fetch(`${base}/auth/google/start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...internalAuthHeader() },
+    body: JSON.stringify({ kind: "seller", ...(returnTo ? { return_to: returnTo } : {}) }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await googleError(res);
+  const body = (await res.json()) as { data?: { auth_url?: unknown; binding?: unknown } };
+  const authUrl = body.data?.auth_url;
+  const binding = body.data?.binding;
+  if (typeof authUrl !== "string" || !authUrl || typeof binding !== "string" || !binding) {
+    throw new AuthBffError(res.status, "unrecognised_response_shape", "google start: no auth_url/binding");
+  }
+  return { authUrl, binding };
+}
+
+export type GoogleCallbackResult =
+  | { kind: "seller"; returnTo: string; login: LoginOutcome & { uid: string; setCookies: string[] } }
+  | { kind: "shopper"; storeSlug: string; returnTo: string; handoffCode: string };
+
+/**
+ * POST /auth/google/callback. A seller answer is a /auth/login answer
+ * (same Set-Cookie, same step-up flags); a shopper answer carries a
+ * single-use handoff code for the store and sets no cookie.
+ */
+export async function googleCallback(
+  req: { code: string; state: string; binding: string } & DeviceHeaders,
+): Promise<GoogleCallbackResult> {
+  const res = await fetch(`${base}/auth/google/callback`, {
+    method: "POST",
+    headers: deviceRequestHeaders(req),
+    body: JSON.stringify({ code: req.code, state: req.state, binding: req.binding }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await googleError(res);
+
+  const body = (await res.json()) as { data?: Record<string, unknown> };
+  const data = body.data ?? {};
+  const returnTo = typeof data.return_to === "string" ? data.return_to : "";
+  if (data.kind === "shopper") {
+    const storeSlug = typeof data.store_slug === "string" ? data.store_slug : "";
+    const handoffCode = typeof data.handoff_code === "string" ? data.handoff_code : "";
+    if (!storeSlug || !handoffCode) {
+      throw new AuthBffError(res.status, "unrecognised_response_shape", "google callback: shopper without code");
+    }
+    return { kind: "shopper", storeSlug, returnTo, handoffCode };
+  }
+  if (data.kind !== "seller") {
+    throw new AuthBffError(res.status, "unrecognised_response_shape", "google callback: unknown kind");
+  }
+  const outcome = parseLoginResponse(body);
+  const uid = typeof data.uid === "string" ? data.uid : "";
+  return { kind: "seller", returnTo, login: { ...outcome, uid, setCookies: readAllSetCookies(res) } };
 }
 
 interface ZitadelTotpRequest {

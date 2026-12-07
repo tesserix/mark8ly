@@ -20,3 +20,8 @@ export const publicConfig = {
 } as const;
 
 export const isCognito = publicConfig.authProvider === "cognito";
+
+// "Continue with Google" on the Cognito stack (marketplace-api holds the Google client).
+export const cognitoGoogleSignIn =
+  isCognito && process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === "true";
+

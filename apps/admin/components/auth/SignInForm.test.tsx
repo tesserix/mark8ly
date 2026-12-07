@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 
 const signInWithZitadel = vi.fn();
 const signInWithPassword = vi.fn();
-const authMode = vi.hoisted(() => ({ cognito: false }));
+const authMode = vi.hoisted(() => ({ cognito: false, cognitoGoogle: false }));
 const confirmZitadelTotp = vi.fn();
 const confirmEmailOTPLogin = vi.fn();
 const resendEmailOTPCode = vi.fn();
@@ -26,8 +26,10 @@ vi.mock("@/app/login/actions", () => ({
 }));
 
 const startAdminGoogleSignIn = vi.fn();
+const startCognitoGoogleSignIn = vi.fn();
 vi.mock("@/app/auth/idp/actions", () => ({
   startAdminGoogleSignIn: (...args: unknown[]) => startAdminGoogleSignIn(...args),
+  startCognitoGoogleSignIn: (...args: unknown[]) => startCognitoGoogleSignIn(...args),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -42,6 +44,9 @@ vi.mock("@/lib/config", () => ({
   publicConfig: { zitadelIssuer: "https://auth.tesserix.app" },
   get isCognito() {
     return authMode.cognito;
+  },
+  get cognitoGoogleSignIn() {
+    return authMode.cognitoGoogle;
   },
 }));
 
@@ -369,6 +374,73 @@ describe("SignInForm — Cognito (NEXT_PUBLIC_AUTH_PROVIDER=cognito)", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
     expect(signInWithPassword).toHaveBeenCalledWith({ email: "founder@example.com", password: "correct-horse" });
     expect(signInWithZitadel).not.toHaveBeenCalled();
+  });
+});
+
+describe("SignInForm — Google on Cognito (NEXT_PUBLIC_GOOGLE_SIGNIN)", () => {
+  beforeEach(() => {
+    authMode.cognito = true;
+    authMode.cognitoGoogle = true;
+  });
+  afterEach(() => {
+    authMode.cognito = false;
+    authMode.cognitoGoogle = false;
+  });
+
+  it("hides the button when the flag is off", () => {
+    authMode.cognitoGoogle = false;
+    render(<SignInForm />);
+    expect(screen.queryByRole("button", { name: /google/i })).toBeNull();
+  });
+
+  it("starts through marketplace-api with the page's returnUrl and navigates to Google", async () => {
+    startCognitoGoogleSignIn.mockResolvedValue({ ok: true, authUrl: "https://accounts.google.com/o/oauth2/v2/auth?x=1" });
+    render(<SignInForm returnUrl="https://bondi-admin.dev.mark8ly.com/dashboard" />);
+
+    await userEvent.click(screen.getByRole("button", { name: /continue with google/i }));
+
+    await waitFor(() =>
+      expect(startCognitoGoogleSignIn).toHaveBeenCalledWith("https://bondi-admin.dev.mark8ly.com/dashboard"),
+    );
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?x=1"));
+    expect(startAdminGoogleSignIn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no_account", /no mark8ly seller account for this google email/i],
+    ["account_disabled", /disabled\. contact support/i],
+    ["email_not_verified", /email isn't verified/i],
+    ["invalid_state", /link expired/i],
+    ["google_failed", /didn't complete/i],
+    ["unavailable", /unavailable right now/i],
+    ["internal_error", /unavailable right now/i],
+  ])("shows the message for %s", (code, copy) => {
+    render(<SignInForm googleErrorCode={code} />);
+    expect(screen.getByRole("alert").textContent).toMatch(copy);
+  });
+
+  it("opens on the authenticator step for a Google MFA arrival, and cancel just shows the form", async () => {
+    render(<SignInForm initialChallenge="mfa" />);
+    expect(screen.getByRole("heading", { name: /two-factor check/i })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: /use a different account/i }));
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^password$/i)).toBeTruthy();
+  });
+});
+
+describe("SignInForm — Zitadel ignores the Cognito Google flag", () => {
+  it("still starts Google through Zitadel when not Cognito", async () => {
+    authMode.cognitoGoogle = true;
+    startAdminGoogleSignIn.mockResolvedValue({ ok: true, authUrl: "https://zitadel.example/x" });
+    render(<SignInForm authRequestId="req-1" />);
+
+    await userEvent.click(screen.getByRole("button", { name: /continue with google/i }));
+
+    await waitFor(() => expect(startAdminGoogleSignIn).toHaveBeenCalledWith("req-1"));
+    expect(startCognitoGoogleSignIn).not.toHaveBeenCalled();
+    authMode.cognitoGoogle = false;
   });
 });
 

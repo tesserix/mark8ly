@@ -584,3 +584,63 @@ export async function resetCustomerPassword(args: {
   });
   return res.ok ? { kind: "ok" } : { kind: "failed", code: await readErrorCode(res) };
 }
+
+// ---------------------------------------------------------------------------
+// Google on the Cognito stack: marketplace-api's POST /auth/google/start and
+// POST /auth/google/redeem (storefront engine). Success is {"data":{...}},
+// failure {"error":"<code>"}. Neither the binding nor the handoff code is
+// ever logged or put in an error.
+
+export type CognitoGoogleStartOutcome =
+  | { kind: "ok"; authUrl: string; binding: string }
+  | { kind: "failed"; code: string };
+
+export async function startCognitoGoogle(args: {
+  storeSlug: string;
+  returnTo: string;
+}): Promise<CognitoGoogleStartOutcome> {
+  const res = await postToCustomerEndpoint("/auth/google/start", {
+    kind: "shopper",
+    store_slug: args.storeSlug,
+    return_to: args.returnTo,
+  });
+  if (!res.ok) return { kind: "failed", code: await readErrorCode(res) };
+  try {
+    const body = (await res.json()) as { data?: { auth_url?: unknown; binding?: unknown } };
+    const { auth_url, binding } = body.data ?? {};
+    if (typeof auth_url === "string" && auth_url && typeof binding === "string" && binding) {
+      return { kind: "ok", authUrl: auth_url, binding };
+    }
+  } catch {
+    // fall through
+  }
+  return { kind: "failed", code: "unrecognised_response_shape" };
+}
+
+export type CognitoGoogleRedeemOutcome =
+  | { kind: "complete"; uid: string; email: string }
+  | { kind: "failed"; code: string };
+
+export async function redeemCognitoGoogle(args: {
+  handoffCode: string;
+  storeSlug: string;
+  /** The m8_google_bind cookie: the code only redeems in the browser that started. */
+  binding: string;
+}): Promise<CognitoGoogleRedeemOutcome> {
+  const res = await postToCustomerEndpoint("/auth/google/redeem", {
+    handoff_code: args.handoffCode,
+    store_slug: args.storeSlug,
+    binding: args.binding,
+  });
+  if (!res.ok) return { kind: "failed", code: await readErrorCode(res) };
+  try {
+    const body = (await res.json()) as { data?: { uid?: unknown; email?: unknown } };
+    const { uid, email } = body.data ?? {};
+    if (typeof uid === "string" && uid && typeof email === "string" && email) {
+      return { kind: "complete", uid, email };
+    }
+  } catch {
+    // fall through
+  }
+  return { kind: "failed", code: "unrecognised_response_shape" };
+}

@@ -25,6 +25,7 @@ const (
 type fakeUser struct {
 	sub, password, code string
 	status              types.UserStatusType
+	disabled            bool
 }
 
 // fakeCognito is a tiny shopper pool. Codes are always "123456".
@@ -107,7 +108,7 @@ func (f *fakeCognito) AdminGetUser(_ context.Context, in *cip.AdminGetUserInput,
 		return nil, &types.UserNotFoundException{}
 	}
 	sub := u.sub
-	return &cip.AdminGetUserOutput{UserStatus: u.status, UserAttributes: []types.AttributeType{{Name: strPtr("sub"), Value: &sub}}}, nil
+	return &cip.AdminGetUserOutput{UserStatus: u.status, Enabled: !u.disabled, UserAttributes: []types.AttributeType{{Name: strPtr("sub"), Value: &sub}}}, nil
 }
 
 func (f *fakeCognito) AdminDeleteUser(_ context.Context, in *cip.AdminDeleteUserInput, _ ...func(*cip.Options)) (*cip.AdminDeleteUserOutput, error) {

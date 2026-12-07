@@ -425,6 +425,12 @@ type Config struct {
 	// IDENTITY_PROVIDER=cognito).
 	CognitoShopperPoolID   string `envconfig:"COGNITO_SHOPPER_POOL_ID" default:""`
 	CognitoShopperClientID string `envconfig:"COGNITO_SHOPPER_CLIENT_ID" default:""`
+	// Google sign-in on the Cognito stack (internal/auth/google): on when
+	// GOOGLE_CLIENT_ID is set, which then requires the secret and the
+	// redirect URL (the admin app's https://admin.<base>/auth/google/callback).
+	GoogleClientID     string `envconfig:"GOOGLE_CLIENT_ID" default:""`
+	GoogleClientSecret string `envconfig:"GOOGLE_CLIENT_SECRET" default:""`
+	GoogleRedirectURL  string `envconfig:"GOOGLE_REDIRECT_URL" default:""`
 }
 
 // Fail-closed boot errors. Each names a setting whose empty value disables a
@@ -557,6 +563,9 @@ func Load() (*Config, error) {
 	cfg.CognitoSellerClientID = strings.TrimSpace(cfg.CognitoSellerClientID)
 	cfg.CognitoShopperPoolID = strings.TrimSpace(cfg.CognitoShopperPoolID)
 	cfg.CognitoShopperClientID = strings.TrimSpace(cfg.CognitoShopperClientID)
+	cfg.GoogleClientID = strings.TrimSpace(cfg.GoogleClientID)
+	cfg.GoogleClientSecret = strings.TrimSpace(cfg.GoogleClientSecret)
+	cfg.GoogleRedirectURL = strings.TrimSpace(cfg.GoogleRedirectURL)
 
 	// Here rather than in Validate, where envconfig's required tag enforced the URL before
 	// AUTHZ_BACKEND existed: Validate also runs on hand-built Configs that never set it.
@@ -759,6 +768,12 @@ func (c *Config) ValidateAuthRoutes() error {
 	}
 	if c.IdentityProvider == "cognito" && c.CognitoShopperClientID == "" {
 		missing = append(missing, "COGNITO_SHOPPER_CLIENT_ID")
+	}
+	if c.GoogleClientID != "" && c.GoogleClientSecret == "" {
+		missing = append(missing, "GOOGLE_CLIENT_SECRET")
+	}
+	if c.GoogleClientID != "" && c.GoogleRedirectURL == "" {
+		missing = append(missing, "GOOGLE_REDIRECT_URL")
 	}
 	if len(missing) == 0 {
 		return nil

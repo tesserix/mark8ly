@@ -12,3 +12,6 @@
 67f1e4da777fa24dd750e1e5600aeea43b7f1416:services/marketplace-api/internal/auth/session/cookie_test.go:generic-api-key:14
 67f1e4da777fa24dd750e1e5600aeea43b7f1416:services/marketplace-api/internal/auth/signin/autologin/service_test.go:generic-api-key:17
 67f1e4da777fa24dd750e1e5600aeea43b7f1416:services/marketplace-api/internal/auth/signin/loginotp/loginotp_test.go:generic-api-key:20
+# Test-only AES key fixture (0123456789abcdef repeated) in the Google sign-in tests; not a credential.
+d1112978d31abc83d6f269d8858e1553f4062750:services/marketplace-api/cmd/marketplace-api/wiring_auth_test.go:generic-api-key:143
+d1112978d31abc83d6f269d8858e1553f4062750:services/marketplace-api/internal/auth/google/state_test.go:generic-api-key:10

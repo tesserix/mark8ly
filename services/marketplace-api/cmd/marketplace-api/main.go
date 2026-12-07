@@ -854,6 +854,9 @@ func main() {
 		}, cfg.EmailPrimaryProvider, log)
 	}
 
+	// Development: only allowlisted recipients (it carries a copy of prod data).
+	emailSender = email.WithAllowlist(emailSender, email.ParseAllowlist(os.Getenv("EMAIL_RECIPIENT_ALLOWLIST")), log)
+
 	// Wrap the transport so every outbound email is recorded (#348A). One
 	// wrap, here, is what makes coverage complete: a mailer cannot opt out of
 	// being logged without opting out of sending. Everything below — the

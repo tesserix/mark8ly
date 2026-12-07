@@ -41,6 +41,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/platform/location"
 	"github.com/mark8ly/marketplace-api/internal/platform/marketplaceapi"
 
+	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/platform/notification"
 	"github.com/mark8ly/marketplace-api/internal/platform/onboarding"
 	"github.com/mark8ly/marketplace-api/internal/platform/outbox"
@@ -123,6 +124,7 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	sender = notification.WithAllowlist(sender, email.ParseAllowlist(os.Getenv("EMAIL_RECIPIENT_ALLOWLIST")), log)
 
 	// ─── Notification template loader ───────────────────────────────────
 	// DB-backed templates with embedded fallback. tesserix-home authors

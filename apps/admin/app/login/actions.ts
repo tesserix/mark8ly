@@ -8,6 +8,7 @@
 // response.
 
 import { cookies, headers } from "next/headers";
+import { cognitoGoogleSignIn } from "@/lib/config";
 
 import {
   completeEmailOTPChallenge,
@@ -312,6 +313,8 @@ export async function finishCognitoGoogleSignIn(input: {
   state: string;
   binding: string;
 }): Promise<CognitoGoogleResult> {
+  // Also callable as a server action: refuse when the flow is off, like the route.
+  if (!cognitoGoogleSignIn) return { ok: false, code: "internal_error" };
   try {
     const h = await headers();
     const result = await googleCallback({

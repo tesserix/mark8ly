@@ -21,6 +21,17 @@ vi.mock("@/lib/auth/auth-bff", async () => {
   };
 });
 
+const flags = vi.hoisted(() => ({ on: true }));
+vi.mock("@/lib/config", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/config")>("@/lib/config");
+  return {
+    ...actual,
+    get cognitoGoogleSignIn() {
+      return flags.on;
+    },
+  };
+});
+
 import { startZitadelIDPIntent, googleStart, AuthBffError } from "@/lib/auth/auth-bff";
 import { startAdminGoogleSignIn, startCognitoGoogleSignIn } from "./actions";
 
@@ -84,6 +95,18 @@ describe("startAdminGoogleSignIn", () => {
 
 describe("startCognitoGoogleSignIn", () => {
   const googleStartMock = vi.mocked(googleStart);
+
+  it("refuses without calling marketplace-api or setting a cookie when the flow is off", async () => {
+    flags.on = false;
+    try {
+      const r = await startCognitoGoogleSignIn();
+      expect(r.ok).toBe(false);
+      expect(googleStartMock).not.toHaveBeenCalled();
+      expect(cookieSet).not.toHaveBeenCalled();
+    } finally {
+      flags.on = true;
+    }
+  });
 
   afterEach(() => vi.unstubAllEnvs());
 

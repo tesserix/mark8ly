@@ -185,6 +185,31 @@ describe("GET /auth/google/callback — seller", () => {
   });
 });
 
+describe("GET /auth/google/callback — return_to defence in depth", () => {
+  it("a seller return_to off the admin hosts falls back to the admin root", async () => {
+    respond(200, {
+      data: { kind: "seller", uid: "u1", tenant_id: "t", return_to: "https://evil.example/phish" },
+    });
+    const res = await call();
+    expect(res.status).toBe(303);
+    expect(location(res).host).toBe(HOST);
+    expect(location(res).pathname).toBe("/");
+  });
+
+  it("a shopper return_to on another host is replaced by the store root", async () => {
+    respond(200, {
+      data: {
+        kind: "shopper",
+        store_slug: "bondi",
+        return_to: "https://other.dev.mark8ly.com/account",
+        handoff_code: "hc-1",
+      },
+    });
+    const res = await call();
+    expect(location(res).searchParams.get("return_to")).toBe("https://bondi.dev.mark8ly.com/");
+  });
+});
+
 describe("GET /auth/google/callback — shopper", () => {
   it("hands the shopper to the store's finish route with the code and return_to", async () => {
     respond(200, {

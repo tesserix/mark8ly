@@ -23,6 +23,7 @@ import {
   googleBindCookie,
 } from "@/lib/auth/google-sign-in-admin";
 import { classifyAdminHost } from "@/lib/auth/host-policy";
+import { sanitizeReturnUrl } from "@/lib/auth/sanitize-return-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,7 +77,10 @@ export async function GET(req: Request): Promise<Response> {
 
   if (result.kind === "shopper") {
     if (!SLUG.test(result.storeSlug) || !storeBase) return fail("internal_error");
-    const q = new URLSearchParams({ code: result.handoffCode, return_to: result.returnTo });
+    const storeHost = `${result.storeSlug}.${storeBase}`;
+    // Defence in depth: marketplace-api already limits return_to to the store's host.
+    const shopperReturn = sameHost(result.returnTo, storeHost) ? result.returnTo : `https://${storeHost}/`;
+    const q = new URLSearchParams({ code: result.handoffCode, return_to: shopperReturn });
     return NextResponse.redirect(
       `https://${result.storeSlug}.${storeBase}/auth/google/finish?${q.toString()}`,
       { status: 303 },
@@ -85,10 +89,16 @@ export async function GET(req: Request): Promise<Response> {
 
   // Seller. Like the password form's goToDestination, a return_to on a
   // store's own admin host wins; otherwise a multi-store account picks.
-  const { data, returnTo } = result;
+  const { data } = result;
+  // Defence in depth: only an admin host survives (marketplace-api checked it too).
+  let returnTo = "";
   let returnHost = "";
   try {
-    returnHost = new URL(returnTo).host;
+    const host = new URL(result.returnTo).host;
+    if (sanitizeReturnUrl(result.returnTo) && classifyAdminHost(host).kind !== "unknown") {
+      returnTo = result.returnTo;
+      returnHost = host;
+    }
   } catch {
     // empty return_to -> treated as no specific store
   }
@@ -105,4 +115,13 @@ export async function GET(req: Request): Promise<Response> {
 
   const destination = pick ? `${origin}/pick-tenant` : returnTo || `${origin}/`;
   return NextResponse.redirect(destination, { status: 303 });
+}
+
+function sameHost(url: string, host: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.host === host;
+  } catch {
+    return false;
+  }
 }

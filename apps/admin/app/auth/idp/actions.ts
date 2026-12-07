@@ -16,6 +16,7 @@ import { cookies, headers } from "next/headers";
 import { AuthBffError, googleStart, startZitadelIDPIntent } from "@/lib/auth/auth-bff";
 import { buildAdminGoogleReturnUrl, googleBindCookie } from "@/lib/auth/google-sign-in-admin";
 import { sanitizeReturnUrl } from "@/lib/auth/sanitize-return-url";
+import { cognitoGoogleSignIn } from "@/lib/config";
 
 export type StartAdminGoogleSignInResult =
   | { ok: true; authUrl: string }
@@ -88,6 +89,7 @@ export async function startAdminGoogleSignIn(
 export async function startCognitoGoogleSignIn(
   returnUrl?: string,
 ): Promise<StartAdminGoogleSignInResult> {
+  if (!cognitoGoogleSignIn) return { ok: false, message: "Google sign-in is not available." };
   try {
     const { authUrl, binding } = await googleStart(sanitizeReturnUrl(returnUrl));
     (await cookies()).set(googleBindCookie(binding, 600));

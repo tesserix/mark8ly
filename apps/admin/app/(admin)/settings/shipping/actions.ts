@@ -10,7 +10,8 @@ import {
   deleteShippingConfig,
 } from "@/lib/api/settings-api";
 import type { ShippingConfigUpsertInput } from "@/lib/api/settings-api";
-import { canEditSettings, resolveStoreId } from "@/lib/auth/serverSession";
+import { resolveStoreId } from "@/lib/auth/serverSession";
+import { canEdit } from "@/lib/auth/page-access";
 import type { TenantRole } from "@/lib/api/platform-api";
 
 export type ActionResult =
@@ -34,7 +35,7 @@ export async function saveShippingConfig(
   if (!userId || !tenantId || !storeId) {
     return { ok: false, code: "no_session", message: "Session expired. Please sign in again." };
   }
-  if (!canEditSettings(role)) {
+  if (!canEdit(role, "/settings/shipping")) {
     return { ok: false, code: "forbidden", message: "You do not have permission to edit settings." };
   }
   // Intentionally NOT requiring api_key here. A blank key on an existing
@@ -60,7 +61,7 @@ export async function removeShippingConfig(
   if (!userId || !tenantId || !storeId) {
     return { ok: false, code: "no_session", message: "Session expired. Please sign in again." };
   }
-  if (!canEditSettings(role)) {
+  if (!canEdit(role, "/settings/shipping")) {
     return { ok: false, code: "forbidden", message: "You do not have permission to edit settings." };
   }
 

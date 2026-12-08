@@ -28,18 +28,18 @@ remove mark8ly from GKE → mobile sign-in on Cognito.
 
 ### Decisions needed
 
-1. **DNS for `mark8ly.com`.** Development uses a Route 53 zone delegated from Cloudflare.
+1. **DNS for `mark8ly.com`: (a) Cloudflare, decided 2026-12-08, built in #1212.** Development uses a Route 53 zone delegated from Cloudflare.
    Prod can't delegate the apex that way. Options:
    - **(a) Keep Cloudflare as the DNS for `mark8ly.com`** and switch the SST config to
      `sst.cloudflare.dns` for production (needs a Cloudflare API token with DNS edit on the zone,
      in SSM/CI). Records stay "DNS only" for CloudFront hosts. Least change; recommended.
    - (b) Move the whole zone to Route 53. Loses Cloudflare's proxy and caching for the marketing
      site and changes how tenant custom domains are pointed.
-2. **Address autocomplete (Geoapify)** is not wired on AWS: `GEOAPIFY_API_KEY` is read by the
+2. **Address autocomplete (Geoapify)**: wired in #1212 (`geoapify/api-key`, source
+   `kv/mark8ly/app/mark8ly-geoapify-api-key`). Was not wired on AWS: `GEOAPIFY_API_KEY` is read by the
    storefront and admin Next.js servers but not set. Add it (copy from OpenBao) on both stages.
-3. **Sentry** (`SENTRY_DSN`) and **break-glass login** (`BREAK_GLASS_IP_HMAC_KEY`,
-   `BREAK_GLASS_SLACK_WEBHOOK_URL`) are not wired on AWS either. Sentry: yes. Break-glass: decide
-   whether it's still wanted with Cognito.
+3. **Sentry**: nothing to wire (mobile-only; the API reads `SENTRY_DSN` but never uses it).
+   **Break-glass login: dropped** on AWS (decided 2026-12-08); its OpenBao entries retire with GKE.
 4. Dropped on purpose (no AWS consumer): Zitadel credentials, GIP keys, OAuth client of the old
    flow, console catalog client, platform-admin secrets (the console moves into admin), MCP key.
 

@@ -8,7 +8,7 @@
  */
 
 export interface PlanCopyItem {
-  id: 'starter' | 'studio' | 'pro'
+  id: 'starter'
   name: string
   tagline: string
   cta: string
@@ -61,7 +61,7 @@ export const pricingCopy = {
 
   /** Lead paragraph under the headline. */
   intro:
-    'Three plans. Clear limits. No surprise fees. Change plans any time — upgrades prorate, downgrades wait for the period to close.',
+    'One plan. Clear limits. No surprise fees. Pay monthly or annually, and cancel any time.',
 
   /** Billing toggle labels. */
   toggle: {
@@ -70,25 +70,15 @@ export const pricingCopy = {
     annual: 'Annually',
   },
 
-  /** Footnote shown on Pro card when monthly billing is selected. */
-  proMonthlyPremiumNote: '+20% on monthly vs annual equivalent.',
-
-
-  /** Pro card CTAs. */
-  proCtas: {
-    conversation: 'Start a conversation',
-    conversationHref: '/settings/billing/pro-contact',
-  },
-
-  /** Pro+App add-on card. */
-  proApp: {
-    name: 'White-label App',
-    tagline: 'Publish a branded iOS and Android app for your storefront.',
-    requirement: 'Add-on — requires the Pro plan.',
-    /** The $2,000 setup fee is a separate one-off charge, not part of the monthly price above. */
-    setupFeeNote: 'Plus a $2,000 one-time setup.',
-    cta: 'Add to plan',
-    ctaHref: '/settings/billing/pro-app-purchase',
+  /**
+   * Anything beyond Starter is handled by hand. Public email, not the
+   * signed-in pro-contact form, because /pricing is visible to people with
+   * no account.
+   */
+  talkToUs: {
+    text: 'Need more than one storefront, more campaign emails or your own branded app?',
+    cta: 'Talk to us',
+    ctaHref: 'mailto:support@mark8ly.com',
   },
 
   /** Bottom disclosure footnote. Currency is interpolated at render time. */
@@ -96,7 +86,8 @@ export const pricingCopy = {
     `Prices shown in ${currency}. Annual billing bills upfront; monthly bills each month.`,
 
   /**
-   * The three public plans. Backend uses starter / studio / pro.
+   * The one public plan. The backend still knows studio / pro, but they are
+   * set by hand and never offered here.
    *
    * Every bullet must be something plangate actually grants on that plan.
    * #413 caught this page quoting prices the billing catalog would not
@@ -129,54 +120,18 @@ export const pricingCopy = {
   plans: [
     {
       id: 'starter' as const,
-      name: 'Starter',
+      name: 'Studio',
       tagline: 'For merchants opening their first store.',
       cta: 'Start free trial',
       ctaHref: SIGNUP_HREF,
       features: [
-        'Up to 2 storefronts',
+        '1 storefront',
         'Unlimited products & orders',
-        '15,000 campaign emails / mo',
+        '3,000 campaign emails / mo',
         'Full colour palette & announcement bar',
         'Your own domain',
         'Read-only API',
         '10 webhook endpoints',
-      ],
-    },
-    {
-      id: 'studio' as const,
-      name: 'Studio',
-      tagline: 'For stores gaining consistent monthly revenue.',
-      cta: 'Start free trial',
-      ctaHref: SIGNUP_HREF,
-      features: [
-        'Up to 5 storefronts',
-        '50 images per product',
-        '50,000 campaign emails / mo',
-        'Custom CSS & fonts',
-        'Read-only API',
-        '25 webhook endpoints',
-        '12-month audit log',
-      ],
-    },
-    {
-      id: 'pro' as const,
-      name: 'Pro',
-      tagline: 'Built for teams scaling past $10k orders a month. Start a conversation.',
-      cta: 'Start a conversation',
-      ctaHref: '/settings/billing/pro-contact',
-      features: [
-        'Up to 10 storefronts',
-        'Unlimited images',
-        'Full read/write API',
-        '100 webhook endpoints',
-        // SAML is not implemented — both SSO routes answer 501 for it and
-        // there is no SP (mark8ly#820). Advertising it sold something
-        // that cannot be delivered; OIDC is real and configurable at
-        // Settings -> Single sign-on.
-        'SSO (OpenID Connect)',
-        'Priority support (4h response)',
-        'Forever audit retention',
       ],
     },
   ] satisfies PlanCopyItem[],

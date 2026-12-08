@@ -12,7 +12,7 @@ import (
 
 func TestMatrix_StoresLimits(t *testing.T) {
 	require.Equal(t, 1, plangate.Limit(subscription.PlanTrial, plangate.FeatureStores))
-	require.Equal(t, 2, plangate.Limit(subscription.PlanStarter, plangate.FeatureStores))
+	require.Equal(t, 1, plangate.Limit(subscription.PlanStarter, plangate.FeatureStores))
 	require.Equal(t, 5, plangate.Limit(subscription.PlanStudio, plangate.FeatureStores))
 	require.Equal(t, 10, plangate.Limit(subscription.PlanPro, plangate.FeatureStores))
 }
@@ -25,8 +25,8 @@ func TestMatrix_ImagesPerProduct_Grandfathering(t *testing.T) {
 }
 
 func TestMatrix_CampaignEmailsPerMonth(t *testing.T) {
-	require.Equal(t, 5_000, plangate.Limit(subscription.PlanTrial, plangate.FeatureCampaignEmailsPerMonth))
-	require.Equal(t, 15_000, plangate.Limit(subscription.PlanStarter, plangate.FeatureCampaignEmailsPerMonth))
+	require.Equal(t, 3_000, plangate.Limit(subscription.PlanTrial, plangate.FeatureCampaignEmailsPerMonth))
+	require.Equal(t, 3_000, plangate.Limit(subscription.PlanStarter, plangate.FeatureCampaignEmailsPerMonth))
 	require.Equal(t, 50_000, plangate.Limit(subscription.PlanStudio, plangate.FeatureCampaignEmailsPerMonth))
 	require.Equal(t, plangate.Negotiated, plangate.Limit(subscription.PlanPro, plangate.FeatureCampaignEmailsPerMonth))
 }

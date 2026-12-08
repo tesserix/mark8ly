@@ -17,7 +17,7 @@
  *   - Visible moss focus ring on all interactive elements
  */
 
-import { useState, useCallback, useRef, KeyboardEvent } from 'react'
+import { useState, useCallback, useMemo, useRef, KeyboardEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Money, PlanBadge } from '@repo/ui/subscription'
@@ -57,11 +57,19 @@ interface PlanOption {
 // Constants
 // ---------------------------------------------------------------------------
 
-const PLAN_OPTIONS: PlanOption[] = [
-  { id: 'starter', name: 'Starter', tagline: 'Everything you need to launch.' },
-  { id: 'studio', name: 'Studio', tagline: 'For growing stores.' },
-  { id: 'pro', name: 'Pro', tagline: 'Full power, no limits.' },
-]
+// The one public plan (id `starter`, sold as "Studio"). The backend still has
+// studio/pro tiers (shown as Studio Plus / Studio Pro); a store can be put on
+// one by hand and then sees its own plan as a row so the page still makes
+// sense, but nothing above the public plan is offered.
+const STARTER_OPTION: PlanOption = {
+  id: 'starter',
+  name: 'Studio',
+  tagline: 'One storefront, unlimited products and orders.',
+}
+const HAND_SET_OPTIONS: Partial<Record<PlanId, PlanOption>> = {
+  studio: { id: 'studio', name: 'Studio Plus', tagline: 'Set up for you by the mark8ly team.' },
+  pro: { id: 'pro', name: 'Studio Pro', tagline: 'Set up for you by the mark8ly team.' },
+}
 
 const copy = subscriptionCopy.planChange
 
@@ -250,8 +258,6 @@ function PreflightPreview({
     ? formatBillingDate(report.effective_at)
     : ''
 
-  const isProMonthly = targetPlan === 'pro' && targetPeriod === 'monthly'
-
   return (
     <div className="mt-6 border-t border-[var(--hairline,var(--ink-100))] pt-6 space-y-2">
       {isImmediate ? (
@@ -268,11 +274,6 @@ function PreflightPreview({
         </p>
       )}
 
-      {isProMonthly && (
-        <p className="text-xs text-[var(--ink-600)]">
-          {copy.proMonthlyPremiumNote}
-        </p>
-      )}
     </div>
   )
 }
@@ -292,6 +293,12 @@ export function PlanChangeClient({ storeId }: PlanChangeClientProps) {
   // as a safe fallback until the API ships that field.
   const currentPeriod: BillingPeriod = 'monthly'
 
+  const handSet = HAND_SET_OPTIONS[currentPlanId]
+  const planOptions = useMemo(
+    () => (handSet ? [STARTER_OPTION, handSet] : [STARTER_OPTION]),
+    [handSet],
+  )
+
   const [selectedPlan, setSelectedPlan] = useState<PlanId>(currentPlanId)
   const [selectedPeriod, setSelectedPeriod] =
     useState<BillingPeriod>(currentPeriod)
@@ -301,7 +308,7 @@ export function PlanChangeClient({ storeId }: PlanChangeClientProps) {
 
   const handlePlanKeyDown = useCallback(
     (e: KeyboardEvent<HTMLDivElement>, currentIndex: number) => {
-      const plans = PLAN_OPTIONS
+      const plans = planOptions
       let nextIndex = currentIndex
 
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
@@ -324,7 +331,7 @@ export function PlanChangeClient({ storeId }: PlanChangeClientProps) {
         ;(rows[nextIndex] as HTMLElement).focus()
       }
     },
-    [],
+    [planOptions],
   )
 
   const isNoOp =
@@ -405,7 +412,7 @@ export function PlanChangeClient({ storeId }: PlanChangeClientProps) {
         aria-label="Choose a plan"
         className="border-t border-[var(--hairline,var(--ink-100))]"
       >
-        {PLAN_OPTIONS.map((option, index) => {
+        {planOptions.map((option, index) => {
           const isSelected = selectedPlan === option.id
           const isCurrent =
             option.id === currentPlanId && selectedPeriod === currentPeriod
@@ -427,6 +434,17 @@ export function PlanChangeClient({ storeId }: PlanChangeClientProps) {
           )
         })}
       </div>
+
+      <p className="mt-6 text-sm text-[var(--ink-600)]">
+        {copy.talkToUs}{' '}
+        <a
+          href="mailto:support@mark8ly.com"
+          className="underline underline-offset-2 hover:text-[var(--ink-900)]"
+        >
+          support@mark8ly.com
+        </a>
+        .
+      </p>
 
       {/* Preflight preview */}
       <PreflightPreview

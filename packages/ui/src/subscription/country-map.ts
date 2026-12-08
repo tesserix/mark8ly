@@ -19,13 +19,7 @@ export const SUPPORTED_CURRENCIES = [
   'NZD',
   'EUR',
   'INR',
-  'SGD',
   'HKD',
-  'MYR',
-  'IDR',
-  'PHP',
-  'THB',
-  'VND',
   'JPY',
   'KRW',
   'AED',
@@ -74,7 +68,6 @@ export const COUNTRY_TO_CURRENCY: Record<string, Currency> = {
   GB: 'GBP',
   AU: 'AUD',
   NZ: 'NZD',
-  SG: 'SGD',
   HK: 'HKD',
   JP: 'JPY',
   KR: 'KRW',
@@ -83,13 +76,8 @@ export const COUNTRY_TO_CURRENCY: Record<string, Currency> = {
   AE: 'AED',
   SA: 'SAR',
 
-  // South & South-East Asia — PPP-adjusted
+  // South Asia — PPP-adjusted
   IN: 'INR',
-  MY: 'MYR',
-  ID: 'IDR',
-  PH: 'PHP',
-  TH: 'THB',
-  VN: 'VND',
 
   // Emerging markets
   BR: 'BRL',
@@ -128,7 +116,7 @@ export function countryToCurrency(cc: string | null | undefined): Currency {
  * cannot drift from the prices the way a fourth hand-written list could.
  * `SUPPORTED_CURRENCIES` stays broader on purpose: it drives
  * `COUNTRY_TO_CURRENCY` geo-targeting, which is correct to know that (say)
- * Thailand uses THB even though Mark8ly cannot price in it yet.
+ * the UAE uses AED even though Mark8ly cannot price in it yet.
  */
 export const PRICEABLE_CURRENCIES: ReadonlySet<Currency> = (() => {
   const planCount = SHARED_PRICING_CATALOGUE.plans.length

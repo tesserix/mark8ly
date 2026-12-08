@@ -69,6 +69,24 @@ test.describe("pricing copy must not promise unenforced features (#544)", () => 
     }
   });
 
+  test("Starter quotes the storefront and campaign-email limits plangate enforces", () => {
+    const src = readFileSync(
+      path.join(__dirname, "../../../..", "services/marketplace-api/internal/plangate/matrix.go"),
+      "utf8",
+    );
+    const stores = [...src.matchAll(/FeatureStores:\s*(\d+)/g)].map((m) => Number(m[1]));
+    const emails = [...src.matchAll(/FeatureCampaignEmailsPerMonth:\s*([\d_]+)/g)].map((m) =>
+      Number(m[1]!.replace(/_/g, "")),
+    );
+    // Declaration order: trial, starter, studio, pro.
+    expect(stores[1]).toBe(1);
+    expect(emails[1]).toBe(3000);
+    expect(PLAN_META.map((p) => p.id)).toEqual(["starter"]);
+    expect(PLAN_META[0]!.name).toBe("Studio");
+    expect(allFeatures()).toContain("1 storefront");
+    expect(allFeatures()).toContain("3,000 campaign emails / mo");
+  });
+
   test("no bullet claims code injection", () => {
     const offenders = allFeatures().filter((f) => /code injection/i.test(f));
     expect(

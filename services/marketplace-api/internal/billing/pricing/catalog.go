@@ -100,7 +100,7 @@ func developedLookupKey(plan Plan, period Period) string {
 
 // ---------------------------------------------------------------------------
 // PPP-adjusted catalog (one Price object per currency per plan/period)
-// Spec §4.1.1: IN, MY, TH, PH, ID, VN.
+// Spec §4.1.1: IN only (SEA PPP markets dropped 8 Dec 2026).
 // Pro IS included in PPP per §4.1.1 (₹65,999/yr listed explicitly).
 //
 // Zero-decimal currency note: this catalog stores every amount in
@@ -137,7 +137,7 @@ func pppLookupKey(plan Plan, period Period, currency string) string {
 var allDescriptors []PriceDescriptor
 
 func init() {
-	developedCurrencies := []string{"usd", "cad", "gbp", "eur", "aud", "nzd", "sgd"}
+	developedCurrencies := []string{"usd", "cad", "gbp", "eur", "aud", "nzd"}
 
 	// Developed-market descriptors: one descriptor per (plan, period) —
 	// baseline = usd; Options = all 7 currencies.
@@ -234,7 +234,7 @@ func LookupPPPOption(p Plan, period Period, currency string) (Amount, bool) {
 }
 
 // DevelopedCurrencyOptions returns the Options map for the developed-tier descriptor
-// of (plan, period). The map contains all 7 developed-market currencies.
+// of (plan, period). The map contains all 6 developed-market currencies.
 func DevelopedCurrencyOptions(p Plan, period Period) (map[string]Amount, bool) {
 	for _, d := range allDescriptors {
 		if d.Plan == p && d.Period == period && d.Tier == TierDeveloped {
@@ -309,7 +309,7 @@ func LookupKeyFor(p Plan, period Period, tier Tier, currency string) (string, bo
 //
 // An unknown or empty currency resolves to TierDeveloped. That is the
 // conservative direction: the developed Price carries currency_options for
-// all seven developed-market currencies, so an unrecognised currency falls
+// all six developed-market currencies, so an unrecognised currency falls
 // back to a real price rather than to nothing.
 func TierForCurrency(currency string) Tier {
 	c := strings.ToLower(strings.TrimSpace(currency))

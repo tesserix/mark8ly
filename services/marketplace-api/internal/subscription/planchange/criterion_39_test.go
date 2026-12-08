@@ -37,8 +37,7 @@ func TestCriterion39_DowngradeBlockedOverQuota_AtPeriodEnd(t *testing.T) {
 	targetPlan := subscription.PlanStarter
 	targetPeriod := subscription.PeriodMonthly
 
-	// Seed 1 store — under Starter cap of 2, so scheduling succeeds.
-	seedStores(t, db, tenantID, 1)
+	// The tenant's own store only — at the Starter cap of 1, so scheduling succeeds.
 	testdb.SeedStore(t, db, tenantID, storeID)
 
 	require.NoError(t, db.Create(&subscription.StoreSubscription{

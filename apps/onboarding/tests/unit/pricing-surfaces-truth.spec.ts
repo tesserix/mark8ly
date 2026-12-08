@@ -58,23 +58,25 @@ function storeLimitsFromMatrix(): Record<string, number> {
   return Object.fromEntries(order.map((k, i) => [k, found[i]!]));
 }
 
-test("public pricing copy quotes the storefront counts plangate enforces", () => {
+test("public pricing copy quotes the storefront count plangate enforces for Starter", () => {
   const limits = storeLimitsFromMatrix();
+  expect(limits.starter, "matrix.go Starter FeatureStores").toBe(1);
   const surfaces: ReadonlyArray<[string, string]> = [
     ["onboarding", read("apps/onboarding/lib/plans.ts")],
     ["admin", read("apps/admin/lib/copy/pricing.ts")],
   ];
 
   for (const [name, src] of surfaces) {
-    for (const [plan, n] of Object.entries(limits)) {
-      if (plan === "trial") continue; // not sold as a plan
-      expect(
-        src,
-        `${name} pricing copy should quote "Up to ${n} storefronts/stores" for ${plan} ` +
-          `(plangate FeatureStores = ${n}). A count that disagrees with the matrix is a ` +
-          `promise the product will not keep — see #564.`,
-      ).toMatch(new RegExp(`Up to ${n} store`));
-    }
+    expect(
+      src,
+      `${name} pricing copy should quote "${limits.starter} storefront" ` +
+        `(plangate FeatureStores = ${limits.starter}). A count that disagrees with the matrix is a ` +
+        `promise the product will not keep — see #564.`,
+    ).toMatch(new RegExp(`\\b${limits.starter} (storefront|store)\\b`, "i"));
+    // Only one plan is public: no higher storefront counts may be advertised.
+    expect(src, `${name} advertises a multi-storefront plan`).not.toMatch(
+      /Up to \d+ (storefronts|stores)/i,
+    );
   }
 });
 
@@ -168,7 +170,7 @@ test("no pricing surface still sells custom code injection (#544)", () => {
  * capability Pro genuinely has — understating is drift too, just in the
  * direction nobody complains about.
  */
-test("pricing surfaces sell the SSO protocol that works, and only that one (#838)", () => {
+test("pricing surfaces do not sell SSO or SAML (#838)", () => {
   const surfaces: ReadonlyArray<[string, string]> = [
     ["onboarding lib/plans.ts", copyOnly(read("apps/onboarding/lib/plans.ts"))],
     ["admin lib/copy/pricing.ts", copyOnly(read("apps/admin/lib/copy/pricing.ts"))],
@@ -184,12 +186,8 @@ test("pricing surfaces sell the SSO protocol that works, and only that one (#838
         `at Settings -> Single sign-on.`,
     ).not.toMatch(/SAML/i);
 
-    expect(
-      src,
-      `${name} mentions SSO without naming OpenID Connect. Pro really does ` +
-        `include self-serve OIDC (#839) — a bullet that says only "SSO", or no ` +
-        `bullet at all, understates the plan and leaves the next editor guessing ` +
-        `which protocols are meant. Name the one that works.`,
-    ).toMatch(/OpenID Connect/i);
+    // SSO belonged to the tier that is no longer public. Selling it again
+    // would need a plan that actually grants it.
+    expect(src, `${name} sells SSO, which only a hand-set tier has`).not.toMatch(/\bSSO\b/);
   }
 });

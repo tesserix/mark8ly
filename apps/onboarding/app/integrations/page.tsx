@@ -29,7 +29,7 @@ import { API_ACCESS } from "@/lib/plans";
 export const metadata: Metadata = {
   title: "Integrations",
   description:
-    "What Mark8ly actually connects to: Stripe and Razorpay for payments, Delhivery, NinjaVan, and ShipEngine for shipping, TaxJar for tax, and SendGrid or Resend for email.",
+    "What Mark8ly actually connects to: Stripe and Razorpay for payments, Delhivery and ShipEngine for shipping, TaxJar for tax, and SendGrid or Resend for email.",
   alternates: { canonical: "/integrations" },
   openGraph: {
     title: "Integrations · Mark8ly",
@@ -74,11 +74,10 @@ const PAYMENTS: IntegrationGroup = {
   ],
 };
 
-// services/marketplace-api/internal/shipping (delhivery.go, ninjavan.go,
-// shipengine.go), cross-checked against
+// services/marketplace-api/internal/shipping (delhivery.go, shipengine.go), cross-checked against
 // supported_countries.shipping_carriers (migrations/000090; untouched by
-// any later migration) — Delhivery for India, NinjaVan for the Southeast
-// Asian countries in the seed, ShipEngine everywhere else in it.
+// any later migration) — Delhivery for India, ShipEngine everywhere else.
+// The NinjaVan adapter stays in the service, dormant; Southeast Asia is not offered.
 const SHIPPING: IntegrationGroup = {
   eyebrow: "Shipping",
   heading: "Getting orders out the door",
@@ -91,13 +90,9 @@ const SHIPPING: IntegrationGroup = {
         "Domestic carrier for shipments within India, including rate calculation and label generation.",
     },
     {
-      name: "NinjaVan",
-      description: "Regional carrier for shipments within Southeast Asia.",
-    },
-    {
       name: "ShipEngine",
       description:
-        "A carrier aggregator that brings USPS, UPS, FedEx, DHL, and others in through a single connection — useful for merchants shipping outside India and Southeast Asia.",
+        "A carrier aggregator that brings USPS, UPS, FedEx, DHL, and others in through a single connection — useful for merchants shipping outside India.",
     },
   ],
 };

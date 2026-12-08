@@ -86,12 +86,12 @@ var developedAmounts = map[Plan]map[Period]map[string]Amount{
 // pppAmounts holds every PPP price entry keyed by (plan, period, currency).
 var pppAmounts = map[pppKey]Amount{
 	// --- Starter monthly PPP ---
-	// Spec §4.1.1: ₹999
-	{PlanStarter, PeriodMonthly, "inr"}: {Currency: "inr", UnitAmountMinor: 99900}, // 999.00 INR
+	// ₹1,299 (was ₹999 until 8 Dec 2026)
+	{PlanStarter, PeriodMonthly, "inr"}: {Currency: "inr", UnitAmountMinor: 129900}, // 1,299.00 INR
 
 	// --- Starter annual PPP ---
-	// Spec §4.1.1: ₹9,599
-	{PlanStarter, PeriodAnnual, "inr"}: {Currency: "inr", UnitAmountMinor: 959900}, // 9,599.00 INR
+	// ₹12,499 (was ₹9,599 until 8 Dec 2026)
+	{PlanStarter, PeriodAnnual, "inr"}: {Currency: "inr", UnitAmountMinor: 1249900}, // 12,499.00 INR
 
 	// --- Studio monthly PPP ---
 	// Spec §4.1.1: ₹2,499

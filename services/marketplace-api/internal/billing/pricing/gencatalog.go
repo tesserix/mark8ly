@@ -83,11 +83,11 @@ var pppGroupComment = map[Plan]map[Period][]string{
 	PlanStarter: {
 		PeriodMonthly: {
 			"// --- Starter monthly PPP ---",
-			"// Spec §4.1.1: ₹999",
+			"// ₹1,299 (was ₹999 until 8 Dec 2026)",
 		},
 		PeriodAnnual: {
 			"// --- Starter annual PPP ---",
-			"// Spec §4.1.1: ₹9,599",
+			"// ₹12,499 (was ₹9,599 until 8 Dec 2026)",
 		},
 	},
 	PlanStudio: {

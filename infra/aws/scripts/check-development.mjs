@@ -37,6 +37,7 @@ try {
   let bucket;
   for (const fn of functions) {
     const config = aws('lambda','get-function-configuration','--function-name',fn.FunctionName);
+    assert.equal(config.MemorySize,256);
     assert.equal(config.State,'Active');assert.equal(config.LastUpdateStatus,'Successful');
     assert.equal(config.VpcConfig.VpcId,targetVpc);assert(config.VpcConfig.SecurityGroupIds.includes(group));
     assert.equal(config.Environment.Variables.DB_MAX_OPEN_CONNS,'2');

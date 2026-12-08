@@ -178,7 +178,7 @@ Leaving the SES sandbox, Pub/Sub→SNS/SQS (merchant push), custom-domain certif
 
 ## Shared development Postgres transition
 
-Development now references the existing foundation contract at
+The prepared development source references the existing foundation contract at
 `/platform/postgres/{resource-id,security-group-id}` instead of creating a
 product RDS. Production's existing ownership is unchanged. The existing lookup
 secret tag remains on RDS so the same migration credential is read; app
@@ -201,3 +201,20 @@ The shared instance and its secret, subnet/parameter groups and security group
 must survive a development product teardown. Existing `openfga` storage is not
 removed by this transition. Any role/data retirement or migration requires its
 own reviewed plan and applicable approval.
+
+The owner subsequently requested the neutral RDS identifier
+`development-dbinstance`. Foundation resolves the same permanent resource ID
+before/after rename; this source uses `/platform/postgres/resource-id` and needs
+no hard-coded identifier change. The foundation [cutover plan](https://github.com/tesserix/aws-foundation/blob/feat/shared-development-postgres/shared/development/rename.md)
+includes a retained encrypted snapshot, state-only handoff, in-place rename and
+host-only updates to the three Mark8ly SecureString DSNs. Passwords, logical DBs
+and secret lookup tags are retained. Supporting physical names are not renamed.
+
+The deployment workflow validates the SST diff with the DB safety parser before
+any deployment. Its `reference-only` dispatch mode skips schema tasks during
+both ownership handoff and endpoint refresh. The runtime endpoint revision
+refreshes marketplace Lambda processes and the backend ECS task after rename,
+loading updated DSNs. Never deploy the old DB-owning source after release, or
+re-enable auto-deploys before the reviewed reference source is authoritative.
+The pre-release preview's `unsafe=true` is an intentional stop, not a
+reference-only deployment or permission to bypass the guard.

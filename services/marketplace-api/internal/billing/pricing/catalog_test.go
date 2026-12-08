@@ -59,14 +59,14 @@ func TestCatalog_DevelopedProAnnual_1188USD(t *testing.T) {
 func TestCatalog_IndiaPPPStarterMonthly_999INR(t *testing.T) {
 	p, ok := pricing.LookupPPPOption(pricing.PlanStarter, pricing.PeriodMonthly, "inr")
 	require.True(t, ok)
-	require.Equal(t, int64(99900), p.UnitAmountMinor)
+	require.Equal(t, int64(129900), p.UnitAmountMinor)
 }
 
 func TestCatalog_IndiaPPPStarterAnnual_9599INR(t *testing.T) {
 	p, ok := pricing.LookupPPPOption(pricing.PlanStarter, pricing.PeriodAnnual, "inr")
 	require.True(t, ok)
-	// Spec §4.1.1 — ₹9,599
-	require.Equal(t, int64(959900), p.UnitAmountMinor)
+	// ₹12,499 since 8 Dec 2026
+	require.Equal(t, int64(1249900), p.UnitAmountMinor)
 }
 
 func TestCatalog_IndiaPPPStudioMonthly_2499INR(t *testing.T) {

@@ -489,8 +489,8 @@ func TestBillingTrialsPPPTierResolvesFromPPPTable(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 	require.Len(t, body.Data, 1)
 	require.NotNil(t, body.Data[0].Amount)
-	require.Equal(t, int64(99900), body.Data[0].Amount.Amount,
-		"PPP tier must resolve from the PPP table (99900), not the developed table")
+	require.Equal(t, int64(129900), body.Data[0].Amount.Amount,
+		"PPP tier must resolve from the PPP table (129900), not the developed table")
 	require.Equal(t, "INR", body.Data[0].Amount.Currency)
 }
 

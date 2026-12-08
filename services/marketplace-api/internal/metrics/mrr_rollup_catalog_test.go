@@ -110,7 +110,7 @@ func TestMRRRollup_MonthlyAndAnnualShareOneSeries(t *testing.T) {
 }
 
 // Two currencies stay in separate buckets and are never added together.
-// USD: $19.00 × 1 = 19.00. INR: ₹999.00 × 1 × 0.012 = 11.988 USD.
+// USD: $19.00 × 1 = 19.00. INR: ₹1,299.00 × 1 × 0.012 = 15.588 USD.
 func TestMRRRollup_CurrenciesStayInSeparateBuckets(t *testing.T) {
 	rates := map[string]decimal.Decimal{
 		"USD": decimal.NewFromInt(1),
@@ -123,7 +123,7 @@ func TestMRRRollup_CurrenciesStayInSeparateBuckets(t *testing.T) {
 
 	require.Len(t, got, 2, "one series per currency")
 	assert.InDelta(t, 19.0, got[[2]string{"starter", "USD"}], 1e-9)
-	assert.InDelta(t, 11.988, got[[2]string{"starter", "INR"}], 1e-9)
+	assert.InDelta(t, 15.588, got[[2]string{"starter", "INR"}], 1e-9)
 }
 
 // A plan the catalog cannot price is excluded from the gauge (not emitted as a

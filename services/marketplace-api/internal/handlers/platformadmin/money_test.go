@@ -19,7 +19,7 @@ func TestResolveMoney_DevelopedTier(t *testing.T) {
 func TestResolveMoney_PPPTier_DiffersFromDeveloped(t *testing.T) {
 	pppMoney, ok := resolveMoney("starter", "monthly", strPtr("inr"), subscription.PriceTierPPP)
 	require.True(t, ok)
-	require.Equal(t, money{Amount: 99900, Currency: "INR"}, pppMoney)
+	require.Equal(t, money{Amount: 129900, Currency: "INR"}, pppMoney)
 
 	// inr is not a developed-tier currency, so use a developed price for the
 	// same plan/period to prove the PPP lookup didn't fall through to the

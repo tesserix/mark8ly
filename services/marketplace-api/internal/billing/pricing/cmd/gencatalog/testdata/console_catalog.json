@@ -189,7 +189,7 @@
       "period": "annual",
       "tier": "ppp",
       "currency": "inr",
-      "unit_amount_minor": 959900,
+      "unit_amount_minor": 1249900,
       "tax_behavior": "unspecified"
     },
     {
@@ -252,7 +252,7 @@
       "period": "monthly",
       "tier": "ppp",
       "currency": "inr",
-      "unit_amount_minor": 99900,
+      "unit_amount_minor": 129900,
       "tax_behavior": "unspecified"
     },
     {

@@ -162,7 +162,7 @@ func TestConsoleCatalogResolvesKnownAmounts(t *testing.T) {
 	inr := "inr"
 	m, ok = console.resolveMoney("starter", "monthly", &inr, subscription.PriceTierPPP)
 	require.True(t, ok)
-	require.Equal(t, money{Amount: 99900, Currency: "INR"}, m)
+	require.Equal(t, money{Amount: 129900, Currency: "INR"}, m)
 }
 
 // TestConsoleCatalogMissingEntryIsNotZero is the property the previous

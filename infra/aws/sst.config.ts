@@ -426,6 +426,7 @@ export default $config({
 
     const marketplaceEnv = {
       ENV: "prod",
+      ...(prod ? {} : { DATABASE_ENDPOINT_REVISION: db.host }),
       ENCRYPTION_MODE: "aes",
       SHIPPING_SECRET_STORE: "inline", // tenant carrier secrets move to SSM in a later step
       // Stripe webhooks are registered against this host; unset, dev would claim prod's endpoint.
@@ -503,7 +504,7 @@ export default $config({
                 name: "openfga",
                 image: openfgaImage,
                 command: ["run"],
-                environment: { OPENFGA_DATASTORE_ENGINE: "postgres", OPENFGA_PLAYGROUND_ENABLED: "false", OPENFGA_LOG_FORMAT: "json" },
+                environment: { OPENFGA_DATASTORE_ENGINE: "postgres", OPENFGA_PLAYGROUND_ENABLED: "false", OPENFGA_LOG_FORMAT: "json", ...(prod ? {} : { DATABASE_ENDPOINT_REVISION: db.host }) },
                 ssm: { OPENFGA_DATASTORE_URI: paramArn("openfga/datastore-uri") },
               },
             ]

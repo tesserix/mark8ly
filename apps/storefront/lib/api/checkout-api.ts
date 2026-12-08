@@ -149,6 +149,8 @@ export interface CheckoutBody {
   idempotency_key: string;
   cart_session_id?: string;
   customer_email: string;
+  /** Unticked-by-default checkout consent to the store's marketing email. */
+  marketing_opt_in?: boolean;
   customer_name?: string;
   items: CheckoutItemBody[];
   shipping_address: CheckoutAddressBody;

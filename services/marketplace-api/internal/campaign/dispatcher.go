@@ -41,4 +41,6 @@ type OutboundEmail struct {
 	// campaign theme it already loads; a zero value degrades to the
 	// platform identity.
 	Sender email.StoreSender
+	// Headers ride along unchanged (List-Unsubscribe).
+	Headers map[string]string
 }

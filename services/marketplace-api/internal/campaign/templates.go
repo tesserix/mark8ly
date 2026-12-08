@@ -35,7 +35,7 @@ type CampaignTheme struct {
 	BodyFont          string // sans cascade for body (CSS font-family)
 	FooterTagline     string // editorial sign-off line
 	FooterCopyright   string // copyright footer (e.g. "© 2026 Acme Store")
-	Unsubscribe       string // unsubscribe link (future)
+	Unsubscribe       string // per-recipient opt-out link; the send worker fills it
 }
 
 // Default palette — matches packages/ui/src/styles/mark8ly-tokens.css and

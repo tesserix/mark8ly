@@ -26,7 +26,7 @@ func (d *alwaysFailingDispatcher) Send(context.Context, OutboundEmail) error {
 type noThemeLoader struct{}
 
 func (noThemeLoader) LoadTheme(context.Context, uuid.UUID) (CampaignTheme, error) {
-	return CampaignTheme{}, nil
+	return CampaignTheme{StoreSlug: "test-store"}, nil
 }
 
 func seedCampaignWithRecipients(t *testing.T, db *gorm.DB, n int) Campaign {
@@ -82,7 +82,8 @@ func TestIntegration_SendWorker_PermanentFailureIsTerminalNotRetriedForever(t *t
 	w := NewSendWorker(SendWorkerConfig{
 		DB: db, Repo: NewRepository(db), Dispatcher: disp,
 		ThemeLoader: noThemeLoader{},
-		Logger:      slog.New(slog.NewTextHandler(nopWriter{}, nil)),
+		Unsubscribe: NewUnsubscribeSigner("test"), StorefrontBaseURLTemplate: "https://{slug}.example.com",
+		Logger: slog.New(slog.NewTextHandler(nopWriter{}, nil)),
 	})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -128,7 +129,8 @@ func TestIntegration_SendWorker_SuccessStillMarksSentOnce(t *testing.T) {
 	w := NewSendWorker(SendWorkerConfig{
 		DB: db, Repo: NewRepository(db), Dispatcher: disp,
 		ThemeLoader: noThemeLoader{},
-		Logger:      slog.New(slog.NewTextHandler(nopWriter{}, nil)),
+		Unsubscribe: NewUnsubscribeSigner("test"), StorefrontBaseURLTemplate: "https://{slug}.example.com",
+		Logger: slog.New(slog.NewTextHandler(nopWriter{}, nil)),
 	})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -166,7 +168,8 @@ func TestIntegration_SendWorker_NoProgressHaltsInsteadOfResending(t *testing.T) 
 	w := NewSendWorker(SendWorkerConfig{
 		DB: db, Repo: repo, Dispatcher: disp,
 		ThemeLoader: noThemeLoader{},
-		Logger:      slog.New(slog.NewTextHandler(nopWriter{}, nil)),
+		Unsubscribe: NewUnsubscribeSigner("test"), StorefrontBaseURLTemplate: "https://{slug}.example.com",
+		Logger: slog.New(slog.NewTextHandler(nopWriter{}, nil)),
 	})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

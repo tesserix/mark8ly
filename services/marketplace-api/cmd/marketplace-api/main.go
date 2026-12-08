@@ -2183,6 +2183,7 @@ func main() {
 			// #232 — server-side stock holds. Placed at cart-add for
 			// HoldTTL, committed inside the order transaction at checkout.
 			CartHoldsHandler:              storefront.NewCartHoldsHandler(conn, stockhold.NewRepository(), log),
+			UnsubscribeHandler:            storefront.NewUnsubscribeHandler(conn, campaign.NewUnsubscribeSigner(cfg.EncryptionKey), log),
 			PersonalisationUploadsHandler: personalisationUploadsHandler,
 			// B1 branding.
 			BrandingHandler:       sfBrandingHandler,
@@ -2307,7 +2308,10 @@ func main() {
 			Dispatcher:  dispatcher,
 			ThemeLoader: themeLoader,
 			Budget:      campaignBudgetSvcForWorker,
-			Logger:      log,
+			// Keyed off ENCRYPTION_KEY (required in prod) with its own label.
+			Unsubscribe:               campaign.NewUnsubscribeSigner(cfg.EncryptionKey),
+			StorefrontBaseURLTemplate: cfg.StorefrontBaseURLTemplate,
+			Logger:                    log,
 		})
 		go func() {
 			defer close(campaignDone)

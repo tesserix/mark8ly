@@ -109,6 +109,7 @@ func buildSendGridRequest(msg Message) sgRequest {
 		// SendGrid rejects `"reply_to": {}` with a 400 rather than
 		// ignoring it.
 		ReplyTo:     replyToAddress(msg),
+		Headers:     msg.Headers,
 		Subject:     msg.Subject,
 		Content:     content,
 		Attachments: attachments,
@@ -154,6 +155,7 @@ type sgRequest struct {
 	Attachments      []sgAttachment      `json:"attachments,omitempty"`
 	CustomArgs       map[string]string   `json:"custom_args,omitempty"`
 	TrackingSettings *sgTrackingSettings `json:"tracking_settings,omitempty"`
+	Headers          map[string]string   `json:"headers,omitempty"`
 }
 
 // sgAttachment is SendGrid's attachment wire shape. Content MUST be

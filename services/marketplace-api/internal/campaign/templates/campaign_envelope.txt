@@ -6,6 +6,8 @@
 — {{.Theme.FooterTagline}}
 {{end}}
 ---
-You're receiving this because you're a customer of {{.Theme.StoreName}}.
-{{if .Theme.FooterCopyright}}{{.Theme.FooterCopyright}}
+You're receiving this because you're a customer of {{.Theme.StoreName}} and asked for its news.
+{{if .Theme.StoreContactEmail}}Questions: {{.Theme.StoreContactEmail}}
+{{end}}{{if .Theme.Unsubscribe}}Unsubscribe: {{.Theme.Unsubscribe}}
+{{end}}{{if .Theme.FooterCopyright}}{{.Theme.FooterCopyright}}
 {{end}}

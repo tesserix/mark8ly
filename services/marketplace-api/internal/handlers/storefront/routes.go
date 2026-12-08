@@ -42,6 +42,7 @@ type Deps struct {
 	WishlistHandler *WishlistHandler
 	// #232 server-side stock holds.
 	CartHoldsHandler              *CartHoldsHandler
+	UnsubscribeHandler            *UnsubscribeHandler
 	PersonalisationUploadsHandler *PersonalisationUploadsHandler
 	// B1 branding.
 	BrandingHandler *BrandingHandler
@@ -124,6 +125,10 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 			}
 		}
 
+		// Campaign opt-out: the signed token is the whole authorisation.
+		if deps.UnsubscribeHandler != nil {
+			group.POST("/unsubscribe", deps.UnsubscribeHandler.Unsubscribe)
+		}
 		if deps.CartHoldsHandler != nil {
 			group.POST("/cart/holds", deps.CartHoldsHandler.Place)
 			group.DELETE("/cart/holds/:cartToken", deps.CartHoldsHandler.Release)

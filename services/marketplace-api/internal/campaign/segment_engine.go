@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 )
 
@@ -34,6 +36,43 @@ func NewSegmentEngine(db *gorm.DB) *SegmentEngine {
 //
 // MEDIUM FIX 4: all queries include tenant_id for convention consistency.
 func (e *SegmentEngine) ResolveEmails(ctx context.Context, tenantID, storeID uuid.UUID, rulesJSON []byte) ([]string, error) {
+	emails, err := e.resolveRules(ctx, tenantID, storeID, rulesJSON)
+	if err != nil {
+		return nil, err
+	}
+	return e.optedIn(ctx, tenantID, storeID, emails)
+}
+
+// optedIn keeps only addresses of active customers of this store who have
+// marketing_opt_in. Every rule passes through it, so no segment (loyalty
+// tier, past buyers, inactive) can reach someone who never consented or
+// has since unsubscribed.
+func (e *SegmentEngine) optedIn(ctx context.Context, tenantID, storeID uuid.UUID, emails []string) ([]string, error) {
+	if len(emails) == 0 {
+		return emails, nil
+	}
+	var ok []string
+	err := e.db.WithContext(ctx).Raw(`SELECT lower(email) FROM customer_profiles
+		WHERE tenant_id = ? AND store_id = ? AND status = 'active' AND marketing_opt_in = true
+		  AND lower(email) IN (SELECT lower(unnest(?::text[])))`,
+		tenantID, storeID, pq.Array(emails)).Scan(&ok).Error
+	if err != nil {
+		return nil, fmt.Errorf("segment: consent filter: %w", err)
+	}
+	allowed := make(map[string]bool, len(ok))
+	for _, a := range ok {
+		allowed[a] = true
+	}
+	out := emails[:0:0]
+	for _, a := range emails {
+		if allowed[strings.ToLower(a)] {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+func (e *SegmentEngine) resolveRules(ctx context.Context, tenantID, storeID uuid.UUID, rulesJSON []byte) ([]string, error) {
 	var rules []SegmentRule
 	if err := json.Unmarshal(rulesJSON, &rules); err != nil {
 		return nil, fmt.Errorf("segment: invalid rules JSON: %w", err)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -51,7 +52,13 @@ type SendWorkerConfig struct {
 	Dispatcher  Dispatcher
 	ThemeLoader ThemeLoader    // optional — nil falls back to default theme
 	Budget      BudgetReserver // optional — nil disables per-batch quota enforcement
-	Logger      *slog.Logger
+	// Unsubscribe signs each recipient's opt-out link. Required: without it
+	// the worker pauses the campaign instead of sending mail that breaks
+	// anti-spam law and Gmail/Yahoo's bulk-sender rules.
+	Unsubscribe *UnsubscribeSigner
+	// StorefrontBaseURLTemplate builds the store's base URL ("https://{slug}.mark8ly.com").
+	StorefrontBaseURLTemplate string
+	Logger                    *slog.Logger
 }
 
 // SendWorker polls for campaigns in "sending" status and dispatches
@@ -62,6 +69,8 @@ type SendWorker struct {
 	dispatcher  Dispatcher
 	themeLoader ThemeLoader
 	budget      BudgetReserver
+	unsub       *UnsubscribeSigner
+	baseURLTmpl string
 	logger      *slog.Logger
 }
 
@@ -73,6 +82,8 @@ func NewSendWorker(cfg SendWorkerConfig) *SendWorker {
 		dispatcher:  cfg.Dispatcher,
 		themeLoader: cfg.ThemeLoader,
 		budget:      cfg.Budget,
+		unsub:       cfg.Unsubscribe,
+		baseURLTmpl: cfg.StorefrontBaseURLTemplate,
 		logger:      cfg.Logger,
 	}
 }
@@ -166,6 +177,17 @@ func (w *SendWorker) dispatchCampaign(ctx context.Context, c Campaign) error {
 			theme = loaded
 		}
 	}
+	if w.unsub == nil || w.baseURLTmpl == "" || theme.StoreSlug == "" {
+		w.logger.Error("campaign: no unsubscribe link possible; pausing",
+			"campaign_id", c.ID, "store_id", c.StoreID)
+		if updErr := w.repo.UpdateCampaignStatus(w.db, c.ID, StatusPaused); updErr != nil {
+			w.logger.Error("campaign: failed to pause", "campaign_id", c.ID, "err", updErr)
+		}
+		return nil
+	}
+	storeBase := strings.ReplaceAll(w.baseURLTmpl, "{slug}", theme.StoreSlug)
+	// Rendered once with a placeholder link, filled per recipient below.
+	theme.Unsubscribe = unsubscribePlaceholder
 	htmlBody, err := RenderCampaignHTML(subject, body, theme)
 	if err != nil {
 		return fmt.Errorf("render html: %w", err)
@@ -226,11 +248,13 @@ func (w *SendWorker) dispatchCampaign(ctx context.Context, c Campaign) error {
 		// condition (#348C).
 		progressed := 0
 		for _, r := range recipients {
+			page, oneClick := UnsubscribeURLs(storeBase, w.unsub.Token(r.ID))
 			outbound := OutboundEmail{
 				Recipient:  r.CustomerEmail,
 				Subject:    subject,
-				HTMLBody:   htmlBody,
-				TextBody:   textBody,
+				HTMLBody:   strings.ReplaceAll(htmlBody, unsubscribePlaceholder, page),
+				TextBody:   strings.ReplaceAll(textBody, unsubscribePlaceholder, page),
+				Headers:    UnsubscribeHeaders(oneClick),
 				TenantID:   c.TenantID.String(),
 				CampaignID: c.ID.String(),
 				Sender: email.StoreSender{

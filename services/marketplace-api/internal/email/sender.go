@@ -54,6 +54,9 @@ type Message struct {
 	// distinguishable.
 	CustomArgs map[string]string
 
+	// Headers are extra RFC 5322 headers (List-Unsubscribe on campaign mail).
+	Headers map[string]string
+
 	// Attachments ride along on the outgoing email (order PDFs, shipping
 	// labels). Content is raw bytes — each adapter base64-encodes per its
 	// own wire format, so callers never deal with encoding.

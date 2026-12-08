@@ -133,6 +133,7 @@ func buildResendRequest(msg Message) resendRequest {
 		ReplyTo:     msg.ReplyTo,
 		Tags:        tags,
 		Attachments: attachments,
+		Headers:     msg.Headers,
 	}
 	return body
 }
@@ -169,6 +170,7 @@ type resendRequest struct {
 	ReplyTo     string             `json:"reply_to,omitempty"`
 	Tags        []resendTag        `json:"tags,omitempty"`
 	Attachments []resendAttachment `json:"attachments,omitempty"`
+	Headers     map[string]string  `json:"headers,omitempty"`
 }
 
 type resendTag struct {

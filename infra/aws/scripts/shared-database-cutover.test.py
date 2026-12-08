@@ -80,6 +80,12 @@ class LogicalRestoreTest(unittest.TestCase):
                     "CREATE ROLE roamie_app LOGIN; CREATE ROLE marketplace_app LOGIN;",
                     db="postgres",
                 )
+                module.sql(
+                    source,
+                    "CREATE ROLE openfga LOGIN; GRANT CONNECT ON DATABASE mark8ly_marketplace_api TO openfga;",
+                    db="postgres",
+                )
+                module.sql(target, "CREATE ROLE openfga LOGIN;", db="postgres")
                 module.dump(source, "mark8ly-final.dump")
                 module.restore(target)
                 self.assertEqual(
@@ -95,6 +101,13 @@ class LogicalRestoreTest(unittest.TestCase):
                         "SELECT has_database_privilege('marketplace_app','mark8ly_marketplace_api','TEMPORARY');",
                     ),
                     "t",
+                )
+                self.assertEqual(
+                    module.sql(
+                        target,
+                        "SELECT has_database_privilege('openfga','mark8ly_marketplace_api','CONNECT');",
+                    ),
+                    "f",
                 )
                 self.assertEqual(module.inventory(source), module.inventory(target))
                 self.assertEqual(module.sequences(source), module.sequences(target))

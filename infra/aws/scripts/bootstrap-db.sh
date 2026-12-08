@@ -28,7 +28,8 @@ nat=$(aws ec2 describe-instances --filters "Name=vpc-id,Values=$(aws ssm get-par
 aws ssm start-session --target "$nat" --document-name AWS-StartPortForwardingSessionToRemoteHost \
   --parameters "host=$host,portNumber=5432,localPortNumber=$port" >/dev/null &
 tunnel=$!
-trap 'kill $tunnel 2>/dev/null || true' EXIT
+# The CLI starts session-manager-plugin as a child; stop both, or the tunnel outlives the script.
+trap 'pkill -P "$tunnel" 2>/dev/null; kill "$tunnel" 2>/dev/null || true' EXIT
 for _ in $(seq 1 30); do nc -z localhost $port 2>/dev/null && break; sleep 1; done
 
 admin=$(aws secretsmanager get-secret-value --secret-id "$secret_arn" --query SecretString --output text)

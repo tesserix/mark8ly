@@ -22,8 +22,13 @@ concurrency:
   group: deploy-aws-development
   cancel-in-progress: false
 
+concurrency:
+  group: mark8ly-aws-development
+  cancel-in-progress: false
+
 permissions:
   contents: read
+  checks: read
   id-token: write
 
 jobs:
@@ -43,6 +48,17 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Require passing CI for this deployment source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYMENT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          capture=$(mktemp)
+          trap 'rm -f "$capture"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/commits/$DEPLOYMENT_SHA/check-runs" --paginate --slurp > "$capture"
+          node infra/aws/scripts/ci-gate.mjs "$DEPLOYMENT_SHA" "$capture"
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
           role-to-assume: arn:aws:iam::737498657979:role/github-deploy

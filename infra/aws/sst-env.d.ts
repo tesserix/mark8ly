@@ -10,6 +10,10 @@ declare module "sst" {
       "type": "sst.aws.Nextjs"
       "url": string
     }
+    "Alerts": {
+      "arn": string
+      "type": "sst.aws.SnsTopic"
+    }
     "Backend": {
       "service": string
       "type": "sst.aws.Service"
@@ -17,14 +21,6 @@ declare module "sst" {
     "Cdn": {
       "type": "sst.aws.Router"
       "url": string
-    }
-    "Db": {
-      "database": string
-      "host": string
-      "password": string
-      "port": number
-      "type": "sst.aws.Postgres"
-      "username": string
     }
     "LinkUser": {
       "assignPublicIp": boolean

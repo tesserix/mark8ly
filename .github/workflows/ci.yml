@@ -30,9 +30,7 @@ jobs:
       - name: Test AWS deployment guards
         run: node --test infra/aws/scripts/*.test.mjs
       - name: Test logical development database restore
-        env:
-          POSTGRES_BIN: /usr/lib/postgresql/17/bin
-        run: python3 infra/aws/scripts/shared-database-cutover.test.py
+        run: POSTGRES_BIN="$(pg_config --bindir)" python3 infra/aws/scripts/shared-database-cutover.test.py
       - name: Test OpenBao operational helpers
         run: python3 -m unittest discover -s scripts/ops/tests -v
       - name: Enforce application-credential choke point

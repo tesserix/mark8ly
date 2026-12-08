@@ -34,7 +34,11 @@ The config refuses any other account than the one mapped to the stage.
 
 1. `sst deploy`. Until steps 2 to 4 are done, the Backend task restarts in a loop because its
    parameters don't exist yet. That's expected.
-2. **Databases and roles.** Connect to RDS through the NAT instance, which has SSM:
+2. **Databases and roles.** Production (and any fresh stage on a foundation-owned instance):
+   `AWS_PROFILE=tesserix-prod bash scripts/bootstrap-db.sh production`, before the first deploy.
+   It creates `mark8ly_marketplace_api`, the `marketplace_app` login with development's grants,
+   and stores `marketplace-api/database-url`; safe to re-run. Otherwise by hand: connect to RDS
+   through the NAT instance, which has SSM:
    `aws ssm start-session --target <nat-instance-id> --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=<dbHost>,portNumber=5432,localPortNumber=15432`.
    The master password is in the Secrets Manager secret that SST created for `Db`. Create the
    `openfga` database. Then create one login role per consumer (`marketplace_app` with access

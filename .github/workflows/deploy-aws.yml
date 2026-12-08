@@ -150,6 +150,9 @@ jobs:
           wake=(); [ "$STAGE" = development ] && wake=(--desired-count 1)
           aws ecs update-service --cluster "$cluster" --service "$backend" --force-new-deployment "${wake[@]}" --query 'service.serviceName' --output text
           aws ecs wait services-stable --cluster "$cluster" --services "$backend"
+      - name: Verify shared development services
+        if: steps.infra.outputs.present == 'true' && env.STAGE == 'development'
+        run: node infra/aws/scripts/check-development.mjs
       # Only a full deploy (code, schema, restarted Backend) counts as a stage running this commit.
       - name: Mark commit deployed
         if: steps.infra.outputs.present == 'true' && inputs.mode != 'reference-only'

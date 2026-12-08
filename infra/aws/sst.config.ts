@@ -71,28 +71,25 @@ export default $config({
     const vpcId = net("vpc-id");
     const privateSubnets = net("private-subnet-ids").apply((v) => v.split(","));
 
-    const legacyVpcId = prod ? vpcId : "vpc-00fc458c02b82ce74";
-    const legacyAppSg = new aws.ec2.SecurityGroup("App", {
-      vpcId: legacyVpcId,
+    const productionAppSg = prod ? new aws.ec2.SecurityGroup("App", {
+      vpcId,
       description: "mark8ly Lambdas and Fargate tasks",
       // The backend task's internal API (8087) and, while it runs, OpenFGA (8080), reached by the Lambdas.
       ingress: (keepOpenfga ? [8080, 8087] : [8087]).map((port) => ({ protocol: "tcp", fromPort: port, toPort: port, self: true })),
       egress: [{ protocol: "-1", fromPort: 0, toPort: 0, cidrBlocks: ["0.0.0.0/0"] }],
-    });
+    }) : undefined;
     const sharedPostgres = (field: string) =>
       aws.ssm.getParameterOutput({ name: `${prod ? "/platform/postgres" : "/platform/development-next/postgres"}/${field}`, withDecryption: false }).value;
     if (!prod) aws.ec2.SecurityGroup.get("Db", sharedPostgres("security-group-id"));
 
-    // Retain legacy SG/namespace until the old RDS ingress dependencies are retired.
-    const legacyNamespace = new aws.servicediscovery.PrivateDnsNamespace("Internal", {
-      name: `mark8ly.internal`,
-      vpc: legacyVpcId,
-    });
-    const namespace = prod ? legacyNamespace : new aws.servicediscovery.PrivateDnsNamespace("SharedInternal", {
+    const namespace = prod ? new aws.servicediscovery.PrivateDnsNamespace("Internal", {
+      name: "mark8ly.internal",
+      vpc: vpcId,
+    }) : new aws.servicediscovery.PrivateDnsNamespace("SharedInternal", {
       name: "mark8ly.shared.internal",
       vpc: vpcId,
     });
-    const appSg = prod ? legacyAppSg : aws.ec2.SecurityGroup.get("SharedApp", sharedPostgres("clients/mark8ly/security-group-id"));
+    const appSg = prod ? productionAppSg! : aws.ec2.SecurityGroup.get("SharedApp", sharedPostgres("clients/mark8ly/security-group-id"));
     const appSecurityGroups = prod ? [appSg.id, sharedPostgres("clients/mark8ly/security-group-id")] : [appSg.id];
     const sharedInstance = prod ? undefined : aws.rds.getInstanceOutput({
       dbInstanceIdentifier: sharedPostgres("instance-id"),

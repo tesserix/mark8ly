@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -22,12 +23,53 @@ import (
 // is best-effort — a failure leaves the store row in place without
 // FGA inheritance, and the merchant can delete and retry.
 type Service struct {
-	repo Repository
-	fga  authz.Client
+	repo       Repository
+	fga        authz.Client
+	storeLimit StoreLimitFunc
 }
+
+// StoreLimitFunc returns how many non-archived stores the tenant's plan
+// allows; a negative value means no cap.
+type StoreLimitFunc func(ctx context.Context, tenantID string) (int, error)
 
 func NewService(repo Repository, fga authz.Client) *Service {
 	return &Service{repo: repo, fga: fga}
+}
+
+// WithStoreLimit enforces the plan's storefront cap on Create. Without it
+// nothing stopped a tenant adding stores past its plan: the cap was only
+// checked when changing plan.
+func (s *Service) WithStoreLimit(f StoreLimitFunc) *Service {
+	s.storeLimit = f
+	return s
+}
+
+func (s *Service) checkStoreLimit(ctx context.Context, tenantID string) error {
+	if s.storeLimit == nil {
+		return nil
+	}
+	limit, err := s.storeLimit(ctx, tenantID)
+	if err != nil {
+		return apperrors.Internal("store_limit_check_failed", "could not check the store limit")
+	}
+	if limit < 0 {
+		return nil
+	}
+	rows, err := s.repo.ListByTenant(ctx, tenantID)
+	if err != nil {
+		return apperrors.Internal("store_limit_check_failed", "could not check the store limit")
+	}
+	n := 0
+	for _, r := range rows {
+		if r.Status != StatusArchived {
+			n++
+		}
+	}
+	if n >= limit {
+		return apperrors.New(http.StatusPaymentRequired, "store_limit_reached",
+			"Your plan includes one store. Contact us to add more.")
+	}
+	return nil
 }
 
 // CreateInput is the payload for creating a new store under an
@@ -61,6 +103,9 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Store, error) {
 	}
 	if len(name) > 200 {
 		return nil, apperrors.BadRequest("invalid_name", "store name must be 200 characters or fewer")
+	}
+	if err := s.checkStoreLimit(ctx, tenantID); err != nil {
+		return nil, err
 	}
 	if len(in.CountryCode) != 2 {
 		return nil, apperrors.BadRequest("invalid_country_code", "country code must be a 2-letter ISO code")

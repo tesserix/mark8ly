@@ -36,8 +36,7 @@ func TestGrandfathering_StudioToStarter_ImagesAllowed(t *testing.T) {
 
 	periodEnd := time.Now().Add(15 * 24 * time.Hour)
 
-	// Seed 1 store — under Starter cap of 2, so scheduling succeeds.
-	seedStores(t, db, tenantID, 1)
+	// The tenant's own store only — at the Starter cap of 1, so scheduling succeeds.
 	testdb.SeedStore(t, db, tenantID, storeID)
 
 	require.NoError(t, db.Create(&subscription.StoreSubscription{

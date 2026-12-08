@@ -4,9 +4,9 @@ import { PlanBadge } from './PlanBadge'
 
 describe('PlanBadge', () => {
   it.each([
-    ['starter', 'Starter'],
-    ['studio', 'Studio'],
-    ['pro', 'Pro'],
+    ['starter', 'Studio'],
+    ['studio', 'Studio Plus'],
+    ['pro', 'Studio Pro'],
   ])('renders %s plan as %s', (plan, label) => {
     render(<PlanBadge plan={plan as 'starter' | 'studio' | 'pro'} />)
     expect(screen.getByText(label)).toBeInTheDocument()
@@ -19,14 +19,14 @@ describe('PlanBadge', () => {
 
   it('appends +White-label App when addon present', () => {
     render(<PlanBadge plan="studio" addon="white_label_app" />)
-    expect(screen.getByText('Studio')).toBeInTheDocument()
+    expect(screen.getByText('Studio Plus')).toBeInTheDocument()
     expect(screen.getByText(/White-label App/)).toBeInTheDocument()
   })
 
   it('aria-label includes the add-on suffix', () => {
     render(<PlanBadge plan="studio" addon="white_label_app" />)
     const badge = screen.getByRole('status')
-    expect(badge).toHaveAttribute('aria-label', 'Studio · +White-label App')
+    expect(badge).toHaveAttribute('aria-label', 'Studio Plus · +White-label App')
   })
 
   it('uses moss accent only for Pro', () => {

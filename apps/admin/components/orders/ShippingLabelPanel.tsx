@@ -811,7 +811,6 @@ interface CreateShipmentFormProps {
 const CARRIERS = [
   { value: "delhivery", label: "Delhivery" },
   { value: "shipengine", label: "ShipEngine" },
-  { value: "ninjavan", label: "NinjaVan" },
 ] as const;
 
 const SERVICE_LEVELS = [

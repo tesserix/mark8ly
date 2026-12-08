@@ -87,10 +87,10 @@ func TestGenerateCatalogDataFromRowsRefusesIncomplete(t *testing.T) {
 		rows []CatalogRow
 		want string
 	}{
-		{"no rows at all", nil, "78 of 78 amounts missing"},
+		{"no rows at all", nil, "42 of 42 amounts missing"},
 		{"one developed currency short", withoutRow(full, TierDeveloped, PlanPro, PeriodAnnual, "eur"), "developed/pro/annual/eur"},
-		{"one PPP currency short", withoutRow(full, TierPPP, PlanStarter, PeriodMonthly, "vnd"), "ppp/starter/monthly/vnd"},
-		{"a whole plan short", withoutPlan(full, PlanStudio), "26 of 78 amounts missing"},
+		{"one PPP currency short", withoutRow(full, TierPPP, PlanStarter, PeriodMonthly, "inr"), "ppp/starter/monthly/inr"},
+		{"a whole plan short", withoutPlan(full, PlanStudio), "14 of 42 amounts missing"},
 	}
 
 	for _, tc := range cases {

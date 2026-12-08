@@ -10,8 +10,7 @@ import { pricingCopy } from "@/lib/copy/pricing";
  * against is precisely a link nobody checked.
  */
 const ALL_HREFS: ReadonlyArray<{ what: string; href: string }> = [
-  { what: "proCtas.conversationHref", href: pricingCopy.proCtas.conversationHref },
-  { what: "proApp.ctaHref", href: pricingCopy.proApp.ctaHref },
+  { what: "talkToUs.ctaHref", href: pricingCopy.talkToUs.ctaHref },
   ...pricingCopy.plans.map((p) => ({ what: `plans.${p.id}.ctaHref`, href: p.ctaHref })),
 ];
 
@@ -37,7 +36,7 @@ describe("pricing page CTA hrefs (#849)", () => {
   // pinning one string here would just move the breakage to another
   // environment.
   it.each(
-    pricingCopy.plans.filter((p) => p.id === "starter" || p.id === "studio"),
+    pricingCopy.plans,
   )("$id sends a prospect to an absolute signup URL", (plan) => {
     expect(plan.ctaHref).toMatch(/^https?:\/\//);
     expect(plan.ctaHref.endsWith("/onboarding")).toBe(true);
@@ -57,19 +56,17 @@ describe("pricing page CTA hrefs (#849)", () => {
     expect(href).not.toContain("plan=");
   });
 
-  // The in-app CTAs stay relative — they are for a merchant already signed in
-  // on their own tenant subdomain, and an absolute admin host would send them
-  // to a different tenant's admin.
-  it("keeps the in-app Pro CTAs relative to the current tenant's admin host", () => {
-    expect(pricingCopy.proCtas.conversationHref).toBe("/settings/billing/pro-contact");
-    expect(pricingCopy.proApp.ctaHref).toBe("/settings/billing/pro-app-purchase");
+  // Starter is the only public plan; bigger needs go to a person.
+  it("offers only Starter, and routes bigger needs to support", () => {
+    expect(pricingCopy.plans.map((p) => p.id)).toEqual(["starter"]);
+    expect(pricingCopy.talkToUs.ctaHref).toBe("mailto:support@mark8ly.com");
   });
 
   // Removed in #849 because the asset does not exist and the URL 404s. If a
   // `briefHref` reappears, the PDF must exist too — this fails until whoever
   // adds it back also deletes this test, which forces the question.
   it("does not offer a brief download while no such asset is shipped", () => {
-    expect("briefHref" in pricingCopy.proCtas).toBe(false);
-    expect("brief" in pricingCopy.proCtas).toBe(false);
+    expect("briefHref" in pricingCopy.talkToUs).toBe(false);
+    expect("brief" in pricingCopy.talkToUs).toBe(false);
   });
 });

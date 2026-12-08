@@ -1,17 +1,13 @@
 'use client'
 
 /**
- * PricingClient — interactive 3-plan grid + Pro+App add-on.
+ * PricingClient — interactive Starter card. Anything bigger is talk-to-us.
  *
  * Design rules (non-negotiable):
  *  - Paper / Ink / Moss only. No other decorative colours.
  *  - Hairline column separators; NO bordered card boxes.
- *  - Left-aligned, asymmetric grid at lg (1.1fr · 1fr · 1.1fr).
- *    The slight width variance is intentional editorial asymmetry —
- *    Starter and Pro are the narrative anchors; Studio flanks between them.
  *  - Source Serif 4 for plan names and display prices.
  *  - Source Sans 3 for body, taglines, feature lists, CTAs.
- *  - One moss-700 accent per view: Pro card border-left.
  *  - No emoji. No urgency copy.
  */
 
@@ -20,7 +16,6 @@ import {
   Money,
   PlanBadge,
   getPlanPrice,
-  getAddOnPrice,
   type Currency,
   type SharedPlan,
   type SharedPricingCatalogue,
@@ -73,30 +68,19 @@ interface PlanColumnProps {
   copy: typeof pricingCopy.plans[number]
   currency: Currency
   period: BillingPeriod
-  isLast: boolean
 }
 
-function PlanColumn({ plan, copy, currency, period, isLast }: PlanColumnProps) {
+function PlanColumn({ plan, copy, currency, period }: PlanColumnProps) {
   // `resolvedCurrency` is what MUST be rendered — never the raw `currency`
   // prop. When `currency` has no row on this plan, getPlanPrice falls back
   // to USD; rendering the raw currency would label that USD amount with a
   // currency it isn't actually priced in.
   const { price, currency: resolvedCurrency } = getPlanPrice(plan, currency)
-  const isPro = plan.id === 'pro'
-
-  const isConversation = copy.cta === 'Start a conversation'
-
   return (
     <article
       className={[
         'flex flex-col gap-6 py-8 px-6',
-        // Hairline right-border between columns except the last
-        !isLast ? 'border-r border-[var(--hairline,var(--ink-100))]' : '',
-        // Pro-only: moss accent left border — the ONE accent rule
-        isPro ? 'border-l-2 border-l-[var(--moss-700)]' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      ].join(' ')}
       aria-label={`${copy.name} plan`}
     >
       {/* Badge */}
@@ -119,19 +103,11 @@ function PlanColumn({ plan, copy, currency, period, isLast }: PlanColumnProps) {
 
       {/* Price display — Source Serif 4 */}
       <div>
-        {isPro ? (
-          <ProPriceBlock
-            price={price}
-            currency={resolvedCurrency}
-            period={period}
-          />
-        ) : (
-          <StandardPriceBlock
-            price={price}
-            currency={resolvedCurrency}
-            period={period}
-          />
-        )}
+        <StandardPriceBlock
+          price={price}
+          currency={resolvedCurrency}
+          period={period}
+        />
       </div>
 
       {/* CTA */}
@@ -140,16 +116,9 @@ function PlanColumn({ plan, copy, currency, period, isLast }: PlanColumnProps) {
         className={[
           'inline-block text-center text-sm font-medium py-2.5 px-5 rounded-md transition-colors',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--moss-700)] focus-visible:ring-offset-1',
-          isConversation
-            ? 'border border-[var(--ink-900)] hover:bg-[var(--ink-900)] hover:text-[var(--paper-200)]'
-            : '',
-          !isConversation
-            ? 'bg-[var(--ink-900)] text-[var(--paper-200)] hover:bg-[var(--moss-700)]'
-            : '',
+          'bg-[var(--ink-900)] text-[var(--paper-200)] hover:bg-[var(--moss-700)]',
         ]
-          .filter(Boolean)
           .join(' ')}
-
       >
         {copy.cta}
       </a>
@@ -165,7 +134,7 @@ function PlanColumn({ plan, copy, currency, period, isLast }: PlanColumnProps) {
 }
 
 // ---------------------------------------------------------------------------
-// Price block variants
+// Price block
 // ---------------------------------------------------------------------------
 
 interface StandardPriceBlockProps {
@@ -204,153 +173,6 @@ function StandardPriceBlock({ price, currency, period }: StandardPriceBlockProps
         </p>
       )}
     </div>
-  )
-}
-
-interface ProPriceBlockProps {
-  price: PlanPrice
-  currency: Currency
-  period: BillingPeriod
-}
-
-function ProPriceBlock({ price, currency, period }: ProPriceBlockProps) {
-  const isAnnual = period === 'annual'
-
-  // USD-specific copy from the spec verbatim; other currencies show equivalent.
-  const isUSD = currency === 'USD'
-
-  return (
-    <div className="flex flex-col gap-1">
-      {isAnnual ? (
-        <>
-          <p className="text-sm font-medium" style={{ color: 'var(--ink-900)' }}>
-            {isUSD ? (
-              <>
-                From{' '}
-                <Money amount={price.annual} currency={currency} showCents={false} />/yr (
-                <Money amount={price.annualMonthlyEquivalent} currency={currency} showCents={false} />
-                /mo equivalent), billed annually.
-              </>
-            ) : (
-              <>
-                From{' '}
-                <Money amount={price.annual} currency={currency} showCents={false} />/yr
-                {' '}(
-                <Money amount={price.annualMonthlyEquivalent} currency={currency} showCents={false} />
-                /mo), billed annually.
-              </>
-            )}
-          </p>
-          <p className="text-xs" style={{ color: 'var(--ink-600)' }}>
-            {/* Rendered from the catalogue, not a hardcoded literal — this
-                must move with catalog.go like every other number on the
-                page, USD included. */}
-            Monthly available at <Money amount={price.monthly} currency={currency} showCents={false} />/mo.
-          </p>
-        </>
-      ) : (
-        <>
-          <div className="flex items-baseline gap-1">
-            <Money
-              amount={price.monthly}
-              currency={currency}
-              showCents={false}
-              className="text-4xl font-semibold"
-            />
-            <span className="text-sm" style={{ color: 'var(--ink-600)' }}>
-              / mo
-            </span>
-          </div>
-          <p className="text-xs" style={{ color: 'var(--ink-600)' }}>
-            {pricingCopy.proMonthlyPremiumNote}
-          </p>
-        </>
-      )}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Pro+App add-on card
-// ---------------------------------------------------------------------------
-
-interface ProAppCardProps {
-  currency: Currency
-  period: BillingPeriod
-  pricing: SharedPricingCatalogue
-}
-
-function ProAppCard({ currency, period, pricing }: ProAppCardProps) {
-  const addonCopy = pricingCopy.proApp
-  // The add-on always bills in USD globally (spec §4.1.2), regardless of
-  // the visitor's currency — the catalogue's non-USD rows just repeat the
-  // USD figure for a consistent card layout, they are not real localized
-  // prices. So the amount is always read from the USD row, and this always
-  // renders `currency="USD"` literally below, never a resolved currency.
-  const { price } = getAddOnPrice(pricing.proApp, 'USD')
-  const amount = period === 'monthly' ? price.monthly : price.annualMonthlyEquivalent
-  const showUsdBilledNote = currency !== 'USD'
-
-  return (
-    <section
-      aria-label="White-label App add-on"
-      className="pt-8 border-t border-[var(--hairline,var(--ink-100))]"
-    >
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        {/* Left: name + tagline + requirement */}
-        <div className="flex flex-col gap-1 max-w-lg">
-          <div className="flex items-center gap-3">
-            <h2
-              className="text-xl font-semibold"
-              style={{ color: 'var(--ink-900)' }}
-            >
-              {addonCopy.name}
-            </h2>
-            <PlanBadge plan="studio" addon="white_label_app" />
-          </div>
-          <p className="text-sm" style={{ color: 'var(--ink-700)' }}>
-            {addonCopy.tagline}
-          </p>
-          <p className="text-xs mt-1" style={{ color: 'var(--ink-500)' }}>
-            {addonCopy.requirement}
-          </p>
-        </div>
-
-        {/* Right: price + CTA */}
-        <div className="flex flex-col gap-3 shrink-0">
-          <div className="flex items-baseline gap-1">
-            <Money
-              amount={amount}
-              currency="USD"
-              showCents={false}
-              className="text-2xl font-semibold"
-            />
-            <span className="text-sm" style={{ color: 'var(--ink-600)' }}>
-              / mo{period === 'annual' ? ' equivalent' : ''}
-            </span>
-          </div>
-          <p className="text-xs" style={{ color: 'var(--ink-500)' }}>
-            {addonCopy.setupFeeNote}
-          </p>
-          {showUsdBilledNote && (
-            <p className="text-xs" style={{ color: 'var(--ink-500)' }}>
-              Billed in USD globally.
-            </p>
-          )}
-          <a
-            href={addonCopy.ctaHref}
-            className={[
-              'inline-block text-center text-sm font-medium py-2 px-5 rounded-md transition-colors',
-              'bg-[var(--ink-900)] text-[var(--paper-200)] hover:bg-[var(--moss-700)]',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--moss-700)] focus-visible:ring-offset-1',
-            ].join(' ')}
-
-          >
-            {addonCopy.cta}
-          </a>
-        </div>
-      </div>
-    </section>
   )
 }
 
@@ -430,73 +252,32 @@ export function PricingClient({ currency, pricing }: PricingClientProps) {
         </fieldset>
       </section>
 
-      {/* ── Plan grid ────────────────────────────────────────────────────── */}
-      {/*
-        Asymmetric 3-column grid:
-        - 1.1fr · 1fr · 1.1fr
-        - Starter and Pro (edges) are slightly wider — they are the narrative
-          anchors. Studio flanks between them. This is intentional editorial
-          asymmetry, not an accident. Do not normalise to equal columns.
-        - Hairline right-border between columns (border-r on all but last child).
-        - NO rounded cards, NO box shadows.
-      */}
+      {/* ── Plan ─────────────────────────────────────────────────────────── */}
       <section
         aria-label="Pricing plans"
-        className={[
-          // Mobile: single column stack
-          'grid grid-cols-1',
-          // Tablet: 2 columns
-          'md:grid-cols-2',
-          // Desktop: intentional asymmetric 3-col split
-          'lg:grid-cols-[1.1fr_1fr_1.1fr]',
-          'border border-[var(--hairline,var(--ink-100))] rounded-md overflow-hidden',
-        ].join(' ')}
+        className="max-w-md border border-[var(--hairline,var(--ink-100))] rounded-md overflow-hidden"
       >
-        {pricing.plans.map((plan, index) => {
-          const copyCopy = plans.find((p) => p.id === plan.id)
-          if (!copyCopy) return null
-          return (
+        {pricing.plans
+          .filter((plan) => plans.some((p) => p.id === plan.id))
+          .map((plan) => (
             <PlanColumn
               key={plan.id}
               plan={plan}
-              copy={copyCopy}
+              copy={plans.find((p) => p.id === plan.id)!}
               currency={currency}
               period={period}
-              isLast={index === pricing.plans.length - 1}
             />
-          )
-        })}
+          ))}
       </section>
 
-      {/* ── Pro+App add-on ───────────────────────────────────────────────── */}
-      <div className="mt-10">
-        <ProAppCard currency={currency} period={period} pricing={pricing} />
-      </div>
-
-      {/* ── Pro contact CTAs (annual view only — on monthly the price block handles it) */}
-      {period === 'annual' && (
-        <section aria-label="Pro plan actions" className="mt-10 pt-8 border-t border-[var(--hairline,var(--ink-100))] flex gap-4 flex-wrap">
-          <a
-            href={pricingCopy.proCtas.conversationHref}
-            className={[
-              'inline-block text-sm font-medium py-2.5 px-5 rounded-md transition-colors',
-              'bg-[var(--ink-900)] text-[var(--paper-200)] hover:bg-[var(--moss-700)]',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--moss-700)] focus-visible:ring-offset-1',
-            ].join(' ')}
-
-          >
-            {pricingCopy.proCtas.conversation}
-          </a>
-          {/* The "Download brief" button was REMOVED here (#849), not
-              disabled or relabelled. It pointed at
-              `/pricing/mark8ly-pro-brief.pdf`, and no such asset exists —
-              `apps/admin/public` contains only badges, a favicon and an icon,
-              and the URL answers 404 in production. On a public, indexed page
-              a button that 404s is worse than no button: it spends a
-              prospect's click and reads as a broken product.
-              Bring it back with the PDF, not before. */}
-        </section>
-      )}
+      {/* ── Talk to us ───────────────────────────────────────────────────── */}
+      <p className="mt-8 text-sm" style={{ color: 'var(--ink-700)' }}>
+        {pricingCopy.talkToUs.text}{' '}
+        <a href={pricingCopy.talkToUs.ctaHref} className="underline">
+          {pricingCopy.talkToUs.cta}
+        </a>
+        .
+      </p>
 
       {/* ── Disclosures ──────────────────────────────────────────────────── */}
       <footer className="mt-12 pt-6 border-t border-[var(--hairline,var(--ink-100))]">

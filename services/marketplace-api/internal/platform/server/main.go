@@ -42,6 +42,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/platform/marketplaceapi"
 
 	"github.com/mark8ly/marketplace-api/internal/email"
+	"github.com/mark8ly/marketplace-api/internal/plangate"
 	"github.com/mark8ly/marketplace-api/internal/platform/notification"
 	"github.com/mark8ly/marketplace-api/internal/platform/onboarding"
 	"github.com/mark8ly/marketplace-api/internal/platform/outbox"
@@ -57,6 +58,7 @@ import (
 	testhelper "github.com/mark8ly/marketplace-api/internal/platform/test"
 	"github.com/mark8ly/marketplace-api/internal/platform/testimonial"
 	"github.com/mark8ly/marketplace-api/internal/platform/verification"
+	"github.com/mark8ly/marketplace-api/internal/subscription"
 )
 
 // Schema holds the platform tables inside the marketplace database. Several of their names
@@ -202,7 +204,21 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 
 	// Phase Q — store domain.
 	storeRepo := store.NewRepository(conn)
-	storeSvc := store.NewService(storeRepo, fga)
+	// The plan lives in the marketplace's public.store_subscriptions; this
+	// connection's search_path is the platform schema, hence the qualified name.
+	storeSvc := store.NewService(storeRepo, fga).WithStoreLimit(func(ctx context.Context, tenantID string) (int, error) {
+		var plan string
+		err := conn.WithContext(ctx).Raw(`SELECT plan FROM public.store_subscriptions WHERE tenant_id = ?
+			ORDER BY CASE plan WHEN 'marketplace' THEN 4 WHEN 'pro' THEN 3 WHEN 'studio' THEN 2 WHEN 'starter' THEN 1 ELSE 0 END DESC
+			LIMIT 1`, tenantID).Scan(&plan).Error
+		if err != nil {
+			return 0, err
+		}
+		if plan == "" {
+			plan = string(subscription.PlanTrial)
+		}
+		return plangate.Limit(subscription.SubscriptionPlan(plan), plangate.FeatureStores), nil
+	})
 	storeHandler := store.NewHandler(storeSvc, fga)
 
 	// In dev/test environments, capture plaintext magic-link tokens so the

@@ -162,7 +162,7 @@ func GenerateTS() (string, error) {
 	b.WriteString(" * Source of truth for headline pricing per spec v2.3 §4.1 and §4.1.1.\n")
 	b.WriteString(" * Monthly Pro is +20% premium over annual-equivalent (§3.1 Council finding).\n")
 	b.WriteString(" *\n")
-	b.WriteString(" * Developed markets (USD, CAD, GBP, EUR, AUD, NZD, SGD): USD parity.\n")
+	b.WriteString(" * Developed markets (USD, CAD, GBP, EUR, AUD, NZD): USD parity.\n")
 	b.WriteString(" * Emerging markets (INR): PPP-adjusted (~33% discount).\n")
 	b.WriteString(" * AU prices are GST-EXCLUSIVE, deliberately: registration is expected\n")
 	b.WriteString(" * later, and leaving them exclusive means enabling automatic_tax then\n")

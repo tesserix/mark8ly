@@ -72,7 +72,7 @@ export const ssoCopy = {
    * feature, and this says which plan it needs rather than "forbidden".
    */
   planGated:
-    'Single sign-on is part of the Pro plan. Upgrade to connect your identity provider.',
+    'Single sign-on is not part of your plan. Contact us at support@mark8ly.com to set it up.',
   loadError: 'We couldn’t load your single sign-on settings.',
   saveError: 'We couldn’t save that. Check the values and try again.',
 

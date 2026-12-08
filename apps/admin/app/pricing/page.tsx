@@ -19,7 +19,7 @@ import { PricingClient } from './PricingClient'
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'Three plans for merchants at every stage. Clear limits, no surprise fees. Change plans any time.',
+    'One plan with clear limits and no surprise fees. Need more? Talk to us.',
   robots: { index: true, follow: true },
 }
 

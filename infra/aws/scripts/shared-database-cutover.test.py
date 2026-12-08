@@ -89,6 +89,13 @@ class LogicalRestoreTest(unittest.TestCase):
                     ),
                     "f",
                 )
+                self.assertEqual(
+                    module.sql(
+                        target,
+                        "SELECT has_database_privilege('marketplace_app','mark8ly_marketplace_api','TEMPORARY');",
+                    ),
+                    "t",
+                )
                 self.assertEqual(module.inventory(source), module.inventory(target))
                 self.assertEqual(module.sequences(source), module.sequences(target))
                 self.assertEqual(

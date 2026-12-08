@@ -1,7 +1,6 @@
 # Mark8ly
 
 [![CI](https://github.com/tesserix/mark8ly/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tesserix/mark8ly/actions/workflows/ci.yml)
-[![Dashboard validation](https://github.com/tesserix/mark8ly/actions/workflows/dashboard-validation.yml/badge.svg?branch=main)](https://github.com/tesserix/mark8ly/actions/workflows/dashboard-validation.yml)
 [![Logging smoke](https://github.com/tesserix/mark8ly/actions/workflows/logging-smoke.yml/badge.svg?branch=main)](https://github.com/tesserix/mark8ly/actions/workflows/logging-smoke.yml)
 [![PII leak guard](https://github.com/tesserix/mark8ly/actions/workflows/pii-leak-guard.yml/badge.svg?branch=main)](https://github.com/tesserix/mark8ly/actions/workflows/pii-leak-guard.yml)
 

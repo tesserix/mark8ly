@@ -85,7 +85,10 @@ apps/*/tests/operator/.state/
 
 # Local AI tooling artifacts — never commit
 CLAUDE.md
-.claude/
+.claude/*
+# Shared Claude Code project settings (plugins only; no secrets). Personal
+# overrides go in .claude/settings.local.json, which stays ignored.
+!.claude/settings.json
 *.tsbuildinfo
 
 # Local (kind) Secret — copy of k8s/secrets.example.yaml; never commit real creds

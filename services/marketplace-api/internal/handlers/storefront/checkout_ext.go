@@ -261,9 +261,12 @@ type CheckoutExtRequest struct {
 	// cookie (#969): the identity its personalisation uploads were created
 	// under, and the one its stock holds are committed against. Ignored
 	// when the cookie is present. See cartTokenForCheckout.
-	CartToken       *string                 `json:"cart_token"`
-	CustomerEmail   string                  `json:"customer_email"   binding:"required,email"`
-	CustomerName    *string                 `json:"customer_name"`
+	CartToken     *string `json:"cart_token"`
+	CustomerEmail string  `json:"customer_email"   binding:"required,email"`
+	CustomerName  *string `json:"customer_name"`
+	// MarketingOptIn is the unticked-by-default checkout checkbox. Only true
+	// is recorded; leaving it unticked never revokes an earlier yes.
+	MarketingOptIn  bool                    `json:"marketing_opt_in"`
 	Items           []CheckoutItemRequest   `json:"items"            binding:"required,min=1"`
 	ShippingAddress CheckoutAddressRequest  `json:"shipping_address" binding:"required"`
 	BillingAddress  *CheckoutAddressRequest `json:"billing_address"`
@@ -925,6 +928,10 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 			// Non-fatal: the order is already created. Tax lines can be
 			// recalculated from the order data if needed.
 		}
+	}
+
+	if req.MarketingOptIn {
+		recordMarketingOptIn(ctx, h.db, store.TenantID, store.ID, req.CustomerEmail, h.logger)
 	}
 
 	// ── Step 6: Create payment intent / hosted session ────────────────

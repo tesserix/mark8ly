@@ -194,6 +194,7 @@ export default function CheckoutPage() {
   // Form state
   const [address, setAddress] = useState<AddressFields>(EMPTY_ADDRESS);
   const [email, setEmail] = useState("");
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [customerName, setCustomerName] = useState("");
 
   // Async state
@@ -550,6 +551,7 @@ export default function CheckoutPage() {
     const body: CheckoutBody = {
       idempotency_key: crypto.randomUUID(),
       customer_email: email.trim(),
+      marketing_opt_in: marketingOptIn || undefined,
       customer_name: customerName.trim() || undefined,
       items: checkoutItems,
       shipping_address: toCheckoutAddress(address),
@@ -951,6 +953,15 @@ export default function CheckoutPage() {
                 placeholder="Jane Doe"
               />
             </div>
+            <label className="flex items-start gap-2 text-sm text-[color:var(--storefront-text,var(--ink-900))] sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={marketingOptIn}
+                onChange={(e) => setMarketingOptIn(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[color:var(--storefront-accent,var(--moss-700))]"
+              />
+              <span>Email me news and offers from this store. Unsubscribe any time.</span>
+            </label>
           </div>
         </section>
 

@@ -43,7 +43,9 @@ async function handleRequest(
 
   // CSRF: SameSite=Lax stops third-party sites but not sibling tenant
   // subdomains, which share the cookie's .mark8ly.com scope.
-  if (isCrossOriginStateChange(req)) {
+  // Exception: the RFC 8058 one-click unsubscribe, which mail providers POST
+  // from their own servers. It uses no cookie; the signed token authorises it.
+  if (pathname !== "/api/unsubscribe" && isCrossOriginStateChange(req)) {
     return NextResponse.json(
       { error: "forbidden", message: "cross-origin request rejected" },
       { status: 403 },

@@ -56,11 +56,24 @@ func TestIntegration_SendWorker_CarriesStoreSenderIdentity(t *testing.T) {
 	w := NewSendWorker(SendWorkerConfig{
 		DB: db, Repo: NewRepository(db), Dispatcher: disp,
 		ThemeLoader: storeThemeStub{},
-		Logger:      slog.New(slog.NewTextHandler(nopWriter{}, nil)),
+		Unsubscribe: NewUnsubscribeSigner("test"), StorefrontBaseURLTemplate: "https://{slug}.example.com",
+		Logger: slog.New(slog.NewTextHandler(nopWriter{}, nil)),
 	})
 
 	require.NoError(t, w.dispatchCampaign(context.Background(), c))
 	require.Len(t, disp.msgs, 2)
+
+	// Each recipient gets its own signed opt-out link and the one-click headers.
+	links := map[string]bool{}
+	for _, msg := range disp.msgs {
+		require.NotContains(t, msg.HTMLBody, unsubscribePlaceholder)
+		require.Contains(t, msg.HTMLBody, "https://nadias-ceramics.example.com/unsubscribe?t=")
+		require.Contains(t, msg.TextBody, "https://nadias-ceramics.example.com/unsubscribe?t=")
+		require.Equal(t, "List-Unsubscribe=One-Click", msg.Headers["List-Unsubscribe-Post"])
+		require.Contains(t, msg.Headers["List-Unsubscribe"], "https://nadias-ceramics.example.com/api/unsubscribe?t=")
+		links[msg.Headers["List-Unsubscribe"]] = true
+	}
+	require.Len(t, links, 2, "each recipient needs a distinct link")
 
 	for _, msg := range disp.msgs {
 		require.Equal(t, "Nadia's Ceramics", msg.Sender.Name,

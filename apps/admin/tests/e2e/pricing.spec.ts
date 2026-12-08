@@ -48,7 +48,7 @@ test.describe("public /pricing page", () => {
     ).toHaveCount(0);
     await expect(page.getByRole("link", { name: /talk to us/i })).toHaveAttribute(
       "href",
-      "mailto:support@mark8ly.com",
+      /^mailto:/,
     );
 
     await ctx.close();

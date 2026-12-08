@@ -57,13 +57,13 @@ const LAST_MODIFIED: Readonly<Record<string, string>> = {
   "/etsy-alternative": "2026-10-20",
 
   "/legal": "2026-12-07",
-  "/privacy": "2026-12-07",
+  "/privacy": "2026-12-08",
   "/terms": "2026-12-08",
   "/acceptable-use": "2026-09-02",
   "/cookies": "2026-12-07",
   "/refunds": "2026-12-08",
-  "/sub-processors": "2026-12-07",
-  "/security": "2026-12-07",
+  "/sub-processors": "2026-12-08",
+  "/security": "2026-12-08",
 };
 
 /**

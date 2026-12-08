@@ -45,7 +45,7 @@ export default function ShopifyAlternativePage() {
           heading: "No platform fees, in plain terms",
           body: [
             "Every sale on Mark8ly costs you exactly what your payment processor charges — nothing more. There’s no percentage skim, no per-order surcharge, no penalty for using the processor you prefer. Over a year, on real volume, that’s the kind of saving that funds better packaging or a second product line.",
-            "After the ninety-day free trial you choose one of three plans — Starter, Studio, or Pro — from $15.17 a month billed yearly ($182 a year). That’s the whole bill. The plan is the price; the sales are yours.",
+            "After the ninety-day free trial you choose the Studio plan, at $15.17 a month billed yearly ($182 a year). That’s the whole bill. The plan is the price; the sales are yours.",
           ],
         },
         {
@@ -69,7 +69,7 @@ export default function ShopifyAlternativePage() {
               { label: "$10,000 a month in sales", amount: "$239", note: "$39 subscription + $200 platform fee" },
               { label: "$20,000 a month in sales", amount: "$439", note: "$39 subscription + $400 platform fee" },
             ],
-            total: { label: "Mark8ly, at every one of those volumes", amount: "$15.17", note: "Starter billed yearly ($182 a year). No platform fee, at any volume." },
+            total: { label: "Mark8ly, at every one of those volumes", amount: "$15.17", note: "Studio billed yearly ($182 a year). No platform fee, at any volume." },
             source: {
               label: "Shopify’s published pricing",
               url: "https://www.shopify.com/pricing",

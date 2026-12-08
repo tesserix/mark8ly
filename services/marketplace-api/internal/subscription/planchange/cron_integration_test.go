@@ -50,8 +50,7 @@ func TestDowngradeRecheckCron_CommitsWhenEligible_Integration(t *testing.T) {
 		PendingDowngradeEffectiveAt: &effectiveAt,
 	}).Error)
 
-	// Seed 1 store — within the Starter cap of 2.
-	seedStores(t, db, tenantID, 1)
+	// Only the store seeded above — within the Starter cap of 1.
 
 	subRepo := subscription.NewRepository()
 	storeRepo := stores.NewRepository(db)

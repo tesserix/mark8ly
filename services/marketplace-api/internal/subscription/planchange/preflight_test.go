@@ -104,8 +104,8 @@ func TestPreflight_Upgrade_AllowImmediate(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, planchange.DecisionAllowUpgradeNow, report.Decision)
-	// Starter=2 stores, Studio=5 stores → delta +3
-	require.Equal(t, 3, report.CurrentPlanDiff.StoresDelta)
+	// Starter=1 store, Studio=5 stores → delta +4
+	require.Equal(t, 4, report.CurrentPlanDiff.StoresDelta)
 	require.False(t, report.EffectiveAt.IsZero())
 }
 
@@ -207,13 +207,13 @@ func TestPreflight_Downgrade_OverQuota_Blocks(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, planchange.DecisionBlockStoreCount, report.Decision)
 	require.Equal(t, 5, report.StoreCount)
-	require.Equal(t, plangate.Limit(subscription.PlanStarter, plangate.FeatureStores), report.TargetStoreLimit) // 2
+	require.Equal(t, plangate.Limit(subscription.PlanStarter, plangate.FeatureStores), report.TargetStoreLimit) // 1
 	require.Len(t, report.Stores, 5)
 }
 
 func TestPreflight_Downgrade_UnderQuota_Allows(t *testing.T) {
 	sub := activeSubscription(subscription.PlanStudio, subscription.PeriodMonthly, "USD")
-	sr := &fakeStoreRepo{count: 2} // within Starter limit of 2
+	sr := &fakeStoreRepo{count: 1} // within Starter limit of 1
 	o := newOrchestrator(sub, sr)
 
 	report, err := o.Preflight(context.Background(), planchange.Input{
@@ -252,8 +252,8 @@ func TestPreflight_PlanDiff_Pro_Unlimited(t *testing.T) {
 	require.Equal(t, plangate.Unlimited, report.CurrentPlanDiff.ImagesPerProductDelta,
 		"expected Unlimited sentinel (-1) for images delta when target plan is Pro")
 
-	// Stores: Starter=2, Pro=10 → delta +8.
-	require.Equal(t, 8, report.CurrentPlanDiff.StoresDelta)
+	// Stores: Starter=1, Pro=10 → delta +9.
+	require.Equal(t, 9, report.CurrentPlanDiff.StoresDelta)
 }
 
 // TestPreflight_Fakes_ImplementInterfaces is a compile-time check that the

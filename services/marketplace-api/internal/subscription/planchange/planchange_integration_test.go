@@ -192,8 +192,7 @@ func TestExecute_Downgrade_StudioToStarter_ParksPending(t *testing.T) {
 		CurrentPeriodEnd:     &periodEnd,
 	}).Error)
 
-	// Seed 1 store — within the Starter limit of 2.
-	seedStores(t, db, tenantID, 1)
+	// Only the subscription's own store — within the Starter limit of 1.
 
 	subRepo := subscription.NewRepository()
 	o := planchange.NewOrchestrator(planchange.Deps{
@@ -252,7 +251,7 @@ func TestExecute_Downgrade_StudioToStarter_OverQuota_Rejected(t *testing.T) {
 		CurrentPeriodEnd:     &periodEnd,
 	}).Error)
 
-	// Seed 3 stores — exceeds the Starter limit of 2.
+	// Seed 3 stores — exceeds the Starter limit of 1.
 	seedStores(t, db, tenantID, 3)
 
 	o := planchange.NewOrchestrator(planchange.Deps{

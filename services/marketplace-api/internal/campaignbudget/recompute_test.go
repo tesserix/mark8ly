@@ -34,7 +34,7 @@ func TestRecomputeLimitForPlan_InsideCallerTransaction(t *testing.T) {
 	require.NoError(t, db.Raw(
 		`SELECT limit_set FROM campaign_email_budget WHERE store_id=$1`, storeID,
 	).Row().Scan(&limitSet))
-	require.Equal(t, 15000, limitSet, "starter plan allowance per spec §9")
+	require.Equal(t, 3000, limitSet, "starter plan allowance (3,000 since 8 Dec 2026)")
 }
 
 func TestRecomputeLimitForPlan_PlanNegotiated_NoOp(t *testing.T) {
@@ -82,7 +82,7 @@ func TestRecomputeLimitForPlan_TxRollback_UndoesBudgetWrite(t *testing.T) {
 }
 
 func TestRecomputeLimitForPlan_Downgrade_ClampsRemaining(t *testing.T) {
-	// Studio (50k) → Starter (15k): remaining must be clamped to 15k.
+	// Studio (50k) → Starter (3k): remaining must be clamped to 3k.
 	db := testdb.NewDB(t, "campaign_email_budget")
 	storeID := uuid.New()
 	month := firstOfMonthUTC(time.Now())
@@ -97,6 +97,6 @@ func TestRecomputeLimitForPlan_Downgrade_ClampsRemaining(t *testing.T) {
 	require.NoError(t, db.Raw(
 		`SELECT remaining, limit_set FROM campaign_email_budget WHERE store_id=$1`, storeID,
 	).Row().Scan(&remaining, &limitSet))
-	require.Equal(t, 15000, limitSet)
-	require.Equal(t, 15000, remaining, "downgrade must clamp remaining to new limit")
+	require.Equal(t, 3000, limitSet)
+	require.Equal(t, 3000, remaining, "downgrade must clamp remaining to new limit")
 }

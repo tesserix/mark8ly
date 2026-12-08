@@ -23,20 +23,19 @@ import { ADMIN_URL } from "./helpers";
 const PRICING_URL = `${ADMIN_URL}/pricing`;
 
 test.describe("public /pricing page", () => {
-  test("renders all three plan headings", async ({ browser }) => {
+  test("renders only the one public plan, Studio", async ({ browser }) => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
 
     await page.goto(PRICING_URL);
 
-    await expect(page.getByRole("heading", { name: /starter/i })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /studio/i })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /pro/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Studio" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /studio (plus|pro)/i })).toHaveCount(0);
 
     await ctx.close();
   });
 
-  test("Pro+App add-on section is visible", async ({ browser }) => {
+  test("White-label App is not offered; talk-to-us link is", async ({ browser }) => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
 
@@ -46,7 +45,11 @@ test.describe("public /pricing page", () => {
     // white-label app add-on.
     await expect(
       page.getByRole("heading", { name: /white.?label app/i }),
-    ).toBeVisible();
+    ).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /talk to us/i })).toHaveAttribute(
+      "href",
+      /^mailto:/,
+    );
 
     await ctx.close();
   });
@@ -125,17 +128,12 @@ test.describe("public /pricing page", () => {
     const planCta = (plan: RegExp) =>
       page.getByRole("article", { name: plan }).getByRole("link");
 
-    for (const plan of [/starter plan/i, /studio plan/i]) {
+    for (const plan of [/studio plan/i]) {
       const href = await planCta(plan).getAttribute("href");
       expect(href, `${plan} CTA must be an absolute signup URL`).toMatch(
         /^https?:\/\/.+\/onboarding$/,
       );
     }
-
-    await expect(planCta(/pro plan/i)).toHaveAttribute(
-      "href",
-      "/settings/billing/pro-contact",
-    );
 
     await ctx.close();
   });

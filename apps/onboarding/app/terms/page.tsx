@@ -87,17 +87,16 @@ export default function TermsOfServicePage() {
           credit card required to start.
         </p>
         <p>
-          <strong>After the free period:</strong> three plans — Starter,
-          Studio, and Pro — from $19 a month billed monthly, or from $15 a
-          month billed yearly. Annual billing available on
-          every plan. No extra platform transaction fees from Mark8ly.
+          <strong>After the free period:</strong> one plan, Studio, at
+          $19 a month billed monthly, or $15 a month billed yearly
+          ($182 a year). Anything larger is arranged with us directly. No extra platform transaction fees from Mark8ly.
           Upgrades prorate; downgrades take effect at the end of your
           current period. Cancel any time.
         </p>
         <p>
-          <strong>Pro&nbsp;+&nbsp;White-label App add-on:</strong> Pro-plan
-          merchants may purchase the optional White-label App add-on, billed
-          annually and co-terminated with the Pro renewal date.
+          <strong>White-label App:</strong> a branded mobile app is arranged
+          with us directly rather than bought online. Its terms are agreed
+          in writing when it is set up.
         </p>
         <p>
           <strong>Taxes:</strong> Tesserix Pty Ltd is not currently

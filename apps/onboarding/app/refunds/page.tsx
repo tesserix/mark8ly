@@ -56,8 +56,9 @@ export default function RefundsPolicyPage() {
 
         <h2>4. Add-ons and one-offs</h2>
         <p>
-          The <strong>White-label App</strong> add-on for the Pro plan is
-          billed annually and co-terminated with your Pro renewal. Refunds on
+          The <strong>White-label App</strong> add-on, where we have
+          agreed one with you, is billed annually and co-terminated with
+          your plan renewal. Refunds on
           the add-on follow the same fourteen-day rule from the initial
           purchase date. One-off purchases (e.g., premium themes when
           available) are refundable within fourteen days of purchase unless

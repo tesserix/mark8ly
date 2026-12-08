@@ -5,7 +5,7 @@
  * React Query store is needed — there is no QueryClientProvider wrapper.
  *
  * Tests:
- *   1. Renders all 3 plan options (Starter, Studio, Pro)
+ *   1. Offers only the one public plan (Studio, id starter)
  *   2. Current plan gets "Current plan" label
  *   3. Radiogroup has correct ARIA attributes
  *   4. Selecting a target plan marks it as selected
@@ -186,18 +186,35 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('PlanChangeClient', () => {
-  it('renders all 3 plan options', () => {
+  it('offers only Studio (id starter) to a store on it, plus a talk-to-us line', () => {
     renderComponent()
 
-    expect(screen.getByRole('radio', { name: /starter/i })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /studio/i })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /pro/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /^studio plus/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /^studio pro/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'support@mark8ly.com' })).toHaveAttribute(
+      'href',
+      'mailto:support@mark8ly.com',
+    )
+  })
+
+  it('still shows a hand-set Studio store its own plan so the page does not break', () => {
+    mockCurrentPlanResult = {
+      data: makeCurrentPlan({ plan: 'studio' }),
+      isLoading: false,
+      error: null,
+    }
+    renderComponent()
+
+    expect(screen.getByRole('radio', { name: /^studio plus/i })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /^studio pro/i })).not.toBeInTheDocument()
   })
 
   it('marks the current plan row as selected by default', () => {
     renderComponent()
 
-    const starterRadio = screen.getByRole('radio', { name: /starter/i })
+    const starterRadio = screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i })
     expect(starterRadio).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -215,15 +232,21 @@ describe('PlanChangeClient', () => {
   })
 
   it('selects a different plan when clicked', () => {
+    mockCurrentPlanResult = {
+      data: makeCurrentPlan({ plan: 'studio' }),
+      isLoading: false,
+      error: null,
+    }
+
     renderComponent()
 
-    const studioRadio = screen.getByRole('radio', { name: /studio/i })
-    fireEvent.click(studioRadio)
+    const starterRadio = screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i })
+    fireEvent.click(starterRadio)
 
-    expect(studioRadio).toHaveAttribute('aria-checked', 'true')
-    // Starter should no longer be checked
+    expect(starterRadio).toHaveAttribute('aria-checked', 'true')
+    // Studio should no longer be checked
     expect(
-      screen.getByRole('radio', { name: /starter/i }),
+      screen.getByRole('radio', { name: /^studio plus/i }),
     ).toHaveAttribute('aria-checked', 'false')
   })
 
@@ -234,9 +257,15 @@ describe('PlanChangeClient', () => {
       error: null,
     }
 
+    mockCurrentPlanResult = {
+      data: makeCurrentPlan({ plan: 'studio' }),
+      isLoading: false,
+      error: null,
+    }
+
     renderComponent()
 
-    fireEvent.click(screen.getByRole('radio', { name: /studio/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i }))
 
     expect(
       screen.getByText(/your plan will update immediately/i),
@@ -263,37 +292,10 @@ describe('PlanChangeClient', () => {
 
     renderComponent()
 
-    fireEvent.click(screen.getByRole('radio', { name: /starter/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i }))
 
     expect(
       screen.getByText(/you'll move to the new plan on/i),
-    ).toBeInTheDocument()
-  })
-
-  it('shows pro monthly premium note when Pro + monthly selected', () => {
-    mockCurrentPlanResult = {
-      data: makeCurrentPlan({ plan: 'starter' }),
-      isLoading: false,
-      error: null,
-    }
-
-    mockPreflightResult = {
-      data: makePreflightReport({
-        decision: 'allow_upgrade_now',
-        target_plan: 'pro',
-        target_period: 'monthly',
-      }),
-      isLoading: false,
-      error: null,
-    }
-
-    renderComponent()
-
-    fireEvent.click(screen.getByRole('radio', { name: /pro/i }))
-
-    // Monthly is the default period — premium note must appear
-    expect(
-      screen.getByText(/Monthly Pro carries a 20% premium/i),
     ).toBeInTheDocument()
   })
 
@@ -318,9 +320,15 @@ describe('PlanChangeClient', () => {
       stripe_updated: true,
     })
 
+    mockCurrentPlanResult = {
+      data: makeCurrentPlan({ plan: 'studio' }),
+      isLoading: false,
+      error: null,
+    }
+
     renderComponent()
 
-    fireEvent.click(screen.getByRole('radio', { name: /studio/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i }))
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /apply change/i }))
@@ -328,7 +336,7 @@ describe('PlanChangeClient', () => {
 
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
-        target_plan: 'studio',
+        target_plan: 'starter',
         target_period: 'monthly',
       })
       expect(mockToastSuccess).toHaveBeenCalledWith('Plan changed.')
@@ -362,7 +370,7 @@ describe('PlanChangeClient', () => {
 
     renderComponent()
 
-    fireEvent.click(screen.getByRole('radio', { name: /starter/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i }))
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /apply change/i }))
@@ -382,9 +390,15 @@ describe('PlanChangeClient', () => {
 
     mockMutateAsync.mockRejectedValueOnce(new Error('network failure'))
 
+    mockCurrentPlanResult = {
+      data: makeCurrentPlan({ plan: 'studio' }),
+      isLoading: false,
+      error: null,
+    }
+
     renderComponent()
 
-    fireEvent.click(screen.getByRole('radio', { name: /studio/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i }))
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /apply change/i }))
@@ -408,9 +422,15 @@ describe('PlanChangeClient', () => {
       error: null,
     }
 
+    mockCurrentPlanResult = {
+      data: makeCurrentPlan({ plan: 'studio' }),
+      isLoading: false,
+      error: null,
+    }
+
     renderComponent()
 
-    fireEvent.click(screen.getByRole('radio', { name: /studio/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i }))
 
     const applyButton = screen.getByRole('button', { name: /apply change/i })
     expect(applyButton).toBeDisabled()

@@ -10,6 +10,7 @@ import (
 )
 
 type fakeStoreRepo struct {
+	existing    []Store
 	updatePatch map[string]any
 	updateResp  *Store
 }
@@ -29,7 +30,7 @@ func (f *fakeStoreRepo) GetBySlug(ctx context.Context, slug string) (*Store, err
 }
 
 func (f *fakeStoreRepo) ListByTenant(ctx context.Context, tenantID string) ([]Store, error) {
-	return nil, nil
+	return f.existing, nil
 }
 
 func (f *fakeStoreRepo) SlugExists(ctx context.Context, slug string) (bool, error) {
@@ -109,5 +110,29 @@ func TestNewSlugsMayNotEndInAdmin(t *testing.T) {
 	}
 	if _, err := svc.GetBySlug(context.Background(), "sysadmin"); err != nil {
 		t.Errorf("existing store lookup: %v", err)
+	}
+}
+
+func TestCreateEnforcesPlanStoreLimit(t *testing.T) {
+	in := CreateInput{TenantID: "t1", Slug: "second-shop", Name: "Second", CountryCode: "AU", CurrencyCode: "AUD", Timezone: "Australia/Sydney"}
+	limit := func(n int) StoreLimitFunc {
+		return func(context.Context, string) (int, error) { return n, nil }
+	}
+
+	repo := &fakeStoreRepo{existing: []Store{{Status: StatusActive}}}
+	_, err := NewService(repo, nil).WithStoreLimit(limit(1)).Create(context.Background(), in)
+	ae, ok := apperrors.As(err)
+	if !ok || ae.Code != "store_limit_reached" {
+		t.Fatalf("one store on a one-store plan: got %v", err)
+	}
+
+	// Archived stores don't count, and a negative limit means no cap.
+	repo = &fakeStoreRepo{existing: []Store{{Status: StatusArchived}}}
+	if _, err := NewService(repo, nil).WithStoreLimit(limit(1)).Create(context.Background(), in); err != nil {
+		t.Fatalf("archived store counted: %v", err)
+	}
+	repo = &fakeStoreRepo{existing: []Store{{Status: StatusActive}, {Status: StatusActive}}}
+	if _, err := NewService(repo, nil).WithStoreLimit(limit(-1)).Create(context.Background(), in); err != nil {
+		t.Fatalf("unlimited plan refused: %v", err)
 	}
 }

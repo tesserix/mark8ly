@@ -35,6 +35,9 @@ export default $config({
           // the `aws login` source_profile chain itself.
           ...(process.env.AWS_ACCESS_KEY_ID ? {} : { profile: prod ? "tesserix-prod" : "tesserix-development" }),
         },
+        // Production's mark8ly.com is a Cloudflare zone: only the certificate validation record is
+        // written there (CLOUDFLARE_API_TOKEN, DNS edit on the zone).
+        ...(prod ? { cloudflare: "6.15.0" } : {}),
       },
     };
   },
@@ -164,7 +167,41 @@ export default $config({
     const base = BASE_DOMAINS[stage];
     // override: ACM gives `<base>` and `*.<base>` the same validation CNAME, so the onboarding
     // and storefront certificates both write that one record.
-    const dns = sst.aws.dns({ zone: aws.route53.getZoneOutput({ name: base }).zoneId, override: true });
+    const dns = prod ? undefined : sst.aws.dns({ zone: aws.route53.getZoneOutput({ name: base }).zoneId, override: true });
+    // Production: mark8ly.com stays on Cloudflare, proxied to GKE until cutover, and the stack never
+    // writes those live records. It gets one CloudFront certificate (apex + wildcard, validated
+    // through Cloudflare); the cutover points the records at the CloudFront targets in the outputs
+    // by hand, so rolling back is one DNS edit.
+    const siteCert = prod
+      ? (() => {
+          const usEast1 = new aws.Provider("UsEast1", {
+            region: "us-east-1",
+            ...(process.env.AWS_ACCESS_KEY_ID ? {} : { profile: "tesserix-prod" }),
+          });
+          const cert = new aws.acm.Certificate(
+            "SiteCert",
+            { domainName: base, subjectAlternativeNames: [`*.${base}`], validationMethod: "DNS" },
+            { provider: usEast1 },
+          );
+          // The apex and its wildcard share one validation record.
+          const v = cert.domainValidationOptions.apply((o) => o[0]);
+          const record = new cloudflare.DnsRecord("SiteCertValidation", {
+            zoneId: cloudflare.getZonesOutput({ name: base }).results.apply((z) => z[0].id),
+            name: v.resourceRecordName.apply((n) => n.replace(/\.$/, "")),
+            type: v.resourceRecordType,
+            content: v.resourceRecordValue.apply((c) => c.replace(/\.$/, "")),
+            ttl: 60,
+            proxied: false,
+          });
+          return new aws.acm.CertificateValidation(
+            "SiteCertValid",
+            { certificateArn: cert.arn, validationRecordFqdns: [v.resourceRecordName] },
+            { provider: usEast1, dependsOn: [record] },
+          ).certificateArn;
+        })()
+      : undefined;
+    const domain = (name: string, aliases?: string[]) =>
+      prod ? { name, ...(aliases ? { aliases } : {}), dns: false as const, cert: siteCert } : { name, ...(aliases ? { aliases } : {}), dns };
 
     // ─── Media: S3 behind cdn.<base> ────────────────────────────────────
     // Public product media is read through CloudFront only; buyer artwork (private) is only
@@ -176,7 +213,7 @@ export default $config({
     };
     const media = new sst.aws.Bucket("Media", { access: "cloudfront", cors: uploadCors });
     const mediaPrivate = new sst.aws.Bucket("MediaPrivate", { cors: uploadCors });
-    const cdn = new sst.aws.Router("Cdn", { domain: { name: `cdn.${base}`, dns } });
+    const cdn = new sst.aws.Router("Cdn", { domain: domain(`cdn.${base}`) });
     cdn.routeBucket("/", media);
     // Object access only: what the S3 media store calls (head/get/put/copy/delete). SST's
     // bucket link would grant s3:* including bucket policy and deletion.
@@ -203,7 +240,9 @@ export default $config({
     const mailEvents = new sst.aws.SnsTopic("MailEvents");
     const mail = new sst.aws.Email("Mail", {
       sender: base,
-      dns,
+      // Production: SES is only the backup sender; its DKIM records go into Cloudflare by hand if
+      // it is ever switched on (the zone already has its own DMARC record).
+      dns: prod ? false : dns,
       events: [{ name: "bounce-complaint", types: ["bounce", "complaint"], topic: mailEvents.arn }],
     });
     if (!prod) {
@@ -616,7 +655,7 @@ export default $config({
       new sst.aws.Nextjs(name, {
         path: `../../apps/${app}`,
         openNextVersion: "4.2.2", // 3.x image optimizer breaks on Next >=16.2.6 (sst#6867)
-        ...(where.domain ? { domain: { ...where.domain, dns } } : where),
+        ...(where.domain ? { domain: domain(where.domain.name, where.domain.aliases) } : where),
         // SST ignores server.install for Next.js (the bundle is prebuilt), so the storefront's
         // watermark route had no sharp. Install the linux-arm64 build into a temp dir and merge it
         // in without overwriting (rsync: BSD cp -n exits 1 on a skip): npm --prefix on the bundle itself prunes every other package.
@@ -638,7 +677,7 @@ export default $config({
     // each route's pattern (* becomes .*), longest pattern first, so `*admin.<base>` beats the
     // storefront's `*.<base>`. shortcut: `*admin` also catches store slugs that end in "admin"
     // without a hyphen (e.g. sysadmin.<base>); reserve such slugs or split the hosts if one appears.
-    const web = rollout >= 2 ? new sst.aws.Router("Web", { domain: { name: `*.${base}`, dns } }) : undefined;
+    const web = rollout >= 2 ? new sst.aws.Router("Web", { domain: domain(`*.${base}`) }) : undefined;
 
     const storefrontSite = site(
       "Storefront",
@@ -652,6 +691,8 @@ export default $config({
       },
       {
         MARKETPLACE_STOREFRONT_KEY: "storefront-key",
+        // Address autocomplete (api/locations/autocomplete).
+        GEOAPIFY_API_KEY: "geoapify/api-key",
         MARKETPLACE_INTERNAL_AUTH_SECRET: "internal-auth-secret",
         PLATFORM_INTERNAL_AUTH_SECRET: "platform-internal-auth-secret",
         // The storefront signs shopper sessions that marketplace-api checks with this secret.
@@ -729,10 +770,12 @@ export default $config({
         },
       });
       const group = new aws.cloudfront.ConnectionGroup("CustomDomainsEdge", { name: `${$app.name}-${$app.stage}-edge`, enabled: true });
-      new aws.route53.Record("CustomDomainsEdgeRecord", {
-        zoneId: aws.route53.getZoneOutput({ name: base }).zoneId,
-        name: `edge.${base}`, type: "CNAME", ttl: 300, records: [group.routingEndpoint],
-      });
+      // Production: edge.<base> is pointed at group.routingEndpoint at cutover (outputs).
+      if (!prod)
+        new aws.route53.Record("CustomDomainsEdgeRecord", {
+          zoneId: aws.route53.getZoneOutput({ name: base }).zoneId,
+          name: `edge.${base}`, type: "CNAME", ttl: 300, records: [group.routingEndpoint],
+        });
       new aws.ssm.Parameter("CustomDomainsParam", {
         name: `${ssmPrefix}/custom-domains`,
         type: "String",
@@ -762,6 +805,7 @@ export default $config({
             PLATFORM_INTERNAL_AUTH_SECRET: "platform-internal-auth-secret",
             // Verifies the API's admin handoff codes.
             SESSION_ENCRYPT_KEY: "auth/session-encrypt-key",
+            GEOAPIFY_API_KEY: "geoapify/api-key",
           },
         )
       : undefined;
@@ -788,6 +832,11 @@ export default $config({
       marketplaceStorefront: marketplaceStorefront.url,
       sellersPool: sellers.pool.id,
       shoppersPool: shoppers.pool.id,
+      // Cutover targets (production DNS is pointed at these by hand in Cloudflare).
+      webDistribution: web?.nodes.cdn.nodes.distribution.domainName,
+      cdnDistribution: cdn.nodes.cdn.nodes.distribution.domainName,
+      onboardingDistribution: onboardingSite.nodes.cdn?.nodes.distribution.domainName,
+      customDomainsEdge: customDomains.group.routingEndpoint,
     };
   },
 });

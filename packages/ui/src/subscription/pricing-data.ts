@@ -79,7 +79,7 @@ export const SHARED_PRICING_CATALOGUE: SharedPricingCatalogue = {
   plans: [
     {
       id: 'starter',
-      // Spec §4.1: $19/mo or $182/yr developed markets; ₹999/mo or ₹9,599/yr India PPP.
+      // Spec §4.1: $19/mo or $182/yr developed markets; ₹1,299/mo or ₹12,499/yr India PPP.
       prices: {
         USD: { monthly: 1900, annual: 18200, annualMonthlyEquivalent: 1517 },
         CAD: { monthly: 2500, annual: 23900, annualMonthlyEquivalent: 1992 },
@@ -87,7 +87,7 @@ export const SHARED_PRICING_CATALOGUE: SharedPricingCatalogue = {
         EUR: { monthly: 1700, annual: 16300, annualMonthlyEquivalent: 1358 },
         AUD: { monthly: 2900, annual: 27800, annualMonthlyEquivalent: 2317 }, // GST-exclusive
         NZD: { monthly: 2900, annual: 27800, annualMonthlyEquivalent: 2317 },
-        INR: { monthly: 99900, annual: 959900, annualMonthlyEquivalent: 79992 },
+        INR: { monthly: 129900, annual: 1249900, annualMonthlyEquivalent: 104158 },
       },
     },
     {

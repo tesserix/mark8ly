@@ -21,7 +21,7 @@ var planOrder = []Plan{PlanStarter, PlanStudio, PlanPro}
 // rather than derived.
 var planHeaderComment = map[Plan][]string{
 	PlanStarter: {
-		"// Spec §4.1: $19/mo or $182/yr developed markets; ₹999/mo or ₹9,599/yr India PPP.",
+		"// Spec §4.1: $19/mo or $182/yr developed markets; ₹1,299/mo or ₹12,499/yr India PPP.",
 	},
 	PlanStudio: {
 		"// Spec §4.1: $49/mo or $470/yr developed; ₹2,499/mo or ₹23,999/yr India.",

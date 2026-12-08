@@ -68,7 +68,6 @@ export default $config({
     const net = (n: string) => aws.ssm.getParameterOutput({ name: `/platform/network/${n}` }).value;
     const vpcId = net("vpc-id");
     const privateSubnets = net("private-subnet-ids").apply((v) => v.split(","));
-    const vpcCidr = aws.ec2.getVpcOutput({ id: vpcId }).cidrBlock;
 
     const appSg = new aws.ec2.SecurityGroup("App", {
       vpcId,
@@ -79,13 +78,10 @@ export default $config({
     });
     const sharedPostgres = (field: string) =>
       aws.ssm.getParameterOutput({ name: `/platform/postgres/${field}`, withDecryption: false }).value;
-    const dbSg = prod
-      ? new aws.ec2.SecurityGroup("Db", {
-          vpcId,
-          description: "mark8ly Postgres",
-          ingress: [{ protocol: "tcp", fromPort: 5432, toPort: 5432, cidrBlocks: [vpcCidr] }],
-        })
-      : aws.ec2.SecurityGroup.get("Db", sharedPostgres("security-group-id"));
+    // Production's database only accepts foundation's per-product client group, attached to every
+    // Lambda and task below. Development's retained instance still admits the App group directly.
+    if (!prod) aws.ec2.SecurityGroup.get("Db", sharedPostgres("security-group-id"));
+    const appSecurityGroups = prod ? [appSg.id, sharedPostgres("clients/mark8ly/security-group-id")] : [appSg.id];
 
     const namespace = new aws.servicediscovery.PrivateDnsNamespace("Internal", {
       name: `mark8ly.internal`,
@@ -93,23 +89,25 @@ export default $config({
     });
 
     // ─── Database ───────────────────────────────────────────────────────
-    // Development references the foundation-owned instance; production retains its existing owner.
+    // Both stages reference a foundation-owned instance; this stack never creates one.
+    // Production's (aws-foundation shared/prod) keeps its master password in the RDS-managed
+    // secret, so it is read from there; Postgres.get needs an sst:lookup:password tag it lacks.
     const db = prod
-      ? new sst.aws.Postgres("Db", {
-          vpc: { subnets: privateSubnets },
-          version: "17",
-          instance: "t4g.micro",
-          database: "mark8ly_marketplace_api",
-          transform: {
-            instance: (args) => {
-              args.vpcSecurityGroupIds = [dbSg.id];
-              args.storageEncrypted = true;
-              args.backupRetentionPeriod = 14;
-              args.deletionProtection = true;
-            },
-          },
-        })
-      : sst.aws.Postgres.get("Db", { id: sharedPostgres("resource-id") });
+      ? (() => {
+          const admin = aws.secretsmanager
+            .getSecretVersionOutput({ secretId: sharedPostgres("admin-secret-arn") })
+            .secretString.apply((s) => JSON.parse(s) as { username: string; password: string });
+          return {
+            username: admin.username,
+            password: $util.secret(admin.password),
+            host: sharedPostgres("endpoint"),
+            port: sharedPostgres("port"),
+          };
+        })()
+      : (() => {
+          const ref = sst.aws.Postgres.get("Db", { id: sharedPostgres("resource-id") });
+          return { username: ref.username, password: ref.password, host: ref.host, port: ref.port };
+        })();
     const migratorUrl = (database: string) =>
       $interpolate`postgres://${db.username}:${db.password.apply(encodeURIComponent)}@${db.host}:${db.port}/${database}?sslmode=require`;
     const migratorParam = new aws.ssm.Parameter("MarketplaceMigratorUrl", {
@@ -469,7 +467,7 @@ export default $config({
     const cluster = new sst.aws.Cluster("Cluster", {
       vpc: {
         id: vpcId,
-        securityGroups: [appSg.id],
+        securityGroups: appSecurityGroups,
         containerSubnets: privateSubnets,
         loadBalancerSubnets: privateSubnets,
         cloudmapNamespaceId: namespace.id,
@@ -611,7 +609,7 @@ export default $config({
         architecture: "arm64",
         memory: "512 MB",
         timeout: "30 seconds",
-        vpc: { privateSubnets, securityGroups: [appSg.id] },
+        vpc: { privateSubnets, securityGroups: appSecurityGroups },
         layers: [lwaLayer, ssmLayer],
         // shortcut: IAM-only URLs. On GKE, Istio fronted these services; until the CloudFront
         // and auth front door exists, nothing here is reachable without AWS credentials.
@@ -871,58 +869,85 @@ export default $config({
         ...fiveMin,
       });
     }
-    // Account-wide: covers the API Lambdas, the Next.js servers and the Cognito email sender.
-    alarm("LambdaErrors", "Lambda invocations failing (APIs, web servers, Cognito email sender)", {
-      namespace: "AWS/Lambda",
-      metricName: "Errors",
-      statistic: "Sum",
+    // Errors summed over mark8ly's own functions only: the account also runs other products.
+    // CloudWatch allows at most 10 metrics in one alarm.
+    const senderName = (p: typeof sellers) =>
+      p.pool.nodes.userPool.lambdaConfig.apply((c) => c?.customEmailSender?.lambdaArn?.split(":").pop() ?? "");
+    const serverName = (s?: sst.aws.Nextjs) => (s ? $util.output(s.nodes.server).apply((f) => f?.name ?? "") : undefined);
+    const watched = [
+      marketplaceAdmin.name,
+      marketplaceStorefront.name,
+      serverName(storefrontSite),
+      serverName(adminSite),
+      serverName(onboardingSite),
+      senderName(sellers),
+      senderName(shoppers),
+    ].filter((n): n is $util.Output<string> => n !== undefined);
+    new aws.cloudwatch.MetricAlarm("LambdaErrors", {
+      name: `mark8ly-${stage}-LambdaErrors`,
+      alarmDescription: "mark8ly Lambdas failing (APIs, web servers, Cognito email senders)",
+      alarmActions: [alerts.arn],
+      okActions: [alerts.arn],
       comparisonOperator: "GreaterThanOrEqualToThreshold",
       threshold: 5,
+      evaluationPeriods: 1,
       treatMissingData: "notBreaching",
-      ...fiveMin,
+      metricQueries: [
+        ...watched.map((fn, i) => ({
+          id: `f${i}`,
+          returnData: false,
+          metric: { namespace: "AWS/Lambda", metricName: "Errors", dimensions: { FunctionName: fn }, period: 300, stat: "Sum" },
+        })),
+        { id: "total", expression: "SUM(METRICS())", label: "mark8ly Lambda errors", returnData: true },
+      ],
     });
-    // No CPU datapoints means no running task: the workers and crons are down.
-    alarm("BackendDown", "Backend (workers and crons) has no running task", {
-      namespace: "AWS/ECS",
-      metricName: "CPUUtilization",
-      dimensions: { ClusterName: cluster.nodes.cluster.name, ServiceName: backend.nodes.service.name },
-      statistic: "SampleCount",
-      comparisonOperator: "LessThanThreshold",
-      threshold: 1,
-      treatMissingData: "breaching",
-      period: 300,
-      evaluationPeriods: 2,
-    });
-    const dbDims = { DBInstanceIdentifier: db.nodes.instance.identifier };
-    alarm("DbCpu", "Postgres CPU above 80% for 15 minutes", {
-      namespace: "AWS/RDS",
-      metricName: "CPUUtilization",
-      dimensions: dbDims,
-      statistic: "Average",
-      comparisonOperator: "GreaterThanThreshold",
-      threshold: 80,
-      period: 300,
-      evaluationPeriods: 3,
-    });
-    alarm("DbStorage", "Postgres free storage below 2 GB", {
-      namespace: "AWS/RDS",
-      metricName: "FreeStorageSpace",
-      dimensions: dbDims,
-      statistic: "Minimum",
-      comparisonOperator: "LessThanThreshold",
-      threshold: 2 * 1024 ** 3,
-      ...fiveMin,
-    });
-    alarm("DbMemory", "Postgres freeable memory below 100 MB", {
-      namespace: "AWS/RDS",
-      metricName: "FreeableMemory",
-      dimensions: dbDims,
-      statistic: "Minimum",
-      comparisonOperator: "LessThanThreshold",
-      threshold: 100 * 1024 ** 2,
-      period: 300,
-      evaluationPeriods: 2,
-    });
+    // Production only. Development's Backend sleeps at zero tasks (dev-sleep.yml), and its
+    // database is shared with other products, so its alarms belong to aws-foundation.
+    if (prod) {
+      // No CPU datapoints means no running task: the workers and crons are down.
+      alarm("BackendDown", "Backend (workers and crons) has no running task", {
+        namespace: "AWS/ECS",
+        metricName: "CPUUtilization",
+        dimensions: { ClusterName: cluster.nodes.cluster.name, ServiceName: backend.nodes.service.name },
+        statistic: "SampleCount",
+        comparisonOperator: "LessThanThreshold",
+        threshold: 1,
+        treatMissingData: "breaching",
+        period: 300,
+        evaluationPeriods: 2,
+      });
+      // Production's instance serves mark8ly alone (aws-foundation shared/prod).
+      const dbDims = { DBInstanceIdentifier: sharedPostgres("instance-id") };
+      alarm("DbCpu", "Postgres CPU above 80% for 15 minutes", {
+        namespace: "AWS/RDS",
+        metricName: "CPUUtilization",
+        dimensions: dbDims,
+        statistic: "Average",
+        comparisonOperator: "GreaterThanThreshold",
+        threshold: 80,
+        period: 300,
+        evaluationPeriods: 3,
+      });
+      alarm("DbStorage", "Postgres free storage below 2 GB", {
+        namespace: "AWS/RDS",
+        metricName: "FreeStorageSpace",
+        dimensions: dbDims,
+        statistic: "Minimum",
+        comparisonOperator: "LessThanThreshold",
+        threshold: 2 * 1024 ** 3,
+        ...fiveMin,
+      });
+      alarm("DbMemory", "Postgres freeable memory below 100 MB", {
+        namespace: "AWS/RDS",
+        metricName: "FreeableMemory",
+        dimensions: dbDims,
+        statistic: "Minimum",
+        comparisonOperator: "LessThanThreshold",
+        threshold: 100 * 1024 ** 2,
+        period: 300,
+        evaluationPeriods: 2,
+      });
+    }
 
     return {
       onboarding: onboardingSite.url,

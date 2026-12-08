@@ -50,9 +50,8 @@ test.describe("pricing currency resolution (defence in depth)", () => {
   });
 
   test("normalizeCurrency rejects a geo-recognized but unpriceable currency", () => {
-    // TH maps to THB in COUNTRY_TO_CURRENCY (geo-targeting correctly knows
-    // Thailand uses THB) but the pricing table has no THB row, so the
-    // cookie value must not survive normalization.
+    // Southeast Asia was dropped (8 Dec 2026): the pricing table has no THB
+    // row, so the cookie value must not survive normalization.
     expect(normalizeCurrency("THB")).toBe("USD");
     expect(PRICEABLE_CURRENCIES.has("THB" as never)).toBe(false);
   });

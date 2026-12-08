@@ -15,7 +15,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/billing/consolecatalog"
 )
 
-// fixturePath is a recorded plan-catalog response: the 78 rows the live
+// fixturePath is a recorded plan-catalog response: the 42 rows the live
 // endpoint serves, in the shape tesserix-home#427 fixed. Using a file rather
 // than the network keeps these tests offline and deterministic — the live
 // comparison is a deliberate manual run, described in this command's doc
@@ -115,8 +115,8 @@ func readFixture(t *testing.T) consolecatalog.Catalog {
 	if err := json.Unmarshal(raw, &catalog); err != nil {
 		t.Fatalf("decoding %s: %v", fixturePath, err)
 	}
-	if len(catalog.Prices) != 78 {
-		t.Fatalf("%s holds %d prices, want the 78 a complete catalog has", fixturePath, len(catalog.Prices))
+	if len(catalog.Prices) != 42 {
+		t.Fatalf("%s holds %d prices, want the 42 a complete catalog has", fixturePath, len(catalog.Prices))
 	}
 	return catalog
 }

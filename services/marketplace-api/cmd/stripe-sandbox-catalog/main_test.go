@@ -19,8 +19,8 @@ func TestRefusesLiveKeys(t *testing.T) {
 
 func TestPriceParamsCoverTheCatalog(t *testing.T) {
 	all := pricing.AllDescriptors()
-	if len(all) != 42 {
-		t.Fatalf("catalog has %d descriptors, want 42", len(all))
+	if len(all) != 12 {
+		t.Fatalf("catalog has %d descriptors, want 12", len(all))
 	}
 	for _, d := range all {
 		p := priceParams(d, "prod_x")

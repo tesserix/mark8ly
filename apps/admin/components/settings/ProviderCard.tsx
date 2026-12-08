@@ -303,7 +303,7 @@ function formatProviderName(provider: string): string {
     stripe: "Stripe",
     razorpay: "Razorpay",
     paypal: "PayPal",
-    // Shipping — 3 carriers cover all 15 supported countries
+    // Shipping — carriers for the supported countries
     delhivery: "Delhivery",
     shipengine: "ShipEngine",
     ninjavan: "Ninja Van",

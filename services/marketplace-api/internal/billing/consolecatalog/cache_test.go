@@ -429,10 +429,10 @@ func TestCompiledCatalogCoversThePublishedCatalog(t *testing.T) {
 				keys[p.LookupKey] = struct{}{}
 			}
 
-			require.Equal(t, 78, len(cat.Prices),
-				"compiled fallback must flatten to the same 78 (lookup_key, currency) rows the console publishes")
-			require.Equal(t, 42, len(keys),
-				"compiled fallback must carry all 42 lookup keys the console publishes")
+			require.Equal(t, 42, len(cat.Prices),
+				"compiled fallback must flatten to the same 42 (lookup_key, currency) rows the console publishes")
+			require.Equal(t, 12, len(keys),
+				"compiled fallback must carry all 12 lookup keys the console publishes")
 
 			// Mode travels with the answer even on the tier that never read
 			// the console, so a caller logging the resolution cannot report a

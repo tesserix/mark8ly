@@ -57,7 +57,7 @@ export interface SharedPricingCatalogue {
  * Source of truth for headline pricing per spec v2.3 §4.1 and §4.1.1.
  * Monthly Pro is +20% premium over annual-equivalent (§3.1 Council finding).
  *
- * Developed markets (USD, CAD, GBP, EUR, AUD, NZD, SGD): USD parity.
+ * Developed markets (USD, CAD, GBP, EUR, AUD, NZD): USD parity.
  * Emerging markets (INR): PPP-adjusted (~33% discount).
  * AU prices are GST-EXCLUSIVE, deliberately: registration is expected
  * later, and leaving them exclusive means enabling automatic_tax then
@@ -87,7 +87,6 @@ export const SHARED_PRICING_CATALOGUE: SharedPricingCatalogue = {
         EUR: { monthly: 1700, annual: 16300, annualMonthlyEquivalent: 1358 },
         AUD: { monthly: 2900, annual: 27800, annualMonthlyEquivalent: 2317 }, // GST-exclusive
         NZD: { monthly: 2900, annual: 27800, annualMonthlyEquivalent: 2317 },
-        SGD: { monthly: 2500, annual: 23900, annualMonthlyEquivalent: 1992 },
         INR: { monthly: 99900, annual: 959900, annualMonthlyEquivalent: 79992 },
       },
     },
@@ -101,7 +100,6 @@ export const SHARED_PRICING_CATALOGUE: SharedPricingCatalogue = {
         EUR: { monthly: 4500, annual: 43200, annualMonthlyEquivalent: 3600 },
         AUD: { monthly: 7500, annual: 71900, annualMonthlyEquivalent: 5992 }, // GST-exclusive
         NZD: { monthly: 7500, annual: 71900, annualMonthlyEquivalent: 5992 },
-        SGD: { monthly: 6500, annual: 62300, annualMonthlyEquivalent: 5192 },
         INR: { monthly: 249900, annual: 2399900, annualMonthlyEquivalent: 199992 },
       },
     },
@@ -116,7 +114,6 @@ export const SHARED_PRICING_CATALOGUE: SharedPricingCatalogue = {
         EUR: { monthly: 10700, annual: 106800, annualMonthlyEquivalent: 8900 },
         AUD: { monthly: 17900, annual: 178800, annualMonthlyEquivalent: 14900 }, // GST-exclusive
         NZD: { monthly: 17900, annual: 178800, annualMonthlyEquivalent: 14900 },
-        SGD: { monthly: 15500, annual: 154800, annualMonthlyEquivalent: 12900 },
         INR: { monthly: 659900, annual: 6599900, annualMonthlyEquivalent: 549992 },
       },
     },
@@ -133,7 +130,6 @@ export const SHARED_PRICING_CATALOGUE: SharedPricingCatalogue = {
       EUR: { monthly: 19900, annual: 238800, annualMonthlyEquivalent: 19900 },
       AUD: { monthly: 19900, annual: 238800, annualMonthlyEquivalent: 19900 },
       NZD: { monthly: 19900, annual: 238800, annualMonthlyEquivalent: 19900 },
-      SGD: { monthly: 19900, annual: 238800, annualMonthlyEquivalent: 19900 },
       INR: { monthly: 19900, annual: 238800, annualMonthlyEquivalent: 19900 },
     },
   },

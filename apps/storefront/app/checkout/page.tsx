@@ -1595,14 +1595,9 @@ const SUPPORTED_COUNTRIES = [
   { code: "ES", name: "Spain" },
   { code: "FR", name: "France" },
   { code: "GB", name: "United Kingdom" },
-  { code: "ID", name: "Indonesia" },
   { code: "IN", name: "India" },
   { code: "IT", name: "Italy" },
-  { code: "MY", name: "Malaysia" },
   { code: "NL", name: "Netherlands" },
-  { code: "PH", name: "Philippines" },
-  { code: "SG", name: "Singapore" },
-  { code: "TH", name: "Thailand" },
   { code: "US", name: "United States" },
 ];
 

@@ -77,13 +77,15 @@ export default $config({
       ingress: (keepOpenfga ? [8080, 8087] : [8087]).map((port) => ({ protocol: "tcp", fromPort: port, toPort: port, self: true })),
       egress: [{ protocol: "-1", fromPort: 0, toPort: 0, cidrBlocks: ["0.0.0.0/0"] }],
     });
-    // shortcut: whole-VPC ingress so the NAT instance can double as the SSM port-forward
-    // bastion for data loads; switch to SG-to-SG once loads run from a task instead.
-    const dbSg = new aws.ec2.SecurityGroup("Db", {
-      vpcId,
-      description: "mark8ly Postgres",
-      ingress: [{ protocol: "tcp", fromPort: 5432, toPort: 5432, cidrBlocks: [vpcCidr] }],
-    });
+    const sharedPostgres = (field: string) =>
+      aws.ssm.getParameterOutput({ name: `/platform/postgres/${field}`, withDecryption: false }).value;
+    const dbSg = prod
+      ? new aws.ec2.SecurityGroup("Db", {
+          vpcId,
+          description: "mark8ly Postgres",
+          ingress: [{ protocol: "tcp", fromPort: 5432, toPort: 5432, cidrBlocks: [vpcCidr] }],
+        })
+      : aws.ec2.SecurityGroup.get("Db", sharedPostgres("security-group-id"));
 
     const namespace = new aws.servicediscovery.PrivateDnsNamespace("Internal", {
       name: `mark8ly.internal`,
@@ -91,23 +93,23 @@ export default $config({
     });
 
     // ─── Database ───────────────────────────────────────────────────────
-    // One instance, two databases: mark8ly_marketplace_api (created here; the former platform-api
-    // tables live in its "platform" schema) and openfga (created during the data load, see README). The master user is the migration
-    // user; apps and OpenFGA use their own roles, whose URLs are set by hand in SSM.
-    const db = new sst.aws.Postgres("Db", {
-      vpc: { subnets: privateSubnets },
-      version: "17",
-      instance: "t4g.micro",
-      database: "mark8ly_marketplace_api",
-      transform: {
-        instance: (args) => {
-          args.vpcSecurityGroupIds = [dbSg.id];
-          args.storageEncrypted = true;
-          args.backupRetentionPeriod = prod ? 14 : 1;
-          args.deletionProtection = prod;
-        },
-      },
-    });
+    // Development references the foundation-owned instance; production retains its existing owner.
+    const db = prod
+      ? new sst.aws.Postgres("Db", {
+          vpc: { subnets: privateSubnets },
+          version: "17",
+          instance: "t4g.micro",
+          database: "mark8ly_marketplace_api",
+          transform: {
+            instance: (args) => {
+              args.vpcSecurityGroupIds = [dbSg.id];
+              args.storageEncrypted = true;
+              args.backupRetentionPeriod = 14;
+              args.deletionProtection = true;
+            },
+          },
+        })
+      : sst.aws.Postgres.get("Db", { id: sharedPostgres("resource-id") });
     const migratorUrl = (database: string) =>
       $interpolate`postgres://${db.username}:${db.password.apply(encodeURIComponent)}@${db.host}:${db.port}/${database}?sslmode=require`;
     const migratorParam = new aws.ssm.Parameter("MarketplaceMigratorUrl", {

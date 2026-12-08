@@ -1,0 +1,49 @@
+name: Development sleep / wake
+
+# Scales the development Backend (the always-on Fargate task, the only per-app idle cost) to zero
+# and back. Everything else stays: Lambdas, CloudFront, buckets and Cognito cost ~nothing idle,
+# and removing Cognito would lose dev users. While asleep the dev API is down (the Lambdas call
+# the Backend). Any development deploy also wakes it (deploy-aws.yml). The shared RDS and NAT
+# belong to aws-foundation and are not touched here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [sleep, wake]
+        default: sleep
+
+concurrency:
+  group: deploy-aws-development # never race a deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  scale:
+    name: ${{ inputs.action }} development
+    runs-on: ubuntu-24.04
+    environment: development
+    timeout-minutes: 20
+    env:
+      AWS_REGION: ap-south-1
+    steps:
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: arn:aws:iam::737498657979:role/github-deploy
+          aws-region: ap-south-1
+      - name: Scale Backend
+        env:
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          cluster=$(aws ecs list-clusters --query "clusterArns[?contains(@, 'mark8ly-development-')] | [0]" --output text)
+          backend=$(aws ecs list-services --cluster "$cluster" --query "serviceArns[?contains(@, 'Backend')] | [0]" --output text)
+          [ "$cluster" != None ] && [ "$backend" != None ] || { echo "::error::development Backend not found"; exit 1; }
+          count=0; [ "$ACTION" = wake ] && count=1
+          aws ecs update-service --cluster "$cluster" --service "$backend" --desired-count "$count" --query 'service.serviceName' --output text
+          aws ecs wait services-stable --cluster "$cluster" --services "$backend"
+          echo "Development Backend desired count: $count" >> "$GITHUB_STEP_SUMMARY"

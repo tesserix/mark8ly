@@ -60,6 +60,12 @@ export default $config({
     const region = "ap-south-1";
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;
+    // Production sits behind aws-foundation's shared WAF (shared/prod): every CloudFront
+    // distribution SST creates (Routers, Next.js sites) and, below, the custom-domains
+    // distribution and both Cognito pools. Registered first so it applies to every Cdn.
+    const wafArn = (scope: "cloudfront" | "cognito") =>
+      aws.ssm.getParameterOutput({ name: `/platform/waf/${scope}-web-acl-arn` }).value;
+    if (prod) $transform(sst.aws.Cdn, (args) => { args.webAclArn = wafArn("cloudfront"); });
     const paramArn = (name: string) => `arn:aws:ssm:${region}:${account}:parameter${ssmPrefix}/${name}`;
     // The Parameters and Secrets extension serves SSM_ENV to the Lambdas.
     const ssmLayer = aws.ssm.getParameterOutput({
@@ -399,6 +405,11 @@ export default $config({
     };
     const sellers = userPool("Sellers", "sellers");
     const shoppers = userPool("Shoppers", "shoppers");
+    if (prod) {
+      for (const [name, p] of [["Sellers", sellers], ["Shoppers", shoppers]] as const) {
+        new aws.wafv2.WebAclAssociation(`${name}Waf`, { resourceArn: p.pool.nodes.userPool.arn, webAclArn: wafArn("cognito") });
+      }
+    }
     // SignUp, InitiateAuth and the other client calls are unauthenticated Cognito APIs; only
     // the Admin* calls need IAM. The API uses every Admin* call on sellers, two on shoppers.
     // Adds and removes a distribution tenant per merchant domain; CloudFront requests the
@@ -767,6 +778,7 @@ export default $config({
         enabled: true,
         httpVersion: "http2and3",
         tenantConfig: {},
+        ...(prod ? { webAclId: wafArn("cloudfront") } : {}),
         viewerCertificate: { cloudfrontDefaultCertificate: true },
         restrictions: { geoRestriction: { restrictionType: "none" } },
         origins: [

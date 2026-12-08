@@ -1,8 +1,11 @@
 package verification
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -302,4 +305,23 @@ outer:
 		return i
 	}
 	return -1
+}
+
+func TestMagicLinkIsDeliveredWithoutLoggingItsCredential(t *testing.T) {
+	var output bytes.Buffer
+	original := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
+	t.Cleanup(func() { slog.SetDefault(original) })
+	sender := &captureSender{}
+	service := newService(newFakeRepo(), sender)
+	if err := service.SendMagicLink(context.Background(), "test-session", "user@example.com", "Acme"); err != nil {
+		t.Fatal(err)
+	}
+	if sender.last == nil {
+		t.Fatal("verification email was not delivered")
+	}
+	token := extractToken(t, sender.last.HTMLBody)
+	if strings.Contains(output.String(), token) || strings.Contains(output.String(), "verify?token=") {
+		t.Fatal("verification credential leaked into logs")
+	}
 }

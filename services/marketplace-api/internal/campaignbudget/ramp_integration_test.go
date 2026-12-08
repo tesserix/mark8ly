@@ -44,7 +44,7 @@ func TestApplyTrialRamp_Day7To8_UsesPlanAllowance(t *testing.T) {
 		INSERT INTO campaign_email_budget (store_id, month, remaining, limit_set)
 		VALUES ($1, $2, 1500, 2000)`, storeID, month).Error)
 
-	// Trial plan allowance = 5000 per spec §9.
+	// Trial plan allowance = 3000 (lowered from 5000 on 8 Dec 2026).
 	err := campaignbudget.ApplyTrialRamp(context.Background(), db, storeID, 8, "trial")
 	require.NoError(t, err)
 
@@ -52,7 +52,7 @@ func TestApplyTrialRamp_Day7To8_UsesPlanAllowance(t *testing.T) {
 	require.NoError(t, db.Raw(
 		`SELECT limit_set FROM campaign_email_budget WHERE store_id=$1`, storeID,
 	).Row().Scan(&limitSet))
-	require.Equal(t, 5000, limitSet)
+	require.Equal(t, 3000, limitSet)
 }
 
 func TestApplyTrialRamp_NonTransitionDay_NoOp(t *testing.T) {

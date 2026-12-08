@@ -21,9 +21,12 @@ export interface PlanBadgeProps {
 
 const PLAN_LABELS: Record<string, string> = {
   trial: 'Trial',
-  starter: 'Starter',
-  studio: 'Studio',
-  pro: 'Pro',
+  // Display names only; the ids are what billing and plangate know. `starter`
+  // is the one public plan and is sold as "Studio"; the two hand-set tiers
+  // above it are renamed so no two plans share a label.
+  starter: 'Studio',
+  studio: 'Studio Plus',
+  pro: 'Studio Pro',
 }
 
 const ADDON_LABELS: Record<string, string> = {

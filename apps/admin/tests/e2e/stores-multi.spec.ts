@@ -32,7 +32,10 @@ import {
  *   6. Click "Switch" on the original store row; page reloads and the
  *      identity form re-renders showing the original name.
  */
-test("owner creates a second store, switches, and edits each separately", async ({
+// Starter (and trial) allow one store since 8 Dec 2026; the platform refuses a
+// second with store_limit_reached. Needs a tenant on a multi-store plan before
+// it can run again. Not in the CI pin (e2e-admin.yml).
+test.fixme("owner creates a second store, switches, and edits each separately", async ({
   browser,
   request,
 }) => {

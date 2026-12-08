@@ -184,7 +184,7 @@ var featureMatrix = map[subscription.SubscriptionPlan]planLimits{
 		FeaturePersonalisationFields:   5, // matches Starter: a trial product must still save after upgrading
 		FeaturePersonalisationUploadMB: 5,
 		FeatureAuditRetentionDays:      90,
-		FeatureCampaignEmailsPerMonth:  5_000,
+		FeatureCampaignEmailsPerMonth:  3_000,
 		FeatureTransactionalEmails:     Unlimited, // ∞ with 100k/mo fair-use (§9)
 		FeatureWebhookSubscriptions:    5,
 
@@ -220,12 +220,12 @@ var featureMatrix = map[subscription.SubscriptionPlan]planLimits{
 		FeatureNamedCSM:             Disabled,
 	},
 	subscription.PlanStarter: {
-		FeatureStores:                  2,
+		FeatureStores:                  1, // one shop; more by arrangement (8 Dec 2026)
 		FeatureImagesPerProduct:        25,
 		FeaturePersonalisationFields:   5,
 		FeaturePersonalisationUploadMB: 15,
 		FeatureAuditRetentionDays:      90,
-		FeatureCampaignEmailsPerMonth:  15_000,
+		FeatureCampaignEmailsPerMonth:  3_000, // was 15,000; Resend cost and shared reputation (8 Dec 2026)
 		FeatureTransactionalEmails:     Unlimited,
 		FeatureWebhookSubscriptions:    10,
 

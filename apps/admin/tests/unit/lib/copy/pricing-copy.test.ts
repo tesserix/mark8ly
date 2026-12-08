@@ -108,12 +108,31 @@ function claimedNumber(plan: PlanId, pattern: RegExp): number | null {
   return digits ? Number(digits[0]) : null;
 }
 
-const PLANS: PlanId[] = ["starter", "studio", "pro"];
+// Only Starter is advertised. The parser still reads all three plan blocks so
+// the "differs per plan" sanity check below proves it is not reading one block.
+const ALL_PLANS: PlanId[] = ["starter", "studio", "pro"];
+const PLANS: PlanId[] = ["starter"];
+
+describe("only Starter is advertised, with the limits plangate enforces", () => {
+  it("lists exactly one public plan", () => {
+    expect(pricingCopy.plans.map((p) => p.id)).toEqual(["starter"]);
+  });
+
+  it("matrix.go gives Starter 1 storefront and 3,000 campaign emails a month", () => {
+    expect(MATRIX.starter.Stores).toBe(1);
+    expect(MATRIX.starter.CampaignEmailsPerMonth).toBe(3000);
+  });
+
+  it("the Starter bullets say 1 storefront and 3,000 campaign emails", () => {
+    expect(bullets("starter")).toContain("1 storefront");
+    expect(bullets("starter")).toContain("3,000 campaign emails / mo");
+  });
+});
 
 describe("the parser reads matrix.go, not a copy of it", () => {
   // If the parser silently matched nothing, every assertion below would pass
   // vacuously — the failure mode this whole file exists to prevent.
-  it.each(PLANS)("%s resolves a non-trivial number of matrix cells", (plan) => {
+  it.each(ALL_PLANS)("%s resolves a non-trivial number of matrix cells", (plan) => {
     expect(Object.keys(MATRIX[plan]).length).toBeGreaterThan(15);
   });
 

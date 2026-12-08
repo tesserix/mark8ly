@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { PricingClient } from '@/app/pricing/PricingClient'
 import { SHARED_PRICING_CATALOGUE as REAL_PRICING, type Currency, type SharedPricingCatalogue } from '@repo/ui/subscription'
 
@@ -48,66 +48,38 @@ const FIXTURE_PRICING: SharedPricingCatalogue = {
 // ---------------------------------------------------------------------------
 
 describe('PricingClient', () => {
-  it('renders all 3 public plan names (starter/studio/pro)', () => {
+  it('renders only the one public plan, shown as "Studio" (id starter), even when the catalogue still carries studio/pro rows', () => {
     render(<PricingClient currency="USD" pricing={FIXTURE_PRICING} />)
 
-    expect(screen.getByRole('heading', { name: /Starter/i })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /Studio/i })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /Pro/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Studio' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Studio (Plus|Pro)/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Starter/i })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(1)
   })
 
-  it('renders the Pro card with the exact verbatim annual copy', () => {
+  it('lists the Starter limits the backend enforces: 1 storefront, 3,000 campaign emails', () => {
     render(<PricingClient currency="USD" pricing={FIXTURE_PRICING} />)
 
-    // Default is annual — the full Pro annual line should be visible.
-    // The text is split across React nodes so we search by partial text.
-    expect(
-      screen.getByText(/From/i, { exact: false }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(/\$1,188/i, { exact: false }),
-    ).toBeInTheDocument()
-    // Multiple "Billed annually" notes appear (one per non-Pro plan) — check at least one exists
-    expect(screen.getAllByText(/Billed annually/i).length).toBeGreaterThanOrEqual(1)
-    // "Monthly available at $119/mo." is rendered from the catalogue (via
-    // <Money>), not a hardcoded literal, so "$119" sits in its own element
-    // and the phrase is split across nodes — assert by fragment, matching
-    // the pattern used above for the "From ... $1,188" line.
-    expect(
-      screen.getByText(/Monthly available at/i, { exact: false }),
-    ).toBeInTheDocument()
-    expect(screen.getByText('$119')).toBeInTheDocument()
+    expect(screen.getByText('1 storefront')).toBeInTheDocument()
+    expect(screen.getByText('3,000 campaign emails / mo')).toBeInTheDocument()
   })
 
-  it('shows "Start free trial" CTA on Starter and Studio plans', () => {
+  it('sends bigger needs to support instead of offering upgrades or the add-on', () => {
     render(<PricingClient currency="USD" pricing={FIXTURE_PRICING} />)
 
-    const trialLinks = screen.getAllByRole('link', { name: /Start free trial/i })
-    expect(trialLinks).toHaveLength(2)
-  })
-
-  it('shows "Start a conversation" CTA on the Pro plan', () => {
-    render(<PricingClient currency="USD" pricing={FIXTURE_PRICING} />)
-
-    // There may be multiple "Start a conversation" links (plan CTA + Pro section CTA).
-    // At minimum one must point to the pro-contact href.
-    const conversationLinks = screen.getAllByRole('link', { name: /Start a conversation/i })
-    expect(conversationLinks.length).toBeGreaterThanOrEqual(1)
-
-    const proLink = conversationLinks.find((el) =>
-      (el as HTMLAnchorElement).href?.includes('pro-contact'),
+    expect(screen.getByRole('link', { name: /Talk to us/i })).toHaveAttribute(
+      'href',
+      'mailto:support@mark8ly.com',
     )
-    expect(proLink).toBeDefined()
+    expect(screen.queryByRole('region', { name: /White-label App add-on/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Start a conversation/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Add to plan/i)).not.toBeInTheDocument()
   })
 
-  it('renders the Pro+App add-on section', () => {
+  it('shows the Start free trial CTA on Starter', () => {
     render(<PricingClient currency="USD" pricing={FIXTURE_PRICING} />)
 
-    expect(
-      screen.getByRole('region', { name: /White-label App add-on/i }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /White-label App/i })).toBeInTheDocument()
-    expect(screen.getByText(/Add-on — requires the Pro plan/i)).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /Start free trial/i })).toHaveLength(1)
   })
 
   it('toggles from annual to monthly when the Monthly button is clicked', () => {
@@ -120,8 +92,7 @@ describe('PricingClient', () => {
     // Click Monthly
     fireEvent.click(screen.getByRole('radio', { name: /Monthly/i }))
 
-    // The "Billed annually" footnote should now be gone (Starter/Studio
-    // no longer show it; Pro shows the monthly premium note instead).
+    // The "Billed annually" footnote should now be gone.
     expect(screen.queryAllByText(/Billed annually/i)).toHaveLength(0)
   })
 
@@ -237,11 +208,9 @@ describe('PricingClient — against the real SHARED_PRICING_CATALOGUE', () => {
         .format(minorUnits / 100)
         .replace(/\u00A0/g, ' ')
 
-    // Every currency row on Starter and Studio (Pro already shows its exact
-    // annual total unconditionally via ProPriceBlock's "From $X/yr" copy —
-    // this exercises the two plans that go through StandardPriceBlock).
+    // Every currency row on Starter, the only plan shown.
     let ambiguousRowsChecked = 0
-    for (const planId of ['starter', 'studio'] as const) {
+    for (const planId of ['starter'] as const) {
       const plan = REAL_PRICING.plans.find((p) => p.id === planId)!
       for (const [currency, price] of Object.entries(plan.prices)) {
         if (price.annual % 12 === 0) continue // no rounding ambiguity for this row
@@ -262,8 +231,7 @@ describe('PricingClient — against the real SHARED_PRICING_CATALOGUE', () => {
       }
     }
 
-    // Sanity: prove this scenario is common, not a one-off — Starter/Studio
-    // both have several currencies where annual isn't evenly divisible by 12.
+    // Sanity: prove this scenario is common, not a one-off.
     expect(ambiguousRowsChecked).toBeGreaterThan(5)
   })
 
@@ -324,42 +292,5 @@ describe('PricingClient — against the real SHARED_PRICING_CATALOGUE', () => {
       screen.getByText(/Prices shown in USD\./i, { exact: false }),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Prices shown in THB\./i)).not.toBeInTheDocument()
-  })
-
-  // -------------------------------------------------------------------------
-  // Regression: the old private pricing table advertised the White-label
-  // App add-on at $49/mo, and quoted only the recurring half of its
-  // two-part price (missing the $2,000 one-time setup fee onboarding
-  // states in full). Neither number had a test. Assert both here, and
-  // assert the add-on always reads the USD row regardless of the visitor's
-  // currency (spec §4.1.2 — it bills in USD globally).
-  // -------------------------------------------------------------------------
-  it('renders the White-label App add-on at $199/mo plus the $2,000 one-time setup fee', () => {
-    render(<PricingClient currency="USD" pricing={REAL_PRICING} />)
-
-    const addOn = REAL_PRICING.proApp.prices.USD!
-    expect(addOn.monthly).toBe(19900)
-
-    fireEvent.click(screen.getByRole('radio', { name: /Monthly/i }))
-
-    const addOnSection = screen.getByRole('region', { name: /White-label App add-on/i })
-    expect(within(addOnSection).getByText('$199')).toBeInTheDocument()
-    expect(
-      within(addOnSection).getByText(/\$2,000 one-time setup/i),
-    ).toBeInTheDocument()
-  })
-
-  it('renders the add-on at $199/mo even for a visitor whose page currency is not USD', () => {
-    // The add-on always bills in USD globally — its amount must not shift
-    // when the surrounding plan prices resolve to a different currency.
-    render(<PricingClient currency="NZD" pricing={REAL_PRICING} />)
-
-    fireEvent.click(screen.getByRole('radio', { name: /Monthly/i }))
-
-    const addOnSection = screen.getByRole('region', { name: /White-label App add-on/i })
-    expect(within(addOnSection).getByText('$199')).toBeInTheDocument()
-    expect(
-      within(addOnSection).getByText(/\$2,000 one-time setup/i),
-    ).toBeInTheDocument()
   })
 })

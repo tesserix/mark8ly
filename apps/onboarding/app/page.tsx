@@ -79,9 +79,9 @@ export const metadata: Metadata = {
    ============================================================ */
 
 const PLAN_NAMES: Record<PlanId, string> = {
-  starter: "Starter",
-  studio: "Studio",
-  pro: "Pro",
+  starter: "Studio",
+  studio: "Studio Plus",
+  pro: "Studio Pro",
 };
 
 /** Catalogue amounts are minor units (cents/paise); schema.org wants major. */
@@ -154,7 +154,11 @@ function resolvePricedPlan(
  * exclusivity that implies a charge we never make.
  */
 function buildHomeJsonLd(currency: Currency) {
-  const pricedPlans = SHARED_PRICING_CATALOGUE.plans.map((plan) => ({
+  // Studio (id starter) is the only public plan; the catalogue still prices the
+  // hand-set tiers, which must not appear in structured data.
+  const pricedPlans = SHARED_PRICING_CATALOGUE.plans
+    .filter((plan) => plan.id === "starter")
+    .map((plan) => ({
     id: plan.id,
     ...resolvePricedPlan(plan, currency),
   }));
@@ -748,7 +752,7 @@ const faqItems = [
   {
     question: "What happens after the ninety-day free trial?",
     answer:
-      "You choose between three plans — Starter, Studio, or Pro — from $15.17 a month billed yearly ($182 a year), or $19 a month billed monthly. No added transaction fees from Mark8ly, ever. You can cancel any time and take your data with you.",
+      "There is one plan, Studio, at $15.17 a month billed yearly ($182 a year), or $19 a month billed monthly. No added transaction fees from Mark8ly, ever. You can cancel any time and take your data with you.",
   },
   {
     question: "What does Mark8ly take from each sale?",
@@ -758,7 +762,7 @@ const faqItems = [
   {
     question: "Is there a limit on products?",
     answer:
-      "No. Every plan includes unlimited products and orders — add as many products, photos, and variants as you like. What changes between plans is how many storefronts you can run: two on Starter, five on Studio, ten on Pro.",
+      "No. Studio includes unlimited products and orders — add as many products, photos, and variants as you like. Studio includes one storefront. If you need more storefronts, more campaign emails or your own branded app, talk to us.",
   },
   {
     question: "Can I leave?",

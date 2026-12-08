@@ -100,9 +100,9 @@ export const subscriptionCopy = {
     downgradeScheduledNote: (effectiveAt: string) =>
       `You'll move to the new plan on ${effectiveAt}.`,
 
-    // Shown when Pro monthly is selected — editorial note about pricing.
-    proMonthlyPremiumNote:
-      'Monthly Pro carries a 20% premium vs annual equivalent.',
+    // Starter is the only self-serve plan; anything bigger is by hand.
+    talkToUs:
+      'Need more storefronts, more campaign emails or your own branded app? Contact us at',
 
     applyCta: 'Apply change',
     cancelCta: 'Cancel',

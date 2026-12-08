@@ -57,3 +57,25 @@ environment during the shared database ownership/network work. GitHub reports
 audit event or exact disable timestamp was recovered. `updated_at` on the
 workflow object is not treated as an audit event. The owner has now requested
 re-enabling it after the shared environment works.
+
+## Verified shared cutover
+
+The final copy reconciled 147 tables / 3,830 rows, table-content digests and
+sequence state. The old application login is fenced and the runtime DSN changed
+hostname only. The source encrypted snapshot is
+`development-mark8ly-final-20261208-091721`.
+
+Both APIs now use the shared VPC/RDS at 256 MiB and reserved concurrency 2;
+each of their two database pools is capped at 2. The single private Backend task
+uses 0.25 vCPU / 0.5 GiB. Signed API liveness/readiness and unauthorized-session
+checks passed, as did public health URLs and existing CDN media. The storefronts
+`awsdevtest`, `dimek`, `sugarcoat` and `the-bondi-store` returned 200; their admin
+hosts redirect to dev login forms that return 200 with Google sign-in.
+The owner explicitly waived the registered-seller sign-in check and requested
+retiring both old Mark8ly and Helivanta AWS development resources.
+
+SST can remove ECR tags when replacing independent image build resources.
+All development maintenance tasks therefore reuse the Backend's immutable image
+rather than building separate copies; the image resource retains its digest
+on replacement/deletion. The workflow checks ECR availability before starting
+migrations. Keep this invariant for local and hosted development deploys.

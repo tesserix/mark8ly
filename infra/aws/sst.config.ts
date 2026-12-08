@@ -44,6 +44,7 @@ export default $config({
 
   async run() {
     const { verifySharedDevelopment } = await import("./scripts/shared-development.mjs");
+    const { sharedRuntimeImage, retainRuntimeImage } = await import("./scripts/runtime-image.mjs");
     // Phase 2 rollout on a stage that still runs OpenFGA (development). One deploy per step:
     //   1  Cognito, SES, the sign-in settings and the AuthzImport task. The storefront gives up
     //      *.<base> (CloudFront refuses an alias that another distribution holds), so it is
@@ -512,10 +513,10 @@ export default $config({
       wait: true,
       // Rollout 1's tasks fail until MarketplaceMigrate runs (exact schema version); a rollback
       // would leave ECS on the old revision, which then fails too. Keep the new one.
-      transform:
-        rollout === 1 && !prod
-          ? { service: { deploymentCircuitBreaker: { enable: true, rollback: false } } }
-          : undefined,
+      transform: {
+        ...(prod ? {} : { image: retainRuntimeImage }),
+        ...(rollout === 1 && !prod ? { service: { deploymentCircuitBreaker: { enable: true, rollback: false } } } : {}),
+      },
       // ECS SSM injection goes through the execution role; SST grants it from the ssm maps.
       containers: [
         ...(keepOpenfga
@@ -554,18 +555,20 @@ export default $config({
     // (and /platform) too, so Lambdas call it there rather than through the public URLs.
     const internal = (port: number) => $interpolate`http://${backend.service}:${port}`;
 
+    const maintenanceImage = prod ? marketplaceImage : backend.nodes.taskDefinition.containerDefinitions.apply(sharedRuntimeImage);
+
     // ─── One-off tasks (run by hand: npx sst shell, or aws ecs run-task) ─
     new sst.aws.Task("MarketplaceMigrate", {
       cluster,
       architecture: "arm64",
-      image: marketplaceImage,
+      image: maintenanceImage,
       command: ["/usr/local/bin/migrate", "up"],
       ssm: { DATABASE_URL: migratorParam.arn },
     });
     new sst.aws.Task("PlatformMigrate", {
       cluster,
       architecture: "arm64",
-      image: marketplaceImage,
+      image: maintenanceImage,
       command: ["/usr/local/bin/platform-migrate", "up"],
       ssm: { DATABASE_URL: migratorParam.arn },
     });
@@ -583,7 +586,7 @@ export default $config({
       new sst.aws.Task("AuthzImport", {
         cluster,
         architecture: "arm64",
-        image: marketplaceImage,
+        image: maintenanceImage,
         command: ["/usr/local/bin/authz-import"],
         ssm: {
           OPENFGA_DATABASE_URL: paramArn("openfga/datastore-uri"),
@@ -596,7 +599,7 @@ export default $config({
     new sst.aws.Task("LinkUser", {
       cluster,
       architecture: "arm64",
-      image: marketplaceImage,
+      image: maintenanceImage,
       command: ["/usr/local/bin/link-user"],
       permissions: [{ actions: ["cognito-idp:Admin*", "cognito-idp:ForgotPassword"], resources: [sellers.pool.arn] }],
       environment: { COGNITO_SELLER_POOL_ID: sellers.pool.id, COGNITO_SELLER_CLIENT_ID: sellers.client.id },

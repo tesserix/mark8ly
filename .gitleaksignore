@@ -12,3 +12,6 @@
 67f1e4da777fa24dd750e1e5600aeea43b7f1416:services/marketplace-api/internal/auth/session/cookie_test.go:generic-api-key:14
 67f1e4da777fa24dd750e1e5600aeea43b7f1416:services/marketplace-api/internal/auth/signin/autologin/service_test.go:generic-api-key:17
 67f1e4da777fa24dd750e1e5600aeea43b7f1416:services/marketplace-api/internal/auth/signin/loginotp/loginotp_test.go:generic-api-key:20
+# Fixed test-only keys in Google sign-in tests (sealer round trip, wiring test session key), from #1195. Not real secrets.
+ef3e456486021e5b5025e72c489ad6049692689b:services/marketplace-api/internal/auth/google/state_test.go:generic-api-key:10
+ef3e456486021e5b5025e72c489ad6049692689b:services/marketplace-api/cmd/marketplace-api/wiring_auth_test.go:generic-api-key:143

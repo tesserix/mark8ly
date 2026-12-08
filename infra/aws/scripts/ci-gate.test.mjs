@@ -4,7 +4,7 @@ import { ciPassed } from './ci-gate.mjs';
 
 const sha = 'a'.repeat(40);
 const gate = { id: 1, name: 'CI gate', head_sha: sha, status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } };
-const check = rows => ciPassed(JSON.stringify([{ check_runs: rows }]), sha);
+const check = rows => ciPassed(JSON.stringify([{ check_runs: rows }]), sha, sha);
 
 test('requires the successful GitHub Actions CI gate for the exact deployment source', () => {
   assert.equal(check([gate]), true);
@@ -27,7 +27,13 @@ test('a newer unsuccessful attempt overrides an older successful gate', () => {
 
 test('invalid check metadata is rejected', () => {
   for (const value of ['secret-sentinel', '{}', '[{}]', '[{"check_runs":null}]']) {
-    assert.throws(() => ciPassed(value, sha));
+    assert.throws(() => ciPassed(value, sha, sha));
   }
   assert.throws(() => ciPassed('[]', 'main'));
+});
+
+
+test('rejects a passing but stale deployment source', () => {
+  assert.equal(ciPassed(JSON.stringify([{check_runs:[gate]}]), sha, 'b'.repeat(40)), false);
+  assert.equal(ciPassed(JSON.stringify([{check_runs:[gate]}]), sha, undefined), false);
 });

@@ -142,7 +142,7 @@ def dump(env, name):
 def isolate_target(env):
     sql(
         env,
-        "REVOKE ALL ON DATABASE mark8ly_marketplace_api FROM PUBLIC; GRANT CONNECT ON DATABASE mark8ly_marketplace_api TO marketplace_app;",
+        "REVOKE ALL ON DATABASE mark8ly_marketplace_api FROM PUBLIC; GRANT CONNECT,TEMPORARY ON DATABASE mark8ly_marketplace_api TO marketplace_app;",
         db="postgres",
     )
 

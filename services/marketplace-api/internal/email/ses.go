@@ -52,6 +52,9 @@ func buildSESInput(msg Message) *sesv2.SendEmailInput {
 		Subject: &types.Content{Data: aws.String(msg.Subject), Charset: aws.String("UTF-8")},
 		Body:    body,
 	}
+	for k, v := range msg.Headers {
+		m.Headers = append(m.Headers, types.MessageHeader{Name: aws.String(k), Value: aws.String(v)})
+	}
 	for _, a := range msg.Attachments {
 		att := types.Attachment{
 			FileName:           aws.String(a.Filename),

@@ -84,8 +84,14 @@
                 </p>
               {{end}}
               <p style="margin:0;font-size:12px;line-height:1.7;color:{{.MutedCopy}};">
-                You're receiving this because you're a customer of {{.Theme.StoreName}}.
+                You're receiving this because you're a customer of {{.Theme.StoreName}} and asked for its news.
+                {{if .Theme.StoreContactEmail}}Questions: {{.Theme.StoreContactEmail}}.{{end}}
               </p>
+              {{if .Theme.Unsubscribe}}
+                <p style="margin:8px 0 0 0;font-size:12px;line-height:1.7;color:{{.MutedCopy}};">
+                  <a href="{{.Theme.Unsubscribe}}" style="color:{{.MutedCopy}};text-decoration:underline;">Unsubscribe</a> from {{.Theme.StoreName}} emails.
+                </p>
+              {{end}}
               {{if .Theme.FooterCopyright}}
                 <p style="margin:8px 0 0 0;font-size:11px;line-height:1.6;color:{{.FaintCopy}};">
                   {{.Theme.FooterCopyright}}

@@ -61,6 +61,7 @@ func (d *EmailDispatcher) Send(ctx context.Context, msg OutboundEmail) error {
 		HTMLBody:   msg.HTMLBody,
 		TextBody:   msg.TextBody,
 		CustomArgs: customArgs,
+		Headers:    msg.Headers,
 	}
 	// Customer-facing marketing sent BY the store, so it carries the
 	// store identity — never the platform's.

@@ -37,3 +37,9 @@ test("rejects malformed metadata and unknown database operations", () => {
     assert.throws(() => summarize(body));
   }
 });
+
+
+test("component-version metadata does not own physical database resources", () => {
+  const urn = "urn:pulumi:development::mark8ly::sst:aws:Postgres$sst:sst:Version::DbVersion";
+  assert.equal(summarize(JSON.stringify([{ urn, op: "create" }, { urn: instance, op: "read" }])).unsafe, false);
+});

@@ -21,11 +21,11 @@ const RegenerateCatalogCommand = "cd services/marketplace-api && go run ./intern
 // written into catalog_data.go. It matches the currency list init() reads back
 // out when it builds each developed descriptor's Options map; map literal
 // order carries no meaning at runtime, so this is purely how the file reads.
-var developedEmitCurrencyOrder = []string{"usd", "cad", "gbp", "eur", "aud", "nzd", "sgd"}
+var developedEmitCurrencyOrder = []string{"usd", "cad", "gbp", "eur", "aud", "nzd"}
 
 // pppEmitCurrencyOrder is the same, for the PPP tier, in the order spec §4.1.1
-// lists the six PPP markets.
-var pppEmitCurrencyOrder = []string{"inr", "myr", "thb", "php", "idr", "vnd"}
+// lists the PPP markets (India only since 8 Dec 2026).
+var pppEmitCurrencyOrder = []string{"inr"}
 
 // periodEmitOrder pairs with planOrder (gen.go) to walk plan/period groups.
 var periodEmitOrder = []Period{PeriodMonthly, PeriodAnnual}
@@ -52,12 +52,12 @@ var periodConstName = map[Period]string{
 var developedGroupComment = map[Plan]map[Period][]string{
 	PlanStarter: {
 		PeriodAnnual: {
-			"// Spec §4.1: $182, C$239, £144, €163, A$278+GST, NZ$278, S$239",
+			"// Spec §4.1: $182, C$239, £144, €163, A$278+GST, NZ$278",
 		},
 	},
 	PlanStudio: {
 		PeriodAnnual: {
-			"// Spec §4.1: $470, C$625, £375, €432, A$719+GST, NZ$719, S$623",
+			"// Spec §4.1: $470, C$625, £375, €432, A$719+GST, NZ$719",
 		},
 	},
 	PlanPro: {
@@ -69,36 +69,35 @@ var developedGroupComment = map[Plan]map[Period][]string{
 			"// EUR: €1068/yr → €89/mo eq → ×1.20 = €106.80 → €107",
 			"// AUD: A$1788/yr → A$149/mo eq → ×1.20 = A$178.80 → A$179",
 			"// NZD: NZ$1788/yr → NZ$149/mo eq → ×1.20 = NZ$178.80 → NZ$179",
-			"// SGD: S$1548/yr → S$129/mo eq → ×1.20 = S$154.80 → S$155",
 		},
 		PeriodAnnual: {
-			"// Spec §4.1: $1,188/yr, C$1,619/yr, £948/yr, €1,068/yr, A$1,788/yr, NZ$1,788/yr, S$1,548/yr",
+			"// Spec §4.1: $1,188/yr, C$1,619/yr, £948/yr, €1,068/yr, A$1,788/yr, NZ$1,788/yr",
 		},
 	},
 }
 
 // pppGroupComment is the same for the PPP tier: a divider naming the group and
-// the spec line listing that group's six figures. Preserved verbatim for the
+// the spec line listing that group's figures. Preserved verbatim for the
 // same reason as developedGroupComment.
 var pppGroupComment = map[Plan]map[Period][]string{
 	PlanStarter: {
 		PeriodMonthly: {
 			"// --- Starter monthly PPP ---",
-			"// Spec §4.1.1: ₹999, RM59, ฿499, ₱749, Rp199,000, ₫329,000",
+			"// Spec §4.1.1: ₹999",
 		},
 		PeriodAnnual: {
 			"// --- Starter annual PPP ---",
-			"// Spec §4.1.1: ₹9,599, RM569, ฿4,799, ₱7,199, Rp1,919,000, ₫3,169,000",
+			"// Spec §4.1.1: ₹9,599",
 		},
 	},
 	PlanStudio: {
 		PeriodMonthly: {
 			"// --- Studio monthly PPP ---",
-			"// Spec §4.1.1: ₹2,499, RM149, ฿1,199, ₱1,899, Rp499,000, ₫799,000",
+			"// Spec §4.1.1: ₹2,499",
 		},
 		PeriodAnnual: {
 			"// --- Studio annual PPP ---",
-			"// Spec §4.1.1: ₹23,999, RM1,429, ฿11,519, ₱18,239, Rp4,799,000, ₫7,699,000",
+			"// Spec §4.1.1: ₹23,999",
 		},
 	},
 	PlanPro: {
@@ -107,15 +106,10 @@ var pppGroupComment = map[Plan]map[Period][]string{
 			"// Spec §4.1.1 lists only the annual Pro PPP figure for India (₹65,999/yr, ₹5,499/mo eq).",
 			"// Monthly Pro PPP is available at +20% premium over annual-equivalent:",
 			"//   INR: ₹5,499 × 1.20 = ₹6,598.80 → ₹6,599",
-			"//   MYR: RM3,588/12=299 × 1.20 = RM358.80 → RM359",
-			"//   THB: ฿28,788/12=2399 × 1.20 = ฿2,878.80 → ฿2,879",
-			"//   PHP: ₱45,588/12=3799 × 1.20 = ₱4,558.80 → ₱4,559",
-			"//   IDR: Rp11,988,000/12=999,000 × 1.20 = Rp1,198,800 → Rp1,198,800",
-			"//   VND: ₫19,788,000/12=1,649,000 × 1.20 = ₫1,978,800 → ₫1,978,800",
 		},
 		PeriodAnnual: {
 			"// --- Pro annual PPP ---",
-			"// Spec §4.1.1: ₹65,999/yr, RM3,588/yr, ฿28,788/yr, ₱45,588/yr, Rp11,988,000/yr, ₫19,788,000/yr",
+			"// Spec §4.1.1: ₹65,999/yr",
 		},
 	},
 }
@@ -126,7 +120,7 @@ var pppGroupComment = map[Plan]map[Period][]string{
 // amount in this catalog — these included — is stored ×100; catalog.go's PPP
 // section header covers that convention and which currency needs it undone at
 // the Stripe boundary.
-var pppWholeUnitCurrencies = map[string]bool{"idr": true, "vnd": true}
+var pppWholeUnitCurrencies = map[string]bool{}
 
 // GenerateCatalogData renders the full contents of catalog_data.go from the
 // two amount tables that file declares. The result is run through go/format,

@@ -46,8 +46,8 @@ func TestTierForCurrency_EveryPPPCurrencyResolvesPPP(t *testing.T) {
 }
 
 func TestTierForCurrency_DevelopedAndUnknownResolveDeveloped(t *testing.T) {
-	// The seven currency_options carried on the developed Price object.
-	for _, c := range []string{"usd", "cad", "gbp", "eur", "aud", "nzd", "sgd"} {
+	// The six currency_options carried on the developed Price object.
+	for _, c := range []string{"usd", "cad", "gbp", "eur", "aud", "nzd"} {
 		if got := TierForCurrency(c); got != TierDeveloped {
 			t.Errorf("TierForCurrency(%q) = %q, want %q", c, got, TierDeveloped)
 		}
@@ -83,10 +83,16 @@ func TestBackfillMigration_CurrencyListMatchesCatalog(t *testing.T) {
 		}
 	}
 	sort.Strings(inSQL)
-	want := pppCurrenciesFromCatalog()
-	if strings.Join(inSQL, ",") != strings.Join(want, ",") {
-		t.Errorf("migration 000138 backfills %v but the catalog prices PPP in %v; "+
-			"stores billed in the difference keep the developed tier and are "+
-			"charged the USD baseline", inSQL, want)
+	// Subset, not equality: the SEA currencies were dropped from the catalog on
+	// 8 Dec 2026 but this historical migration still lists them, harmlessly.
+	have := map[string]bool{}
+	for _, c := range inSQL {
+		have[c] = true
+	}
+	for _, c := range pppCurrenciesFromCatalog() {
+		if !have[c] {
+			t.Errorf("migration 000138 does not backfill %q though the catalog prices PPP in it; "+
+				"stores billed in it keep the developed tier and are charged the USD baseline", c)
+		}
 	}
 }

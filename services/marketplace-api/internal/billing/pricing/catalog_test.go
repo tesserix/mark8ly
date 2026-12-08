@@ -84,20 +84,6 @@ func TestCatalog_IndiaPPPProAnnual_65999INR(t *testing.T) {
 	require.Equal(t, int64(6599900), p.UnitAmountMinor)
 }
 
-func TestCatalog_IDRStarterMonthly_ZeroDecimal(t *testing.T) {
-	p, ok := pricing.LookupPPPOption(pricing.PlanStarter, pricing.PeriodMonthly, "idr")
-	require.True(t, ok)
-	// Spec §4.1.1 — Rp199,000. IDR is zero-decimal but Stripe stores ×100.
-	require.Equal(t, int64(19900000), p.UnitAmountMinor, "IDR zero-decimal must be multiplied ×100 for Stripe")
-}
-
-func TestCatalog_VNDStarterMonthly_ZeroDecimal(t *testing.T) {
-	p, ok := pricing.LookupPPPOption(pricing.PlanStarter, pricing.PeriodMonthly, "vnd")
-	require.True(t, ok)
-	// Spec §4.1.1 — ₫329,000. VND is zero-decimal; ×100 for Stripe.
-	require.Equal(t, int64(32900000), p.UnitAmountMinor, "VND zero-decimal must be multiplied ×100 for Stripe")
-}
-
 // ---------------------------------------------------------------------------
 // Currency options consistency
 // ---------------------------------------------------------------------------
@@ -105,17 +91,17 @@ func TestCatalog_VNDStarterMonthly_ZeroDecimal(t *testing.T) {
 func TestCatalog_CurrencyOptionsConsistency(t *testing.T) {
 	opts, ok := pricing.DevelopedCurrencyOptions(pricing.PlanStudio, pricing.PeriodAnnual)
 	require.True(t, ok)
-	expected := []string{"usd", "cad", "gbp", "eur", "aud", "nzd", "sgd"}
+	expected := []string{"usd", "cad", "gbp", "eur", "aud", "nzd"}
 	for _, c := range expected {
 		_, present := opts[c]
 		require.True(t, present, "developed Price must carry currency_options for %s", c)
 	}
 }
 
-func TestCatalog_AllDevelopedPlansHave7Currencies(t *testing.T) {
+func TestCatalog_AllDevelopedPlansHave6Currencies(t *testing.T) {
 	plans := []pricing.Plan{pricing.PlanStarter, pricing.PlanStudio, pricing.PlanPro}
 	periods := []pricing.Period{pricing.PeriodMonthly, pricing.PeriodAnnual}
-	expected := []string{"usd", "cad", "gbp", "eur", "aud", "nzd", "sgd"}
+	expected := []string{"usd", "cad", "gbp", "eur", "aud", "nzd"}
 	for _, plan := range plans {
 		for _, period := range periods {
 			opts, ok := pricing.DevelopedCurrencyOptions(plan, period)
@@ -197,30 +183,6 @@ func TestCatalog_SpecValues_StarterAnnualNZD_278(t *testing.T) {
 	require.Equal(t, int64(27800), opts["nzd"].UnitAmountMinor)
 }
 
-func TestCatalog_SpecValues_StudioAnnualSGD_623(t *testing.T) {
-	opts, _ := pricing.DevelopedCurrencyOptions(pricing.PlanStudio, pricing.PeriodAnnual)
-	// Spec says S$623 (task default said S$624)
-	require.Equal(t, int64(62300), opts["sgd"].UnitAmountMinor)
-}
-
-func TestCatalog_SpecValues_PHPStarterMonthly_749(t *testing.T) {
-	p, _ := pricing.LookupPPPOption(pricing.PlanStarter, pricing.PeriodMonthly, "php")
-	// Spec says ₱749 (task default said ₱899)
-	require.Equal(t, int64(74900), p.UnitAmountMinor)
-}
-
-func TestCatalog_SpecValues_IDRStarterMonthly_199000(t *testing.T) {
-	p, _ := pricing.LookupPPPOption(pricing.PlanStarter, pricing.PeriodMonthly, "idr")
-	// Spec says Rp199,000 (task default said Rp229,000); ×100 for Stripe = 19,900,000
-	require.Equal(t, int64(19900000), p.UnitAmountMinor)
-}
-
-func TestCatalog_SpecValues_VNDStarterMonthly_329000(t *testing.T) {
-	p, _ := pricing.LookupPPPOption(pricing.PlanStarter, pricing.PeriodMonthly, "vnd")
-	// Spec says ₫329,000 (task default said ₫399,000); ×100 for Stripe = 32,900,000
-	require.Equal(t, int64(32900000), p.UnitAmountMinor)
-}
-
 // ---------------------------------------------------------------------------
 // AllDescriptors and LookupKey invariants
 // ---------------------------------------------------------------------------
@@ -259,14 +221,14 @@ func TestCatalog_DevelopedDescriptorCount(t *testing.T) {
 
 func TestCatalog_PPPDescriptorCount(t *testing.T) {
 	// (Starter monthly + Starter annual + Studio monthly + Studio annual + Pro annual + Pro monthly)
-	// × 6 currencies = 36 PPP descriptors
+	// × 1 currency (INR) = 6 PPP descriptors
 	count := 0
 	for _, d := range pricing.AllDescriptors() {
 		if d.Tier == pricing.TierPPP {
 			count++
 		}
 	}
-	require.Equal(t, 36, count, "expected 36 PPP descriptors (6 plan/period combos × 6 currencies)")
+	require.Equal(t, 6, count, "expected 6 PPP descriptors (6 plan/period combos × INR)")
 }
 
 // TestCatalog_TotalDescriptorCount guards the total object count this
@@ -296,8 +258,8 @@ func TestCatalog_TotalDescriptorCount(t *testing.T) {
 		}
 	}
 	require.Equal(t, 6, developed, "developed-tier count drifted")
-	require.Equal(t, 36, ppp, "PPP-tier count drifted")
-	require.Equal(t, 42, len(all), "total descriptor count drifted")
+	require.Equal(t, 6, ppp, "PPP-tier count drifted")
+	require.Equal(t, 12, len(all), "total descriptor count drifted")
 	require.Equal(t, len(all), developed+ppp, "every descriptor must be exactly one of developed or PPP")
 }
 

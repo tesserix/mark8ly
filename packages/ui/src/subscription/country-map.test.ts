@@ -44,7 +44,7 @@ describe('PRICEABLE_CURRENCIES', () => {
   })
 
   it('excludes PPP/emerging-market currencies the table deliberately omits', () => {
-    for (const currency of ['THB', 'VND', 'IDR', 'MYR', 'PHP', 'AED', 'JPY', 'SAR', 'KRW', 'HKD']) {
+    for (const currency of ['THB', 'VND', 'IDR', 'MYR', 'PHP', 'SGD', 'AED', 'JPY', 'SAR', 'KRW', 'HKD']) {
       expect(PRICEABLE_CURRENCIES.has(currency as never)).toBe(false)
     }
   })
@@ -57,9 +57,9 @@ describe('normalizeCurrency', () => {
   })
 
   it('falls back to USD for a currency with no price row, even though it is geo-recognized', () => {
-    // THB is a real, geo-recognized currency (COUNTRY_TO_CURRENCY maps TH
-    // -> THB) but the pricing table has no THB row for any plan.
-    expect(normalizeCurrency('THB')).toBe('USD')
+    // SGD is a real currency, but Southeast Asia was dropped (8 Dec 2026) and
+    // the pricing table has no SGD row for any plan.
+    expect(normalizeCurrency('SGD')).toBe('USD')
     expect(normalizeCurrency('AED')).toBe('USD')
   })
 

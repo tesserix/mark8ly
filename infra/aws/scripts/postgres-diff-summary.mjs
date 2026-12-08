@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 
 const prefix = "urn:pulumi:development::mark8ly::";
 const component = `${prefix}sst:aws:Postgres::Db`;
+const version = `${prefix}sst:aws:Postgres$sst:sst:Version::DbVersion`;
 const group = `${prefix}aws:ec2/securityGroup:SecurityGroup::Db`;
 const operations = new Set(["same", "create", "read", "update", "delete", "replace", "create-replacement", "delete-replaced", "read-replacement", "discard", "discard-replaced", "import", "import-replacement", "refresh", "remove-pending-replace"]);
 const readOnly = new Set(["same", "read", "read-replacement", "discard", "discard-replaced"]);
@@ -21,7 +22,7 @@ export function summarize(text) {
     const name = row.urn.split("::").at(-1);
     if (!/^[A-Za-z0-9_-]{1,120}$/.test(name) || !operations.has(row.op)) throw new Error("Invalid SST database preview metadata");
     resources.push({name, operation: row.op});
-    if (row.urn !== component && !readOnly.has(row.op)) unsafe = true;
+    if (row.urn !== component && row.urn !== version && !readOnly.has(row.op)) unsafe = true;
   }
   return {resources, unsafe};
 }

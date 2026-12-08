@@ -218,3 +218,14 @@ loading updated DSNs. Never deploy the old DB-owning source after release, or
 re-enable auto-deploys before the reviewed reference source is authoritative.
 The pre-release preview's `unsafe=true` is an intentional stop, not a
 reference-only deployment or permission to bypass the guard.
+
+At the 2026-12-08 pre-rename checkpoint, the encrypted snapshot
+`development-dbinstance-before-rename-20261208` is available. Dev auto-deploys
+are temporarily frozen. Supported SST state-only removal released exactly nine
+records: instance, subnet/parameter groups, secret/version, password generator,
+component-version metadata, component and DB security group. Every intermediate
+state was captured privately and unrelated resource IDs/outputs were verified
+unchanged. AWS confirms that the physical database remains available under its
+old identifier with the same resource ID. A fresh safe preview and reference
+deployment are still required; the ownership gate remains false until the
+read-only external instance record exists. No RDS rename has occurred yet.

@@ -26,9 +26,9 @@ import {
 test.describe("pricing currency resolution (defence in depth)", () => {
   test("a visitor currency with no price row resolves to USD, labelled USD", () => {
     const starter = SHARED_PRICING_CATALOGUE.plans.find((p) => p.id === "starter")!;
-    // THB has no row anywhere in the catalogue (PPP currencies are
-    // deliberately excluded — see pricing-data.ts's doc comment).
-    const resolved = getPlanPrice(starter, "THB");
+    // A currency we no longer price (THB, after the Southeast Asia
+    // removal) must fall back to USD rather than throw.
+    const resolved = getPlanPrice(starter, "THB" as Parameters<typeof getPlanPrice>[1]);
 
     expect(resolved.currency).toBe("USD");
     expect(resolved.price.monthly).toBe(1900);

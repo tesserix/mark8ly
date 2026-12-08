@@ -57,13 +57,6 @@ const SUB_PROCESSORS: ReadonlyArray<SubProcessor> = [
     transfer: "Domestic (within India); DPDP-aligned",
   },
   {
-    vendor: "Cashfree Payments",
-    purpose: "Payment processing for Indian merchants and customers",
-    data: "Payment method details, billing address, contact phone, transaction metadata",
-    location: "India",
-    transfer: "Domestic (within India); DPDP-aligned",
-  },
-  {
     vendor: "Resend",
     purpose: "Transactional email delivery (receipts, invites, sign-in and password reset codes)",
     data: "Recipient email, message content, delivery status",

@@ -54,6 +54,7 @@ const LAST_MODIFIED: Readonly<Record<string, string>> = {
   "/shopify-alternative": "2026-12-08",
   "/ecommerce-for-makers": "2026-12-08",
   "/sell-online-india": "2026-12-08",
+  "/sell-online-australia": "2026-12-08",
   "/etsy-alternative": "2026-10-20",
 
   "/legal": "2026-12-07",
@@ -142,6 +143,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/shopify-alternative",
     "/ecommerce-for-makers",
     "/sell-online-india",
+    "/sell-online-australia",
     "/etsy-alternative",
   ];
   const landing: MetadataRoute.Sitemap = landingRoutes.map((path) => ({

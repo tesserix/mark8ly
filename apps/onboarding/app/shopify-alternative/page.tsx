@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ComparisonTable } from "@/components/marketing/ComparisonTable";
 import { SeoLanding } from "@/components/marketing/SeoLanding";
 import { COMPARISON_ROWS } from "@/lib/comparison";
 
@@ -40,6 +41,7 @@ export default function ShopifyAlternativePage() {
         mark8ly: row.mark8ly,
         them: row.competitors.shopify,
       }))}
+      featureTable={<ComparisonTable region="global" />}
       sections={[
         {
           heading: "No platform fees, in plain terms",

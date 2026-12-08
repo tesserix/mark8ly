@@ -23,13 +23,12 @@ import Link from 'next/link'
 import { useState } from 'react'
 import {
   Money,
-  getAddOnPrice,
   getPlanPrice,
   type SharedPricingCatalogue,
 } from '@repo/ui/subscription'
 
 import { useGeoCurrency } from '@/lib/geo/use-geo-currency'
-import { PLAN_META } from '@/lib/plans'
+import { PLAN_META, TALK_TO_US } from '@/lib/plans'
 
 interface PricingProps {
   catalogue: SharedPricingCatalogue
@@ -101,12 +100,6 @@ export function Pricing({ catalogue }: PricingProps) {
   const currency = useGeoCurrency()
   const [period, setPeriod] = useState<BillingPeriod>('annual')
   const plans = catalogue.plans
-  // The add-on always bills in USD globally (spec §4.1.2) regardless of the
-  // visitor's currency, so the amount is always read from the USD row —
-  // the Money below renders `currency="USD"` literally, never the resolved
-  // currency.
-  const { price: proApp } = getAddOnPrice(catalogue.proApp, 'USD')
-  const showUsdBilledNote = currency !== 'USD'
   // Page-level "prices shown in X" copy MUST use the currency actually
   // resolved for the plans below, not the raw cookie value — otherwise a
   // visitor whose currency has no row would read "Prices shown in THB." over
@@ -125,17 +118,16 @@ export function Pricing({ catalogue }: PricingProps) {
           <div>
             <p className="eyebrow mb-5">Pricing</p>
             <h2 className="font-serif text-4xl font-medium leading-[1.05] tracking-[-0.02em] text-foreground">
-              Three plans.{' '}
+              One plan.{' '}
               <br />
               Honestly priced.
             </h2>
           </div>
           <p className="max-w-xl self-end text-lg leading-relaxed text-foreground-secondary">
-            Ninety days free to start. After that, three clear plans — no
+            Ninety days free to start. After that, one clear plan — no
             hidden fees, no transaction cuts from Mark8ly, only what your
-            payment processor charges at their standard rate. Change plans
-            any time; upgrades prorate, downgrades wait for the period to
-            close.
+            payment processor charges at their standard rate. Cancel any
+            time.
           </p>
         </div>
 
@@ -146,7 +138,7 @@ export function Pricing({ catalogue }: PricingProps) {
           </p>
         </div>
 
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.05fr_1fr_1.05fr]">
+        <div className="grid max-w-md gap-10">
           {PLAN_META.map((meta, i) => {
             const plan = plans.find((p) => p.id === meta.id)!
             // `resolvedCurrency` is what MUST be rendered — when `currency`
@@ -222,10 +214,11 @@ export function Pricing({ catalogue }: PricingProps) {
         </div>
 
         <p className="mt-10 text-sm text-foreground-tertiary">
-          Pro offers an optional White-label mobile app add-on at{' '}
-          <Money amount={proApp.monthly} currency="USD" showCents={false} />
-          /mo plus a <Money amount={200000} currency="USD" showCents={false} />{' '}
-          one-time setup{showUsdBilledNote ? ' (billed in USD globally)' : ''}.
+          {TALK_TO_US}{' '}
+          <Link href="/contact" className="underline underline-offset-4">
+            Talk to us
+          </Link>
+          .
         </p>
 
         {/* Wording mirrors /security §9; keep the two in step. */}

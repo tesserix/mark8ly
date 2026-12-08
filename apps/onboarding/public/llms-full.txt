@@ -34,15 +34,13 @@ Your storefront, checkout and payments, orders and admin, on your own domain. Ev
 
 ### Pricing
 
-**Three plans. Honestly priced.**
+**One plan. Honestly priced.**
 
-Ninety days free to start. After that, three clear plans — no hidden fees, no transaction cuts from Mark8ly, only what your payment processor charges at their standard rate. Change plans any time; upgrades prorate, downgrades take effect at the end of your current period.
+Ninety days free to start. After that, one clear plan — no hidden fees, no transaction cuts from Mark8ly, only what your payment processor charges at their standard rate. Cancel any time.
 
-- **Starter — $15.17/month billed yearly ($182 a year), or $19/month billed monthly.** For merchants opening their first store. Up to 2 stores, unlimited products and orders, 15,000 campaign emails/month, full colour palette and announcement bar, your own domain, read-only API, 10 webhook endpoints.
-- **Studio — $39.17/month billed yearly ($470 a year), or $49/month billed monthly.** For stores finding their rhythm. Up to 5 stores, 50 images per product, 50,000 campaign emails/month, custom CSS and fonts, read-only API, 25 webhook endpoints, 12-month audit log.
-- **Pro — $99/month billed yearly, or $119/month billed monthly.** For mid-market brands at scale. Up to 10 stores, unlimited images, full read/write API, 100 webhook endpoints, SSO (OpenID Connect), priority support with 4-hour response, forever audit retention.
+- **Studio — $15.17/month billed yearly ($182 a year), or $19/month billed monthly.** For merchants opening their first store. One storefront, unlimited products and orders, 3,000 campaign emails/month, full colour palette and announcement bar, your own domain, read-only API, 10 webhook endpoints.
 
-**White-label App add-on** (Pro only): publish a branded iOS and Android app for your storefront. Billed annually and co-terminated with your Pro renewal.
+Need more than one storefront, more campaign emails or your own branded app? Talk to us at support@mark8ly.com.
 
 Every plan includes:
 - Your own domain
@@ -57,13 +55,13 @@ Every plan includes:
 Yes — that's the entire point. If you can write an email, you can run a store on Mark8ly. And if you get stuck, real humans answer real messages.
 
 **What happens after the ninety-day free trial?**
-You choose between three plans — Starter, Studio, or Pro — from $15.17 a month billed yearly ($182 a year), or $19 a month billed monthly. No added transaction fees from Mark8ly, ever. You can cancel any time and take your data with you.
+There is one plan, Studio, at $15.17 a month billed yearly ($182 a year), or $19 a month billed monthly. No added transaction fees from Mark8ly, ever. You can cancel any time and take your data with you.
 
 **What does Mark8ly take from each sale?**
 Nothing. Standard processor rates apply — that's your payment provider's fee, not ours. Mark8ly adds no platform fee on top.
 
 **Is there a limit on products?**
-No. Products and orders are unlimited on every plan. What changes between plans is how many storefronts you can run: two on Starter, five on Studio, ten on Pro.
+No. Products and orders are unlimited on the Studio plan, which includes one storefront. If you need more, talk to us.
 
 **Can I leave?**
 Whenever you like. Export your products, customers, and orders in one click and take everything with you. No hard feelings.
@@ -148,7 +146,7 @@ Australia. We work remote-first across a small distributed team, which means the
 
 - Age requirement: 18+.
 - Free trial: 90 days, no credit card.
-- After the free period: three plans — Starter at $15.17/month (annual) or $19/month (monthly), Studio at $39.17/month (annual) or $49/month (monthly), Pro at $99/month (annual) or $119/month (monthly). Annual billing available on every plan. No extra platform transaction fees from Mark8ly. Optional White-label App add-on on Pro, billed annually.
+- After the free period: one plan, Studio, at $15.17/month (annual) or $19/month (monthly). Anything larger, including a White-label App, is arranged with us directly. No extra platform transaction fees from Mark8ly.
 - Refunds: within 14 days, via support@mark8ly.com.
 - Acceptable use: no illegal, counterfeit, or restricted items. No fraud, malware, or interference with other stores.
 - Cancellation: any time, no fees, no penalties. Download your data before cancelling.

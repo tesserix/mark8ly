@@ -90,7 +90,7 @@ const CATEGORIES: ReadonlyArray<FaqCategory> = [
       {
         question: "What happens when the trial ends?",
         answer:
-          "You choose one of three plans — Starter, Studio, or Pro — starting at $15.17 a month billed yearly ($182 a year), or $19 a month billed monthly. There’s no auto-upgrade and no surprise charge: if you haven’t picked a plan, your store simply won’t take new orders until you do.",
+          "You choose the Studio plan, at $15.17 a month billed yearly ($182 a year), or $19 a month billed monthly. There’s no auto-upgrade and no surprise charge: if you haven’t picked a plan, your store simply won’t take new orders until you do.",
       },
       {
         question: "Can I cancel or change plans later?",
@@ -106,12 +106,12 @@ const CATEGORIES: ReadonlyArray<FaqCategory> = [
       {
         question: "Does Mark8ly take a cut of my sales?",
         answer:
-          "No. Standard payment processor rates apply — Mark8ly adds no platform fee on any plan.",
+          "No. Standard payment processor rates apply — Mark8ly adds no platform fee.",
       },
       {
-        question: "What’s the difference between Starter, Studio, and Pro?",
+        question: "What does the Studio plan include, and what if I need more?",
         answer:
-          "All three include unlimited products and orders. Starter covers up to 2 stores and includes read-only API access. Studio adds up to 5 stores, custom CSS and fonts, and a 12-month audit log. Pro adds up to 10 stores, a full read/write API, SSO, and priority support.",
+          "Studio includes one storefront, unlimited products and orders, 3,000 campaign emails a month, your own domain, and read-only API access. If you need more storefronts, more campaign emails or your own branded app, contact us and we will set it up.",
       },
     ],
   },

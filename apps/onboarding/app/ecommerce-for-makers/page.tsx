@@ -30,7 +30,7 @@ export default function EcommerceForMakersPage() {
       intro={[
         "Most ecommerce platforms are built for catalogues, not craft. They optimise for thousands of SKUs, bulk imports, and dashboards full of metrics — which is exactly wrong for a maker with forty carefully-made products and a story behind each one. What you need is a shop that treats each item like it matters, not a spreadsheet with a checkout bolted on.",
         "Mark8ly is built the other way round. The default storefront is editorial: quiet typography, generous whitespace, and product pages that give a single object room to breathe. It’s the kind of layout you’d normally hire a designer for.",
-        "And because makers usually run on thin margins, we don’t take a cut. There’s no platform fee on your sales — you pay only your payment processor’s standard rate. Ninety days free to start, then plans from $15.17 a month billed yearly ($182 a year), with unlimited products on every tier — including the Starter plan people open their first shop on.",
+        "And because makers usually run on thin margins, we don’t take a cut. There’s no platform fee on your sales — you pay only your payment processor’s standard rate. Ninety days free to start, then plans from $15.17 a month billed yearly ($182 a year), with unlimited products on every tier — including the Studio plan people open their first shop on.",
       ]}
       competitorName="Generic platforms"
       comparisonNote="Most mainstream platforms are tuned for high-SKU catalogues and add fees or design costs that hit small makers hardest."
@@ -74,7 +74,7 @@ export default function EcommerceForMakersPage() {
           heading: "Margins that survive the sale",
           body: [
             "When you make things by hand, every percentage point matters. Mark8ly adds nothing to your sales — no platform fee, no per-order surcharge. Standard payment processor rates apply, and that’s it.",
-            "The Starter plan is priced for a first shop and still carries unlimited products and orders — list a considered range or a deep archive, it costs the same. What you gain further up is more storefronts, more images per product, and deeper API access.",
+            "The Studio plan is priced for a first shop and still carries unlimited products and orders — list a considered range or a deep archive, it costs the same. If you outgrow one storefront, talk to us.",
           ],
         },
         {
@@ -105,12 +105,12 @@ export default function EcommerceForMakersPage() {
         {
           question: "How much does it cost to sell handmade goods here?",
           answer:
-            "There’s no platform fee on your sales. You pay only your payment processor’s standard rate. Plans start at $15.17 a month billed yearly ($182 a year) after 90 days free, with a Starter tier for first-time shops.",
+            "There’s no platform fee on your sales. You pay only your payment processor’s standard rate. Plans start at $15.17 a month billed yearly ($182 a year) after 90 days free, on the Studio plan, built for first-time shops.",
         },
         {
           question: "How many products can I list?",
           answer:
-            "As many as you like — products and orders are unlimited on every plan, Starter included.",
+            "As many as you like — products and orders are unlimited on the Studio plan.",
         },
         {
           question: "Do I need to be technical?",

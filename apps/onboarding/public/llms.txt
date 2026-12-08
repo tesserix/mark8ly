@@ -23,6 +23,7 @@ The project is pre-launch. The marketing site at https://mark8ly.com is the prim
 - [Etsy alternative](https://mark8ly.com/etsy-alternative): For sellers who want their own website rather than a marketplace listing.
 - [Ecommerce for makers](https://mark8ly.com/ecommerce-for-makers): For makers and handmade sellers.
 - [Sell online in India](https://mark8ly.com/sell-online-india): UPI, wallets, and local cards for Indian merchants.
+- [Sell online in Australia](https://mark8ly.com/sell-online-australia): Prices in Australian dollars, compared with Shopify and Big Cartel.
 
 ## Pricing
 

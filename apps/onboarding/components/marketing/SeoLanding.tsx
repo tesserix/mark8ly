@@ -78,6 +78,8 @@ export interface SeoLandingProps {
   /** Optional one-line framing above the comparison table. */
   comparisonNote?: string;
   comparison: ReadonlyArray<SeoComparisonRow>;
+  /** Optional price + feature table, rendered after the side-by-side. */
+  featureTable?: ReactNode;
   /** Editorial body sections, rendered as an asymmetric list. */
   sections: ReadonlyArray<SeoSection>;
   faq: ReadonlyArray<FaqItem>;
@@ -158,6 +160,7 @@ export function SeoLanding({
   competitorName,
   comparisonNote,
   comparison,
+  featureTable,
   sections,
   faq,
   ctaHeading,
@@ -282,6 +285,8 @@ export function SeoLanding({
           </table>
         </div>
       </section>
+
+      {featureTable}
 
       {/* Body sections — asymmetric, sticky heading column. */}
       <section className="border-t border-border-subtle py-16 sm:py-24">

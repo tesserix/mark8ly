@@ -3,12 +3,13 @@ import { test, expect } from "@playwright/test";
 import { metadata as shopifyMetadata } from "../../app/shopify-alternative/page";
 import { metadata as makersMetadata } from "../../app/ecommerce-for-makers/page";
 import { metadata as indiaMetadata } from "../../app/sell-online-india/page";
+import { metadata as australiaMetadata } from "../../app/sell-online-australia/page";
 import { metadata as etsyMetadata } from "../../app/etsy-alternative/page";
 import robots from "../../app/robots";
 import sitemap from "../../app/sitemap";
 
 /**
- * Issue #994 — the four comparison landing pages (#151, #602) are the
+ * Issue #994 — the comparison landing pages (#151, #602) are the
  * routes built to capture buying-intent search traffic, and until now the
  * only SEO contract tests covered /help and /integrations (#149). This
  * locks in, from the source of truth each thing is rendered from, that
@@ -24,6 +25,7 @@ const PAGES = [
   ["/shopify-alternative", shopifyMetadata],
   ["/ecommerce-for-makers", makersMetadata],
   ["/sell-online-india", indiaMetadata],
+  ["/sell-online-australia", australiaMetadata],
   ["/etsy-alternative", etsyMetadata],
 ] as const;
 
@@ -54,7 +56,7 @@ test.describe("comparison page metadata", () => {
     });
   }
 
-  test("the four pages do not share a title or description", () => {
+  test("the comparison pages do not share a title or description", () => {
     const titles = PAGES.map(([, m]) => String(m.title));
     const descriptions = PAGES.map(([, m]) => String(m.description));
     expect(new Set(titles).size).toBe(PAGES.length);

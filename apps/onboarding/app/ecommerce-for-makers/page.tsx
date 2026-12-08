@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ComparisonTable } from "@/components/marketing/ComparisonTable";
 import { SeoLanding } from "@/components/marketing/SeoLanding";
 
 export const metadata: Metadata = {
@@ -62,6 +63,7 @@ export default function EcommerceForMakersPage() {
           them: "Partial / CSV export",
         },
       ]}
+      featureTable={<ComparisonTable region="global" />}
       sections={[
         {
           heading: "Your work, shown properly",

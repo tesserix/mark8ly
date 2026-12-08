@@ -175,3 +175,29 @@ OpenBao entries; retire those only after AWS has served every store.
 ## Not here yet
 
 Leaving the SES sandbox, Pub/Sub→SNS/SQS (merchant push), custom-domain certificates (CloudFront/ACM), the personalisation upload sweep (GCS-only), Zitadel (off), alarms. Crons run in-process in Backend (`IN_PROCESS_SWEEPS`), so keep it at one task.
+
+## Shared development Postgres transition
+
+Development now references the existing foundation contract at
+`/platform/postgres/{resource-id,security-group-id}` instead of creating a
+product RDS. Production's existing ownership is unchanged. The existing lookup
+secret tag remains on RDS so the same migration credential is read; app
+credential parameter paths and database names stay product-specific.
+
+This source change must not be blindly deployed over the old managed SST state:
+first capture state, publish/verify metadata, freeze automated dev deployment,
+and use the reviewed SST state-only release for the database's managed children
+and database security group. SST `state remove` does not delete physical objects,
+but a name of `Db` matches both the component and group; release children first
+and retain/recreate the component as the read-only reference. Verify the next
+SST preview has no physical database deletion/replacement before deployment.
+The new `Shared Postgres reference preview` workflow only previews and keeps raw
+state/recipient inputs out of logs. Shared-resource adoption belongs to the
+`aws-foundation/shared/development/postgres` stack, which verifies release of all
+SST ownership before adoption. Recheck that proof immediately before applying a
+fresh saved foundation plan; never apply an old handoff plan after another deploy.
+
+The shared instance and its secret, subnet/parameter groups and security group
+must survive a development product teardown. Existing `openfga` storage is not
+removed by this transition. Any role/data retirement or migration requires its
+own reviewed plan and applicable approval.

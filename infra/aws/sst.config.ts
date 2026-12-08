@@ -147,6 +147,12 @@ export default $config({
     // internal calls with the same two parameters the marketplace half uses for the other side.
     // Google sign-in (sellers in admin, shoppers on storefronts), handled by marketplace-api.
     // Its two parameters must exist before a stage turns this on: a missing one stops the API.
+    const sharedResendArn = prod ? undefined : (await aws.ssm.getParameter({
+      name: "/platform/development/messaging/resend-api-key-arn", withDecryption: false,
+    })).value;
+    if (sharedResendArn && !sharedResendArn.startsWith(`arn:aws:secretsmanager:${region}:${account}:secret:/shared/development/resend/api-key-`)) {
+      throw new Error("Shared Resend credential must belong to development in this account and region");
+    }
     const googleSignin = !prod;
     const marketplaceSecrets: Record<string, string> = {
       DATABASE_URL: "marketplace-api/database-url",
@@ -164,18 +170,20 @@ export default $config({
       STRIPE_BILLING_SECRET_KEY: "stripe/billing-secret-key",
       STRIPE_BILLING_WEBHOOK_SECRET: "stripe/billing-webhook-secret",
       // Copied unchanged from OpenBao (homechef/homechef-api/fe3dr-resend-api-key, shared).
-      RESEND_API_KEY: "resend/api-key",
+      RESEND_API_KEY: sharedResendArn ?? "resend/api-key",
       // Signing secret of the Resend webhook pointed at admin.<base>/webhooks/resend.
       RESEND_WEBHOOK_SECRET: "resend/webhook-secret",
       ...(googleSignin ? { GOOGLE_CLIENT_ID: "google/client-id", GOOGLE_CLIENT_SECRET: "google/client-secret" } : {}),
     };
     const asLambdaSsm = (s: Record<string, string>) => ({
-      SSM_ENV: Object.entries(s).map(([k, v]) => `${k}=${ssmPrefix}/${v}`).join(","),
+      SSM_ENV: Object.entries(s).map(([k, v]) => `${k}=${v.startsWith("arn:") ? v : `${ssmPrefix}/${v}`}`).join(","),
     });
     const asTaskSsm = (s: Record<string, string>) =>
-      Object.fromEntries(Object.entries(s).map(([k, v]) => [k, paramArn(v)]));
+      Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.startsWith("arn:") ? v : paramArn(v)]));
     const ssmRead = (s: Record<string, string>) => [
-      { actions: ["ssm:GetParameter"], resources: [...new Set(Object.values(s))].map(paramArn) },
+      { actions: ["ssm:GetParameter"], resources: [...new Set(Object.values(s))].filter(v => !v.startsWith("arn:")).map(paramArn) },
+      ...([...new Set(Object.values(s))].some(v => v.startsWith("arn:aws:secretsmanager:"))
+        ? [{ actions: ["secretsmanager:GetSecretValue"], resources: [...new Set(Object.values(s))].filter(v => v.startsWith("arn:aws:secretsmanager:")) }] : []),
       // SecureStrings use the account's aws/ssm key; decrypt only through SSM.
       {
         actions: ["kms:Decrypt"],
@@ -338,11 +346,11 @@ export default $config({
               KMS_KEY_ARN: cognitoMailKey.arn,
               EMAIL_FROM: resendFrom,
               EMAIL_RECIPIENT_ALLOWLIST: emailAllowlist,
-              SSM_ENV: `RESEND_API_KEY=${ssmPrefix}/resend/api-key`,
+              SSM_ENV: `RESEND_API_KEY=${sharedResendArn ?? `${ssmPrefix}/resend/api-key`}`,
             },
             permissions: [
               { actions: ["kms:Decrypt"], resources: [cognitoMailKey.arn] },
-              { actions: ["ssm:GetParameter"], resources: [paramArn("resend/api-key")] },
+              ...(sharedResendArn ? [{ actions: ["secretsmanager:GetSecretValue"], resources: [sharedResendArn] }] : [{ actions: ["ssm:GetParameter"], resources: [paramArn("resend/api-key")] }]),
               {
                 actions: ["kms:Decrypt"],
                 resources: ["*"],

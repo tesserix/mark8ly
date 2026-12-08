@@ -66,3 +66,22 @@ describe("loadSsmEnv", () => {
     expect(f).not.toHaveBeenCalled();
   });
 });
+
+describe("Secrets Manager references", () => {
+  afterEach(() => { delete process.env.MANAGER_TEST_SECRET; });
+  it("reads a plain secret through the local extension without exposing its value", async () => {
+    const arn = "arn:aws:secretsmanager:ap-south-1:737498657979:secret:/shared/development/resend/api-key-test";
+    const f = vi.fn(async () => Response.json({ SecretString: "synthetic-key" }));
+    await loadSsmEnv(`MANAGER_TEST_SECRET=${arn}`, f);
+    const [input, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    const url = new URL(input);
+    expect(url.pathname).toBe("/secretsmanager/get");
+    expect(url.searchParams.get("secretId")).toBe(arn);
+    expect(new Headers(init.headers).has("X-Aws-Parameters-Secrets-Token")).toBe(true);
+    expect(process.env.MANAGER_TEST_SECRET).toBe("synthetic-key");
+  });
+  it("rejects an empty secret", async () => {
+    const f = vi.fn(async () => Response.json({ SecretString: "" }));
+    await expect(loadSsmEnv("MANAGER_TEST_SECRET=arn:aws:secretsmanager:ap-south-1:737498657979:secret:test", f)).rejects.toThrow();
+  });
+});

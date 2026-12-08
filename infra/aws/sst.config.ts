@@ -10,6 +10,8 @@
 // background loops and crons. Migrations are one-off Fargate tasks. Sign-in is Cognito
 // (sellers and shoppers pools), mail is SES, roles live in Postgres (AUTHZ_BACKEND=postgres).
 
+import { verifySharedDevelopment } from "./scripts/shared-development.mjs";
+
 const ACCOUNTS: Record<string, string> = {
   development: "737498657979",
   production: "838547582458",
@@ -65,20 +67,21 @@ export default $config({
     }).value;
 
     // ─── Network (owned by aws-foundation) ──────────────────────────────
-    const net = (n: string) => aws.ssm.getParameterOutput({ name: `/platform/network/${n}` }).value;
+    const net = (n: string) => aws.ssm.getParameterOutput({ name: `${prod ? "/platform/network" : "/platform/development-next/network"}/${n}` }).value;
     const vpcId = net("vpc-id");
     const privateSubnets = net("private-subnet-ids").apply((v) => v.split(","));
     const vpcCidr = aws.ec2.getVpcOutput({ id: vpcId }).cidrBlock;
 
-    const appSg = new aws.ec2.SecurityGroup("App", {
-      vpcId,
+    const legacyVpcId = prod ? vpcId : "vpc-00fc458c02b82ce74";
+    const legacyAppSg = new aws.ec2.SecurityGroup("App", {
+      vpcId: legacyVpcId,
       description: "mark8ly Lambdas and Fargate tasks",
       // The backend task's internal API (8087) and, while it runs, OpenFGA (8080), reached by the Lambdas.
       ingress: (keepOpenfga ? [8080, 8087] : [8087]).map((port) => ({ protocol: "tcp", fromPort: port, toPort: port, self: true })),
       egress: [{ protocol: "-1", fromPort: 0, toPort: 0, cidrBlocks: ["0.0.0.0/0"] }],
     });
     const sharedPostgres = (field: string) =>
-      aws.ssm.getParameterOutput({ name: `/platform/postgres/${field}`, withDecryption: false }).value;
+      aws.ssm.getParameterOutput({ name: `${prod ? "/platform/postgres" : "/platform/development-next/postgres"}/${field}`, withDecryption: false }).value;
     const dbSg = prod
       ? new aws.ec2.SecurityGroup("Db", {
           vpcId,
@@ -87,10 +90,29 @@ export default $config({
         })
       : aws.ec2.SecurityGroup.get("Db", sharedPostgres("security-group-id"));
 
-    const namespace = new aws.servicediscovery.PrivateDnsNamespace("Internal", {
+    // Retain legacy SG/namespace until the old RDS ingress dependencies are retired.
+    const legacyNamespace = new aws.servicediscovery.PrivateDnsNamespace("Internal", {
       name: `mark8ly.internal`,
+      vpc: legacyVpcId,
+    });
+    const namespace = prod ? legacyNamespace : new aws.servicediscovery.PrivateDnsNamespace("SharedInternal", {
+      name: "mark8ly.shared.internal",
       vpc: vpcId,
     });
+    const appSg = prod ? legacyAppSg : aws.ec2.SecurityGroup.get("SharedApp", sharedPostgres("clients/mark8ly/security-group-id"));
+    const sharedInstance = prod ? undefined : aws.rds.getInstanceOutput({
+      dbInstanceIdentifier: sharedPostgres("instance-id"),
+    });
+    const sharedHost = sharedInstance && $util.all([sharedInstance, vpcId,
+      aws.rds.getSubnetGroupOutput({name: sharedInstance.dbSubnetGroup}).vpcId,
+      aws.ec2.getSecurityGroupOutput({id: appSg.id}).vpcId,
+    ]).apply(([instance, network, databaseNetwork, clientNetwork]) => {
+      if (network !== databaseNetwork || network !== clientNetwork) throw new Error("Shared dev network mismatch");
+      return verifySharedDevelopment({...instance, vpcId: network});
+    });
+    const sharedAdmin = prod ? undefined : $util.secret(aws.secretsmanager.getSecretVersionOutput({
+      secretId: sharedPostgres("admin-secret-arn"),
+    }).secretString).apply(value => JSON.parse(value) as {username: string; password: string});
 
     // ─── Database ───────────────────────────────────────────────────────
     // Development references the foundation-owned instance; production retains its existing owner.
@@ -109,7 +131,12 @@ export default $config({
             },
           },
         })
-      : sst.aws.Postgres.get("Db", { id: sharedPostgres("resource-id") });
+      : {
+          host: sharedHost!,
+          port: sharedInstance!.port,
+          username: sharedAdmin!.username,
+          password: sharedAdmin!.password,
+        };
     const migratorUrl = (database: string) =>
       $interpolate`postgres://${db.username}:${db.password.apply(encodeURIComponent)}@${db.host}:${db.port}/${database}?sslmode=require`;
     const migratorParam = new aws.ssm.Parameter("MarketplaceMigratorUrl", {
@@ -426,7 +453,7 @@ export default $config({
 
     const marketplaceEnv = {
       ENV: "prod",
-      ...(prod ? {} : { DATABASE_ENDPOINT_REVISION: db.host }),
+      ...(prod ? {} : { DATABASE_ENDPOINT_REVISION: db.host, DB_MAX_OPEN_CONNS: "2" }),
       ENCRYPTION_MODE: "aes",
       SHIPPING_SECRET_STORE: "inline", // tenant carrier secrets move to SSM in a later step
       // Stripe webhooks are registered against this host; unset, dev would claim prod's endpoint.
@@ -488,8 +515,9 @@ export default $config({
       // The workers container runs in admin mode: domain SSL checks and the white-label cron.
       permissions: [mediaObjects, ...authPermissions, ...domainPermissions],
       architecture: "arm64",
-      cpu: "0.5 vCPU",
-      memory: "1 GB",
+      cpu: prod ? "0.5 vCPU" : "0.25 vCPU",
+      memory: prod ? "1 GB" : "0.5 GB",
+      wait: true,
       // Rollout 1's tasks fail until MarketplaceMigrate runs (exact schema version); a rollback
       // would leave ECS on the old revision, which then fails too. Keep the new one.
       transform:
@@ -611,6 +639,7 @@ export default $config({
         architecture: "arm64",
         memory: "512 MB",
         timeout: "30 seconds",
+        ...(prod ? {} : { concurrency: { reserved: 2 } }),
         vpc: { privateSubnets, securityGroups: [appSg.id] },
         layers: [lwaLayer, ssmLayer],
         // shortcut: IAM-only URLs. On GKE, Istio fronted these services; until the CloudFront

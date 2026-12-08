@@ -72,6 +72,7 @@ func (m *Migrator) Up() error {
 	if err != nil {
 		return err
 	}
+	defer func() { _, _ = mig.Close() }()
 	if err := mig.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return fmt.Errorf("migrate: up: %w", err)
 	}
@@ -84,6 +85,7 @@ func (m *Migrator) Down(n int) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _, _ = mig.Close() }()
 	if err := mig.Steps(-n); err != nil {
 		return fmt.Errorf("migrate: down %d: %w", n, err)
 	}
@@ -97,6 +99,7 @@ func (m *Migrator) Version() (version uint, dirty bool, err error) {
 	if err != nil {
 		return 0, false, err
 	}
+	defer func() { _, _ = mig.Close() }()
 	v, d, vErr := mig.Version()
 	if vErr != nil && !errors.Is(vErr, migrate.ErrNilVersion) {
 		return 0, false, vErr

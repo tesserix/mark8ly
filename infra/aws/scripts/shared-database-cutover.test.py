@@ -42,7 +42,7 @@ class LogicalRestoreTest(unittest.TestCase):
                             "-l",
                             str(root / f"pg{index}.log"),
                             "-o",
-                            f"-p {port} -h 127.0.0.1",
+                            f"-p {port} -h 127.0.0.1 -k {root}",
                             "-w",
                             "start",
                         ],

@@ -230,7 +230,7 @@ export function Pricing({ catalogue }: PricingProps) {
 
         {/* Wording mirrors /security §9; keep the two in step. */}
         <p className="mt-3 text-sm text-foreground-tertiary">
-          Card payments are handled by Stripe, Razorpay and Cashfree Payments;
+          Card payments are handled by Stripe and Razorpay;
           Mark8ly never stores full card numbers.{' '}
           <Link href="/security" className="underline underline-offset-4">
             How we keep payments secure

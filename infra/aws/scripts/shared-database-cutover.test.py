@@ -75,8 +75,20 @@ class LogicalRestoreTest(unittest.TestCase):
                     "CREATE TABLE retained(id int); INSERT INTO retained VALUES (42);",
                     db="roamie_development",
                 )
+                module.sql(
+                    target,
+                    "CREATE ROLE roamie_app LOGIN; CREATE ROLE marketplace_app LOGIN;",
+                    db="postgres",
+                )
                 module.dump(source, "mark8ly-final.dump")
                 module.restore(target)
+                self.assertEqual(
+                    module.sql(
+                        target,
+                        "SELECT has_database_privilege('roamie_app','mark8ly_marketplace_api','CONNECT');",
+                    ),
+                    "f",
+                )
                 self.assertEqual(module.inventory(source), module.inventory(target))
                 self.assertEqual(module.sequences(source), module.sequences(target))
                 self.assertEqual(

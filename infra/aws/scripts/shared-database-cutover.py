@@ -139,6 +139,14 @@ def dump(env, name):
     print("Captured protected logical backup:", name, flush=True)
 
 
+def isolate_target(env):
+    sql(
+        env,
+        "REVOKE ALL ON DATABASE mark8ly_marketplace_api FROM PUBLIC; GRANT CONNECT ON DATABASE mark8ly_marketplace_api TO marketplace_app;",
+        db="postgres",
+    )
+
+
 def restore(env):
     with open(root / "restore.log", "w") as err:
         p = subprocess.run(
@@ -158,6 +166,58 @@ def restore(env):
     assert p.returncode == 0, (
         "Restore failed; leave old writers fenced and inspect protected restore.log"
     )
+    isolate_target(env)
+
+
+def verify_copy(source, target):
+    assert (root / "freeze-started.json").exists()
+    assert (root / "mark8ly-final.dump").exists()
+    old = connection(source_id, 55441)
+    new = connection(target_id, 55442)
+    assert (
+        sql(old, "SELECT rolcanlogin FROM pg_roles WHERE rolname='marketplace_app';")
+        == "f"
+    )
+    isolate_target(new)
+    before = json.loads((root / "final-source-tables.json").read_text())
+    seq = json.loads((root / "final-source-sequences.json").read_text())
+    after = inventory(new)
+    assert before == after, "Restored table counts or digests differ"
+    assert seq == sequences(new), "Restored sequence state differs"
+    assert (
+        sql(
+            new,
+            "SELECT has_database_privilege('roamie_app','mark8ly_marketplace_api','CONNECT');",
+        )
+        == "f"
+    )
+    assert (
+        sql(
+            new,
+            "SELECT has_database_privilege('marketplace_app','roamie_development','CONNECT');",
+        )
+        == "f"
+    )
+    assert (
+        sql(new, "SELECT rolcanlogin FROM pg_roles WHERE rolname='marketplace_app';")
+        == "t"
+    )
+    snapshot = json.loads((root / "final-snapshot.json").read_text())["DBSnapshot"][
+        "DBSnapshotIdentifier"
+    ]
+    save("restored-target-tables.json", after)
+    save(
+        "copy-complete.json",
+        {
+            "time": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "tables": len(before),
+            "rows": sum(t["count"] for t in before),
+            "snapshot": snapshot,
+            "source": source["DbiResourceId"],
+            "target": target["DbiResourceId"],
+        },
+    )
+    print("Latest Mark8ly data and product isolation reconciled", flush=True)
 
 
 def freeze_copy(source, target):
@@ -362,9 +422,15 @@ def switch(source, target):
 if __name__ == "__main__":
     os.umask(0o077)
     assert root.is_dir() and not root.is_symlink()
-    assert len(sys.argv) == 2 and sys.argv[1] in ["freeze-copy", "switch"]
+    assert len(sys.argv) == 2 and sys.argv[1] in [
+        "freeze-copy",
+        "verify-copy",
+        "switch",
+    ]
     source, target = validate()
     if sys.argv[1] == "freeze-copy":
         freeze_copy(source, target)
+    elif sys.argv[1] == "verify-copy":
+        verify_copy(source, target)
     else:
         switch(source, target)

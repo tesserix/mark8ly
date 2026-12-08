@@ -13,7 +13,7 @@ import (
 // ssmExtensionURL is the AWS Parameters and Secrets Lambda Extension's local endpoint.
 var ssmExtensionURL = "http://localhost:2773/systemsmanager/parameters/get"
 
-// loadSSMEnv sets environment variables from SSM SecureString parameters, read through the
+// loadSSMEnv sets environment variables from SSM parameters or plain Secrets Manager ARNs through the
 // Parameters and Secrets Lambda Extension. SSM_ENV lists NAME=/parameter/path pairs separated
 // by commas; it is set only on Lambda (Fargate injects the same parameters natively), so this
 // is a no-op everywhere else. A variable that is already set is left alone. Values are never
@@ -32,7 +32,18 @@ func loadSSMEnv() error {
 		if _, set := os.LookupEnv(name); set {
 			continue
 		}
-		req, err := http.NewRequest(http.MethodGet, ssmExtensionURL+"?withDecryption=true&name="+url.QueryEscape(path), nil)
+		endpoint := ssmExtensionURL + "?withDecryption=true&name=" + url.QueryEscape(path)
+		secret := strings.HasPrefix(path, "arn:aws:secretsmanager:")
+		if secret {
+			target, err := url.Parse(ssmExtensionURL)
+			if err != nil {
+				return err
+			}
+			target.Path = "/secretsmanager/get"
+			target.RawQuery = url.Values{"secretId": {path}}.Encode()
+			endpoint = target.String()
+		}
+		req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 		if err != nil {
 			return err
 		}
@@ -41,7 +52,10 @@ func loadSSMEnv() error {
 		if err != nil {
 			return fmt.Errorf("SSM_ENV: read %s for %s: %w", path, name, err)
 		}
-		var body struct{ Parameter struct{ Value string } }
+		var body struct {
+			Parameter    struct{ Value string }
+			SecretString string
+		}
 		err = json.NewDecoder(resp.Body).Decode(&body)
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
@@ -50,7 +64,14 @@ func loadSSMEnv() error {
 		if err != nil {
 			return fmt.Errorf("SSM_ENV: decode %s for %s: %w", path, name, err)
 		}
-		if err := os.Setenv(name, body.Parameter.Value); err != nil {
+		value := body.Parameter.Value
+		if secret {
+			value = body.SecretString
+		}
+		if value == "" {
+			return fmt.Errorf("SSM_ENV: empty value for %s", name)
+		}
+		if err := os.Setenv(name, value); err != nil {
 			return err
 		}
 	}

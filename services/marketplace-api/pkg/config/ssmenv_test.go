@@ -50,3 +50,30 @@ func TestLoadSSMEnv(t *testing.T) {
 		t.Error("a malformed entry must fail the boot")
 	}
 }
+
+func TestLoadSecretsManagerEnv(t *testing.T) {
+	const arn = "arn:aws:secretsmanager:ap-south-1:737498657979:secret:/shared/development/resend/api-key-test"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/secretsmanager/get" || r.URL.Query().Get("secretId") != arn {
+			t.Errorf("incorrect Secrets Manager request")
+		}
+		if r.Header.Get("X-Aws-Parameters-Secrets-Token") != "session-token" {
+			t.Error("missing session token")
+		}
+		_, _ = w.Write([]byte(`{"SecretString":"synthetic-key"}`))
+	}))
+	defer srv.Close()
+	old := ssmExtensionURL
+	ssmExtensionURL = srv.URL + "/systemsmanager/parameters/get"
+	defer func() { ssmExtensionURL = old }()
+	t.Setenv("AWS_SESSION_TOKEN", "session-token")
+	t.Setenv("SSM_ENV", "MANAGER_TEST_SECRET="+arn)
+	os.Unsetenv("MANAGER_TEST_SECRET")
+	defer os.Unsetenv("MANAGER_TEST_SECRET")
+	if err := loadSSMEnv(); err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("MANAGER_TEST_SECRET") != "synthetic-key" {
+		t.Error("secret was not loaded")
+	}
+}

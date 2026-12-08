@@ -629,7 +629,7 @@ export default $config({
         bundle,
         handler: "bootstrap",
         architecture: "arm64",
-        memory: "512 MB",
+        memory: prod ? "512 MB" : "256 MB",
         timeout: "30 seconds",
         ...(prod ? {} : { concurrency: { reserved: 2 } }),
         vpc: { privateSubnets, securityGroups: appSecurityGroups },

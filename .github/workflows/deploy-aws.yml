@@ -1,9 +1,10 @@
-name: Deploy (AWS development)
+name: Deploy (AWS)
 
-# Deploys infra/aws (SST) to the development account. Credentials come from
-# GitHub OIDC: the github-deploy role in the development account trusts only
-# jobs running in this repo's `development` environment
-# (aws-foundation/modules/github-deploy).
+# Deploys infra/aws (SST). Development: after CI on main, or by hand. Production: only through
+# promote-prod.yml, which calls this workflow (workflow_call) so both stages run the same steps.
+# Credentials come from GitHub OIDC: each account's github-deploy role trusts only jobs running
+# in this repo's environment of the same name (aws-foundation/modules/github-deploy). The
+# `production` environment has a required reviewer, which is the promotion approval.
 
 on:
   workflow_run:
@@ -17,37 +18,53 @@ on:
         type: choice
         options: [full, reference-only]
         default: full
+  workflow_call:
+    inputs:
+      stage:
+        type: string
+        required: true
+      sha:
+        type: string
+        required: true
+      mode:
+        type: string
+        default: full
 
 concurrency:
-  group: deploy-aws-development
+  group: deploy-aws-${{ inputs.stage || 'development' }}
   cancel-in-progress: false
 
 permissions:
   contents: read
   checks: read
   id-token: write
+  statuses: write # marks the commit deployed/<stage>, which promote-prod.yml requires
 
 jobs:
   deploy:
-    name: sst deploy --stage development
+    name: sst deploy --stage ${{ inputs.stage || 'development' }}
     # The Lambdas and ECS tasks are arm64; building their images natively avoids QEMU.
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    if: ${{ inputs.stage != '' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
     runs-on: ubuntu-24.04-arm
-    environment: development
+    environment: ${{ inputs.stage || 'development' }}
     timeout-minutes: 90
     env:
       AWS_REGION: ap-south-1
+      STAGE: ${{ inputs.stage || 'development' }}
+      ACCOUNT: ${{ inputs.stage == 'production' && '838547582458' || '737498657979' }}
+      DEPLOYMENT_SHA: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
+      # Production only: writes the CloudFront certificate validation record in the Cloudflare zone.
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # SES sandbox recipients (a JSON array of addresses): an environment secret
       # because the list holds personal addresses that stay out of git.
       DEV_RECIPIENTS: ${{ secrets.DEV_RECIPIENTS }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ env.DEPLOYMENT_SHA }}
       - name: Require passing CI for this deployment source
         env:
           GH_TOKEN: ${{ github.token }}
-          DEPLOYMENT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
           umask 077
@@ -57,13 +74,17 @@ jobs:
           node infra/aws/scripts/ci-gate.mjs "$DEPLOYMENT_SHA" "$capture"
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
-          role-to-assume: arn:aws:iam::737498657979:role/github-deploy
+          role-to-assume: arn:aws:iam::${{ env.ACCOUNT }}:role/github-deploy
           aws-region: ap-south-1
           role-duration-seconds: 7200
       - name: Check identity and inputs
         run: |
           aws sts get-caller-identity --query Arn --output text
-          test -n "$DEV_RECIPIENTS" || { echo "::error::DEV_RECIPIENTS is not set on the development environment"; exit 1; }
+          if [ "$STAGE" = development ]; then
+            test -n "$DEV_RECIPIENTS" || { echo "::error::DEV_RECIPIENTS is not set on the development environment"; exit 1; }
+          else
+            test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN is not set on the production environment"; exit 1; }
+          fi
       - name: Skip when infra/aws is absent
         id: infra
         run: |
@@ -91,16 +112,16 @@ jobs:
           capture=$(mktemp)
           diagnostics=$(mktemp)
           trap 'rm -f "$capture" "$diagnostics"' EXIT
-          if ! npx sst diff --stage development --json > "$capture" 2> "$diagnostics"; then
+          if ! npx sst diff --stage "$STAGE" --json > "$capture" 2> "$diagnostics"; then
             echo "::error::Shared database preview failed; private diagnostics were not published."
             exit 1
           fi
-          node scripts/postgres-diff-summary.mjs "$capture"
-          if ! npx sst deploy --stage development > "$capture" 2> "$diagnostics"; then
-            echo "::error::Development deployment failed; private diagnostics were not published."
+          node scripts/postgres-diff-summary.mjs "$capture" "$STAGE"
+          if ! npx sst deploy --stage "$STAGE" > "$capture" 2> "$diagnostics"; then
+            echo "::error::$STAGE deployment failed; private diagnostics were not published."
             exit 1
           fi
-          echo "Development deployment completed with shared database ownership guarded."
+          echo "$STAGE deployment completed with shared database ownership guarded."
       # The deploy ships code that may expect a newer schema, and the API refuses to start on a
       # mismatch. Migrate straight after (the tasks run the image this deploy just pushed), then
       # restart the Backend task so it is not left on a crash-loop from before the migration.
@@ -108,7 +129,7 @@ jobs:
         if: steps.infra.outputs.present == 'true' && inputs.mode != 'reference-only'
         run: |
           set -euo pipefail
-          cluster=$(aws ecs list-clusters --query "clusterArns[?contains(@, 'mark8ly-development-')] | [0]" --output text)
+          cluster=$(aws ecs list-clusters --query "clusterArns[?contains(@, 'mark8ly-${STAGE}-')] | [0]" --output text)
           backend=$(aws ecs list-services --cluster "$cluster" --query "serviceArns[?contains(@, 'Backend')] | [0]" --output text)
           network=$(aws ecs describe-services --cluster "$cluster" --services "$backend" --query 'services[0].networkConfiguration' --output json)
           for task in MarketplaceMigrate PlatformMigrate; do
@@ -121,5 +142,16 @@ jobs:
             echo "$task exit code: $code"
             test "$code" = "0" || { echo "::error::$task failed (exit $code); see its CloudWatch logs"; exit 1; }
           done
-          aws ecs update-service --cluster "$cluster" --service "$backend" --force-new-deployment --query 'service.serviceName' --output text
+          # A deploy wakes a development Backend that dev-sleep.yml scaled to zero.
+          wake=(); [ "$STAGE" = development ] && wake=(--desired-count 1)
+          aws ecs update-service --cluster "$cluster" --service "$backend" --force-new-deployment "${wake[@]}" --query 'service.serviceName' --output text
           aws ecs wait services-stable --cluster "$cluster" --services "$backend"
+      # Only a full deploy (code, schema, restarted Backend) counts as a stage running this commit.
+      - name: Mark commit deployed
+        if: steps.infra.outputs.present == 'true' && inputs.mode != 'reference-only'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$DEPLOYMENT_SHA" -f state=success \
+            -f context="deployed/$STAGE" -f description="Running on $STAGE" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent

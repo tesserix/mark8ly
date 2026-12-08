@@ -43,3 +43,12 @@ test("component-version metadata does not own physical database resources", () =
   const urn = "urn:pulumi:development::mark8ly::sst:aws:Postgres$sst:sst:Version::DbVersion";
   assert.equal(summarize(JSON.stringify([{ urn, op: "create" }, { urn: instance, op: "read" }])).unsafe, false);
 });
+
+test("production uses its own stage and blocks creating a database", () => {
+  const prod = "urn:pulumi:production::mark8ly::sst:aws:Postgres$aws:rds/instance:Instance::DbInstance";
+  assert.deepEqual(summarize(JSON.stringify([{urn: prod, op: "create"}]), "production"), {resources: [{name: "DbInstance", operation: "create"}], unsafe: true});
+  assert.deepEqual(summarize(JSON.stringify([{urn: prod, op: "read"}]), "production"), {resources: [{name: "DbInstance", operation: "read"}], unsafe: false});
+  // A development urn is not a production database resource.
+  assert.deepEqual(summarize(JSON.stringify([{urn: prod.replace("production", "development"), op: "create"}]), "production"), {resources: [], unsafe: false});
+  assert.throws(() => summarize("[]", "staging"));
+});

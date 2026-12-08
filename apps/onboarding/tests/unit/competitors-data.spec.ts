@@ -28,6 +28,29 @@ test.describe("competitor comparison data", () => {
     }
   });
 
+  test("every non-empty competitor cell in a sourced row has an https source URL", () => {
+    for (const region of Object.values(REGIONS)) {
+      for (const row of region.rows) {
+        if (!row.sources) continue;
+        expect(row.sources, `${region.id}/${row.label}`).toHaveLength(region.vendors.length);
+        row.sources.forEach((url, i) => {
+          const value = row.values[i + 1];
+          if (value === null) return;
+          expect(url, `${region.id}/${row.label}/${region.vendors[i]!.id}`).toMatch(/^https:\/\//);
+        });
+      }
+    }
+  });
+
+  test("the no-code, reviews, loyalty, personalisation, design and in-person rows exist in every region", () => {
+    for (const region of Object.values(REGIONS)) {
+      const labels = region.rows.map((r) => r.label);
+      for (const l of ["Set up and run without code", "Reviews", "Loyalty points", "Design changes beyond theme settings", "Sell in person"]) {
+        expect(labels, region.id).toContain(l);
+      }
+    }
+  });
+
   test("worked India costs match the stated plan and fee figures", () => {
     const byName = Object.fromEntries(
       INDIA_COST_TABLE.rows.map((r) => [r.name, r.costs]),

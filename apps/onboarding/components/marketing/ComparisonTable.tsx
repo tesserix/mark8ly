@@ -96,6 +96,18 @@ export function ComparisonTable({
                       className={`px-4 py-4 align-top ${i === 0 ? "font-medium text-foreground" : "text-foreground-secondary"}`}
                     >
                       <Cell value={value} />
+                      {i > 0 && row.sources?.[i - 1] ? (
+                        <>
+                          {" "}
+                          <a
+                            href={row.sources[i - 1]!}
+                            className={LINK}
+                            aria-label={`Source for ${data.vendors[i - 1]!.name}: ${row.label}`}
+                          >
+                            [source]
+                          </a>
+                        </>
+                      ) : null}
                     </td>
                   ))}
                 </tr>

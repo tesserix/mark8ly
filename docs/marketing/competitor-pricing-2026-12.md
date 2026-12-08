@@ -59,3 +59,36 @@ Source: https://www.instamojo.com/pricing/
 - plangate/matrix.go PlanStarter: 1 store, 25 images per product, custom domain, gift cards, reviews, returns, shipping labels enabled, 3,000 campaign emails/mo. Products unlimited (lib/plans.ts).
 - billing/trial TrialDays = 90. Prices per brief: US$19/mo, US$182/yr; INR 1,299/mo, INR 12,499/yr; A$29/mo, A$278/yr.
 - Coupons (internal/coupon), loyalty (internal/loyalty, discount/loyalty_applier), in-store sale (internal/instore) are wired in cmd/marketplace-api/main.go. Roles owner/admin/staff/viewer in internal/authz/client.go.
+
+## Feature rows added 2026-12-08 (no-code, reviews, loyalty, personalisation, design, in person)
+Each published competitor cell carries the URL below in `lib/competitors.ts` (`sources`). "—" means not documented on a vendor page we could read.
+
+Shopify (same for global, India and Australia):
+- Set up without code: "theme editor ... change your theme settings, and add, remove, edit, and rearrange content" - https://help.shopify.com/en/manual/online-store/themes/customizing-themes
+- Design beyond theme settings: "If your theme doesn't include settings for the changes that you want to make, and you're comfortable with HTML, CSS, and Liquid, then you can edit your theme code" (same page); code editor detail at https://help.shopify.com/en/manual/online-store/themes/customizing-themes/edit-code/edit-theme-code
+- Reviews: "Shopify product review apps let you collect customer feedback and display it on your storefront" - https://www.shopify.com/blog/15359677-why-online-store-owners-should-embrace-online-reviews
+- Loyalty: loyalty programs are listed as App Store apps, e.g. https://apps.shopify.com/smile-io (shows apps exist; the page does not say Shopify has no native loyalty, so the cell says "Via apps" only)
+- Personalised products: App Store category "Custom file upload apps: let customers add text or images" - https://apps.shopify.com/categories/selling-products-custom-products-custom-file-upload/all
+- Sell in person: "features included in all plans" - https://help.shopify.com/en/manual/sell-in-person (read from a search snippet of this vendor page; the page itself was not fetched). Basic's pricing page also lists "Accept payments with a phone or card reader" as included.
+- Paid apps: not claimed. We did not publish "some paid" because no source was read stating it for these categories.
+
+Big Cartel (USD plans, all regions):
+- Set up without code: Design Settings panel (fonts, colours, layout) - https://www.bigcartel.com/resources/help/article/how-to-customize-your-theme
+- Design beyond settings: "Advanced Theme Code ... for sellers who are comfortable editing HTML", "Editing code is an exclusive feature available to sellers on our premium plans" - https://www.bigcartel.com/resources/help/article/how-to-edit-your-theme-code
+- Reviews: pricing page lists "Easy-install apps for reviews and more" - https://www.bigcartel.com/pricing
+- Sell in person: "Sell in person & take payments from your phone" - https://www.bigcartel.com/pricing
+- Loyalty and personalised products: nothing on any Big Cartel page read, so "—". NOT claimed as "not available".
+
+Dukaan (India):
+- Set up without code: homepage says "Go live in 30 seconds. No code. No developers." - https://mydukaan.io
+- Loyalty: "Loyalty & referrals" is listed under the Growth plan only - https://mydukaan.io (Starter shows "—")
+- Reviews, personalisation, design beyond settings, in-person: not documented on the pages read ("Inventory · POS · Warehouses" appears in a category blurb without plan detail, so left "—").
+
+Instamojo (India): nothing for these rows on https://www.instamojo.com/pricing/ at Starter level, so all "—" (its feature list does show Product Reviews Management and Custom Fields rows without a plan column we could read in text form).
+
+mark8ly cells (from code):
+- Personalisation: plangate PlanStarter FeaturePersonalisationFields 5, FeaturePersonalisationUploadMB 15.
+- Reviews: FeatureReviews enabled; handlers/storefront/reviews.go. Loyalty: handlers/admin/routes.go /loyalty group, internal/loyalty, no plan gate in matrix.go. Gift cards: FeatureGiftCards.
+- Design: FeatureFullColorPalette and FeatureAnnouncementBar on; FeatureCustomCSS Disabled on PlanStarter.
+- In-store: handlers/admin/routes.go /in-store, gated by a store setting, not the plan. internal/instore/types.go: "Nothing is charged through mark8ly; these record how the customer paid" with methods card_external (the seller's own terminal), cash, bank_transfer, other (e.g. UPI, needs a label).
+- No-code setup: asserted by the owner; no single code reference.

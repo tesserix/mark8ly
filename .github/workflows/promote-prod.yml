@@ -1,0 +1,87 @@
+name: Promote to production
+
+# Deploys to production exactly a commit that development already runs. The commit must carry
+# a successful `deployed/development` status (set by deploy-aws.yml after a full dev deploy).
+# The `production` environment's required reviewer approves the deploy job; the summary of this
+# run shows what is being promoted before you approve.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit to promote (empty = the newest main commit that is deployed on development)
+        type: string
+        default: ""
+
+# No concurrency group here: deploy-aws.yml holds deploy-aws-production (a caller sharing its
+# callee's group deadlocks).
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Check the commit runs on development
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          deployed() { # deployed <sha> <stage>: latest status for that context is success
+            local state
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$1/statuses?per_page=100" \
+              --jq "[.[] | select(.context == \"deployed/$2\")][0].state // \"\"")
+            [ "$state" = success ]
+          }
+          if [ -n "$REQUESTED" ]; then
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REQUESTED" --jq .sha)
+          else
+            sha=""
+            for c in $(gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&per_page=50" --jq '.[].sha'); do
+              if deployed "$c" development; then sha=$c; break; fi
+            done
+          fi
+          test -n "$sha" || { echo "::error::No main commit in the last 50 is deployed on development"; exit 1; }
+          deployed "$sha" development || { echo "::error::$sha is not deployed on development; deploy and test it there first"; exit 1; }
+          position=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$sha" --jq .status)
+          case "$position" in identical|behind) ;; *) echo "::error::$sha is not on main"; exit 1 ;; esac
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+          # What changes in production: commits since the newest main commit already running there.
+          prod=""
+          for c in $(gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&per_page=100" --jq '.[].sha'); do
+            if deployed "$c" production; then prod=$c; break; fi
+          done
+          {
+            echo "## Promoting \`${sha:0:7}\` to production"
+            if [ -z "$prod" ]; then
+              echo "First production deploy (no earlier main commit marked deployed/production)."
+            elif [ "$prod" = "$sha" ]; then
+              echo "Production already runs this commit; this redeploys it."
+            else
+              echo "Production runs \`${prod:0:7}\`. Commits being promoted:"
+              echo
+              # shellcheck disable=SC2016 # backticks are literal Markdown
+              gh api "repos/$GITHUB_REPOSITORY/compare/$prod...$sha" \
+                --jq '.commits[] | "- `\(.sha[0:7])` \(.commit.message | split("\n")[0])"'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy production (needs approval)
+    needs: resolve
+    uses: ./.github/workflows/deploy-aws.yml
+    with:
+      stage: production
+      sha: ${{ needs.resolve.outputs.sha }}
+    secrets: inherit
+    permissions:
+      contents: read
+      checks: read
+      id-token: write
+      statuses: write

@@ -22,10 +22,6 @@ concurrency:
   group: deploy-aws-development
   cancel-in-progress: false
 
-concurrency:
-  group: mark8ly-aws-development
-  cancel-in-progress: false
-
 permissions:
   contents: read
   checks: read

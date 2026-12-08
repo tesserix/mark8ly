@@ -500,6 +500,7 @@
         "POST /api/v1/storefront/stores/:storeSlug/shipping-rates",
         "POST /api/v1/storefront/stores/:storeSlug/support/tickets",
         "POST /api/v1/storefront/stores/:storeSlug/tax-preview",
+        "POST /api/v1/storefront/stores/:storeSlug/unsubscribe",
         "POST /api/v1/webhooks/:storeSlug/:provider"
       ]
     }

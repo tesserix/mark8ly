@@ -10,8 +10,6 @@
 // background loops and crons. Migrations are one-off Fargate tasks. Sign-in is Cognito
 // (sellers and shoppers pools), mail is SES, roles live in Postgres (AUTHZ_BACKEND=postgres).
 
-import { verifySharedDevelopment } from "./scripts/shared-development.mjs";
-
 const ACCOUNTS: Record<string, string> = {
   development: "737498657979",
   production: "838547582458",
@@ -45,6 +43,7 @@ export default $config({
   },
 
   async run() {
+    const { verifySharedDevelopment } = await import("./scripts/shared-development.mjs");
     // Phase 2 rollout on a stage that still runs OpenFGA (development). One deploy per step:
     //   1  Cognito, SES, the sign-in settings and the AuthzImport task. The storefront gives up
     //      *.<base> (CloudFront refuses an alias that another distribution holds), so it is

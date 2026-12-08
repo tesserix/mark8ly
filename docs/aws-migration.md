@@ -77,4 +77,5 @@ New values:
       (no `DEV_RECIPIENTS` on prod: the allowlist is development-only).
 - [ ] `deploy-aws.yml` gains a manual `production` job (workflow_dispatch only).
 - [ ] SES production access: requested 2026-12-08, pending. Resend sends regardless.
+- [ ] aws-foundation `shared/prod` applied (prod-postgres, WAF ACLs); `scripts/bootstrap-db.sh production` run.
 - [ ] First deploy on an empty database; migrations; alarms live; Slack test alert received.

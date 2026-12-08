@@ -58,7 +58,7 @@ func PPPAmount(plan Plan, period Period, currency string) (Amount, bool) {
 // USD row, which the display layer renders labelled USD — the honest
 // answer for a market we do not sell in.
 var DisplayCurrencyOrder = []string{
-	"usd", "cad", "gbp", "eur", "aud", "nzd", "sgd", "inr",
+	"usd", "cad", "gbp", "eur", "aud", "nzd", "inr",
 }
 
 // FallbackCurrencies lists TS-table currencies with no Stripe Price object

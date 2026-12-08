@@ -21,8 +21,8 @@ export const metadata = {
 // services/marketplace-api/internal/shipping:
 //   - ShipEngine: AU, CA, DE, ES, FR, GB, IE, IT, NL, NZ, US
 //   - Delhivery:  IN
-// NinjaVan (ID, MY, PH, SG, TH, VN) is intentionally EXCLUDED until its
-// integration is tested end-to-end — add those codes here once it is verified.
+// NinjaVan (ID, MY, PH, SG, TH, VN) is intentionally EXCLUDED: Southeast Asia
+// is no longer offered (8 Dec 2026) and the carrier was never tested end-to-end.
 // Countries with no carrier at all (e.g. BR, JP, SA, AE) are excluded by
 // virtue of not being listed.
 const SUPPORTED_SHIPPING_COUNTRY_CODES = new Set([

@@ -6,7 +6,7 @@ import {
 } from "../../../lib/geo/countryToCurrency";
 
 describe("countryToCurrency", () => {
-  describe("core 18 billing currency mappings", () => {
+  describe("core billing currency mappings", () => {
     it.each([
       // Developed markets
       ["US", "USD"],
@@ -14,7 +14,6 @@ describe("countryToCurrency", () => {
       ["GB", "GBP"],
       ["AU", "AUD"],
       ["NZ", "NZD"],
-      ["SG", "SGD"],
       ["HK", "HKD"],
       ["JP", "JPY"],
       ["KR", "KRW"],
@@ -23,11 +22,6 @@ describe("countryToCurrency", () => {
       ["SA", "SAR"],
       // South & SE Asia — PPP-adjusted
       ["IN", "INR"],
-      ["MY", "MYR"],
-      ["ID", "IDR"],
-      ["PH", "PHP"],
-      ["TH", "THB"],
-      ["VN", "VND"],
       // Plan test cases (emerging markets)
       ["BR", "BRL"],
       ["MX", "MXN"],
@@ -100,6 +94,10 @@ describe("countryToCurrency", () => {
 
     it("returns USD for invalid country codes", () => {
       expect(countryToCurrency("ZZ")).toBe("USD");
+      // Southeast Asia was dropped (8 Dec 2026): treated as unknown.
+      for (const cc of ["SG", "MY", "ID", "PH", "TH", "VN"]) {
+        expect(countryToCurrency(cc)).toBe("USD");
+      }
       expect(countryToCurrency("123")).toBe("USD");
     });
   });
@@ -107,14 +105,13 @@ describe("countryToCurrency", () => {
   describe("SUPPORTED_CURRENCIES tuple", () => {
     it("is a readonly tuple of currency codes", () => {
       expect(Array.isArray(SUPPORTED_CURRENCIES)).toBe(true);
-      expect(SUPPORTED_CURRENCIES.length).toBeGreaterThanOrEqual(18);
+      expect(SUPPORTED_CURRENCIES.length).toBeGreaterThanOrEqual(12);
     });
 
-    it("includes all core 18 currencies", () => {
+    it("includes all core currencies", () => {
       const core = [
         "USD", "CAD", "GBP", "AUD", "NZD", "EUR",
-        "INR", "SGD", "HKD", "MYR", "IDR", "PHP",
-        "THB", "VND", "JPY", "KRW", "AED", "SAR",
+        "INR", "HKD", "JPY", "KRW", "AED", "SAR",
       ];
       for (const c of core) {
         expect(SUPPORTED_CURRENCIES).toContain(c);

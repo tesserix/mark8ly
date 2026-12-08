@@ -26,9 +26,9 @@ import {
 test.describe("pricing currency resolution (defence in depth)", () => {
   test("a visitor currency with no price row resolves to USD, labelled USD", () => {
     const starter = SHARED_PRICING_CATALOGUE.plans.find((p) => p.id === "starter")!;
-    // THB has no row anywhere in the catalogue (PPP currencies are
-    // deliberately excluded — see pricing-data.ts's doc comment).
-    const resolved = getPlanPrice(starter, "THB");
+    // A currency we no longer price (THB, after the Southeast Asia
+    // removal) must fall back to USD rather than throw.
+    const resolved = getPlanPrice(starter, "THB" as Parameters<typeof getPlanPrice>[1]);
 
     expect(resolved.currency).toBe("USD");
     expect(resolved.price.monthly).toBe(1900);
@@ -50,9 +50,8 @@ test.describe("pricing currency resolution (defence in depth)", () => {
   });
 
   test("normalizeCurrency rejects a geo-recognized but unpriceable currency", () => {
-    // TH maps to THB in COUNTRY_TO_CURRENCY (geo-targeting correctly knows
-    // Thailand uses THB) but the pricing table has no THB row, so the
-    // cookie value must not survive normalization.
+    // Southeast Asia was dropped (8 Dec 2026): the pricing table has no THB
+    // row, so the cookie value must not survive normalization.
     expect(normalizeCurrency("THB")).toBe("USD");
     expect(PRICEABLE_CURRENCIES.has("THB" as never)).toBe(false);
   });

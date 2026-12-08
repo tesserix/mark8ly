@@ -44,7 +44,7 @@ export default $config({
 
   async run() {
     const { verifySharedDevelopment } = await import("./scripts/shared-development.mjs");
-    const { sharedRuntimeImage, retainRuntimeImage } = await import("./scripts/runtime-image.mjs");
+    const { sharedRuntimeImage, retainRuntimeImage, developmentImageTag } = await import("./scripts/runtime-image.mjs");
     // Phase 2 rollout on a stage that still runs OpenFGA (development). One deploy per step:
     //   1  Cognito, SES, the sign-in settings and the AuthzImport task. The storefront gives up
     //      *.<base> (CloudFront refuses an alias that another distribution holds), so it is
@@ -505,7 +505,10 @@ export default $config({
       },
     });
 
-    const marketplaceImage = { context: "../..", dockerfile: "services/marketplace-api/Dockerfile", target: "runtime" };
+    const releaseImageTag = prod ? undefined : developmentImageTag(
+      (await import("node:child_process")).execFileSync("git", ["rev-parse", "HEAD"], {cwd: $cli.paths.root, encoding: "utf8"}).trim(),
+    );
+    const marketplaceImage = { context: "../..", dockerfile: "services/marketplace-api/Dockerfile", target: "runtime", ...(prod ? {} : {tags: [releaseImageTag!]}) };
     const openfgaImage = "openfga/openfga:v1.8.2"; // same version as GKE, so a data copy needs no migration
 
     // Lambdas reach OpenFGA on the backend task; it reaches its own sidecar on localhost.

@@ -30,8 +30,8 @@ func TestBasePriceMinorFor_CurrencyCaseAndPaddingFolded(t *testing.T) {
 func TestBasePriceMinorFor_PPPTier(t *testing.T) {
 	got := promo.BasePriceMinorFor(subscription.PlanStarter, subscription.PeriodMonthly,
 		subscription.PriceTierPPP, "inr")
-	if got != 99900 {
-		t.Fatalf("starter monthly inr = %d, want 99900", got)
+	if got != 129900 {
+		t.Fatalf("starter monthly inr = %d, want 129900", got)
 	}
 }
 
@@ -135,15 +135,23 @@ func TestValidate_CatalogBasePriceAcceptsStarterUSD(t *testing.T) {
 }
 
 // The floor still bites where the policy says it should. Starter monthly INR
-// is ₹999; 20% off is ₹799.20, eighty paise under the ₹800 floor. A real
-// base price does not disable the check, it makes it mean what it says.
+// is ₹1,299; 40% off is ₹779.40, under the ₹800 floor. A real base price does
+// not disable the check, it makes it mean what it says.
 func TestValidate_CatalogBasePriceStillEnforcesTheFloor(t *testing.T) {
 	base := promo.BasePriceMinorFor(subscription.PlanStarter, subscription.PeriodMonthly,
 		subscription.PriceTierPPP, "inr")
-	if base != 99900 {
-		t.Fatalf("base = %d, want 99900", base)
+	if base != 129900 {
+		t.Fatalf("base = %d, want 129900", base)
 	}
-	got := validateAt(t, subscription.PlanStarter, "inr", base)
+	got := promo.Validate(promo.ValidationInput{
+		SubmittedCode:  "SAVEOFFER20OFF6MONTHS", // percentCode names every code this
+		PromoCode:      percentCode(t, 4000),
+		Now:            time.Now().UTC(),
+		Plan:           subscription.PlanStarter,
+		Period:         subscription.PeriodMonthly,
+		BasePriceMinor: base,
+		Currency:       "inr",
+	})
 	if got.Accepted {
 		t.Fatal("accepted below the ₹800 absolute floor")
 	}

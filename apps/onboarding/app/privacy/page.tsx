@@ -59,7 +59,7 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong>Payment information:</strong> billing address and payment
             method details. We never store full card numbers — card data is
-            handled by Stripe, Razorpay, and Cashfree Payments.
+            handled by Stripe and Razorpay.
           </li>
           <li>
             <strong>Communications:</strong> messages you send us through
@@ -142,8 +142,7 @@ export default function PrivacyPolicyPage() {
           <li>TLS 1.2+ encryption for every connection</li>
           <li>Encryption at rest on Amazon Web Services (AES-256 for stored files)</li>
           <li>
-            PCI DSS-compliant payment routing through Stripe, Razorpay, and
-            Cashfree Payments
+            PCI DSS-compliant payment routing through Stripe and Razorpay
           </li>
           <li>APP-, GDPR-, UK GDPR-, CCPA/CPRA-, and DPDP-aligned data handling</li>
           <li>Regular dependency scanning and code review</li>

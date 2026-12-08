@@ -16,7 +16,7 @@ export default function TermsOfServicePage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Last updated · April 2026"
+        eyebrow="Last updated · December 2026"
         title={<>Terms of service.</>}
         lede="The rules of the road, written as plainly as we can make them while still being a real legal agreement."
       />
@@ -65,8 +65,7 @@ export default function TermsOfServicePage() {
           <li>Store hosting and infrastructure</li>
           <li>Product and catalogue management tools</li>
           <li>
-            Payment processing integration (via Stripe, Razorpay, and Cashfree
-            Payments)
+            Payment processing integration (via Stripe and Razorpay)
           </li>
           <li>Order management</li>
           <li>Human customer support</li>

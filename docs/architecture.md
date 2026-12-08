@@ -262,7 +262,6 @@ Which providers a store may configure is data, not code:
 and the storefront picker, **and its order is the preference order** —
 the first entry is pre-selected at checkout.
 
-- [`cashfree-webhook.md`](./cashfree-webhook.md) — Cashfree webhook setup
   runbook (endpoint, event subscriptions, signature scheme)
 - [`testing-payments.md`](./testing-payments.md) — test store, per-provider
   test-mode setup and instruments
@@ -274,7 +273,7 @@ than provider branching:
 - `CheckoutGateway` — hosts its own payment page (Stripe). Gift-card
   purchase requires this.
 - `OrderStatusGateway` — has no client-side signature, so confirmation
-  polls the provider instead (Cashfree).
+  polls the provider instead (none today; Cashfree used it until it was removed).
 
 ## Gateway JWT gate (istio-ingress)
 

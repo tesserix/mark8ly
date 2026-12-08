@@ -17,7 +17,7 @@
  *   - Visible moss focus ring on all interactive elements
  */
 
-import { useState, useCallback, useRef, KeyboardEvent } from 'react'
+import { useState, useCallback, useMemo, useRef, KeyboardEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Money, PlanBadge } from '@repo/ui/subscription'
@@ -294,7 +294,10 @@ export function PlanChangeClient({ storeId }: PlanChangeClientProps) {
   const currentPeriod: BillingPeriod = 'monthly'
 
   const handSet = HAND_SET_OPTIONS[currentPlanId]
-  const planOptions = handSet ? [STARTER_OPTION, handSet] : [STARTER_OPTION]
+  const planOptions = useMemo(
+    () => (handSet ? [STARTER_OPTION, handSet] : [STARTER_OPTION]),
+    [handSet],
+  )
 
   const [selectedPlan, setSelectedPlan] = useState<PlanId>(currentPlanId)
   const [selectedPeriod, setSelectedPeriod] =

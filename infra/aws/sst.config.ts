@@ -825,6 +825,105 @@ export default $config({
       {},
     );
 
+    // ─── Alerts: CloudWatch alarms → SNS → Slack ────────────────────────
+    // AWS Chatbot is denied by the org SCP in member accounts, so a small function posts to the
+    // Slack incoming webhook kept in SSM (slack/alerts-webhook, entered by hand).
+    const alerts = new sst.aws.SnsTopic("Alerts");
+    alerts.subscribe("AlertsToSlack", {
+      handler: "functions/alerts-to-slack.handler",
+      architecture: "arm64",
+      layers: [ssmLayer],
+      environment: { STAGE: stage, SSM_ENV: `SLACK_WEBHOOK_URL=${ssmPrefix}/slack/alerts-webhook` },
+      permissions: [
+        { actions: ["ssm:GetParameter"], resources: [paramArn("slack/alerts-webhook")] },
+        {
+          actions: ["kms:Decrypt"],
+          resources: ["*"],
+          conditions: [{ test: "StringEquals", variable: "kms:ViaService", values: [`ssm.${region}.amazonaws.com`] }],
+        },
+      ],
+    });
+    const alarm = (
+      name: string,
+      description: string,
+      args: Omit<aws.cloudwatch.MetricAlarmArgs, "alarmActions" | "okActions" | "alarmDescription" | "name">,
+    ) =>
+      new aws.cloudwatch.MetricAlarm(name, {
+        name: `mark8ly-${stage}-${name}`,
+        alarmDescription: description,
+        alarmActions: [alerts.arn],
+        okActions: [alerts.arn],
+        ...args,
+      });
+    const fiveMin = { period: 300, evaluationPeriods: 1 };
+    for (const [label, fn] of [
+      ["Admin", marketplaceAdmin],
+      ["Storefront", marketplaceStorefront],
+    ] as const) {
+      alarm(`Api${label}5xx`, `marketplace-api ${label.toLowerCase()} answered 5xx`, {
+        namespace: "AWS/Lambda",
+        metricName: "Url5xxCount",
+        dimensions: { FunctionName: fn.name },
+        statistic: "Sum",
+        comparisonOperator: "GreaterThanOrEqualToThreshold",
+        threshold: 5,
+        treatMissingData: "notBreaching",
+        ...fiveMin,
+      });
+    }
+    // Account-wide: covers the API Lambdas, the Next.js servers and the Cognito email sender.
+    alarm("LambdaErrors", "Lambda invocations failing (APIs, web servers, Cognito email sender)", {
+      namespace: "AWS/Lambda",
+      metricName: "Errors",
+      statistic: "Sum",
+      comparisonOperator: "GreaterThanOrEqualToThreshold",
+      threshold: 5,
+      treatMissingData: "notBreaching",
+      ...fiveMin,
+    });
+    // No CPU datapoints means no running task: the workers and crons are down.
+    alarm("BackendDown", "Backend (workers and crons) has no running task", {
+      namespace: "AWS/ECS",
+      metricName: "CPUUtilization",
+      dimensions: { ClusterName: cluster.nodes.cluster.name, ServiceName: backend.nodes.service.name },
+      statistic: "SampleCount",
+      comparisonOperator: "LessThanThreshold",
+      threshold: 1,
+      treatMissingData: "breaching",
+      period: 300,
+      evaluationPeriods: 2,
+    });
+    const dbDims = { DBInstanceIdentifier: db.nodes.instance.identifier };
+    alarm("DbCpu", "Postgres CPU above 80% for 15 minutes", {
+      namespace: "AWS/RDS",
+      metricName: "CPUUtilization",
+      dimensions: dbDims,
+      statistic: "Average",
+      comparisonOperator: "GreaterThanThreshold",
+      threshold: 80,
+      period: 300,
+      evaluationPeriods: 3,
+    });
+    alarm("DbStorage", "Postgres free storage below 2 GB", {
+      namespace: "AWS/RDS",
+      metricName: "FreeStorageSpace",
+      dimensions: dbDims,
+      statistic: "Minimum",
+      comparisonOperator: "LessThanThreshold",
+      threshold: 2 * 1024 ** 3,
+      ...fiveMin,
+    });
+    alarm("DbMemory", "Postgres freeable memory below 100 MB", {
+      namespace: "AWS/RDS",
+      metricName: "FreeableMemory",
+      dimensions: dbDims,
+      statistic: "Minimum",
+      comparisonOperator: "LessThanThreshold",
+      threshold: 100 * 1024 ** 2,
+      period: 300,
+      evaluationPeriods: 2,
+    });
+
     return {
       onboarding: onboardingSite.url,
       storefront: storefrontSite.url,

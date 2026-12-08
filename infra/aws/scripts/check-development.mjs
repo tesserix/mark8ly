@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { AwsClient } from 'aws4fetch';
+import { waitForBackendDeployment } from './ecs-deployment.mjs';
 
 const region = 'ap-south-1';
 const account = '737498657979';
@@ -60,7 +61,7 @@ try {
   assert.equal(dsn.username,'marketplace_app');assert.equal(dsn.pathname,'/mark8ly_marketplace_api');
   const clusters = aws('ecs','list-clusters').clusterArns.filter(a => a.split('/')[1]?.startsWith('mark8ly-development-'));
   assert.equal(clusters.length,1);
-  const service = aws('ecs','describe-services','--cluster',clusters[0],'--services','Backend').services[0];
+  const service = await waitForBackendDeployment(() => aws('ecs','describe-services','--cluster',clusters[0],'--services','Backend').services[0]);
   assert.equal(service.desiredCount,1);assert.equal(service.runningCount,1);
   assert.equal(service.deployments.length,1);assert.equal(service.deployments[0].rolloutState,'COMPLETED');
   assert(service.networkConfiguration.awsvpcConfiguration.securityGroups.includes(group));

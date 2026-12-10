@@ -259,3 +259,15 @@ describe("SignInForm — forgot password link", () => {
     expect(screen.getByRole("link", { name: /forgot password/i }).getAttribute("href")).toBe("/forgot-password");
   });
 });
+
+describe("CLI continuation", () => {
+  it("continues only after completed authentication and does not navigate to the dashboard", async () => {
+    const connected = vi.fn();
+    signInWithPassword.mockResolvedValue({ ok: true, data: { tenantId: "t1", multipleTenants: false, mfaRequired: false, emailOtpRequired: false } });
+    render(<SignInForm onAuthenticated={connected} />);
+    await fillAndSubmit();
+    await waitFor(() => expect(connected).toHaveBeenCalledOnce());
+    expect(push).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+  });
+});

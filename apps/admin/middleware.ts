@@ -84,7 +84,7 @@ export async function middleware(req: NextRequest) {
   // The nonce is per request, so the CSP can only be issued here — a
   // static next.config header cannot carry one.
   const nonce = newNonce();
-  const csp = buildCsp(nonce);
+  const csp = buildCsp(nonce, process.env.NODE_ENV, req.nextUrl.pathname === "/cli/login");
   const res = await handleRequest(req, nonce, csp);
   res.headers.set("Content-Security-Policy", csp);
   return res;
@@ -116,6 +116,11 @@ async function handleRequest(
   }
   const hostHeader = req.headers.get("host") ?? "";
   const hostKind = classifyAdminHost(hostHeader);
+
+  if (pathname === "/cli/login" || pathname === "/api/cli" || pathname.startsWith("/api/cli/")) {
+    if (hostKind.kind !== "canonical") return new NextResponse(null, { status: 404 });
+    return NextResponse.next({ request: { headers: nonced(req.headers, nonce, csp) } });
+  }
 
   // Edge guard: reject hosts the admin app should never serve. This is
   // the wildcard-subdomain check — structurally-malformed hosts get an

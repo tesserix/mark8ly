@@ -38,7 +38,7 @@
 useDefault = true
 
 [allowlist]
-description = "IndexNow ownership key, the watermark logo hostname, and the test-only AES key — none secret"
+description = "IndexNow ownership key, the watermark logo hostname, the test-only AES key and the PostHog browser key — none secret"
 regexes = [
   '''e34fd3ce8f958568aee4d51b05b53271''',
   '''^cdn\.mark8ly\.com$''',
@@ -47,6 +47,11 @@ regexes = [
   # longer or different value still fails. Replaces per-commit fingerprints, which every
   # squash-merge invalidates (the main CI run for #1195 failed that way).
   '''^0123456789abcdef0123456789abcdef$''',
+  # FOURTH ENTRY: the PostHog project key (phc_...). It is PostHog's public, write-only browser
+  # key: every visitor's browser receives it from /api/analytics-config and it can only send
+  # events, never read data. tesserix-k8s keeps the same value as plain config. Anchored to this
+  # one value; any other phc_ or real key still fails.
+  '''^phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g$''',
 ]
 paths = [
   '''apps/onboarding/public/[0-9a-f]{32}\.txt''',

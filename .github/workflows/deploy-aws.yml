@@ -136,7 +136,7 @@ jobs:
           cluster=$(aws ecs list-clusters --query "clusterArns[?contains(@, 'mark8ly-${STAGE}-')] | [0]" --output text)
           backend=$(aws ecs list-services --cluster "$cluster" --query "serviceArns[?contains(@, 'Backend')] | [0]" --output text)
           network=$(aws ecs describe-services --cluster "$cluster" --services "$backend" --query 'services[0].networkConfiguration' --output json)
-          for task in MarketplaceMigrate PlatformMigrate; do
+          for task in MarketplaceMigrate PlatformMigrate PlatformSeed; do
             def=$(aws ecs list-task-definitions --sort DESC --query 'taskDefinitionArns' --output text | tr '\t' '\n' | grep -- "-${task}:" | head -1)
             test -n "$def" || { echo "::error::no task definition for $task"; exit 1; }
             if [ "$STAGE" = development ]; then

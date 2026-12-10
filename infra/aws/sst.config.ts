@@ -591,6 +591,15 @@ export default $config({
       command: ["/usr/local/bin/platform-migrate", "up"],
       ssm: { DATABASE_URL: migratorParam.arn },
     });
+    // Reference data (countries, currencies, timezones); idempotent. Without it onboarding's
+    // country and currency pickers are empty on a fresh database.
+    new sst.aws.Task("PlatformSeed", {
+      cluster,
+      architecture: "arm64",
+      image: maintenanceImage,
+      command: ["/usr/local/bin/platform-seed"],
+      ssm: { DATABASE_URL: migratorParam.arn },
+    });
     if (keepOpenfga) {
       new sst.aws.Task("OpenfgaMigrate", {
         cluster,

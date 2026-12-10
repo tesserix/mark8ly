@@ -7,7 +7,7 @@ come from `aws-foundation`. Secrets rules are in `/AGENTS.md`.
 |---|---|
 | marketplace-api admin and storefront (the former platform-api is served by the same binary under `/platform`) | Lambda (Go binary behind the Lambda Web Adapter), `RUN_WORKERS=false`, IAM-only function URLs |
 | Background loops, crons, both outbox drainers (and OpenFGA until `rollout = 3`) | One Fargate task, `Backend` |
-| Migrations and one-off jobs | Fargate tasks: `MarketplaceMigrate`, `PlatformMigrate`, `LinkUser`; until `rollout = 3` also `OpenfgaMigrate` and `AuthzImport` |
+| Migrations and one-off jobs | Fargate tasks: `MarketplaceMigrate`, `PlatformMigrate`, `PlatformSeed` (reference data), `LinkUser`; until `rollout = 3` also `OpenfgaMigrate` and `AuthzImport` |
 | Onboarding (`<base>`), storefront (`*.<base>`) and admin (`admin.<base>`, `{slug}-admin.<base>`) | SST `Nextjs` (OpenNext on Lambda + CloudFront). Storefront and admin share the `Web` Router, which owns `*.<base>` (see below). Servers sign calls to the API function URLs with their own role and read secrets through `SSM_ENV` (`packages/aws-runtime`) |
 | Sign-in | Cognito pools `Sellers` and `Shoppers` (username = email, `USER_PASSWORD_AUTH`, app clients without a secret). `IDENTITY_PROVIDER=cognito`, `AUTH_ROUTES_ENABLED=true`, roles in Postgres (`AUTHZ_BACKEND=postgres`) |
 | Mail | Development API/worker and Cognito custom email senders use Resend from `noreply@mark8ly.com`, restricted to `DEV_RECIPIENTS`. One shared Secrets Manager ARN comes from `/platform/development/messaging/resend-api-key-arn`; no credential value is in SST state or Lambda environment variables. SES identity/event resources remain configured separately; SES sandbox approval is not required for Resend delivery. |
@@ -61,7 +61,7 @@ The config refuses any other account than the one mapped to the stage.
    | `auth/email-otp-pepper` | random, at least 16 bytes: `openssl rand -base64 32 \| tr -d '\n'` |
 
    `db/marketplace-migrator-url` is written by SST.
-4. **Migrate.** Run `OpenfgaMigrate`, `MarketplaceMigrate` and `PlatformMigrate` (`aws ecs run-task`
+4. **Migrate.** Run `OpenfgaMigrate`, `MarketplaceMigrate`, `PlatformMigrate` and `PlatformSeed` (`aws ecs run-task`
    with the task definitions SST created, in the private subnets with the `App` security group).
    Then load the OpenFGA model and the `mark8ly-platform` store, or restore them with the data copy.
    The Backend task settles once OpenFGA has its store. If its deployment already gave up while

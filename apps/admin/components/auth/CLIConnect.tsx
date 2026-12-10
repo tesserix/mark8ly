@@ -13,17 +13,24 @@ import {
 import { sealCLIToken } from "@/lib/auth/cli-browser-crypto";
 import type { CLIStore } from "@/lib/auth/cli-session";
 
+import { useHydrated } from "@/lib/use-hydrated";
+
 export function CLIConnect({
   request: input,
   initialStore,
+  initialError = null,
 }: {
   request: CLIBrowserRequest;
   initialStore: CLIStore | null;
+  initialError?: string | null;
 }) {
   const request = parseCLIBrowserRequest(input);
-  const [store, setStore] = useState(initialStore);
+  const hydrated = useHydrated();
+  const [storeOverride, setStore] = useState<CLIStore | null>();
+  const store = storeOverride === undefined ? initialStore : storeOverride;
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorOverride, setError] = useState<string | null>();
+  const error = errorOverride === undefined ? initialError : errorOverride;
   // Google navigates away; its existing callback returns to this exact connection.
   const returnUrl = `${process.env.NEXT_PUBLIC_ADMIN_URL ?? "https://admin.mark8ly.com"}/cli/login?${new URLSearchParams({ ...request })}`;
   async function signedIn() {
@@ -88,7 +95,7 @@ export function CLIConnect({
           <button
             type="button"
             onClick={connect}
-            disabled={pending}
+            disabled={!hydrated || pending}
             className="mb-4 w-full rounded-md bg-primary px-4 py-3 text-primary-foreground disabled:opacity-50"
           >
             {pending ? "Connecting…" : "Connect CLI"}
@@ -98,7 +105,7 @@ export function CLIConnect({
       {pending && !store && <p role="status">Checking store access…</p>}
       <button
         type="button"
-        disabled={pending}
+        disabled={!hydrated || pending}
         onClick={() => submitCLIResponse(request, { error: "access_denied" })}
         className="mt-4 w-full rounded-md border border-border px-4 py-3 disabled:opacity-50"
       >

@@ -28,8 +28,12 @@ export default async function CLILoginPage({
   const result = await prepareCLIConnection(request);
   return (
     <CLIConnect
+      key={request.state}
       request={request}
       initialStore={result.ok ? result.store : null}
+      initialError={
+        !result.ok && result.code !== "sign_in_required" ? result.message : null
+      }
     />
   );
 }

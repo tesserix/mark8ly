@@ -121,38 +121,35 @@ jobs:
             exit 1
           fi
           node scripts/postgres-diff-summary.mjs "$capture" "$STAGE"
+          # Production migrates before the rollout: update only the migration tasks to this
+          # commit's image, run them, then deploy the rest. The code still serving accepts the
+          # newer schema (AssertVersion), so a release with a migration has no window where the
+          # new code meets the old schema (#1234). Development keeps migrate-after: its tasks
+          # reuse the Backend's image.
+          if [ "$STAGE" = production ]; then
+            for task in MarketplaceMigrate PlatformMigrate PlatformSeed; do
+              if ! npx sst deploy --stage "$STAGE" --target "$task" > "$capture" 2> "$diagnostics"; then
+                echo "::error::$STAGE migration task $task could not be updated; private diagnostics were not published."
+                exit 1
+              fi
+            done
+            bash scripts/run-migrations.sh
+          fi
           if ! npx sst deploy --stage "$STAGE" > "$capture" 2> "$diagnostics"; then
             echo "::error::$STAGE deployment failed; private diagnostics were not published."
             exit 1
           fi
           echo "$STAGE deployment completed with shared database ownership guarded."
-      # The deploy ships code that may expect a newer schema, and the API refuses to start on a
-      # mismatch. Migrate straight after (the tasks run the image this deploy just pushed), then
-      # restart the Backend task so it is not left on a crash-loop from before the migration.
+      # Development (and a first deploy) migrate here, after the rollout: the tasks run the image
+      # this deploy just pushed. On production the migrations already ran before the rollout,
+      # so this finds nothing to apply. Then restart the Backend.
       - name: Migrate
         if: steps.infra.outputs.present == 'true' && inputs.mode != 'reference-only'
         run: |
           set -euo pipefail
+          bash infra/aws/scripts/run-migrations.sh
           cluster=$(aws ecs list-clusters --query "clusterArns[?contains(@, 'mark8ly-${STAGE}-')] | [0]" --output text)
           backend=$(aws ecs list-services --cluster "$cluster" --query "serviceArns[?contains(@, 'Backend')] | [0]" --output text)
-          network=$(aws ecs describe-services --cluster "$cluster" --services "$backend" --query 'services[0].networkConfiguration' --output json)
-          for task in MarketplaceMigrate PlatformMigrate PlatformSeed; do
-            def=$(aws ecs list-task-definitions --sort DESC --query 'taskDefinitionArns' --output text | tr '\t' '\n' | grep -- "-${task}:" | head -1)
-            test -n "$def" || { echo "::error::no task definition for $task"; exit 1; }
-            if [ "$STAGE" = development ]; then
-              image=$(aws ecs describe-task-definition --task-definition "$def" --query 'taskDefinition.containerDefinitions[0].image' --output text)
-              test "${image%%/*}" = "$ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com" || { echo "::error::Unexpected dev task registry"; exit 1; }
-              repository=${image#*/}; repository=${repository%@*}
-              digest=${image##*@}
-              aws ecr describe-images --repository-name "$repository" --image-ids "imageDigest=$digest" --query 'imageDetails[0].imageDigest' --output text >/dev/null
-            fi
-            arn=$(aws ecs run-task --cluster "$cluster" --task-definition "$def" --launch-type FARGATE \
-              --network-configuration "$network" --query 'tasks[0].taskArn' --output text)
-            aws ecs wait tasks-stopped --cluster "$cluster" --tasks "$arn"
-            code=$(aws ecs describe-tasks --cluster "$cluster" --tasks "$arn" --query 'tasks[0].containers[0].exitCode' --output text)
-            echo "$task exit code: $code"
-            test "$code" = "0" || { echo "::error::$task failed (exit $code); see its CloudWatch logs"; exit 1; }
-          done
           # A deploy wakes a development Backend that dev-sleep.yml scaled to zero.
           wake=(); [ "$STAGE" = development ] && wake=(--desired-count 1)
           aws ecs update-service --cluster "$cluster" --service "$backend" --force-new-deployment "${wake[@]}" --query 'service.serviceName' --output text

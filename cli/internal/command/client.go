@@ -121,6 +121,8 @@ func (c *client) adminURL(ctx context.Context, raw string, s store) (string, err
 		switch c.base {
 		case "https://admin.mark8ly.com":
 			return "https://" + s.Slug + "-admin.mark8ly.com", nil
+		case "https://admin.dev.mark8ly.com":
+			return "https://" + s.Slug + "-admin.dev.mark8ly.com", nil
 		case "https://admin.mark8ly.dev":
 			return "https://" + s.Slug + "-admin.mark8ly.dev", nil
 		}
@@ -131,7 +133,7 @@ func (c *client) adminURL(ctx context.Context, raw string, s store) (string, err
 		return "", err
 	}
 	u, _ := url.Parse(normalized)
-	for _, domain := range []string{"mark8ly.com", "mark8ly.dev"} {
+	for _, domain := range []string{"dev.mark8ly.com", "mark8ly.com", "mark8ly.dev"} {
 		if u.Host == s.Slug+"-admin."+domain || u.Host == s.Slug+"-admin-uat."+domain {
 			return normalized, nil
 		}

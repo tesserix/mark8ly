@@ -16,3 +16,7 @@ Failing tests first reproduced stale server-prop handling, enabled server-render
 Local checks: all 1,606 admin tests, admin typecheck, production build, and workspace ESLint passed (18 existing unused-directive warnings, zero errors). The six browser journeys passed. The new browser journey job also runs in CLI CI for admin changes, without production credentials. No database schema, secret, IAM or CLI protocol changes are required.
 
 Production release still uses the existing CI, development acceptance and named production-reviewer gates. After rollout, start a fresh CLI login; previous connection requests may have expired. Real-user acceptance requires Google sign-in, optional verification, Connect CLI, then a successful CLI status and product read.
+
+## Release security gate
+
+The first PR run passed the hosted six-journey browser job, but Go dependency audits blocked release on GO-2026-7052 in the existing Go 1.26.11 / x/net 0.62.0 baseline. The release therefore updates the pinned CI/deployment/workspace toolchain to Go 1.26.12, the CLI minimum toolchain to 1.26.12, and both backend modules to x/net 0.64.0 with its required x/* versions. The vulnerability gate remains enforced. The platformauth module's patched race tests, vet, build and govulncheck passed with zero reachable vulnerabilities; backend checks are recorded separately when complete.

@@ -14,6 +14,14 @@ const ALLOWLIST = new Set([
   // fix is glob 15, a major that jest@7-era callers cannot take. Dev tooling
   // only, never in a shipped bundle. Remove once jest/expo move off glob 7.
   'GHSA-c6wh-w8c3-cv3g',
+  // css-what <8.1.0: stack exhaustion on deeply nested selectors, and delimiter
+  // re-emission (published 2026-12-10). Only reached via css-select <- react-native-svg,
+  // whose CSS module (SvgCss) we never import, and never on untrusted selectors.
+  // The fix needs css-select 7, which react-native-svg (^5.1.0) does not accept yet.
+  // Remove once react-native-svg moves to css-select 7.
+  'GHSA-4x64-245j-54h4',
+  'GHSA-2xp8-p559-r942',
+  'GHSA-9j36-46c5-8qff',
 ]);
 
 function advisoryIds(name, vulns, seen = new Set()) {

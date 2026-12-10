@@ -1,0 +1,32 @@
+name: CLI
+on:
+  push:
+    branches: [main]
+    paths:
+      [
+        "cli/**",
+        "apps/admin/lib/auth/cli-browser*.ts",
+        ".github/workflows/cli.yml",
+      ]
+  pull_request:
+    paths:
+      [
+        "cli/**",
+        "apps/admin/lib/auth/cli-browser*.ts",
+        ".github/workflows/cli.yml",
+      ]
+permissions:
+  contents: read
+jobs:
+  cli:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: 1.26.11
+          cache-dependency-path: cli/go.mod
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24"
+      - run: make cli-smoke cli-check

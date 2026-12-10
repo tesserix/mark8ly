@@ -34,6 +34,11 @@ const nextConfig: NextConfig = {
         { key: "Permissions-Policy", value: "geolocation=(), microphone=(), camera=()" },
       ],
     },
+    { source: "/cli/login", headers: [
+      { key: "X-Mark8ly-CLI-Protocol", value: "1" },
+      { key: "Referrer-Policy", value: "origin" },
+      { key: "Cache-Control", value: "no-store" },
+    ] },
   ],
 };
 

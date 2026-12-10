@@ -49,3 +49,8 @@ describe("buildCsp", () => {
     expect(d.get("base-uri")).toBe("'self'");
   });
 });
+
+it("allows local CLI form submission only on the connection page", () => {
+  expect(buildCsp("nonce", "production", true)).toContain("form-action 'self' http://127.0.0.1:*");
+  expect(buildCsp("nonce", "production")).not.toContain("127.0.0.1");
+});

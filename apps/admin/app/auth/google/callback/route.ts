@@ -15,6 +15,7 @@
 // the store's finish route must present it to redeem the handoff code (and
 // clears it there).
 
+import { parseCLIBrowserRequest } from "@/lib/auth/cli-browser";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { finishCognitoGoogleSignIn } from "@/app/login/actions";
@@ -101,7 +102,8 @@ export async function GET(req: Request): Promise<Response> {
   } catch {
     // empty return_to -> treated as no specific store
   }
-  const pick = data.multipleTenants && classifyAdminHost(returnHost).kind !== "slug";
+  const cliConnection = isCLIConnectionReturn(returnTo, origin);
+  const pick = data.multipleTenants && !cliConnection && classifyAdminHost(returnHost).kind !== "slug";
 
   if (data.mfaRequired || data.emailOtpRequired) {
     // Only a pending cookie was minted (forwarded above); the code step
@@ -120,6 +122,24 @@ function sameHost(url: string, host: string): boolean {
   try {
     const u = new URL(url);
     return u.protocol === "https:" && u.host === host;
+  } catch {
+    return false;
+  }
+}
+
+function isCLIConnectionReturn(raw: string, origin: string): boolean {
+  try {
+    const url = new URL(raw);
+    if (url.origin !== origin || url.pathname !== "/cli/login") return false;
+    const fields = ["admin", "callback", "state", "key"] as const;
+    if (fields.some((field) => url.searchParams.getAll(field).length !== 1))
+      return false;
+    parseCLIBrowserRequest(
+      Object.fromEntries(
+        fields.map((field) => [field, url.searchParams.get(field)]),
+      ),
+    );
+    return true;
   } catch {
     return false;
   }

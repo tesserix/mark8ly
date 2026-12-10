@@ -15,6 +15,8 @@ let origin: string;
 let api: string;
 let appLog = "";
 let challenge: "none" | "totp" | "email" = "none";
+let googleReturnTo = "";
+let multipleTenants = false;
 const syntheticSession = randomBytes(24).toString("base64url");
 const root = path.resolve(__dirname, "../../../..");
 
@@ -44,8 +46,51 @@ test.beforeAll(async () => {
       );
     if (url.pathname === "/api/v1/users/me/tenants")
       return send({
-        data: [{ tenant_id: "tenant-a", name: "Wear Your Art", role: "owner" }],
+        data: [
+          { tenant_id: "tenant-a", name: "Wear Your Art", role: "owner" },
+          ...(multipleTenants
+            ? [{ tenant_id: "tenant-b", name: "Another Store", role: "owner" }]
+            : []),
+        ],
       });
+    if (url.pathname === "/auth/google/start") {
+      let raw = "";
+      for await (const chunk of request) raw += chunk;
+      googleReturnTo = JSON.parse(raw).return_to;
+      return send({
+        data: {
+          auth_url: `${api}/fixture-google`,
+          binding: randomBytes(24).toString("base64url"),
+        },
+      });
+    }
+    if (url.pathname === "/fixture-google") {
+      response.statusCode = 303;
+      response.setHeader(
+        "Location",
+        `${origin}/auth/google/callback?code=fixture-code&state=fixture-state`,
+      );
+      return response.end();
+    }
+    if (url.pathname === "/auth/google/callback") {
+      if (challenge === "none") sessionCookie();
+      else
+        response.setHeader(
+          "Set-Cookie",
+          "m8_mfa_pending=fixture-pending; Path=/; HttpOnly; SameSite=Lax",
+        );
+      return send({
+        data: {
+          kind: "seller",
+          uid: "user-a",
+          email: "synthetic@example.test",
+          tenant_id: "tenant-a",
+          return_to: googleReturnTo,
+          mfa_required: challenge === "totp",
+          email_otp_required: challenge === "email",
+        },
+      });
+    }
     if (url.pathname === "/auth/login") {
       if (challenge === "none") sessionCookie();
       else
@@ -82,11 +127,7 @@ test.beforeAll(async () => {
       });
     }
     if (url.pathname === "/auth/session") {
-      if (
-        !request.headers.cookie?.includes(
-          `m8_session=${syntheticSession}`,
-        )
-      ) {
+      if (!request.headers.cookie?.includes(`m8_session=${syntheticSession}`)) {
         response.statusCode = 401;
         return send({ error: "no_session" });
       }
@@ -98,11 +139,25 @@ test.beforeAll(async () => {
         },
       });
     }
-    if (request.headers["x-internal-auth"] !== "synthetic-internal-secret" || request.headers["x-user-id"] !== "user-a" || request.headers["x-tenant-id"] !== "tenant-a") {
+    if (
+      request.headers["x-internal-auth"] !== "synthetic-internal-secret" ||
+      request.headers["x-user-id"] !== "user-a" ||
+      request.headers["x-tenant-id"] !== "tenant-a"
+    ) {
       response.statusCode = 403;
       return send({ error: "forbidden" });
     }
-    if (url.pathname === "/api/v1/admin/stores") return send({ data: [{ id: "store-a", slug: "wear-your-art", name: "Wear Your Art", status: "active" }] });
+    if (url.pathname === "/api/v1/admin/stores")
+      return send({
+        data: [
+          {
+            id: "store-a",
+            slug: "wear-your-art",
+            name: "Wear Your Art",
+            status: "active",
+          },
+        ],
+      });
     response.statusCode = 404;
     send({ error: "not_found" });
   });
@@ -122,7 +177,6 @@ test.beforeAll(async () => {
       "--webpack",
       "--port",
       String(port),
-
     ],
     {
       cwd: path.join(root, "apps/admin"),
@@ -136,6 +190,8 @@ test.beforeAll(async () => {
         SESSION_ENCRYPT_KEY: "12345678901234567890123456789012",
         MARKETPLACE_INTERNAL_AUTH_SECRET: "synthetic-internal-secret",
         NEXT_PUBLIC_ADMIN_URL: origin,
+        NEXT_PUBLIC_GOOGLE_SIGNIN: "true",
+        SESSION_COOKIE_DOMAIN: "",
       },
       stdio: ["ignore", "pipe", "pipe"],
     },
@@ -157,7 +213,10 @@ test.beforeAll(async () => {
 
           (response) => {
             response.resume();
-            resolve(response.statusCode === 200 && response.headers["x-mark8ly-cli-protocol"] === "1");
+            resolve(
+              response.statusCode === 200 &&
+                response.headers["x-mark8ly-cli-protocol"] === "1",
+            );
           },
         );
         request.on("error", reject);
@@ -166,12 +225,22 @@ test.beforeAll(async () => {
         );
       });
       if (ready) {
-        const status = (pathname: string, host?: string) => new Promise<number | undefined>((resolve, reject) => {
-          const probe = httpGet(`${origin}${pathname}`, { headers: host ? { Host: host } : {} }, response => { response.resume(); resolve(response.statusCode); });
-          probe.on("error", reject);
-        });
+        const status = (pathname: string, host?: string) =>
+          new Promise<number | undefined>((resolve, reject) => {
+            const probe = httpGet(
+              `${origin}${pathname}`,
+              { headers: host ? { Host: host } : {} },
+              (response) => {
+                response.resume();
+                resolve(response.statusCode);
+              },
+            );
+            probe.on("error", reject);
+          });
         expect(await status("/api/cli/context")).toBe(401);
-        expect(await status("/api/cli/context", "wear-your-art-admin.mark8ly.com")).toBe(404);
+        expect(
+          await status("/api/cli/context", "wear-your-art-admin.mark8ly.com"),
+        ).toBe(404);
         return;
       }
     } catch {
@@ -192,115 +261,132 @@ test.afterAll(async () => {
     );
 });
 
-for (const kind of ["none", "totp", "email"] as const) {
-  test(`browser sign-in returns the token to the CLI after ${kind} verification on loopback`, async ({
-    page,
-  }) => {
-    challenge = kind;
-    const browserOrigin = origin;
-    const dir = await mkdtemp(path.join(tmpdir(), "mark8ly-browser-"));
-    const cli = spawn(
-      path.join(root, "cli/bin/mark8ly"),
-      [
-        "login",
-        "https://wear-your-art-admin.mark8ly.com",
-        "--api-url",
-        origin,
-        "--login-origin",
-        browserOrigin,
-        "--no-browser",
-      ],
-      {
-        env: { ...process.env, MARK8LY_CONFIG_DIR: dir },
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    let output = "";
-    let progress = "";
-    cli.stdout!.on("data", (data) => {
-      output += data.toString();
-    });
-    const launch = new Promise<string>((resolve) =>
-      cli.stderr!.on("data", (data) => {
-        progress += data.toString();
-        const line = progress
-          .split("\n")
-          .find((line) => line.startsWith(`${browserOrigin}/cli/login?`));
-        if (line) resolve(line);
-      }),
-    );
-    const exit = once(cli, "exit");
-    const requestMetadata: { method: string; path: string }[] = [];
-    const browserErrors: string[] = [];
-    page.on("request", (request) =>
-      requestMetadata.push({
-        method: request.method(),
-        path: new URL(request.url()).pathname,
-      }),
-    );
-    page.on("pageerror", (error) => browserErrors.push(error.message));
-    try {
-      const requests: string[] = [];
-      page.on("request", (request) => requests.push(request.url()));
-      await page.goto(await launch);
-      await expect(
-        page.getByRole("heading", { name: "Connect Mark8ly CLI" }),
-      ).toBeVisible();
-      await page.getByLabel("Email address").fill("synthetic@example.test");
-      await page
-        .getByLabel("Password", { exact: true })
-        .fill("synthetic-password");
-      await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      if (kind !== "none") {
-        await expect(
-          page.getByRole("button", { name: "Connect CLI", exact: true }),
-        ).not.toBeVisible();
-        await page.getByLabel(kind === "email" ? "Sign-in code" : "Verification code").fill("123456");
-        await page.getByRole("button", { name: "Verify and continue" }).click();
-      }
-      await expect(
-        page.getByText("Wear Your Art", { exact: true }),
-      ).toBeVisible();
-      const callbackRequest = page.waitForRequest(
-        (request) =>
-          new URL(request.url()).pathname === "/callback" &&
-          request.method() === "POST",
+for (const provider of ["password", "google"] as const) {
+  for (const kind of ["none", "totp", "email"] as const) {
+    test(`browser ${provider} sign-in returns the token to the CLI after ${kind} verification on loopback`, async ({
+      page,
+    }) => {
+      challenge = kind;
+      multipleTenants = provider === "google";
+      const browserOrigin = origin;
+      const dir = await mkdtemp(path.join(tmpdir(), "mark8ly-browser-"));
+      const cli = spawn(
+        path.join(root, "cli/bin/mark8ly"),
+        [
+          "login",
+          "https://wear-your-art-admin.mark8ly.com",
+          "--api-url",
+          origin,
+          "--login-origin",
+          browserOrigin,
+          "--no-browser",
+        ],
+        {
+          env: { ...process.env, MARK8LY_CONFIG_DIR: dir },
+          stdio: ["ignore", "pipe", "pipe"],
+        },
       );
-      await page
-        .getByRole("button", { name: "Connect CLI", exact: true })
-        .click();
-      expect(await (await callbackRequest).headerValue("origin")).toBe(
-        browserOrigin,
-      );
-      await expect(
-        page.getByText("Mark8ly CLI connection complete.", { exact: false }),
-      ).toBeVisible();
-      const [code] = await exit;
-      expect(code).toBe(0);
-      expect(JSON.parse(output)).toMatchObject({
-        user_id: "user-a",
-        tenant_id: "tenant-a",
-        store: { slug: "wear-your-art" },
+      let output = "";
+      let progress = "";
+      cli.stdout!.on("data", (data) => {
+        output += data.toString();
       });
-      expect(output + progress + requests.join("\n")).not.toContain(syntheticSession);
-      expect(
-        JSON.parse(await readFile(path.join(dir, "session.json"), "utf8")),
-      ).toMatchObject({ identity: { auth_method: "cli_session" } });
-    } catch (error) {
-      const location = new URL(page.url());
-      console.log(
-        "Browser diagnostic:",
-        JSON.stringify({
-          path: location.pathname,
-          queryKeys: Array.from(location.searchParams.keys()),
-          requests: requestMetadata,
-          errors: browserErrors,
+      const launch = new Promise<string>((resolve) =>
+        cli.stderr!.on("data", (data) => {
+          progress += data.toString();
+          const line = progress
+            .split("\n")
+            .find((line) => line.startsWith(`${browserOrigin}/cli/login?`));
+          if (line) resolve(line);
         }),
       );
-      throw error;
-    } finally {
-      await stop(cli);
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
+      const exit = once(cli, "exit");
+      const requestMetadata: { method: string; path: string }[] = [];
+      const browserErrors: string[] = [];
+      page.on("request", (request) =>
+        requestMetadata.push({
+          method: request.method(),
+          path: new URL(request.url()).pathname,
+        }),
+      );
+      page.on("pageerror", (error) => browserErrors.push(error.message));
+      try {
+        const requests: string[] = [];
+        page.on("request", (request) => requests.push(request.url()));
+        await page.goto(await launch);
+        await expect(
+          page.getByRole("heading", { name: "Connect Mark8ly CLI" }),
+        ).toBeVisible();
+        if (provider === "google") {
+          await page
+            .getByRole("button", { name: "Continue with Google" })
+            .click();
+        } else {
+          await page.getByLabel("Email address").fill("synthetic@example.test");
+          await page
+            .getByLabel("Password", { exact: true })
+            .fill("synthetic-password");
+          await page
+            .getByRole("button", { name: "Sign in", exact: true })
+            .click();
+        }
+        if (kind !== "none") {
+          await expect(
+            page.getByRole("button", { name: "Connect CLI", exact: true }),
+          ).not.toBeVisible();
+          await page
+            .getByLabel(kind === "email" ? "Sign-in code" : "Verification code")
+            .fill("123456");
+          await page
+            .getByRole("button", { name: "Verify and continue" })
+            .click();
+        }
+        await expect(
+          page.getByText("Wear Your Art", { exact: true }),
+        ).toBeVisible();
+        const callbackRequest = page.waitForRequest(
+          (request) =>
+            new URL(request.url()).pathname === "/callback" &&
+            request.method() === "POST",
+        );
+        await page
+          .getByRole("button", { name: "Connect CLI", exact: true })
+          .click();
+        expect(await (await callbackRequest).headerValue("origin")).toBe(
+          browserOrigin,
+        );
+        await expect(
+          page.getByText("Mark8ly CLI connection complete.", { exact: false }),
+        ).toBeVisible();
+        const [code] = await exit;
+        expect(code).toBe(0);
+        expect(JSON.parse(output)).toMatchObject({
+          user_id: "user-a",
+          tenant_id: "tenant-a",
+          store: { slug: "wear-your-art" },
+        });
+        expect(output + progress + requests.join("\n")).not.toContain(
+          syntheticSession,
+        );
+        expect(
+          JSON.parse(await readFile(path.join(dir, "session.json"), "utf8")),
+        ).toMatchObject({ identity: { auth_method: "cli_session" } });
+      } catch (error) {
+        const location = new URL(page.url());
+        console.log(
+          "Browser diagnostic:",
+          JSON.stringify({
+            path: location.pathname,
+            queryKeys: Array.from(location.searchParams.keys()),
+            requests: requestMetadata,
+            errors: browserErrors,
+          }),
+        );
+        throw error;
+      } finally {
+        await stop(cli);
+        await rm(dir, { recursive: true, force: true });
+      }
+    });
+  }
 }

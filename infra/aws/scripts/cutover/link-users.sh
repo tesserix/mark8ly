@@ -4,6 +4,7 @@
 # copy-db.sh. Without SEND=1 it only lists who would be emailed (masked).
 #   bash link-users.sh           # dry run: list
 #   SEND=1 bash link-users.sh    # create sign-ins and send the reset emails (real customers)
+#   SKIP='<user id> <user id>'   # leave these ids out (e.g. a stale duplicate of an email)
 set -euo pipefail
 export AWS_PROFILE=tesserix-prod AWS_REGION=ap-south-1
 C=mark8ly-production-ClusterCluster-bceombeb
@@ -32,6 +33,9 @@ list=$(psql -X -qAt -F $'\t' -d "$db" -c "
     SELECT accepted_by_user_id, email, 1 FROM platform.invitations WHERE accepted_at IS NOT NULL
   ) u WHERE user_id IS NOT NULL AND email <> '' ORDER BY user_id, pref")
 [ -n "$list" ] || { echo "no users found; did copy-db.sh run?" >&2; exit 1; }
+for id in ${SKIP:-}; do list=$(awk -F'\t' -v id="$id" '$1 != id' <<<"$list"); done
+dups=$(cut -f2 <<<"$list" | sort | uniq -d | wc -l | tr -d ' ')
+[ "$dups" = 0 ] || { echo "$dups email(s) map to more than one user id; LinkUser links an email once. Pick the live id and SKIP the others." >&2; cut -f2 <<<"$list" | sort | uniq -d | while read -r e; do awk -F'\t' -v e="$e" '$2==e {print "  " substr(e,1,2) "***@" substr(e,index(e,"@")+1) "  (" $1 ")"}' <<<"$list"; done >&2; exit 1; }
 n=$(wc -l <<<"$list" | tr -d ' ')
 echo "$n users:"; while IFS=$'\t' read -r id email; do echo "  ${email:0:2}***@${email#*@}  ($id)"; done <<<"$list"
 [ "${SEND:-}" = 1 ] || { echo "dry run. SEND=1 to create the sign-ins and email $n reset codes."; exit 0; }

@@ -45,6 +45,7 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 interface SignInFormProps {
+  onAuthenticated?: () => void | Promise<void>;
   /**
    * Where to redirect after a successful sign-in. Set by middleware on
    * per-tenant subdomains that bounce users here for authentication.
@@ -78,6 +79,7 @@ interface SignInFormProps {
 
 export function SignInForm({
   returnUrl,
+  onAuthenticated,
   googleErrorCode,
   initialChallenge,
   initialMultipleTenants,
@@ -95,6 +97,7 @@ export function SignInForm({
   // we mint a short-lived handoff code and bounce through the handoff
   // route on the target host instead.
   async function goToDestination(defaultPath: string) {
+    if (onAuthenticated) { await onAuthenticated(); return; }
     if (returnUrl) {
       const handoff = await prepareCrossDomainNavigation({ returnUrl });
       const dest = handoff.kind === "handoff" ? handoff.url : returnUrl;
@@ -266,7 +269,7 @@ export function SignInForm({
           </p>
         </div>
 
-        <form onSubmit={handleMFA} className="mt-8 space-y-5">
+        <form method="POST" onSubmit={handleMFA} className="mt-8 space-y-5">
           <Field
             id="mfa-code"
             label={challenge === "email_otp" ? "Sign-in code" : "Verification code"}
@@ -341,7 +344,7 @@ export function SignInForm({
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onValid)} noValidate className="mt-8 space-y-5">
+      <form method="POST" onSubmit={handleSubmit(onValid)} noValidate className="mt-8 space-y-5">
         <Field id="email" label="Email address" error={errors.email?.message}>
           <Input
             id="email"

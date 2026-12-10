@@ -225,3 +225,18 @@ clean: ## Remove all build artifacts
 	rm -rf services/*/bin
 	rm -rf apps/*/.next apps/*/dist
 	rm -rf node_modules
+
+.PHONY: cli-build cli-check cli-smoke cli-browser-test
+cli-build: ## Build the local Mark8ly CLI
+	cd cli && GOWORK=off go build -o bin/mark8ly ./cmd/mark8ly
+
+cli-check: ## Check CLI race tests, vet and build
+	cd cli && GOWORK=off go test -race ./...
+	cd cli && GOWORK=off go vet ./...
+	cd cli && GOWORK=off go build ./...
+
+cli-smoke: cli-build ## Exercise the compiled CLI and browser encryption protocol
+	cd cli && MARK8LY_CLI_BINARY="$(CURDIR)/cli/bin/mark8ly" GOWORK=off go test -race -count=1 ./tests
+
+cli-browser-test: cli-build ## Exercise browser login against isolated local fixtures
+	npx playwright test --config apps/admin/playwright.cli.config.ts

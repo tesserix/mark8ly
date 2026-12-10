@@ -3,7 +3,9 @@
 # Reads prod: run by a person, after approval. Usage: copy-media.sh <stage> <media-bucket> <private-bucket>
 set -euo pipefail
 STAGE=${1:?stage}; MEDIA=${2:?media bucket}; PRIVATE=${3:?private bucket}
-export AWS_PROFILE=tesserix-${STAGE} AWS_REGION=ap-south-1
+# The CLI profile for production is tesserix-prod, not tesserix-production.
+case "$STAGE" in production | prod) profile=tesserix-prod ;; *) profile=tesserix-$STAGE ;; esac
+export AWS_PROFILE=$profile AWS_REGION=ap-south-1
 # shortcut: gcloud breaks on Python 3.13+ (ssl.PROTOCOL_TLSv1); pin an older one if present.
 [ -z "${CLOUDSDK_PYTHON:-}" ] && [ -x /opt/homebrew/bin/python3.12 ] && export CLOUDSDK_PYTHON=/opt/homebrew/bin/python3.12
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT

@@ -11,6 +11,7 @@
 // belongs to multiple stores).
 
 import { useState, useTransition } from "react";
+import { useHydrated } from "@/lib/use-hydrated";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -85,6 +86,7 @@ export function SignInForm({
   initialMultipleTenants,
 }: SignInFormProps = {}) {
   const router = useRouter();
+  const hydrated = useHydrated();
 
   // Full-page navigation when returnUrl crosses origins (the common
   // case: signing in at admin.mark8ly.com → bouncing to
@@ -150,7 +152,7 @@ export function SignInForm({
     defaultValues: { email: "", password: "" },
   });
 
-  const disabled = pending || googlePending;
+  const disabled = !hydrated || pending || googlePending;
 
   async function afterSignIn(
     r: Awaited<ReturnType<typeof signInWithPassword>>,
@@ -283,7 +285,7 @@ export function SignInForm({
               placeholder="000000"
               value={mfaCode}
               onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
-              disabled={mfaPending}
+              disabled={!hydrated || mfaPending}
               autoFocus
               className="font-mono text-lg tracking-[0.4em]"
             />
@@ -303,7 +305,7 @@ export function SignInForm({
 
           <button
             type="submit"
-            disabled={mfaPending || mfaCode.length !== 6}
+            disabled={!hydrated || mfaPending || mfaCode.length !== 6}
             className="inline-flex h-12 w-full items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-ink-600"
           >
             {mfaPending ? "Verifying…" : "Verify and continue"}
@@ -313,7 +315,7 @@ export function SignInForm({
             <button
               type="button"
               onClick={handleResend}
-              disabled={mfaPending}
+              disabled={!hydrated || mfaPending}
               className="inline-flex h-11 w-full items-center justify-center text-sm text-foreground-secondary underline underline-offset-4 decoration-border-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
             >
               Send a new code
@@ -323,6 +325,7 @@ export function SignInForm({
           <button
             type="button"
             onClick={cancelMFA}
+            disabled={!hydrated || mfaPending}
             className="inline-flex h-11 w-full items-center justify-center text-sm text-foreground-secondary underline underline-offset-4 decoration-border-subtle hover:text-foreground"
           >
             Use a different account

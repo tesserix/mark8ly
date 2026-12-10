@@ -173,6 +173,9 @@ export default $config({
       RESEND_API_KEY: sharedResendArn ?? "resend/api-key",
       // Signing secret of the Resend webhook pointed at admin.<base>/webhooks/resend.
       RESEND_WEBHOOK_SECRET: "resend/webhook-secret",
+      // Operator notices (new signup, account deleted) post to the alerts channel, as on GKE.
+      // Production only: development has no slack/alerts-webhook, and a missing parameter stops the API.
+      ...(prod ? { SLACK_WEBHOOK_URL: "slack/alerts-webhook" } : {}),
       ...(googleSignin ? { GOOGLE_CLIENT_ID: "google/client-id", GOOGLE_CLIENT_SECRET: "google/client-secret" } : {}),
     };
     const asLambdaSsm = (s: Record<string, string>) => ({
@@ -479,6 +482,7 @@ export default $config({
       // The former platform-api, served under /platform. Its mail (sign-in codes, invites,
       // resets) goes through SES; in the sandbox only to verified recipients.
       PLATFORM_ENABLED: "true",
+      SLACK_NOTICES_ENABLED: prod ? "true" : "false",
       // Empty EMAIL_PROVIDER keeps the keyed provider chain; Resend is its only key.
       EMAIL_PROVIDER: "",
       EMAIL_PRIMARY_PROVIDER: "resend",

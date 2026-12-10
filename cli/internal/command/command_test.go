@@ -410,6 +410,7 @@ func TestAdminURLSelectsOnlyKnownEnvironmentDefaults(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ url, slug, api string }{
 		{"wear-your-art-admin.mark8ly.com/", "wear-your-art", "https://admin.mark8ly.com"},
+		{"https://wear-your-art-admin.dev.mark8ly.com", "wear-your-art", "https://admin.dev.mark8ly.com"},
 		{"https://wear-your-art-admin.mark8ly.dev", "wear-your-art", "https://admin.mark8ly.dev"},
 		{"https://wear-your-art-admin-uat.mark8ly.com", "wear-your-art", ""},
 		{"https://admin.merchant.example", "", ""},
@@ -432,5 +433,29 @@ func TestDiscoveryWithoutTerminalRequiresExplicitTokenInput(t *testing.T) {
 	code := Run(t.Context(), []string{"auth", "discover"}, strings.NewReader(""), &out, &errs, filepath.Join(t.TempDir(), "credentials"))
 	if code != 2 || !strings.Contains(errs.String(), `"code":"token_required"`) {
 		t.Fatalf("unexpected noninteractive login: %d %s", code, errs.String())
+	}
+}
+
+func TestDevelopmentLoginPreservesTheAuthorizedStoreAdminURL(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/cli/context":
+			_, _ = w.Write([]byte(`{"data":{"user_id":"user-a","tenant_id":"tenant-a","auth_method":"cli_session"}}`))
+		case "/api/cli/stores":
+			_, _ = w.Write([]byte(`{"data":[{"id":"store-a","slug":"wear-your-art","name":"Wear Your Art"}]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	var out, errs bytes.Buffer
+	code := Run(t.Context(), []string{"login", "https://wear-your-art-admin.dev.mark8ly.com", "--token-stdin", "--api-url", server.URL}, strings.NewReader("synthetic-grant"), &out, &errs, filepath.Join(t.TempDir(), "credentials"))
+	if code != 0 {
+		t.Fatalf("development login failed: %d %s", code, errs.String())
+	}
+	if !strings.Contains(out.String(), `"admin_url":"https://wear-your-art-admin.dev.mark8ly.com"`) {
+		t.Fatalf("incorrect admin URL: %s", out.String())
 	}
 }

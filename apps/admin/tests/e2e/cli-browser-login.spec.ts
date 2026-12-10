@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import { get as httpGet } from "node:http";
@@ -14,7 +15,7 @@ let origin: string;
 let api: string;
 let appLog = "";
 let challenge: "none" | "totp" | "email" = "none";
-const token = "synthetic-browser-session";
+const syntheticSession = randomBytes(24).toString("base64url");
 const root = path.resolve(__dirname, "../../../..");
 
 async function listen(server: Server) {
@@ -39,7 +40,7 @@ test.beforeAll(async () => {
     const sessionCookie = () =>
       response.setHeader(
         "Set-Cookie",
-        "m8_session=synthetic-browser-session; Path=/; HttpOnly; SameSite=Lax",
+        `m8_session=${syntheticSession}; Path=/; HttpOnly; SameSite=Lax`,
       );
     if (url.pathname === "/api/v1/users/me/tenants")
       return send({
@@ -83,7 +84,7 @@ test.beforeAll(async () => {
     if (url.pathname === "/auth/session") {
       if (
         !request.headers.cookie?.includes(
-          "m8_session=synthetic-browser-session",
+          `m8_session=${syntheticSession}`,
         )
       ) {
         response.statusCode = 401;
@@ -281,7 +282,7 @@ for (const kind of ["none", "totp", "email"] as const) {
         tenant_id: "tenant-a",
         store: { slug: "wear-your-art" },
       });
-      expect(output + progress + requests.join("\n")).not.toContain(token);
+      expect(output + progress + requests.join("\n")).not.toContain(syntheticSession);
       expect(
         JSON.parse(await readFile(path.join(dir, "session.json"), "utf8")),
       ).toMatchObject({ identity: { auth_method: "cli_session" } });

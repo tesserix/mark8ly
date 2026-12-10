@@ -50,7 +50,7 @@ The **admin** resolves the tenant: `apps/admin/middleware.ts` matches `{slug}-ad
 | Resource | Where | Purpose |
 |---|---|---|
 | `34.14.139.74` | Istio `custom-ingressgateway` LoadBalancer (istio-ingress ns) | Public IP merchants point their A record to |
-| `edge.mark8ly.com` | Cloudflare DNS record (DNS-only, not proxied) | Alias for `34.14.139.74`. CNAME target option in admin UI |
+| `edge.mark8ly.com` | Cloudflare DNS record (DNS-only, not proxied) | CNAME to `dxaobwthxlh9l.cloudfront.net`, the routing endpoint of the AWS CloudFront connection group `mark8ly-production-edge` (since the 2026-12-10 cutover; was GKE ingress `34.14.139.74`). CNAME target option in admin UI |
 | `letsencrypt-custom-domain` | cert-manager ClusterIssuer | LE prod issuer with DNS-01 via Cloudflare |
 | `cloudflare-api-token` | Secret in `cert-manager` ns, synced from GCP Secret Manager `prod-cloudflare-api-token` via ExternalSecrets (1h refresh) | CF API token cert-manager uses to write TXT records in the mark8ly.com zone |
 | `mark8ly-marketplace-api-custom-domains` ClusterRole + bindings | `tesserix-k8s/charts/apps/mark8ly-marketplace-api-admin/templates/custom-domains-rbac.yaml` | Grants marketplace-api SAs permission to CRUD Certificate + Gateway + VirtualService + AuthorizationPolicy |

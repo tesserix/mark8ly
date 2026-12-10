@@ -711,6 +711,12 @@ export default $config({
     };
     // `where` is the site's own domain, its route on a Router, or nothing (CloudFront URL only).
     type Where = { domain?: { name: string; aliases?: string[] }; router?: { instance: sst.aws.Router; domain: string } };
+    // Product analytics (PostHog Cloud EU), production only, same project as GKE. The key is the
+    // public write-only browser key every visitor receives, so it is plain config, not a secret.
+    // The apps read it at runtime (/api/analytics-config) and run PostHog cookieless.
+    const analytics: Record<string, string> = prod
+      ? { POSTHOG_KEY: "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g", POSTHOG_HOST: "https://eu.i.posthog.com" }
+      : {};
     const site = (name: string, app: string, where: Where, env: Record<string, $util.Input<string>>, secrets: Record<string, string>) =>
       new sst.aws.Nextjs(name, {
         path: `../../apps/${app}`,
@@ -728,7 +734,7 @@ export default $config({
             }
           : {}),
         server: { architecture: "arm64", layers: [ssmLayer] },
-        environment: { ...env, API_SIGV4_HOSTS: apiHosts, ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}) },
+        environment: { ...env, ...analytics, API_SIGV4_HOSTS: apiHosts, ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}) },
         permissions: [invokeApis, ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
       });
 

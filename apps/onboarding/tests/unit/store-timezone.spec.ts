@@ -18,3 +18,14 @@ test("unknown country keeps the browser zone, else UTC", () => {
   expect(storeTimezone("ZZ", "Europe/Oslo")).toBe("Europe/Oslo");
   expect(storeTimezone("", "")).toBe("UTC");
 });
+
+test("every zone onboarding can pick is seeded (stores.timezone is a foreign key)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { COUNTRY_ZONES } = await import("../../lib/geo/timezone");
+  const seed = JSON.parse(
+    readFileSync(new URL("../../../../services/marketplace-api/internal/platform/seed/locations.json", import.meta.url), "utf8"),
+  ) as { timezones: { id: string }[] };
+  const seeded = new Set(seed.timezones.map((t) => t.id));
+  const missing = [...Object.values(COUNTRY_ZONES).flat(), "UTC"].filter((z) => !seeded.has(z));
+  expect(missing).toEqual([]);
+});

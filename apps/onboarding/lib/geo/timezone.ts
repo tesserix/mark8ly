@@ -6,7 +6,7 @@
 // One entry per signup country; the first zone is the country's default.
 // shortcut: hand-kept list, extend it when a country is added to the
 // signup list (seed/locations.json in platform-api).
-const COUNTRY_ZONES: Record<string, readonly string[]> = {
+export const COUNTRY_ZONES: Record<string, readonly string[]> = {
   US: ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"],
   CA: ["America/Toronto", "America/Vancouver", "America/Edmonton", "America/Winnipeg", "America/Regina", "America/Halifax", "America/St_Johns"],
   BR: ["America/Sao_Paulo", "America/Manaus", "America/Fortaleza", "America/Recife", "America/Belem", "America/Bahia", "America/Cuiaba", "America/Porto_Velho", "America/Rio_Branco", "America/Noronha"],

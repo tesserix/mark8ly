@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/mark8ly/marketplace-api/internal/platform/authz"
 	"log"
 	"strings"
 
@@ -91,6 +92,7 @@ type Service struct {
 	vendorClient          VendorEnsurer
 	provisioner           OwnerProvisioner
 	classifier            Classifier
+	owners                authz.Client
 }
 
 // Config holds Service dependencies.
@@ -124,6 +126,12 @@ type Config struct {
 	// value is safe: reserved test domains become test, everything else
 	// external.
 	Classifier Classifier
+	// Owners, when set, writes the owner's membership right after Complete
+	// commits, so the admin can switch into the new tenant at once instead
+	// of waiting for the outbox drainer (403 on /auth/switch-tenant until
+	// then). The outbox event is still enqueued and is idempotent, so a
+	// failure here is only a delay. Nil keeps outbox-only behaviour.
+	Owners authz.Client
 }
 
 // NewService constructs a Service.
@@ -143,6 +151,7 @@ func NewService(cfg Config) *Service {
 		storefrontURLTemplate: cfg.StorefrontURLTemplate,
 		vendorClient:          cfg.VendorClient,
 		provisioner:           cfg.Provisioner,
+		owners:                cfg.Owners,
 	}
 }
 
@@ -451,6 +460,9 @@ func (s *Service) Complete(ctx context.Context, req CompleteRequest) (*CompleteR
 	// store creation. Either every row commits together or nothing
 	// does — if the store insert fails on a slug collision, the
 	// tenant row is rolled back along with it.
+	membership := func(tenantID, storeID string) fgaWritePayload {
+		return fgaWritePayload{UserID: ownerUserID, UserIDs: subjects, TenantID: tenantID, StoreID: storeID}
+	}
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := s.tenantRepo.CreateInTx(ctx, tx, t); err != nil {
 			return err
@@ -469,12 +481,7 @@ func (s *Service) Complete(ctx context.Context, req CompleteRequest) (*CompleteR
 		}
 		// Phase D outbox event — owner tuple on the tenant. Store-
 		// level tuples come with Phase R (store-level invites).
-		if err := outbox.Enqueue(tx, FGAOutboxKind, fgaWritePayload{
-			UserID:   ownerUserID,
-			UserIDs:  subjects,
-			TenantID: t.ID,
-			StoreID:  st.ID,
-		}); err != nil {
+		if err := outbox.Enqueue(tx, FGAOutboxKind, membership(t.ID, st.ID)); err != nil {
 			return err
 		}
 		if s.noticesEnabled {
@@ -492,6 +499,16 @@ func (s *Service) Complete(ctx context.Context, req CompleteRequest) (*CompleteR
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	// Same write the outbox makes, done now so the owner can open the new
+	// tenant straight away; the queued event repeats it harmlessly.
+	if s.owners != nil {
+		if payload, mErr := json.Marshal(membership(t.ID, st.ID)); mErr == nil {
+			if wErr := NewFGAOutboxHandler(s.owners)(ctx, payload); wErr != nil {
+				log.Printf("onboarding.Complete: immediate membership write for tenant %s (outbox will retry): %v", t.ID, wErr)
+			}
+		}
 	}
 
 	// Phase 1 of the tenant/vendor/store refactor: create the tenant's

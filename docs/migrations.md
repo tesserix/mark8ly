@@ -11,16 +11,16 @@
    files under `services/marketplace-api/migrations/` (public schema) or
    `services/marketplace-api/internal/platform/migrations/` (the
    `platform` schema, formerly platform-api's own database).
-2. **Server refuses to start on schema mismatch.**
+2. **Server refuses to start on a schema older than it expects.**
    `cmd/marketplace-api/main.go` calls
    `migrate.AssertVersion(marketplaceapi.ExpectedSchemaVersion)` (and the
    platform server does the same with `platformapi.ExpectedSchemaVersion`)
-   before opening a single route. A stale binary can never touch a newer
-   DB, a newer binary can never touch a stale DB.
+   before opening a single route. A newer binary never touches a stale DB.
+   A newer DB is accepted: migrations run before the deploy, so the binary
+   still serving keeps working against them (rule 4).
 3. **Every Up has a Down.** The Down must be a true inverse.
-4. **Migrations are backwards-compatible.** The new binary runs against
-   the old schema during rollout; the old binary runs against the new
-   schema after a partial rollback. This rules out destructive column
+4. **Migrations are backwards-compatible.** The old binary keeps serving
+   against the new schema while a deploy rolls out, and after a rollback. This rules out destructive column
    changes in a single migration — see the multi-step pattern below.
 5. **Every migration is idempotent under re-run.** `make dev` runs the
    `migrate` and `platform-migrate` one-shot jobs on every start. If a

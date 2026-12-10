@@ -10,7 +10,7 @@ import (
 // TestExpectedSchemaVersionMatchesHighestMigration guards the failure mode
 // where a migration is added but ExpectedSchemaVersion is not bumped.
 //
-// cmd/server calls AssertVersion, which requires EXACT equality, while the
+// cmd/server calls AssertVersion, which refuses a schema older than it expects, while the
 // deployment's initContainer runs `migrate up` on every pod start. So a
 // forgotten bump does not fail at build or review time — it fails in prod,
 // as a crashloop: the initContainer advances the DB to the new version and

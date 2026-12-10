@@ -108,8 +108,10 @@ func (m *Migrator) Version() (version uint, dirty bool, err error) {
 	return v, d, nil
 }
 
-// AssertVersion fails if the DB is not at the expected schema version.
-// Called by cmd/server on startup so the API never runs against a wrong schema.
+// AssertVersion fails if the DB schema is older than this binary expects, or dirty.
+// A newer schema is accepted: migrations run before a deploy and are additive
+// (docs/migrations.md), so the code still serving during the rollout keeps working.
+// Called on startup so the API never runs against a schema it predates.
 func (m *Migrator) AssertVersion(expected uint) error {
 	v, dirty, err := m.Version()
 	if err != nil {
@@ -118,8 +120,13 @@ func (m *Migrator) AssertVersion(expected uint) error {
 	if dirty {
 		return fmt.Errorf("migrate: schema is dirty at version %d — manual intervention required", v)
 	}
-	if v != expected {
-		return fmt.Errorf("migrate: schema version %d expected, found %d — run migrations", expected, v)
+	return checkVersion(v, expected)
+}
+
+// checkVersion is AssertVersion's rule, separate so it is testable without a database.
+func checkVersion(found, expected uint) error {
+	if found < expected {
+		return fmt.Errorf("migrate: schema version %d expected, found %d — run migrations", expected, found)
 	}
 	return nil
 }

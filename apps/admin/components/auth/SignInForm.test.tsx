@@ -271,3 +271,16 @@ describe("CLI continuation", () => {
     expect(assign).not.toHaveBeenCalled();
   });
 });
+
+it.each([undefined, "mfa", "email_otp"] as const)(
+  "keeps sign-in controls disabled before hydration (%s)",
+  async (initialChallenge) => {
+    const { renderToString } = await import("react-dom/server");
+    const content = document.createElement("div");
+    content.innerHTML = renderToString(
+      <SignInForm initialChallenge={initialChallenge} />,
+    );
+    for (const control of content.querySelectorAll("input, button"))
+      expect(control).toHaveAttribute("disabled");
+  },
+);

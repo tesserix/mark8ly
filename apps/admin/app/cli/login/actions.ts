@@ -11,17 +11,19 @@ import {
   canonicalLoginOriginForHost,
 } from "@/lib/auth/host-policy";
 
+class SignInRequired extends Error {}
+
 async function connection(input: CLIBrowserRequest) {
   const request = parseCLIBrowserRequest(input);
   const jar = await cookies();
   const cookie = jar.get(
     process.env.SESSION_COOKIE_NAME ?? "m8_session",
   )?.value;
-  if (!cookie) throw new Error("Sign in first");
+  if (!cookie) throw new SignInRequired();
   const session = await fetchSession(
     `${process.env.SESSION_COOKIE_NAME ?? "m8_session"}=${cookie}`,
   );
-  if (!session) throw new Error("Complete sign-in and verification first");
+  if (!session) throw new SignInRequired();
   const host = classifyAdminHost(new URL(request.admin).host);
   if (host.kind !== "slug") throw new Error("Use your Mark8ly store admin URL");
   const stores = await cliStores(session);
@@ -38,11 +40,16 @@ export async function prepareCLIConnection(request: CLIBrowserRequest) {
   try {
     const { store } = await connection(request);
     return { ok: true as const, store };
-  } catch {
+  } catch (error) {
     return {
       ok: false as const,
-      message:
-        "Complete sign-in and verification, then confirm this account has access to the requested store. Use the store's Mark8ly admin URL.",
+      code:
+        error instanceof SignInRequired
+          ? ("sign_in_required" as const)
+          : ("store_access_unavailable" as const),
+      message: error instanceof SignInRequired
+        ? "Complete browser sign-in and verification first."
+        : "Store access could not be checked. Try again or use an account with access to this store.",
     };
   }
 }

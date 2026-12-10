@@ -153,7 +153,7 @@ export default $config({
     if (sharedResendArn && !sharedResendArn.startsWith(`arn:aws:secretsmanager:${region}:${account}:secret:/shared/development/resend/api-key-`)) {
       throw new Error("Shared Resend credential must belong to development in this account and region");
     }
-    const googleSignin = !prod;
+    const googleSignin = true; // prod client: Google project mark8ly-prod, redirect admin.mark8ly.com/auth/google/callback
     const marketplaceSecrets: Record<string, string> = {
       DATABASE_URL: "marketplace-api/database-url",
       MARKETPLACE_INTERNAL_AUTH_SECRET: "internal-auth-secret",

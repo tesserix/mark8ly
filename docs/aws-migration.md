@@ -67,7 +67,7 @@ New values:
 | SSM name | Value |
 |---|---|
 | `marketplace-api/database-url` | `marketplace_app` role on the prod RDS (after first deploy) |
-| `google/client-id`, `google/client-secret` | New OAuth client in Google project `mark8ly-prod`, redirect `https://admin.mark8ly.com/auth/google/callback` (+ storefront callback); then set `googleSignin` on for prod |
+| `google/client-id`, `google/client-secret` | New OAuth client in Google project `mark8ly-prod`, redirect `https://admin.mark8ly.com/auth/google/callback` (+ storefront callback); `googleSignin` is on for every stage; create both parameters before the prod deploy or the API stops |
 | `slack/alerts-webhook` | Slack incoming webhook for prod alerts |
 | `openfga/datastore-uri` | Not needed: prod deploys straight at `rollout = 3` |
 

@@ -68,7 +68,8 @@ New values:
 |---|---|
 | `marketplace-api/database-url` | `marketplace_app` role on the prod RDS (after first deploy) |
 | `google/client-id`, `google/client-secret` | New OAuth client in Google project `mark8ly-prod`, redirect `https://admin.mark8ly.com/auth/google/callback` (+ storefront callback); `googleSignin` is on for every stage; create both parameters before the prod deploy or the API stops |
-| `slack/alerts-webhook` | Slack incoming webhook for prod alerts |
+| `slack/alerts-webhook` | Slack incoming webhook for prod alarms (`#mark8ly-alerts`) |
+| `slack/notices-webhook` | Slack incoming webhook for signup and account notices (`#mark8ly-supports`; same value as GKE's `mark8ly-supports-slack-webhook`) |
 | `openfga/datastore-uri` | Not needed: prod deploys straight at `rollout = 3` |
 
 ### Account and CI

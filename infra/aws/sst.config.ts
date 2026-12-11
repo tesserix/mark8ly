@@ -712,7 +712,7 @@ export default $config({
         architecture: "arm64",
         memory: prod ? "512 MB" : "256 MB",
         timeout: "30 seconds",
-        ...(prod ? {} : { concurrency: { reserved: 2 } }),
+        ...(prod ? {} : { concurrency: { reserved: 5 } }), // dev: pages fan out 3+ calls at once; 2 throttled /onboarding (429)
         vpc: { privateSubnets, securityGroups: appSecurityGroups },
         layers: [lwaLayer, ssmLayer],
         // shortcut: IAM-only URLs. On GKE, Istio fronted these services; until the CloudFront

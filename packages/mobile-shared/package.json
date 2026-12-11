@@ -32,8 +32,7 @@
     "expo-secure-store": "*",
     "expo-notifications": "*",
     "expo-device": "*",
-    "expo-haptics": "*",
-    "@react-native-firebase/auth": "*"
+    "expo-haptics": "*"
   },
   "devDependencies": {
     "expo-constants": "~17.0.0",

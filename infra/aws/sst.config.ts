@@ -153,6 +153,15 @@ export default $config({
     if (sharedResendArn && !sharedResendArn.startsWith(`arn:aws:secretsmanager:${region}:${account}:secret:/shared/development/resend/api-key-`)) {
       throw new Error("Shared Resend credential must belong to development in this account and region");
     }
+    // OAuth clients in Google project 849928263410 (the app's existing
+    // ones, see apps/mobile-admin/eas.json): web (the ID token audience),
+    // iOS, and the Android debug and Play-signed clients.
+    const mobileGoogleClientIds: string[] = [
+      "849928263410-5djgu3n40c5tpr86votuptkitqveegor.apps.googleusercontent.com",
+      "849928263410-12gn2k9g5rsc3gp8sg0ei5nvq0qhhv8a.apps.googleusercontent.com",
+      "849928263410-bo2d94i7073b9562afsfr60ssm0keise.apps.googleusercontent.com",
+      "849928263410-q2p9uc6t43s6t7a0v7bjjn140gnvnd6o.apps.googleusercontent.com",
+    ];
     const googleSignin = true; // prod client: Google project mark8ly-prod, redirect admin.mark8ly.com/auth/google/callback
     const marketplaceSecrets: Record<string, string> = {
       DATABASE_URL: "marketplace-api/database-url",
@@ -502,6 +511,10 @@ export default $config({
       COGNITO_SHOPPER_POOL_ID: shoppers.pool.id,
       COGNITO_SHOPPER_CLIENT_ID: shoppers.client.id,
       ...(googleSignin ? { GOOGLE_REDIRECT_URL: `https://admin.${base}/auth/google/callback` } : {}),
+      // Merchant app native sign-in: the public OAuth client ids (web, iOS,
+      // Android) a phone's Google ID token may be issued for. Not secrets.
+      ...(mobileGoogleClientIds.length ? { MOBILE_GOOGLE_CLIENT_IDS: mobileGoogleClientIds.join(",") } : {}),
+      MOBILE_APPLE_BUNDLE_IDS: "com.mark8ly.admin",
       ...sessionCookie,
       ...mediaEnv,
     };
@@ -751,6 +764,9 @@ export default $config({
       web ? { router: { instance: web, domain: `*.${base}` } } : {},
       {
         MARKETPLACE_API_URL: storefrontUrl,
+        // The merchant app's door (app/api/v1/mobile): api.<base> rides this site, and the
+        // mobile admin routes live on the admin-mode function.
+        MARKETPLACE_ADMIN_API_URL: adminUrl,
         PLATFORM_API_URL: $interpolate`${storefrontUrl}/platform`,
         STOREFRONT_BASE_DOMAIN: base,
         NEXT_PUBLIC_GOOGLE_SIGNIN: googleSignin ? "true" : "false", // build time

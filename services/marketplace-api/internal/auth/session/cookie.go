@@ -57,6 +57,10 @@ type Session struct {
 	// stay unset, not silently become "staff". See docs/superpowers/plans/
 	// 2026-09-07-break-glass-activation-v2.md decision D1.
 	AuthContext string `json:"auth_context,omitempty"`
+	// SessionID is the user_sessions row a mobile token belongs to. Only
+	// mobile tokens carry it: their refresh checks the row is still live,
+	// which is how a revoke in the web's session list signs a phone out.
+	SessionID string `json:"sid,omitempty"`
 }
 
 // IsExpired returns true if the session is past its exp.
@@ -224,6 +228,20 @@ func (m *Manager) Read(r *http.Request) (*Session, error) {
 	}
 
 	s, err := m.decode(c.Value)
+	if err != nil {
+		return nil, ErrInvalidSession
+	}
+	if s.IsExpired() {
+		return nil, ErrExpiredSession
+	}
+	return s, nil
+}
+
+// Decode opens an encoded session value that did not arrive as a cookie
+// (a mobile bearer token). Same taxonomy as Read: tampered or malformed is
+// ErrInvalidSession, elapsed is ErrExpiredSession.
+func (m *Manager) Decode(encoded string) (*Session, error) {
+	s, err := m.decode(encoded)
 	if err != nil {
 		return nil, ErrInvalidSession
 	}

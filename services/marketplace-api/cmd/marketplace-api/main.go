@@ -1896,7 +1896,11 @@ func main() {
 		var myTenantsHandler *admin.MobileMyTenantsHandler
 		var mobileLoginHandler *admin.MobileLoginHandler
 		var mobileIDPHandler *admin.MobileIDPHandler
-		if cfg.PlatformAPIURL != "" && cfg.IdentityProvider != "cognito" {
+		// Under Cognito the platform API runs in this process (served under
+		// /platform), so the same client backs team, account deletion and
+		// tenant discovery for the app. Only the auth-bff sign-in below is
+		// Zitadel-era; Cognito sign-in is wired with the auth routes.
+		if cfg.PlatformAPIURL != "" {
 			teamClient := teamproxy.NewClient(cfg.PlatformAPIURL, cfg.PlatformAPISecret, nil)
 			teamHandler = admin.NewTeamHandler(teamClient, log)
 			mobileAccountHandler = admin.NewMobileAccountHandler(teamClient, log)
@@ -1909,7 +1913,7 @@ func main() {
 			// platform client; both env vars already exist on this
 			// deployment, so no chart change. Unset AUTH_BFF_URL leaves it
 			// nil and the route unmounted.
-			if cfg.AuthBFFURL != "" {
+			if cfg.AuthBFFURL != "" && cfg.IdentityProvider != "cognito" {
 				authBFF := authbffclient.NewMobileLoginClient(cfg.AuthBFFURL, cfg.InternalAuthSecret, nil)
 				mobileLoginHandler = admin.NewMobileLoginHandler(teamClient, authBFF, log)
 				// "Continue with Google" (#686 item 1). Shares the same
@@ -3016,12 +3020,21 @@ func main() {
 	// Seller sign-in (the auth-bff port). Admin engine only.
 	var mountAuthRoutes func(*gin.Engine)
 	if cfg.AuthRoutesEnabled && (m == mode.Admin || m == mode.Both) {
-		mountAuthRoutes, err = setupAuthRoutes(cfg, conn, fgaClient, platformSend, auditEmitter, domainStoresRepo, log)
+		var mobile *mobileKit
+		mountAuthRoutes, mobile, err = setupAuthRoutes(cfg, conn, fgaClient, platformSend, auditEmitter, domainStoresRepo, log)
 		if err != nil {
 			log.Error("auth routes", "err", err)
 			os.Exit(1)
 		}
 		log.Info("auth: seller sign-in routes mounted")
+		// The merchant app on Cognito: mark8ly-issued bearer tokens replace
+		// Zitadel's, and the public sign-in routes replace the 503s.
+		if mobile != nil {
+			mobileDeps.TokenVerifier = mobile.Verifier
+			mobileDeps.CognitoAuth = mobile.Handler
+			mobileDeps.SignInUnavailable = false
+			log.Info("mobile admin: Cognito sign-in and bearer tokens enabled")
+		}
 	}
 	// Shopper sign-in on the Cognito shoppers pool. Storefront engine only.
 	var mountCustomerAuthRoutes func(*gin.Engine)

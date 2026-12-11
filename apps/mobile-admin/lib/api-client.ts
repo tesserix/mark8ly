@@ -56,12 +56,9 @@ export function useApiClient() {
     () =>
       createApiClient({
         baseUrl: env.apiBaseUrl,
-        // Under Zitadel the bearer is a plain token this app persisted at
-        // sign-in, not something a Firebase SDK mints on demand. Falls back
-        // to the GIP getter so a non-Zitadel build is unchanged.
-        getToken: isZitadelProvider()
-          ? () => zitadelSession.accessTokenIfFresh()
-          : getToken,
+        // The provider hands back the stored access token while fresh and
+        // renews it from the refresh token when it has lapsed.
+        getToken,
         refreshToken,
         getStoreId: () => activeStore?.id ?? null,
         // Tenancy for a Zitadel token, which carries no tenant claim

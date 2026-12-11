@@ -1,10 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 
-// Demo-auth builds (EXPO_PUBLIC_AUTH_BACKEND=demo) skip the
-// @react-native-firebase/app config plugin: its prebuild step requires a
-// GoogleService-Info.plist we don't ship yet, and the demo auth backend never
-// touches Firebase. Real GIP builds keep the plugin and provide the plist.
+// Demo-auth builds (EXPO_PUBLIC_AUTH_BACKEND=demo) skip the native Google and
+// Apple sign-in plugins: the demo backend never uses them.
 const USE_DEMO_AUTH = process.env.EXPO_PUBLIC_AUTH_BACKEND === 'demo';
 
 // The Google Sign-In config plugin needs the iOS URL scheme at CONFIG time
@@ -38,7 +36,10 @@ const PRODUCTION = {
     storefrontUrl: 'https://mark8ly.com',
     adminWebUrl: 'https://admin.mark8ly.com',
     signupUrl: 'https://mark8ly.com',
-    gipTenantId: process.env.GIP_TENANT_ID || '',
+    // Native Google sign-in. Public client ids, not secrets; the server
+    // accepts ID tokens for these in MOBILE_GOOGLE_CLIENT_IDS.
+    googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '',
+    googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '',
   },
 };
 
@@ -73,12 +74,6 @@ module.exports = {
       },
       associatedDomains: ['applinks:admin.mark8ly.com'],
       usesAppleSignIn: true,
-      ...(USE_DEMO_AUTH
-        ? {}
-        : {
-            googleServicesFile:
-              process.env.GOOGLE_SERVICES_PLIST || './GoogleService-Info.plist',
-          }),
     },
     android: {
       adaptiveIcon: {
@@ -86,10 +81,9 @@ module.exports = {
         backgroundColor: '#F7F6F2',
       },
       package: PRODUCTION.androidPackage,
-      // Mirror the iOS googleServicesFile wiring: real GIP/Firebase builds need
-      // the Android google-services.json copied into the native project at
-      // prebuild, or @react-native-firebase/app fails the Gradle build and
-      // Android auth never initializes. Demo builds skip Firebase entirely.
+      // google-services.json carries the FCM sender expo-notifications uses
+      // for Android push. Firebase Auth is gone (sign-in is Cognito via the
+      // mark8ly API); only push still reads this file.
       ...(USE_DEMO_AUTH
         ? {}
         : {
@@ -159,12 +153,6 @@ module.exports = {
       ...(USE_DEMO_AUTH
         ? []
         : [
-            // firebase-ios-sdk's SPM products are automatic libraries, so with
-            // `ios.useFrameworks: 'static'` above each react-native-firebase pod
-            // embeds its own copy and they collide at link time. Opting out of SPM
-            // sets `$RNFirebaseDisableSPM = true` in the generated Podfile; without
-            // it `pod install` fails outright.
-            ['@react-native-firebase/app', { ios: { disableSPM: true } }],
             'expo-apple-authentication',
             [
               '@react-native-google-signin/google-signin',

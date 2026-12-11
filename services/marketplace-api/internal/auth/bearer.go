@@ -52,6 +52,10 @@ func (f *FakeVerifier) Verify(_ context.Context, _ string) (*TokenClaims, error)
 	return &TokenClaims{UserID: f.UserID, TenantID: f.TenantID}, nil
 }
 
+// ProxiedAuthorizationHeader carries the app's Authorization header through
+// the signing proxy on AWS. See BearerAuth.
+const ProxiedAuthorizationHeader = "X-Mobile-Authorization"
+
 // BearerAuth returns a gin middleware that validates a Bearer token with
 // the supplied verifier. It is provider-agnostic: it verifies whatever
 // TokenVerifier it is handed and knows nothing about the issuer.
@@ -66,6 +70,14 @@ func (f *FakeVerifier) Verify(_ context.Context, _ string) (*TokenClaims, error)
 func BearerAuth(verifier TokenVerifier) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := c.GetHeader("Authorization")
+		// On AWS the app reaches this API through a signing proxy
+		// (apps/storefront/app/api/v1/mobile): the function URL's IAM
+		// check needs Authorization for SigV4, so the proxy moves the
+		// app's bearer here. Only IAM-signed callers reach the function,
+		// so this header cannot be set by the public directly.
+		if moved := c.GetHeader(ProxiedAuthorizationHeader); moved != "" {
+			header = moved
+		}
 		if !strings.HasPrefix(header, "Bearer ") {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
 				"error":   "unauthorized",

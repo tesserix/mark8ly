@@ -39,6 +39,12 @@ jest.mock('@repo/mobile-shared/auth/zitadel-signin', () => ({
   }),
 }));
 
+jest.mock('@/lib/native-social', () => ({
+  googleIdentity: jest.fn(),
+  appleIdentity: jest.fn(),
+  googleSignInAvailable: () => true,
+}));
+
 jest.mock('@repo/mobile-shared/config/env', () => ({
   useEnvironment: () => ({ apiBaseUrl: 'https://api.mark8ly.test' }),
 }));
@@ -119,24 +125,24 @@ describe('LoginScreen', () => {
     await waitFor(() => expect(queryByText('Signing in…')).toBeNull());
   });
 
-  it('signs in with Google through the Zitadel IDP flow', async () => {
+  it('signs in with the native Google sheet', async () => {
     const { getByLabelText } = render(<LoginScreen />);
     fireEvent.press(getByLabelText('Continue with Google'));
     await waitFor(() =>
       expect(mockSignInWithGoogle).toHaveBeenCalledWith(
-        expect.objectContaining({ redirectUrl: 'mark8ly-admin://auth/idp' }),
+        jest.requireMock('@/lib/native-social').googleIdentity,
         expect.any(Function),
       ),
     );
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(tabs)'));
   });
 
-  it('signs in with Apple through the Zitadel IDP flow', async () => {
+  it('signs in with the native Apple sheet', async () => {
     const { getByLabelText } = render(<LoginScreen />);
     fireEvent.press(getByLabelText('Sign in with Apple'));
     await waitFor(() =>
       expect(mockSignInWithApple).toHaveBeenCalledWith(
-        expect.objectContaining({ redirectUrl: 'mark8ly-admin://auth/idp' }),
+        jest.requireMock('@/lib/native-social').appleIdentity,
         expect.any(Function),
       ),
     );

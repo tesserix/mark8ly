@@ -24,6 +24,11 @@ type MobileDeps struct {
 	// sign-in paths as 503 mobile_sign_in_unavailable, even with no
 	// TokenVerifier, so an app gets a clear answer instead of a 404.
 	SignInUnavailable bool
+	// CognitoAuth is the merchant app's sign-in on Cognito
+	// (internal/auth/mobileauth). When set it serves every route under
+	// /mobile/admin/auth, behind the same per-IP limit as LoginHandler,
+	// and LoginHandler/IDPHandler are not mounted.
+	CognitoAuth interface{ Register(*gin.RouterGroup) }
 	// MyTenantsHandler serves the ONE mobile admin route mounted outside
 	// the tenant gate — see its doc comment for why that is required
 	// rather than an oversight. Nil leaves the route unmounted, which
@@ -140,7 +145,9 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 	// used everywhere else: there is no user yet, and this is the one
 	// mobile route an unauthenticated caller can reach, so it is the only
 	// credential-stuffing surface in this group.
-	if deps.LoginHandler != nil {
+	if deps.CognitoAuth != nil {
+		deps.CognitoAuth.Register(router.Group("/mobile/admin/auth", ratelimit.PerIP(0.5, 10)))
+	} else if deps.LoginHandler != nil {
 		a := router.Group("/mobile/admin/auth", ratelimit.PerIP(0.5, 10))
 		a.POST("/login", deps.LoginHandler.Login)
 		// Completing the emailed challenge. Also unauthenticated — it is
@@ -167,7 +174,7 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 	// they are the other credential-adjacent surface an unauthenticated
 	// caller can reach. Mounted as its own group only because it may be
 	// wired independently of LoginHandler.
-	if deps.IDPHandler != nil {
+	if deps.IDPHandler != nil && deps.CognitoAuth == nil {
 		idp := router.Group("/mobile/admin/auth/idp", ratelimit.PerIP(0.5, 10))
 		idp.POST("/start", deps.IDPHandler.Start)
 		idp.POST("/finish", deps.IDPHandler.Finish)

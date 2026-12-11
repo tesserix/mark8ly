@@ -20,6 +20,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/auth"
+	"github.com/mark8ly/marketplace-api/internal/auth/mobileauth"
 	"github.com/mark8ly/marketplace-api/internal/auth/session"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/usermfa"
 	"github.com/mark8ly/marketplace-api/internal/authz"
@@ -1421,6 +1422,9 @@ func adminMobileDeps(t *testing.T) admin.MobileDeps {
 	// nil verifier makes RegisterAdminMobile return without registering
 	// anything at all.
 	deps.TokenVerifier = &auth.FakeVerifier{}
+	// The Cognito sign-in routes (login, refresh, Google, Apple, ...).
+	// Registration only takes method values, so an empty config is enough.
+	deps.CognitoAuth = mobileauth.New(mobileauth.Config{})
 	// TenantMembershipChecker/-Logger back auth.TenantFromRequest.
 	// Registration only takes method values, so a grant-less fake client is
 	// enough.

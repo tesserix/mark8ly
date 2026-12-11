@@ -23,8 +23,8 @@ const APP_VERSION = "1.0.0";
 
 // Live legal pages served from mark8ly.com — surfaced in-app so the privacy
 // policy stays reachable post-login (App Store 5.1.1(i) / Play requirement).
-const PRIVACY_URL = "https://mark8ly.com/privacy";
-const TERMS_URL = "https://mark8ly.com/terms";
+const PRIVACY_URL = "https://mark8ly.com/app-legal/privacy";
+const TERMS_URL = "https://mark8ly.com/app-legal/terms";
 
 interface NavItem {
   key: string;

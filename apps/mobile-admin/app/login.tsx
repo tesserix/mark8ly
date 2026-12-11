@@ -28,8 +28,8 @@ const GENERIC_AUTH_ERROR = 'Something went wrong. Please try again.';
 
 // Both stores require an in-app, reachable privacy policy for account-based
 // apps. These point at the live web pages served from mark8ly.com.
-const PRIVACY_URL = 'https://mark8ly.com/privacy';
-const TERMS_URL = 'https://mark8ly.com/terms';
+const PRIVACY_URL = 'https://mark8ly.com/app-legal/privacy';
+const TERMS_URL = 'https://mark8ly.com/app-legal/terms';
 
 const NOTICE_COPY: Record<AuthNotice, string> = {
   'access-denied': "That account doesn't have access to a Mark8ly admin account.",

@@ -64,3 +64,37 @@ describe("CLI connection approval", () => {
     });
   });
 });
+
+it("shows approval when the server revalidates a completed sign-in", () => {
+  const view = render(<CLIConnect request={request} initialStore={null} />);
+  expect(screen.getByText("Complete sign-in")).toBeVisible();
+  view.rerender(<CLIConnect request={request} initialStore={store} />);
+  expect(screen.getByRole("button", { name: "Connect CLI" })).toBeVisible();
+  expect(screen.queryByText("Complete sign-in")).toBeNull();
+});
+
+it("does not enable approval before the page is interactive", async () => {
+  const { renderToString } = await import("react-dom/server");
+  const html = renderToString(
+    <CLIConnect request={request} initialStore={store} />,
+  );
+  const content = document.createElement("div");
+  content.innerHTML = html;
+  const button = Array.from(content.querySelectorAll("button")).find(
+    (b) => b.textContent === "Connect CLI",
+  );
+  expect(button).toHaveAttribute("disabled");
+});
+
+it("shows a failed store check instead of silently returning to sign-in", () => {
+  render(
+    <CLIConnect
+      request={request}
+      initialStore={null}
+      initialError="Store access could not be verified. Try again."
+    />,
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Store access could not be verified",
+  );
+});

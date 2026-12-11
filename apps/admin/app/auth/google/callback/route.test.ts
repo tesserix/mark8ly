@@ -288,3 +288,49 @@ describe("GET /auth/google/callback — refusals", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("Google CLI continuation", () => {
+  it.each(["complete", "mfa", "email_otp"])(
+    "preserves the CLI request for a multi-tenant account (%s)",
+    async (challenge) => {
+      listMemberTenantsMock.mockResolvedValue([
+        { tenant_id: "tenant-1", name: "Wear Your Art", role: "owner" },
+        { tenant_id: "tenant-2", name: "Another Store", role: "owner" },
+      ]);
+      const returnTo = `https://${HOST}/cli/login?${new URLSearchParams({ admin: "https://wear-your-art-admin.dev.mark8ly.com", callback: "http://127.0.0.1:12345/callback", state: "s".repeat(43), key: "k".repeat(392) })}`;
+      respond(200, {
+        data: {
+          kind: "seller",
+          uid: "u1",
+          tenant_id: "tenant-1",
+          return_to: returnTo,
+          mfa_required: challenge === "mfa",
+          email_otp_required: challenge === "email_otp",
+        },
+      });
+      const loc = location(await call());
+      if (challenge === "complete") expect(loc.href).toBe(returnTo);
+      else {
+        expect(loc.pathname).toBe("/login");
+        expect(loc.searchParams.get("returnUrl")).toBe(returnTo);
+        expect(loc.searchParams.get("challenge")).toBe(challenge);
+      }
+    },
+  );
+});
+
+it("does not treat an invalid CLI callback as a valid connection continuation", async () => {
+  listMemberTenantsMock.mockResolvedValue([
+    { tenant_id: "tenant-1", name: "A", role: "owner" },
+    { tenant_id: "tenant-2", name: "B", role: "staff" },
+  ]);
+  respond(200, {
+    data: {
+      kind: "seller",
+      uid: "u1",
+      tenant_id: "tenant-1",
+      return_to: `https://${HOST}/cli/login?callback=https://attacker.example`,
+    },
+  });
+  expect(location(await call()).pathname).toBe("/pick-tenant");
+});

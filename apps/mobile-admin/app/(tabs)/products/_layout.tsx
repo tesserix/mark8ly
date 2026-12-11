@@ -27,6 +27,7 @@ export default function ProductsLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="[id]" />
       <Stack.Screen name="new" options={{ presentation: "modal" }} />
+      <Stack.Screen name="personalisation/[id]" />
     </Stack>
   );
 }

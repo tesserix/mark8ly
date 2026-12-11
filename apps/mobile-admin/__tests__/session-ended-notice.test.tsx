@@ -35,9 +35,12 @@ let mockRefreshed: string | null = null;
 jest.mock("@repo/mobile-shared/auth/provider", () => ({
   useAuth: () => ({
     user: mockUser,
-    // GIP getter: null whenever Firebase holds no user, which is exactly the
-    // fresh-install case on a GIP build.
-    getToken: async () => (mockUser ? "gip-token" : null),
+    // The provider's getter: the stored access token while fresh (no
+    // refresher is wired here, so a lapsed one reads as null).
+    getToken: async () =>
+      (
+        jest.requireActual("@repo/mobile-shared/auth/zitadel-session") as typeof import("@repo/mobile-shared/auth/zitadel-session")
+      ).zitadelSession.accessTokenIfFresh(),
     refreshToken: async () => mockRefreshed,
     signOut: mockSignOut,
   }),

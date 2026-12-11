@@ -15,6 +15,8 @@ import {
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { AuthProvider, useAuth } from '@repo/mobile-shared/auth/provider';
+import { createSessionRefresher } from '@repo/mobile-shared/auth/session-refresh';
+import { getEnv } from '@repo/mobile-shared/config/env';
 import { zitadelSession } from '@repo/mobile-shared/auth/zitadel-session';
 import { isZitadelProvider } from '@/lib/auth-provider';
 import { useTenantStore } from '@repo/mobile-shared/stores/tenant-store';
@@ -22,6 +24,7 @@ import { ApiError } from '@repo/mobile-shared/api/client';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { fontMap } from '../lib/fonts';
 import { initCrashReporting } from '../lib/crash-reporting';
+import { useAnalyticsTenant, useScreenTracking } from '../lib/analytics';
 
 // Before anything else renders, so a crash during startup is still reported.
 // No-ops when EXPO_PUBLIC_SENTRY_DSN is unset, which is every dev, demo and
@@ -56,6 +59,10 @@ function AuthGate() {
   // `lib/api-client.ts` signs out the same way on a 401, so an expired
   // session was stranded identically.
   const segmentsKey = segments.join('/');
+  useScreenTracking(segments);
+  const analyticsTenant = useTenantStore((st) => st.tenantId);
+  const analyticsStore = useTenantStore((st) => st.activeStore?.id ?? null);
+  useAnalyticsTenant(analyticsTenant, analyticsStore);
   // Under Zitadel `user` is ALWAYS null — that field belongs to the Firebase
   // SDK and this provider never populates it. Signed-in-ness comes from the
   // token this app persisted at sign-in instead. Without this the gate below
@@ -68,10 +75,13 @@ function AuthGate() {
   useEffect(() => {
     if (!isZitadelProvider()) return;
     let cancelled = false;
-    zitadelSession
-      .accessTokenIfFresh()
-      .then((t) => {
-        if (!cancelled) setZitadelSignedIn(Boolean(t));
+    // Signed in while the access token is fresh OR a refresh token is held:
+    // after an hour away the access token has lapsed but the session has
+    // not, and the first API call renews it. A refresh the server refuses
+    // clears the session and signs out through the API client's 401 path.
+    Promise.all([zitadelSession.accessTokenIfFresh(), zitadelSession.read()])
+      .then(([fresh, stored]) => {
+        if (!cancelled) setZitadelSignedIn(Boolean(fresh) || Boolean(stored?.refreshToken));
       })
       .catch(() => {
         if (!cancelled) setZitadelSignedIn(false);
@@ -99,7 +109,10 @@ function AuthGate() {
     // as a protected route — a step-up screen that bounces to /login is
     // the same lockout, one layer up.
     const inAuthGroup =
-      segments[0] === 'login' || segments[0] === 'otp' || segments[0] === 'totp';
+      segments[0] === 'login' ||
+      segments[0] === 'otp' ||
+      segments[0] === 'totp' ||
+      segments[0] === 'forgot-password';
     const signedIn = isZitadelProvider() ? zitadelSignedIn : Boolean(user);
 
     // Identity changed → wipe cached queries + tenant so user A's data can't
@@ -130,10 +143,14 @@ function AuthGate() {
       <Stack.Screen name="login" />
       <Stack.Screen name="otp" />
       <Stack.Screen name="totp" />
+      <Stack.Screen name="forgot-password" />
       <Stack.Screen name="notifications" />
     </Stack>
   );
 }
+
+// One for the app's lifetime, so concurrent 401s share a single refresh.
+const sessionRefresher = createSessionRefresher(getEnv().apiBaseUrl);
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts(fontMap);
@@ -141,7 +158,7 @@ export default function RootLayout() {
 
   return (
     <ErrorBoundary>
-      <AuthProvider>
+      <AuthProvider refresher={sessionRefresher}>
         {/* 🔴 DARK status-bar content, set at RUNTIME and on PURPOSE.
             Nothing set a status-bar style before this, so Android defaulted to
             LIGHT content and painted a white clock/battery/wifi onto the Paper

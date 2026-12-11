@@ -25,6 +25,12 @@ jest.mock('@repo/mobile-shared/auth/zitadel-signin', () => ({
   createZitadelSignIn: () => ({ signInWithApple: mockSignInWithApple }),
 }));
 
+jest.mock('@/lib/native-social', () => ({
+  googleIdentity: jest.fn(),
+  appleIdentity: jest.fn(),
+  googleSignInAvailable: () => true,
+}));
+
 jest.mock('@repo/mobile-shared/config/env', () => ({
   useEnvironment: () => ({ apiBaseUrl: 'https://api.mark8ly.test' }),
 }));
@@ -45,14 +51,14 @@ function pressApple() {
   return view;
 }
 
-it('signs in through Zitadel, never the native Apple sheet', async () => {
+it('signs in with the native Apple sheet', async () => {
   mockSignInWithApple.mockResolvedValue({ kind: 'signed_in', email: 'a@b.test', tenantId: 't-1' });
 
   pressApple();
 
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(tabs)'));
   expect(mockSignInWithApple).toHaveBeenCalledWith(
-    expect.objectContaining({ redirectUrl: 'mark8ly-admin://auth/idp' }),
+    jest.requireMock('@/lib/native-social').appleIdentity,
     expect.any(Function),
   );
 });

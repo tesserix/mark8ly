@@ -20,6 +20,13 @@ export interface BrandingUpdateBody {
   social_youtube?: string;
   return_policy?: string;
   show_powered_by?: boolean;
+  watermark_enabled?: boolean;
+  watermark_mark?: "logo" | "name";
+  watermark_placement?: "top-left" | "top-right" | "bottom-left" | "bottom-right" | "centre" | "repeated";
+  watermark_size?: "small" | "medium" | "large";
+  watermark_opacity?: number;
+  watermark_color?: "original" | "white" | "dark";
+  watermark_direction?: "diagonal" | "horizontal" | "vertical";
 }
 
 /**

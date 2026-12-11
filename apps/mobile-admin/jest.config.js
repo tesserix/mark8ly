@@ -9,6 +9,12 @@ const expoDependencyRoot = (name) => path.dirname(expoRequire.resolve(`${name}/p
 
 module.exports = {
   preset: 'jest-expo',
+  // The native Google sheet has no TurboModule under Jest; its own mock
+  // stands in for it.
+  setupFiles: [
+    ...(expoPreset.setupFiles ?? []),
+    `${packageRoot('@react-native-google-signin/google-signin')}/jest/build/jest/setup.js`,
+  ],
   // Transform the ESM decoder behind the legacy CommonJS navigation bridge.
   transformIgnorePatterns: expoPreset.transformIgnorePatterns.map((pattern) =>
     pattern.replace('(?!(.pnpm|', '(?!(safe-decode-uri-component|.pnpm|'),
@@ -16,8 +22,6 @@ module.exports = {
   moduleNameMapper: {
     '^react-native$': packageRoot('react-native'),
     '^react-native/(.*)$': `${packageRoot('react-native')}/$1`,
-    '^@react-native-firebase/app$': packageRoot('@react-native-firebase/app'),
-    '^@react-native-firebase/app/(.*)$': `${packageRoot('@react-native-firebase/app')}/$1`,
     '^react$': packageRoot('react'),
     '^react/(.*)$': `${packageRoot('react')}/$1`,
     '^expo-haptics$': packageRoot('expo-haptics'),

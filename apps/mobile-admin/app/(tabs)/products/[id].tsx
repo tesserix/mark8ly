@@ -42,6 +42,7 @@ import { useDockClearance } from "@/components/navigation/dock-metrics";
 import { VariantRow } from "@/components/products/VariantRow";
 import { ImageViewer } from "@/components/products/ImageViewer";
 import { OptionsEditor } from "@/components/products/OptionsEditor";
+import { PersonalisationSection } from "@/components/products/PersonalisationSection";
 import { CategoryField } from "@/components/products/CategoryField";
 import { MediaGrid } from "@/components/products/MediaGrid";
 import { CreateNextStepsBanner } from "@/components/products/CreateNextStepsBanner";
@@ -392,6 +393,8 @@ export default function ProductDetailScreen() {
 
         {/* Price, SKU and stock live on the VARIANT, not the product — the
             product-level fields this screen used to edit are not on the wire. */}
+        <PersonalisationSection productId={product.id} currencyCode={variants[0]?.currency_code ?? ""} />
+
         <View onLayout={(e) => registerSectionOffset("variants", e.nativeEvent.layout.y)}>
           <Eyebrow label="Variants" style={styles.eyebrowGutter} />
           <Card padding={0} style={styles.card}>

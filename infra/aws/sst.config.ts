@@ -171,6 +171,10 @@ export default $config({
     if (sharedResendArn && !sharedResendArn.startsWith(`arn:aws:secretsmanager:${region}:${account}:secret:/shared/development/resend/api-key-`)) {
       throw new Error("Shared Resend credential must belong to development in this account and region");
     }
+    // Merchant app OAuth clients (iOS, Android) in Google project
+    // mark8ly-prod. The web client (GOOGLE_CLIENT_ID) is accepted too.
+    // Empty keeps app Google sign-in off ("not available yet").
+    const mobileGoogleClientIds: string[] = [];
     const googleSignin = true; // prod client: Google project mark8ly-prod, redirect admin.mark8ly.com/auth/google/callback
     const marketplaceSecrets: Record<string, string> = {
       DATABASE_URL: "marketplace-api/database-url",
@@ -520,6 +524,12 @@ export default $config({
       COGNITO_SHOPPER_POOL_ID: shoppers.pool.id,
       COGNITO_SHOPPER_CLIENT_ID: shoppers.client.id,
       ...(googleSignin ? { GOOGLE_REDIRECT_URL: `https://admin.${base}/auth/google/callback` } : {}),
+      // Merchant app native sign-in: public OAuth client ids, not secrets.
+      ...(mobileGoogleClientIds.length ? { MOBILE_GOOGLE_CLIENT_IDS: mobileGoogleClientIds.join(",") } : {}),
+      MOBILE_APPLE_BUNDLE_IDS: "com.mark8ly.admin",
+      // The App Review account skips the new-device emailed code: the
+      // reviewer can't read our mailbox. Exact address, nothing else.
+      DEMO_LOGIN_EMAILS: "demo+appreview@mark8ly.com",
       ...sessionCookie,
       ...mediaEnv,
     };
@@ -822,6 +832,9 @@ export default $config({
       web ? { router: { instance: web, domain: `*.${base}` } } : {},
       {
         MARKETPLACE_API_URL: storefrontUrl,
+        // The merchant app's door (app/api/v1/mobile): api.<base> rides this site, and the
+        // mobile admin routes live on the admin-mode function.
+        MARKETPLACE_ADMIN_API_URL: adminUrl,
         PLATFORM_API_URL: $interpolate`${storefrontUrl}/platform`,
         STOREFRONT_BASE_DOMAIN: base,
         NEXT_PUBLIC_GOOGLE_SIGNIN: googleSignin ? "true" : "false", // build time

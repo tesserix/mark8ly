@@ -15,7 +15,8 @@ import { AuthScreen } from '@/components/ui/AuthScreen';
 import { IconButton } from '@/components/ui/IconButton';
 import { Text } from '../components/ui/Text';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
+import { trackEvent } from '@/lib/analytics';
+import { appleIdentity, googleIdentity, googleSignInAvailable } from '@/lib/native-social';
 import { useTenantStore } from '@repo/mobile-shared/stores/tenant-store';
 import { useEnvironment } from '@repo/mobile-shared/config/env';
 import { createZitadelSignIn, type SignInOutcome } from '@repo/mobile-shared/auth/zitadel-signin';
@@ -28,20 +29,8 @@ const GENERIC_AUTH_ERROR = 'Something went wrong. Please try again.';
 
 // Both stores require an in-app, reachable privacy policy for account-based
 // apps. These point at the live web pages served from mark8ly.com.
-const PRIVACY_URL = 'https://mark8ly.com/privacy';
-const TERMS_URL = 'https://mark8ly.com/terms';
-
-/**
- * Where the web bridge page (apps/admin/app/auth/idp/mobile/route.ts) sends
- * the browser at the end of a Zitadel Google sign-in. `ASWebAuthenticationSession`
- * matches on this scheme and closes, handing the URL back.
- *
- * It cannot be the Zitadel return URL directly: auth-bff's allowlist
- * requires https on an allowlisted host, and that check is the ONLY thing
- * stopping a completed admin sign-in being handed to another origin. The
- * scheme itself is registered in app.config.js — the two must match.
- */
-const IDP_REDIRECT_URL = 'mark8ly-admin://auth/idp';
+const PRIVACY_URL = 'https://mark8ly.com/app-legal/privacy';
+const TERMS_URL = 'https://mark8ly.com/app-legal/terms';
 
 const NOTICE_COPY: Record<AuthNotice, string> = {
   'access-denied': "That account doesn't have access to a Mark8ly admin account.",
@@ -147,10 +136,15 @@ export default function LoginScreen() {
       // hosted login. A fresh install is always an unrecognised device,
       // so the usual answer here is a challenge, not a session.
       const out = await createZitadelSignIn(env.apiBaseUrl).signIn(email, password, setTenantId);
+      trackEvent('sign_in_completed', { method: 'password', step_up: out.kind !== 'signed_in' });
       if (routeStepUp(out)) return;
       router.replace('/(tabs)');
     } catch (e: unknown) {
       if (e instanceof ZitadelAuthError) {
+        if (e.code === 'reset_required') {
+          router.push({ pathname: '/forgot-password', params: { email, reason: 'reset_required' } });
+          return;
+        }
         // Mapped from the server's stable code. `no_store` is a real,
         // actionable state — the account exists but has no store — and
         // `auth_unavailable` must never read as a wrong password.
@@ -215,21 +209,40 @@ export default function LoginScreen() {
         return null;
       case 'invalid_credentials':
         return "Couldn't sign you in. Check your details and try again.";
+      case 'reset_required':
+        // Sellers moved from the old sign-in land here until they set a
+        // password; the caller routes them to the reset screen.
+        return 'Your account needs a new password. Check your email for a code.';
+      case 'not_confirmed':
+        return 'Confirm your email address before signing in.';
+      case 'too_many_attempts':
+        return 'Too many attempts. Wait a few minutes and try again.';
+      case 'forbidden':
+        return "This account doesn't have access to a store.";
       case 'no_store':
         return "We couldn't find a store for this account. Did you finish onboarding?";
       case 'email_not_verified':
-        // Only ever reachable on the federated path — auth-bff raises it
-        // from idp/finish, never from a password login — so naming the
-        // provider that failed to verify is accurate here.
+        // Only ever reachable on the Google/Apple path, never from a
+        // password login, so naming the provider is accurate here.
         return attempted === null
           ? "That email address isn't verified, so we can't sign you in with it."
           : `${providerName} hasn't verified that email address, so we can't sign you in with it.`;
       case 'email_ambiguous':
         return 'More than one account uses that email. Contact support to sort it out.';
       case 'google_sign_in_failed':
+      case 'google_failed':
         return "Couldn't sign you in with Google. Try again.";
       case 'apple_sign_in_failed':
+      case 'apple_failed':
         return "Couldn't sign you in with Apple. Try again.";
+      case 'no_account':
+        // The server's copy says which email it looked for (and explains
+        // Apple's hidden-email case), so show it when it sent one.
+        return e.message || `No mark8ly account uses that ${providerName} email. Sign in with your password instead.`;
+      case 'account_disabled':
+        return 'This account is disabled. Contact support.';
+      case 'provider_unavailable':
+        return `${providerName} sign-in isn't available yet. Use your email and password.`;
       case 'unsupported_provider':
         return "That sign-in method isn't available.";
       case 'auth_unavailable':
@@ -257,18 +270,17 @@ export default function LoginScreen() {
     setError(null);
     setSubmitting(true);
     try {
-      // Zitadel's IDP-intent flow: the browser round trip is what proves
-      // the Google identity, and the app never sees a Google token at all.
-      // Mirrors handleSignIn above, including routing a step-up to the
-      // same /otp screen.
+      // The phone's own Google sheet proves the identity; the server checks
+      // the token and runs the same steps as a password sign-in, including
+      // routing a step-up to the same /otp screen.
+      if (!googleSignInAvailable()) {
+        throw new ZitadelAuthError('provider_unavailable', '');
+      }
       const out = await createZitadelSignIn(env.apiBaseUrl).signInWithGoogle(
-        {
-          redirectUrl: IDP_REDIRECT_URL,
-          openAuthSession: (authUrl, redirectUrl) =>
-            WebBrowser.openAuthSessionAsync(authUrl, redirectUrl),
-        },
+        googleIdentity,
         setTenantId,
       );
+      trackEvent('sign_in_completed', { method: 'google', step_up: out.kind !== 'signed_in' });
       if (routeStepUp(out)) return;
       router.replace('/(tabs)');
     } catch (e: unknown) {
@@ -292,18 +304,13 @@ export default function LoginScreen() {
     setError(null);
     setSubmitting(true);
     try {
-      // Zitadel's IDP-intent flow, not expo-apple-authentication: the
-      // browser round trip is what proves the Apple identity, and the app
-      // never sees an Apple token at all. Mirrors handleGoogleSignIn,
-      // including routing a step-up to the same screens (#771).
+      // The native Apple sheet, mirroring handleGoogleSignIn (#771): Apple's
+      // guideline 4.8 wants it wherever Google is offered.
       const out = await createZitadelSignIn(env.apiBaseUrl).signInWithApple(
-        {
-          redirectUrl: IDP_REDIRECT_URL,
-          openAuthSession: (authUrl, redirectUrl) =>
-            WebBrowser.openAuthSessionAsync(authUrl, redirectUrl),
-        },
+        appleIdentity,
         setTenantId,
       );
+      trackEvent('sign_in_completed', { method: 'apple', step_up: out.kind !== 'signed_in' });
       if (routeStepUp(out)) return;
       router.replace('/(tabs)');
     } catch (e: unknown) {
@@ -380,6 +387,17 @@ export default function LoginScreen() {
       >
         <Text preset="bodyEmphasis" className="text-paper">
           {submitting ? 'Signing in…' : 'Sign in'}
+        </Text>
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Forgot password?"
+        onPress={() => router.push({ pathname: '/forgot-password', params: { email } })}
+        className="mt-3 min-h-touch items-center justify-center"
+      >
+        <Text preset="caption" className="underline">
+          Forgot password?
         </Text>
       </Pressable>
 

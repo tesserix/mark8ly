@@ -84,6 +84,21 @@ func (r *Repository) Touch(ctx context.Context, id string) error {
 	return nil
 }
 
+// IsActive reports whether the session row exists, belongs to userID and
+// has not been revoked. Mobile refresh calls it so that revoking a phone in
+// the web's session list ends that phone's sign-in.
+func (r *Repository) IsActive(ctx context.Context, id, userID string) (bool, error) {
+	if r == nil || r.db == nil {
+		return true, nil
+	}
+	var ok bool
+	const q = `SELECT EXISTS(SELECT 1 FROM user_sessions WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL)`
+	if err := r.db.QueryRowContext(ctx, q, id, userID).Scan(&ok); err != nil {
+		return false, fmt.Errorf("usersessions: is active: %w", err)
+	}
+	return ok, nil
+}
+
 // ListForUser returns every non-revoked session for the user, newest first.
 func (r *Repository) ListForUser(ctx context.Context, userID string) ([]Session, error) {
 	if r == nil || r.db == nil {

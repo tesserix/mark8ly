@@ -107,3 +107,20 @@ func TestBearerAuth_InvalidToken_Returns401(t *testing.T) {
 	r.ServeHTTP(w, req)
 	assert.Equal(t, 401, w.Code)
 }
+
+func TestBearerAuthReadsProxiedHeader(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.GET("/x", auth.BearerAuth(&auth.FakeVerifier{UserID: "u1"}), func(c *gin.Context) {
+		c.String(200, c.GetString("user_id"))
+	})
+	req := httptest.NewRequest("GET", "/x", nil)
+	// What the function URL hands on after the proxy signed the call.
+	req.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential=...")
+	req.Header.Set(auth.ProxiedAuthorizationHeader, "Bearer token")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != 200 || w.Body.String() != "u1" {
+		t.Fatalf("got %d %q", w.Code, w.Body.String())
+	}
+}

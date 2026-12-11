@@ -6,7 +6,10 @@ import { registerForPushNotifications } from "@repo/mobile-shared/push/registrat
 import { tokenStorage } from "@repo/mobile-shared/auth/token-storage";
 import { useApiClient } from "@/lib/api-client";
 import { TenantGate } from "@/components/TenantGate";
+import { trackEvent } from "@/lib/analytics";
 import { Dock } from "@/components/navigation/Dock";
+import { NavigationBar } from "@/components/navigation/NavigationBar";
+import { USES_MATERIAL_NAV } from "@/components/navigation/dock-metrics";
 
 // Push payloads carry an in-app path to open. Only navigate when it targets a
 // known admin section — an unvalidated value straight from a notification must
@@ -86,6 +89,7 @@ function usePushSetup() {
         );
         // Fail safe: an unrecognised or malformed target is ignored rather
         // than pushed, so a bad payload can never crash or misroute the app.
+        trackEvent("push_opened", { has_target: Boolean(target) });
         if (target) routerRef.current.push(target as never);
       });
 
@@ -113,7 +117,8 @@ function TabsInner() {
   // aren't needed. Titles feed the accessibility label.
   return (
     <Tabs
-      tabBar={(props) => <Dock {...props} />}
+      // Android gets a Material 3 navigation bar; iOS keeps the floating Dock.
+      tabBar={(props) => (USES_MATERIAL_NAV ? <NavigationBar {...props} /> : <Dock {...props} />)}
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index" options={{ title: "Dashboard" }} />

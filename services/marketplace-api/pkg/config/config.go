@@ -423,6 +423,12 @@ type Config struct {
 	GoogleClientID     string `envconfig:"GOOGLE_CLIENT_ID" default:""`
 	GoogleClientSecret string `envconfig:"GOOGLE_CLIENT_SECRET" default:""`
 	GoogleRedirectURL  string `envconfig:"GOOGLE_REDIRECT_URL" default:""`
+	// Native sign-in in the merchant app (internal/auth/mobileauth). These
+	// are public OAuth client ids and bundle ids, not credentials: the
+	// audiences a phone's Google or Apple identity token may carry. Google
+	// is off while MOBILE_GOOGLE_CLIENT_IDS is empty.
+	MobileGoogleClientIDs []string `envconfig:"MOBILE_GOOGLE_CLIENT_IDS" default:""`
+	MobileAppleBundleIDs  []string `envconfig:"MOBILE_APPLE_BUNDLE_IDS" default:"com.mark8ly.admin"`
 }
 
 // Fail-closed boot errors. Each names a setting whose empty value disables a
@@ -558,6 +564,8 @@ func Load() (*Config, error) {
 	cfg.GoogleClientID = strings.TrimSpace(cfg.GoogleClientID)
 	cfg.GoogleClientSecret = strings.TrimSpace(cfg.GoogleClientSecret)
 	cfg.GoogleRedirectURL = strings.TrimSpace(cfg.GoogleRedirectURL)
+	cfg.MobileGoogleClientIDs = trimList(cfg.MobileGoogleClientIDs)
+	cfg.MobileAppleBundleIDs = trimList(cfg.MobileAppleBundleIDs)
 
 	// Here rather than in Validate, where envconfig's required tag enforced the URL before
 	// AUTHZ_BACKEND existed: Validate also runs on hand-built Configs that never set it.
@@ -900,4 +908,16 @@ func trimSecretFields(cfg *Config) {
 		}
 		field.SetString(strings.TrimSpace(field.String()))
 	}
+}
+
+// trimList trims each entry and drops empty ones, so an unset or
+// comma-padded list variable reads as the ids it actually names.
+func trimList(in []string) []string {
+	out := in[:0]
+	for _, v := range in {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }

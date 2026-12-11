@@ -5,7 +5,9 @@ export interface EnvConfig {
   storefrontUrl: string;
   adminWebUrl: string;
   signupUrl: string;
-  gipTenantId: string;
+  /** Google OAuth web client id: the audience of the native sheet's ID token. Empty hides Google sign-in. */
+  googleWebClientId: string;
+  googleIosClientId: string;
 }
 
 const PRODUCTION: EnvConfig = {
@@ -13,7 +15,8 @@ const PRODUCTION: EnvConfig = {
   storefrontUrl: "https://mark8ly.com",
   adminWebUrl: "https://admin.mark8ly.com",
   signupUrl: "https://mark8ly.com",
-  gipTenantId: "",
+  googleWebClientId: "",
+  googleIosClientId: "",
 };
 
 interface ExpoExtra {
@@ -21,7 +24,8 @@ interface ExpoExtra {
   storefrontUrl?: string;
   adminWebUrl?: string;
   signupUrl?: string;
-  gipTenantId?: string;
+  googleWebClientId?: string;
+  googleIosClientId?: string;
 }
 
 function readBuildTimeEnv(): EnvConfig {
@@ -31,7 +35,8 @@ function readBuildTimeEnv(): EnvConfig {
     storefrontUrl: extra.storefrontUrl ?? PRODUCTION.storefrontUrl,
     adminWebUrl: extra.adminWebUrl ?? PRODUCTION.adminWebUrl,
     signupUrl: extra.signupUrl ?? PRODUCTION.signupUrl,
-    gipTenantId: extra.gipTenantId ?? PRODUCTION.gipTenantId,
+    googleWebClientId: extra.googleWebClientId ?? PRODUCTION.googleWebClientId,
+    googleIosClientId: extra.googleIosClientId ?? PRODUCTION.googleIosClientId,
   };
 }
 

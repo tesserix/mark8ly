@@ -100,6 +100,9 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), replace: jest.fn(), push: jest.fn() }),
 }));
 
+jest.mock("@/lib/admin-api/personalisation-actions", () => ({
+  usePersonalisationFields: () => ({ data: [] }),
+}));
 jest.mock("@/lib/hooks/use-products", () => ({
   useProduct: () => ({ data: PRODUCT, isLoading: false, error: undefined }),
 }));

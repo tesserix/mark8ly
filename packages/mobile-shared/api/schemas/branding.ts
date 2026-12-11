@@ -27,6 +27,17 @@ export const brandingSchema = z.object({
   social_youtube: z.string().optional(),
   return_policy: z.string().optional(),
   show_powered_by: z.boolean(),
+  // Product image watermark (Branding > Watermark on the web). Defaults keep
+  // an older API that omits them parseable.
+  watermark_enabled: z.boolean().default(false),
+  watermark_mark: z.enum(["logo", "name"]).default("name"),
+  watermark_placement: z
+    .enum(["top-left", "top-right", "bottom-left", "bottom-right", "centre", "repeated"])
+    .default("bottom-right"),
+  watermark_size: z.enum(["small", "medium", "large"]).default("medium"),
+  watermark_opacity: z.number().default(30),
+  watermark_color: z.enum(["original", "white", "dark"]).default("original"),
+  watermark_direction: z.enum(["diagonal", "horizontal", "vertical"]).default("diagonal"),
   created_at: z.string(),
   updated_at: z.string(),
 });

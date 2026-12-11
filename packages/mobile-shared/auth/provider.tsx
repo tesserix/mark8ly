@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { tokenStorage } from "./token-storage";
 import { zitadelSession } from "./zitadel-session";
+import type { SessionRefresher } from "./session-refresh";
 
 /**
  * Loose user shape used by mobile screens. Kept as a plain structural type
@@ -47,6 +48,12 @@ const AuthContext = createContext<AuthState | null>(null);
 
 interface AuthProviderProps {
   children: ReactNode;
+  /**
+   * Renews the one-hour access token from the refresh token and revokes the
+   * session on sign-out (session-refresh.ts). Without it a token is used
+   * until it lapses and the merchant is then signed out.
+   */
+  refresher?: SessionRefresher;
 }
 
 interface AuthBackend {
@@ -114,7 +121,7 @@ function createDemoBackend(): AuthBackend {
  * has not been wired to the Zitadel flow, and a no-op would look like a
  * successful sign-in that never signs anybody in.
  */
-function createZitadelBackend(): AuthBackend {
+function createZitadelBackend(refresher?: SessionRefresher): AuthBackend {
   return {
     signIn: async () => {
       throw new Error(
@@ -122,13 +129,15 @@ function createZitadelBackend(): AuthBackend {
       );
     },
     signOut: async () => {
-      // The tokens live in SecureStore and are cleared by `signOut` below.
+      // Ends the session on the server too, so it leaves the web's session
+      // list. The tokens themselves are cleared by `signOut` below.
+      await refresher?.revoke();
     },
-    getIdToken: () => zitadelSession.accessTokenIfFresh(),
-    // There is no separate force-refresh: the persisted token is the only
-    // one there is, so a 401 retry re-reads it and, if it has lapsed,
-    // correctly gets null and terminates the session.
-    getIdTokenForced: () => zitadelSession.accessTokenIfFresh(),
+    // A lapsed access token is renewed from the refresh token. With no
+    // refresher (tests, old wiring) the stored token is the only one there
+    // is, and a lapsed one correctly reads as signed out.
+    getIdToken: () => (refresher ? refresher.accessToken() : zitadelSession.accessTokenIfFresh()),
+    getIdTokenForced: () => (refresher ? refresher.forceRefresh() : zitadelSession.accessTokenIfFresh()),
     onAuthStateChanged: (cb) => {
       // Resolve immediately so `loading` clears; there is never a user here.
       cb(null);
@@ -137,9 +146,9 @@ function createZitadelBackend(): AuthBackend {
   };
 }
 
-export function AuthProvider({ children }: AuthProviderProps) {
+export function AuthProvider({ children, refresher }: AuthProviderProps) {
   const [backend] = useState<AuthBackend>(() =>
-    isExpoGo() || isDemoAuthForced() ? createDemoBackend() : createZitadelBackend(),
+    isExpoGo() || isDemoAuthForced() ? createDemoBackend() : createZitadelBackend(refresher),
   );
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -162,6 +171,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   const signOut = async () => {
+    // First, while the refresh token is still readable: the backend revokes
+    // the session on the server with it (best effort, never throws).
+    await backend.signOut();
     await tokenStorage.clearAll();
     // The Zitadel bearer tokens live in SecureStore, owned by this app rather
     // than by an auth SDK, so `backend.signOut()` below cannot reach them.
@@ -169,7 +181,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // still-fresh token, decided the user was signed in and sent them straight
     // back to the dashboard.
     await zitadelSession.clear();
-    await backend.signOut();
     // Last, so the epoch never advertises a session as ended while a token is
     // still readable — a guard that re-checked in between would send the user
     // straight back in.

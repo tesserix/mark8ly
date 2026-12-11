@@ -6,6 +6,7 @@ const ph = vi.hoisted(() => ({
   capture: vi.fn(),
   identify: vi.fn(),
   register: vi.fn(),
+  group: vi.fn(),
 }));
 vi.mock("posthog-js", () => ({ default: ph }));
 
@@ -47,6 +48,17 @@ describe("PostHog", () => {
 
     expect(ph.identify).toHaveBeenCalledExactlyOnceWith("t-1");
     expect(ph.register).toHaveBeenCalledExactlyOnceWith({ tenant_id: "t-1", store_id: "s-1" });
+    expect(ph.group).toHaveBeenCalledWith("tenant", "t-1");
+    expect(ph.group).toHaveBeenCalledWith("store", "s-1");
+  });
+
+  it("skips the store group when no store is selected", () => {
+    vi.useFakeTimers();
+    ph.__loaded = true;
+    renderHook(() => useAnalyticsTenant("t-1", undefined));
+    vi.advanceTimersByTime(2000);
+
+    expect(ph.group).toHaveBeenCalledExactlyOnceWith("tenant", "t-1");
   });
 });
 

@@ -53,6 +53,9 @@ export function useAnalyticsTenant(tenantId: string | undefined, storeId: string
       if (posthog.__loaded) {
         posthog.identify(tenantId);
         posthog.register(props);
+        // Groups let insights count sellers and stores, not browsers.
+        posthog.group("tenant", tenantId);
+        if (storeId) posthog.group("store", storeId);
         clearInterval(timer);
       } else if (++tries >= 20) {
         clearInterval(timer);

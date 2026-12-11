@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { initPostHog } from "@/lib/posthog";
+import { initPostHog, setAnalyticsStore } from "@/lib/posthog";
 
 interface AnalyticsConfig {
   posthogKey: string | null;
@@ -12,7 +12,7 @@ interface AnalyticsConfig {
 // PostHog Cloud (EU). Pages are prerendered at build time,
 // so the config the Helm chart injects into the pod has to be read from the
 // route handler at runtime. A missing key leaves that tool off.
-export function Analytics() {
+export function Analytics({ storeId }: { storeId?: string | null }) {
   const [config, setConfig] = useState<AnalyticsConfig | null>(null);
 
   useEffect(() => {
@@ -31,8 +31,9 @@ export function Analytics() {
   useEffect(() => {
     if (config?.posthogKey && config.posthogHost) {
       initPostHog(config.posthogKey, config.posthogHost);
+      setAnalyticsStore(storeId);
     }
-  }, [config]);
+  }, [config, storeId]);
 
   return null;
 }

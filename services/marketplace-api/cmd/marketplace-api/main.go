@@ -819,6 +819,10 @@ func main() {
 			pushPublisher = pub
 			defer pub.Close()
 		}
+	} else {
+		// AWS: no Pub/Sub. Queue in merchant_push_outbox; the Backend task
+		// (RUN_WORKERS=true) delivers it, see the outbox worker below.
+		pushPublisher = push.NewOutboxPublisher(conn, log)
 	}
 
 	notificationRepo := notification.NewRepository()
@@ -2382,6 +2386,15 @@ func main() {
 		webhookWorkerDone = worker.Start(webhookCtx, 5*time.Second)
 
 		log.Info("webhook dispatcher and delivery worker started")
+
+		// Merchant push outbox (AWS). Under GKE, Pub/Sub delivers instead
+		// and nothing is ever queued, so the worker idles harmlessly.
+		if cfg.GCPProjectID == "" || cfg.PushEventsTopic == "" {
+			pushWorker := push.NewOutboxWorker(conn, push.NewRepository(conn),
+				push.NewSender(&http.Client{Timeout: 10 * time.Second}), log)
+			pushWorker.Start(webhookCtx, 5*time.Second)
+			log.Info("merchant push outbox worker started")
+		}
 	}
 
 	// Public country endpoint — available in ALL modes (admin, storefront, both).

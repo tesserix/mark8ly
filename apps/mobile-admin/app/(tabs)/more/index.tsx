@@ -13,6 +13,7 @@ import {
   UserRound,
   Users,
   type LucideIcon,
+  Stamp,
 } from "lucide-react-native";
 import { useNotifications } from "../../../lib/hooks/use-notifications";
 import { GroupedList, GroupedRow, PageHeader, Screen, Text, type GroupedListSection } from "@/components/ui";
@@ -45,6 +46,7 @@ const SECTIONS: ReadonlyArray<{ title: string; items: readonly NavItem[] }> = [
     title: "Store",
     items: [
       { key: "branding", icon: Palette, label: "Branding", a11y: "Branding — storefront tagline, announcement, socials", href: "/(tabs)/more/settings/branding" },
+      { key: "watermark", icon: Stamp, label: "Watermark", a11y: "Watermark — mark your product photos with your logo or store name", href: "/(tabs)/more/settings/watermark" },
       { key: "team", icon: Users, label: "Team", a11y: "Team — members, roles and invitations", href: "/(tabs)/more/settings/team" },
       { key: "tickets", icon: Ticket, label: "Tickets", a11y: "Tickets — customer support requests", href: "/(tabs)/more/settings/tickets" },
       { key: "audit", icon: ScrollText, label: "Audit log", a11y: "Audit log — recent activity in your store", href: "/(tabs)/more/settings/audit-logs" },

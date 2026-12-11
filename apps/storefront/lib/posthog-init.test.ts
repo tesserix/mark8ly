@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const ph = vi.hoisted(() => ({ __loaded: false, init: vi.fn() }));
+const ph = vi.hoisted(() => ({ __loaded: false, init: vi.fn(), register: vi.fn(), group: vi.fn() }));
 vi.mock("posthog-js", () => ({ default: ph }));
+vi.mock("posthog-js/dist/web-vitals", () => ({}));
+vi.mock("posthog-js/dist/exception-autocapture", () => ({}));
 
-import { initPostHog } from "./posthog";
+import { initPostHog, setAnalyticsStore } from "./posthog";
 
 // These apps test in Node; initPostHog only ever runs in a browser, so give
 // it the little of window/document that clearing old PostHog storage needs.
@@ -42,6 +44,15 @@ describe("initPostHog", () => {
     });
   });
 
+  it("captures web vitals and uncaught errors from the bundled extensions", () => {
+    initPostHog("phc_test", "https://eu.i.posthog.com");
+    const [, config] = ph.init.mock.calls[0]!;
+    expect(config).toMatchObject({
+      capture_performance: { web_vitals: true },
+      capture_exceptions: true,
+    });
+  });
+
   it("clears the pre-cookieless PostHog cookie and storage first", () => {
     initPostHog("phc_test", "https://eu.i.posthog.com");
     expect(removed).toEqual(["ph_phc_test_posthog", "ph_phc_test_posthog"]);
@@ -49,9 +60,35 @@ describe("initPostHog", () => {
     expect(cookies).toContain("ph_phc_test_posthog=; Max-Age=0; Path=/; SameSite=Lax; Domain=.store.mark8ly.com");
   });
 
+  it("tags every event with the deploy stage when one is given", () => {
+    initPostHog("phc_test", "https://eu.i.posthog.com", "development");
+    expect(ph.register).toHaveBeenCalledExactlyOnceWith({ environment: "development" });
+  });
+
+  it("registers no stage when none is given", () => {
+    initPostHog("phc_test", "https://eu.i.posthog.com");
+    expect(ph.register).not.toHaveBeenCalled();
+  });
+
   it("does not start twice", () => {
     ph.__loaded = true;
     initPostHog("phc_test", "https://eu.i.posthog.com");
     expect(ph.init).not.toHaveBeenCalled();
+  });
+});
+
+describe("setAnalyticsStore", () => {
+  it("groups the visit by store ID once PostHog runs", () => {
+    ph.__loaded = true;
+    setAnalyticsStore("store-1");
+    expect(ph.register).toHaveBeenCalledExactlyOnceWith({ store_id: "store-1" });
+    expect(ph.group).toHaveBeenCalledExactlyOnceWith("store", "store-1");
+  });
+
+  it("does nothing before PostHog starts or without a store", () => {
+    setAnalyticsStore("store-1");
+    ph.__loaded = true;
+    setAnalyticsStore(null);
+    expect(ph.group).not.toHaveBeenCalled();
   });
 });

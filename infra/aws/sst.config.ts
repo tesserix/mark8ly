@@ -759,12 +759,20 @@ export default $config({
     };
     // `where` is the site's own domain, its route on a Router, or nothing (CloudFront URL only).
     type Where = { domain?: { name: string; aliases?: string[] }; router?: { instance: sst.aws.Router; domain: string } };
-    // Product analytics (PostHog Cloud EU), production only, same project as GKE. The key is the
-    // public write-only browser key every visitor receives, so it is plain config, not a secret.
+    // Product analytics (PostHog Cloud EU), one "mark8ly" project (same as GKE) for production
+    // and development. POSTHOG_ENVIRONMENT tags every event with the stage, and the project's
+    // internal/test filter hides environment=development from insights. The key is the public
+    // write-only browser key every visitor receives, so it is plain config, not a secret.
     // The apps read it at runtime (/api/analytics-config) and run PostHog cookieless.
-    const analytics: Record<string, string> = prod
-      ? { POSTHOG_KEY: "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g", POSTHOG_HOST: "https://eu.i.posthog.com" }
-      : {};
+    // Other stages (personal or PR stages) send nothing.
+    const analytics: Record<string, string> =
+      prod || stage === "development"
+        ? {
+            POSTHOG_KEY: "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g",
+            POSTHOG_HOST: "https://eu.i.posthog.com",
+            POSTHOG_ENVIRONMENT: stage,
+          }
+        : {};
     const site = (
       name: string,
       app: string,

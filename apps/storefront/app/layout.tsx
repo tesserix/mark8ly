@@ -309,7 +309,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
         <Toaster />
         <MerchantCSS css={brandingData?.branding?.custom_css} />
         <ChunkRecovery />
-        <Analytics />
+        <Analytics storeId={store?.id} />
       </body>
     </html>
   );

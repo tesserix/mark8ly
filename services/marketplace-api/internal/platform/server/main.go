@@ -289,6 +289,7 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 		SupportEmail:          cfg.SupportEmail,
 		VendorClient:          vendorClient,
 		Provisioner:           identityProvider,
+		Owners:                fga,
 	})
 	onboardingHandler := onboarding.NewHandler(onboardingSvc, verifSvc)
 

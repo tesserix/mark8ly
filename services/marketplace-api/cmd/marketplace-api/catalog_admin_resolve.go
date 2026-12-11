@@ -92,18 +92,21 @@ func startAdminCatalogResolve(m mode.Mode, cfg *config.Config, log *slog.Logger)
 	}
 
 	cc := consolecatalog.Config{
-		CatalogURL:   cfg.ConsoleCatalogURL,
-		TokenURL:     cfg.ConsoleCatalogTokenURL,
-		ClientID:     cfg.ConsoleCatalogClientID,
-		ClientSecret: cfg.ConsoleCatalogClientSecret,
-		Scope:        cfg.ConsoleCatalogScope,
-		Mode:         cfg.ConsoleCatalogMode,
+		CatalogURL: cfg.ConsoleCatalogURL,
+		Mode:       cfg.ConsoleCatalogMode,
 	}
 	if !cc.Configured() {
 		log.Info("consolecatalog: cache read-path exercise disabled " +
-			"(no console credentials); prices come from the compiled catalog, as before")
+			"(no CONSOLE_CATALOG_URL); prices come from the compiled catalog, as before")
 		return false
 	}
+	tr, err := consoleTransport(context.Background())
+	if err != nil {
+		log.Error("consolecatalog: cache read-path exercise disabled "+
+			"(AWS config unavailable); prices come from the compiled catalog, as before", "error", err)
+		return false
+	}
+	cc.Transport = tr
 
 	interval := cfg.ConsoleCatalogInterval
 	if interval <= 0 {

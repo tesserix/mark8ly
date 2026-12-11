@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 
 	"github.com/mark8ly/marketplace-api/internal/billing/consolecatalog"
@@ -42,18 +43,21 @@ import (
 // otherwise state one.
 func newServingCatalogResolver(cfg *config.Config, log *slog.Logger) platformadmin.CatalogResolver {
 	cc := consolecatalog.Config{
-		CatalogURL:   cfg.ConsoleCatalogURL,
-		TokenURL:     cfg.ConsoleCatalogTokenURL,
-		ClientID:     cfg.ConsoleCatalogClientID,
-		ClientSecret: cfg.ConsoleCatalogClientSecret,
-		Scope:        cfg.ConsoleCatalogScope,
-		Mode:         cfg.ConsoleCatalogMode,
+		CatalogURL: cfg.ConsoleCatalogURL,
+		Mode:       cfg.ConsoleCatalogMode,
 	}
 	if !cc.Configured() {
 		log.Info("consolecatalog: platform-admin billing amounts come from the compiled " +
-			"catalog (no console credentials); this is the supported rollback state")
+			"catalog (no CONSOLE_CATALOG_URL); this is the supported rollback state")
 		return nil
 	}
+	tr, err := consoleTransport(context.Background())
+	if err != nil {
+		log.Error("consolecatalog: platform-admin billing amounts come from the compiled "+
+			"catalog (AWS config unavailable); this is the supported rollback state", "error", err)
+		return nil
+	}
+	cc.Transport = tr
 
 	log.Info("consolecatalog: platform-admin billing amounts resolve from the console catalog",
 		"mode", cc.Mode, "cache_ttl", cfg.ConsoleCatalogCacheTTL.String())

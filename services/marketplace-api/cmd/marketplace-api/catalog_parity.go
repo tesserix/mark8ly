@@ -61,18 +61,21 @@ const checkTimeout = 30 * time.Second
 // path that behaves differently once it is off.
 func startCatalogParityRun(cfg *config.Config, log *slog.Logger) {
 	cc := consolecatalog.Config{
-		CatalogURL:   cfg.ConsoleCatalogURL,
-		TokenURL:     cfg.ConsoleCatalogTokenURL,
-		ClientID:     cfg.ConsoleCatalogClientID,
-		ClientSecret: cfg.ConsoleCatalogClientSecret,
-		Scope:        cfg.ConsoleCatalogScope,
-		Mode:         cfg.ConsoleCatalogMode,
+		CatalogURL: cfg.ConsoleCatalogURL,
+		Mode:       cfg.ConsoleCatalogMode,
 	}
 	if !cc.Configured() {
-		log.Info("consolecatalog: parallel run disabled (no console credentials); " +
+		log.Info("consolecatalog: parallel run disabled (no CONSOLE_CATALOG_URL); " +
 			"prices come from the compiled catalog, as before")
 		return
 	}
+	tr, err := consoleTransport(context.Background())
+	if err != nil {
+		log.Error("consolecatalog: parallel run disabled (AWS config unavailable); "+
+			"prices come from the compiled catalog, as before", "error", err)
+		return
+	}
+	cc.Transport = tr
 
 	interval := cfg.ConsoleCatalogInterval
 	if interval <= 0 {

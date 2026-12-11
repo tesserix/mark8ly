@@ -20,13 +20,15 @@
 // compiled into the pricing package. It touches no network, so CI and an
 // offline build behave exactly as they did before -source existed.
 //
-// -source=console renders it from the platform console's plan catalog, which
-// owns these amounts, reading it through internal/billing/consolecatalog —
-// the same client and the same CONSOLE_CATALOG_* configuration the service's
-// parity monitor runs on. It needs credentials, so it is a deliberate manual
-// run, never part of a build:
+// -source=console renders it from Tesserix platform-api's plan catalog (the
+// console-published prices), reading it through internal/billing/consolecatalog
+// — the same client and the same CONSOLE_CATALOG_* configuration the service's
+// parity monitor runs on. Requests are SigV4-signed with the AWS credentials
+// in the environment (AWS_REGION and credentials must be set). It is a
+// deliberate manual run, never part of a build:
 //
-//	CONSOLE_CATALOG_URL=… CONSOLE_CATALOG_TOKEN_URL=… CONSOLE_CATALOG_SCOPE=… //	CONSOLE_CATALOG_CLIENT_ID=… CONSOLE_CATALOG_CLIENT_SECRET=… //	go run ./internal/billing/pricing/cmd/gencatalog -source=console | diff - internal/billing/pricing/catalog_data.go
+//	CONSOLE_CATALOG_URL=… \
+//	go run ./internal/billing/pricing/cmd/gencatalog -source=console | diff - internal/billing/pricing/catalog_data.go
 //
 // An empty diff there is evidence in its own right: the console and the
 // fail-open fallback agree, established without the parity monitor.
@@ -81,11 +83,15 @@ func generate(source string) (string, error) {
 	case sourceConsole:
 		cfg := consoleConfigFromEnv()
 		if !cfg.Configured() {
-			return "", fmt.Errorf("-source=console needs CONSOLE_CATALOG_URL, CONSOLE_CATALOG_TOKEN_URL, " +
-				"CONSOLE_CATALOG_CLIENT_ID and CONSOLE_CATALOG_CLIENT_SECRET in the environment")
+			return "", fmt.Errorf("-source=console needs CONSOLE_CATALOG_URL in the environment")
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), consoleFetchTimeout)
 		defer cancel()
+		tr, err := consoleTransport(ctx)
+		if err != nil {
+			return "", err
+		}
+		cfg.Transport = tr
 		return generateFromConsole(ctx, newConsoleClient(cfg))
 	default:
 		return "", fmt.Errorf("unknown -source %q: want %q or %q", source, sourceLiteral, sourceConsole)

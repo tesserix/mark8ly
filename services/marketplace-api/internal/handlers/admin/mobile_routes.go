@@ -224,6 +224,21 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 			products.PATCH("/:id", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Patch)
 		}
 
+		// Product personalisation fields (#959), same roles as the web admin:
+		// reads RoleViewer, writes RoleAdmin (a field can carry money).
+		if deps.PersonalisationHandler != nil {
+			fields := products.Group("/:id/personalisation-fields")
+			{
+				fields.GET("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleViewer), deps.PersonalisationHandler.List)
+				fields.POST("", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.PersonalisationHandler.Create)
+				fields.PATCH("/:fieldId", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.PersonalisationHandler.Patch)
+				fields.DELETE("/:fieldId", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.PersonalisationHandler.Delete)
+				fields.POST("/:fieldId/options", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.PersonalisationHandler.AddOption)
+				fields.PATCH("/:fieldId/options/:optionId", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.PersonalisationHandler.PatchOption)
+				fields.DELETE("/:fieldId/options/:optionId", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.PersonalisationHandler.DeleteOption)
+			}
+		}
+
 		// Product media
 		if deps.MediaHandler != nil {
 			mediaGroup := products.Group("/:id/media")

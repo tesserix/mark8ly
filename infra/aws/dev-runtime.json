@@ -1,0 +1,21 @@
+{
+  "product": "mark8ly",
+  "account": "737498657979",
+  "region": "ap-south-1",
+  "lambdaPrefixes": [
+    "mark8ly-development-MarketplaceAdminFunction-",
+    "mark8ly-development-MarketplaceStorefrontFunction-",
+    "mark8ly-development-AdminServerApsouth1Function-",
+    "mark8ly-development-OnboardingServerApsouth1Function-",
+    "mark8ly-development-StorefrontServerApsouth1Function-",
+    "mark8ly-development-AdminImageOptimizerFunction-",
+    "mark8ly-development-OnboardingImageOptimizerFunction-",
+    "mark8ly-development-StorefrontImageOptimizerFunction-"
+  ],
+  "services": [
+    {
+      "cluster": "mark8ly-development-ClusterCluster-hetksbrd",
+      "service": "Backend"
+    }
+  ]
+}

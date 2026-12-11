@@ -60,6 +60,16 @@ describe("initPostHog", () => {
     expect(cookies).toContain("ph_phc_test_posthog=; Max-Age=0; Path=/; SameSite=Lax; Domain=.store.mark8ly.com");
   });
 
+  it("tags every event with the deploy stage when one is given", () => {
+    initPostHog("phc_test", "https://eu.i.posthog.com", "development");
+    expect(ph.register).toHaveBeenCalledExactlyOnceWith({ environment: "development" });
+  });
+
+  it("registers no stage when none is given", () => {
+    initPostHog("phc_test", "https://eu.i.posthog.com");
+    expect(ph.register).not.toHaveBeenCalled();
+  });
+
   it("does not start twice", () => {
     ph.__loaded = true;
     initPostHog("phc_test", "https://eu.i.posthog.com");

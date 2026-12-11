@@ -14,11 +14,13 @@ describe("analytics config route", () => {
   it("serves the PostHog key and host supplied at runtime", async () => {
     vi.stubEnv("POSTHOG_KEY", "phc_test");
     vi.stubEnv("POSTHOG_HOST", "https://eu.i.posthog.com");
+    vi.stubEnv("POSTHOG_ENVIRONMENT", "development");
 
     const { GET } = await import("./route");
     await expect(GET().json()).resolves.toMatchObject({
       posthogKey: "phc_test",
       posthogHost: "https://eu.i.posthog.com",
+      posthogEnvironment: "development",
     });
   });
 

@@ -7,6 +7,7 @@ import { initPostHog, setAnalyticsStore } from "@/lib/posthog";
 interface AnalyticsConfig {
   posthogKey: string | null;
   posthogHost: string | null;
+  posthogEnvironment?: string | null;
 }
 
 // PostHog Cloud (EU). Pages are prerendered at build time,
@@ -30,7 +31,7 @@ export function Analytics({ storeId }: { storeId?: string | null }) {
 
   useEffect(() => {
     if (config?.posthogKey && config.posthogHost) {
-      initPostHog(config.posthogKey, config.posthogHost);
+      initPostHog(config.posthogKey, config.posthogHost, config.posthogEnvironment);
       setAnalyticsStore(storeId);
     }
   }, [config, storeId]);

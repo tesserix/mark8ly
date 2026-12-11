@@ -94,8 +94,12 @@ export function clearLegacyPostHogStorage(key: string): void {
   }
 }
 
-/** Starts PostHog once. A no-op when already started. */
-export function initPostHog(key: string, host: string): void {
+/**
+ * Starts PostHog once. A no-op when already started. `environment` (the
+ * deploy stage) is sent on every event: development shares the production
+ * project, and the project's test filter hides environment=development.
+ */
+export function initPostHog(key: string, host: string, environment?: string | null): void {
   if (posthog.__loaded) return;
   clearLegacyPostHogStorage(key);
   posthog.init(key, {
@@ -120,4 +124,5 @@ export function initPostHog(key: string, host: string): void {
     cookieless_mode: "always",
     before_send: scrubEvent,
   });
+  if (environment) posthog.register({ environment });
 }

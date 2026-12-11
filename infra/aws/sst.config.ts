@@ -711,19 +711,20 @@ export default $config({
     };
     // `where` is the site's own domain, its route on a Router, or nothing (CloudFront URL only).
     type Where = { domain?: { name: string; aliases?: string[] }; router?: { instance: sst.aws.Router; domain: string } };
-    // Product analytics (PostHog Cloud EU). Production uses the same project as GKE ("mark8ly");
-    // development has its own project ("mark8ly dev") so new events can be checked before prod.
-    // Each key is the public write-only browser key every visitor receives, so it is plain
-    // config, not a secret. The apps read it at runtime (/api/analytics-config) and run
-    // PostHog cookieless. Other stages (personal or PR stages) send nothing.
-    const posthogKey = prod
-      ? "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g"
-      : stage === "development"
-        ? "phc_kLHDZBwYc7tRLwVq7G4WRcnzHuASUgxinx99pvGPEFuv"
-        : undefined;
-    const analytics: Record<string, string> = posthogKey
-      ? { POSTHOG_KEY: posthogKey, POSTHOG_HOST: "https://eu.i.posthog.com" }
-      : {};
+    // Product analytics (PostHog Cloud EU), one "mark8ly" project (same as GKE) for production
+    // and development. POSTHOG_ENVIRONMENT tags every event with the stage, and the project's
+    // internal/test filter hides environment=development from insights. The key is the public
+    // write-only browser key every visitor receives, so it is plain config, not a secret.
+    // The apps read it at runtime (/api/analytics-config) and run PostHog cookieless.
+    // Other stages (personal or PR stages) send nothing.
+    const analytics: Record<string, string> =
+      prod || stage === "development"
+        ? {
+            POSTHOG_KEY: "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g",
+            POSTHOG_HOST: "https://eu.i.posthog.com",
+            POSTHOG_ENVIRONMENT: stage,
+          }
+        : {};
     const site = (name: string, app: string, where: Where, env: Record<string, $util.Input<string>>, secrets: Record<string, string>) =>
       new sst.aws.Nextjs(name, {
         path: `../../apps/${app}`,

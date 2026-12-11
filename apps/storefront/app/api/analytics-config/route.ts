@@ -10,6 +10,9 @@ export function GET() {
     {
       posthogKey: process.env.POSTHOG_KEY || null,
       posthogHost: process.env.POSTHOG_HOST || null,
+      // Stage name (production, development). Dev shares the production
+      // project, so every event is tagged and the test filter hides dev.
+      posthogEnvironment: process.env.POSTHOG_ENVIRONMENT || null,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

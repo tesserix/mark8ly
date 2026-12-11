@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const ph = vi.hoisted(() => ({ __loaded: false, init: vi.fn() }));
+const ph = vi.hoisted(() => ({ __loaded: false, init: vi.fn(), register: vi.fn() }));
 vi.mock("posthog-js", () => ({ default: ph }));
 vi.mock("posthog-js/dist/web-vitals", () => ({}));
 vi.mock("posthog-js/dist/exception-autocapture", () => ({}));
@@ -34,6 +34,16 @@ describe("initPostHog", () => {
       capture_performance: { web_vitals: true },
       capture_exceptions: true,
     });
+  });
+
+  it("tags every event with the deploy stage when one is given", () => {
+    initPostHog("phc_test", "https://eu.i.posthog.com", "development");
+    expect(ph.register).toHaveBeenCalledExactlyOnceWith({ environment: "development" });
+  });
+
+  it("registers no stage when none is given", () => {
+    initPostHog("phc_test", "https://eu.i.posthog.com");
+    expect(ph.register).not.toHaveBeenCalled();
   });
 
   it("does not start twice", () => {

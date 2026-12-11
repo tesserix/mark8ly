@@ -34,5 +34,8 @@ action to buy outside it. Keep it that way:
 > Demo account: (store owner, email + password) with a sample store.
 > Sign in with email and password; the account has no extra verification step.
 
-The demo account must not require the emailed new-device code, or the reviewer
-gets stuck: mark it trusted or exempt before submitting.
+The demo account is `demo+appreview@mark8ly.com`. It is listed in
+`DEMO_LOGIN_EMAILS` (infra/aws/sst.config.ts), so it skips the emailed
+new-device code. Before submitting on AWS prod, check that the account exists in
+the prod Cognito sellers pool, is linked (LinkUser) and has a role on a store
+with sample content. The password goes in App Store Connect only, never in git.

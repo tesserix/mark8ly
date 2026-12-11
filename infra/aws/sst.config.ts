@@ -509,6 +509,9 @@ export default $config({
       // Merchant app native sign-in: public OAuth client ids, not secrets.
       ...(mobileGoogleClientIds.length ? { MOBILE_GOOGLE_CLIENT_IDS: mobileGoogleClientIds.join(",") } : {}),
       MOBILE_APPLE_BUNDLE_IDS: "com.mark8ly.admin",
+      // The App Review account skips the new-device emailed code: the
+      // reviewer can't read our mailbox. Exact address, nothing else.
+      DEMO_LOGIN_EMAILS: "demo+appreview@mark8ly.com",
       ...sessionCookie,
       ...mediaEnv,
     };

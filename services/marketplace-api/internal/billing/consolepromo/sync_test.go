@@ -269,27 +269,11 @@ func TestReasonSummary_IsStable(t *testing.T) {
 }
 
 func TestConfig_Configured(t *testing.T) {
-	full := Config{
-		CatalogURL: "https://console/promo", TokenURL: "https://idp/token",
-		ClientID: "id", ClientSecret: "secret",
+	if !(Config{CatalogURL: "https://x/v1/promo-catalog"}).Configured() {
+		t.Fatal("a config with only a URL reported unconfigured")
 	}
-	if !full.Configured() {
-		t.Fatal("a fully populated config reported unconfigured")
-	}
-	// Each credential is individually load-bearing, and an empty URL is the
-	// switch that turns the whole ingest off.
-	for name, mutate := range map[string]func(*Config){
-		"no url":    func(c *Config) { c.CatalogURL = "" },
-		"no token":  func(c *Config) { c.TokenURL = "" },
-		"no id":     func(c *Config) { c.ClientID = "" },
-		"no secret": func(c *Config) { c.ClientSecret = "" },
-	} {
-		t.Run(name, func(t *testing.T) {
-			c := full
-			mutate(&c)
-			if c.Configured() {
-				t.Fatal("reported configured with a missing setting")
-			}
-		})
+	// An empty URL is the switch that turns the whole ingest off.
+	if (Config{}).Configured() {
+		t.Fatal("an empty config reported configured")
 	}
 }

@@ -5,9 +5,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"time"
 
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+
+	"github.com/mark8ly/marketplace-api/internal/awssign"
 	"github.com/mark8ly/marketplace-api/internal/billing/consolecatalog"
 	"github.com/mark8ly/marketplace-api/internal/billing/pricing"
 )
@@ -25,19 +29,16 @@ type catalogFetcher interface {
 }
 
 // consoleConfigFromEnv reads the same CONSOLE_CATALOG_* variables the service
-// itself runs on, so a run of this command uses exactly the credentials and
-// endpoint the parity monitor uses and cannot silently read somewhere else.
+// itself runs on, so a run of this command uses exactly the endpoint the
+// parity monitor uses and cannot silently read somewhere else.
 //
-// Env rather than flags because the secret is one of them: a client secret
-// passed on a command line lands in shell history and in ps output.
+// Env rather than flags so the variables match the service's. Requests are
+// signed with the AWS credentials in the developer's environment (see
+// consoleTransport), so there is no secret to pass.
 func consoleConfigFromEnv() consolecatalog.Config {
 	cfg := consolecatalog.Config{
-		CatalogURL:   os.Getenv("CONSOLE_CATALOG_URL"),
-		TokenURL:     os.Getenv("CONSOLE_CATALOG_TOKEN_URL"),
-		ClientID:     os.Getenv("CONSOLE_CATALOG_CLIENT_ID"),
-		ClientSecret: os.Getenv("CONSOLE_CATALOG_CLIENT_SECRET"),
-		Scope:        os.Getenv("CONSOLE_CATALOG_SCOPE"),
-		Mode:         os.Getenv("CONSOLE_CATALOG_MODE"),
+		CatalogURL: os.Getenv("CONSOLE_CATALOG_URL"),
+		Mode:       os.Getenv("CONSOLE_CATALOG_MODE"),
 	}
 	if cfg.Mode == "" {
 		cfg.Mode = "test"
@@ -45,7 +46,7 @@ func consoleConfigFromEnv() consolecatalog.Config {
 	return cfg
 }
 
-// generateFromConsole reads the catalog from the console and renders
+// generateFromConsole reads the catalog from platform-api and renders
 // catalog_data.go from it.
 //
 // Every failure here returns an error and produces no file. A console that is
@@ -78,6 +79,16 @@ func rowsFromConsole(catalog consolecatalog.Catalog) []pricing.CatalogRow {
 		})
 	}
 	return rows
+}
+
+// consoleTransport signs requests to platform-api's IAM-only function URL
+// with the AWS credentials in the environment (AWS_REGION must be set).
+func consoleTransport(ctx context.Context) (http.RoundTripper, error) {
+	awsCfg, err := awsconfig.LoadDefaultConfig(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load aws config: %w", err)
+	}
+	return awssign.NewTransport(nil, awsCfg.Credentials, awsCfg.Region), nil
 }
 
 // newConsoleClient builds the real client. consolecatalog logs through an

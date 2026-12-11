@@ -63,16 +63,8 @@ export interface StepUpRequired {
 export type SignInResult = CompleteSignIn | StepUpRequired;
 
 /**
- * Federated providers this client will start a sign-in with.
- *
- * A union, not a string: auth-bff pins the Zitadel IDP by this exact name
- * and refuses anything else outright, so a typo here must be a compile
- * error rather than a runtime "unsupported_provider" the merchant sees.
- *
- * Apple joined the union in #771, once auth-bff's idp/start AND idp/finish
- * both accepted it. Both legs matter: finish pins the intent's IDP against
- * the id it resolves from the provider the request names, so an Apple
- * intent finished without one is checked against Google's id and refused.
+ * Native sign-in providers. A union, not a string, so a typo is a compile
+ * error rather than a 404 the merchant sees: each names its own route.
  */
 export type IdpProvider = "google" | "apple";
 
@@ -108,8 +100,6 @@ interface WireData {
   mfa_required?: boolean;
   totp_required?: boolean;
   pending_token?: string;
-  /** idp/start only. */
-  auth_url?: string;
 }
 
 const PATHS = {
@@ -126,8 +116,9 @@ const PATHS = {
   // which tenant a federated merchant belongs to is unknowable until the
   // identity has been resolved: start opens the intent, finish exchanges
   // it AND resolves the tenant server-side.
-  idpStart: "/api/v1/mobile/admin/auth/idp/start",
-  idpFinish: "/api/v1/mobile/admin/auth/idp/finish",
+  // Native Google / Apple: the phone's identity token, verified server-side.
+  google: "/api/v1/mobile/admin/auth/google",
+  apple: "/api/v1/mobile/admin/auth/apple",
 } as const;
 
 export function createZitadelAuthClient(config: ZitadelAuthClientConfig) {
@@ -234,49 +225,12 @@ export function createZitadelAuthClient(config: ZitadelAuthClientConfig) {
     },
 
     /**
-     * Opens a federated sign-in and returns the URL to show the user.
-     *
-     * No return URL is sent: the server builds it from configuration.
-     * Zitadel does not validate an intent's successUrl at all, so a
-     * client-supplied one would put the server's allowlist alone between
-     * an attacker and a completed admin sign-in.
+     * Signs in with an identity token from the phone's native Google or
+     * Apple sheet. Answers with the same union as `signIn`. `nonce` is
+     * Apple's raw nonce; the server checks the token carries its SHA-256.
      */
-    async idpStart(provider: IdpProvider): Promise<string> {
-      const d = await post(PATHS.idpStart, { provider });
-      if (!d.auth_url) {
-        // Returning "" would open a blank browser session, which the user
-        // can only read as the button being broken.
-        throw new ZitadelAuthError(
-          "auth_unavailable",
-          "Sign-in is temporarily unavailable. Try again shortly.",
-        );
-      }
-      return d.auth_url;
-    },
-
-    /**
-     * Exchanges the intent the browser handed back for a session. Answers
-     * with the SAME union `signIn` does — tokens, or an outstanding OTP —
-     * because the server answers with the same body.
-     *
-     * The provider is sent, and is not optional (#771). auth-bff resolves
-     * an IDP id from it and pins the intent against that id, so omitting
-     * it finishes every intent as Google — which refuses an Apple one with
-     * a failure that reads as Apple being broken. The server still treats
-     * an ABSENT provider as Google, deliberately, so builds shipped before
-     * #771 keep working; that back-compat is not a licence to leave it out
-     * here.
-     */
-    async idpFinish(
-      provider: IdpProvider,
-      intentId: string,
-      intentToken: string,
-    ): Promise<SignInResult> {
-      const d = await post(PATHS.idpFinish, {
-        provider,
-        intent_id: intentId,
-        intent_token: intentToken,
-      });
+    async socialSignIn(provider: IdpProvider, idToken: string, nonce?: string): Promise<SignInResult> {
+      const d = await post(PATHS[provider], nonce ? { id_token: idToken, nonce } : { id_token: idToken });
 
       const stepUp = stepUpFrom(d, "");
       if (stepUp) return stepUp;

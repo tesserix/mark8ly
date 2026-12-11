@@ -98,9 +98,9 @@ describe("MoreScreen", () => {
   it("opens the live legal URLs via Linking, not in-app navigation", () => {
     const { getByLabelText } = render(<MoreScreen />);
     fireEvent.press(getByLabelText("Privacy Policy — opens in your browser"));
-    expect(Linking.openURL).toHaveBeenCalledWith("https://mark8ly.com/privacy");
+    expect(Linking.openURL).toHaveBeenCalledWith("https://mark8ly.com/app-legal/privacy");
     fireEvent.press(getByLabelText("Terms of Service — opens in your browser"));
-    expect(Linking.openURL).toHaveBeenCalledWith("https://mark8ly.com/terms");
+    expect(Linking.openURL).toHaveBeenCalledWith("https://mark8ly.com/app-legal/terms");
   });
 
   it("navigates via router.push for an ordinary nav row", () => {

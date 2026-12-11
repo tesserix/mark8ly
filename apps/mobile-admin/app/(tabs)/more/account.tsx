@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { resetAnalytics } from "@/lib/analytics";
 import { Platform, View, ScrollView, Pressable, Alert, ActivityIndicator, StyleSheet } from "react-native";
 import { useAuth } from "@repo/mobile-shared/auth/provider";
 import { useTenantStore } from "@repo/mobile-shared/stores/tenant-store";
@@ -37,7 +38,10 @@ export default function AccountScreen() {
   const handleLogout = useCallback(() => {
     Alert.alert("Sign Out", "Are you sure you want to sign out?", [
       { text: "Cancel", style: "cancel" },
-      { text: "Sign Out", style: "destructive", onPress: () => signOut() },
+      { text: "Sign Out", style: "destructive", onPress: () => {
+          resetAnalytics();
+          void signOut();
+        } },
     ]);
   }, [signOut]);
 

@@ -14,8 +14,10 @@ import (
 	"gorm.io/gorm"
 
 	mpaudit "github.com/mark8ly/marketplace-api/internal/audit"
+	"github.com/mark8ly/marketplace-api/internal/auth"
 	"github.com/mark8ly/marketplace-api/internal/auth/customer"
 	"github.com/mark8ly/marketplace-api/internal/auth/google"
+	"github.com/mark8ly/marketplace-api/internal/auth/mobileauth"
 	"github.com/mark8ly/marketplace-api/internal/auth/session"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/adminhandoff"
@@ -32,6 +34,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/handlers/internalsvc"
 	"github.com/mark8ly/marketplace-api/internal/platform/identity"
 	"github.com/mark8ly/marketplace-api/internal/stores"
+	"github.com/mark8ly/marketplace-api/internal/teamproxy"
 	"github.com/mark8ly/marketplace-api/pkg/config"
 )
 
@@ -59,21 +62,36 @@ type authRouteDeps struct {
 	// auditIngest serves POST /internal/audit-events.
 	auditIngest http.Handler
 	log         *slog.Logger
+
+	// Merchant app sign-in. Built only when both are set; the result is
+	// written to mobileOut for main to hand to the mobile admin routes.
+	mobilePassword mobileauth.Password
+	mobileTenants  mobileauth.Tenants
+	mobileOut      *mobileKit
+}
+
+// mobileKit is the merchant app's Cognito sign-in: the public auth routes
+// and the bearer verifier for the rest of the mobile admin group.
+type mobileKit struct {
+	Handler  *mobileauth.Handler
+	Verifier auth.TokenVerifier
 }
 
 // setupAuthRoutes gathers main's pieces into authRouteDeps: the Cognito
 // seller pool, the Postgres role lister when roles live there, and the
 // audit ingest handler called in-process (no secret: it never leaves this
-// process).
+// process). Under IDENTITY_PROVIDER=cognito with a platform URL it also
+// builds the merchant app's sign-in, returned as the *mobileKit (nil
+// otherwise).
 func setupAuthRoutes(cfg *config.Config, conn *gorm.DB, roles authz.Client, send notify.SendFunc,
-	emitter *mpaudit.Emitter, storeRepo stores.Repository, log *slog.Logger) (func(*gin.Engine), error) {
+	emitter *mpaudit.Emitter, storeRepo stores.Repository, log *slog.Logger) (func(*gin.Engine), *mobileKit, error) {
 	db, err := conn.DB()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var tenants signin.TenantLister
 	if cfg.AuthzBackend == "postgres" {
@@ -83,7 +101,13 @@ func setupAuthRoutes(cfg *config.Config, conn *gorm.DB, roles authz.Client, send
 	internalsvc.NewAuditIngestHandler(emitter, storeRepo, log).Register(ingest.Group("/internal"), "")
 	cognito := cip.NewFromConfig(awsCfg)
 	sellers := identity.NewCognito(cognito, db, cfg.CognitoSellerPoolID, cfg.CognitoSellerClientID)
-	return buildAuthRoutes(authRouteDeps{
+	var mobile *mobileKit
+	var mobileTenants mobileauth.Tenants
+	if cfg.IdentityProvider == "cognito" && cfg.PlatformAPIURL != "" {
+		mobile = &mobileKit{}
+		mobileTenants = teamproxy.NewClient(cfg.PlatformAPIURL, cfg.PlatformAPISecret, nil)
+	}
+	mount, err := buildAuthRoutes(authRouteDeps{
 		cfg:         cfg,
 		db:          db,
 		authz:       roles,
@@ -94,7 +118,18 @@ func setupAuthRoutes(cfg *config.Config, conn *gorm.DB, roles authz.Client, send
 		send:        send,
 		auditIngest: ingest,
 		log:         log,
+
+		mobilePassword: sellers,
+		mobileTenants:  mobileTenants,
+		mobileOut:      mobile,
 	})
+	if err != nil {
+		return nil, nil, err
+	}
+	if mobile != nil && mobile.Handler == nil {
+		mobile = nil
+	}
+	return mount, mobile, nil
 }
 
 // setupCustomerAuthRoutes builds the storefront's /auth/customer/* on the
@@ -198,6 +233,7 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 	// every login from a new device.
 	var otpIssuer autologin.ChallengeIssuer
 	var otpHandler *loginotp.Handler
+	var otpGate *loginotp.Gate
 	if cfg.EmailOTPPepper != "" && notifier != nil {
 		otpSvc, err := emailotp.NewService(emailotp.Config{
 			Store:  emailotp.NewPostgresStore(d.db),
@@ -208,6 +244,7 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		}
 		gate := loginotp.NewGate(otpSvc, notifier, emailotp.DefaultTTL)
 		otpIssuer = gate
+		otpGate = gate
 		otpHandler = loginotp.NewHandler(loginotp.Config{
 			Gate:     gate,
 			Sessions: sessions,
@@ -271,6 +308,42 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		if err != nil {
 			return nil, err
 		}
+	}
+
+	if d.mobileOut != nil && d.mobilePassword != nil && d.mobileTenants != nil {
+		codec := mobileauth.NewCodec(sessions)
+		// The app asks Google for ID tokens addressed to the same web client
+		// the admin's Google sign-in uses (GOOGLE_CLIENT_ID), so that one is
+		// always accepted; MOBILE_GOOGLE_CLIENT_IDS adds the iOS and Android
+		// clients. Google sign-in in the app is off until the app's own
+		// clients are listed there.
+		var mobileGoogle mobileauth.IDTokenVerifier
+		if len(cfg.MobileGoogleClientIDs) > 0 {
+			auds := append([]string{}, cfg.MobileGoogleClientIDs...)
+			if cfg.GoogleClientID != "" {
+				auds = append(auds, cfg.GoogleClientID)
+			}
+			mobileGoogle = mobileauth.NewGoogleVerifier(context.Background(), auds)
+		}
+		var otp mobileauth.EmailOTP
+		if otpGate != nil {
+			otp = otpGate
+		}
+		d.mobileOut.Handler = mobileauth.New(mobileauth.Config{
+			Password: d.mobilePassword,
+			Complete: autologinSvc,
+			Tenants:  d.mobileTenants,
+			EmailOTP: otp,
+			MFA:      mfaSvc,
+			Registry: registry,
+			Sessions: sessions,
+			Codec:    codec,
+			Logger:   log,
+			Sellers:  d.sellers,
+			Google:   mobileGoogle,
+			Apple:    mobileauth.NewAppleVerifier(context.Background(), cfg.MobileAppleBundleIDs),
+		})
+		d.mobileOut.Verifier = mobileauth.NewVerifier(codec)
 	}
 
 	return func(e *gin.Engine) {

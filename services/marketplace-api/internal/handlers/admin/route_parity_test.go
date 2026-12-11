@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/mark8ly/marketplace-api/internal/auth"
+	"github.com/mark8ly/marketplace-api/internal/auth/mobileauth"
 	"github.com/mark8ly/marketplace-api/internal/authz"
 	"github.com/mark8ly/marketplace-api/internal/depsfill"
 )
@@ -50,26 +51,25 @@ import (
 // exact webOnlyRoutes entries, so the half-mirrored group is scrutinised
 // route-by-route (that half-mirrored state is exactly how both bugs happened).
 var webOnlySubtrees = map[string]string{
-	"/break-glass":                                         "emergency recovery login — deliberately web-only; the flow is a browser link from a support email",
-	"/tenants/:tenantId/sso":                               "enterprise SSO config (Pro-gated, tenant-wide) — configured once from a desktop, no mobile UI planned",
-	"/stores/:storeId/abandoned-carts":                     "no mobile screen — cart recovery is a desktop marketing workflow",
-	"/stores/:storeId/api-keys":                            "developer API key management — secrets are shown once and copy/pasted into a terminal; deliberately desktop-only",
-	"/stores/:storeId/app-credentials":                     "white-label app signing certificate upload — file uploads from a laptop only",
-	"/stores/:storeId/billing":                             "trial card-add — payment card entry stays on web (PCI surface)",
-	"/stores/:storeId/csv-imports":                         "bulk CSV import — file picker + error-report download, web-only by design",
-	"/stores/:storeId/dashboard/metrics":                   "analytics tabs — no mobile analytics screen yet; the mobile Home uses GET /dashboard only",
-	"/stores/:storeId/dashboard/setup-progress":            "onboarding checklist incl. SSE/WebSocket streams — mobile has no setup-checklist screen",
-	"/stores/:storeId/domains":                             "custom domain + DNS setup — a desktop task, web-only by design",
-	"/stores/:storeId/in-store":                            "in-store sale screen (#1103) ships in the web admin, tablet-first; mirror it here if the native app gets a sale screen",
-	"/stores/:storeId/migration-fast-path":                 "platform-migration submission form — web-only by design",
-	"/stores/:storeId/products/:id/personalisation-fields": "authoring what a buyer may supply (#962) is a web-console task — it is a form with a mockup image, a print-area rectangle and per-option pricing. mobile-admin gains a READ view in #969, and when it does this blanket entry must be replaced with route-by-route webOnlyRoutes entries, because a half-mirrored subtree is exactly how the two bugs in this file's header happened.",
-	"/stores/:storeId/pages":                               "CMS page editor (rich text) — no mobile editor",
-	"/stores/:storeId/returns":                             "returns/RMA workflow — not yet built on mobile; see also POST /orders/:id/returns below",
-	"/stores/:storeId/settings":                            "payment/shipping/tax provider credentials — secret entry stays on web",
-	"/stores/:storeId/subscription":                        "plan, invoices, checkout, promo, cancel — all billing is web-only (app-store policy + PCI surface)",
-	"/stores/:storeId/tax":                                 "tax-ID submission + US/CA attestation — legal attestation flow, web-only by design",
-	"/stores/:storeId/warehouses":                          "warehouse CRUD (#177 PR 5b) — address forms + drag-to-reorder, a desktop settings task; mobile ships no warehouse screen. If mobile ever wants a read-only list, replace this subtree with exact webOnlyRoutes entries.",
-	"/stores/:storeId/webhooks":                            "outbound webhook subscriptions (#562) — URL registration, secrets and delivery logs are a developer-integration task; no mobile UI planned.",
+	"/break-glass":                              "emergency recovery login — deliberately web-only; the flow is a browser link from a support email",
+	"/tenants/:tenantId/sso":                    "enterprise SSO config (Pro-gated, tenant-wide) — configured once from a desktop, no mobile UI planned",
+	"/stores/:storeId/abandoned-carts":          "no mobile screen — cart recovery is a desktop marketing workflow",
+	"/stores/:storeId/api-keys":                 "developer API key management — secrets are shown once and copy/pasted into a terminal; deliberately desktop-only",
+	"/stores/:storeId/app-credentials":          "white-label app signing certificate upload — file uploads from a laptop only",
+	"/stores/:storeId/billing":                  "trial card-add — payment card entry stays on web (PCI surface)",
+	"/stores/:storeId/csv-imports":              "bulk CSV import — file picker + error-report download, web-only by design",
+	"/stores/:storeId/dashboard/metrics":        "analytics tabs — no mobile analytics screen yet; the mobile Home uses GET /dashboard only",
+	"/stores/:storeId/dashboard/setup-progress": "onboarding checklist incl. SSE/WebSocket streams — mobile has no setup-checklist screen",
+	"/stores/:storeId/domains":                  "custom domain + DNS setup — a desktop task, web-only by design",
+	"/stores/:storeId/in-store":                 "in-store sale screen (#1103) ships in the web admin, tablet-first; mirror it here if the native app gets a sale screen",
+	"/stores/:storeId/migration-fast-path":      "platform-migration submission form — web-only by design",
+	"/stores/:storeId/pages":                    "CMS page editor (rich text) — no mobile editor",
+	"/stores/:storeId/returns":                  "returns/RMA workflow — not yet built on mobile; see also POST /orders/:id/returns below",
+	"/stores/:storeId/settings":                 "payment/shipping/tax provider credentials — secret entry stays on web",
+	"/stores/:storeId/subscription":             "plan, invoices, checkout, promo, cancel — all billing is web-only (app-store policy + PCI surface)",
+	"/stores/:storeId/tax":                      "tax-ID submission + US/CA attestation — legal attestation flow, web-only by design",
+	"/stores/:storeId/warehouses":               "warehouse CRUD (#177 PR 5b) — address forms + drag-to-reorder, a desktop settings task; mobile ships no warehouse screen. If mobile ever wants a read-only list, replace this subtree with exact webOnlyRoutes entries.",
+	"/stores/:storeId/webhooks":                 "outbound webhook subscriptions (#562) — URL registration, secrets and delivery logs are a developer-integration task; no mobile UI planned.",
 }
 
 // webOnlyRoutes exempts a single route INSIDE a group mobile does mirror.
@@ -117,13 +117,17 @@ var mobileOnlySubtrees = map[string]string{
 }
 
 var mobileOnlyRoutes = map[string]string{
-	"POST /auth/otp/verify":  "mobile email-OTP completion (#686): the second half of obtaining a bearer token, so it is unauthenticated like /auth/login above. The web admin completes the same challenge at auth-bff's cookie-based /auth/otp/verify, which its Next.js server calls directly with the internal-auth secret a device cannot hold",
-	"POST /auth/otp/resend":  "mobile email-OTP resend (#686 item 3): mails a fresh code AND returns a fresh sealed pending token, because the code and the challenge expire together. Unauthenticated like /auth/otp/verify above, for the same reason. The web admin resends at auth-bff's cookie-based /auth/otp/resend, which resumes from the pending cookie a native client does not have",
-	"POST /auth/totp/verify": "mobile TOTP completion (#686 item 2): the authenticator-app half of obtaining a bearer token, so it is unauthenticated like /auth/otp/verify above. The web admin completes the same challenge at auth-bff's cookie-based /auth/zitadel/totp, which its Next.js server calls directly with the internal-auth secret a device cannot hold. Mobile needs its own route because that one requires an auth_request_id and workspace_tenant a device can never supply",
-	"POST /auth/login":       "mobile sign-in (#686): the app posts to marketplace-api because auth-bff is internet-reachable and its login route's only protection is the X-Internal-Auth secret, which a device cannot hold. The web admin has no equivalent — its Next.js server holds that secret and calls auth-bff directly. This is also the only mobile route mounted with NO bearer auth, since it is what produces a bearer token",
-	"POST /auth/idp/start":   "mobile \"Continue with Google\" (#686 item 1), first leg: opens a Zitadel IDP intent and returns the authUrl. Unauthenticated for the same reason as /auth/login — it is how a client obtains a bearer token. The web admin has no equivalent: its Next.js server holds the internal-auth secret and calls auth-bff's /auth/zitadel/idp/start directly",
-	"POST /auth/idp/finish":  "mobile \"Continue with Google\" (#686 item 1), second leg: exchanges the intent id/token for tokens, resolving the tenant by the verified email in between. Same unauthenticated rationale as /auth/idp/start; the web equivalent is apps/admin/app/auth/idp/finish/route.ts, which is a Next.js route, not a route on this service",
-	"GET /me/tenants":        "Zitadel tenant discovery (#686): mobile is the only surface that must ask the API which tenants it belongs to, because a Zitadel token carries no tenant claim and every other mobile route is tenant-gated. The web admin resolves the same thing server-side in its own BFF (resolveWorkspaceTenant) by calling platform-api directly, so mirroring it here would add an unused route. It is also the one mobile route deliberately mounted OUTSIDE requireTenant — see MobileMyTenantsHandler",
+	"POST /auth/otp/verify":      "mobile email-OTP completion (#686): the second half of obtaining a bearer token, so it is unauthenticated like /auth/login above. The web admin completes the same challenge at auth-bff's cookie-based /auth/otp/verify, which its Next.js server calls directly with the internal-auth secret a device cannot hold",
+	"POST /auth/otp/resend":      "mobile email-OTP resend (#686 item 3): mails a fresh code AND returns a fresh sealed pending token, because the code and the challenge expire together. Unauthenticated like /auth/otp/verify above, for the same reason. The web admin resends at auth-bff's cookie-based /auth/otp/resend, which resumes from the pending cookie a native client does not have",
+	"POST /auth/totp/verify":     "mobile TOTP completion (#686 item 2): the authenticator-app half of obtaining a bearer token, so it is unauthenticated like /auth/otp/verify above. The web admin completes the same challenge at auth-bff's cookie-based /auth/zitadel/totp, which its Next.js server calls directly with the internal-auth secret a device cannot hold. Mobile needs its own route because that one requires an auth_request_id and workspace_tenant a device can never supply",
+	"POST /auth/login":           "mobile sign-in (#686): the app posts to marketplace-api because auth-bff is internet-reachable and its login route's only protection is the X-Internal-Auth secret, which a device cannot hold. The web admin has no equivalent — its Next.js server holds that secret and calls auth-bff directly. This is also the only mobile route mounted with NO bearer auth, since it is what produces a bearer token",
+	"POST /auth/refresh":         "mobile token refresh (Cognito sign-in, internal/auth/mobileauth): swaps a refresh token for a new pair after checking its user_sessions row is still live. The web keeps a session cookie and has nothing to refresh",
+	"POST /auth/logout":          "mobile sign-out: revokes the user_sessions row the refresh token is bound to. The web signs out at /auth/logout on the auth routes, which clears its cookie",
+	"POST /auth/password/forgot": "mobile forgot-password: has Cognito email a reset code. The web admin's Next.js server calls the platform reset endpoints with the internal secret a device cannot hold",
+	"POST /auth/password/reset":  "mobile password reset: redeems the emailed code with Cognito. Same reason as /auth/password/forgot",
+	"POST /auth/google":          "native Google sign-in: verifies a phone-minted ID token; web uses the code flow on /auth/google/*",
+	"POST /auth/apple":           "native Sign in with Apple: the merchant app only; web has no Apple sign-in",
+	"GET /me/tenants":            "Zitadel tenant discovery (#686): mobile is the only surface that must ask the API which tenants it belongs to, because a Zitadel token carries no tenant claim and every other mobile route is tenant-gated. The web admin resolves the same thing server-side in its own BFF (resolveWorkspaceTenant) by calling platform-api directly, so mirroring it here would add an unused route. It is also the one mobile route deliberately mounted OUTSIDE requireTenant — see MobileMyTenantsHandler",
 }
 
 // ---------------------------------------------------------------------------
@@ -301,6 +305,10 @@ func buildParityRouters(t *testing.T) (web, mobile map[string]bool) {
 	// Interface field — reflection cannot invent an implementation, and a nil
 	// verifier makes RegisterAdminMobile return without registering anything.
 	mobileDeps.TokenVerifier = &auth.FakeVerifier{}
+	// The Cognito sign-in (the AWS deployment's shape): it replaces the
+	// Zitadel-era LoginHandler and IDPHandler routes. Registration only
+	// takes method values, so an unconfigured handler is enough.
+	mobileDeps.CognitoAuth = mobileauth.New(mobileauth.Config{})
 	// TenantMembershipChecker/-Logger back auth.TenantFromRequest (#524
 	// phase 4) — an interface and a pointer, so reflection cannot invent
 	// them either. Registration only takes method values here (nothing is

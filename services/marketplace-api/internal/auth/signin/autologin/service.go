@@ -164,6 +164,10 @@ type Result struct {
 	// device and a code was mailed instead of a session being minted.
 	// The caller must complete POST /auth/otp/verify.
 	EmailOTPRequired bool
+	// RegistrySessionID is the user_sessions row written for this login,
+	// or "" when no row was written (a step-up is outstanding, no registry
+	// is wired, or the write failed). Mobile tokens are bound to it.
+	RegistrySessionID string
 }
 
 // Errors. Each maps to a specific HTTP response in the handler.
@@ -381,17 +385,20 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 	// Step 4 (best-effort): record the new session in the registry for
 	// the admin "Active sessions" UI. A DB failure here must not break
 	// login — the user is already authenticated and the cookie is set.
+	var registryID string
 	if s.registry != nil {
-		if _, err := s.registry.Create(ctx, usersessions.CreateParams{
+		rowID, err := s.registry.Create(ctx, usersessions.CreateParams{
 			UserID:      id.UID,
 			TenantID:    req.WorkspaceTenant,
 			Device:      device,
 			IPAddress:   req.IPAddress,
 			UserAgent:   req.UserAgent,
 			Fingerprint: fingerprint,
-		}); err != nil && s.logger != nil {
+		})
+		if err != nil && s.logger != nil {
 			s.logger.Warn("usersessions: create failed", "err", err, "user_id", id.UID)
 		}
+		registryID = rowID
 	}
 
 	// Step 5 (best-effort): emit cross-service audit event. Async, never
@@ -411,9 +418,10 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 	})
 
 	return &Result{
-		UID:      id.UID,
-		Email:    id.Email,
-		TenantID: req.WorkspaceTenant,
+		UID:               id.UID,
+		Email:             id.Email,
+		TenantID:          req.WorkspaceTenant,
+		RegistrySessionID: registryID,
 	}, nil
 }
 

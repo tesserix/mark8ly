@@ -6,7 +6,6 @@ import {
   type SignInResult,
   type StepUpRequired,
 } from "./zitadel-client";
-import { parseIdpCallback } from "./zitadel-idp-callback";
 import { zitadelSession } from "./zitadel-session";
 
 /**
@@ -32,32 +31,21 @@ export interface SignInOutcome {
 }
 
 /**
- * The result shape of `WebBrowser.openAuthSessionAsync`, narrowed to what
- * this flow reads.
+ * What the platform's native sign-in sheet hands back: an identity token
+ * minted by Google or Apple for this app, plus (Apple only) the raw nonce
+ * whose SHA-256 the app put on the request. `null` means the merchant
+ * closed the sheet.
  *
- * Injected rather than imported so this package stays free of
- * expo-web-browser: mobile-shared has no Expo config plugin context of its
- * own, and the flow's mapping of a cancelled session to silent copy is the
- * part worth testing — which needs the opener to be substitutable.
+ * Injected rather than imported so this package stays free of the native
+ * SDKs, and so the flow's mapping of a cancelled sheet to silent copy can
+ * be tested with a plain function.
  */
-export type AuthSessionResult =
-  | { type: "success"; url: string }
-  | { type: "cancel" | "dismiss" | "locked" | string; url?: string };
-
-export type AuthSessionOpener = (
-  authUrl: string,
-  redirectUrl: string,
-) => Promise<AuthSessionResult>;
-
-export interface FederatedSignInOptions {
-  /**
-   * The app's own scheme URL the bridge page redirects to, e.g.
-   * "mark8ly-admin://auth/idp". Supplied by the app because the scheme is
-   * registered in the app's config, not here.
-   */
-  redirectUrl: string;
-  openAuthSession: AuthSessionOpener;
+export interface NativeIdentity {
+  idToken: string;
+  nonce?: string;
 }
+
+export type NativeIdentityGetter = () => Promise<NativeIdentity | null>;
 
 /**
  * The per-provider half of the federated flow: everything about it that is
@@ -117,58 +105,34 @@ export function createZitadelSignIn(baseUrl: string) {
   }
 
   /**
-   * A federated sign-in, end to end (#686 item 1 for Google, #771 for Apple).
+   * A native Google or Apple sign-in, end to end.
    *
-   * Four steps, and the middle two are why this cannot be one call:
-   *   1. ask the server for an authUrl (the return URL is the server's,
-   *      never ours — Zitadel does not validate successUrl at all);
-   *   2. open it in an authentication session, which closes when the
-   *      browser is sent to `redirectUrl`;
-   *   3. read `id`/`token` (or `error`) off the URL it closed with;
-   *   4. hand those, WITH the provider, to the server, which resolves the
-   *      identity, looks the tenant up by the VERIFIED email, and completes.
+   * The phone's own sheet proves the identity and returns a token minted
+   * for this app; the server verifies it against the provider's keys,
+   * finds the seller by the VERIFIED email (it never creates one), and
+   * runs the same checks as a password sign-in. Shared by both providers
+   * so the failure code stays provider-specific in exactly one place.
    *
-   * Shared by both providers rather than copied: the two differ only in the
-   * provider name and the failure copy, and a second copy of this is exactly
-   * where the provider stops being threaded through to `idpFinish` — the one
-   * mistake that makes an Apple intent be checked against Google's IDP id.
-   *
-   * Returns the same union as `signIn`, including `kind: "otp"`: a fresh
-   * install is always an unrecognised device, so a step-up is the ordinary
-   * outcome here too, not an edge case.
+   * Returns the same union as `signIn`, including a step-up: a fresh
+   * install is always an unrecognised device.
    */
   async function federatedSignIn(
     copy: FederatedProviderCopy,
-    opts: FederatedSignInOptions,
+    getIdentity: NativeIdentityGetter,
     setTenantId: (id: string) => void,
   ): Promise<SignInOutcome> {
-    const authUrl = await client.idpStart(copy.provider);
-
-    const session = await opts.openAuthSession(authUrl, opts.redirectUrl);
-    if (session.type !== "success" || !session.url) {
-      // Dismissing the sheet is a DECISION, not a failure. It gets its
-      // own code so the screen can stay silent, the way the existing
-      // provider path already does for a cancelled native sheet.
-      throw new ZitadelAuthError("cancelled", "");
-    }
-
-    const cb = parseIdpCallback(session.url);
-    if (cb.error) {
-      // The provider's own "the user said no" is a cancellation too,
-      // however it arrived. `error_description` is upstream free text and
-      // is deliberately never shown.
-      if (cb.error === "access_denied" || cb.error === "user_cancelled_login") {
-        throw new ZitadelAuthError("cancelled", "");
-      }
+    let identity: NativeIdentity | null;
+    try {
+      identity = await getIdentity();
+    } catch (e) {
+      if (e instanceof ZitadelAuthError) throw e;
       throw new ZitadelAuthError(copy.failureCode, copy.failureMessage);
     }
-    if (!cb.intentId || !cb.intentToken) {
-      // The session closed on a URL carrying neither a result nor an
-      // error. Reporting it as a credential problem would be a lie.
-      throw new ZitadelAuthError(copy.failureCode, copy.failureMessage);
-    }
+    // Closing the sheet is a decision, not a failure: the screen stays quiet.
+    if (!identity) throw new ZitadelAuthError("cancelled", "");
+    if (!identity.idToken) throw new ZitadelAuthError(copy.failureCode, copy.failureMessage);
 
-    const res: SignInResult = await client.idpFinish(copy.provider, cb.intentId, cb.intentToken);
+    const res: SignInResult = await client.socialSignIn(copy.provider, identity.idToken, identity.nonce);
     if (res.status === "step_up_required") return stepUpOutcome(res);
     await persist(res, setTenantId);
     return { kind: "signed_in", email: res.email, tenantId: res.tenantId };
@@ -188,10 +152,10 @@ export function createZitadelSignIn(baseUrl: string) {
 
     /** "Continue with Google" (#686 item 1). */
     async signInWithGoogle(
-      opts: FederatedSignInOptions,
+      getIdentity: NativeIdentityGetter,
       setTenantId: (id: string) => void,
     ): Promise<SignInOutcome> {
-      return federatedSignIn(GOOGLE, opts, setTenantId);
+      return federatedSignIn(GOOGLE, getIdentity, setTenantId);
     },
 
     /**
@@ -205,15 +169,15 @@ export function createZitadelSignIn(baseUrl: string) {
      *
      * Apple private relay ("Hide My Email") yields an
      * @privaterelay.appleid.com address, which will not match a
-     * merchant's account email — the server's link-only finish refuses
-     * it. That refusal is correct and arrives here as the server's own
+     * merchant's account email — the server refuses it as no_account
+     * with copy saying why. That refusal is correct and arrives here as the server's own
      * code, not as apple_sign_in_failed.
      */
     async signInWithApple(
-      opts: FederatedSignInOptions,
+      getIdentity: NativeIdentityGetter,
       setTenantId: (id: string) => void,
     ): Promise<SignInOutcome> {
-      return federatedSignIn(APPLE, opts, setTenantId);
+      return federatedSignIn(APPLE, getIdentity, setTenantId);
     },
 
     async verifyOtp(

@@ -26,18 +26,12 @@ import Animated, {
   FadeIn,
   useReducedMotion,
 } from "react-native-reanimated";
-import {
-  LayoutDashboard,
-  ShoppingBag,
-  Package,
-  Users,
-  CircleEllipsis,
-  type LucideIcon,
-} from "lucide-react-native";
+import { LayoutDashboard } from "lucide-react-native";
 import { adminHaptics } from "@repo/mobile-shared/haptics/feedback";
 import { Text } from "@/components/ui/Text";
 import { theme } from "@/lib/theme";
 import { DOCK_BOTTOM_GAP, DOCK_HEIGHT, useDockClearance } from "./dock-metrics";
+import { TAB_ICONS, TAB_LABELS, type TabBarProps } from "./tab-items";
 
 export { DOCK_BOTTOM_GAP, DOCK_HEIGHT, useDockClearance };
 
@@ -50,19 +44,6 @@ const ICON_SIZE = 24;
 // clears WCAG AA for the labels. Do NOT lower this: at 0.40 it drops to
 // ~3.6:1 and fails.
 const INACTIVE_TINT = "rgba(247, 246, 242, 0.60)";
-
-const TAB_ICONS: Record<string, LucideIcon> = {
-  index: LayoutDashboard,
-  orders: ShoppingBag,
-  products: Package,
-  customers: Users,
-  // CircleEllipsis, not MoreHorizontal: the bare three-dot glyph has only
-  // ~9px of vertical ink in a 24pt box (vs. ~65px for the Orders/Products
-  // glyphs), so its icon-to-label gap read as detached/misaligned even
-  // though the label itself was correctly positioned. The circle ring
-  // gives it comparable vertical mass to its siblings.
-  more: CircleEllipsis,
-};
 
 /**
  * The dock label's OWN font-scale cap, tighter than the app-wide 2.
@@ -94,35 +75,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
  */
 const LABEL_MAX_FONT_SCALE = 1.4;
 
-// Short labels — slots are equal fifths, so a long title would truncate. The
-// full screen title is still used for accessibility.
-const TAB_LABELS: Record<string, string> = {
-  index: "Home",
-  orders: "Orders",
-  products: "Products",
-  customers: "Customers",
-  more: "More",
-};
-
-// Minimal slice of the react-navigation tabBar props expo-router passes.
-interface DockRoute {
-  key: string;
-  name: string;
-}
-interface DockProps {
-  state: { index: number; routes: DockRoute[] };
-  descriptors: Record<string, { options: { title?: string } }>;
-  navigation: {
-    emit: (event: {
-      type: "tabPress";
-      target: string;
-      canPreventDefault: true;
-    }) => { defaultPrevented: boolean };
-    navigate: (name: string) => void;
-  };
-}
-
-export function Dock({ state, descriptors, navigation }: DockProps) {
+export function Dock({ state, descriptors, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
 

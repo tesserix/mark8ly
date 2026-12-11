@@ -1,18 +1,12 @@
 // tesserix-home client. Used from the merchant admin to file platform support
 // tickets and read active platform announcements.
 //
-// ONE CHANNEL now (tesserix-home#152). Everything here goes to the PLATFORM
-// API over the in-cluster ClusterIP, authenticated with a Zitadel machine
-// token. That token identifies mark8ly, and the API scopes every read and
-// write to the product it resolves to — so this client cannot reach another
-// product's queue even if it asked.
-//
-// THE SHARED SECRET IS GONE from this file. `INTERNAL_API_TOKEN` and
-// `X-Internal-Token` are no longer used by the admin app at all: the tickets
-// calls moved first, and the announcements client that remained here had no
-// callers — the banner reaches announcements through its own proxy in
-// app/api/platform-announcements/route.ts, which also now speaks to the
-// platform API.
+// ONE CHANNEL: everything here goes to Tesserix platform-api's IAM-only
+// function URL. The request is signed (SigV4) with this server's own role by
+// packages/aws-runtime's installSignedFetch, because the URL's host is in
+// API_SIGV4_HOSTS; no token or secret is involved. platform-api knows that
+// role as mark8ly's and scopes every read and write to mark8ly, so this client
+// cannot reach another product's queue even if it asked.
 //
 // The mark8ly admin server remains the trusted caller in both: it forwards the
 // merchant's identity (tenantId, name, email, userId) from its own
@@ -20,32 +14,23 @@
 // platform API now VERIFIES the product half of that claim rather than taking
 // it on trust, and records a merchant's reply as the merchant.
 
-import { getPlatformToken } from "./platform-token";
-
 
 
 const PRODUCT_ID = "mark8ly";
 
-// The platform API, reached over the in-cluster ClusterIP.
-//
-// NOT tesserix.app: the platform API has no public path and no VirtualService.
-// Its address is a Service in another namespace, which this pod can reach —
-// verified from this namespace during the #152 rollout.
-const PLATFORM_API_URL =
-  process.env.TESSERIX_PLATFORM_API_URL ?? "http://platform-api.tesserix.svc.cluster.local";
-
-
-// Headers for the platform API: a Zitadel machine token.
-//
-// Bearer is correct HERE even though the comment above says otherwise for
-// tesserix.app. That constraint belongs to the public ingress, and this call
-// never passes through it. Do not "fix" this to X-Internal-Token.
-async function platformHeaders(): Promise<Record<string, string>> {
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${await getPlatformToken()}`,
-  };
+// Read per call, not at import, and with no default: unset means the
+// platform features are off on this deployment (production only), and a call
+// fails into the caller's error result rather than reaching a stale address.
+function platformApiUrl(): string {
+  const url = process.env.TESSERIX_PLATFORM_API_URL;
+  if (!url) throw new Error("TESSERIX_PLATFORM_API_URL is not set");
+  return url;
 }
+
+
+// No Authorization header: the function URL reads that header as the SigV4
+// signature, which installSignedFetch adds.
+const JSON_HEADERS = { "Content-Type": "application/json" };
 
 // The platform API answers §4.4 envelopes: { success, data, meta } on success
 // and { error: { code, message } } on refusal. apps/web answered bare bodies
@@ -128,9 +113,9 @@ export async function filePlatformTicket(
   input: FilePlatformTicketInput,
 ): Promise<Result<PlatformTicket>> {
   try {
-    const res = await fetch(`${PLATFORM_API_URL}/v1/tickets`, {
+    const res = await fetch(`${platformApiUrl()}/v1/tickets`, {
       method: "POST",
-      headers: await platformHeaders(),
+      headers: JSON_HEADERS,
       cache: "no-store",
       body: JSON.stringify({
         // No product. The platform API takes it from the SCOPE this machine
@@ -170,11 +155,11 @@ export async function listMyPlatformTickets(
   if (!tenantId) return [];
 
   try {
-    const url = new URL(`${PLATFORM_API_URL}/v1/tickets`);
+    const url = new URL(`${platformApiUrl()}/v1/tickets`);
     url.searchParams.set("tenant", tenantId);
 
     const res = await fetch(url.toString(), {
-      headers: await platformHeaders(),
+      headers: JSON_HEADERS,
       cache: "no-store",
     });
     if (!res.ok) return [];
@@ -208,11 +193,11 @@ export async function getMyPlatformTicket(
   if (!tenantId || !ticketId) return null;
 
   try {
-    const url = new URL(`${PLATFORM_API_URL}/v1/tickets/${ticketId}`);
+    const url = new URL(`${platformApiUrl()}/v1/tickets/${ticketId}`);
     url.searchParams.set("tenant", tenantId);
 
     const res = await fetch(url.toString(), {
-      headers: await platformHeaders(),
+      headers: JSON_HEADERS,
       cache: "no-store",
     });
     // A ticket outside this tenant answers 404, exactly as one that does not
@@ -239,9 +224,9 @@ export async function replyToPlatformTicket(
   input: ReplyInput,
 ): Promise<Result<PlatformTicketReply>> {
   try {
-    const res = await fetch(`${PLATFORM_API_URL}/v1/tickets/${input.ticketId}/replies`, {
+    const res = await fetch(`${platformApiUrl()}/v1/tickets/${input.ticketId}/replies`, {
       method: "POST",
-      headers: await platformHeaders(),
+      headers: JSON_HEADERS,
       cache: "no-store",
       body: JSON.stringify({
         tenant_id: input.tenantId,

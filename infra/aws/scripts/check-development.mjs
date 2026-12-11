@@ -44,7 +44,7 @@ try {
     assert.equal(config.Environment.Variables.DB_MAX_OPEN_CONNS,'2');
     assert.equal(config.Environment.Variables.COGNITO_SELLER_POOL_ID,'ap-south-1_t26iTqNo4');
     assert.equal(config.Environment.Variables.COGNITO_SHOPPER_POOL_ID,'ap-south-1_XWiaZisKo');
-    assert.equal(aws('lambda','get-function-concurrency','--function-name',fn.FunctionName).ReservedConcurrentExecutions,2);
+    assert.equal(aws('lambda','get-function-concurrency','--function-name',fn.FunctionName).ReservedConcurrentExecutions,5);
     const url = aws('lambda','get-function-url-config','--function-name',fn.FunctionName);
     assert.equal(url.AuthType,'AWS_IAM');
     for (const path of ['health','ready']) {

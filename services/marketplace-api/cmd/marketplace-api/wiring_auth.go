@@ -312,9 +312,18 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 
 	if d.mobileOut != nil && d.mobilePassword != nil && d.mobileTenants != nil {
 		codec := mobileauth.NewCodec(sessions)
+		// The app asks Google for ID tokens addressed to the same web client
+		// the admin's Google sign-in uses (GOOGLE_CLIENT_ID), so that one is
+		// always accepted; MOBILE_GOOGLE_CLIENT_IDS adds the iOS and Android
+		// clients. Google sign-in in the app is off until the app's own
+		// clients are listed there.
 		var mobileGoogle mobileauth.IDTokenVerifier
 		if len(cfg.MobileGoogleClientIDs) > 0 {
-			mobileGoogle = mobileauth.NewGoogleVerifier(context.Background(), cfg.MobileGoogleClientIDs)
+			auds := append([]string{}, cfg.MobileGoogleClientIDs...)
+			if cfg.GoogleClientID != "" {
+				auds = append(auds, cfg.GoogleClientID)
+			}
+			mobileGoogle = mobileauth.NewGoogleVerifier(context.Background(), auds)
 		}
 		var otp mobileauth.EmailOTP
 		if otpGate != nil {

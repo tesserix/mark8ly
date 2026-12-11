@@ -40,8 +40,11 @@ remove mark8ly from GKE → mobile sign-in on Cognito.
    storefront and admin Next.js servers but not set. Add it (copy from OpenBao) on both stages.
 3. **Sentry**: nothing to wire (mobile-only; the API reads `SENTRY_DSN` but never uses it).
    **Break-glass login: dropped** on AWS (decided 2026-12-08); its OpenBao entries retire with GKE.
-4. Dropped on purpose (no AWS consumer): Zitadel credentials, GIP keys, OAuth client of the old
-   flow, console catalog client, platform-admin secrets (the console moves into admin), MCP key.
+4. Dropped on purpose (no AWS consumer): Zitadel credentials (the Tesserix platform-token and
+   console catalog clients included), GIP keys, OAuth client of the old flow, platform-admin
+   secrets, MCP key. Platform tickets, the announcements banner and the plan and promo catalogs
+   come from Tesserix platform-api over IAM instead: production's pinned roles sign their calls,
+   no secret involved (`TESSERIX_PLATFORM_API` in `infra/aws/sst.config.ts`).
 
 ### Parameters in the prod account (`/mark8ly/production/…`, SecureString, console or stdin)
 

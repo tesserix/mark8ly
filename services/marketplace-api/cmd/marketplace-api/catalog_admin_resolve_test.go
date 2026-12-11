@@ -99,13 +99,10 @@ func configuredCfg() *config.Config {
 	return &config.Config{
 		// 127.0.0.1:1 is refused immediately, so the goroutine this starts
 		// cannot sit on a real network call for the length of the test.
-		ConsoleCatalogURL:          "http://127.0.0.1:1/api/v1/billing/catalog",
-		ConsoleCatalogTokenURL:     "http://127.0.0.1:1/oauth/v2/token",
-		ConsoleCatalogClientID:     "id",
-		ConsoleCatalogClientSecret: "secret",
-		ConsoleCatalogMode:         "test",
-		ConsoleCatalogInterval:     time.Hour,
-		ConsoleCatalogCacheTTL:     time.Hour,
+		ConsoleCatalogURL:      "http://127.0.0.1:1/api/v1/billing/catalog",
+		ConsoleCatalogMode:     "test",
+		ConsoleCatalogInterval: time.Hour,
+		ConsoleCatalogCacheTTL: time.Hour,
 	}
 }
 

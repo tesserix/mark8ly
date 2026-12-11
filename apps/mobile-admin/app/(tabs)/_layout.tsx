@@ -7,6 +7,8 @@ import { tokenStorage } from "@repo/mobile-shared/auth/token-storage";
 import { useApiClient } from "@/lib/api-client";
 import { TenantGate } from "@/components/TenantGate";
 import { Dock } from "@/components/navigation/Dock";
+import { NavigationBar } from "@/components/navigation/NavigationBar";
+import { USES_MATERIAL_NAV } from "@/components/navigation/dock-metrics";
 
 // Push payloads carry an in-app path to open. Only navigate when it targets a
 // known admin section — an unvalidated value straight from a notification must
@@ -113,7 +115,8 @@ function TabsInner() {
   // aren't needed. Titles feed the accessibility label.
   return (
     <Tabs
-      tabBar={(props) => <Dock {...props} />}
+      // Android gets a Material 3 navigation bar; iOS keeps the floating Dock.
+      tabBar={(props) => (USES_MATERIAL_NAV ? <NavigationBar {...props} /> : <Dock {...props} />)}
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index" options={{ title: "Dashboard" }} />

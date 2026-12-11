@@ -1,6 +1,12 @@
 "use client";
 
 import posthog, { type CaptureResult } from "posthog-js";
+// Web vitals and exception capture are lazy-loaded extensions. With
+// disable_external_dependency_loading PostHog can't fetch them from its CDN,
+// so they ship in our bundle instead. Each import only registers itself on
+// window.__PosthogExtensions__ (and does nothing during server rendering).
+import "posthog-js/dist/web-vitals";
+import "posthog-js/dist/exception-autocapture";
 
 // Campaign attribution is the only query data worth keeping. Every other
 // parameter on these apps can carry a credential or personal data (token,
@@ -88,8 +94,12 @@ export function clearLegacyPostHogStorage(key: string): void {
   }
 }
 
-/** Starts PostHog once. A no-op when already started. */
-export function initPostHog(key: string, host: string): void {
+/**
+ * Starts PostHog once. A no-op when already started. `environment` (the
+ * deploy stage) is sent on every event: development shares the production
+ * project, and the project's test filter hides environment=development.
+ */
+export function initPostHog(key: string, host: string, environment?: string | null): void {
   if (posthog.__loaded) return;
   clearLegacyPostHogStorage(key);
   posthog.init(key, {
@@ -101,6 +111,10 @@ export function initPostHog(key: string, host: string): void {
     autocapture: false,
     disable_session_recording: true,
     disable_surveys: true,
+    // Page speed (LCP, INP, CLS, FCP) and uncaught errors, for the error
+    // tracking and web vitals views. Neither records what a person typed.
+    capture_performance: { web_vitals: true },
+    capture_exceptions: true,
     // Everything ships in our bundle, so the CSP has nothing extra to allow.
     disable_external_dependency_loading: true,
     // No cookies or browser storage: the cookie policy promises no analytics
@@ -110,6 +124,7 @@ export function initPostHog(key: string, host: string): void {
     cookieless_mode: "always",
     before_send: scrubEvent,
   });
+  if (environment) posthog.register({ environment });
 }
 
 /**

@@ -712,7 +712,9 @@ export default $config({
         architecture: "arm64",
         memory: prod ? "512 MB" : "256 MB",
         timeout: "30 seconds",
-        ...(prod ? {} : { concurrency: { reserved: 2 } }),
+        // Dev cap: pages fan out (onboarding fetches 3 lists at once); at 2 the third call got a 429.
+        // Both API functions × 10 × DB_MAX_OPEN_CONNS 2 = 40 connections, inside the shared t4g.micro's ~85.
+        ...(prod ? {} : { concurrency: { reserved: 10 } }),
         vpc: { privateSubnets, securityGroups: appSecurityGroups },
         layers: [lwaLayer, ssmLayer],
         // shortcut: IAM-only URLs. On GKE, Istio fronted these services; until the CloudFront

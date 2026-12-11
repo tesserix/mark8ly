@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -14,10 +15,10 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/billing/consolecatalog"
 )
 
-// fakeConsole serves a token endpoint and a catalog endpoint, counting both
-// so the tests can assert what was and was not called.
+// fakeConsole serves a catalog endpoint, counting calls and recording the
+// last request so the tests can assert what was sent.
 type fakeConsole struct {
-	tokenCalls   int32
+	lastReq      *http.Request
 	catalogCalls int32
 	etag         string
 	body         consolecatalog.Catalog
@@ -26,14 +27,9 @@ type fakeConsole struct {
 
 func (f *fakeConsole) handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/oauth/v2/token", func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt32(&f.tokenCalls, 1)
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"access_token": "tok", "token_type": "Bearer", "expires_in": 3600,
-		})
-	})
 	mux.HandleFunc("/api/v1/plan-catalog", func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&f.catalogCalls, 1)
+		f.lastReq = r
 		if f.catalogState != nil && f.catalogState(w, r) {
 			return
 		}
@@ -59,33 +55,46 @@ func newFake(t *testing.T) (*fakeConsole, *consolecatalog.Client) {
 	t.Cleanup(srv.Close)
 	c := consolecatalog.NewClient(consolecatalog.Config{
 		CatalogURL: srv.URL + "/api/v1/plan-catalog",
-		TokenURL:   srv.URL + "/oauth/v2/token",
-		ClientID:   "id", ClientSecret: "secret", Scope: "openid",
-		Mode: "test",
+		Mode:       "test",
 	}, nil)
 	return f, c
 }
 
-func TestClient_FetchesTheCatalogWithABearerToken(t *testing.T) {
+// The function URL reads Authorization as the SigV4 signature, which the
+// transport adds; the client itself must never send a Bearer.
+func TestClient_SendsNoAuthorizationAndAsksForTheMode(t *testing.T) {
 	f, c := newFake(t)
 	got, err := c.Fetch(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, "rev-1", got.RevisionID)
 	require.Len(t, got.Prices, 1)
-	require.Equal(t, int32(1), atomic.LoadInt32(&f.tokenCalls))
+	require.Empty(t, f.lastReq.Header.Get("Authorization"))
+	require.Equal(t, "test", f.lastReq.URL.Query().Get("mode"))
 }
 
-// A token is good for an hour; minting one per read would turn a cached
-// catalog into two network round trips on the payment path's warm-up.
-func TestClient_ReusesTheTokenAcrossFetches(t *testing.T) {
-	f, c := newFake(t)
-	for i := 0; i < 3; i++ {
-		_, err := c.Fetch(context.Background())
-		require.NoError(t, err)
-	}
-	require.Equal(t, int32(1), atomic.LoadInt32(&f.tokenCalls),
-		"the token must be reused until it nears expiry, not minted per fetch")
-	require.Equal(t, int32(3), atomic.LoadInt32(&f.catalogCalls))
+func TestConfig_ConfiguredNeedsOnlyTheURL(t *testing.T) {
+	require.True(t, consolecatalog.Config{CatalogURL: "https://x/v1/plan-catalog"}.Configured())
+	require.False(t, consolecatalog.Config{}.Configured())
+}
+
+// The real body platform-api serves, copied verbatim from its handler tests.
+func TestClient_DecodesPlatformAPIBody(t *testing.T) {
+	raw, err := os.ReadFile("testdata/platform-api-plan-catalog.json")
+	require.NoError(t, err)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(raw)
+	}))
+	t.Cleanup(srv.Close)
+
+	got, err := consolecatalog.NewClient(consolecatalog.Config{CatalogURL: srv.URL, Mode: "test"}, nil).
+		Fetch(context.Background())
+	require.NoError(t, err)
+	require.NotEmpty(t, got.Prices)
+	var want consolecatalog.Catalog
+	require.NoError(t, json.Unmarshal(raw, &want))
+	require.Equal(t, want.Prices[0], got.Prices[0])
+	require.NotEmpty(t, got.Prices[0].LookupKey)
+	require.NotZero(t, got.Prices[0].UnitAmountMinor)
 }
 
 // The endpoint serves Cache-Control: no-cache with an ETag, so a caller that

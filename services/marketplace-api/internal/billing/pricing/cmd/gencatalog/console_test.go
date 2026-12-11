@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,38 +26,27 @@ var committedCatalogData = filepath.Join("..", "..", "catalog_data.go")
 
 // recordedRequest is what a fixture server saw. The requests are asserted,
 // not just the returned catalog: a client that fetched the wrong mode, or
-// asked for a token without the roles scope, would still hand back a
+// sent an unwanted Authorization header, would still hand back a
 // well-formed catalog in a test whose stub answered regardless.
 type recordedRequest struct {
 	method string
 	path   string
 	query  string
 	header http.Header
-	form   url.Values
 }
 
 type fixtureServer struct {
 	*httptest.Server
 	mu       sync.Mutex
-	token    []recordedRequest
 	catalog  []recordedRequest
 	response []byte
 }
 
-// newFixtureServer serves an OAuth token from /oauth/v2/token and the given
-// catalog body from /api/v1/plan-catalog, recording every request.
+// newFixtureServer serves the given catalog body from /api/v1/plan-catalog, recording every request.
 func newFixtureServer(t *testing.T, body []byte) *fixtureServer {
 	t.Helper()
 	fs := &fixtureServer{response: body}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/oauth/v2/token", func(w http.ResponseWriter, r *http.Request) {
-		if err := r.ParseForm(); err != nil {
-			t.Errorf("token request body did not parse as a form: %v", err)
-		}
-		fs.record(&fs.token, r)
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"access_token":"fixture-token","expires_in":3600}`))
-	})
 	mux.HandleFunc("/api/v1/plan-catalog", func(w http.ResponseWriter, r *http.Request) {
 		fs.record(&fs.catalog, r)
 		w.Header().Set("Content-Type", "application/json")
@@ -77,31 +65,19 @@ func (fs *fixtureServer) record(into *[]recordedRequest, r *http.Request) {
 		path:   r.URL.Path,
 		query:  r.URL.RawQuery,
 		header: r.Header.Clone(),
-		form:   r.PostForm,
 	})
 }
 
-func (fs *fixtureServer) requests() ([]recordedRequest, []recordedRequest) {
+func (fs *fixtureServer) requests() []recordedRequest {
 	fs.mu.Lock()
 	defer fs.mu.Unlock()
-	return append([]recordedRequest{}, fs.token...), append([]recordedRequest{}, fs.catalog...)
+	return append([]recordedRequest{}, fs.catalog...)
 }
-
-// testScope carries both reserved Zitadel scopes. The audience scope is what
-// puts the project in the token's `aud`; the roles scope is what makes the
-// token carry any capability at all. A token minted without both verifies and
-// is then refused by the route, so the request assertion below checks for
-// both by name.
-const testScope = "openid urn:zitadel:iam:org:project:id:386377618200461939:aud urn:zitadel:iam:org:projects:roles"
 
 func fixtureConfig(base string) consolecatalog.Config {
 	return consolecatalog.Config{
-		CatalogURL:   base + "/api/v1/plan-catalog",
-		TokenURL:     base + "/oauth/v2/token",
-		ClientID:     "fixture-client",
-		ClientSecret: "fixture-secret",
-		Scope:        testScope,
-		Mode:         "test",
+		CatalogURL: base + "/api/v1/plan-catalog",
+		Mode:       "test",
 	}
 }
 
@@ -153,7 +129,7 @@ func TestGenerateFromConsoleReproducesCommittedFile(t *testing.T) {
 
 // TestGenerateFromConsoleAsksForTheRightThing asserts the requests, not the
 // answer. A stub that replies to anything makes a wrong mode, a missing
-// bearer token or a scope short of the roles claim invisible — and this
+// or unwanted Authorization header invisible — and this
 // estate shipped a broken Stripe write for 18 days behind exactly that gap.
 func TestGenerateFromConsoleAsksForTheRightThing(t *testing.T) {
 	fs := serve(t, readFixture(t))
@@ -161,39 +137,7 @@ func TestGenerateFromConsoleAsksForTheRightThing(t *testing.T) {
 	if _, err := generateFromConsole(context.Background(), newConsoleClient(fixtureConfig(fs.URL))); err != nil {
 		t.Fatalf("generateFromConsole: %v", err)
 	}
-	tokenReqs, catalogReqs := fs.requests()
-
-	if len(tokenReqs) != 1 {
-		t.Fatalf("token endpoint saw %d requests, want exactly 1", len(tokenReqs))
-	}
-	tok := tokenReqs[0]
-	if tok.method != http.MethodPost {
-		t.Errorf("token request method = %s, want POST", tok.method)
-	}
-	if ct := tok.header.Get("Content-Type"); ct != "application/x-www-form-urlencoded" {
-		t.Errorf("token Content-Type = %q, want application/x-www-form-urlencoded", ct)
-	}
-	for field, want := range map[string]string{
-		"grant_type":    "client_credentials",
-		"client_id":     "fixture-client",
-		"client_secret": "fixture-secret",
-		"scope":         testScope,
-	} {
-		if got := tok.form.Get(field); got != want {
-			t.Errorf("token form %s = %q, want %q", field, got, want)
-		}
-	}
-	// Named individually as well as compared whole, so a future scope change
-	// that drops one of the two reserved scopes fails on the scope it dropped.
-	for _, required := range []string{
-		"urn:zitadel:iam:org:project:id:386377618200461939:aud",
-		"urn:zitadel:iam:org:projects:roles",
-	} {
-		if !strings.Contains(tok.form.Get("scope"), required) {
-			t.Errorf("token scope %q is missing %q; short either reserved scope the token still verifies, "+
-				"but the route answers 401", tok.form.Get("scope"), required)
-		}
-	}
+	catalogReqs := fs.requests()
 
 	if len(catalogReqs) != 1 {
 		t.Fatalf("catalog endpoint saw %d requests, want exactly 1", len(catalogReqs))
@@ -208,8 +152,10 @@ func TestGenerateFromConsoleAsksForTheRightThing(t *testing.T) {
 	if cat.query != "mode=test" {
 		t.Errorf("catalog query = %q, want mode=test — reading the wrong mode would regenerate this file from the wrong prices", cat.query)
 	}
-	if auth := cat.header.Get("Authorization"); auth != "Bearer fixture-token" {
-		t.Errorf("catalog Authorization = %q, want the bearer token just minted", auth)
+	// The function URL reads Authorization as the SigV4 signature, which the
+	// transport adds; the client itself must never send a Bearer.
+	if auth := cat.header.Get("Authorization"); auth != "" {
+		t.Errorf("catalog Authorization = %q, want none from the client", auth)
 	}
 }
 
@@ -223,19 +169,11 @@ func TestGenerateFromConsoleRefusesUnreachableConsole(t *testing.T) {
 		name    string
 		handler http.HandlerFunc
 	}{
-		{"token endpoint 500", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusInternalServerError) }},
+		{"catalog endpoint 500", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusInternalServerError) }},
 		{"catalog endpoint 503", func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == "/oauth/v2/token" {
-				_, _ = w.Write([]byte(`{"access_token":"fixture-token","expires_in":3600}`))
-				return
-			}
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}},
 		{"catalog endpoint 200 with no prices", func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == "/oauth/v2/token" {
-				_, _ = w.Write([]byte(`{"access_token":"fixture-token","expires_in":3600}`))
-				return
-			}
 			_, _ = w.Write([]byte(`{"mode":"test","prices":[]}`))
 		}},
 	}

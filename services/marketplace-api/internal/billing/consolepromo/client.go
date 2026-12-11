@@ -9,12 +9,11 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strings"
 	"sync"
 	"time"
 )
 
-// ErrUnavailable signals the console could not be reached or answered 5xx.
+// ErrUnavailable signals platform-api could not be reached or answered 5xx.
 //
 // It must never be treated as an empty catalog: "we could not ask" and
 // "there are no promo codes" are different answers, and conflating them here
@@ -26,33 +25,20 @@ var ErrUnavailable = errors.New("consolepromo: console unavailable")
 // ErrUnavailable it is not an empty catalog, and for the same reason.
 var ErrNotPublished = errors.New("consolepromo: mode has never been published")
 
-// maxBody caps what we will read from the console.
+// maxBody caps what we will read from platform-api.
 const maxBody = 4 << 20
-
-// tokenSkew renews a token this long before it actually expires, so a fetch
-// cannot lose a race with expiry mid-flight.
-const tokenSkew = 60 * time.Second
 
 // Config is everything needed to read one mode's promo catalog.
 //
-// # Only the URL is new
-//
-// Every credential here is the one internal/billing/consolecatalog already
-// uses. The console gates the promo route on the `read-promo-catalog`
-// capability, which rides in the token's roles claim, and one machine
-// identity can hold that capability alongside the plan catalog's — so a
-// second OAuth client would be a second thing to rotate, expire and get
-// wrong for no gain. main.go builds this from the same CONSOLE_CATALOG_*
-// settings plus CONSOLE_PROMO_CATALOG_URL.
+// The catalog is read from Tesserix platform-api (which serves the
+// console-published promo catalog) with the same SigV4-signed transport the
+// plan catalog uses: platform-api's function URL authorises by IAM, so there
+// is no credential here beyond the process's own AWS role.
 type Config struct {
-	CatalogURL   string
-	TokenURL     string
-	ClientID     string
-	ClientSecret string
-	// Scope must include both the project-audience scope and the roles
-	// scope; see consolecatalog.Config.Scope for why both are load-bearing.
-	Scope string
-	Mode  string
+	CatalogURL string
+	Mode       string
+	// Transport signs requests; nil means the default transport (tests).
+	Transport http.RoundTripper
 }
 
 // Configured reports whether enough is set to attempt a read.
@@ -63,16 +49,16 @@ type Config struct {
 // consolecatalog.Config.Configured deliberately — enabling and disabling the
 // ingest is a config change with no second code path.
 func (c Config) Configured() bool {
-	return c.CatalogURL != "" && c.TokenURL != "" && c.ClientID != "" && c.ClientSecret != ""
+	return c.CatalogURL != ""
 }
 
-// Fetcher is the console read the Syncer needs. Narrow on purpose: it is
+// Fetcher is the platform-api read the Syncer needs. Narrow on purpose: it is
 // what lets the sync logic be tested without a network.
 type Fetcher interface {
 	Fetch(ctx context.Context) (Catalog, error)
 }
 
-// Client reads one mode's promo catalog from the console.
+// Client reads one mode's promo catalog from Tesserix platform-api.
 //
 // It retains the last successful body and its ETag so a 304 can be answered
 // from memory. That retention is not an optimisation: a 304 carries no body,
@@ -83,8 +69,6 @@ type Client struct {
 	logger *slog.Logger
 
 	mu       sync.Mutex
-	token    string
-	tokenExp time.Time
 	etag     string
 	lastGood Catalog
 	haveCat  bool
@@ -94,12 +78,12 @@ type Client struct {
 func NewClient(cfg Config, logger *slog.Logger) *Client {
 	return &Client{
 		cfg:    cfg,
-		http:   &http.Client{Timeout: 10 * time.Second},
+		http:   &http.Client{Timeout: 10 * time.Second, Transport: cfg.Transport},
 		logger: logger,
 	}
 }
 
-// Fetch returns the console's current promo catalog for the configured mode.
+// Fetch returns platform-api's current promo catalog for the configured mode.
 //
 // It returns an error rather than degrading; how to degrade is the caller's
 // decision, and here the caller's degradation is simply "change nothing",
@@ -115,17 +99,11 @@ func NewClient(cfg Config, logger *slog.Logger) *Client {
 // Refusing it would make "no campaigns running" indistinguishable from an
 // outage.
 func (c *Client) Fetch(ctx context.Context) (Catalog, error) {
-	tok, err := c.accessToken(ctx)
-	if err != nil {
-		return Catalog{}, err
-	}
-
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		c.cfg.CatalogURL+"?mode="+url.QueryEscape(c.cfg.Mode), nil)
 	if err != nil {
 		return Catalog{}, fmt.Errorf("consolepromo: build request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+tok)
 
 	c.mu.Lock()
 	etag, lastGood, have := c.etag, c.lastGood, c.haveCat
@@ -165,52 +143,4 @@ func (c *Client) Fetch(ctx context.Context) (Catalog, error) {
 	c.lastGood, c.haveCat = out, true
 	c.mu.Unlock()
 	return out, nil
-}
-
-func (c *Client) accessToken(ctx context.Context) (string, error) {
-	c.mu.Lock()
-	if c.token != "" && time.Now().Before(c.tokenExp.Add(-tokenSkew)) {
-		tok := c.token
-		c.mu.Unlock()
-		return tok, nil
-	}
-	c.mu.Unlock()
-
-	form := url.Values{}
-	form.Set("grant_type", "client_credentials")
-	form.Set("client_id", c.cfg.ClientID)
-	form.Set("client_secret", c.cfg.ClientSecret)
-	form.Set("scope", c.cfg.Scope)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.cfg.TokenURL, strings.NewReader(form.Encode()))
-	if err != nil {
-		return "", fmt.Errorf("consolepromo: build token request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("%w: token: %v", ErrUnavailable, err)
-	}
-	defer func() { _, _ = io.Copy(io.Discard, resp.Body); _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%w: token status %d", ErrUnavailable, resp.StatusCode)
-	}
-
-	var body struct {
-		AccessToken string `json:"access_token"`
-		ExpiresIn   int    `json:"expires_in"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&body); err != nil {
-		return "", fmt.Errorf("consolepromo: decode token: %w", err)
-	}
-	if body.AccessToken == "" {
-		return "", fmt.Errorf("%w: token response carried no access_token", ErrUnavailable)
-	}
-
-	c.mu.Lock()
-	c.token = body.AccessToken
-	c.tokenExp = time.Now().Add(time.Duration(body.ExpiresIn) * time.Second)
-	c.mu.Unlock()
-	return body.AccessToken, nil
 }

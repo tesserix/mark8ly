@@ -1,10 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./platform-token", () => ({
-  getPlatformToken: vi.fn(async () => "machine-token"),
-  __resetPlatformTokenCache: () => {},
-}));
-
 import {
   filePlatformTicket,
   getMyPlatformTicket,
@@ -37,7 +32,7 @@ function lastCall(m: ReturnType<typeof vi.fn>) {
 }
 
 beforeEach(() => {
-  process.env.TESSERIX_PLATFORM_API_URL = "http://platform-api.tesserix.svc.cluster.local";
+  process.env.TESSERIX_PLATFORM_API_URL = "https://abc123.lambda-url.ap-south-1.on.aws";
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -45,16 +40,27 @@ afterEach(() => {
 });
 
 describe("every ticket call", () => {
-  it("goes to the platform API with a Bearer token, not the shared secret", async () => {
+  it("makes no request when the URL is unset: empty list, refused write", async () => {
+    delete process.env.TESSERIX_PLATFORM_API_URL;
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+
+    expect(await listMyPlatformTickets(TENANT)).toEqual([]);
+    const filed = await filePlatformTicket({ tenantId: TENANT, subject: "s", body: "b" } as never);
+    expect(filed.ok).toBe(false);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("goes to the platform API with no Authorization header (SigV4 adds it) and no shared secret", async () => {
     const f = vi.fn().mockResolvedValue(ok({ data: { tickets: [] } }));
     vi.stubGlobal("fetch", f);
 
     await listMyPlatformTickets(TENANT);
 
     const { url, headers } = lastCall(f);
-    expect(url.host).toBe("platform-api.tesserix.svc.cluster.local");
+    expect(url.host).toBe("abc123.lambda-url.ap-south-1.on.aws");
     expect(url.pathname).toBe("/v1/tickets");
-    expect(headers.get("authorization")).toBe("Bearer machine-token");
+    expect(headers.get("authorization")).toBeNull();
     // The old channel's header must be gone: sending both would leave the
     // shared secret in flight to a service that ignores it.
     expect(headers.get("x-internal-token")).toBeNull();

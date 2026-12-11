@@ -57,18 +57,21 @@ func startPromoCatalogIngest(m mode.Mode, cfg *config.Config, db *gorm.DB, log *
 	}
 
 	cc := consolepromo.Config{
-		CatalogURL:   cfg.ConsolePromoCatalogURL,
-		TokenURL:     cfg.ConsoleCatalogTokenURL,
-		ClientID:     cfg.ConsoleCatalogClientID,
-		ClientSecret: cfg.ConsoleCatalogClientSecret,
-		Scope:        cfg.ConsoleCatalogScope,
-		Mode:         cfg.ConsoleCatalogMode,
+		CatalogURL: cfg.ConsolePromoCatalogURL,
+		Mode:       cfg.ConsoleCatalogMode,
 	}
 	if !cc.Configured() {
-		log.Info("consolepromo: promo catalog ingest disabled (no CONSOLE_PROMO_CATALOG_URL " +
-			"or console credentials); promo_codes is left exactly as it is")
+		log.Info("consolepromo: promo catalog ingest disabled (no CONSOLE_PROMO_CATALOG_URL); " +
+			"promo_codes is left exactly as it is")
 		return false
 	}
+	tr, err := consoleTransport(context.Background())
+	if err != nil {
+		log.Error("consolepromo: promo catalog ingest disabled (AWS config unavailable); "+
+			"promo_codes is left exactly as it is", "error", err)
+		return false
+	}
+	cc.Transport = tr
 
 	interval := cfg.ConsoleCatalogInterval
 	if interval <= 0 {

@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/api/platform-token", () => ({
-  getPlatformToken: vi.fn(async () => "machine-token"),
-}));
-
 import { GET } from "./route";
 
 // The banner's proxy, repointed from apps/web's shared-secret internal route
@@ -18,14 +14,14 @@ function ok(body: unknown) {
 }
 
 beforeEach(() => {
-  process.env.TESSERIX_PLATFORM_API_URL = "http://platform-api.tesserix.svc.cluster.local";
+  process.env.TESSERIX_PLATFORM_API_URL = "https://abc123.lambda-url.ap-south-1.on.aws";
 });
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.TESSERIX_PLATFORM_API_URL;
 });
 
-it("calls the platform API with a machine token", async () => {
+it("calls the platform API with no Authorization header (SigV4 adds it)", async () => {
   const f = vi.fn().mockResolvedValue(ok({ data: { announcements: [] } }));
   vi.stubGlobal("fetch", f);
 
@@ -33,9 +29,9 @@ it("calls the platform API with a machine token", async () => {
 
   const [url, init] = f.mock.calls[0];
   const u = new URL(String(url));
-  expect(u.host).toBe("platform-api.tesserix.svc.cluster.local");
+  expect(u.host).toBe("abc123.lambda-url.ap-south-1.on.aws");
   expect(u.pathname).toBe("/v1/announcements");
-  expect(new Headers((init as RequestInit).headers).get("authorization")).toBe("Bearer machine-token");
+  expect(new Headers((init as RequestInit).headers).get("authorization")).toBeNull();
   // The shared secret must not travel to a service that ignores it.
   expect(new Headers((init as RequestInit).headers).get("x-internal-token")).toBeNull();
 });
@@ -80,11 +76,12 @@ it("degrades to an empty banner rather than failing the page", async () => {
   }
 });
 
-it("answers [] when the token cannot be minted", async () => {
-  const { getPlatformToken } = await import("@/lib/api/platform-token");
-  vi.mocked(getPlatformToken).mockRejectedValueOnce(new Error("no creds"));
-  vi.stubGlobal("fetch", vi.fn());
+it("answers [] without a request when the platform API URL is unset", async () => {
+  delete process.env.TESSERIX_PLATFORM_API_URL;
+  const f = vi.fn();
+  vi.stubGlobal("fetch", f);
 
   const res = await GET(new Request("http://localhost/api/platform-announcements") as never);
   expect((await res.json()).rows).toEqual([]);
+  expect(f).not.toHaveBeenCalled();
 });

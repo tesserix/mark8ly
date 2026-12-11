@@ -125,51 +125,43 @@ type Config struct {
 	StripeBillingSecretKey     string `envconfig:"STRIPE_BILLING_SECRET_KEY" default:""`
 	StripeBillingWebhookSecret string `envconfig:"STRIPE_BILLING_WEBHOOK_SECRET" default:""`
 
-	// Console plan-catalog read (#304). The console is becoming the single
-	// place a price is maintained; these configure the parallel run that
-	// compares its catalog against the one compiled into
+	// Plan-catalog read from Tesserix platform-api (#304). The console
+	// publishes the catalog and platform-api serves it; these configure the
+	// parallel run that compares it against the one compiled into
 	// internal/billing/pricing, ahead of the cutover.
 	//
-	// ALL OF THESE ARE OPTIONAL BY DESIGN. Unset, no console read is
+	// The URL is platform-api's IAM-only Lambda function URL. Requests are
+	// SigV4-signed with this process's own AWS role, so there is no
+	// credential to configure here.
+	//
+	// ALL OF THESE ARE OPTIONAL BY DESIGN. Unset, no catalog read is
 	// attempted and prices come from the compiled catalog exactly as they do
 	// today — BACKLOG §P requires that nothing on a customer payment path
-	// depend on the console being reachable, and an unconfigured deploy is
+	// depend on platform-api being reachable, and an unconfigured deploy is
 	// the strongest form of that guarantee.
-	ConsoleCatalogURL          string `envconfig:"CONSOLE_CATALOG_URL" default:""`
-	ConsoleCatalogTokenURL     string `envconfig:"CONSOLE_CATALOG_TOKEN_URL" default:""`
-	ConsoleCatalogClientID     string `envconfig:"CONSOLE_CATALOG_CLIENT_ID" default:""`
-	ConsoleCatalogClientSecret string `envconfig:"CONSOLE_CATALOG_CLIENT_SECRET" default:""`
-	// Scope must carry BOTH the project-audience scope and the roles scope.
-	// The first puts the project in the token's `aud`, which is what proves
-	// the token was minted for this route; the second makes it carry the
-	// roles claim, without which it verifies but holds no capability. Kept in
-	// config rather than compiled in so the project id is not hardcoded here.
-	ConsoleCatalogScope    string        `envconfig:"CONSOLE_CATALOG_SCOPE" default:""`
+	ConsoleCatalogURL      string        `envconfig:"CONSOLE_CATALOG_URL" default:""`
 	ConsoleCatalogMode     string        `envconfig:"CONSOLE_CATALOG_MODE" default:"test"`
 	ConsoleCatalogInterval time.Duration `envconfig:"CONSOLE_CATALOG_INTERVAL" default:"15m"`
-	// How long a fetched catalog stays fresh before the cache tries the
-	// console again. Generous on purpose: the catalog changes a few times a
+	// How long a fetched catalog stays fresh before the cache tries
+	// platform-api again. Generous on purpose: the catalog changes a few times a
 	// year, so a long TTL costs no correctness and keeps the console off
 	// anything a customer waits on. A short TTL would not make prices more
 	// current — it would only multiply the reads that can discover an
 	// outage. Zero or negative takes consolecatalog.DefaultTTL.
 	ConsoleCatalogCacheTTL time.Duration `envconfig:"CONSOLE_CATALOG_CACHE_TTL" default:"6h"`
 
-	// Console PROMO-catalog ingest (#726). The console owns promo-code
-	// definitions and mark8ly consumes them; this is the route they are read
-	// from.
+	// Promo-catalog ingest (#726). The console owns promo-code definitions,
+	// platform-api serves them and mark8ly consumes them; this is the route
+	// they are read from.
 	//
-	// ONLY THE URL IS NEW. The credentials above are reused: the console
-	// gates this route on the `read-promo-catalog` capability, which rides in
-	// the token's roles claim, and one machine identity can hold it alongside
-	// the plan catalog's. A second OAuth client would be a second secret to
-	// rotate and expire for no gain. CONSOLE_CATALOG_MODE and
-	// CONSOLE_CATALOG_INTERVAL likewise apply to both reads.
+	// ONLY THE URL IS NEW. Auth is the same SigV4 signing as the plan
+	// catalog. CONSOLE_CATALOG_MODE and CONSOLE_CATALOG_INTERVAL likewise
+	// apply to both reads.
 	//
 	// OPTIONAL BY DESIGN, like every setting above it. Unset, no ingest runs
 	// and the service starts exactly as it did before — an unreachable
-	// console must never be able to fail startup, and any rows a previous
-	// ingest wrote remain valid.
+	// platform-api must never be able to fail startup, and any rows a
+	// previous ingest wrote remain valid.
 	ConsolePromoCatalogURL string `envconfig:"CONSOLE_PROMO_CATALOG_URL" default:""`
 
 	// RESEND_WEBHOOK_SECRET verifies inbound provider delivery events

@@ -15,6 +15,24 @@ const ACCOUNTS: Record<string, string> = {
   production: "838547582458",
 };
 
+// Tesserix platform-api (tesserix-home infra/aws, platform account): platform support tickets, the
+// announcements banner and the plan and promo catalogs, over its IAM-only function URL. Production
+// only. Its resource policy admits exactly the roles in TESSERIX_CALLERS, by these pinned names, so
+// renaming one here breaks the call until tesserix-home's list matches. The URL is the function
+// URL tesserix-home's stack prints (not secret); empty keeps the features off.
+const TESSERIX_PLATFORM_API = {
+  functionArn: "arn:aws:lambda:ap-south-1:916521377677:function:tesserix-platform-api",
+  url: "",
+  // Must match the mode of /mark8ly/production/stripe/billing-secret-key: a test key resolving live
+  // lookup keys (or the reverse) fails closed, but only once a merchant tries to pay.
+  catalogMode: "test" as "test" | "live",
+};
+const TESSERIX_CALLERS = {
+  adminServer: "mark8ly-production-admin-server",
+  marketplaceAdmin: "mark8ly-production-marketplace-admin",
+  backendTask: "mark8ly-production-backend-task",
+};
+
 export default $config({
   app(input) {
     const stage = input?.stage ?? "";
@@ -527,10 +545,28 @@ export default $config({
     // Lambdas reach OpenFGA on the backend task; it reaches its own sidecar on localhost.
     const fgaEnv = (url: $util.Input<string>) => (keepOpenfga ? { MARKETPLACE_FGA_API_URL: url, FGA_API_URL: url } : {});
 
+    // ─── Callers of Tesserix platform-api (production only) ─────────────
+    // Pinned role names (TESSERIX_CALLERS) and invoke on its function, both before the URL is
+    // known: tesserix-home's resource policy names these roles, and refuses ones that don't exist.
+    const tesserixInvoke = prod
+      ? [{ actions: ["lambda:InvokeFunctionUrl", "lambda:InvokeFunction"], resources: [TESSERIX_PLATFORM_API.functionArn] }]
+      : [];
+    const pinnedRole = (name: string) => (prod ? { role: (args: aws.iam.RoleArgs) => void (args.name = name) } : {});
+    const tesserixUrl = prod ? TESSERIX_PLATFORM_API.url : "";
+    // marketplace-api reads both catalogs when CONSOLE_CATALOG_URL is set; unset, prices come from
+    // the compiled catalog (its supported fallback).
+    const catalogEnv: Record<string, string> = tesserixUrl
+      ? {
+          CONSOLE_CATALOG_URL: `${tesserixUrl}/v1/plan-catalog`,
+          CONSOLE_PROMO_CATALOG_URL: `${tesserixUrl}/v1/promo-catalog`,
+          CONSOLE_CATALOG_MODE: TESSERIX_PLATFORM_API.catalogMode,
+        }
+      : {};
+
     const backend = new sst.aws.Service("Backend", {
       cluster,
       // The workers container runs in admin mode: domain SSL checks and the white-label cron.
-      permissions: [mediaObjects, ...authPermissions, ...domainPermissions],
+      permissions: [mediaObjects, ...authPermissions, ...domainPermissions, ...tesserixInvoke],
       architecture: "arm64",
       cpu: prod ? "0.5 vCPU" : "0.25 vCPU",
       memory: prod ? "1 GB" : "0.5 GB",
@@ -540,6 +576,7 @@ export default $config({
       transform: {
         ...(prod ? {} : { image: retainRuntimeImage }),
         ...(rollout === 1 && !prod ? { service: { deploymentCircuitBreaker: { enable: true, rollback: false } } } : {}),
+        ...(prod ? { taskRole: (args: aws.iam.RoleArgs) => void (args.name = TESSERIX_CALLERS.backendTask) } : {}),
       },
       // ECS SSM injection goes through the execution role; SST grants it from the ssm maps.
       containers: [
@@ -568,6 +605,7 @@ export default $config({
             METRICS_PORT: "9091",
             ...fgaEnv("http://localhost:8080"),
             MARKETPLACE_PLATFORM_API_URL: "http://localhost:8087/platform",
+            ...catalogEnv,
             MARKETPLACE_API_URL: "http://localhost:8087",
             AUTH_BFF_URL: "http://localhost:8087",
           },
@@ -659,7 +697,14 @@ export default $config({
       return out;
     };
 
-    const api = (name: string, bundle: string, port: number, env: Record<string, $util.Input<string>>, secrets: Record<string, string>) =>
+    const api = (
+      name: string,
+      bundle: string,
+      port: number,
+      env: Record<string, $util.Input<string>>,
+      secrets: Record<string, string>,
+      tesserix?: { role: string },
+    ) =>
       new sst.aws.Function(name, {
         runtime: "provided.al2023",
         bundle,
@@ -681,7 +726,8 @@ export default $config({
           AWS_LWA_READINESS_CHECK_PATH: "/health",
           ...asLambdaSsm(secrets),
         },
-        permissions: [...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions],
+        permissions: [...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
+        ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
       });
 
     const marketplaceBin = goBundle("marketplace-api", "../../services/marketplace-api", "./cmd/marketplace-api");
@@ -693,7 +739,9 @@ export default $config({
       // Sessions and MFA (the former auth-bff) are on the admin API, which the backend serves.
       AUTH_BFF_URL: internal(8087),
     };
-    const marketplaceAdmin = api("MarketplaceAdmin", marketplaceBin, 8087, { ...lambdaEnv, MODE: "admin" }, marketplaceSecrets);
+    const marketplaceAdmin = api("MarketplaceAdmin", marketplaceBin, 8087, { ...lambdaEnv, ...catalogEnv, MODE: "admin" }, marketplaceSecrets, {
+      role: TESSERIX_CALLERS.marketplaceAdmin,
+    });
     const marketplaceStorefront = api("MarketplaceStorefront", marketplaceBin, 8087, { ...lambdaEnv, MODE: "storefront" }, marketplaceSecrets);
 
     // ─── Next.js apps ───────────────────────────────────────────────────
@@ -717,7 +765,14 @@ export default $config({
     const analytics: Record<string, string> = prod
       ? { POSTHOG_KEY: "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g", POSTHOG_HOST: "https://eu.i.posthog.com" }
       : {};
-    const site = (name: string, app: string, where: Where, env: Record<string, $util.Input<string>>, secrets: Record<string, string>) =>
+    const site = (
+      name: string,
+      app: string,
+      where: Where,
+      env: Record<string, $util.Input<string>>,
+      secrets: Record<string, string>,
+      tesserix?: { role: string },
+    ) =>
       new sst.aws.Nextjs(name, {
         path: `../../apps/${app}`,
         openNextVersion: "4.2.2", // 3.x image optimizer breaks on Next >=16.2.6 (sst#6867)
@@ -734,8 +789,14 @@ export default $config({
             }
           : {}),
         server: { architecture: "arm64", layers: [ssmLayer] },
-        environment: { ...env, ...analytics, API_SIGV4_HOSTS: apiHosts, ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}) },
-        permissions: [invokeApis, ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
+        environment: {
+          ...env,
+          ...analytics,
+          API_SIGV4_HOSTS: tesserix && tesserixUrl ? $interpolate`${apiHosts},${new URL(tesserixUrl).hostname}` : apiHosts,
+          ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}),
+        },
+        permissions: [invokeApis, ...(tesserix ? tesserixInvoke : []), ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
+        ...(tesserix && prod ? { transform: { server: (args: sst.aws.FunctionArgs) => void (args.transform = { ...args.transform, ...pinnedRole(tesserix.role) }) } } : {}),
       });
 
     // One distribution owns *.<base>: CloudFront lets only one hold a wildcard alias, and admin
@@ -862,7 +923,9 @@ export default $config({
             AUTH_BFF_URL: adminUrl,
             // NEXT_PUBLIC_* are fixed at build time.
             NEXT_PUBLIC_GOOGLE_SIGNIN: googleSignin ? "true" : "false",
-            NEXT_PUBLIC_PLATFORM_SUPPORT_ENABLED: "false",
+            // Platform support tickets and the announcements banner, through Tesserix platform-api.
+            NEXT_PUBLIC_PLATFORM_SUPPORT_ENABLED: tesserixUrl ? "true" : "false",
+            ...(tesserixUrl ? { TESSERIX_PLATFORM_API_URL: tesserixUrl } : {}),
             NEXT_PUBLIC_ADMIN_URL: `https://admin.${base}`,
             NEXT_PUBLIC_MARKETING_URL: `https://${base}`,
             ...sessionCookie,
@@ -874,6 +937,7 @@ export default $config({
             SESSION_ENCRYPT_KEY: "auth/session-encrypt-key",
             GEOAPIFY_API_KEY: "geoapify/api-key",
           },
+          { role: TESSERIX_CALLERS.adminServer },
         )
       : undefined;
     const onboardingSite = site(

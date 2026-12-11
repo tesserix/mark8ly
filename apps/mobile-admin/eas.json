@@ -15,7 +15,8 @@
       "env": {
         "EXPO_PUBLIC_AUTH_PROVIDER": "zitadel",
         "EXPO_PUBLIC_API_URL": "https://api.dev.mark8ly.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME": "com.googleusercontent.apps.849928263410-12gn2k9g5rsc3gp8sg0ei5nvq0qhhv8a"
+        "EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME": "com.googleusercontent.apps.849928263410-12gn2k9g5rsc3gp8sg0ei5nvq0qhhv8a",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g"
       }
     },
     "development": {
@@ -31,7 +32,8 @@
       "env": {
         "EXPO_PUBLIC_AUTH_PROVIDER": "zitadel",
         "EXPO_PUBLIC_API_URL": "https://api.dev.mark8ly.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME": "com.googleusercontent.apps.849928263410-12gn2k9g5rsc3gp8sg0ei5nvq0qhhv8a"
+        "EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME": "com.googleusercontent.apps.849928263410-12gn2k9g5rsc3gp8sg0ei5nvq0qhhv8a",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g"
       }
     },
     "preview": {
@@ -44,7 +46,8 @@
       "env": {
         "EXPO_PUBLIC_AUTH_PROVIDER": "zitadel",
         "EXPO_PUBLIC_API_URL": "https://api.mark8ly.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME": "com.googleusercontent.apps.849928263410-12gn2k9g5rsc3gp8sg0ei5nvq0qhhv8a"
+        "EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME": "com.googleusercontent.apps.849928263410-12gn2k9g5rsc3gp8sg0ei5nvq0qhhv8a",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g"
       }
     },
     "production": {
@@ -60,7 +63,8 @@
       "env": {
         "EXPO_PUBLIC_AUTH_PROVIDER": "zitadel",
         "EXPO_PUBLIC_API_URL": "https://api.mark8ly.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME": "com.googleusercontent.apps.849928263410-12gn2k9g5rsc3gp8sg0ei5nvq0qhhv8a"
+        "EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME": "com.googleusercontent.apps.849928263410-12gn2k9g5rsc3gp8sg0ei5nvq0qhhv8a",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g"
       }
     }
   },

@@ -40,6 +40,13 @@ const PRODUCTION = {
     // accepts ID tokens for these in MOBILE_GOOGLE_CLIENT_IDS.
     googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '',
     googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '',
+    // PostHog (public project key, same project as the web apps). Every build
+    // sends; only the production profile is tagged production, the rest are
+    // environment=development and hidden by the project's test filter.
+    posthogKey: process.env.EXPO_PUBLIC_POSTHOG_KEY || '',
+    posthogHost: 'https://eu.i.posthog.com',
+    posthogEnvironment:
+      process.env.EAS_BUILD_PROFILE === 'production' ? 'production' : 'development',
   },
 };
 

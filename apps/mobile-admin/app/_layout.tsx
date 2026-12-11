@@ -24,6 +24,7 @@ import { ApiError } from '@repo/mobile-shared/api/client';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { fontMap } from '../lib/fonts';
 import { initCrashReporting } from '../lib/crash-reporting';
+import { useAnalyticsTenant, useScreenTracking } from '../lib/analytics';
 
 // Before anything else renders, so a crash during startup is still reported.
 // No-ops when EXPO_PUBLIC_SENTRY_DSN is unset, which is every dev, demo and
@@ -58,6 +59,10 @@ function AuthGate() {
   // `lib/api-client.ts` signs out the same way on a 401, so an expired
   // session was stranded identically.
   const segmentsKey = segments.join('/');
+  useScreenTracking(segments);
+  const analyticsTenant = useTenantStore((st) => st.tenantId);
+  const analyticsStore = useTenantStore((st) => st.activeStore?.id ?? null);
+  useAnalyticsTenant(analyticsTenant, analyticsStore);
   // Under Zitadel `user` is ALWAYS null — that field belongs to the Firebase
   // SDK and this provider never populates it. Signed-in-ness comes from the
   // token this app persisted at sign-in instead. Without this the gate below

@@ -15,6 +15,7 @@ import { AuthScreen } from '@/components/ui/AuthScreen';
 import { IconButton } from '@/components/ui/IconButton';
 import { Text } from '../components/ui/Text';
 import { router } from 'expo-router';
+import { trackEvent } from '@/lib/analytics';
 import { appleIdentity, googleIdentity, googleSignInAvailable } from '@/lib/native-social';
 import { useTenantStore } from '@repo/mobile-shared/stores/tenant-store';
 import { useEnvironment } from '@repo/mobile-shared/config/env';
@@ -135,6 +136,7 @@ export default function LoginScreen() {
       // hosted login. A fresh install is always an unrecognised device,
       // so the usual answer here is a challenge, not a session.
       const out = await createZitadelSignIn(env.apiBaseUrl).signIn(email, password, setTenantId);
+      trackEvent('sign_in_completed', { method: 'password', step_up: out.kind !== 'signed_in' });
       if (routeStepUp(out)) return;
       router.replace('/(tabs)');
     } catch (e: unknown) {
@@ -278,6 +280,7 @@ export default function LoginScreen() {
         googleIdentity,
         setTenantId,
       );
+      trackEvent('sign_in_completed', { method: 'google', step_up: out.kind !== 'signed_in' });
       if (routeStepUp(out)) return;
       router.replace('/(tabs)');
     } catch (e: unknown) {
@@ -307,6 +310,7 @@ export default function LoginScreen() {
         appleIdentity,
         setTenantId,
       );
+      trackEvent('sign_in_completed', { method: 'apple', step_up: out.kind !== 'signed_in' });
       if (routeStepUp(out)) return;
       router.replace('/(tabs)');
     } catch (e: unknown) {

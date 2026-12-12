@@ -61,6 +61,10 @@ jobs:
       # Root package.json pins `engines: { node: ">=24" }`.
       node_version: "24"
       profile: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'production' }}
+      # The callee only submits the profile named here. Name the chosen
+      # store profile so a dev-testflight build reaches TestFlight too; for
+      # tag pushes and the default dispatch this is still 'production'.
+      production_profile: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'production' }}
       submit: ${{ github.event_name != 'workflow_dispatch' || inputs.submit }}
       # Fail a production build in seconds when the Sentry token is missing,
       # rather than after a full native build. Sentry's own Xcode phase does

@@ -57,6 +57,10 @@ jobs:
 
       - name: Build APK
         working-directory: apps/mobile-admin
+        env:
+          # The Sentry Gradle plugin uploads source maps during the release
+          # bundle task and fails the build without a token.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           eas build --local --platform android \
             --profile "${{ inputs.profile }}" \

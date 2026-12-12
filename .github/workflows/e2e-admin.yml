@@ -199,6 +199,18 @@ jobs:
           fi
           exit $fail
 
+      - name: Preserve failed browser evidence
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: admin-real-stack-failure
+          path: |
+            apps/admin/test-results/**/error-context.md
+            apps/admin/test-results/**/test-failed*.png
+            apps/admin/test-results/**/attachments/*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Dump service logs on failure
         if: failure()
         run: docker compose -f infra/dev/docker-compose.yml logs --tail=80

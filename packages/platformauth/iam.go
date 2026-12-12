@@ -34,10 +34,14 @@ import (
 //	    platform-api's included, which the adapter turns into this header;
 //	(c) the function has no other event source or resource-policy grant.
 //
-// The surface must also never be exposed through a non-IAM front (CloudFront,
-// API Gateway, a public URL): a client could then forge the header and become
-// platform-api. RequirePlatformAuth only consults the header when an IAMAuth
-// is configured, which is only on AWS (PLATFORM_FEDERATION_ROLE_ARN).
+// The real trust condition is that the request arrived through the AWS_IAM
+// function URL via the Lambda Web Adapter. Any other path to the same mounts
+// lets a client forge the header and become platform-api: a non-IAM front
+// (CloudFront, API Gateway, a public URL), or the same image served over
+// plain HTTP inside the VPC (the ECS backend task on :8087, which every
+// mark8ly Lambda calls without SigV4). IAMAuthFromEnv therefore refuses to
+// enable the IAM branch outside Lambda (AWS_LAMBDA_FUNCTION_NAME unset), so
+// a role ARN leaking into a shared env fails startup instead of opening it.
 
 // Header names on the IAM branch.
 const (
@@ -121,11 +125,15 @@ func NewIAMAuth(ctx context.Context, cfg IAMConfig) (*IAMAuth, error) {
 // IAMAuthFromEnv builds the IAMAuth from PLATFORM_FEDERATION_ROLE_ARN,
 // PLATFORM_COGNITO_ISSUER and PLATFORM_COGNITO_CLIENT_ID. An unset role
 // returns (nil, nil): the IAM branch is off. A role without both Cognito
-// values is an error, so a half-configured deploy fails at startup.
+// values is an error, so a half-configured deploy fails at startup, and so
+// is a role set outside Lambda: see the SECURITY comment above.
 func IAMAuthFromEnv(ctx context.Context) (*IAMAuth, error) {
 	role := strings.TrimSpace(os.Getenv(EnvFederationRoleARN))
 	if role == "" {
 		return nil, nil
+	}
+	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") == "" {
+		return nil, fmt.Errorf("platformauth: %s is set outside Lambda; the IAM request context is only trustworthy behind the AWS_IAM function URL", EnvFederationRoleARN)
 	}
 	return NewIAMAuth(ctx, IAMConfig{
 		CallerRoleARN: role,

@@ -384,6 +384,7 @@ func TestNewIAMAuthValidatesConfig(t *testing.T) {
 }
 
 func TestIAMAuthFromEnv(t *testing.T) {
+	t.Setenv("AWS_LAMBDA_FUNCTION_NAME", "mark8ly-production-marketplace-admin")
 	t.Setenv(platformauth.EnvFederationRoleARN, "")
 	t.Setenv(platformauth.EnvCognitoIssuer, "")
 	t.Setenv(platformauth.EnvCognitoClientID, "")
@@ -403,4 +404,17 @@ func TestIAMAuthFromEnv(t *testing.T) {
 	a, err = platformauth.IAMAuthFromEnv(context.Background())
 	require.NoError(t, err)
 	require.NotNil(t, a)
+}
+
+// The same image serves these mounts over plain HTTP in the VPC (ECS backend
+// task), where anyone can set the request-context header: outside Lambda a
+// fully configured env must fail startup, not enable the IAM branch.
+func TestIAMAuthFromEnvRefusesOutsideLambda(t *testing.T) {
+	t.Setenv("AWS_LAMBDA_FUNCTION_NAME", "")
+	t.Setenv(platformauth.EnvFederationRoleARN, platformAPIRole)
+	t.Setenv(platformauth.EnvCognitoIssuer, "http://127.0.0.1:1/pool")
+	t.Setenv(platformauth.EnvCognitoClientID, consoleClient)
+	a, err := platformauth.IAMAuthFromEnv(context.Background())
+	require.Error(t, err)
+	require.Nil(t, a)
 }

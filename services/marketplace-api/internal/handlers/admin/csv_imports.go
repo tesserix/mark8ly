@@ -227,7 +227,11 @@ func (h *CSVImportsHandler) DownloadErrors(c *gin.Context) {
 		RespondErr(c, err, h.logger)
 		return
 	}
-	defer body.Close()
+	defer func() {
+		if err := body.Close(); err != nil {
+			h.logger.Error("csv error download: close reader", "err", err)
+		}
+	}()
 	c.Header("Content-Disposition", `attachment; filename="import-errors.csv"`)
 	c.Header("Cache-Control", "no-store")
 	c.Header("X-Content-Type-Options", "nosniff")

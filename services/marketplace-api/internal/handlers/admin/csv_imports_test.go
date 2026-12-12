@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -488,4 +489,47 @@ func keysOf(m map[string]any) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+type errorDownloadStore struct {
+	opened bool
+	path   string
+}
+
+func (s *errorDownloadStore) Upload(context.Context, string, io.Reader) error { return nil }
+func (s *errorDownloadStore) Open(_ context.Context, path string) (io.ReadCloser, error) {
+	s.opened = true
+	s.path = path
+	return io.NopCloser(bytes.NewBufferString("title,error\nDemo,duplicate handle\n")), nil
+}
+
+func TestCSVImportsHandler_DownloadErrorsUsesStoredPathAfterStoreCheck(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		name, store string
+		want        int
+		opened      bool
+	}{
+		{"own store", "store-a", http.StatusOK, true},
+		{"foreign store", "store-b", http.StatusNotFound, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := newMemRepo()
+			path := "csv-imports/store-a/owned.csv.errors.csv"
+			repo.jobs["job-a"] = &csvjob.CsvImportJob{ID: "job-a", StoreID: "store-a", ErrorCSVGCSPath: &path}
+			store := &errorDownloadStore{}
+			h := admin.NewCSVImportsHandler(csvjob.NewService(repo, nil), stubExportRepo{}, store, slog.Default())
+			r := gin.New()
+			r.GET("/stores/:storeId/jobs/:id/errors", h.DownloadErrors)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/stores/"+tc.store+"/jobs/job-a/errors", nil))
+			require.Equal(t, tc.want, w.Code)
+			require.Equal(t, tc.opened, store.opened)
+			if tc.opened {
+				require.Equal(t, path, store.path)
+				require.Equal(t, "text/csv; charset=utf-8", w.Header().Get("Content-Type"))
+				require.Equal(t, "title,error\nDemo,duplicate handle\n", w.Body.String())
+			}
+		})
+	}
 }

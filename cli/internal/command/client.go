@@ -1,6 +1,7 @@
 package command
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -31,24 +32,52 @@ func newClient(base, token string) *client {
 	return &client{base: base, token: token, http: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 func (c *client) get(ctx context.Context, path string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
+	return c.request(ctx, http.MethodGet, path, nil)
+}
+func (c *client) request(ctx context.Context, method, path string, body []byte) ([]byte, error) {
+	return c.requestContent(ctx, method, path, body, "application/json")
+}
+
+func (c *client) requestContent(ctx context.Context, method, path string, body []byte, contentType string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, fail("invalid_request", "cannot construct request", 2)
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Accept", "application/json")
+	if len(body) > 0 {
+		req.Header.Set("Content-Type", contentType)
+	}
 	req.Header.Set("User-Agent", "mark8ly-cli/bootstrap")
 	res, err := c.http.Do(req)
 	if err != nil {
+		if method != "GET" {
+			return nil, fail("outcome_unknown", "request interrupted; the operation may have completed; read current state before retrying", 6)
+		}
 		return nil, fail("network_error", "request failed; check connectivity and the pinned API origin", 6)
 	}
 	defer func() {
 		// The response is consumed, or a more useful request error is returned.
 		_ = res.Body.Close()
 	}()
+	if method != "GET" && res.StatusCode >= 500 {
+		return nil, fail("outcome_unknown", "server failed after submission; read current state before retrying", 6)
+	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		e := &failure{Code: "api_error", Message: "API rejected the request", Status: res.StatusCode, exit: 1}
 		switch res.StatusCode {
+		case 400, 422:
+			e.Code = "invalid_parameters"
+			e.Message = "server rejected the parameters; run mark8ly schema RESOURCE and check the input fields and validation rules"
+			e.exit = 2
+			var detail struct {
+				Field string `json:"field"`
+			}
+			data, readErr := io.ReadAll(io.LimitReader(res.Body, 64*1024))
+			if readErr == nil && json.Unmarshal(data, &detail) == nil && knownInputField(detail.Field) {
+				e.Field = detail.Field
+			}
+
 		case 401:
 			e.Code = "unauthorized"
 			e.Message = "session token is invalid or expired; run mark8ly login YOUR_ADMIN_URL again"
@@ -80,6 +109,9 @@ func (c *client) get(ctx context.Context, path string) ([]byte, error) {
 			}
 		}
 		return nil, e
+	}
+	if res.StatusCode == http.StatusNoContent {
+		return []byte(`{"saved":true}`), nil
 	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 8*1024*1024+1))
 	if err != nil {

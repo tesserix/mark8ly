@@ -1,0 +1,30 @@
+{
+  "homepage_content": {
+    "hero": {
+      "enabled": true,
+      "heading": "Everyday essentials. Extraordinary adventures.",
+      "subheading": "Discover our CLI-built development collection. Sample products, real admin workflows, and no real payments.",
+      "eyebrow": "New Demo Store \u00b7 Built with the CLI",
+      "cta_label": "Explore the demo collection",
+      "cta_url": "/products",
+      "aside_image_url": "RESOLVE_UPLOADED_HERO_URL",
+      "aside_image_alt": "Alpine lake and mountains"
+    },
+    "sections": [
+      {
+        "type": "featured_products",
+        "heading": "Made for your everyday",
+        "product_slugs": [
+          "cli-demo-canvas-backpack",
+          "cli-demo-everyday-mug",
+          "cli-demo-trail-sneakers"
+        ],
+        "limit": 3
+      },
+      {
+        "type": "text",
+        "markdown": "## Delivery made simple\n\nStandard demo delivery is AUD 7.95, express is AUD 14.95, and orders from AUD 100 qualify for free delivery.\n\nThis development demonstration uses sample products and nonfunctional test-provider credentials. No real payments or shipments are processed."
+      }
+    ]
+  }
+}

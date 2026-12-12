@@ -944,6 +944,7 @@ export default $config({
           "admin",
           { router: { instance: web, domain: `*admin.${base}` } },
           {
+            MARK8LY_RELEASE_SHA: execFileSync("git", ["describe", "--always", "--dirty", "--abbrev=40"], { encoding: "utf8" }).trim(),
             MARKETPLACE_API_URL: adminUrl,
             PLATFORM_API_URL: $interpolate`${adminUrl}/platform`,
             AUTH_BFF_URL: adminUrl,

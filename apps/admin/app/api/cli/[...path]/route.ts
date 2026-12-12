@@ -6,3 +6,9 @@ export async function GET(
 ) {
   return handleCLIRead(request, (await params).path);
 }
+
+export const POST = GET;
+export const PUT = GET;
+export const PATCH = GET;
+
+export const DELETE = GET;

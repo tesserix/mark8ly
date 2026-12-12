@@ -17,6 +17,7 @@ let appLog = "";
 let challenge: "none" | "totp" | "email" = "none";
 let googleReturnTo = "";
 let multipleTenants = false;
+let deliveryMode = "carrier";
 const syntheticSession = randomBytes(24).toString("base64url");
 const root = path.resolve(__dirname, "../../../..");
 
@@ -158,6 +159,15 @@ test.beforeAll(async () => {
           },
         ],
       });
+    if (
+      url.pathname === "/api/v1/admin/stores/store-a/settings/delivery/mode" &&
+      request.method === "PUT"
+    ) {
+      let raw = "";
+      for await (const chunk of request) raw += chunk;
+      deliveryMode = JSON.parse(raw).mode;
+      return send({ mode: deliveryMode });
+    }
     response.statusCode = 404;
     send({ error: "not_found" });
   });
@@ -344,6 +354,11 @@ for (const provider of ["password", "google"] as const) {
         await expect(
           page.getByText("Wear Your Art", { exact: true }),
         ).toBeVisible();
+        const configure = provider === "password" && kind === "none";
+        if (configure)
+          await page
+            .getByRole("checkbox", { name: /Allow store configuration/ })
+            .check();
         const callbackRequest = page.waitForRequest(
           (request) =>
             new URL(request.url()).pathname === "/callback" &&
@@ -371,6 +386,36 @@ for (const provider of ["password", "google"] as const) {
         expect(
           JSON.parse(await readFile(path.join(dir, "session.json"), "utf8")),
         ).toMatchObject({ identity: { auth_method: "cli_session" } });
+        const write = spawn(
+          path.join(root, "cli/bin/mark8ly"),
+          ["request", "PUT", "settings/delivery/mode", "--file", "-"],
+          {
+            env: { ...process.env, MARK8LY_CONFIG_DIR: dir },
+            stdio: ["pipe", "pipe", "pipe"],
+          },
+        );
+        let writeOut = "";
+        let writeErr = "";
+        write.stdout!.on("data", (data) => {
+          writeOut += data.toString();
+        });
+        write.stderr!.on("data", (data) => {
+          writeErr += data.toString();
+        });
+        const writeExit = once(write, "exit");
+        write.stdin!.end(JSON.stringify({ mode: "own" }));
+        const [writeCode] = await writeExit;
+        expect(writeCode).toBe(configure ? 0 : 4);
+        if (configure) {
+          expect(JSON.parse(writeOut)).toMatchObject({
+            store_id: "store-a",
+            response: { mode: "own" },
+          });
+          expect(deliveryMode).toBe("own");
+        } else
+          expect(JSON.parse(writeErr)).toMatchObject({
+            error: { code: "forbidden" },
+          });
       } catch (error) {
         const location = new URL(page.url());
         console.log(

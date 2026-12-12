@@ -1,0 +1,17 @@
+{
+  "options": [
+    {
+      "name": "Standard demo delivery",
+      "price": "7.95",
+      "estimate": "3-5 business days",
+      "enabled": true
+    },
+    {
+      "name": "Express demo delivery",
+      "price": "14.95",
+      "estimate": "1-2 business days",
+      "enabled": true
+    }
+  ],
+  "free_shipping_min": "100.00"
+}

@@ -1,0 +1,20 @@
+{
+  "tagline": "Everyday essentials. Extraordinary adventures.",
+  "color_background": "#f8fafc",
+  "color_text": "#0f172a",
+  "color_accent": "#2563eb",
+  "color_button_bg": "#2563eb",
+  "color_button_text": "#ffffff",
+  "heading_font": "inter",
+  "body_font": "inter",
+  "layout_variant": "classic-shop",
+  "announcement_text": "Development demo \u2014 sample products and test payments only",
+  "announcement_active": true,
+  "announcement_bg": "#2563eb",
+  "footer_tagline": "A complete store configured with the Mark8ly CLI.",
+  "footer_copyright": "\u00a9 2026 New Demo Store. Development demonstration.",
+  "support_email": "demo@example.com",
+  "seo_title_template": "{{title}} | New Demo Store",
+  "seo_default_description": "Discover sample everyday essentials in our CLI-configured development store.",
+  "return_policy": "Demo returns policy: contact demo@example.com within 30 days. No real orders or payments are processed."
+}

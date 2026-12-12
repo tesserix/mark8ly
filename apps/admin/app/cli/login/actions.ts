@@ -47,18 +47,30 @@ export async function prepareCLIConnection(request: CLIBrowserRequest) {
         error instanceof SignInRequired
           ? ("sign_in_required" as const)
           : ("store_access_unavailable" as const),
-      message: error instanceof SignInRequired
-        ? "Complete browser sign-in and verification first."
-        : "Store access could not be checked. Try again or use an account with access to this store.",
+      message:
+        error instanceof SignInRequired
+          ? "Complete browser sign-in and verification first."
+          : "Store access could not be checked. Try again or use an account with access to this store.",
     };
   }
 }
-export async function approveCLIConnection(request: CLIBrowserRequest) {
+export async function approveCLIConnection(
+  request: CLIBrowserRequest,
+  configure = false,
+  manage = false,
+) {
   try {
     const { cookie, session, store, audience } = await connection(request);
     return {
       ok: true as const,
-      token: issueCLIGrant(cookie, session, store, audience),
+      token: issueCLIGrant(
+        cookie,
+        session,
+        store,
+        audience,
+        configure === true,
+        manage === true,
+      ),
     };
   } catch {
     return {

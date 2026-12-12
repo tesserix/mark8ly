@@ -55,3 +55,18 @@ it("only issues the store-bound grant after explicit approval and fresh authoriz
   expect(await approveCLIConnection(request)).toMatchObject({ ok: false });
   expect(mocks.grant).not.toHaveBeenCalled();
 });
+
+it("binds both explicitly approved permissions into the issued grant", async () => {
+  expect(await approveCLIConnection(request, true, true)).toEqual({
+    ok: true,
+    token: "synthetic-grant",
+  });
+  expect(mocks.grant).toHaveBeenCalledWith(
+    "synthetic-session",
+    expect.objectContaining({ userId: "user-a" }),
+    store,
+    "https://admin.mark8ly.com",
+    true,
+    true,
+  );
+});

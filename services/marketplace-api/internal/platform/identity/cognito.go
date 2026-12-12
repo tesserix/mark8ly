@@ -40,6 +40,7 @@ var ErrNotLinked = errors.New("cognito: account is not linked to a mark8ly user"
 type Cognito struct {
 	api      CognitoAPI
 	ids      identities
+	links    googleLinks
 	poolID   string
 	clientID string
 }
@@ -48,7 +49,7 @@ var _ Provider = (*Cognito)(nil)
 
 // NewCognito builds the Cognito provider. db is the platform connection.
 func NewCognito(api CognitoAPI, db *sql.DB, poolID, clientID string) *Cognito {
-	return &Cognito{api: api, ids: sqlIdentities{db}, poolID: poolID, clientID: clientID}
+	return &Cognito{api: api, ids: sqlIdentities{db}, links: sqlGoogleLinks{db}, poolID: poolID, clientID: clientID}
 }
 
 // ProvisionStaff returns the mapped id for an email that already has one.
@@ -208,6 +209,11 @@ func (c *Cognito) AccountEnabled(ctx context.Context, userID string) (bool, erro
 // SendPasswordResetCode has Cognito email the user a reset code.
 func (c *Cognito) SendPasswordResetCode(ctx context.Context, email string) error {
 	email = strings.TrimSpace(email)
+	if allowed, err := c.passwordAllowed(ctx, email); err != nil {
+		return err
+	} else if !allowed {
+		return idperr.ErrUserNotFound
+	}
 	_, err := c.api.ForgotPassword(ctx, &cip.ForgotPasswordInput{ClientId: &c.clientID, Username: &email})
 	return MapCognitoError(err)
 }
@@ -215,6 +221,11 @@ func (c *Cognito) SendPasswordResetCode(ctx context.Context, email string) error
 // ResetPassword redeems the emailed code.
 func (c *Cognito) ResetPassword(ctx context.Context, email, code, newPassword string) error {
 	email, code = strings.TrimSpace(email), strings.TrimSpace(code)
+	if allowed, err := c.passwordAllowed(ctx, email); err != nil {
+		return err
+	} else if !allowed {
+		return idperr.ErrInvalidOobCode
+	}
 	_, err := c.api.ConfirmForgotPassword(ctx, &cip.ConfirmForgotPasswordInput{
 		ClientId:         &c.clientID,
 		Username:         &email,
@@ -244,6 +255,11 @@ func (c *Cognito) DeleteAccount(ctx context.Context, userID string) error {
 // no mapping is ErrNotLinked.
 func (c *Cognito) SignIn(ctx context.Context, email, password string) (userID, mappedEmail string, err error) {
 	email = strings.TrimSpace(email)
+	if allowed, err := c.passwordAllowed(ctx, email); err != nil {
+		return "", "", err
+	} else if !allowed {
+		return "", "", idperr.ErrInvalidCredentials
+	}
 	out, err := c.api.InitiateAuth(ctx, &cip.InitiateAuthInput{
 		ClientId:       &c.clientID,
 		AuthFlow:       types.AuthFlowTypeUserPasswordAuth,
@@ -269,6 +285,13 @@ func (c *Cognito) SignIn(ctx context.Context, email, password string) (userID, m
 	userID, mappedEmail, err = c.ids.userBySub(ctx, c.poolID, sub)
 	if err == nil && userID == "" {
 		return "", "", ErrNotLinked
+	}
+	if err == nil {
+		if allowed, e := c.passwordAllowed(ctx, email); e != nil {
+			return "", "", e
+		} else if !allowed {
+			return "", "", idperr.ErrInvalidCredentials
+		}
 	}
 	return userID, mappedEmail, err
 }

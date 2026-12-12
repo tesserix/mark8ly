@@ -19,6 +19,7 @@ import (
 
 // SocialClaims is what a verified Google or Apple identity token says.
 type SocialClaims struct {
+	Subject       string
 	Email         string
 	EmailVerified bool
 	Nonce         string
@@ -36,6 +37,7 @@ type IDTokenVerifier interface {
 type Sellers interface {
 	ResolveUserIDByEmail(ctx context.Context, email string) (string, error)
 	AccountEnabled(ctx context.Context, userID string) (bool, error)
+	ValidateSocial(ctx context.Context, userID, provider, subject string) error
 }
 
 // Google and Apple issuers and key sets, fixed so boot needs no discovery.
@@ -101,7 +103,7 @@ func (o *oidcVerifier) Verify(ctx context.Context, raw string) (*SocialClaims, e
 		return nil, err
 	}
 	verified := cl.EmailVerified == true || cl.EmailVerified == "true"
-	return &SocialClaims{Email: cl.Email, EmailVerified: verified, Nonce: idt.Nonce}, nil
+	return &SocialClaims{Subject: idt.Subject, Email: cl.Email, EmailVerified: verified, Nonce: idt.Nonce}, nil
 }
 
 type socialRequest struct {
@@ -180,6 +182,16 @@ func (h *Handler) social(c *gin.Context, provider string, v IDTokenVerifier) {
 		return
 	case !enabled:
 		abort(c, http.StatusForbidden, "account_disabled", "This account is disabled.")
+		return
+	}
+	if err := h.cfg.Sellers.ValidateSocial(ctx, uid, provider, claims.Subject); err != nil {
+		status := http.StatusBadGateway
+		code := "auth_unavailable"
+		if errors.Is(err, idperr.ErrInvalidCredentials) {
+			status = http.StatusUnauthorized
+			code = "social_identity_mismatch"
+		}
+		abort(c, status, code, failMsg)
 		return
 	}
 	h.finish(c, uid, email, provider+"_mobile")

@@ -49,9 +49,10 @@ func (f *fakeGoogle) Exchange(_ context.Context, code, verifier, nonce string) (
 }
 
 type fakeSellers struct {
-	ids      map[string]string // email -> user id
-	disabled map[string]bool   // user id -> disabled
-	err      error             // AccountEnabled failure
+	ids           map[string]string // email -> user id
+	disabled      map[string]bool   // user id -> disabled
+	err           error             // AccountEnabled failure
+	validationErr error
 }
 
 func (f fakeSellers) ResolveUserIDByEmail(_ context.Context, email string) (string, error) {
@@ -126,7 +127,7 @@ func newEnv(t *testing.T, mfa bool) *env {
 		t.Fatal(err)
 	}
 	e := &env{
-		google:   &fakeGoogle{claims: Claims{Email: "Owner@Example.com", EmailVerified: true}},
+		google:   &fakeGoogle{claims: Claims{Subject: "google-owner", Email: "Owner@Example.com", EmailVerified: true}},
 		shoppers: &fakeShoppers{},
 		mgr:      mgr,
 		now:      time.Unix(1_800_000_000, 0),
@@ -136,6 +137,7 @@ func newEnv(t *testing.T, mfa bool) *env {
 		Key:            testKey,
 		RedirectURL:    testRedirect,
 		InternalSecret: testSecret,
+		Sessions:       mgr,
 		Sellers:        fakeSellers{ids: map[string]string{"owner@example.com": "u-1"}},
 		Tenants:        members{"u-1": {"tenant-a"}},
 		Complete: autologin.NewService(autologin.Config{
@@ -486,3 +488,8 @@ func TestNewHandlerValidatesConfig(t *testing.T) {
 		}
 	}
 }
+
+func (f fakeSellers) ValidateGoogle(context.Context, string, string) error         { return f.validationErr }
+func (f fakeSellers) LinkGoogleOnly(context.Context, string, string, string) error { return nil }
+
+func (f fakeSellers) ValidateSocial(context.Context, string, string, string) error { return nil }

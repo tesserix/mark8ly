@@ -122,9 +122,11 @@ async function mapCognitoLogin(
 }
 
 export type CognitoGoogleResult =
+  | { ok: true; kind: "linked"; returnTo: string }
+  | {ok:true;kind:"link_cancelled";returnTo:string}
   | { ok: true; kind: "seller"; returnTo: string; data: SignInSuccess }
   | { ok: true; kind: "shopper"; storeSlug: string; returnTo: string; handoffCode: string }
-  | { ok: false; code: string; storeSlug?: string };
+  | { ok: false; code: string; storeSlug?: string; linkReturnTo?: string };
 
 /**
  * finishCognitoGoogleSignIn is the Cognito-stack Google callback's call to
@@ -137,25 +139,28 @@ export async function finishCognitoGoogleSignIn(input: {
   code: string;
   state: string;
   binding: string;
+  cancelled?: boolean;
 }): Promise<CognitoGoogleResult> {
   // Also callable as a server action: refuse when the flow is off, like the route.
   if (!cognitoGoogleSignIn) return { ok: false, code: "internal_error" };
   try {
     const h = await headers();
+    const cookieHeader = (await cookies()).getAll().map(c => `${c.name}=${c.value}`).join("; ");
     const result = await googleCallback({
       ...input,
+      cookieHeader,
       userAgent: h.get("user-agent") ?? undefined,
       forwardedFor: h.get("x-forwarded-for") ?? undefined,
       viewerCountry: h.get("cloudfront-viewer-country") ?? undefined,
       cfIpCountry: h.get("cf-ipcountry") ?? undefined,
     });
-    if (result.kind === "shopper") return { ok: true, ...result };
+    if (result.kind === "shopper" || result.kind === "linked" || result.kind === "link_cancelled") return { ok: true, ...result };
     const mapped = await mapCognitoLogin(result.login);
     if (!mapped.ok) return { ok: false, code: mapped.code };
     return { ok: true, kind: "seller", returnTo: result.returnTo, data: mapped.data };
   } catch (err) {
     if (err instanceof AuthBffError) {
-      return { ok: false, code: err.code, ...(err.storeSlug ? { storeSlug: err.storeSlug } : {}) };
+      return { ok: false, code: err.code, ...(err.storeSlug ? { storeSlug: err.storeSlug } : {}), ...(err.linkReturnTo ? { linkReturnTo: err.linkReturnTo } : {}) };
     }
     console.error("google callback failed with an unexpected error", err);
     return { ok: false, code: "internal_error" };

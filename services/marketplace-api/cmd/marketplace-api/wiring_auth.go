@@ -271,15 +271,30 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		DemoEmails: demoEmails,
 	})
 
-	// Cognito accounts sign in with a password and nothing else.
-	passwordOnly := session.LinkedProvidersFunc(func(context.Context, string) ([]session.LinkedProvider, error) {
-		return []session.LinkedProvider{{ProviderID: "password"}}, nil
-	})
+	var providers session.LinkedProvidersResolver
+	if methods, ok := d.password.(interface {
+		SignInMethods(context.Context, string) (identity.SignInMethods, error)
+	}); ok {
+		providers = session.LinkedProvidersFunc(func(ctx context.Context, uid string) ([]session.LinkedProvider, error) {
+			methods, err := methods.SignInMethods(ctx, uid)
+			if err != nil {
+				return nil, err
+			}
+			result := []session.LinkedProvider{}
+			if methods.Password {
+				result = append(result, session.LinkedProvider{ProviderID: "password"})
+			}
+			if methods.Google {
+				result = append(result, session.LinkedProvider{ProviderID: "google.com", PasswordRemovalPending: methods.PasswordRemovalPending})
+			}
+			return result, nil
+		})
+	}
 	sessionHandler := session.NewHandler(sessions, d.authz).
 		WithRegistry(registry, log).
 		WithMFA(mfaSvc).
 		WithAudit(auditClient).
-		WithLinkedProviders(passwordOnly)
+		WithLinkedProviders(providers)
 	handoff := adminhandoff.NewHandler(adminhandoff.Config{
 		HMACKey:  cfg.SessionEncryptKey,
 		FGA:      d.authz,
@@ -294,12 +309,14 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		Logger:         log,
 	})
 	internalUsers := session.NewInternalUsersHandler(registry, mfaSvc, cfg.InternalAuthSecret, log).
-		WithLinkedProviders(passwordOnly)
+		WithLinkedProviders(providers)
 	mintSession := session.NewMintSessionHandler(sessions, cfg.InternalAuthSecret, log)
 	mfaHandler := usermfa.NewHandler(mfaSvc, log)
 	var googleAuth *google.Handler
 	if cfg.GoogleClientID != "" {
 		googleAuth, err = newGoogleHandler(cfg, google.Config{
+			Sessions: sessions,
+			Replay:   google.NewPostgresReplay(d.db),
 			Sellers:  d.sellers,
 			Tenants:  d.tenants,
 			Complete: autologinSvc,

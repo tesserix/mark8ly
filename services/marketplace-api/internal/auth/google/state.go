@@ -21,11 +21,14 @@ const (
 // state is the OAuth state Google carries round trip, sealed so the browser
 // can neither read the PKCE verifier nor change where the login lands.
 type state struct {
-	Kind         string `json:"kind"`
-	StoreSlug    string `json:"store_slug,omitempty"`
-	ReturnTo     string `json:"return_to"`
-	Nonce        string `json:"nonce"`
-	CodeVerifier string `json:"code_verifier"`
+	Kind           string `json:"kind"`
+	LinkUID        string `json:"link_uid,omitempty"`
+	SessionBinding string `json:"session_binding,omitempty"`
+	JTI            string `json:"jti,omitempty"`
+	StoreSlug      string `json:"store_slug,omitempty"`
+	ReturnTo       string `json:"return_to"`
+	Nonce          string `json:"nonce"`
+	CodeVerifier   string `json:"code_verifier"`
 	// BindingHash ties the state to the browser that started the login (the
 	// m8_google_bind cookie): login CSRF needs the victim to carry it.
 	BindingHash string `json:"binding_hash"`

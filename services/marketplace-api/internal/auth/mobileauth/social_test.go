@@ -14,10 +14,11 @@ import (
 )
 
 type fakeSellers struct {
-	uid        string
-	enabled    bool
-	resolveErr error
-	gotEmail   string
+	uid           string
+	enabled       bool
+	resolveErr    error
+	gotEmail      string
+	validationErr error
 }
 
 func (f *fakeSellers) ResolveUserIDByEmail(_ context.Context, email string) (string, error) {
@@ -100,5 +101,27 @@ func TestSocialSignInUnconfigured(t *testing.T) {
 	New(Config{}).Register(r.engine.Group("/auth"))
 	if code, d := r.post(t, "/google", map[string]string{"id_token": "tok"}); code != http.StatusServiceUnavailable || str(d, "error") != "provider_unavailable" {
 		t.Fatalf("got %d %v", code, d)
+	}
+}
+
+func (f *fakeSellers) ValidateSocial(context.Context, string, string, string) error {
+	return f.validationErr
+}
+
+func TestGoogleOnlyPolicyRefusesOtherNativeIdentities(t *testing.T) {
+	for _, provider := range []string{"google", "apple"} {
+		t.Run(provider, func(t *testing.T) {
+			r := newRig(t)
+			r.sellers.validationErr = idperr.ErrInvalidCredentials
+			body := map[string]string{"id_token": "tok"}
+			if provider == "apple" {
+				body["nonce"] = "nonce"
+				r.apple.claims.Nonce = hashNonce("nonce")
+			}
+			code, d := r.post(t, "/"+provider, body)
+			if code != http.StatusUnauthorized || str(d, "error") != "social_identity_mismatch" || r.complete.got.UID != "" {
+				t.Fatalf("unlinked identity passed: %d %v", code, d)
+			}
+		})
 	}
 }

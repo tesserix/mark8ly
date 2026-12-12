@@ -35,6 +35,7 @@ export class AuthBffError extends Error {
     message: string,
     /** Google callback only: the store a shopper attempt named, so the error can go back to that store. */
     public storeSlug?: string,
+    public linkReturnTo?: string,
   ) {
     super(message);
   }
@@ -219,6 +220,7 @@ function readAllSetCookies(res: Response): string[] {
 export interface LinkedProvider {
   providerId: string;
   email?: string;
+  passwordRemovalPending?: boolean;
 }
 
 export async function getMyProviders(
@@ -245,12 +247,13 @@ export async function getMyProviders(
     );
   }
   const wrapper = (await res.json()) as {
-    data: { providers: { provider_id: string; email?: string }[] };
+    data: { providers: { provider_id: string; email?: string; password_removal_pending?: boolean }[] };
   };
   return {
     providers: wrapper.data.providers.map((p) => ({
       providerId: p.provider_id,
       email: p.email,
+      ...(p.password_removal_pending ? { passwordRemovalPending: true } : {}),
     })),
   };
 }
@@ -374,7 +377,7 @@ export async function passwordLogin(
 // {"error":"<code>"} plus "store_slug" when a shopper's state named a store.
 
 async function googleError(res: Response): Promise<AuthBffError> {
-  let body: { error?: unknown; store_slug?: unknown } = {};
+  let body: { error?: unknown; store_slug?: unknown; link_return_to?: unknown } = {};
   try {
     body = await res.json();
   } catch {
@@ -382,7 +385,7 @@ async function googleError(res: Response): Promise<AuthBffError> {
   }
   const code = typeof body.error === "string" ? body.error : `http_${res.status}`;
   const storeSlug = typeof body.store_slug === "string" ? body.store_slug : undefined;
-  return new AuthBffError(res.status, code, `HTTP ${res.status}`, storeSlug);
+  return new AuthBffError(res.status, code, `HTTP ${res.status}`, storeSlug, typeof body.link_return_to === "string" ? body.link_return_to : undefined);
 }
 
 /** POST /auth/google/start for a seller. `binding` goes in the m8_google_bind cookie. */
@@ -403,7 +406,42 @@ export async function googleStart(returnTo?: string): Promise<{ authUrl: string;
   return { authUrl, binding };
 }
 
+export async function googleLinkStart(
+  cookieHeader: string,
+  returnTo: string,
+): Promise<{ authUrl: string; binding: string }> {
+  const res = await fetch(`${base}/auth/google/start`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...internalAuthHeader(),
+      Cookie: cookieHeader,
+    },
+    body: JSON.stringify({ kind: "seller_link", return_to: returnTo }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw await googleError(res);
+  const body = (await res.json()) as {
+    data?: { auth_url?: unknown; binding?: unknown };
+  };
+  if (
+    typeof body.data?.auth_url !== "string" ||
+    !body.data.auth_url ||
+    typeof body.data.binding !== "string" ||
+    !body.data.binding
+  )
+    throw new AuthBffError(
+      502,
+      "unrecognised_response_shape",
+      "Invalid Google start response",
+    );
+  return { authUrl: body.data.auth_url, binding: body.data.binding };
+}
+
 export type GoogleCallbackResult =
+  | { kind: "linked"; returnTo: string }
+  | {kind:"link_cancelled";returnTo:string}
   | { kind: "seller"; returnTo: string; login: LoginOutcome & { uid: string; setCookies: string[] } }
   | { kind: "shopper"; storeSlug: string; returnTo: string; handoffCode: string };
 
@@ -413,12 +451,12 @@ export type GoogleCallbackResult =
  * single-use handoff code for the store and sets no cookie.
  */
 export async function googleCallback(
-  req: { code: string; state: string; binding: string } & DeviceHeaders,
+  req: { code: string; state: string; binding: string; cancelled?: boolean; cookieHeader?: string } & DeviceHeaders,
 ): Promise<GoogleCallbackResult> {
   const res = await fetch(`${base}/auth/google/callback`, {
     method: "POST",
-    headers: deviceRequestHeaders(req),
-    body: JSON.stringify({ code: req.code, state: req.state, binding: req.binding }),
+    headers: { ...deviceRequestHeaders(req), ...(req.cookieHeader ? { Cookie: req.cookieHeader } : {}) },
+    body: JSON.stringify({ code: req.code, state: req.state, binding: req.binding, ...(req.cancelled ? {cancelled:true} : {}) }),
     cache: "no-store",
   });
   if (!res.ok) throw await googleError(res);
@@ -426,6 +464,7 @@ export async function googleCallback(
   const body = (await res.json()) as { data?: Record<string, unknown> };
   const data = body.data ?? {};
   const returnTo = typeof data.return_to === "string" ? data.return_to : "";
+  if (data.kind === "linked" || data.kind === "link_cancelled") return { kind: data.kind, returnTo };
   if (data.kind === "shopper") {
     const storeSlug = typeof data.store_slug === "string" ? data.store_slug : "";
     const handoffCode = typeof data.handoff_code === "string" ? data.handoff_code : "";

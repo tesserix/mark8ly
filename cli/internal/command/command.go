@@ -218,7 +218,7 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 		var selector, admin, path *string
 		var method, file, productID, alt, kind, output, mapping, multipartManifest string
 		duration := 10 * time.Second
-		if args[0] == "api" {
+		if args[0] == "api" && (args[1] == "get" || args[1] == "request" || args[1] == "download") {
 			f.StringVar(&output, "output", "", "")
 		}
 		if args[0] == "api" && args[1] == "stream" {

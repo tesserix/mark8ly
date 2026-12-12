@@ -220,7 +220,7 @@ CSV exports use the backend's real columns: `id,handle,title,description,status,
 
 The live subscription read showed `plan:trial`, `status:trialing` and an image cap of 25 per product. The explicit Studio/monthly/AUD preflight returned `allow_upgrade_now`; no plan change, card attachment or billing action was submitted. Supply the target parameters explicitly for a meaningful preview. Discovery includes direct handler query reads as well as bound query DTOs.
 
-The shared registry covers the 193 declared store routes plus two explicit general-store adapters. Financial actions, customer communication, deletion and other advanced operations require the advanced grant; configuration consent does not authorize them. Methods and parameters still have server-owned role/plan/state validation. WebSocket setup progress has the bounded CLI watcher as its equivalent. Workspace-wide account/team/store-creation APIs are outside a single-store grant.
+The shared registry covers 202 store routes, including helper-mounted registrations, plus two explicit general-store adapters. Financial actions, customer communication, deletion and other advanced operations require the advanced grant; configuration consent does not authorize them. Methods and parameters still have server-owned role/plan/state validation. WebSocket setup progress has the bounded CLI watcher as its equivalent. Workspace-wide account/team/store-creation APIs are outside a single-store grant.
 
 Use `request ... --output NEW_PRIVATE_FILE` when a workflow deliberately needs an otherwise redacted secret-bearing response (for example, an upload preparation result); do not print it into terminal logs. For ordinary product/branding uploads use `upload`, which performs the whole transfer and attachment.
 

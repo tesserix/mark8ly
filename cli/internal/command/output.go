@@ -263,6 +263,9 @@ func readableSchema(m map[string]any) string {
 			scope := o["scope"]
 			if scope == nil {
 				scope = "read"
+				if o["method"] != "GET" {
+					scope = "configure"
+				}
 			}
 			rows = append(rows, []string{scalar(o["method"]), scalar(o["path"]), scalar(scope), scalar(o["input"]), scalar(o["query"])})
 		}

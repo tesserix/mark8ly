@@ -3,6 +3,7 @@ package command
 import (
 	"bytes"
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -42,5 +43,37 @@ func TestReadableListsPreserveIdentifiersAndEscapeTerminalControls(t *testing.T)
 	text := out.String()
 	if !strings.Contains(text, "ID") || !strings.Contains(text, "TITLE") || !strings.Contains(text, "product-123") || strings.ContainsAny(text, "\x1b\a") || strings.Contains(text, `{"`) {
 		t.Fatal(text)
+	}
+}
+
+func TestReadableSchemaReportsConfigurationPermissionForWrites(t *testing.T) {
+	var out, errs bytes.Buffer
+	if code := Run(t.Context(), []string{"schema", "products"}, strings.NewReader(""), &out, &errs, t.TempDir()); code != 0 {
+		t.Fatal(errs.String())
+	}
+	for _, line := range strings.Split(out.String(), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 2 && fields[0] == "POST" && fields[1] == "products" {
+			if fields[2] != "configure" {
+				t.Fatalf("incorrect write permission: %s", line)
+			}
+			return
+		}
+	}
+	t.Fatal("product creation operation missing")
+}
+
+func TestHelpListsPrivateOutputFlagAndRejectsIgnoredUploadFlags(t *testing.T) {
+	var out, errs bytes.Buffer
+	if code := Run(t.Context(), []string{"help", "request"}, strings.NewReader(""), &out, &errs, t.TempDir()); code != 0 {
+		t.Fatal(errs.String())
+	}
+	if !strings.Contains(out.String(), "--output  ") || !strings.Contains(out.String(), "private response") {
+		t.Fatalf("missing output flag description: %s", out.String())
+	}
+	out.Reset()
+	errs.Reset()
+	if code := Run(t.Context(), []string{"upload", "image.png", "--product", "fixture", "--output", "ignored.json"}, strings.NewReader(""), &out, &errs, filepath.Join(t.TempDir(), "credentials")); code != 2 {
+		t.Fatalf("ignored upload flag was accepted: exit=%d %s", code, errs.String())
 	}
 }

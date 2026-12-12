@@ -32,30 +32,39 @@ func (h *DomainsHandler) WithAudit(e *audit.Emitter) *DomainsHandler {
 }
 
 type DomainResponse struct {
-	ID          string  `json:"id"`
-	Domain      string  `json:"domain"`
-	DNSMethod   string  `json:"dns_method"`
-	CnameTarget *string `json:"cname_target,omitempty"`
+	CloudFrontChallengeHost  *string `json:"cloudfront_challenge_host,omitempty"`
+	CloudFrontChallengeValue *string `json:"cloudfront_challenge_value,omitempty"`
+	ID                       string  `json:"id"`
+	Domain                   string  `json:"domain"`
+	DNSMethod                string  `json:"dns_method"`
+	CnameTarget              *string `json:"cname_target,omitempty"`
 	// The TXT ownership proof, present only while it is outstanding.
-	ChallengeHost  *string `json:"challenge_host,omitempty"`
-	ChallengeValue *string `json:"challenge_value,omitempty"`
-	Status         string  `json:"status"`
-	SSLStatus      string  `json:"ssl_status"`
-	VerifiedAt     *string `json:"verified_at,omitempty"`
-	Error          *string `json:"error,omitempty"`
-	CreatedAt      string  `json:"created_at"`
+	ChallengeHost         *string `json:"challenge_host,omitempty"`
+	ChallengeValue        *string `json:"challenge_value,omitempty"`
+	Status                string  `json:"status"`
+	SSLStatus             string  `json:"ssl_status"`
+	CertStatus            string  `json:"cert_status"`
+	CloudflareTokenStored bool    `json:"cloudflare_token_stored"`
+	VerifiedAt            *string `json:"verified_at,omitempty"`
+	Error                 *string `json:"error,omitempty"`
+	CreatedAt             string  `json:"created_at"`
 }
 
 func (h *DomainsHandler) toDomainResponse(d domain.CustomDomain) DomainResponse {
 	resp := DomainResponse{
-		ID:          d.ID.String(),
-		Domain:      d.Domain,
-		DNSMethod:   string(d.DNSMethod),
-		CnameTarget: d.CnameTarget,
-		Status:      string(d.Status),
-		SSLStatus:   string(d.SSLStatus),
-		Error:       d.ErrorMessage,
-		CreatedAt:   d.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		ID:                    d.ID.String(),
+		Domain:                d.Domain,
+		DNSMethod:             string(d.DNSMethod),
+		CnameTarget:           d.CnameTarget,
+		Status:                string(d.Status),
+		SSLStatus:             string(d.SSLStatus),
+		CertStatus:            d.CertStatus,
+		CloudflareTokenStored: d.CFAPITokenRef != "",
+		Error:                 d.ErrorMessage,
+		CreatedAt:             d.CreatedAt.Format("2006-01-02T15:04:05Z"),
+	}
+	if resp.Error == nil {
+		resp.Error = d.CertError
 	}
 	if d.VerifiedAt != nil {
 		t := d.VerifiedAt.Format("2006-01-02T15:04:05Z")
@@ -64,6 +73,10 @@ func (h *DomainsHandler) toDomainResponse(d domain.CustomDomain) DomainResponse 
 	if host, token, required := h.svc.Challenge(&d); required {
 		resp.ChallengeHost = &host
 		resp.ChallengeValue = &token
+	}
+	if host, value, required := h.svc.OwnershipChallenge(&d); required {
+		resp.CloudFrontChallengeHost = &host
+		resp.CloudFrontChallengeValue = &value
 	}
 	return resp
 }

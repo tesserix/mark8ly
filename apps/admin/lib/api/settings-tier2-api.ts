@@ -300,6 +300,10 @@ export interface CustomDomain {
   challenge_value?: string | null;
   status: "pending" | "verifying" | "active" | "error" | "removing";
   ssl_status: "pending" | "active" | "error";
+  cert_status?: string;
+  cloudflare_token_stored?: boolean;
+ cloudfront_challenge_host?: string;
+ cloudfront_challenge_value?: string;
   verified_at: string | null;
   /** Verification/registration error from the backend. Populated when status is "error"
    *  or when verification can't find the expected DNS record. */

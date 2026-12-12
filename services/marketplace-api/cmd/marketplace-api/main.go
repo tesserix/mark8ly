@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -659,18 +660,21 @@ func main() {
 		provIface = k8sprovAdapter{p: domainProvisioner}
 	}
 	// AWS: CloudFront SaaS Manager instead of cert-manager + Istio.
+	ownershipTarget := ""
 	if param := os.Getenv("CUSTOM_DOMAINS_PARAM"); param != "" {
-		if p, err := newCloudFrontDomains(context.Background(), param); err != nil {
+		if p, target, err := newCloudFrontDomains(context.Background(), param); err != nil {
 			log.Error("custom domains: cloudfront provisioner unavailable; domains will stay pending", "err", err)
 		} else {
 			provIface = p
+			ownershipTarget = target
+			log.Info("custom domains: CloudFront configured", "ownership_target", target)
 		}
 	}
 	cnameTarget := cmp.Or(os.Getenv("CUSTOM_DOMAIN_CNAME_TARGET"), "edge.mark8ly.com")
 	// Cloudflare auto-DNS client. Hardcoded edge target matches the A
 	// record provisioned out of band on edge.mark8ly.com — keep in
 	// sync with the manual flow's "Option A" IP.
-	cfAPIClient := cfclient.New(cnameTarget)
+	cfAPIClient := cfclient.New(cnameTarget, cfclient.WithOwnershipTarget(ownershipTarget))
 	// Adapt the carriersecrets.Store onto domain.SecretStore. Same
 	// underlying GSM-or-inline plumbing already in use for shipping /
 	// payment carrier credentials, just scoped to a different bucket.
@@ -687,6 +691,7 @@ func main() {
 		// outstanding domain token.
 		ChallengeSecret: cfg.EncryptionKey,
 		CnameTarget:     cnameTarget,
+		OwnershipTarget: ownershipTarget,
 		Logger:          log,
 	})
 	domainStoresRepo := stores.NewRepository(conn)
@@ -2524,6 +2529,14 @@ func main() {
 				log.Error("register "+name, "err", err)
 			}
 		}
+		var domainSetupMu sync.Mutex
+		addSweep("@every 1m", "custom domain setup", func(ctx context.Context) error {
+			if !domainSetupMu.TryLock() {
+				return nil
+			}
+			defer domainSetupMu.Unlock()
+			return domainSvc.ReconcilePending(ctx, 100)
+		})
 		if trackingSync != nil {
 			addSweep("@every 2m", "tracking sync", func(ctx context.Context) error {
 				sum := trackingSync(ctx)

@@ -73,8 +73,9 @@ type ServiceConfig struct {
 	// what config.Validate forbids in prod.
 	ChallengeSecret string
 	// CnameTarget is the host merchants point their domain at; edge.mark8ly.com when empty.
-	CnameTarget string
-	Logger      *slog.Logger
+	CnameTarget     string
+	OwnershipTarget string
+	Logger          *slog.Logger
 }
 
 // Provisioner is the k8s provisioning interface consumed by Service.
@@ -104,6 +105,7 @@ type Service struct {
 	dns             DNSResolver
 	challengeSecret string
 	cnameTarget     string
+	ownershipTarget string
 	logger          *slog.Logger
 }
 
@@ -122,6 +124,7 @@ func NewService(cfg ServiceConfig) *Service {
 		dns:             dns,
 		challengeSecret: cfg.ChallengeSecret,
 		cnameTarget:     cmp.Or(cfg.CnameTarget, "edge.mark8ly.com"),
+		ownershipTarget: cfg.OwnershipTarget,
 		logger:          cfg.Logger,
 	}
 }
@@ -159,8 +162,33 @@ func (s *Service) RefreshCertStatus(ctx context.Context, storeID, id uuid.UUID) 
 	if err != nil {
 		return nil, err
 	}
-	if s.provisioner == nil || d.DNSMethod != DNSMethodManual {
+	if s.provisioner == nil || d.Status != DomainStatusActive {
 		return d, nil
+	}
+	if d.CertSecretName == nil || d.CertStatus == "failed" {
+		s.logger.Info("custom domain: retry provisioning", "domain", d.Domain, "dns_method", d.DNSMethod, "dns_client", s.cf != nil)
+		if d.DNSMethod == DNSMethodCloudflare && s.cf != nil {
+			d, err = s.registerWithCloudflare(ctx, d)
+			if err != nil {
+				return nil, err
+			}
+			if d.Status == DomainStatusError {
+				return d, nil
+			}
+			d.Status = DomainStatusActive
+		}
+		res, provisionErr := s.provisioner.Provision(ctx, d.Domain)
+		if provisionErr != nil {
+			message := provisionErr.Error()
+			d.CertError = &message
+			d.CertStatus = "failed"
+			d.UpdatedAt = time.Now()
+			if err := s.repo.Update(ctx, s.db, d); err != nil {
+				return nil, err
+			}
+			return d, nil
+		}
+		d.CertSecretName = &res.CertSecretName
 	}
 	ready, message, err := s.provisioner.CertStatus(ctx, d.Domain)
 	if err != nil {
@@ -169,6 +197,14 @@ func (s *Service) RefreshCertStatus(ctx context.Context, storeID, id uuid.UUID) 
 		d.CertError = &errMsg
 		d.CertStatus = "failed"
 	} else if ready {
+		if d.DNSMethod == DNSMethodCloudflare && d.CFAPITokenRef != "" {
+			if s.secrets != nil {
+				if err := s.secrets.Destroy(ctx, d.CFAPITokenRef); err != nil {
+					return nil, fmt.Errorf("remove completed domain credential: %w", err)
+				}
+			}
+			d.CFAPITokenRef = ""
+		}
 		d.CertStatus = "ready"
 		d.SSLStatus = SSLStatusActive
 		d.CertError = nil
@@ -291,60 +327,42 @@ func (s *Service) Add(ctx context.Context, in AddInput) (*CustomDomain, error) {
 	}
 
 	if method == DNSMethodCloudflare && s.cf != nil {
-		go s.registerWithCloudflare(d.ID, d.StoreID, domainStr, tokenRef)
+		return s.registerWithCloudflare(ctx, d)
 	}
-
 	return d, nil
 }
 
-func (s *Service) registerWithCloudflare(id, storeID uuid.UUID, domainStr, tokenRef string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+// Registration finishes within the request; Lambda may freeze background work after returning.
+func (s *Service) registerWithCloudflare(ctx context.Context, d *CustomDomain) (*CustomDomain, error) {
+	callCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-
-	apiToken, err := s.resolveToken(ctx, tokenRef)
+	apiToken, err := s.resolveToken(callCtx, d.CFAPITokenRef)
+	message := ""
 	if err != nil {
-		s.logger.Error("cloudflare token: resolve failed", "domain", domainStr, "err", err)
-		errMsg := "Could not retrieve the saved Cloudflare token. Re-add the domain with a fresh token."
-		updated := &CustomDomain{
-			ID:           id,
-			StoreID:      storeID,
-			Status:       DomainStatusError,
-			ErrorMessage: &errMsg,
-			UpdatedAt:    time.Now(),
+		s.logger.Error("cloudflare token: resolve failed", "domain", d.Domain, "err", err)
+		message = "Could not retrieve the saved Cloudflare token. Re-add the domain with a fresh token."
+	} else {
+		var zoneID, recordID string
+		zoneID, recordID, err = s.cf.AddDomain(callCtx, d.Domain, apiToken)
+		if err != nil {
+			s.logger.Error("cloudflare add domain failed", "domain", d.Domain, "err", err)
+			message = err.Error()
+		} else {
+			d.CloudflareZoneID = &zoneID
+			d.CloudflareDNSRecordID = &recordID
+			d.Status = DomainStatusVerifying
+			d.ErrorMessage = nil
 		}
-		_ = s.repo.Update(ctx, s.db, updated)
-		return
 	}
-
-	zoneID, dnsRecordID, err := s.cf.AddDomain(ctx, domainStr, apiToken)
-	if err != nil {
-		s.logger.Error("cloudflare add domain failed", "domain", domainStr, "err", err)
-		errMsg := err.Error()
-		updated := &CustomDomain{
-			ID:           id,
-			StoreID:      storeID,
-			Status:       DomainStatusError,
-			ErrorMessage: &errMsg,
-			UpdatedAt:    time.Now(),
-		}
-		if updateErr := s.repo.Update(ctx, s.db, updated); updateErr != nil {
-			s.logger.Error("failed to update domain status", "domain", domainStr, "err", updateErr)
-		}
-		return
+	if message != "" {
+		d.Status = DomainStatusError
+		d.ErrorMessage = &message
 	}
-
-	d, err := s.repo.GetByID(ctx, s.db, storeID, id)
-	if err != nil {
-		s.logger.Error("failed to get domain after CF registration", "id", id, "err", err)
-		return
-	}
-	d.CloudflareZoneID = &zoneID
-	d.CloudflareDNSRecordID = &dnsRecordID
-	d.Status = DomainStatusVerifying
 	d.UpdatedAt = time.Now()
 	if err := s.repo.Update(ctx, s.db, d); err != nil {
-		s.logger.Error("failed to update domain after CF registration", "domain", domainStr, "err", err)
+		return nil, err
 	}
+	return d, nil
 }
 
 // Remove deletes a custom domain and tears down its Cloudflare resources.
@@ -354,7 +372,7 @@ func (s *Service) Remove(ctx context.Context, storeID, id uuid.UUID) error {
 		return err
 	}
 
-	if d.DNSMethod == DNSMethodCloudflare && s.cf != nil && d.CloudflareZoneID != nil && d.CloudflareDNSRecordID != nil {
+	if d.DNSMethod == DNSMethodCloudflare && s.cf != nil && d.CFAPITokenRef != "" && d.CloudflareZoneID != nil && d.CloudflareDNSRecordID != nil {
 		// Best-effort cleanup of the CF DNS record. If we can't resolve
 		// the token (e.g. secret already destroyed) we still remove the
 		// row so the merchant isn't stuck — the orphan record on
@@ -370,7 +388,7 @@ func (s *Service) Remove(ctx context.Context, storeID, id uuid.UUID) error {
 	}
 
 	// Tear down k8s resources for manual domains — best effort.
-	if s.provisioner != nil && d.DNSMethod == DNSMethodManual {
+	if s.provisioner != nil {
 		if err := s.provisioner.Deprovision(ctx, d.Domain); err != nil {
 			s.logger.Error("k8sprov deprovision failed", "domain", d.Domain, "err", err)
 		}
@@ -515,22 +533,13 @@ func (s *Service) markVerified(ctx context.Context, d *CustomDomain) (*CustomDom
 	d.Status = DomainStatusActive
 	d.VerifiedAt = &now
 	d.ErrorMessage = nil
-	// DNS is confirmed; SSL provisioning begins below. Keep SSLStatus as
-	// pending until cert-manager reports Ready=True.
+	// DNS ownership is confirmed; HTTPS remains pending until certificate attachment.
 	d.SSLStatus = SSLStatusPending
 	d.UpdatedAt = now
 
-	// Kick off k8s provisioning: Certificate + Gateway + VirtualService.
-	// Best-effort — failures log but don't fail the verify since DNS is
-	// already confirmed. A background poller can retry later.
-	//
-	// Both DNS methods need provisioning: cert-manager + Istio is what
-	// actually serves HTTPS for the merchant's domain. Cloudflare-auto
-	// only handled the CNAME — TLS still terminates at our ingress, so
-	// this Provision call must run regardless of how DNS got there.
 	if s.provisioner != nil {
 		if res, err := s.provisioner.Provision(ctx, d.Domain); err != nil {
-			s.logger.Error("k8sprov provision failed", "domain", d.Domain, "err", err)
+			s.logger.Error("custom domain provisioning failed", "domain", d.Domain, "err", err)
 			msg := "SSL provisioning error: " + err.Error()
 			d.CertError = &msg
 			d.CertStatus = "failed"
@@ -549,11 +558,21 @@ func (s *Service) markVerified(ctx context.Context, d *CustomDomain) (*CustomDom
 }
 
 func (s *Service) verifyCloudflare(ctx context.Context, d *CustomDomain) (*CustomDomain, error) {
+	if d.CFAPITokenRef == "" && d.Status == DomainStatusActive && d.SSLStatus == SSLStatusActive {
+		return d, nil
+	}
 	if s.cf == nil {
 		return nil, fmt.Errorf("cloudflare client not configured")
 	}
-	if d.CloudflareZoneID == nil {
-		return nil, apperrors.ValidationFailed("domain", "domain has not been registered with Cloudflare yet")
+	if d.CloudflareZoneID == nil || d.CloudflareDNSRecordID == nil {
+		var err error
+		d, err = s.registerWithCloudflare(ctx, d)
+		if err != nil {
+			return nil, err
+		}
+		if d.Status == DomainStatusError {
+			return d, nil
+		}
 	}
 
 	apiToken, tokErr := s.resolveToken(ctx, d.CFAPITokenRef)
@@ -628,4 +647,37 @@ func (s *Service) resolveToken(ctx context.Context, ref string) (string, error) 
 		return "", errors.New("custom domains: stored token is empty")
 	}
 	return plain, nil
+}
+
+// ReconcilePending advances durable setup state without depending on an open browser.
+func (s *Service) ReconcilePending(ctx context.Context, limit int) error {
+	rows, err := s.repo.ListNeedingSetup(ctx, s.db, s.cnameTarget, limit)
+	if err != nil {
+		return err
+	}
+	var failures []error
+	for _, d := range rows {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(append(failures, err)...)
+		}
+		if d.Status != DomainStatusActive {
+			updated, err := s.Verify(ctx, d.StoreID, d.ID)
+			if err != nil {
+				failures = append(failures, fmt.Errorf("verify domain %s: %w", d.ID, err))
+				continue
+			}
+			d = *updated
+		}
+		if d.Status == DomainStatusActive {
+			if _, err := s.RefreshCertStatus(ctx, d.StoreID, d.ID); err != nil {
+				failures = append(failures, fmt.Errorf("refresh domain %s: %w", d.ID, err))
+			}
+		}
+	}
+	return errors.Join(failures...)
+}
+
+// OwnershipChallenge supplies the extra CloudFront proof needed when DNS flattens a CNAME.
+func (s *Service) OwnershipChallenge(d *CustomDomain) (string, string, bool) {
+	return "_cf-challenge." + d.Domain, s.ownershipTarget, d.DNSMethod == DNSMethodManual && d.SSLStatus != SSLStatusActive && s.ownershipTarget != ""
 }

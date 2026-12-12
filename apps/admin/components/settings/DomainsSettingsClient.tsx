@@ -69,7 +69,7 @@ type DomainCheck =
 
 function AddDomainForm() {
   const [domain, setDomain] = useState("");
-  const [method, setMethod] = useState<DNSMethod>("manual");
+  const [method, setMethod] = useState<DNSMethod>("cloudflare");
   const [cfToken, setCfToken] = useState("");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -167,11 +167,12 @@ function AddDomainForm() {
       <div className="space-y-2">
         <p className="text-sm font-medium text-foreground">DNS setup method</p>
         <div className="inline-flex rounded-md border border-border bg-[color:var(--background-elevated)] p-1">
-          {(["manual", "cloudflare"] as const).map((m) => (
+          {(["cloudflare", "manual"] as const).map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => setMethod(m)}
+              aria-pressed={method === m}
               className={`rounded-sm px-4 py-2 text-sm font-medium transition-colors ${
                 method === m
                   ? "bg-[color:var(--moss-700)] text-white"
@@ -309,8 +310,8 @@ function CloudflareTokenHelp() {
       <p className="leading-relaxed">
         Token needs <strong>Zone &gt; DNS &gt; Edit</strong> +{" "}
         <strong>Zone &gt; Zone &gt; Read</strong>, scoped to this
-        domain&apos;s zone. We store it in Google Cloud Secret Manager
-        under your tenant — never in our database or logs.{" "}
+        domain&apos;s zone. Your token is stored securely for this store and
+        is removed after HTTPS setup succeeds and is never exposed in logs.{" "}
         <Link
           href="/support/help/domains"
           className="font-medium text-[color:var(--moss-700)] underline-offset-2 hover:underline"
@@ -336,6 +337,13 @@ function DomainsList({
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const router = useRouter();
   const { toast } = useToast();
+
+  const setupPending = domains.some((d) => d.status !== "removing" && (d.status !== "active" || d.ssl_status !== "active"));
+  useEffect(() => {
+    if (!setupPending) return;
+    const timer = setInterval(() => router.refresh(), 10000);
+    return () => clearInterval(timer);
+  }, [setupPending, router]);
 
   function handleRefreshStatus(domainId: string) {
     setError(null);
@@ -469,7 +477,7 @@ function DomainCard({
           <span
             className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[d.status] ?? STATUS_STYLES.pending}`}
           >
-            {d.status}
+            {d.status === "active" && d.ssl_status !== "active" ? "DNS verified" : d.status}
           </span>
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${SSL_STYLES[d.ssl_status] ?? SSL_STYLES.pending}`}
@@ -485,7 +493,15 @@ function DomainCard({
         </p>
       </div>
 
-      {d.error && (
+      {d.cert_status === "issuing" && d.error && (
+        <p className="mt-3 text-xs text-foreground-secondary">{d.error}</p>
+      )}
+      {d.dns_method === "cloudflare" && d.ssl_status === "active" && d.cloudflare_token_stored === false && (
+        <p className="mt-3 text-xs text-foreground-secondary">
+          Setup token removed. Future DNS changes require a new Cloudflare token.
+        </p>
+      )}
+      {d.error && d.cert_status !== "issuing" && (
         <div className="mt-3 rounded-md border border-[color:var(--signal)]/30 bg-[color:var(--signal)]/5 p-3">
           <div className="flex items-start gap-2">
             <AlertCircle
@@ -527,7 +543,15 @@ function DomainCard({
             </div>
           )}
 
-          {/* Routing: certificates are issued automatically once this resolves. */}
+          {d.cloudfront_challenge_host && d.cloudfront_challenge_value && (
+            <div className="mt-3 space-y-2 border-l-2 border-[color:var(--moss-700)]/40 pl-3">
+              <p className="text-xs font-medium text-foreground">Allow certificate issuance</p>
+              <DnsRecord label="Type" value="TXT" />
+              <DnsRecord label="Name" value={d.cloudfront_challenge_host} copyable />
+              <DnsRecord label="Value" value={d.cloudfront_challenge_value} copyable />
+              <p className="text-xs text-foreground-tertiary">Keep this record in place for certificate validation.</p>
+            </div>
+          )}
           <div className="mt-3 space-y-2 border-l-2 border-[color:var(--moss-700)]/40 pl-3">
             <p className="text-xs font-medium text-foreground">
               2. Point your domain at your storefront

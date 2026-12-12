@@ -11,7 +11,7 @@
     ]
   },
   "AddDomainRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/domains.go:92",
+    "source": "services/marketplace-api/internal/handlers/admin/domains.go:105",
     "fields": [
       {
         "name": "domain",
@@ -3363,7 +3363,7 @@
     ]
   },
   "ValidateDomainRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/domains.go:98",
+    "source": "services/marketplace-api/internal/handlers/admin/domains.go:111",
     "fields": [
       {
         "name": "domain",

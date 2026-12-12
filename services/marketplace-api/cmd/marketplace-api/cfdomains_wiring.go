@@ -19,25 +19,29 @@ import (
 
 // newCloudFrontDomains reads the multi-tenant distribution and connection
 // group ids SST writes to param, and returns a provisioner for them.
-func newCloudFrontDomains(ctx context.Context, param string) (domain.Provisioner, error) {
+func newCloudFrontDomains(ctx context.Context, param string) (domain.Provisioner, string, error) {
 	cfg, err := awsconfig.LoadDefaultConfig(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("aws config: %w", err)
+		return nil, "", fmt.Errorf("aws config: %w", err)
 	}
 	out, err := ssm.NewFromConfig(cfg).GetParameter(ctx, &ssm.GetParameterInput{Name: aws.String(param)})
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", param, err)
+		return nil, "", fmt.Errorf("read %s: %w", param, err)
 	}
 	var ids struct {
 		DistributionID    string `json:"distributionId"`
 		ConnectionGroupID string `json:"connectionGroupId"`
 	}
 	if err := json.Unmarshal([]byte(aws.ToString(out.Parameter.Value)), &ids); err != nil || ids.DistributionID == "" || ids.ConnectionGroupID == "" {
-		return nil, fmt.Errorf("%s: want {distributionId, connectionGroupId}: %v", param, err)
+		return nil, "", fmt.Errorf("%s: want {distributionId, connectionGroupId}: %v", param, err)
 	}
 	// CloudFront's control plane lives in us-east-1.
 	cf := cloudfront.NewFromConfig(cfg, func(o *cloudfront.Options) { o.Region = "us-east-1" })
-	return cfDomainsAdapter{cfdomains.New(cf, ids.DistributionID, ids.ConnectionGroupID)}, nil
+	group, err := cf.GetConnectionGroup(ctx, &cloudfront.GetConnectionGroupInput{Identifier: aws.String(ids.ConnectionGroupID)})
+	if err != nil {
+		return nil, "", fmt.Errorf("cloudfront connection group: %w", err)
+	}
+	return cfDomainsAdapter{cfdomains.New(cf, ids.DistributionID, ids.ConnectionGroupID)}, aws.ToString(group.ConnectionGroup.RoutingEndpoint), nil
 }
 
 type cfDomainsAdapter struct{ p *cfdomains.Provisioner }

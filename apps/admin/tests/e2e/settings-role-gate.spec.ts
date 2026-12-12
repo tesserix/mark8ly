@@ -62,7 +62,7 @@ test("viewer sees read-only settings page after role change", async ({
   const { user_id: uid, tenant_id: tenantId } = sessionBody.data;
 
   // ── 3. Demote owner → viewer in one statement ──────────────────
-  setTenantRole(tenantId, uid, "viewer");
+  await setTenantRole(tenantId, uid, "viewer");
 
   // ── 4. Navigate to settings — now read-only ────────────────────
   // `/settings/general` merged into `/settings/stores` during the

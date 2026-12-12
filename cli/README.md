@@ -11,11 +11,15 @@ For macOS Apple Silicon, download and verify the latest production package with 
 ```sh
 set -e
 release_tag=$(gh api repos/tesserix/mark8ly/releases/latest --jq '.tag_name')
-gh release download "$release_tag" --repo tesserix/mark8ly --pattern mark8ly_darwin_arm64.tar.gz --pattern SHA256SUMS --pattern build.json
-shasum -a 256 --check --ignore-missing SHA256SUMS
-tar -xzf mark8ly_darwin_arm64.tar.gz
+download_dir=$(mktemp -d)
+gh release download "$release_tag" --repo tesserix/mark8ly --pattern mark8ly_darwin_arm64.tar.gz --pattern SHA256SUMS --pattern build.json --dir "$download_dir"
+(
+  cd "$download_dir"
+  shasum -a 256 --check --ignore-missing SHA256SUMS
+  tar -xzf mark8ly_darwin_arm64.tar.gz
+)
 mkdir -p "$HOME/.local/bin"
-install -m 0755 mark8ly "$HOME/.local/bin/mark8ly"
+install -m 0755 "$download_dir/mark8ly" "$HOME/.local/bin/mark8ly"
 export PATH="$HOME/.local/bin:$PATH"
 mark8ly --version
 ```

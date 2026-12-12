@@ -1,6 +1,7 @@
 package apikeys
 
 import (
+	"github.com/mark8ly/marketplace-api/internal/ratelimit"
 	"math"
 	"net/http"
 	"strconv"
@@ -13,11 +14,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/metrics"
 )
 
-// RateLimiter is an in-memory per-key token bucket. Buckets are created
-// lazily on first request and evicted by a periodic janitor when their
-// last-seen-at falls outside the eviction TTL. Production deployments with
-// >1 replica should swap this for a Redis-backed implementation; the rate
-// shape (requests/min) is the same.
+// RateLimiter enforces shared API-key quotas, with a bounded local development fallback.
 type RateLimiter struct {
 	mu         sync.Mutex
 	buckets    map[string]*entry
@@ -97,13 +94,30 @@ func (l *RateLimiter) Middleware() gin.HandlerFunc {
 		}
 		perMin, _ := c.Get("api_key_rate_limit")
 		limit, _ := perMin.(int)
-		if !l.Allow(keyID, limit) {
+		effective := limit
+		if effective <= 0 {
+			effective = 100
+		}
+		allowed, wait, quotaErr := ratelimit.SharedToken(c.Request.Context(), "api-key", keyID, float64(effective)/60, effective)
+		if quotaErr != nil {
+			c.Header("Retry-After", "1")
+			c.AbortWithStatusJSON(503, gin.H{"error": "unavailable", "message": "service temporarily unavailable"})
+			return
+		}
+		if wait < 0 {
+			allowed = l.Allow(keyID, limit)
+		}
+		if !allowed {
 			metrics.APIKeyRateLimitedTotal.WithLabelValues(rateTier(limit)).Inc()
 			effectiveLimit := limit
 			if effectiveLimit <= 0 {
 				effectiveLimit = 100
 			}
-			c.Header("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(60/float64(effectiveLimit))))))
+			retry := math.Max(1, math.Ceil(60/float64(effectiveLimit)))
+			if wait > 0 {
+				retry = math.Max(1, math.Ceil(wait.Seconds()))
+			}
+			c.Header("Retry-After", strconv.Itoa(int(retry)))
 			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
 				"error":   "rate_limit_exceeded",
 				"message": "API key rate limit exceeded",

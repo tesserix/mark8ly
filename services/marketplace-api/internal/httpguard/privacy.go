@@ -20,6 +20,10 @@ func ConfigureProxies(r *gin.Engine) error {
 			proxies[i] = strings.TrimSpace(proxies[i])
 		}
 	}
+	if os.Getenv("TRUSTED_VIEWER_IP_HEADER") == "true" {
+		// Only explicitly trusted peers may supply the CloudFront viewer proof.
+		r.RemoteIPHeaders = []string{"X-Mark8ly-Viewer-IP", "X-Forwarded-For"}
+	}
 	if err := r.SetTrustedProxies(proxies); err != nil {
 		r.ForwardedByClientIP = false
 		return err

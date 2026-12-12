@@ -93,7 +93,9 @@ export async function signInWithPassword(
       email: input.email,
       password: input.password,
       userAgent: h.get("user-agent") ?? undefined,
-      forwardedFor: h.get("x-forwarded-for") ?? undefined,
+      forwardedFor: process.env.ORIGIN_GUARD_REQUIRED === "true"
+        ? h.get("x-mark8ly-viewer-ip") ?? undefined
+        : h.get("x-forwarded-for") ?? undefined,
       viewerCountry: h.get("cloudfront-viewer-country") ?? undefined,
       cfIpCountry: h.get("cf-ipcountry") ?? undefined,
     });
@@ -150,7 +152,9 @@ export async function finishCognitoGoogleSignIn(input: {
       ...input,
       cookieHeader,
       userAgent: h.get("user-agent") ?? undefined,
-      forwardedFor: h.get("x-forwarded-for") ?? undefined,
+      forwardedFor: process.env.ORIGIN_GUARD_REQUIRED === "true"
+        ? h.get("x-mark8ly-viewer-ip") ?? undefined
+        : h.get("x-forwarded-for") ?? undefined,
       viewerCountry: h.get("cloudfront-viewer-country") ?? undefined,
       cfIpCountry: h.get("cf-ipcountry") ?? undefined,
     });

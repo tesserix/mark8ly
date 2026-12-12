@@ -28,6 +28,7 @@ jobs:
     outputs:
       sha: ${{ steps.pick.outputs.sha }}
       cli_version: ${{ steps.version.outputs.value }}
+      cli_publish: ${{ steps.version.outputs.publish }}
     steps:
       - id: pick
         env:
@@ -90,7 +91,26 @@ jobs:
         run: |
           set -euo pipefail
           test -f scripts/cli-release/version.mjs || { echo "::error::Promote a development build with release-channel support first"; exit 1; }
-          value=$(node scripts/cli-release/version.mjs next-production "$RELEASE_SHA")
+          value=""
+          publish=true
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" 2>/dev/null || printf '{}')
+          previous=$(jq -r '.target_commitish // empty' <<< "$latest")
+          tag=$(jq -r '.tag_name // empty' <<< "$latest")
+          if [[ "$previous" =~ ^[a-f0-9]{40}$ && "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            cli_tree() {
+              for path in cli scripts/cli-release; do
+                gh api "repos/$GITHUB_REPOSITORY/contents/$path?ref=$1" --jq '[.[] | {name,sha}] | sort_by(.name)' || return
+              done
+            }
+            before=$(cli_tree "$previous")
+            after=$(cli_tree "$RELEASE_SHA")
+            if [ "$before" = "$after" ]; then
+              value=${tag#v}
+              publish=false
+            fi
+          fi
+          if [ -z "$value" ]; then value=$(node scripts/cli-release/version.mjs next-production "$RELEASE_SHA"); fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "value=$value" >> "$GITHUB_OUTPUT"
           echo "Production CLI version: $value" >> "$GITHUB_STEP_SUMMARY"
 
@@ -112,6 +132,7 @@ jobs:
   cli_release:
     name: Publish stable CLI after successful production rollout
     needs: [resolve, deploy]
+    if: ${{ needs.resolve.outputs.cli_publish == 'true' }}
     uses: ./.github/workflows/cli-production-release.yml
     with:
       sha: ${{ needs.resolve.outputs.sha }}

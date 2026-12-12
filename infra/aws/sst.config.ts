@@ -53,6 +53,7 @@ export default $config({
       removal: prod ? "retain" : "remove",
       protect: prod,
       providers: {
+        random: "4.21.6",
         aws: {
           region: "ap-south-1",
           // Refuses to run against the wrong account, whatever credentials are loaded.
@@ -93,12 +94,27 @@ export default $config({
     const region = "ap-south-1";
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;
-    // Production sits behind aws-foundation's shared WAF (shared/prod): every CloudFront
-    // distribution SST creates (Routers, Next.js sites) and, below, the custom-domains
-    // distribution and both Cognito pools. Registered first so it applies to every Cdn.
-    const wafArn = (scope: "cloudfront" | "cognito") =>
-      aws.ssm.getParameterOutput({ name: `/platform/waf/${scope}-web-acl-arn` }).value;
-    if (prod) $transform(sst.aws.Cdn, (args) => { args.webAclArn = wafArn("cloudfront"); });
+    const { wafPolicy, quotaPermissions, originProofInjection } = await import("./scripts/security-policy.mjs");
+    const edgeProvider = new aws.Provider("SecurityEdge", { region: "us-east-1", allowedAccountIds: [account] });
+    const edgeWaf = new aws.wafv2.WebAcl("Mark8lyEdgeWaf", wafPolicy(stage, "CLOUDFRONT"), { provider: edgeProvider });
+    const authWaf = new aws.wafv2.WebAcl("Mark8lyAuthWaf", wafPolicy(stage, "REGIONAL"));
+    const wafArn = (scope: "cloudfront" | "cognito") => scope === "cloudfront" ? edgeWaf.arn : authWaf.arn;
+    $transform(sst.aws.Cdn, args => { args.webAclArn = edgeWaf.arn; });
+    const quotaTable = new aws.dynamodb.Table("ApiQuotas", {
+      billingMode: "PAY_PER_REQUEST", hashKey: "id", attributes: [{ name: "id", type: "S" }],
+      ttl: { attributeName: "expires", enabled: true }, serverSideEncryption: { enabled: true },
+    });
+    const quotaAccess = quotaPermissions(quotaTable.arn);
+    const enforceOriginGuard = process.env.MARK8LY_ORIGIN_GUARD_MODE !== "prepare";
+    new aws.ssm.Parameter("OriginGuardStatus", {
+      name: `${ssmPrefix}/security/origin-guard-enforced`, type: "String", value: String(enforceOriginGuard),
+    });
+    const originKey = new random.RandomPassword("OriginGuardKey", { length: 64, special: false });
+    const originSecret = new aws.ssm.Parameter("OriginGuardSecret", {
+      name: `${ssmPrefix}/origin-guard`, type: "SecureString", value: originKey.result,
+    });
+    const originInjection = originKey.result.apply(value => String(originProofInjection(value)));
+    $transform(sst.aws.Router, args => { args.edge = { ...args.edge, viewerRequest: { injection: originInjection } }; });
     const paramArn = (name: string) => `arn:aws:ssm:${region}:${account}:parameter${ssmPrefix}/${name}`;
     // The Parameters and Secrets extension serves SSM_ENV to the Lambdas.
     const ssmLayer = aws.ssm.getParameterOutput({
@@ -458,7 +474,7 @@ export default $config({
     };
     const sellers = userPool("Sellers", "sellers");
     const shoppers = userPool("Shoppers", "shoppers");
-    if (prod) {
+    {
       for (const [name, p] of [["Sellers", sellers], ["Shoppers", shoppers]] as const) {
         new aws.wafv2.WebAclAssociation(`${name}Waf`, { resourceArn: p.pool.nodes.userPool.arn, webAclArn: wafArn("cognito") });
       }
@@ -506,6 +522,8 @@ export default $config({
     const sessionCookie = { SESSION_COOKIE_NAME: prod ? "m8_session" : "m8dev_session", SESSION_COOKIE_DOMAIN: `.${base}` };
 
     const marketplaceEnv = {
+      RATE_LIMIT_TABLE: quotaTable.name,
+      RATE_LIMIT_REQUIRE_SHARED: "true",
       ENV: "prod",
       ...(prod ? {} : { DATABASE_ENDPOINT_REVISION: db.host, DB_MAX_OPEN_CONNS: "2" }),
       ENCRYPTION_MODE: "aes",
@@ -595,7 +613,7 @@ export default $config({
     const backend = new sst.aws.Service("Backend", {
       cluster,
       // The workers container runs in admin mode: domain SSL checks and the white-label cron.
-      permissions: [mediaObjects, ...authPermissions, ...domainPermissions, ...tesserixInvoke],
+      permissions: [quotaAccess, mediaObjects, ...authPermissions, ...domainPermissions, ...tesserixInvoke],
       architecture: "arm64",
       cpu: prod ? "0.5 vCPU" : "0.25 vCPU",
       memory: prod ? "1 GB" : "0.5 GB",
@@ -759,10 +777,11 @@ export default $config({
           AWS_LWA_PORT: String(port),
           // Only the in-process Web Adapter may supply forwarded client addresses.
           TRUSTED_PROXY_CIDRS: "127.0.0.1/32,::1/128",
+          TRUSTED_VIEWER_IP_HEADER: "true",
           AWS_LWA_READINESS_CHECK_PATH: "/health",
           ...asLambdaSsm(secrets),
         },
-        permissions: [...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
+        permissions: [quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
         ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
       });
 
@@ -872,15 +891,19 @@ export default $config({
             }
           : {}),
         server: { architecture: "arm64", layers: [ssmLayer] },
+        ...("router" in where ? {} : { edge: { viewerRequest: { injection: originInjection } } }),
         environment: {
           ...env,
+          ...(app === "onboarding" ? { RATE_LIMIT_TABLE: quotaTable.name, RATE_LIMIT_REQUIRE_SHARED: "true" } : {}),
+          PRIVACY_LOG_EPOCH: "20261213",
+          ORIGIN_GUARD_REQUIRED: String(enforceOriginGuard),
           ...analytics,
           API_SIGV4_HOSTS: tesserix && tesserixUrl ? $interpolate`${apiHosts},${new URL(tesserixUrl).hostname}` : apiHosts,
-          ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}),
+          ...asLambdaSsm({ ...secrets, ORIGIN_GUARD_SECRET: "origin-guard" }),
         },
-        permissions: [...invokeApis, ...(tesserix ? tesserixInvoke : []), ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
+        permissions: [...ssmRead({ ORIGIN_GUARD_SECRET: "origin-guard" }), ...(app === "onboarding" ? [quotaAccess] : []), ...invokeApis, ...(tesserix ? tesserixInvoke : []), ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
         ...(tesserix && prod ? { transform: { server: (args: sst.aws.FunctionArgs) => void (args.transform = { ...args.transform, ...pinnedRole(tesserix.role) }) } } : {}),
-      });
+      }, { dependsOn: [originSecret] });
 
     // One distribution owns *.<base>: CloudFront lets only one hold a wildcard alias, and admin
     // hosts ({slug}-admin.<base>, admin.<base>) sit under it. The Router matches the host against
@@ -928,7 +951,7 @@ export default $config({
       // OpenNext reads the shopper's host from x-forwarded-host (the Router does the same).
       const forwardHost = new aws.cloudfront.Function("CustomDomainsForwardHost", {
         runtime: "cloudfront-js-2.0",
-        code: "function handler(event){event.request.headers['x-forwarded-host']=event.request.headers.host;return event.request;}",
+        code: originInjection.apply(injection => `function handler(event){${injection}event.request.headers['x-forwarded-host']=event.request.headers.host;return event.request;}`),
       });
       // AWS managed policies.
       const cachingDisabled = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
@@ -956,7 +979,7 @@ export default $config({
         enabled: true,
         httpVersion: "http2and3",
         tenantConfig: {},
-        ...(prod ? { webAclId: wafArn("cloudfront") } : {}),
+        webAclId: wafArn("cloudfront"),
         viewerCertificate: { cloudfrontDefaultCertificate: true },
         restrictions: { geoRestriction: { restrictionType: "none" } },
         origins: [

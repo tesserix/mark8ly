@@ -77,7 +77,8 @@ type promoValidateRequest struct {
 // A refused code answers 200 with valid:false. It is a successful answer to a
 // question, and giving it a 4xx invites a caller to retry a settled result.
 func (h *Handler) validatePromo(c *gin.Context) {
-	if h.promoLimiter != nil && !h.promoLimiter.Allow(c.ClientIP()) {
+	if h.promoLimiter != nil && !h.promoLimiter.AllowContext(c.Request.Context(), c.ClientIP()) {
+		c.Header("Retry-After", "60")
 		respondError(c, apperrors.TooManyRequests("rate_limited",
 			"too many promo code attempts, please try again shortly"))
 		return

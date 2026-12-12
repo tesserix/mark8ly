@@ -75,7 +75,10 @@ test.describe("promoMessage", () => {
         reject_reason,
       });
       expect(msg, reject_reason).not.toBeNull();
-      expect(seen.has(msg!.text), `${reject_reason} repeats another sentence`).toBe(false);
+      expect(
+        seen.has(msg!.text),
+        `${reject_reason} repeats another sentence`,
+      ).toBe(false);
       seen.add(msg!.text);
     }
   });
@@ -109,25 +112,29 @@ test.describe("promoMessage", () => {
 test.describe("allowPromoCheck", () => {
   test.beforeEach(() => resetPromoRateLimit());
 
-  test("allows up to the cap, then refuses", () => {
+  test("allows up to the cap, then refuses", async () => {
     for (let i = 0; i < PROMO_MAX_ATTEMPTS; i++) {
-      expect(allowPromoCheck("1.2.3.4"), `attempt ${i + 1}`).toBe(true);
+      expect(await allowPromoCheck("1.2.3.4"), `attempt ${i + 1}`).toBe(true);
     }
-    expect(allowPromoCheck("1.2.3.4")).toBe(false);
+    expect(await allowPromoCheck("1.2.3.4")).toBe(false);
   });
 
   // Buckets share one map. A keying mistake would show up only under real
   // traffic, as "promo codes stopped working for everyone".
-  test("one visitor cannot exhaust another's budget", () => {
-    for (let i = 0; i < PROMO_MAX_ATTEMPTS; i++) allowPromoCheck("1.2.3.4");
-    expect(allowPromoCheck("5.6.7.8")).toBe(true);
+  test("one visitor cannot exhaust another's budget", async () => {
+    for (let i = 0; i < PROMO_MAX_ATTEMPTS; i++)
+      await allowPromoCheck("1.2.3.4");
+    expect(await allowPromoCheck("5.6.7.8")).toBe(true);
   });
 
-  test("the window expires", () => {
+  test("the window expires", async () => {
     const t0 = 1_000_000;
-    for (let i = 0; i < PROMO_MAX_ATTEMPTS; i++) allowPromoCheck("1.2.3.4", t0);
-    expect(allowPromoCheck("1.2.3.4", t0)).toBe(false);
-    expect(allowPromoCheck("1.2.3.4", t0 + PROMO_WINDOW_MS + 1)).toBe(true);
+    for (let i = 0; i < PROMO_MAX_ATTEMPTS; i++)
+      await allowPromoCheck("1.2.3.4", t0);
+    expect(await allowPromoCheck("1.2.3.4", t0)).toBe(false);
+    expect(await allowPromoCheck("1.2.3.4", t0 + PROMO_WINDOW_MS + 1)).toBe(
+      true,
+    );
   });
 });
 

@@ -7,6 +7,7 @@ import { useSegments } from "@/lib/hooks/use-segments";
 import { BackHeader, FieldInput, Screen, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
+import { controlShape } from "@/lib/material";
 
 export default function NewCampaignScreen() {
   const router = useRouter();
@@ -132,7 +133,7 @@ const styles = StyleSheet.create({
   chip: {
     borderWidth: theme.hairline,
     borderColor: theme.colors.border,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.chip,
     paddingHorizontal: theme.spacing.md,
     maxWidth: "100%",
     minHeight: theme.touchTarget,
@@ -141,7 +142,7 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: theme.colors.text, borderColor: theme.colors.text },
   btn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

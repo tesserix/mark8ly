@@ -16,8 +16,7 @@ def verify(directory, revision):
         raise ValueError('package source does not match the checked-out commit')
     if set(manifest['targets']) != set(TARGETS):
         raise ValueError('all supported platforms must be packaged')
-    if not re.fullmatch(r'\d+\.\d+\.\d+', manifest['version']):
-        raise ValueError('invalid semantic version')
+    publication_policy(manifest)
     expected = {'build.json'} | {'mark8ly_' + t.replace('/', '_') + '.tar.gz' for t in TARGETS}
     lines = (directory / 'SHA256SUMS').read_text().splitlines()
     seen = set()
@@ -34,10 +33,26 @@ def verify(directory, revision):
     return manifest
 
 
-def release_tag(version, revision, canonical_source):
-    if canonical_source is None or canonical_source == revision:
-        return f'v{version}'
-    return f'v{version}+build.{revision[:12]}'
+def publication_policy(manifest, latest_tag=None):
+    channel, version = manifest.get('channel'), manifest['version']
+    if channel == 'development' and re.fullmatch(r'\d+\.\d+\.\d+-dev\.g' + manifest['revision'][:12], version):
+        return True, False
+    if channel == 'production' and re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)', version):
+        current = re.fullmatch(r'v(\d+)\.(\d+)\.(\d+)', latest_tag or '')
+        latest = current is None or tuple(map(int, version.split('.'))) >= tuple(map(int, current.groups()))
+        return False, latest
+    raise ValueError('release version does not match its channel')
+
+
+def release_tag(manifest):
+    publication_policy(manifest)
+    return ('cli-v' if manifest['channel'] == 'development' else 'v') + manifest['version']
+
+
+def require_production_deployment(statuses):
+    current = next((s for s in statuses if s['context'] == 'deployed/production'), None)
+    if current is None or current['state'] != 'success':
+        raise ValueError('stable CLI publication requires a successful production deployment of this source')
 
 
 def main():
@@ -55,34 +70,19 @@ def main():
         return subprocess.run(['gh', *arguments, '--repo', args.repo],
                               check=check, capture_output=True, text=True)
 
-    canonical = f"v{manifest['version']}"
-    canonical_release = gh('release', 'view', canonical, '--json', 'targetCommitish', check=False)
-    canonical_source = None
-    if canonical_release.returncode == 0:
-        canonical_source = json.loads(canonical_release.stdout)['targetCommitish']
-    else:
-        ref = subprocess.run(['git', 'rev-parse', '--verify', f'refs/tags/{canonical}^{{commit}}'],
-                             capture_output=True, text=True)
-        if ref.returncode == 0:
-            canonical_source = ref.stdout.strip()
-    tag = release_tag(manifest['version'], args.revision, canonical_source)
-    latest = gh('release', 'view', '--json', 'tagName,targetCommitish', check=False)
-    make_latest = True
-    if latest.returncode == 0:
-        current = json.loads(latest.stdout)
-        source = current['targetCommitish']
-        if re.fullmatch('[0-9a-f]{40}', source) and source != args.revision:
-            subprocess.run(['git', 'fetch', '--no-tags', 'origin', source], check=True,
-                           stdout=subprocess.DEVNULL)
-            relation = subprocess.run(['git', 'merge-base', '--is-ancestor', args.revision, source])
-            if relation.returncode not in (0, 1):
-                raise RuntimeError('could not determine release ordering')
-            make_latest = relation.returncode != 0
+    prerelease, make_latest = publication_policy(manifest)
+    if not prerelease:
+        statuses = subprocess.check_output(['gh', 'api', f'repos/{args.repo}/commits/{args.revision}/statuses?per_page=100'], text=True)
+        require_production_deployment(json.loads(statuses))
+        latest = gh('release', 'view', '--json', 'tagName', check=False)
+        if latest.returncode == 0:
+            _, make_latest = publication_policy(manifest, json.loads(latest.stdout)['tagName'])
+    tag = release_tag(manifest)
     existing = gh('release', 'view', tag, '--json', 'targetCommitish,isDraft,isPrerelease,assets', check=False)
     files = [str(p) for p in sorted(args.directory.iterdir())]
     notes = args.directory.parent / ('notes-' + args.revision + '.md')
     notes.write_text(
-        f"CLI **{manifest['version']}**, protocol **{manifest['protocol']}**.\n\n"
+        f"CLI **{manifest['version']}** ({manifest['channel']}), protocol **{manifest['protocol']}**.\n\n"
         f"Source: `{args.revision}`. Packages are standalone macOS/Linux binaries.\n\n"
         f"[CLI documentation]({manifest['documentation']}) · "
         f"[Development walkthrough]({manifest['walkthrough']})\n\n"
@@ -91,20 +91,20 @@ def main():
         release = json.loads(existing.stdout)
         if release['targetCommitish'] != args.revision:
             raise ValueError('existing release points at a different source')
+        if release['isPrerelease'] != prerelease:
+            raise ValueError('existing release belongs to a different channel; refusing to relabel binaries')
         if not release['isDraft']:
             if {a['name'] for a in release['assets']} != {p.name for p in args.directory.iterdir()}:
                 raise ValueError('published release has incomplete assets')
-            if release['isPrerelease']:
-                gh('release', 'edit', tag, '--prerelease=false', f'--latest={str(make_latest).lower()}')
             print(f'release already published: {tag}')
             return
         gh('release', 'upload', tag, *files, '--clobber')
     else:
-        gh('release', 'create', tag, *files, '--draft', '--prerelease=false', '--latest=false',
+        gh('release', 'create', tag, *files, '--draft', f'--prerelease={str(prerelease).lower()}', '--latest=false',
            '--target', args.revision, '--title', f"Mark8ly CLI {tag}",
            '--notes-file', str(notes))
     # The latest pointer changes only after every asset is present in the draft.
-    gh('release', 'edit', tag, '--draft=false', '--prerelease=false', f'--latest={str(make_latest).lower()}',
+    gh('release', 'edit', tag, '--draft=false', f'--prerelease={str(prerelease).lower()}', f'--latest={str(make_latest).lower()}',
        '--notes-file', str(notes))
     print(json.dumps(dict(tag=tag, revision=args.revision, latest=make_latest)))
 

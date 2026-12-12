@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Camera, Image as ImageIcon, X } from "lucide-react-native";
 import { IconButton, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
+import { controlShape } from "@/lib/material";
 
 interface ProductMediaPickerProps {
   images: string[];
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: theme.spacing.xs,
     backgroundColor: theme.colors.elevated,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     borderWidth: theme.hairline,
     borderColor: theme.colors.border,
     height: 44,

@@ -7,6 +7,10 @@ on:
         "cli/**",
         "apps/admin/**",
         ".github/workflows/cli.yml",
+        ".github/workflows/cli-production-release.yml",
+        ".github/workflows/promote-prod.yml",
+        ".github/workflows/deploy-aws.yml",
+        "infra/aws/sst.config.ts",
         "scripts/cli-contract/**",
         "scripts/cli-release/**",
         "docs/cli/**",
@@ -22,6 +26,10 @@ on:
         "cli/**",
         "apps/admin/**",
         ".github/workflows/cli.yml",
+        ".github/workflows/cli-production-release.yml",
+        ".github/workflows/promote-prod.yml",
+        ".github/workflows/deploy-aws.yml",
+        "infra/aws/sst.config.ts",
         "scripts/cli-contract/**",
         "scripts/cli-release/**",
         "docs/cli/**",
@@ -77,6 +85,10 @@ jobs:
         with:
           go-version: 1.26.12
           cache-dependency-path: cli/go.mod
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24"
+      - run: node --test scripts/cli-release/version.test.mjs
       - run: python3 -m unittest discover -s scripts/cli-release -p 'test_*.py'
       - name: Build all supported platforms
         env:
@@ -89,7 +101,7 @@ jobs:
           retention-days: 14
 
   publish:
-    name: Publish latest CLI
+    name: Publish development CLI
     needs: [cli, browser, packages]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'tesserix/mark8ly'
     runs-on: ubuntu-24.04

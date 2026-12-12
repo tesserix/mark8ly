@@ -17,6 +17,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { Text, FieldInput, SheetActions, SheetActionButton } from "@/components/ui";
 import { theme } from "@/lib/theme";
+import { sheetChrome } from "@/lib/material";
 
 export interface CancelReasonSheetHandle {
   present: () => void;
@@ -155,6 +156,7 @@ export const CancelReasonSheet = forwardRef<CancelReasonSheetHandle, CancelReaso
 
     return (
       <BottomSheetModal
+        {...sheetChrome}
         ref={modalRef}
         snapPoints={["52%"]}
         enablePanDownToClose={!isSubmitting}

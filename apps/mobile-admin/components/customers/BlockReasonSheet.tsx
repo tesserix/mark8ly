@@ -23,6 +23,7 @@ import {
   SheetActionButton,
 } from "@/components/ui";
 import { theme } from "@/lib/theme";
+import { sheetChrome } from "@/lib/material";
 
 export interface BlockReasonSheetHandle {
   present: () => void;
@@ -173,6 +174,7 @@ export const BlockReasonSheet = forwardRef<BlockReasonSheetHandle, BlockReasonSh
 
     return (
       <BottomSheetModal
+        {...sheetChrome}
         ref={modalRef}
         snapPoints={["52%"]}
         enablePanDownToClose={!isSubmitting}

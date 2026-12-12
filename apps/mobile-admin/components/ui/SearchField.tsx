@@ -3,6 +3,12 @@ import { Search, X } from "lucide-react-native";
 import { IconButton } from "./IconButton";
 import { theme } from "@/lib/theme";
 import { BODY_FONT_FAMILY } from "@/lib/fonts";
+import { IS_MATERIAL, m3Colors, m3Shape } from "@/lib/material";
+
+// Android: Material 3 search bar — a 56dp pill on surface-container-high
+// with a 24dp leading icon and no outline.
+const ICON_SIZE = IS_MATERIAL ? 24 : 16;
+const ICON_COLOR = IS_MATERIAL ? m3Colors.onSurfaceVariant : theme.colors.textTertiary;
 
 interface SearchFieldProps {
   value: string;
@@ -21,7 +27,7 @@ export function SearchField({
 }: SearchFieldProps) {
   return (
     <View style={[styles.wrapper, style]}>
-      <Search size={16} color={theme.colors.textTertiary} strokeWidth={1.75} />
+      <Search size={ICON_SIZE} color={ICON_COLOR} strokeWidth={1.75} />
       <TextInput
         style={styles.input}
         placeholder={placeholder}
@@ -33,10 +39,11 @@ export function SearchField({
         returnKeyType="search"
         accessibilityLabel={accessibilityLabel ?? placeholder}
         clearButtonMode="never"
+        cursorColor={IS_MATERIAL ? m3Colors.primary : undefined}
       />
       {value.length > 0 ? (
         <IconButton onPress={() => onChangeText("")} accessibilityLabel="Clear search">
-          <X size={16} color={theme.colors.textTertiary} strokeWidth={1.75} />
+          <X size={ICON_SIZE} color={ICON_COLOR} strokeWidth={1.75} />
         </IconButton>
       ) : null}
     </View>
@@ -44,17 +51,28 @@ export function SearchField({
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing.sm,
-    backgroundColor: theme.colors.elevated,
-    borderRadius: theme.radii.md,
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.hairline,
-    paddingHorizontal: theme.spacing.md,
-    height: theme.touchTarget,
-  },
+  wrapper: IS_MATERIAL
+    ? {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.spacing.lg,
+        backgroundColor: m3Colors.surfaceContainerHigh,
+        borderRadius: m3Shape.full,
+        paddingLeft: theme.spacing.lg,
+        paddingRight: theme.spacing.xs,
+        height: 56,
+      }
+    : {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.spacing.sm,
+        backgroundColor: theme.colors.elevated,
+        borderRadius: theme.radii.md,
+        borderWidth: theme.hairline,
+        borderColor: theme.colors.hairline,
+        paddingHorizontal: theme.spacing.md,
+        height: theme.touchTarget,
+      },
   input: {
     flex: 1,
     height: "100%",

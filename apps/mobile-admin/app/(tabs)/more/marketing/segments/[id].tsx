@@ -9,6 +9,7 @@ import { SegmentForm, type SegmentFormValues } from "@/components/marketing/Segm
 import { BackHeader, Hairline, Screen, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
+import { controlShape } from "@/lib/material";
 
 export default function SegmentDetailScreen() {
   const router = useRouter();
@@ -130,7 +131,7 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   deleteBtn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     borderWidth: 1,
     borderColor: theme.colors.danger,
     alignItems: "center",

@@ -68,7 +68,8 @@ func (h *StoreActiveDomainHandler) Get(c *gin.Context) {
 		       cd.domain AS custom_domain
 		  FROM stores s
 		  LEFT JOIN custom_domains cd
-		    ON cd.store_id = s.id AND cd.status = 'active'
+		    ON cd.store_id = s.id AND cd.tenant_id = s.tenant_id
+		   AND cd.status = 'active' AND cd.ssl_status = 'active'
 		 WHERE s.slug = ?
 		 ORDER BY cd.updated_at DESC NULLS LAST
 		 LIMIT 1

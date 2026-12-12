@@ -124,10 +124,12 @@ printf '%s' '{"status":"active"}' | mark8ly request PATCH products/PRODUCT_ID --
 printf '%s' '{"description":"<p>Updated using the CLI.</p>","tags":["cli-demo","updated"],"seo_title":"Updated demo product"}' | mark8ly request PATCH products/PRODUCT_ID --file -
 printf '%s' '{"price":"64.00","compare_at_price":"79.00","inventory_quantity":30}' | mark8ly request PATCH products/PRODUCT_ID/variants/VARIANT_ID --file -
 printf '%s' '{"alt":"Backpack detail view","position":0}' | mark8ly request PATCH products/PRODUCT_ID/media/MEDIA_ID --file -
+# Replace the content of an existing media row with another authorized upload.
+printf '%s' '{"storage_key":"NEW_UPLOADED_KEY","url":"NEW_UPLOADED_URL","alt":"Replacement image"}' | mark8ly request PATCH products/PRODUCT_ID/media/MEDIA_ID --file -
 mark8ly get products/PRODUCT_ID
 ```
 
-Set all desired image positions explicitly when reordering. Uploading another image adds media; PATCH changes an existing media row's metadata. The image/variant IDs come from the product detail response. Plan image caps remain enforced.
+Set all desired image positions explicitly when reordering. Uploading another image adds media; PATCH changes an existing media row's metadata or replaces its uploaded key/URL. Live replacement on the draft proof product preserved the media ID and two-image count. The image/variant IDs come from the product detail response. Plan image caps remain enforced.
 
 The live walkthrough verified **two images on each of the three products**, alt-text changes, ordering, description/tag/SEO updates, and a variant price/stock change (backpack: AUD 59 → 64, stock 25 → 30). It also found and fixed the shared API's PostgreSQL tag-array binding bug. Empty/multiple/escaped tag arrays now have a real Postgres regression test.
 

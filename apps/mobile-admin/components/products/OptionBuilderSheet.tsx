@@ -19,7 +19,7 @@ import { Text, FieldInput, IconButton } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { DISCLOSURE_EASING, DISCLOSURE_EXIT_DURATION } from "./disclosure-motion";
 import type { UpdateProductOptionBody } from "@repo/mobile-shared/api/products";
-import { controlShape, sheetChrome } from "@/lib/material";
+import { controlOutline, controlShape, sheetChrome } from "@/lib/material";
 
 /**
  * Turns raw sheet state into the request body — or `null` if the axis isn't
@@ -228,8 +228,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.sm,
     height: 32,
     borderRadius: theme.radii.sm,
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.border,
+    borderWidth: controlOutline.width,
+    borderColor: controlOutline.color,
     backgroundColor: theme.colors.elevated,
   },
   consequence: {

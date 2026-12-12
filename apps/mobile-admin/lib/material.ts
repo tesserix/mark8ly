@@ -37,6 +37,8 @@ export const m3Colors = {
   outline: "#77756E",
   outlineVariant: "#CBC8BF",
   error: theme.colors.danger,
+  /** Switch thumb when off: tertiary ink, AA against Paper and white cards. */
+  switchThumbOff: theme.colors.textTertiary,
 } as const;
 
 /** Material 3 shape scale (dp). */
@@ -65,6 +67,16 @@ export const controlShape = {
   chip: IS_MATERIAL ? m3Shape.small : theme.radii.md,
   /** Floating action button: large. */
   fab: IS_MATERIAL ? m3Shape.large : undefined,
+} as const;
+
+/**
+ * Border for an unselected, hand-built choice control (chips, role cards).
+ * iOS keeps its hairline in Bone; Android uses Material 3's 1dp outline, as
+ * a 0.5dp Bone edge (~1.3:1 on Paper) is all but invisible there.
+ */
+export const controlOutline = {
+  width: IS_MATERIAL ? 1 : theme.hairline,
+  color: IS_MATERIAL ? m3Colors.outline : theme.colors.border,
 } as const;
 
 /**

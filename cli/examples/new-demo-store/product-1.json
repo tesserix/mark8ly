@@ -1,0 +1,24 @@
+{
+  "handle": "cli-demo-canvas-backpack",
+  "title": "Canvas Adventure Backpack",
+  "description": "<p>Sample development product created, photographed and published through the Mark8ly CLI.</p>",
+  "status": "draft",
+  "tags": [
+    "cli-demo",
+    "development"
+  ],
+  "seo_title": "Canvas Adventure Backpack",
+  "seo_description": "Sample canvas adventure backpack for our CLI development walkthrough.",
+  "variants": [
+    {
+      "sku": "CLI-DEMO-BAG",
+      "price": "64.00",
+      "compare_at_price": "79.00",
+      "currency_code": "AUD",
+      "inventory_quantity": 30,
+      "inventory_policy": "deny",
+      "weight_grams": 650
+    }
+  ],
+  "category_ids": []
+}

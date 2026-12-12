@@ -1,0 +1,8 @@
+{
+  "name": "Demo Everyday Essentials",
+  "slug": "cli-demo-essentials",
+  "description": "Sample products created entirely with the CLI.",
+  "is_active": true,
+  "featured": true,
+  "position": 0
+}

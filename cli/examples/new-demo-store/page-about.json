@@ -1,0 +1,9 @@
+{
+  "slug": "about",
+  "title": "About New Demo Store",
+  "body": "<p>We are a development demonstration store. Every product, image and setting was configured through the Mark8ly CLI.</p>",
+  "published": true,
+  "sort_order": 1,
+  "seo_title": "About New Demo Store",
+  "seo_description": "We are a development demonstration store. Every product, image and setting was configured through the Mark8ly CLI."
+}

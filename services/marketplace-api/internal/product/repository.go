@@ -29,8 +29,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
@@ -512,6 +514,14 @@ func (r *gormRepository) GetPublishedByHandle(ctx context.Context, storeID, hand
 // supported user operation. The mode exists solely so tests can exercise
 // the translation helper on the update path.
 func (r *gormRepository) UpdateBasicsInTx(ctx context.Context, tx *gorm.DB, id, storeID, tenantID string, fields map[string]any) error {
+	if tags, ok := fields["tags"].([]string); ok {
+		fields = maps.Clone(fields)
+		if tags == nil {
+			tags = []string{}
+		}
+		fields["tags"] = pq.StringArray(tags)
+	}
+
 	q := tx.WithContext(ctx).Model(&Product{}).
 		Where("id = ? AND store_id = ? AND tenant_id = ?", id, storeID, tenantID)
 	if _, touchesDeletedAt := fields["deleted_at"]; !touchesDeletedAt {

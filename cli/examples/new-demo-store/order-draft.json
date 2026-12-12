@@ -1,0 +1,43 @@
+{
+  "idempotency_key": "cli-demo-draft-order-20261212",
+  "customer_email": "demo.customer@example.com",
+  "customer_name": "Demo Customer",
+  "items": [
+    {
+      "product_id": "e548b39a-4073-4fb0-8706-1783a87d4a3e",
+      "variant_id": "3040951f-ff19-4cd9-9f3e-1f34daf837f9",
+      "title_snapshot": "Canvas Adventure Backpack",
+      "sku_snapshot": "CLI-DEMO-BAG",
+      "unit_price": "64.00",
+      "quantity": 1,
+      "line_total": "64.00",
+      "currency_code": "AUD",
+      "image_url": "https://cdn.dev.mark8ly.com/tenants/a8734fc0-79af-4cfd-8649-1a326dee1ca3/products/media/26a8c2984ea38a63ede7ef63e16a0f5c2e9670531403c8f406053db20cb1be4f/backpack-detail.jpg"
+    }
+  ],
+  "shipping": {
+    "name": "Demo Customer",
+    "line1": "2 Example Street",
+    "city": "Melbourne",
+    "region": "VIC",
+    "postal_code": "3000",
+    "country_code": "AU",
+    "phone": "+61390000000"
+  },
+  "billing": {
+    "name": "Demo Customer",
+    "line1": "2 Example Street",
+    "city": "Melbourne",
+    "region": "VIC",
+    "postal_code": "3000",
+    "country_code": "AU",
+    "phone": "+61390000000"
+  },
+  "subtotal": "64.00",
+  "shipping_total": "7.95",
+  "tax_total": "6.40",
+  "discount_total": "0",
+  "grand_total": "78.35",
+  "currency_code": "AUD",
+  "notes": "CLI development proof: unpaid dummy draft order. Do not fulfil or charge."
+}

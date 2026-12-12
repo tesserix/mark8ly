@@ -1,0 +1,11 @@
+{
+  "name": "CLI Demo Warehouse",
+  "line1": "1 Example Street",
+  "city": "Melbourne",
+  "region": "VIC",
+  "postal_code": "3000",
+  "country_code": "AU",
+  "phone": "+61390000000",
+  "email": "warehouse@example.test",
+  "contact_person": "Demo Store Team"
+}

@@ -1,0 +1,3656 @@
+{
+  "AbandonedCartsHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:674",
+    "fields": [
+      {
+        "name": "limit",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "AddDomainRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/domains.go:92",
+    "fields": [
+      {
+        "name": "domain",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "dns_method",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "cf_api_token",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "AddressRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:59",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "line1",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "line2",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "region",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "postal_code",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "country_code",
+        "type": "string",
+        "required": true,
+        "validation": "required,len=2"
+      },
+      {
+        "name": "phone",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "AdjustPointsRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/loyalty_dto.go:32",
+    "fields": [
+      {
+        "name": "points",
+        "type": "int",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "AdminCustomerListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/customers_dto.go:10",
+    "fields": [
+      {
+        "name": "search",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "tag",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "sort_by",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "sort_dir",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "page",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "page_size",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "AdminReviewListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/reviews_dto.go:10",
+    "fields": [
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "page",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "page_size",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "ApproveReturnRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:345",
+    "fields": [
+      {
+        "name": "pickup_details",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "BlockCustomerRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/customers_dto.go:72",
+    "fields": [
+      {
+        "name": "reason",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "BrandingUploadURLRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/branding.go:338",
+    "fields": [
+      {
+        "name": "filename",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=200"
+      },
+      {
+        "name": "content_type",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=100"
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "required": true,
+        "validation": "required,oneof=logo favicon hero aside section"
+      }
+    ]
+  },
+  "BulkParams": {
+    "source": "services/marketplace-api/internal/handlers/admin/bulk.go:40",
+    "fields": [
+      {
+        "name": "category_ids",
+        "type": "[]string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "BulkProductRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/bulk.go:33",
+    "fields": [
+      {
+        "name": "action",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "product_ids",
+        "type": "[]string",
+        "required": true,
+        "validation": "required,min=1"
+      },
+      {
+        "name": "params",
+        "type": "*BulkParams",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CampaignHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:690",
+    "fields": [
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page_size",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "CancelOrderRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:95",
+    "fields": [
+      {
+        "name": "reason",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "ChangePlanHandler.ChangePlanPreflightQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:847",
+    "fields": [
+      {
+        "name": "target_plan",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "target_period",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "requested_currency",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "ConfirmOrderRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:89",
+    "fields": [
+      {
+        "name": "payment_status",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CopyProductRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:328",
+    "fields": [
+      {
+        "name": "target_store_id",
+        "type": "string",
+        "required": true,
+        "validation": "required,uuid"
+      }
+    ]
+  },
+  "CouponHandler.GetQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:608",
+    "fields": [
+      {
+        "name": "usage_page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "CouponHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:602",
+    "fields": [
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "per_page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "CourierInput": {
+    "source": "services/marketplace-api/internal/delivery/service.go:40",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "tracking_url_template",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreateCampaignRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/campaigns_dto.go:12",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "subject",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "content",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "segment_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "coupon_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "show_on_storefront",
+        "type": "bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "storefront_label",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "storefront_priority",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreateCategoryRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:19",
+    "fields": [
+      {
+        "name": "parent_id",
+        "type": "*string",
+        "required": false,
+        "validation": "omitempty,uuid"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=200"
+      },
+      {
+        "name": "slug",
+        "type": "string",
+        "required": false,
+        "validation": "omitempty,max=200"
+      },
+      {
+        "name": "description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "image_url",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "is_active",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "featured",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreateCheckoutRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/subscription.go:373",
+    "fields": [
+      {
+        "name": "plan",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "success_url",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "cancel_url",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "CreateCouponRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/coupons_dto.go:14",
+    "fields": [
+      {
+        "name": "code",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=50"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=200"
+      },
+      {
+        "name": "description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "required": true,
+        "validation": "required,oneof=percentage fixed_amount free_shipping"
+      },
+      {
+        "name": "value",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "currency_code",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "min_purchase",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "max_discount",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "usage_limit",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "per_customer",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "target_type",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "target_ids",
+        "type": "[]string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "stackable",
+        "type": "bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "starts_at",
+        "type": "*time.Time",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "ends_at",
+        "type": "*time.Time",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreateMediaRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:79",
+    "fields": [
+      {
+        "name": "storage_key",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "url",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "alt",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "media_type",
+        "type": "string",
+        "required": false,
+        "validation": "omitempty,oneof=image video"
+      },
+      {
+        "name": "variant_id",
+        "type": "*string",
+        "required": false,
+        "validation": "omitempty,uuid"
+      }
+    ]
+  },
+  "CreateOrderItemRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:45",
+    "fields": [
+      {
+        "name": "product_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "variant_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "title_snapshot",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "sku_snapshot",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "option_summary",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "unit_price",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "quantity",
+        "type": "int",
+        "required": true,
+        "validation": "required,min=1"
+      },
+      {
+        "name": "line_total",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "currency_code",
+        "type": "string",
+        "required": true,
+        "validation": "required,len=3"
+      },
+      {
+        "name": "image_url",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreateOrderRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:71",
+    "fields": [
+      {
+        "name": "idempotency_key",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "customer_email",
+        "type": "string",
+        "required": true,
+        "validation": "required,email"
+      },
+      {
+        "name": "customer_name",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "customer_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "items",
+        "type": "[]CreateOrderItemRequest",
+        "required": true,
+        "validation": "required,min=1"
+      },
+      {
+        "name": "shipping",
+        "type": "AddressRequest",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "billing",
+        "type": "AddressRequest",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "subtotal",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "shipping_total",
+        "type": "decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "tax_total",
+        "type": "decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "discount_total",
+        "type": "decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "grand_total",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "currency_code",
+        "type": "string",
+        "required": true,
+        "validation": "required,len=3"
+      },
+      {
+        "name": "notes",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreatePageRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/pages.go:82",
+    "fields": [
+      {
+        "name": "slug",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "body",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_title",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "published",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "sort_order",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreatePersonalisationFieldBody": {
+    "source": "services/marketplace-api/internal/handlers/admin/personalisation_dto.go:41",
+    "fields": [
+      {
+        "name": "key",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "required",
+        "type": "bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "help_text",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "max_length",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "max_images",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "min_px",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "mockup_storage_key",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "print_area",
+        "type": "*PrintAreaDTO",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "price_delta",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "text_fonts",
+        "type": "[]string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "text_colours",
+        "type": "[]TextColourDTO",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "options",
+        "type": "[]PersonalisationOptionDTO",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreatePortalRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/subscription.go:422",
+    "fields": [
+      {
+        "name": "return_url",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "CreateProductMediaInput": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:295",
+    "fields": [
+      {
+        "name": "storage_key",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "url",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "alt",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "media_type",
+        "type": "string",
+        "required": false,
+        "validation": "omitempty,oneof=image video"
+      }
+    ]
+  },
+  "CreateProductOptionInput": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:263",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=100"
+      },
+      {
+        "name": "values",
+        "type": "[]string",
+        "required": true,
+        "validation": "required,min=1"
+      }
+    ]
+  },
+  "CreateProductRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:243",
+    "fields": [
+      {
+        "name": "handle",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=300"
+      },
+      {
+        "name": "description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "omitempty,oneof=draft active archived"
+      },
+      {
+        "name": "tags",
+        "type": "[]string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_title",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "primary_category_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "tax_code",
+        "type": "*string",
+        "required": false,
+        "validation": "omitempty,max=32"
+      },
+      {
+        "name": "tax_rate_override",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "tax_category",
+        "type": "*string",
+        "required": false,
+        "validation": "omitempty,oneof=standard reduced zero_rated exempt"
+      },
+      {
+        "name": "options",
+        "type": "[]CreateProductOptionInput",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "variants",
+        "type": "[]CreateProductVariantInput",
+        "required": true,
+        "validation": "required,min=1"
+      },
+      {
+        "name": "media",
+        "type": "[]CreateProductMediaInput",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "category_ids",
+        "type": "[]string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreateProductVariantInput": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:268",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "sku",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=100"
+      },
+      {
+        "name": "barcode",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "price",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "compare_at_price",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "cost_price",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "currency_code",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "weight_grams",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "length_cm",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "width_cm",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "height_cm",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "inventory_quantity",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "inventory_policy",
+        "type": "string",
+        "required": false,
+        "validation": "omitempty,oneof=deny continue"
+      },
+      {
+        "name": "low_stock_threshold",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "option_values",
+        "type": "[]CreateVariantOptionRefInput",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreateReturnRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:333",
+    "fields": [
+      {
+        "name": "type",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "reason",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "notes",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "items",
+        "type": "[]ReturnItemRequest",
+        "required": true,
+        "validation": "required,min=1"
+      },
+      {
+        "name": "currency_code",
+        "type": "string",
+        "required": true,
+        "validation": "required,len=3"
+      }
+    ]
+  },
+  "CreateSegmentRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/segments_dto.go:10",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "rules",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "CreateShipmentRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:459",
+    "fields": [
+      {
+        "name": "provider",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "service",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "CreateTicketRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/tickets_dto.go:8",
+    "fields": [
+      {
+        "name": "subject",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "CreateVariantOptionRefInput": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:290",
+    "fields": [
+      {
+        "name": "option_name",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "CreateWebhookRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/webhooks.go:89",
+    "fields": [
+      {
+        "name": "url",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "event_types",
+        "type": "[]string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "CropBox": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:105",
+    "fields": [
+      {
+        "name": "x",
+        "type": "int",
+        "required": false,
+        "validation": "gte=0"
+      },
+      {
+        "name": "y",
+        "type": "int",
+        "required": false,
+        "validation": "gte=0"
+      },
+      {
+        "name": "width",
+        "type": "int",
+        "required": false,
+        "validation": "gte=0"
+      },
+      {
+        "name": "height",
+        "type": "int",
+        "required": false,
+        "validation": "gte=0"
+      }
+    ]
+  },
+  "DeliverySettingsHandler.PutOptionsInput": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:551",
+    "fields": [
+      {
+        "name": "options",
+        "type": "[]delivery.OptionInput",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "free_shipping_min",
+        "type": "json.RawMessage",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "DeliverySettingsHandler.SetModeInput": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:550",
+    "fields": [
+      {
+        "name": "mode",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "EmailLabelRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:2295",
+    "fields": [
+      {
+        "name": "recipient",
+        "type": "string",
+        "required": true,
+        "validation": "required,email"
+      }
+    ]
+  },
+  "FooterLinkItem": {
+    "source": "services/marketplace-api/internal/branding/models.go:124",
+    "fields": [
+      {
+        "name": "label",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "page_slug",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "url",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "FooterSection": {
+    "source": "services/marketplace-api/internal/branding/models.go:119",
+    "fields": [
+      {
+        "name": "label",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "items",
+        "type": "[]FooterLinkItem",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "GiftCardHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:624",
+    "fields": [
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page_size",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "InStoreQuoteRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/instore.go:98",
+    "fields": [
+      {
+        "name": "lines",
+        "type": "[]InStoreSaleLineRequest",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "discount",
+        "type": "decimal.Decimal",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "InStoreReceiptRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/instore.go:502",
+    "fields": [
+      {
+        "name": "send",
+        "type": "bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "InStoreSaleLineRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/instore.go:73",
+    "fields": [
+      {
+        "name": "variant_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "quantity",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "custom_title",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "custom_price",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "InStoreSaleRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/instore.go:81",
+    "fields": [
+      {
+        "name": "idempotency_key",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "lines",
+        "type": "[]InStoreSaleLineRequest",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "discount",
+        "type": "decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "payment_method",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "payment_method_label",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "cash_tendered",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "note",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "customer_email",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "fulfilled",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "expected_total",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "InStoreSettingsUpdate": {
+    "source": "services/marketplace-api/internal/handlers/admin/instore.go:397",
+    "fields": [
+      {
+        "name": "cashier_discounts_enabled",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "in_store_enabled",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "abn",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "IssueGiftCardRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/gift_cards_dto.go:12",
+    "fields": [
+      {
+        "name": "initial_balance",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "currency_code",
+        "type": "string",
+        "required": true,
+        "validation": "required,len=3"
+      },
+      {
+        "name": "sender_name",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "sender_email",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "recipient_name",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "recipient_email",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "message",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "expires_at",
+        "type": "*time.Time",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "ListCSVImportsQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/csv_imports_dto.go:48",
+    "fields": [
+      {
+        "name": "page",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "page_size",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "ListOrdersQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:16",
+    "fields": [
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "payment_status",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "channel",
+        "type": "string",
+        "required": false,
+        "validation": "omitempty,oneof=online in_store"
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "page",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "page_size",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "ListProductsQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:333",
+    "fields": [
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "omitempty,oneof=draft active archived"
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "page",
+        "type": "int",
+        "required": false,
+        "validation": "omitempty,min=1"
+      },
+      {
+        "name": "page_size",
+        "type": "int",
+        "required": false,
+        "validation": "omitempty,min=1,max=100"
+      }
+    ]
+  },
+  "ManualShipmentRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/shipments_manual.go:37",
+    "fields": [
+      {
+        "name": "courier_id",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "tracking_number",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "MarkRefundedRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:358",
+    "fields": [
+      {
+        "name": "amount",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "payment_status",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "NotificationsHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1025",
+    "fields": [
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "per_page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "OptionInput": {
+    "source": "services/marketplace-api/internal/delivery/service.go:31",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "price",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "estimate",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "enabled",
+        "type": "bool",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "OutsideRefundRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/instore.go:570",
+    "fields": [
+      {
+        "name": "refund_request_id",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "amount",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "method",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "order_item_id",
+        "type": "uuid.UUID",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "quantity",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "PatchCouponRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/coupons_dto.go:33",
+    "fields": [
+      {
+        "name": "title",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "min_purchase",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "max_discount",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "usage_limit",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "per_customer",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "stackable",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "starts_at",
+        "type": "*time.Time",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "ends_at",
+        "type": "*time.Time",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "status",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "PatchPersonalisationFieldBody": {
+    "source": "services/marketplace-api/internal/handlers/admin/personalisation_dto.go:70",
+    "fields": [
+      {
+        "name": "label",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "required",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "help_text",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "max_length",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "max_images",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "min_px",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "mockup_storage_key",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "print_area",
+        "type": "*PrintAreaDTO",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "price_delta",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "text_fonts",
+        "type": "*[]string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "text_colours",
+        "type": "*[]TextColourDTO",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "PatchPersonalisationOptionBody": {
+    "source": "services/marketplace-api/internal/handlers/admin/personalisation_dto.go:92",
+    "fields": [
+      {
+        "name": "value",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "label",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "price_delta",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "PatchWebhookRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/webhooks.go:96",
+    "fields": [
+      {
+        "name": "url",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "event_types",
+        "type": "[]string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "enabled",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "PersonalisationOptionDTO": {
+    "source": "services/marketplace-api/internal/handlers/admin/personalisation_dto.go:33",
+    "fields": [
+      {
+        "name": "value",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "price_delta",
+        "type": "decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "PrintAreaDTO": {
+    "source": "services/marketplace-api/internal/handlers/admin/personalisation_dto.go:23",
+    "fields": [
+      {
+        "name": "x",
+        "type": "float64",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "y",
+        "type": "float64",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "w",
+        "type": "float64",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "h",
+        "type": "float64",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "surface",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "RecropMediaRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:117",
+    "fields": [
+      {
+        "name": "crop_box",
+        "type": "CropBox",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "rotation",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "filename",
+        "type": "string",
+        "required": false,
+        "validation": "omitempty,max=200"
+      },
+      {
+        "name": "content_type",
+        "type": "string",
+        "required": false,
+        "validation": "omitempty,oneof=image/png image/jpeg image/webp"
+      }
+    ]
+  },
+  "RefundOrderRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:103",
+    "fields": [
+      {
+        "name": "amount",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "refund_request_id",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "payment_status",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "RejectReturnRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:350",
+    "fields": [
+      {
+        "name": "reason",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "ReorderWarehousesRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/warehouses.go:88",
+    "fields": [
+      {
+        "name": "order",
+        "type": "[]string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "ReplyRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/reviews_dto.go:61",
+    "fields": [
+      {
+        "name": "content",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=5000"
+      }
+    ]
+  },
+  "ReturnItemRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:326",
+    "fields": [
+      {
+        "name": "order_item_id",
+        "type": "string",
+        "required": true,
+        "validation": "required,uuid"
+      },
+      {
+        "name": "quantity",
+        "type": "int",
+        "required": true,
+        "validation": "required,min=1"
+      },
+      {
+        "name": "reason",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "ScheduleCampaignRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/campaigns_dto.go:37",
+    "fields": [
+      {
+        "name": "scheduled_at",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "SchedulePickupRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1775",
+    "fields": [
+      {
+        "name": "date",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "slot_start",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "SetFeaturedRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/reviews_dto.go:66",
+    "fields": [
+      {
+        "name": "featured",
+        "type": "bool",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "ShipmentsHandler.GetByOrderQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:404",
+    "fields": [
+      {
+        "name": "all",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "TextColourDTO": {
+    "source": "services/marketplace-api/internal/handlers/admin/personalisation_dto.go:63",
+    "fields": [
+      {
+        "name": "label",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "hex",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "TicketReplyRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/tickets_dto.go:15",
+    "fields": [
+      {
+        "name": "content",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "TicketsHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1003",
+    "fields": [
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page_size",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "TierRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/loyalty_dto.go:26",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "min_points",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "multiplier",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "TrackingUpdateRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/shipments_manual.go:43",
+    "fields": [
+      {
+        "name": "courier_id",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "tracking_number",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "UpdateBrandingRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/branding.go:187",
+    "fields": [
+      {
+        "name": "logo_url",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "favicon_url",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "tagline",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "color_background",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "color_text",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "color_accent",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "color_button_bg",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "color_button_text",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "heading_font",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "body_font",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "layout_variant",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "hero_image_url",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "announcement_text",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "announcement_link",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "announcement_bg",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "announcement_active",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "footer_tagline",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "footer_copyright",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "footer_sections",
+        "type": "*[]branding.FooterSection",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "social_instagram",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "social_twitter",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "social_facebook",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "social_tiktok",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "social_youtube",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "custom_css",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "show_powered_by",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_title_template",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_default_description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_og_image_url",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_twitter_handle",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_google_verification",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_bing_verification",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_json_ld",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_ai_policy",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_llms_txt",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "return_policy",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "support_email",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "watermark_enabled",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "watermark_mark",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "watermark_placement",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "watermark_size",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "watermark_opacity",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "watermark_color",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "watermark_direction",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "homepage_content",
+        "type": "*json.RawMessage",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "UpdateCampaignRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/campaigns_dto.go:25",
+    "fields": [
+      {
+        "name": "name",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "subject",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "content",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "segment_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "coupon_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "show_on_storefront",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "storefront_label",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "storefront_priority",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "UpdateCategoryRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:31",
+    "fields": [
+      {
+        "name": "parent_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "name",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "slug",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "image_url",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "is_active",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "featured",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "UpdateLoyaltyProgramRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/loyalty_dto.go:13",
+    "fields": [
+      {
+        "name": "is_active",
+        "type": "bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "points_per_unit",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "points_currency",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "signup_bonus",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "referral_bonus",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "referee_bonus",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "point_expiry_days",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "min_redeem_points",
+        "type": "int",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "points_value",
+        "type": "decimal.Decimal",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "tiers",
+        "type": "[]TierRequest",
+        "required": false,
+        "validation": "dive"
+      }
+    ]
+  },
+  "UpdateMediaWireRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:89",
+    "fields": [
+      {
+        "name": "alt",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "url",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "variant_id",
+        "type": "*string",
+        "required": false,
+        "validation": "omitempty,uuid"
+      },
+      {
+        "name": "storage_key",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "UpdateNotesRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/customers_dto.go:67",
+    "fields": [
+      {
+        "name": "notes",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "UpdatePageRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/pages.go:93",
+    "fields": [
+      {
+        "name": "slug",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "title",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "body",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_title",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "published",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "sort_order",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "UpdatePreferencesRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/notifications.go:168",
+    "fields": [
+      {
+        "name": "preferences",
+        "type": "json.RawMessage",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "UpdateProductRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:308",
+    "fields": [
+      {
+        "name": "handle",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "title",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "status",
+        "type": "*string",
+        "required": false,
+        "validation": "omitempty,oneof=draft active archived"
+      },
+      {
+        "name": "tags",
+        "type": "*[]string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_title",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "seo_description",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "primary_category_id",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "tax_code",
+        "type": "*string",
+        "required": false,
+        "validation": "omitempty,max=32"
+      },
+      {
+        "name": "tax_rate_override",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "tax_category",
+        "type": "*string",
+        "required": false,
+        "validation": "omitempty,oneof=standard reduced zero_rated exempt"
+      },
+      {
+        "name": "options",
+        "type": "*[]CreateProductOptionInput",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "variants",
+        "type": "*[]CreateProductVariantInput",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "media",
+        "type": "*[]CreateProductMediaInput",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "category_ids",
+        "type": "*[]string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "removed_variant_ids",
+        "type": "*[]string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "UpdateSegmentRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/segments_dto.go:17",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "rules",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "UpdateStatusRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1943",
+    "fields": [
+      {
+        "name": "status",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "UpdateTagsRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/customers_dto.go:62",
+    "fields": [
+      {
+        "name": "tags",
+        "type": "[]string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "UpdateTicketStatusRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/tickets_dto.go:20",
+    "fields": [
+      {
+        "name": "status",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "UpdateVariantRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:43",
+    "fields": [
+      {
+        "name": "sku",
+        "type": "*string",
+        "required": false,
+        "validation": "omitempty,max=100"
+      },
+      {
+        "name": "barcode",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "price",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "compare_at_price",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "cost_price",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "currency_code",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "weight_grams",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "length_cm",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "width_cm",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "height_cm",
+        "type": "*decimal.Decimal",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "inventory_quantity",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "inventory_by_location",
+        "type": "map[string]int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "inventory_policy",
+        "type": "*string",
+        "required": false,
+        "validation": "omitempty,oneof=deny continue"
+      },
+      {
+        "name": "low_stock_threshold",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "position",
+        "type": "*int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "UploadURLRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:65",
+    "fields": [
+      {
+        "name": "content_hash",
+        "type": "string",
+        "required": true,
+        "validation": "required,min=16,max=128"
+      },
+      {
+        "name": "filename",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=200"
+      },
+      {
+        "name": "content_type",
+        "type": "string",
+        "required": true,
+        "validation": "required,oneof=image/png image/jpeg image/webp"
+      }
+    ]
+  },
+  "ValidateDomainRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/domains.go:98",
+    "fields": [
+      {
+        "name": "domain",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "WarehouseWriteRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/warehouses.go:73",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "line1",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "line2",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "region",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "postal_code",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "country_code",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "phone",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "contact_person",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "WarehousesHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:564",
+    "fields": [
+      {
+        "name": "include_archived",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "applyPromoRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/promo.go:50",
+    "fields": [
+      {
+        "name": "code",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "cancelPromoRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/promo.go:226",
+    "fields": [
+      {
+        "name": "promo_code_id",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "changePlanRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/subscription_change_plan.go:45",
+    "fields": [
+      {
+        "name": "target_plan",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "target_period",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "requested_currency",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "issueRefundRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/refund.go:41",
+    "fields": [
+      {
+        "name": "stripe_charge_id",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "stripe_subscription_id",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "paymentUpsertRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:276",
+    "fields": [
+      {
+        "name": "api_key",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "secret_key",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "webhook_secret",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "mode",
+        "type": "string",
+        "required": true,
+        "validation": "required,oneof=test live"
+      },
+      {
+        "name": "is_active",
+        "type": "bool",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "shippingUpsertRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:899",
+    "fields": [
+      {
+        "name": "api_key",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "secret_key",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "mode",
+        "type": "string",
+        "required": true,
+        "validation": "required,oneof=test live"
+      },
+      {
+        "name": "is_active",
+        "type": "bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "handling_fee",
+        "type": "float64",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "free_shipping_min",
+        "type": "float64",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "default_parcel_weight_grams",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_id",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_name",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_line1",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_line2",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_city",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_region",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_postal",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_country",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_phone",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_contact_person",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_email",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "auto_schedule_pickup",
+        "type": "*bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "default_pickup_slot_start",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "default_pickup_slot_end",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "taxJarUpsertRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1550",
+    "fields": [
+      {
+        "name": "api_key",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "mode",
+        "type": "string",
+        "required": true,
+        "validation": "required,oneof=test live"
+      }
+    ]
+  },
+  "trialSubscribeRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/subscription_trial.go:60",
+    "fields": [
+      {
+        "name": "plan",
+        "type": "string",
+        "required": true,
+        "validation": "required,oneof=starter studio pro"
+      },
+      {
+        "name": "period",
+        "type": "string",
+        "required": true,
+        "validation": "required,oneof=monthly annual"
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "required": true,
+        "validation": "required,len=3"
+      }
+    ]
+  },
+  "updateStoreRequest": {
+    "source": "services/marketplace-api/internal/platform/store/handler.go:214",
+    "fields": [
+      {
+        "name": "name",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "timezone",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "storefront_theme",
+        "type": "json.RawMessage",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  }
+}

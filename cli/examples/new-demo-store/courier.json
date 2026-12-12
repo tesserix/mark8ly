@@ -1,0 +1,4 @@
+{
+  "name": "CLI Demo Local Courier",
+  "tracking_url_template": "https://example.test/track/{number}"
+}

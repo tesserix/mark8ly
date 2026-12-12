@@ -12,11 +12,21 @@ export type TenantRole = "owner" | "admin" | "staff" | "viewer";
  * so there is no instant where the user holds no role and middleware bounces
  * them to /login.
  */
-export function setTenantRole(
+export async function setTenantRole(
   tenantId: string,
   userId: string,
   role: TenantRole,
-): void {
+): Promise<void> {
+  // Onboarding grants immediately and repeats through the outbox; wait for
+  // that repeat before changing the fixture, or it can restore ownership.
+  await expect.poll(() => execFileSync(
+    "psql",
+    [E2E_DATABASE_URL, "-At", "-v", "ON_ERROR_STOP=1", "-v", `t=${tenantId}`],
+    {
+      input: `SELECT COALESCE(bool_and(status = 'completed'), false) FROM platform.outbox_events WHERE kind = 'fga.write_membership' AND payload->>'tenant_id' = :'t';`,
+      encoding: "utf8",
+    },
+  ).trim(), { timeout: 15_000, message: "initial ownership delivery must finish before fixture role change" }).toBe("t");
   const sql = `WITH d AS (DELETE FROM public.tenant_members WHERE tenant_id = :'t' AND user_id = :'u')
 INSERT INTO public.tenant_members (tenant_id, user_id, role) VALUES (:'t', :'u', :'r');`;
   execFileSync(

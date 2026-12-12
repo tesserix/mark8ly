@@ -68,6 +68,26 @@ func shortArguments(args []string) ([]string, error) {
 			return nil, fail("usage", "use mark8ly use STORE_SLUG_OR_ID", 2)
 		}
 		return append([]string{"stores", "use", "--store", args[1]}, args[2:]...), nil
+	case "download", "stream":
+		if len(args) < 2 {
+			return nil, fail("usage", "use mark8ly "+args[0]+" PATH", 2)
+		}
+		return append([]string{"api", args[0], "--path", args[1]}, args[2:]...), nil
+	case "import-products":
+		if len(args) < 2 {
+			return nil, fail("usage", "use mark8ly import-products FILE [--mapping FILE]", 2)
+		}
+		return append([]string{"api", "import", "--file", args[1]}, args[2:]...), nil
+	case "upload":
+		if len(args) < 2 {
+			return nil, fail("usage", "use mark8ly upload IMAGE --product ID [--alt TEXT] [--position N]", 2)
+		}
+		return append([]string{"api", "upload", "--file", args[1]}, args[2:]...), nil
+	case "request":
+		if len(args) < 3 {
+			return nil, fail("usage", "use mark8ly request METHOD PATH --file FILE_OR_DASH", 2)
+		}
+		return append([]string{"api", "request", "--method", args[1], "--path", args[2]}, args[3:]...), nil
 	case "get":
 		if len(args) < 2 || strings.HasPrefix(args[1], "-") {
 			return nil, fail("usage", "use mark8ly get 'products?limit=20'", 2)

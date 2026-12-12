@@ -4,12 +4,12 @@ import {
   View,
   Image,
   ScrollView,
-  Switch,
   Pressable,
   Alert,
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { Package } from "lucide-react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useProduct } from "../../../lib/hooks/use-products";

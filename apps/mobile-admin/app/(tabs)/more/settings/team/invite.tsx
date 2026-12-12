@@ -7,7 +7,7 @@ import { useInviteTeamMember } from "@/lib/admin-api/team-actions";
 import { BackHeader, FieldInput, Screen, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
-import { controlShape } from "@/lib/material";
+import { controlOutline, controlShape } from "@/lib/material";
 
 const ROLE_HINT: Record<string, string> = {
   admin: "Manage everything except billing and ownership",
@@ -112,8 +112,8 @@ const styles = StyleSheet.create({
   scroll: { padding: theme.spacing.lg, gap: theme.spacing.md, paddingBottom: theme.spacing.huge },
   roles: { gap: theme.spacing.sm },
   roleCard: {
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.border,
+    borderWidth: controlOutline.width,
+    borderColor: controlOutline.color,
     borderRadius: theme.radii.md,
     padding: theme.spacing.md,
     gap: 2,

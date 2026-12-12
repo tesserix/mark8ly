@@ -5,6 +5,7 @@ import { Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import type { Category, CategoryRef } from "@repo/mobile-shared/api/schemas/categories";
 import { CategoryPickerSheet, type CategoryPickerSheetHandle } from "./CategoryPickerSheet";
+import { controlOutline } from "@/lib/material";
 
 /** Beyond this many selected categories, the field folds the rest into a "+N" chip. */
 const MAX_VISIBLE_CHIPS = 4;
@@ -125,8 +126,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.sm,
     height: 32,
     borderRadius: theme.radii.sm,
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.border,
+    borderWidth: controlOutline.width,
+    borderColor: controlOutline.color,
     backgroundColor: theme.colors.elevated,
   },
 });

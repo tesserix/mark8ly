@@ -6,6 +6,7 @@ import { Card, IconButton, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { DISCLOSURE_DURATION, DISCLOSURE_EASING, DISCLOSURE_EXIT_DURATION } from "./disclosure-motion";
 import type { CreatedBannerSection } from "@/lib/hooks/use-created-banner";
+import { controlOutline } from "@/lib/material";
 
 interface CreateNextStepsBannerProps {
   title: string;
@@ -121,8 +122,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radii.pill,
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.border,
+    borderWidth: controlOutline.width,
+    borderColor: controlOutline.color,
   },
   // "moss chips on press" (see the component doc comment) — the one accent
   // this banner uses, reserved for the interactive moment.

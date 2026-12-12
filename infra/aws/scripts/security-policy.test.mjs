@@ -22,12 +22,13 @@ test('quota runtime permissions are restricted to item access on the owning tabl
  assert.deepEqual(quotaPermissions('arn:own'),{actions:['dynamodb:GetItem','dynamodb:PutItem'],resources:['arn:own']});
 });
 
-test('origin proof overwrites forged viewer headers before forwarding',async()=>{
- const {originProofInjection}=await import('./security-policy.mjs');
+test('viewer identity overwrites forged headers without embedding a credential',async()=>{
+ const {originViewerInjection}=await import('./security-policy.mjs');
  const {runInNewContext}=await import('node:vm');
  const event={viewer:{ip:'203.0.113.10'},request:{headers:{'x-mark8ly-origin':{value:'forged'},'x-forwarded-for':{value:'forged'}}}};
- runInNewContext(originProofInjection('synthetic-origin-secret'),{event});
- assert.equal(event.request.headers['x-mark8ly-origin'].value,'synthetic-origin-secret');
+ runInNewContext(originViewerInjection(),{event});
+ assert.ok(!originViewerInjection().includes('synthetic-origin-secret'));
+ assert.equal(event.request.headers['x-mark8ly-origin'].value,'forged');
  assert.equal(event.request.headers['x-mark8ly-viewer-ip'].value,'203.0.113.10');
  assert.equal(event.request.headers['x-forwarded-for'].value,'203.0.113.10');
 });

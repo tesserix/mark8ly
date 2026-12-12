@@ -273,47 +273,54 @@ it("pins general settings to the approved store and derives the platform actor f
   });
 });
 
-it("returns safe validation field names without upstream messages or credentials", async () => {
-  const token = issueCLIGrant(
-    "synthetic-browser-session",
-    session,
-    store,
-    "https://admin.mark8ly.com",
-    true,
-  );
-  const upstream = vi.fn(async (url: string) =>
-    url.endsWith("/stores")
-      ? Response.json({ data: [store] })
-      : Response.json(
-          {
-            error: "validation_failed",
-            message: "upstream-private-payload",
-            details: {
-              field: "support_email",
-              value: "upstream-private-value",
+it.each([
+  ["support_email", "support_email"],
+  ["personalisation_field.price_delta", "price_delta"],
+  ["private-unknown-field", ""],
+])(
+  "returns safe validation field %s without upstream messages or credentials",
+  async (candidate, expected) => {
+    const token = issueCLIGrant(
+      "synthetic-browser-session",
+      session,
+      store,
+      "https://admin.mark8ly.com",
+      true,
+    );
+    const upstream = vi.fn(async (url: string) =>
+      url.endsWith("/stores")
+        ? Response.json({ data: [store] })
+        : Response.json(
+            {
+              error: "validation_failed",
+              message: "upstream-private-payload",
+              details: {
+                field: candidate,
+                value: "upstream-private-value",
+              },
             },
-          },
-          { status: 400 },
-        ),
-  );
-  const response = await handleCLIRead(
-    new Request("https://admin.mark8ly.com/api/cli/stores/store-a/branding", {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ support_email: "demo@example.test" }),
-    }),
-    ["stores", store.id, "branding"],
-    upstream,
-  );
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({
-    error: "invalid_parameters",
-    field: "support_email",
-  });
-});
+            { status: 400 },
+          ),
+    );
+    const response = await handleCLIRead(
+      new Request("https://admin.mark8ly.com/api/cli/stores/store-a/branding", {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ support_email: "demo@example.test" }),
+      }),
+      ["stores", store.id, "branding"],
+      upstream,
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "invalid_parameters",
+      ...(expected ? { field: expected } : {}),
+    });
+  },
+);
 
 it("keeps management commands separate from configuration grants and preserves authorized downloads", async () => {
   const configure = issueCLIGrant(

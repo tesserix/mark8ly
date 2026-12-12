@@ -298,3 +298,60 @@ mark8ly request POST app-credentials/google --multipart /private/path/google-man
 Google uses `files.service_account_json` and optional `fields.package_name`. Never commit manifests or credential files. These endpoints require the active Pro app add-on; dummy invalid keys do not establish provider acceptance. API-key plaintext is redacted on the terminal: explicitly use `--output NEW_PRIVATE_FILE` for its one-time response. Existing credential rotation/revocation needs the named owner's approval.
 
 On 2026-12-12 the local 1.0.0 client passed 55 safe live read operations after enabling in-store sales. Reads needing absent owned customer/review/coupon/gift-card/campaign/segment/ticket/return/cart/member/shipment/personalisation/webhook fixtures remain unexecuted. Billing completion was deliberately excluded because that GET changes state. The WebSocket workflow uses the bounded watcher. This live sweep is separate from the full 204-operation transport/consent matrix.
+
+Additional live CRUD checks created and updated a segment, disabled coupon with a future start date, unsent draft campaign and a draft product text personalisation field. All were read back through the CLI. The coupon status is `disabled` (not `inactive`); text personalisation fields omit `price_delta`, including zero. Nested validation errors now return a safe parameter name such as `price_delta`.
+
+```sh
+mark8ly request POST segments --file segment.json
+mark8ly request PATCH segments/SEGMENT_ID --file segment-update.json
+mark8ly get segments/SEGMENT_ID
+mark8ly request POST coupons --file coupon.json
+mark8ly request PATCH coupons/COUPON_ID --file coupon-update.json
+mark8ly get coupons/COUPON_ID
+mark8ly request POST campaigns --file campaign-draft.json
+mark8ly request PATCH campaigns/CAMPAIGN_ID --file campaign-update.json
+mark8ly get campaigns/CAMPAIGN_ID
+mark8ly request POST products/DRAFT_PRODUCT_ID/personalisation-fields --file text-field.json
+mark8ly request PATCH products/DRAFT_PRODUCT_ID/personalisation-fields/FIELD_ID --file text-field-update.json
+mark8ly get products/DRAFT_PRODUCT_ID/personalisation-fields
+```
+
+The executed create bodies were:
+
+```json
+{
+  "segment.json": {
+    "name": "CLI v1 demo segment",
+    "description": "Dummy development segment; no campaign sends",
+    "rules": "[]"
+  },
+  "coupon.json": {
+    "code": "CLI-V1-DEV-20261212",
+    "title": "CLI v1 future demo discount",
+    "type": "percentage",
+    "value": "10",
+    "usage_limit": 1,
+    "per_customer": 1,
+    "starts_at": "2099-01-01T00:00:00Z"
+  },
+  "campaign-draft.json": {
+    "name": "CLI v1 draft only",
+    "type": "email",
+    "subject": "Dummy dev draft",
+    "content": "CLI test, never send",
+    "segment_id": "SEGMENT_ID",
+    "coupon_id": "COUPON_ID",
+    "show_on_storefront": false
+  },
+  "text-field.json": {
+    "key": "cli_v1_message",
+    "label": "Demo message",
+    "kind": "text",
+    "required": false,
+    "position": 0,
+    "max_length": 40
+  }
+}
+```
+
+Save each named object as its own file; substitute returned IDs. Updates used the corresponding schema fields: segment name/description/rules, coupon title/status=`disabled`, campaign name/content, and text label/help_text/max_length=`60`. Campaigns remained drafts and no send/schedule command ran.

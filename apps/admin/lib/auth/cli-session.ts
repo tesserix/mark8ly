@@ -375,10 +375,9 @@ export async function handleCLIRead(
           schema.fields.map((field) => field.name),
         ),
       ]);
-      const field =
-        typeof candidate === "string" && known.has(candidate)
-          ? candidate
-          : undefined;
+      const parameter =
+        typeof candidate === "string" ? candidate.split(".").at(-1) : undefined;
+      const field = parameter && known.has(parameter) ? parameter : undefined;
       return json(response.status, {
         error: "invalid_parameters",
         ...(field ? { field } : {}),

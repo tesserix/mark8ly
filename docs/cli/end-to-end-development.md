@@ -229,10 +229,11 @@ make cli-contract-check cli-smoke cli-check
 (cd apps/admin && ../../node_modules/.bin/eslint . -c eslint.hooks.mjs --ignore-pattern '.open-next/**')
 MARK8LY_CHROMIUM_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' make cli-browser-test
 (cd services/marketplace-api && go test -race ./internal/handlers/admin ./internal/csvjob ./internal/product)
+(cd services/marketplace-api && golangci-lint run --new-from-rev origin/main)
 (cd services/marketplace-api && go vet ./internal/handlers/admin ./internal/csvjob ./internal/product && go build ./cmd/marketplace-api)
 # TEST_DATABASE_URL must point to an owned disposable PostgreSQL instance.
 (cd services/marketplace-api && go test -tags=integration ./internal/product -run TestUpdateBasicsPersistsPostgresTagsAndPreservesTenantScope -count=1)
 MARK8LY_CHROMIUM_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' node scripts/cli-demo/verify-storefront.mjs
 ```
 
-The browser executable override is local to this machine; hosted CI installs Playwright Chromium. `.open-next` is generated deployment output, excluded from source lint. The admin suite passed 194 files / 1,611 tests; source lint has 18 existing unused-directive warnings and no errors. Backend affected-package race tests passed 438 tests. The tag regression first reproduced the PostgreSQL array error and then passed; the CSV download regression first reproduced HTTP 501 and then passed with cross-store refusal. No claim is made that every registered operation was executed live: destructive, real financial, external messaging and plan-gated operations remain subject to their normal requirements.
+The browser executable override is local to this machine; hosted CI installs Playwright Chromium. `.open-next` is generated deployment output, excluded from source lint. The admin suite passed 194 files / 1,611 tests; source lint has 18 existing unused-directive warnings and no errors. Backend affected-package race tests passed 438 tests. Changed-line backend lint passed; an additional unfiltered run reports 110 existing findings outside this change. The tag regression first reproduced the PostgreSQL array error and then passed; the CSV download regression first reproduced HTTP 501 and then passed with cross-store refusal. No claim is made that every registered operation was executed live: destructive, real financial, external messaging and plan-gated operations remain subject to their normal requirements.

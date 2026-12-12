@@ -324,6 +324,7 @@ func main() {
 		panic(err)
 	}
 	log := logger.New(cfg.Env)
+	slog.SetDefault(log)
 
 	// OpenTelemetry — traces + metrics over OTLP gRPC to the in-cluster
 	// collector. No-op when OTEL_EXPORTER_OTLP_ENDPOINT is unset (local dev).
@@ -596,7 +597,8 @@ func main() {
 		Counter:      metrics.CarrierSecretCounter,
 	})
 	if buildErr != nil {
-		log.Error("carriersecrets: build failed", "err", buildErr, "shipping_secret_store", cfg.ShippingSecretStore)
+		log.Error("carriersecrets: build failed",
+			"err", buildErr)
 		os.Exit(1)
 	}
 	_ = carrierSecretStoreDegraded // readiness wiring is a downstream concern; flag kept in scope so future health-check hooks can read it.
@@ -2303,7 +2305,7 @@ func main() {
 		// with Resend fallback in prod, log-only in dev / local (decided
 		// once by email.NewFromConfig) so the worker still runs either way.
 		var dispatcher campaign.Dispatcher = campaign.NewEmailDispatcher(emailSender, cfg.EmailFrom, log)
-		log.Info("campaign: email dispatcher enabled", "from", cfg.EmailFrom)
+		log.Info("campaign: email dispatcher enabled")
 		// Load per-store branding into the campaign envelope so customer
 		// emails match the merchant's storefront theme, not the platform's.
 		brandingSvcForCampaign := branding.NewService(branding.ServiceConfig{

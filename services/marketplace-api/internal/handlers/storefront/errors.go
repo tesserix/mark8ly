@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mark8ly/marketplace-api/internal/httpguard"
 )
 
 // respondInternal renders a generic 500 envelope. Typed error codes from
@@ -14,12 +15,11 @@ import (
 func respondInternal(c *gin.Context, logger *slog.Logger, err error) {
 	if logger != nil {
 		logger.ErrorContext(c.Request.Context(), "storefront: internal error",
-			slog.String("path", c.Request.URL.Path),
+			slog.String("path", httpguard.Route(c)),
 			slog.String("err", err.Error()),
 		)
 	}
 	c.AbortWithStatusJSON(http.StatusInternalServerError, map[string]any{
-		"error":   "internal",
-		"message": "internal server error",
+		"error": "internal", "message": "internal server error",
 	})
 }

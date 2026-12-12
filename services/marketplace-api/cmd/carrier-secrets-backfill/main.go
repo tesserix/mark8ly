@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"flag"
-	"log/slog"
+	"github.com/mark8ly/marketplace-api/pkg/logger"
 	"os"
 
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := logger.New(os.Getenv("ENV"))
 
 	dryRun := flag.Bool("dry-run", true,
 		"report what would migrate without writing anything to the Store or the DB. "+
@@ -24,13 +24,12 @@ func main() {
 			"resolves, plus a census by reference scheme. Never writes. Used by "+
 			"mark8ly#621 to prove the credential paths were actually exercised "+
 			"before GCP Secret Manager is deleted.")
-	to := flag.String("to", "bao",
-		"bao: move gsm:// references into OpenBao (the original job). "+
-			"inline: copy bao:// references into AES ciphertext in the row, for AWS, which "+
-			"reads only inline references. Run on GKE (it reads OpenBao) with the shared ENCRYPTION_KEY.")
+	to := flag.String("to", "bao", "bao: move gsm:// references into OpenBao (the original job). "+
+		"inline: copy bao:// references into AES ciphertext in the row, for AWS, which "+
+		"reads only inline references. Run on GKE (it reads OpenBao) with the shared ENCRYPTION_KEY.")
 	flag.Parse()
 	if *to != "bao" && *to != "inline" {
-		log.Error("carrier-secrets-backfill: -to must be bao or inline", "to", *to)
+		log.Error("carrier-secrets-backfill: -to must be bao or inline")
 		os.Exit(2)
 	}
 
@@ -107,8 +106,7 @@ func main() {
 	// running the backfill against it would fail every row. Fatal here,
 	// same reasoning as cmd/refund-sweep-cron.
 	if degraded {
-		log.Error("carrier-secrets-backfill: carrier secret store degraded to inline — refusing to run a backfill that cannot resolve gsm:// or write bao:// references",
-			"shipping_secret_store", cfg.ShippingSecretStore)
+		log.Error("carrier-secrets-backfill: carrier secret store degraded to inline — refusing to run a backfill that cannot resolve gsm:// or write bao:// references")
 		os.Exit(1)
 	}
 

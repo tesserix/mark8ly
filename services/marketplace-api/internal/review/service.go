@@ -77,7 +77,6 @@ func (s *Service) SubmitReview(ctx context.Context, input SubmitReviewInput) (*R
 		"store_id", input.StoreID,
 		"product_id", input.ProductID,
 		"review_id", rev.ID,
-		"email", email,
 	)
 
 	return rev, nil

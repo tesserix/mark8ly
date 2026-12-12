@@ -23,7 +23,7 @@ package main
 
 import (
 	"context"
-	"log/slog"
+	"github.com/mark8ly/marketplace-api/pkg/logger"
 	"os"
 	"time"
 
@@ -37,7 +37,7 @@ import (
 const runTimeout = 10 * time.Minute
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := logger.New(os.Getenv("ENV"))
 
 	databaseURL := os.Getenv("DATABASE_URL")
 	if databaseURL == "" {

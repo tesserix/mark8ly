@@ -123,8 +123,7 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string) error 
 		// success. Everything else is a real outage.
 		if errors.Is(err, idperr.ErrUserNotFound) {
 			if s.cfg.Logger != nil {
-				s.cfg.Logger.Info("auth: password reset requested for unknown email",
-					"email", email)
+				s.cfg.Logger.Info("auth: password reset requested for unknown email")
 			}
 			return nil
 		}

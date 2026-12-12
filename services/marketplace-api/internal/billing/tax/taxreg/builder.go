@@ -41,9 +41,6 @@ type Config struct {
 // country. The IE+EU group shares one VIES validator with WithCountry-bound
 // copies; the NZ key returns the disabled sentinel when cfg.NZEnabled is false.
 func BuildDefault(cfg Config) *tax.Registry {
-	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = http.DefaultClient
-	}
 	r := tax.NewRegistry()
 
 	r.Set("US", validators.NewUS())

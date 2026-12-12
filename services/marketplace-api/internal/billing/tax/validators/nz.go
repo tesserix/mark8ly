@@ -25,9 +25,7 @@ type NZValidator struct {
 
 // NewNZ constructs the (currently format-only) NZ validator.
 func NewNZ(client *http.Client, baseURL string) *NZValidator {
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client = registryClient(client)
 	if baseURL == "" {
 		baseURL = IRDBaseURL
 	}

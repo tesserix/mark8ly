@@ -34,12 +34,10 @@ type EUValidator struct {
 	country string // "" until WithCountry binds a copy
 }
 
-// NewEU constructs an unbound EU validator. nil client → http.DefaultClient,
+// NewEU constructs an unbound EU validator. nil client uses a bounded HTTP client,
 // empty baseURL → VIES production endpoint.
 func NewEU(client *http.Client, baseURL string) *EUValidator {
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client = registryClient(client)
 	if baseURL == "" {
 		baseURL = VIESBaseURL
 	}

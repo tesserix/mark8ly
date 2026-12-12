@@ -18,6 +18,6 @@ func (c NoOpClient) Send(_ context.Context, template TemplateID, to string, data
 		return nil
 	}
 	c.Logger.Info("email: would send (no-op adapter)",
-		"template", string(template), "to", to, "data", data)
+		"template", string(template))
 	return nil
 }

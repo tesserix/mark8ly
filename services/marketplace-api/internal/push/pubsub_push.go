@@ -70,7 +70,7 @@ func NewPubsubPushHandler(cfg PubsubPushConfig) gin.HandlerFunc {
 			return
 		}
 		if cfg.ServiceAccount != "" && email != cfg.ServiceAccount {
-			cfg.Logger.Warn("push oidc principal mismatch", "email", email)
+			cfg.Logger.Warn("push oidc principal mismatch")
 			c.JSON(http.StatusForbidden, gin.H{"error": "unauthorized principal"})
 			return
 		}

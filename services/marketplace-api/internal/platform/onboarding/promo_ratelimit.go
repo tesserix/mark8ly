@@ -1,8 +1,9 @@
 package onboarding
 
 import (
-	"sync"
 	"time"
+
+	"github.com/mark8ly/marketplace-api/internal/ratelimit"
 )
 
 // PromoRateWindow and PromoRateMax bound how often one client may test promo
@@ -33,34 +34,10 @@ const (
 // Stated because the distinction is invisible from this file, and a reader who
 // assumed "per IP" meant "per visitor" would over-trust it — and might tighten
 // PromoRateMax to a number that locks out every merchant at once.
-type PromoRateLimiter struct {
-	mu       sync.Mutex
-	attempts map[string][]time.Time
-}
+type PromoRateLimiter struct{ window *ratelimit.Window }
 
-// NewPromoRateLimiter returns an empty PromoRateLimiter.
 func NewPromoRateLimiter() *PromoRateLimiter {
-	return &PromoRateLimiter{attempts: map[string][]time.Time{}}
+	return &PromoRateLimiter{window: ratelimit.NewWindow(PromoRateWindow, PromoRateMax)}
 }
 
-// Allow records an attempt for key and reports whether it is within
-// PromoRateMax for the current window.
-func (l *PromoRateLimiter) Allow(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	cutoff := time.Now().Add(-PromoRateWindow)
-	bucket := l.attempts[key]
-	fresh := bucket[:0]
-	for _, t := range bucket {
-		if t.After(cutoff) {
-			fresh = append(fresh, t)
-		}
-	}
-	if len(fresh) >= PromoRateMax {
-		l.attempts[key] = fresh
-		return false
-	}
-	l.attempts[key] = append(fresh, time.Now())
-	return true
-}
+func (r *PromoRateLimiter) Allow(ip string) bool { return r.window.Allow(ip) }

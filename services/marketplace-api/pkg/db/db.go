@@ -9,6 +9,7 @@ import (
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 // Open dials Postgres with exponential-ish backoff (10 attempts).
@@ -21,7 +22,7 @@ func Open(dsn string) (*gorm.DB, error) {
 	var db *gorm.DB
 	var err error
 	for attempt := 1; attempt <= 10; attempt++ {
-		db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
+		db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Discard})
 		if err == nil {
 			if limit > 0 {
 				pool, poolErr := db.DB()

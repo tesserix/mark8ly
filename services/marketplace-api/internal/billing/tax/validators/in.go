@@ -30,12 +30,10 @@ type INValidator struct {
 	authToken string // injected via WithAuthToken; never logged
 }
 
-// NewIN constructs the validator. nil client → http.DefaultClient, empty
+// NewIN constructs the validator. nil client uses a bounded HTTP client, empty
 // baseURL → production GSTN endpoint.
 func NewIN(client *http.Client, baseURL string) *INValidator {
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client = registryClient(client)
 	if baseURL == "" {
 		baseURL = GSTNBaseURL
 	}

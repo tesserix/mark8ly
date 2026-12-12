@@ -1,10 +1,11 @@
-// Package ratelimit provides per-IP rate-limiting Gin middleware using
-// an in-memory token bucket. No Redis dependency.
+// Package ratelimit provides bounded process-local abuse protection.
+// Global quotas require enforcement at the shared edge or a shared datastore.
 package ratelimit
 
 import (
-	"net"
+	"math"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -12,90 +13,69 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// entry holds a limiter and the time it was last used, for TTL eviction.
+const maxBuckets = 10000
+
 type entry struct {
 	limiter  *rate.Limiter
 	lastSeen time.Time
 }
 
-// PerIP returns a Gin middleware that limits requests per client IP.
-// rps is the sustained requests-per-second; burst is the maximum burst.
-// For example, PerIP(0.167, 10) gives ~10 req/min with a burst of 10.
-//
-// Amendment FIX 4: includes a cleanup goroutine that evicts entries
-// older than 2x the window duration every 5 minutes.
+// PerIP limits requests using Gin's explicitly configured proxy trust policy.
 func PerIP(rps float64, burst int) gin.HandlerFunc {
-	var mu sync.Mutex
-	limiters := make(map[string]*entry)
-
-	// Background cleanup goroutine — evicts stale entries.
-	go func() {
-		ticker := time.NewTicker(5 * time.Minute)
-		defer ticker.Stop()
-		// TTL = 2x the refill window. For 10 req/min (rps=0.167),
-		// that's ~12 minutes. Floor at 2 minutes.
-		ttl := time.Duration(float64(2*time.Second) / rps)
-		if ttl < 2*time.Minute {
-			ttl = 2 * time.Minute
-		}
-		for range ticker.C {
-			now := time.Now()
-			mu.Lock()
-			for ip, e := range limiters {
-				if now.Sub(e.lastSeen) > ttl {
-					delete(limiters, ip)
-				}
-			}
-			mu.Unlock()
-		}
-	}()
-
-	return func(c *gin.Context) {
-		ip := extractIP(c)
-
-		mu.Lock()
-		e, ok := limiters[ip]
-		if !ok {
-			e = &entry{
-				limiter:  rate.NewLimiter(rate.Limit(rps), burst),
-				lastSeen: time.Now(),
-			}
-			limiters[ip] = e
-		} else {
-			e.lastSeen = time.Now()
-		}
-		mu.Unlock()
-
-		if !e.limiter.Allow() {
-			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
-				"error":   "rate_limited",
-				"message": "too many requests, please try again later",
-			})
-			return
-		}
-
-		c.Next()
-	}
+	return buildKeyedLimiter("ip:", rps, burst, extractIP)
 }
 
-// extractIP gets the client IP from X-Forwarded-For (Cloudflare/Istio),
-// falling back to RemoteAddr.
-func extractIP(c *gin.Context) string {
-	// Trust first X-Forwarded-For value (set by Cloudflare).
-	if xff := c.GetHeader("X-Forwarded-For"); xff != "" {
-		// Take the first IP in the comma-separated list.
-		for i := 0; i < len(xff); i++ {
-			if xff[i] == ',' {
-				return xff[:i]
-			}
-		}
-		return xff
-	}
+// PerUser limits authenticated principals without retaining an unbounded user map.
+func PerUser(requestsPerMinute, burst int) gin.HandlerFunc {
+	return buildKeyedLimiter("user:", float64(requestsPerMinute)/60, burst, func(c *gin.Context) string { return c.GetString("user_id") })
+}
 
-	// Fallback to RemoteAddr (strip port).
-	ip, _, err := net.SplitHostPort(c.Request.RemoteAddr)
-	if err != nil {
-		return c.Request.RemoteAddr
+func extractIP(c *gin.Context) string { return c.ClientIP() }
+
+func buildKeyedLimiter(prefix string, rps float64, burst int, keyFn func(*gin.Context) string) gin.HandlerFunc {
+	if rps <= 0 || math.IsNaN(rps) || math.IsInf(rps, 0) || burst < 1 {
+		return func(c *gin.Context) {
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "unavailable", "message": "service temporarily unavailable"})
+		}
 	}
-	return ip
+	var mu sync.Mutex
+	buckets := make(map[string]*entry)
+	ttl := max(2*time.Minute, time.Duration(float64(2*time.Second)*float64(burst)/rps))
+	nextSweep := time.Now().Add(ttl)
+	retryAfter := strconv.FormatInt(int64(max(1, math.Ceil(1/rps))), 10)
+	return func(c *gin.Context) {
+		identity := keyFn(c)
+		if identity == "" {
+			c.Next()
+			return
+		}
+		key := prefix + identity
+		now := time.Now()
+		mu.Lock()
+		if !now.Before(nextSweep) {
+			for k, e := range buckets {
+				if now.Sub(e.lastSeen) >= ttl {
+					delete(buckets, k)
+				}
+			}
+			nextSweep = now.Add(min(ttl, time.Minute))
+		}
+		e := buckets[key]
+		if e == nil && len(buckets) < maxBuckets {
+			e = &entry{limiter: rate.NewLimiter(rate.Limit(rps), burst)}
+			buckets[key] = e
+		}
+		allowed := false
+		if e != nil {
+			e.lastSeen = now
+			allowed = e.limiter.AllowN(now, 1)
+		}
+		mu.Unlock()
+		if !allowed {
+			c.Header("Retry-After", retryAfter)
+			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{"error": "rate_limited", "message": "too many requests, please try again later"})
+			return
+		}
+		c.Next()
+	}
 }

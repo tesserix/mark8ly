@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mark8ly/marketplace-api/internal/httpguard"
 
 	"github.com/mark8ly/marketplace-api/internal/middleware"
 	"github.com/mark8ly/marketplace-api/internal/mode"
@@ -32,10 +33,14 @@ func New(env string, m mode.Mode, log *slog.Logger) Engines {
 
 	build := func(label string) *gin.Engine {
 		r := gin.New()
-		r.Use(gin.Recovery())
+		if err := httpguard.ConfigureProxies(r); err != nil {
+			log.Error("invalid proxy trust configuration; forwarded identity disabled")
+		}
+		r.Use(httpguard.Recovery(log))
 		r.Use(middleware.SecurityHeaders())
 		r.Use(middleware.Prometheus())
 		r.Use(requestLogger(log.With(slog.String("engine", label))))
+		r.Use(httpguard.BodyLimit(httpguard.MaxRequestBodyBytes))
 		return r
 	}
 
@@ -58,10 +63,14 @@ func MergedForBoth(env string, log *slog.Logger) *gin.Engine {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	r := gin.New()
-	r.Use(gin.Recovery())
+	if err := httpguard.ConfigureProxies(r); err != nil {
+		log.Error("invalid proxy trust configuration; forwarded identity disabled")
+	}
+	r.Use(httpguard.Recovery(log))
 	r.Use(middleware.SecurityHeaders())
 	r.Use(middleware.Prometheus())
 	r.Use(requestLogger(log))
+	r.Use(httpguard.BodyLimit(httpguard.MaxRequestBodyBytes))
 	return r
 }
 
@@ -69,9 +78,8 @@ func requestLogger(log *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()
 		c.Next()
-		log.Info("http",
-			slog.String("method", c.Request.Method),
-			slog.String("path", c.Request.URL.Path),
+		log.Info("http", slog.String("method", httpguard.Method(c)),
+			slog.String("path", httpguard.Route(c)),
 			slog.Int("status", c.Writer.Status()),
 			slog.Duration("dur", time.Since(start)),
 		)

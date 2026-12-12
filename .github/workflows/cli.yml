@@ -2,9 +2,29 @@ name: CLI
 on:
   push:
     branches: [main]
-    paths: ["cli/**", "apps/admin/**", ".github/workflows/cli.yml", "scripts/cli-contract/**", "services/marketplace-api/internal/handlers/admin/**", "services/marketplace-api/internal/branding/models.go", "services/marketplace-api/internal/delivery/service.go", "services/marketplace-api/internal/platform/store/handler.go"]
+    paths:
+      [
+        "cli/**",
+        "apps/admin/**",
+        ".github/workflows/cli.yml",
+        "scripts/cli-contract/**",
+        "services/marketplace-api/internal/handlers/admin/**",
+        "services/marketplace-api/internal/branding/models.go",
+        "services/marketplace-api/internal/delivery/service.go",
+        "services/marketplace-api/internal/platform/store/handler.go",
+      ]
   pull_request:
-    paths: ["cli/**", "apps/admin/**", ".github/workflows/cli.yml", "scripts/cli-contract/**", "services/marketplace-api/internal/handlers/admin/**", "services/marketplace-api/internal/branding/models.go", "services/marketplace-api/internal/delivery/service.go", "services/marketplace-api/internal/platform/store/handler.go"]
+    paths:
+      [
+        "cli/**",
+        "apps/admin/**",
+        ".github/workflows/cli.yml",
+        "scripts/cli-contract/**",
+        "services/marketplace-api/internal/handlers/admin/**",
+        "services/marketplace-api/internal/branding/models.go",
+        "services/marketplace-api/internal/delivery/service.go",
+        "services/marketplace-api/internal/platform/store/handler.go",
+      ]
 permissions:
   contents: read
 jobs:

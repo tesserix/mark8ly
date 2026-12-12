@@ -32,3 +32,10 @@ test('viewer identity overwrites forged headers without embedding a credential',
  assert.equal(event.request.headers['x-mark8ly-viewer-ip'].value,'203.0.113.10');
  assert.equal(event.request.headers['x-forwarded-for'].value,'203.0.113.10');
 });
+
+test('ACL descriptions meet the AWS WAF CreateWebACL character contract',()=>{
+ const accepted=/^[\w+=:#@\/\-,.][\w+=:#@\/\-,.\s]+[\w+=:#@\/\-,.]$/;
+ for(const stage of ['development','production']) for(const scope of ['CLOUDFRONT','REGIONAL']) {
+  assert.match(wafPolicy(stage,scope).description,accepted);
+ }
+});

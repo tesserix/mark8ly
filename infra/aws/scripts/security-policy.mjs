@@ -10,7 +10,7 @@ export function wafPolicy(stage, scope) {
     ? ['AWSManagedRulesAmazonIpReputationList', 'AWSManagedRulesKnownBadInputsRuleSet', 'AWSManagedRulesCommonRuleSet', 'AWSManagedRulesSQLiRuleSet']
     : ['AWSManagedRulesAmazonIpReputationList'];
   return {
-    name, scope, description: 'Mark8ly enforcement; no sampled request payloads',
+    name, scope, description: 'Mark8ly enforcement without request payload sampling',
     defaultAction: { allow: {} }, visibilityConfig: visibility(name),
     rules: [
       ...groups.map((group, index) => ({

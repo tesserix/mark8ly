@@ -209,7 +209,7 @@ func TestSSLReadyDiscardsCloudflareCredentialButPendingRetainsIt(t *testing.T) {
 
 type setupRepo struct{ *memRepo }
 
-func (r *setupRepo) ListNeedingSetup(_ context.Context, _ *gorm.DB, limit int) ([]CustomDomain, error) {
+func (r *setupRepo) ListNeedingSetup(_ context.Context, _ *gorm.DB, _ string, limit int) ([]CustomDomain, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out := []CustomDomain{}

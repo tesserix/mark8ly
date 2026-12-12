@@ -59,8 +59,14 @@ func TestDomainSetupBatchIncludesUnfinishedCredentialsAndBoundsWork(t *testing.T
 	db := testdb.NewDB(t, "custom_domains", "stores")
 	s := seedStoreFixture(t, db, "domain-batch-fixture")
 	repo := domain.NewRepository()
-	for i, name := range []string{"pending.example.test", "complete.example.test", "cleanup.example.test"} {
+	for i, name := range []string{"pending.example.test", "complete.example.test", "cleanup.example.test", "other-stage.example.test"} {
 		d := &domain.CustomDomain{ID: uuid.New(), TenantID: s.tenantID, StoreID: s.storeID, Domain: name, DNSMethod: domain.DNSMethodCloudflare, Status: domain.DomainStatusActive, SSLStatus: domain.SSLStatusActive}
+		target := "edge.dev.example.test"
+		if i == 3 {
+			target = "edge.production.example.test"
+			d.Status = domain.DomainStatusPending
+		}
+		d.CnameTarget = &target
 		if i == 0 {
 			d.Status = domain.DomainStatusPending
 			d.SSLStatus = domain.SSLStatusPending
@@ -70,12 +76,12 @@ func TestDomainSetupBatchIncludesUnfinishedCredentialsAndBoundsWork(t *testing.T
 		}
 		require.NoError(t, repo.Create(t.Context(), db, d))
 	}
-	rows, err := repo.ListNeedingSetup(t.Context(), db, 100)
+	rows, err := repo.ListNeedingSetup(t.Context(), db, "edge.dev.example.test", 100)
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
 	require.Equal(t, "pending.example.test", rows[0].Domain)
 	require.Equal(t, "cleanup.example.test", rows[1].Domain)
-	rows, err = repo.ListNeedingSetup(t.Context(), db, 1)
+	rows, err = repo.ListNeedingSetup(t.Context(), db, "edge.dev.example.test", 1)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 }

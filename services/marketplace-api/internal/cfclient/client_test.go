@@ -159,3 +159,44 @@ func TestApexOf(t *testing.T) {
 		t.Fatal("expected error for tldless input")
 	}
 }
+
+func TestAddDomainCreatesCloudFrontOwnershipTXTAndReusesIt(t *testing.T) {
+	writes := 0
+	records := []dnsRecord{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/zones" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "result": []map[string]string{{"id": fakeZoneID}}})
+			return
+		}
+		if r.Method == http.MethodGet {
+			result := []dnsRecord{}
+			if r.URL.Query().Get("type") == "TXT" {
+				result = records
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "result": result})
+			return
+		}
+		var in dnsRecordRequest
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			t.Error(err)
+		}
+		if in.Type == "TXT" {
+			if in.Name != "_cf-challenge.example.com" || in.Content != "d111.cloudfront.net" {
+				t.Errorf("wrong ownership proof: %+v", in)
+			}
+			writes++
+			records = []dnsRecord{{ID: fakeRecordID, Type: "TXT", Name: in.Name, Content: in.Content}}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "result": map[string]string{"id": fakeRecordID}})
+	}))
+	defer srv.Close()
+	c := New("edge.example.test", WithBaseURL(srv.URL), WithOwnershipTarget("d111.cloudfront.net"))
+	for range 2 {
+		if _, _, err := c.AddDomain(t.Context(), "example.com", "synthetic-token"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if writes != 1 {
+		t.Fatalf("ownership TXT writes=%d, want one idempotent write", writes)
+	}
+}

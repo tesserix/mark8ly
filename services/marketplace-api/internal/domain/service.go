@@ -163,6 +163,16 @@ func (s *Service) RefreshCertStatus(ctx context.Context, storeID, id uuid.UUID) 
 		return d, nil
 	}
 	if d.CertSecretName == nil || d.CertStatus == "failed" {
+		if d.DNSMethod == DNSMethodCloudflare && s.cf != nil {
+			d, err = s.registerWithCloudflare(ctx, d)
+			if err != nil {
+				return nil, err
+			}
+			if d.Status == DomainStatusError {
+				return d, nil
+			}
+			d.Status = DomainStatusActive
+		}
 		res, provisionErr := s.provisioner.Provision(ctx, d.Domain)
 		if provisionErr != nil {
 			message := provisionErr.Error()

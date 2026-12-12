@@ -7,18 +7,27 @@
 // Google's own `error` param. Anything else (unavailable, internal_error,
 // an unknown code) gets the generic line.
 const COGNITO_GOOGLE_ERROR_COPY: Record<string, string> = {
+  google_identity_mismatch:
+    "Choose the Google account with the same email as your signed-in account. Nothing was changed.",
+  google_link_incomplete:
+    "Google is linked and password access is disabled, but credential cleanup is incomplete. Return to Security and finish switching to Google.",
+  reauthentication_required:
+    "Sign in again before changing your sign-in method.",
+  no_session: "Sign in before changing your sign-in method.",
   no_account:
     "There's no mark8ly seller account for this Google email. Sign up to create your store.",
   account_disabled: "This account is disabled. Contact support.",
   email_not_verified: "Your Google account's email isn't verified.",
   invalid_state: "That sign-in link expired. Try again.",
   google_failed: "Google sign-in didn't complete. Try again.",
-  not_member: "We couldn't find a store for this account. Did you finish onboarding?",
+  not_member:
+    "We couldn't find a store for this account. Did you finish onboarding?",
 };
 
 export function messageForCognitoGoogleError(code: string): string {
   return (
-    COGNITO_GOOGLE_ERROR_COPY[code] ?? "Sign-in is unavailable right now. Try again shortly."
+    COGNITO_GOOGLE_ERROR_COPY[code] ??
+    "Sign-in is unavailable right now. Try again shortly."
   );
 }
 

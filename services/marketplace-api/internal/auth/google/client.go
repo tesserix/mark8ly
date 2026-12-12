@@ -13,6 +13,7 @@ import (
 
 // Claims is what a verified Google id_token tells us.
 type Claims struct {
+	Subject       string `json:"sub"`
 	Email         string `json:"email"`
 	EmailVerified bool   `json:"email_verified"`
 }

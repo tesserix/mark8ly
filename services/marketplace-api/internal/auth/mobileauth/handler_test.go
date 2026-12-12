@@ -129,8 +129,8 @@ func newRig(t *testing.T) *rig {
 		tenants:  &fakeTenants{list: []teamproxy.TenantMembership{{TenantID: "tenant-1", Name: "Bondi", Role: "owner"}}},
 		codec:    NewCodec(mgr),
 		sellers:  &fakeSellers{uid: "user-1", enabled: true},
-		google:   &fakeIDToken{claims: &SocialClaims{Email: "Seller@Example.com", EmailVerified: true}},
-		apple:    &fakeIDToken{claims: &SocialClaims{Email: "seller@example.com", EmailVerified: true}},
+		google:   &fakeIDToken{claims: &SocialClaims{Subject: "google-owner", Email: "Seller@Example.com", EmailVerified: true}},
+		apple:    &fakeIDToken{claims: &SocialClaims{Subject: "apple-owner", Email: "seller@example.com", EmailVerified: true}},
 	}
 	h := New(Config{
 		Password: r.pw, Complete: r.complete, Tenants: r.tenants, EmailOTP: r.otp,

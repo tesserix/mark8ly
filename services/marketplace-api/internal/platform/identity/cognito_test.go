@@ -89,6 +89,9 @@ func (f *fakeCognito) AdminSetUserPassword(_ context.Context, in *cip.AdminSetUs
 		return nil, errors.New("password must be permanent")
 	}
 	u := f.users[*in.Username]
+	if u == nil {
+		_, u = f.userBySub(*in.Username)
+	}
 	u.password, u.status = *in.Password, types.UserStatusTypeConfirmed
 	return &cip.AdminSetUserPasswordOutput{}, nil
 }
@@ -195,7 +198,7 @@ func (f *fakeIdentities) delete(_ context.Context, sub string) error {
 
 func newTestCognito() (*Cognito, *fakeCognito, *fakeIdentities) {
 	api, ids := newFakeCognito(), &fakeIdentities{}
-	return &Cognito{api: api, ids: ids, poolID: testPool, clientID: testClient}, api, ids
+	return &Cognito{api: api, ids: ids, links: &memoryGoogleLinks{}, poolID: testPool, clientID: testClient}, api, ids
 }
 
 func attr(attrs []types.AttributeType, name string) string {

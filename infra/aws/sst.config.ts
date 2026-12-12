@@ -174,7 +174,7 @@ export default $config({
     // Merchant app OAuth clients (iOS, Android) in Google project
     // mark8ly-prod. The web client (GOOGLE_CLIENT_ID) is accepted too.
     // Empty keeps app Google sign-in off ("not available yet").
-    const mobileGoogleClientIds: string[] = [];
+    const mobileGoogleClientIds: string[] = ["290737078562-h93d4g6fm3pbhu7soohc1igu7cq0qvtv.apps.googleusercontent.com"]; // iOS; Android sign-in uses the web client as audience
     const googleSignin = true; // prod client: Google project mark8ly-prod, redirect admin.mark8ly.com/auth/google/callback
     const marketplaceSecrets: Record<string, string> = {
       DATABASE_URL: "marketplace-api/database-url",

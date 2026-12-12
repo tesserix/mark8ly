@@ -291,60 +291,42 @@ func (s *Service) Add(ctx context.Context, in AddInput) (*CustomDomain, error) {
 	}
 
 	if method == DNSMethodCloudflare && s.cf != nil {
-		go s.registerWithCloudflare(d.ID, d.StoreID, domainStr, tokenRef)
+		return s.registerWithCloudflare(ctx, d)
 	}
-
 	return d, nil
 }
 
-func (s *Service) registerWithCloudflare(id, storeID uuid.UUID, domainStr, tokenRef string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+// Registration finishes within the request; Lambda may freeze background work after returning.
+func (s *Service) registerWithCloudflare(ctx context.Context, d *CustomDomain) (*CustomDomain, error) {
+	callCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-
-	apiToken, err := s.resolveToken(ctx, tokenRef)
+	apiToken, err := s.resolveToken(callCtx, d.CFAPITokenRef)
+	message := ""
 	if err != nil {
-		s.logger.Error("cloudflare token: resolve failed", "domain", domainStr, "err", err)
-		errMsg := "Could not retrieve the saved Cloudflare token. Re-add the domain with a fresh token."
-		updated := &CustomDomain{
-			ID:           id,
-			StoreID:      storeID,
-			Status:       DomainStatusError,
-			ErrorMessage: &errMsg,
-			UpdatedAt:    time.Now(),
+		s.logger.Error("cloudflare token: resolve failed", "domain", d.Domain, "err", err)
+		message = "Could not retrieve the saved Cloudflare token. Re-add the domain with a fresh token."
+	} else {
+		var zoneID, recordID string
+		zoneID, recordID, err = s.cf.AddDomain(callCtx, d.Domain, apiToken)
+		if err != nil {
+			s.logger.Error("cloudflare add domain failed", "domain", d.Domain, "err", err)
+			message = err.Error()
+		} else {
+			d.CloudflareZoneID = &zoneID
+			d.CloudflareDNSRecordID = &recordID
+			d.Status = DomainStatusVerifying
+			d.ErrorMessage = nil
 		}
-		_ = s.repo.Update(ctx, s.db, updated)
-		return
 	}
-
-	zoneID, dnsRecordID, err := s.cf.AddDomain(ctx, domainStr, apiToken)
-	if err != nil {
-		s.logger.Error("cloudflare add domain failed", "domain", domainStr, "err", err)
-		errMsg := err.Error()
-		updated := &CustomDomain{
-			ID:           id,
-			StoreID:      storeID,
-			Status:       DomainStatusError,
-			ErrorMessage: &errMsg,
-			UpdatedAt:    time.Now(),
-		}
-		if updateErr := s.repo.Update(ctx, s.db, updated); updateErr != nil {
-			s.logger.Error("failed to update domain status", "domain", domainStr, "err", updateErr)
-		}
-		return
+	if message != "" {
+		d.Status = DomainStatusError
+		d.ErrorMessage = &message
 	}
-
-	d, err := s.repo.GetByID(ctx, s.db, storeID, id)
-	if err != nil {
-		s.logger.Error("failed to get domain after CF registration", "id", id, "err", err)
-		return
-	}
-	d.CloudflareZoneID = &zoneID
-	d.CloudflareDNSRecordID = &dnsRecordID
-	d.Status = DomainStatusVerifying
 	d.UpdatedAt = time.Now()
 	if err := s.repo.Update(ctx, s.db, d); err != nil {
-		s.logger.Error("failed to update domain after CF registration", "domain", domainStr, "err", err)
+		return nil, err
 	}
+	return d, nil
 }
 
 // Remove deletes a custom domain and tears down its Cloudflare resources.
@@ -552,8 +534,15 @@ func (s *Service) verifyCloudflare(ctx context.Context, d *CustomDomain) (*Custo
 	if s.cf == nil {
 		return nil, fmt.Errorf("cloudflare client not configured")
 	}
-	if d.CloudflareZoneID == nil {
-		return nil, apperrors.ValidationFailed("domain", "domain has not been registered with Cloudflare yet")
+	if d.CloudflareZoneID == nil || d.CloudflareDNSRecordID == nil {
+		var err error
+		d, err = s.registerWithCloudflare(ctx, d)
+		if err != nil {
+			return nil, err
+		}
+		if d.Status == DomainStatusError {
+			return d, nil
+		}
 	}
 
 	apiToken, tokErr := s.resolveToken(ctx, d.CFAPITokenRef)

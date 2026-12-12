@@ -50,26 +50,6 @@ import {
 import { usePersonalisationPreviews } from "@/components/personalisation/usePersonalisationPreviews";
 
 // ---------------------------------------------------------------------------
-// Store slug — client-side resolution via hostname + fallback
-// ---------------------------------------------------------------------------
-
-function resolveSlugClient(): string {
-  if (typeof window === "undefined") return process.env.NEXT_PUBLIC_DEFAULT_STORE_SLUG ?? "default";
-  const host = window.location.hostname;
-  if (host === "localhost" || host === "127.0.0.1") {
-    return process.env.NEXT_PUBLIC_DEFAULT_STORE_SLUG ?? "default";
-  }
-  const parts = host.split(".");
-  if (parts.length >= 2) {
-    const sub = parts[0] ?? "";
-    if (sub && sub !== "www" && sub !== "api" && !sub.endsWith("-admin")) {
-      return sub;
-    }
-  }
-  return process.env.NEXT_PUBLIC_DEFAULT_STORE_SLUG ?? "default";
-}
-
-// ---------------------------------------------------------------------------
 // Address form state
 // ---------------------------------------------------------------------------
 
@@ -179,8 +159,7 @@ function formatPrice(amount: number, currencyCode: string): string {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, subtotal, count, clear, holdExpiresAt } = useCart();
-  const storeSlug = useMemo(() => resolveSlugClient(), []);
+  const { storeSlug, items, subtotal, count, clear, holdExpiresAt } = useCart();
   // Re-signed on render: the URLs are short-lived and uncacheable, so the
   // review shows the buyer their own artwork rather than a dead link
   // (#966). One request for the whole order summary.

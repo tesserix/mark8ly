@@ -78,6 +78,15 @@ config.resolver.extraNodeModules = {
   '@expo/ui': path.dirname(
     require.resolve('@expo/ui/package.json', { paths: [expoRouterDir] }),
   ),
+  // The root package.json installs these two as `file:` links into vendor/
+  // (patched copies). npm creates them as symlinks in node_modules, and the
+  // iOS release build on the macOS runner could not resolve through the
+  // symlink ("Unable to resolve module decode-uri-component" from
+  // query-string, via expo-router), though the same bundle works on Linux.
+  // Point Metro at the real directories. extraNodeModules is only consulted
+  // when normal resolution fails, so where the symlink works nothing changes.
+  'decode-uri-component': path.resolve(monorepoRoot, 'vendor/decode-uri-component'),
+  deepmerge: path.resolve(monorepoRoot, 'vendor/deepmerge'),
 };
 
 config.cacheStores = [

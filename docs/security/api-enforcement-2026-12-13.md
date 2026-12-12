@@ -22,18 +22,25 @@ is disabled and no payload-logging destination is created.
 
 Next.js function URLs remain publicly routable, but middleware rejects dynamic/API
 requests without a CloudFront-generated origin proof. A dedicated 64-character
-random proof is persisted in SSM SecureString, fetched by the existing runtime loader
-and injected by the owning CloudFront functions. It is never a plain Lambda
-environment variable or a public frontend setting. It must not be logged. The proof
+random proof is persisted in SSM SecureString and fetched at runtime by the existing
+application loader and origin-request Lambda@Edge function. Its cache lasts
+at most five minutes; concurrent cold requests coalesce one lookup. Lookup failure
+returns a safe 503 rather than forwarding an unproved request. The proof is never
+embedded in deployed function source, a plain Lambda environment variable or a public
+frontend setting. It must not be logged. The proof
 is shared only within one stage. Existing static/image middleware exclusions remain;
 this proof protects application/API routes, not direct image-optimizer invocations.
-CloudFront overwrites the origin proof and verified viewer headers; incoming copies
+CloudFront overrides viewer identity headers and Lambda@Edge overrides the proof; incoming copies
 cannot choose the quota identity. The API trusts the viewer header only from explicitly
-trusted adapter peers behind its IAM-authenticated function URLs. First adoption publishes the proof with enforcement disabled, waits for the full
+trusted adapter peers behind its IAM-authenticated function URLs.
+
+First adoption publishes the proof with enforcement disabled, waits for the full
 CloudFront deployment, then enables the origin guard in a second deployment. An SSM
 status marker prevents subsequent deployments from disabling it again. The stage is
-not marked deployed until enforcement succeeds. The origin proof
-avoids the 1 MiB body restriction of automatic Lambda@Edge signing.
+not marked deployed until enforcement succeeds. The origin-request association sets
+`includeBody=false`, so original request bodies
+remain untouched and avoid the 1 MiB limit of automatic Lambda@Edge body signing.
+This adds edge invocation cost and a bounded regional SSM lookup on cold cache fills.
 
 ## Quota consistency and failure behavior
 

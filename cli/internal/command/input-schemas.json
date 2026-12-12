@@ -1,4 +1,15 @@
 {
+  "AbandonedCartsHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:674",
+    "fields": [
+      {
+        "name": "limit",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
   "AddDomainRequest": {
     "source": "services/marketplace-api/internal/handlers/admin/domains.go:92",
     "fields": [
@@ -241,6 +252,29 @@
       }
     ]
   },
+  "CampaignHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:690",
+    "fields": [
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page_size",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
   "CancelOrderRequest": {
     "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:95",
     "fields": [
@@ -249,6 +283,29 @@
         "type": "string",
         "required": true,
         "validation": "required"
+      }
+    ]
+  },
+  "ChangePlanHandler.ChangePlanPreflightQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:847",
+    "fields": [
+      {
+        "name": "target_plan",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "target_period",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "requested_currency",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
       }
     ]
   },
@@ -277,6 +334,46 @@
         "type": "string",
         "required": true,
         "validation": "required,uuid"
+      }
+    ]
+  },
+  "CouponHandler.GetQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:608",
+    "fields": [
+      {
+        "name": "usage_page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "CouponHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:602",
+    "fields": [
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "per_page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
       }
     ]
   },
@@ -1369,6 +1466,29 @@
       }
     ]
   },
+  "GiftCardHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:624",
+    "fields": [
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page_size",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
   "InStoreQuoteRequest": {
     "source": "services/marketplace-api/internal/handlers/admin/instore.go:98",
     "fields": [
@@ -1697,6 +1817,23 @@
         "type": "string",
         "required": false,
         "validation": ""
+      }
+    ]
+  },
+  "NotificationsHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1025",
+    "fields": [
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "per_page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
       }
     ]
   },
@@ -2187,6 +2324,17 @@
       }
     ]
   },
+  "ShipmentsHandler.GetByOrderQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:404",
+    "fields": [
+      {
+        "name": "all",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
   "TextColourDTO": {
     "source": "services/marketplace-api/internal/handlers/admin/personalisation_dto.go:63",
     "fields": [
@@ -2212,6 +2360,35 @@
         "type": "string",
         "required": true,
         "validation": "required"
+      }
+    ]
+  },
+  "TicketsHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1003",
+    "fields": [
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page_size",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
       }
     ]
   },
@@ -3159,6 +3336,17 @@
         "type": "string",
         "required": false,
         "validation": ""
+      }
+    ]
+  },
+  "WarehousesHandler.ListQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:564",
+    "fields": [
+      {
+        "name": "include_archived",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
       }
     ]
   },

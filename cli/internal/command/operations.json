@@ -37,19 +37,22 @@
     "method": "GET",
     "path": "coupons",
     "description": "Read coupons",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:602"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:602",
+    "query": "CouponHandler.ListQuery"
   },
   {
     "method": "GET",
     "path": "gift-cards",
     "description": "Read gift-cards",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:624"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:624",
+    "query": "GiftCardHandler.ListQuery"
   },
   {
     "method": "GET",
     "path": "campaigns",
     "description": "Read campaigns",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:690"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:690",
+    "query": "CampaignHandler.ListQuery"
   },
   {
     "method": "GET",
@@ -73,13 +76,15 @@
     "method": "GET",
     "path": "tickets",
     "description": "Read tickets",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1003"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1003",
+    "query": "TicketsHandler.ListQuery"
   },
   {
     "method": "GET",
     "path": "notifications",
     "description": "Read notifications",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1025"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1025",
+    "query": "NotificationsHandler.ListQuery"
   },
   {
     "method": "GET",
@@ -103,7 +108,8 @@
     "method": "GET",
     "path": "warehouses",
     "description": "Read warehouses",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:564"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:564",
+    "query": "WarehousesHandler.ListQuery"
   },
   {
     "method": "GET",
@@ -115,7 +121,8 @@
     "method": "GET",
     "path": "abandoned-carts",
     "description": "Read abandoned-carts",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:674"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:674",
+    "query": "AbandonedCartsHandler.ListQuery"
   },
   {
     "method": "GET",
@@ -230,7 +237,8 @@
     "method": "GET",
     "path": "coupons/:id",
     "description": "Read one coupons",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:608"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:608",
+    "query": "CouponHandler.GetQuery"
   },
   {
     "method": "GET",
@@ -320,7 +328,8 @@
     "method": "GET",
     "path": "orders/:id/shipments",
     "description": "Read shipments",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:404"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:404",
+    "query": "ShipmentsHandler.GetByOrderQuery"
   },
   {
     "method": "GET",
@@ -1257,7 +1266,8 @@
     "path": "subscription/change-plan/preflight",
     "description": "deps.ChangePlanHandler.ChangePlanPreflight",
     "source": "services/marketplace-api/internal/handlers/admin/routes.go:847",
-    "scope": "read"
+    "scope": "read",
+    "query": "ChangePlanHandler.ChangePlanPreflightQuery"
   },
   {
     "method": "GET",

@@ -70,7 +70,9 @@ for route in routes:
     if route.get('query'):
         query = route['query']
         if route.get('query_fields'):
-            types[query] = dict(source=route['source'], fields=route['query_fields'])
+            existing = types.get(query, {}).get('fields', [])
+            names = {field['name'] for field in existing}
+            types[query] = dict(source=route['source'], fields=existing + [field for field in route['query_fields'] if field['name'] not in names])
         if query in types:
             op['query'] = query
     if route.get('input'):

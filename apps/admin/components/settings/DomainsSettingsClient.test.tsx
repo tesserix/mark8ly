@@ -29,3 +29,12 @@ it("starts with Cloudflare auto selected first and keeps manual DNS as the secon
   await userEvent.click(auto);
   expect(screen.getByLabelText("Cloudflare API token")).toBeVisible();
 });
+
+it("labels DNS verification separately while HTTPS is pending", () => {
+  render(<DomainsSettingsClient editable domains={[{
+    id: "domain-fixture", domain: "shop.example.test", dns_method: "cloudflare",
+    status: "active", ssl_status: "pending", verified_at: null, created_at: "2026-12-12T00:00:00Z",
+  }]} />);
+  expect(screen.getByText("DNS verified")).toBeVisible();
+  expect(screen.getByText("SSL pending")).toBeVisible();
+});

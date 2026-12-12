@@ -19,6 +19,7 @@ import { Text, FieldInput, SheetActions, SheetActionButton } from "@/components/
 import { theme } from "@/lib/theme";
 import { randomId } from "@/lib/id";
 import { formatMoney } from "@/lib/money";
+import { sheetChrome } from "@/lib/material";
 
 export interface RefundSheetHandle {
   present: () => void;
@@ -167,6 +168,7 @@ export const RefundSheet = forwardRef<RefundSheetHandle, RefundSheetProps>(
 
     return (
       <BottomSheetModal
+        {...sheetChrome}
         ref={modalRef}
         snapPoints={["52%"]}
         enablePanDownToClose={!isSubmitting}

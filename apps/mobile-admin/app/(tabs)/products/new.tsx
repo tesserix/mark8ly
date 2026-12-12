@@ -34,6 +34,7 @@ import { deriveSku } from "@/lib/sku";
 import { getErrorMessage } from "@/lib/product-alerts";
 import type { CategoryRef } from "@repo/mobile-shared/api/schemas/categories";
 import type { ProductStatus } from "@/lib/admin-api/product-status";
+import { controlShape } from "@/lib/material";
 
 /**
  * A DIFFERENT domain from the list screen's, deliberately: this is the set a
@@ -352,7 +353,7 @@ const styles = StyleSheet.create({
   half: { flex: 1 },
   draftBtn: {
     paddingHorizontal: theme.spacing.lg,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     borderWidth: theme.hairline,
     borderColor: theme.colors.border,
     minHeight: 44,
@@ -362,7 +363,7 @@ const styles = StyleSheet.create({
   primaryBtn: {
     flex: 1,
     backgroundColor: theme.colors.accent,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",

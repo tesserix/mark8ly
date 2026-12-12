@@ -45,6 +45,7 @@ import { sortVariants } from "@/components/products/variant-identity";
 import { describeActionFailure } from "@/lib/action-failure-message";
 import type { Product, ProductVariant } from "@repo/mobile-shared/api/types";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
+import { controlShape } from "@/lib/material";
 
 // Every chip except "all" IS a backend status value, so the union says so
 // rather than restating the three literals — a fourth status added to
@@ -713,7 +714,8 @@ const styles = StyleSheet.create({
     right: theme.spacing.lg,
     width: FAB_SIZE,
     height: FAB_SIZE,
-    borderRadius: FAB_SIZE / 2,
+    // Android: Material 3 FAB — 16dp corners on the 56dp square.
+    borderRadius: controlShape.fab ?? FAB_SIZE / 2,
     backgroundColor: theme.colors.accent,
     alignItems: "center",
     justifyContent: "center",

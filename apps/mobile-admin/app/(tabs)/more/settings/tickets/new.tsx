@@ -6,6 +6,7 @@ import { useCreateTicket } from "@/lib/admin-api/ticket-actions";
 import { BackHeader, FieldInput, Screen, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
+import { controlShape } from "@/lib/material";
 
 const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 
@@ -98,7 +99,7 @@ const styles = StyleSheet.create({
   chip: {
     borderWidth: theme.hairline,
     borderColor: theme.colors.border,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.chip,
     paddingHorizontal: theme.spacing.md,
     minHeight: theme.touchTarget,
     justifyContent: "center",
@@ -106,7 +107,7 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: theme.colors.text, borderColor: theme.colors.text },
   btn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

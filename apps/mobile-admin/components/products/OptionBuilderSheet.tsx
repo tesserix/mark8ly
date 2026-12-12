@@ -19,6 +19,7 @@ import { Text, FieldInput, IconButton } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { DISCLOSURE_EASING, DISCLOSURE_EXIT_DURATION } from "./disclosure-motion";
 import type { UpdateProductOptionBody } from "@repo/mobile-shared/api/products";
+import { controlShape, sheetChrome } from "@/lib/material";
 
 /**
  * Turns raw sheet state into the request body — or `null` if the axis isn't
@@ -108,7 +109,12 @@ export const OptionBuilderSheet = forwardRef<OptionBuilderSheetHandle, OptionBui
     };
 
     return (
-      <BottomSheetModal ref={modalRef} snapPoints={["60%"]} enableDynamicSizing={false}>
+      <BottomSheetModal
+        {...sheetChrome}
+        ref={modalRef}
+        snapPoints={["60%"]}
+        enableDynamicSizing={false}
+      >
         <ScrollBody contentContainerStyle={styles.root} keyboardShouldPersistTaps="handled">
           <Text preset="h3" color="text">
             New option
@@ -242,7 +248,7 @@ const styles = StyleSheet.create({
   cancelButton: {
     flex: 1,
     height: 44,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     borderWidth: theme.hairline,
     borderColor: theme.colors.border,
     alignItems: "center",
@@ -251,7 +257,7 @@ const styles = StyleSheet.create({
   confirmButton: {
     flex: 1,
     height: 44,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.accent,
     alignItems: "center",
     justifyContent: "center",

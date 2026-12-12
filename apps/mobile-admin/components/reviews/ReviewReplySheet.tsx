@@ -3,6 +3,7 @@ import { View, Pressable, ActivityIndicator, StyleSheet } from "react-native";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { Text, FieldInput } from "@/components/ui";
 import { theme } from "@/lib/theme";
+import { controlShape, sheetChrome } from "@/lib/material";
 
 const MAX_LEN = 5000;
 
@@ -46,6 +47,7 @@ export const ReviewReplySheet = forwardRef<ReviewReplySheetHandle, ReviewReplySh
 
     return (
       <BottomSheetModal
+        {...sheetChrome}
         ref={modalRef}
         snapPoints={["55%"]}
         enablePanDownToClose
@@ -114,7 +116,7 @@ const styles = StyleSheet.create({
   cancelBtn: {
     flex: 1,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     borderWidth: 1,
     borderColor: theme.colors.border,
     alignItems: "center",
@@ -123,7 +125,7 @@ const styles = StyleSheet.create({
   replyBtn: {
     flex: 1,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

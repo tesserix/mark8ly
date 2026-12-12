@@ -726,10 +726,8 @@ export default $config({
       env: Record<string, $util.Input<string>>,
       secrets: Record<string, string>,
       tesserix?: { role: string },
-      functionName?: string,
     ) =>
       new sst.aws.Function(name, {
-        ...(functionName ? { name: functionName } : {}),
         runtime: "provided.al2023",
         bundle,
         handler: "bootstrap",
@@ -774,8 +772,8 @@ export default $config({
           PLATFORM_COGNITO_CLIENT_ID: TESSERIX_FEDERATION.clientId,
         }
       : {};
-    // Pinned name so tesserix-hosted callers and `aws lambda get-policy` can address it; the first
-    // deploy replaces the function and its URL (the admin site reads the new URL in the same deploy).
+    // Do not rename this function: a new name replaces it and its URL, which leaves the sites unbuilt
+    // at `sst diff` and breaks the targeted migration deploy. Tesserix references its generated ARN.
     const marketplaceAdmin = api(
       "MarketplaceAdmin",
       marketplaceBin,
@@ -783,7 +781,6 @@ export default $config({
       { ...lambdaEnv, ...catalogEnv, ...federationEnv, MODE: "admin" },
       marketplaceSecrets,
       { role: TESSERIX_CALLERS.marketplaceAdmin },
-      `mark8ly-${stage}-marketplace-admin`,
     );
     if (prod) {
       // Resource-policy half of the cross-account call, same conditions as tesserix-home's

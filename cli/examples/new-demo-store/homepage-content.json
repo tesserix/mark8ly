@@ -2,15 +2,27 @@
   "homepage_content": {
     "hero": {
       "enabled": true,
-      "heading": "Everyday essentials. Extraordinary adventures.",
-      "subheading": "Discover our CLI-built development collection. Sample products, real admin workflows, and no real payments.",
-      "eyebrow": "New Demo Store \u00b7 Built with the CLI",
-      "cta_label": "Explore the demo collection",
+      "heading": "Made for everyday adventures.",
+      "subheading": "Thoughtful picks for busy mornings, weekend trails and everything in between. Explore bags, drinkware and footwear in our development demo collection.",
+      "eyebrow": "NEW DEMO STORE \u00b7 EVERYDAY & OUTDOORS",
+      "cta_label": "Shop the collection",
       "cta_url": "/products",
       "aside_image_url": "RESOLVE_UPLOADED_HERO_URL",
-      "aside_image_alt": "Alpine lake and mountains"
+      "aside_image_alt": "Alpine lake and mountains",
+      "cta_secondary_label": "Our story",
+      "cta_secondary_url": "/pages/about"
     },
     "sections": [
+      {
+        "type": "marquee",
+        "items": [
+          "Everyday essentials",
+          "Weekend adventures",
+          "Demo delivery across Australia",
+          "Free demo delivery from AUD 100"
+        ],
+        "speed": "slow"
+      },
       {
         "type": "featured_products",
         "heading": "Made for your everyday",
@@ -24,6 +36,14 @@
       {
         "type": "text",
         "markdown": "## Delivery made simple\n\nStandard demo delivery is AUD 7.95, express is AUD 14.95, and orders from AUD 100 qualify for free delivery.\n\nThis development demonstration uses sample products and nonfunctional test-provider credentials. No real payments or shipments are processed."
+      },
+      {
+        "type": "letter",
+        "eyebrow": "A LITTLE ABOUT US",
+        "title": "Small essentials. More possibilities.",
+        "body": "From your first coffee to your next trail, we bring together useful everyday favourites in one simple collection.\n\nThis is a development demonstration store. Products, prices and delivery options are sample data; payments and shipping providers are in test mode.",
+        "cta_label": "Explore our story",
+        "cta_url": "/pages/about"
       }
     ]
   }

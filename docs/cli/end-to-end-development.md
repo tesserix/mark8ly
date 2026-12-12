@@ -355,3 +355,23 @@ The executed create bodies were:
 ```
 
 Save each named object as its own file; substitute returned IDs. Updates used the corresponding schema fields: segment name/description/rules, coupon title/status=`disabled`, campaign name/content, and text label/help_text/max_length=`60`. Campaigns remained drafts and no send/schedule command ran.
+
+## 13. Configure the shopper storefront through the CLI
+
+`homepage-content.json` configures the hero, primary/secondary calls to action, marquee, three featured products, delivery copy and store story. Resolve `hero.aside_image_url` from `mark8ly get branding` after the hero upload. `storefront-settings.json` configures the announcement link, shopper-facing tagline, footer Shop/Our store/Helpful information navigation and default SEO description. The replay script resolves the uploaded hero as the SEO social image too.
+
+```sh
+mark8ly get general
+mark8ly schema branding
+mark8ly request PATCH general --file cli/examples/new-demo-store/general.json
+mark8ly get branding
+# Replace RESOLVE_UPLOADED_HERO_URL with the returned hero_image_url first.
+mark8ly request PUT branding --file resolved-homepage-content.json
+mark8ly request PUT branding --file cli/examples/new-demo-store/storefront-settings.json
+# Include seo_og_image_url with the returned hero_image_url in a private JSON file.
+mark8ly request PUT branding --file resolved-social-image.json
+mark8ly get branding
+mark8ly get pages
+```
+
+`python3 scripts/cli-demo/setup.py --apply` performs these updates through the CLI and checks persisted homepage, footer and SEO settings. The browser verifier checks the rendered hero/story, calls to action, footer navigation, social metadata, product cards/images, published pages and mobile layout. No storefront settings were changed through the browser.

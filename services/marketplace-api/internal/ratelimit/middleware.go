@@ -1,5 +1,4 @@
-// Package ratelimit provides bounded process-local abuse protection.
-// Global quotas require enforcement at the shared edge or a shared datastore.
+// Package ratelimit provides shared quotas with bounded local development fallbacks.
 package ratelimit
 
 import (
@@ -46,6 +45,25 @@ func buildKeyedLimiter(prefix string, rps float64, burst int, keyFn func(*gin.Co
 	return func(c *gin.Context) {
 		identity := keyFn(c)
 		if identity == "" {
+			c.Next()
+			return
+		}
+		if limiter := shared.Load(); limiter != nil {
+			scope := prefix
+			if prefix == "ip:" {
+				scope += c.Request.Method + ":" + c.FullPath()
+			}
+			allowed, wait, err := limiter.Token(c.Request.Context(), scope, identity, rps, burst)
+			if err != nil {
+				c.Header("Retry-After", "1")
+				c.AbortWithStatusJSON(503, gin.H{"error": "unavailable", "message": "service temporarily unavailable"})
+				return
+			}
+			if !allowed {
+				c.Header("Retry-After", strconv.Itoa(max(1, int(math.Ceil(wait.Seconds())))))
+				c.AbortWithStatusJSON(429, gin.H{"error": "rate_limited", "message": "too many requests, please try again later"})
+				return
+			}
 			c.Next()
 			return
 		}

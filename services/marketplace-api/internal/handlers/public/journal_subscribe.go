@@ -44,7 +44,8 @@ func NewJournalSubscribeHandler(repo journalSubscriber, limiter *journal.RateLim
 // that is already subscribed — so the response never leaks whether an
 // address was previously seen (see #153 requirements).
 func (h *JournalSubscribeHandler) Subscribe(c *gin.Context) {
-	if h.limiter != nil && !h.limiter.Allow(c.ClientIP()) {
+	if h.limiter != nil && !h.limiter.AllowContext(c.Request.Context(), c.ClientIP()) {
+		c.Header("Retry-After", "60")
 		c.AbortWithStatusJSON(http.StatusTooManyRequests, journalErrEnvelope(
 			apperrors.CodeRateLimited, "too many requests, please try again later"))
 		return

@@ -25,6 +25,10 @@ export async function middleware(req: NextRequest) {
     const { ensureAwsRuntime } = await import("@repo/aws-runtime");
     await ensureAwsRuntime();
   }
+  if (process.env.ORIGIN_GUARD_REQUIRED === "true") {
+    const { isTrustedOrigin } = await import("@repo/aws-runtime");
+    if (!(await isTrustedOrigin(req.headers))) return new NextResponse(null, {status:403});
+  }
   // The nonce is per request, so the CSP can only be issued here — a
   // static next.config header cannot carry one.
   const nonce = newNonce();

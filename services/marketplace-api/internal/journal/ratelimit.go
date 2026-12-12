@@ -1,6 +1,7 @@
 package journal
 
 import (
+	"context"
 	"time"
 
 	"github.com/mark8ly/marketplace-api/internal/ratelimit"
@@ -14,12 +15,15 @@ const SubscribeRateWindow = 10 * time.Minute
 // SubscribeRateWindow before Allow starts returning false.
 const SubscribeRateMax = 5
 
-// RateLimiter is bounded process-local abuse protection for public subscriptions.
-// A shared edge or datastore is required for an estate-wide quota.
+// RateLimiter enforces a shared sliding window for public subscriptions.
 type RateLimiter struct{ window *ratelimit.Window }
 
 func NewRateLimiter() *RateLimiter {
-	return &RateLimiter{window: ratelimit.NewWindow(SubscribeRateWindow, SubscribeRateMax)}
+	return &RateLimiter{window: ratelimit.NewWindow(SubscribeRateWindow, SubscribeRateMax, "journal-subscription")}
 }
 
 func (r *RateLimiter) Allow(ip string) bool { return r.window.Allow(ip) }
+
+func (r *RateLimiter) AllowContext(ctx context.Context, ip string) bool {
+	return r.window.AllowContext(ctx, ip)
+}

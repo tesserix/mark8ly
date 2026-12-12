@@ -1,0 +1,60 @@
+name: Purge Mark8ly historical logs
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        type: choice
+        required: true
+        options: [development, production]
+      cutoff:
+        description: Reviewed UTC cutoff; newer streams and ingestion are excluded
+        type: string
+        required: true
+      plan_sha256:
+        description: SHA-256 of the owner-approved metadata plan
+        type: string
+        required: true
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: mark8ly-log-purge-${{ inputs.stage }}
+  cancel-in-progress: false
+jobs:
+  purge:
+    name: Delete only streams in the approved plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: ${{ inputs.stage }}
+    env:
+      STAGE: ${{ inputs.stage }}
+      CUTOFF: ${{ inputs.cutoff }}
+      PLAN_SHA256: ${{ inputs.plan_sha256 }}
+      ACCOUNT: ${{ inputs.stage == 'production' && '838547582458' || '737498657979' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: arn:aws:iam::${{ env.ACCOUNT }}:role/github-deploy
+          aws-region: ap-south-1
+      - name: Recreate the metadata-only plan and verify approved scope
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$PLAN_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          python3 scripts/security/historical-logs.py --stage "$STAGE" --cutoff "$CUTOFF" --plan "$RUNNER_TEMP/purge-plan.json"
+          actual=$(sha256sum "$RUNNER_TEMP/purge-plan.json" | cut -d ' ' -f 1)
+          if [ "$actual" != "$PLAN_SHA256" ]; then
+            echo "::error::Log inventory changed. Review the captured metadata plan; no streams were deleted."
+            exit 1
+          fi
+      - name: Capture stream and group metadata before deletion
+        if: ${{ always() }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: historical-log-purge-metadata-${{ inputs.stage }}
+          path: ${{ runner.temp }}/purge-plan.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Apply the approved plan
+        run: python3 scripts/security/historical-logs.py --stage "$STAGE" --plan "$RUNNER_TEMP/purge-plan.json" --apply-sha256 "$PLAN_SHA256"

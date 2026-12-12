@@ -51,6 +51,7 @@ export default defineConfig({
       "@repo/ui/role-badge": path.resolve(__dirname, "../../packages/ui/src/role-badge.tsx"),
       "@repo/ui/app-store-badges": path.resolve(__dirname, "../../packages/ui/src/app-store-badges.tsx"),
       "@repo/ui/status-dot": path.resolve(__dirname, "../../packages/ui/src/status-dot.tsx"),
+      "@repo/ui/auth/linked-providers-panel": path.resolve(__dirname, "../../packages/ui/src/auth/linked-providers-panel.tsx"),
       "@repo/ui/auth/csrf": path.resolve(__dirname, "../../packages/ui/src/auth/csrf.ts"),
       "@repo/ui/field": path.resolve(__dirname, "../../packages/ui/src/field.tsx"),
       "@repo/ui/image-crop-dialog": path.resolve(__dirname, "../../packages/ui/src/image-crop-dialog.tsx"),

@@ -63,16 +63,32 @@ export async function GET(req: Request): Promise<Response> {
     return toLogin({ error: code });
   }
 
-  if (url.searchParams.get("error")) return fail("google_failed");
+  const cancelled = url.searchParams.has("error");
 
   const code = url.searchParams.get("code") ?? "";
   const state = url.searchParams.get("state") ?? "";
   // No binding means this browser did not start the attempt: refuse here
   // rather than spend a backend call on a certain invalid_state.
-  if (!code || !state || !binding) return fail("invalid_state");
+  if ((!code && !cancelled) || !state || !binding) return fail("invalid_state");
 
-  const result = await finishCognitoGoogleSignIn({ code, state, binding });
-  if (!result.ok) return fail(result.code, result.storeSlug);
+  const result = await finishCognitoGoogleSignIn({ code, state, binding, ...(cancelled?{cancelled:true}:{}) });
+  if (!result.ok) {
+    if (result.linkReturnTo) {
+      const safe = sanitizeReturnUrl(result.linkReturnTo);
+      if (safe) {
+        const target = new URL(safe);
+        if (
+          target.pathname === "/settings/security" &&
+          classifyAdminHost(target.host).kind !== "unknown"
+        ) {
+          clearBinding();
+          target.searchParams.set("google_link_error", result.code);
+          return NextResponse.redirect(target, { status: 303 });
+        }
+      }
+    }
+    return fail(result.code, result.storeSlug);
+  }
 
   if (result.kind === "shopper") {
     if (!SLUG.test(result.storeSlug) || !storeBase) return fail("internal_error");
@@ -86,6 +102,19 @@ export async function GET(req: Request): Promise<Response> {
     );
   }
   clearBinding();
+
+  if (result.kind === "linked" || result.kind === "link_cancelled") {
+    const target = sanitizeReturnUrl(result.returnTo);
+    if (!target) return fail("invalid_state");
+    const destination = new URL(target);
+    if (
+      destination.pathname !== "/settings/security" ||
+      classifyAdminHost(destination.host).kind === "unknown"
+    )
+      return fail("invalid_state");
+    destination.searchParams.set(result.kind === "linked" ? "google_linked" : "google_link_cancelled", "1");
+    return NextResponse.redirect(destination, { status: 303 });
+  }
 
   // Seller. Like the password form's goToDestination, a return_to on a
   // store's own admin host wins; otherwise a multi-store account picks.

@@ -15,8 +15,9 @@ import (
 // under its raw id rather than vanishing from a list the merchant uses
 // to audit account access).
 type LinkedProvider struct {
-	ProviderID string `json:"provider_id"`     // "password" or "google.com" or "apple.com"
-	Email      string `json:"email,omitempty"` // empty when the provider asserted none
+	PasswordRemovalPending bool   `json:"password_removal_pending,omitempty"`
+	ProviderID             string `json:"provider_id"`     // "password" or "google.com" or "apple.com"
+	Email                  string `json:"email,omitempty"` // empty when the provider asserted none
 }
 
 type providersResponse struct {

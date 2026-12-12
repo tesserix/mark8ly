@@ -6,27 +6,18 @@
 
 ## Download the latest CLI
 
-The default download is the [latest successful development build](https://github.com/tesserix/mark8ly/releases?q=cli-v&expanded=true). Every successful `main` CLI build publishes a development prerelease such as `1.0.0-dev.gCOMMIT`; the download instructions select the newest build automatically.
+Download the [latest tested production CLI release](https://github.com/tesserix/mark8ly/releases/latest). These links automatically follow the newest stable production release. Only artifacts published after successful CLI checks and an approved production rollout are offered here.
 
-| Platform | Development archive | Download |
+| Platform | Production archive | Download |
 | --- | --- | --- |
-| macOS — Apple Silicon | `mark8ly_darwin_arm64.tar.gz` | [Development builds](https://github.com/tesserix/mark8ly/releases?q=cli-v&expanded=true) |
-| macOS — Intel | `mark8ly_darwin_amd64.tar.gz` | [Development builds](https://github.com/tesserix/mark8ly/releases?q=cli-v&expanded=true) |
-| Linux — ARM64 | `mark8ly_linux_arm64.tar.gz` | [Development builds](https://github.com/tesserix/mark8ly/releases?q=cli-v&expanded=true) |
-| Linux — x86-64 / Windows WSL | `mark8ly_linux_amd64.tar.gz` | [Development builds](https://github.com/tesserix/mark8ly/releases?q=cli-v&expanded=true) |
+| macOS — Apple Silicon | `mark8ly_darwin_arm64.tar.gz` | [Latest production](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_darwin_arm64.tar.gz) |
+| macOS — Intel | `mark8ly_darwin_amd64.tar.gz` | [Latest production](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_darwin_amd64.tar.gz) |
+| Linux — ARM64 | `mark8ly_linux_arm64.tar.gz` | [Latest production](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_linux_arm64.tar.gz) |
+| Linux — x86-64 / Windows WSL | `mark8ly_linux_amd64.tar.gz` | [Latest production](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_linux_amd64.tar.gz) |
 
-For a direct download with GitHub CLI, select your archive from the table and run:
+[Production checksums](https://github.com/tesserix/mark8ly/releases/latest/download/SHA256SUMS) · [Production build metadata](https://github.com/tesserix/mark8ly/releases/latest/download/build.json)
 
-```sh
-archive=mark8ly_darwin_arm64.tar.gz
-dev_tag=$(gh release list --repo tesserix/mark8ly --limit 100 --exclude-drafts --json tagName --jq '[.[] | select(.tagName | test("^cli-v[0-9]+\\.[0-9]+\\.[0-9]+-dev\\.g[0-9a-f]{12}$"))][0].tagName')
-test -n "$dev_tag" && test "$dev_tag" != null
-gh release download "$dev_tag" --repo tesserix/mark8ly --pattern "$archive" --pattern SHA256SUMS --pattern build.json
-```
-
-### Production releases
-
-Use the [latest stable production release](https://github.com/tesserix/mark8ly/releases/latest) explicitly when targeting production. Stable versions (`v1.0.0`, `v1.0.1`, …) publish only after an approved production promotion succeeds. GitHub's `releases/latest` pointer follows production only; development downloads use the selection above.
+**Availability:** downloads become available with the first approved production CLI release. Until then, no production CLI artifact is published. These links never select a development build or prerelease.
 
 [Install, authenticate and use the CLI](cli/README.md) · [Development-store walkthrough](docs/cli/end-to-end-development.md) · [Release/channel policy](docs/cli/aws-release.md)
 

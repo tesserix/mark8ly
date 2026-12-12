@@ -2,14 +2,16 @@
 
 ## Download and install
 
-By default, download the [latest successful development build](https://github.com/tesserix/mark8ly/releases?q=cli-v&expanded=true). Main builds are named `1.0.0-dev.gCOMMIT` and tagged `cli-v1.0.0-dev.gCOMMIT`. The command below automatically selects the newest development build whenever it is run.
+Download the [latest tested production CLI release](https://github.com/tesserix/mark8ly/releases/latest). The [platform archive links](../README.md#download-the-latest-cli), checksums and build metadata automatically follow the newest stable production release. README downloads offer production artifacts only.
 
-Download the matching archive, `SHA256SUMS` and `build.json` from the newest development release page. With GitHub CLI, the latest development build can be selected without hard-coding a commit:
+**Availability:** the first production CLI package is published only after an approved production rollout succeeds. If no production release exists, the download is unavailable; it never falls back to a development build.
+
+For macOS Apple Silicon, download and verify the latest production package with GitHub CLI:
 
 ```sh
-dev_tag=$(gh release list --repo tesserix/mark8ly --limit 100 --exclude-drafts --json tagName --jq '[.[] | select(.tagName | test("^cli-v[0-9]+\\.[0-9]+\\.[0-9]+-dev\\.g[0-9a-f]{12}$"))][0].tagName')
-test -n "$dev_tag" && test "$dev_tag" != null
-gh release download "$dev_tag" --repo tesserix/mark8ly --pattern mark8ly_darwin_arm64.tar.gz --pattern SHA256SUMS --pattern build.json
+set -e
+release_tag=$(gh api repos/tesserix/mark8ly/releases/latest --jq '.tag_name')
+gh release download "$release_tag" --repo tesserix/mark8ly --pattern mark8ly_darwin_arm64.tar.gz --pattern SHA256SUMS --pattern build.json
 shasum -a 256 --check --ignore-missing SHA256SUMS
 tar -xzf mark8ly_darwin_arm64.tar.gz
 mkdir -p "$HOME/.local/bin"
@@ -18,21 +20,15 @@ export PATH="$HOME/.local/bin:$PATH"
 mark8ly --version
 ```
 
-Use the platform archive names in the [root download table](../README.md#download-the-latest-cli). Release notes and archive README links are pinned to the build's source commit.
+Use the archive matching your platform from the [root download table](../README.md#download-the-latest-cli). Release notes and archive README links are pinned to the build's source commit.
 
-### Production releases
-
-Choose the [latest stable production release](https://github.com/tesserix/mark8ly/releases/latest) explicitly for production. GitHub's `releases/latest/download/ARCHIVE` links follow production only. Stable `v1.0.0`, `v1.0.1`, … releases publish after an approved production rollout; development builds do not advance that pointer.
-
-The `CLI` workflow tests, cross-builds and publishes development prereleases on main. Production promotion allocates the first `1.0.0`, increments the patch for each new promoted source, and reuses the same version on retry. Explicit source-version major/minor bumps establish a new series. The production approval gate remains in place. Publication verifies the successful `deployed/production` status before uploading a stable release. Failed tests/deployments cannot publish a stable CLI. Runtime changes still need their server deployment; compare `version --server`.
+Stable releases start at `v1.0.0` and increment for each new production promotion. Publication requires successful package checks and the exact source commit's successful `deployed/production` status. Development builds cannot advance GitHub's stable/latest pointer. See the [release/channel policy](../docs/cli/aws-release.md) for contributor build details. Runtime changes still need their server deployment; compare `version --server`.
 
 The CLI connects to one store through your normal browser sign-in. It can configure a store, upload images, use store admin operations, import/export products, and watch setup progress.
 
 ```sh
-make cli-install
-export PATH="$HOME/.local/bin:$PATH"
-mark8ly version
-mark8ly login https://new-demo-store-admin.dev.mark8ly.com
+mark8ly --version
+mark8ly login https://your-store-admin.mark8ly.com
 mark8ly status
 mark8ly help request
 mark8ly schema products

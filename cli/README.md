@@ -1,5 +1,29 @@
 # Mark8ly CLI
 
+## Download and install
+
+Use the [latest CLI release](https://github.com/tesserix/mark8ly/releases/latest) or the [platform download table in the root README](../README.md#download-the-latest-cli). Each successful `main` CLI build publishes standalone macOS/Linux packages, `SHA256SUMS` and `build.json`. The stable latest links update automatically only after tests, packaging and complete asset upload succeed. Release notes and the archive README link to the exact build's documentation. Previous builds remain available by their `cli-vVERSION-COMMIT` release tags.
+
+Apple Silicon example (use your platform's archive name from the table):
+
+```sh
+curl -fLO https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_darwin_arm64.tar.gz
+curl -fLO https://github.com/tesserix/mark8ly/releases/latest/download/SHA256SUMS
+awk '$2 == "mark8ly_darwin_arm64.tar.gz" {print}' SHA256SUMS | shasum -a 256 -c -
+tar -xzf mark8ly_darwin_arm64.tar.gz
+mkdir -p "$HOME/.local/bin"
+install -m 0755 mark8ly "$HOME/.local/bin/mark8ly"
+export PATH="$HOME/.local/bin:$PATH"
+mark8ly version
+mark8ly login https://new-demo-store-admin.dev.mark8ly.com/
+mark8ly status
+mark8ly version --server
+```
+
+No Go/Node installation is needed for downloaded packages. Add the PATH export to your shell configuration for future terminals. Packages are currently unsigned; verify the checksum and source revision. Windows users can run the Linux package inside WSL; copy the printed login URL into the browser if it does not open automatically. Native Windows builds will require Windows credential ACL support before publication.
+
+The `CLI` workflow tests a native package, cross-builds all four targets and preserves PR packages as artifacts. Its publication job runs only for successful pushes to this repository's `main`, with narrowly scoped release permission. It validates checksums/source, uploads a draft release and then publishes it. Superseded builds cannot move latest backwards. Runtime fixes still require the corresponding server deployment; compare `version --server` before testing a release.
+
 Version 0.3.0 connects to one store through your normal browser sign-in. It can configure a store, upload images, use store admin operations, import/export products, and watch setup progress.
 
 ```sh

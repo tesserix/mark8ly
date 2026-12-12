@@ -123,3 +123,44 @@ func TestAddCompletesCloudflareRegistrationBeforeReturning(t *testing.T) {
 		t.Fatal("incorrect scoped credential handling")
 	}
 }
+
+type registrationProvisioner struct {
+	calls int
+	ready bool
+	err   error
+}
+
+func (p *registrationProvisioner) Provision(context.Context, string) (*ProvisionResult, error) {
+	p.calls++
+	return &ProvisionResult{CertSecretName: "tenant-fixture"}, p.err
+}
+func (p *registrationProvisioner) Deprovision(context.Context, string) error { return nil }
+func (p *registrationProvisioner) CertStatus(context.Context, string) (bool, string, error) {
+	return p.ready, "Certificate is being issued", p.err
+}
+func TestCloudflareSSLRefreshRecoversProvisioningAndPersistsReady(t *testing.T) {
+	d := newTestDomain(DomainStatusActive, SSLStatusPending)
+	d.DNSMethod = DNSMethodCloudflare
+	p := &registrationProvisioner{ready: true}
+	svc := NewService(ServiceConfig{Repo: newMemRepo(d), Provisioner: p, Logger: newSilentLogger()})
+	out, err := svc.RefreshCertStatus(t.Context(), d.StoreID, d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.calls != 1 || out.SSLStatus != SSLStatusActive || out.CertStatus != "ready" || out.CertSecretName == nil {
+		t.Fatalf("SSL refresh did not recover: calls=%d ssl=%s cert=%s", p.calls, out.SSLStatus, out.CertStatus)
+	}
+}
+func TestSSLRefreshPersistsProvisioningFailure(t *testing.T) {
+	d := newTestDomain(DomainStatusActive, SSLStatusPending)
+	d.DNSMethod = DNSMethodCloudflare
+	p := &registrationProvisioner{err: errors.New("certificate service unavailable")}
+	svc := NewService(ServiceConfig{Repo: newMemRepo(d), Provisioner: p, Logger: newSilentLogger()})
+	out, err := svc.RefreshCertStatus(t.Context(), d.StoreID, d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.CertStatus != "failed" || out.CertError == nil || *out.CertError != p.err.Error() || out.SSLStatus == SSLStatusActive {
+		t.Fatal("certificate failure was hidden")
+	}
+}

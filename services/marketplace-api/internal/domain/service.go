@@ -159,8 +159,22 @@ func (s *Service) RefreshCertStatus(ctx context.Context, storeID, id uuid.UUID) 
 	if err != nil {
 		return nil, err
 	}
-	if s.provisioner == nil || d.DNSMethod != DNSMethodManual {
+	if s.provisioner == nil || d.Status != DomainStatusActive {
 		return d, nil
+	}
+	if d.CertSecretName == nil || d.CertStatus == "failed" {
+		res, provisionErr := s.provisioner.Provision(ctx, d.Domain)
+		if provisionErr != nil {
+			message := provisionErr.Error()
+			d.CertError = &message
+			d.CertStatus = "failed"
+			d.UpdatedAt = time.Now()
+			if err := s.repo.Update(ctx, s.db, d); err != nil {
+				return nil, err
+			}
+			return d, nil
+		}
+		d.CertSecretName = &res.CertSecretName
 	}
 	ready, message, err := s.provisioner.CertStatus(ctx, d.Domain)
 	if err != nil {

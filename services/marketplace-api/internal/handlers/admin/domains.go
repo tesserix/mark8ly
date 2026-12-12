@@ -57,6 +57,9 @@ func (h *DomainsHandler) toDomainResponse(d domain.CustomDomain) DomainResponse 
 		Error:       d.ErrorMessage,
 		CreatedAt:   d.CreatedAt.Format("2006-01-02T15:04:05Z"),
 	}
+	if resp.Error == nil {
+		resp.Error = d.CertError
+	}
 	if d.VerifiedAt != nil {
 		t := d.VerifiedAt.Format("2006-01-02T15:04:05Z")
 		resp.VerifiedAt = &t

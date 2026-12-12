@@ -122,7 +122,6 @@ func (s *Service) JoinStore(ctx context.Context, input JoinStoreInput, c *gin.Co
 
 	s.logger.Info("customer joined store",
 		"store_id", input.StoreID,
-		"email", email,
 		"profile_id", result.ID,
 	)
 
@@ -137,12 +136,10 @@ func (s *Service) JoinStore(ctx context.Context, input JoinStoreInput, c *gin.Co
 			StoreID:        input.StoreID,
 			ForceActorType: audit.ActorSystem,
 			Action:         "customer.signed_up",
-			ResourceType:   "customer",
-			ResourceID:     result.ID.String(),
+			ResourceType:   "customer", ResourceID: result.ID.String(),
 			Metadata: map[string]any{
 				"email":  email,
-				"source": "storefront",
-			},
+				"source": "storefront"},
 		})
 	}
 

@@ -324,8 +324,9 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 		// platform should be visible in the logs, not only in config.
 		if s.logger != nil {
 			s.logger.Warn("autologin: demo account — new-device check and email OTP skipped",
-				"email", id.Email, "user_id", id.UID,
-				"tenant_id", req.WorkspaceTenant, "ip", req.IPAddress)
+				"user_id", id.UID,
+				"tenant_id", req.WorkspaceTenant,
+				"ip", req.IPAddress)
 		}
 	case s.devices != nil:
 		isNew, err := s.devices.Evaluate(ctx, deviceguard.Login{

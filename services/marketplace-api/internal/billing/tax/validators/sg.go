@@ -31,9 +31,7 @@ type SGValidator struct {
 
 // NewSG constructs the validator.
 func NewSG(client *http.Client, baseURL string) *SGValidator {
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client = registryClient(client)
 	if baseURL == "" {
 		baseURL = ACRABaseURL
 	}

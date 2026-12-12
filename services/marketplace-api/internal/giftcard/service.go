@@ -481,7 +481,8 @@ func (s *Service) sendDeliveryIfPossible(ctx context.Context, gc *GiftCard) {
 		StorefrontURL: storefrontURL,
 	}); err != nil {
 		s.logger.Error("giftcard: delivery email failed",
-			"card_id", gc.ID, "recipient", *gc.RecipientEmail, "err", err)
+			"card_id", gc.ID,
+			"err", err)
 	}
 }
 

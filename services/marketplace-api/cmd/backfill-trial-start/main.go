@@ -37,6 +37,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"github.com/mark8ly/marketplace-api/pkg/logger"
 	"log/slog"
 	"os"
 	"time"
@@ -60,7 +61,7 @@ func main() {
 	flag.BoolVar(&apply, "apply", false, "actually write rows (default: report only)")
 	flag.Parse()
 
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := logger.New(os.Getenv("ENV"))
 
 	databaseURL := os.Getenv("DATABASE_URL")
 	if databaseURL == "" {

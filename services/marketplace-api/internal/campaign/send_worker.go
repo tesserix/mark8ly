@@ -266,7 +266,6 @@ func (w *SendWorker) dispatchCampaign(ctx context.Context, c Campaign) error {
 			if err := w.dispatcher.Send(ctx, outbound); err != nil {
 				w.logger.Error("campaign: dispatch failed",
 					"campaign_id", c.ID,
-					"email", r.CustomerEmail,
 					"err", err)
 				_ = w.repo.IncrementAnalytics(w.db, c.ID, AnalyticsFailed)
 				// Move the row to a TERMINAL state (#348C). Leaving it

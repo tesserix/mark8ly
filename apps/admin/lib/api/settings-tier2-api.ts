@@ -577,19 +577,16 @@ export async function listAuditLogs(
       headers: readHeaders(session),
     });
     if (!res.ok) {
-      const errBody = (await res.json().catch(() => null)) as ApiError | null;
       // eslint-disable-next-line no-console
       console.error(
-        `listAuditLogs failed: ${res.status} ${errBody?.message ?? ""}`,
+        `listAuditLogs failed: ${res.status}`,
       );
       return null;
     }
     return (await res.json()) as AuditLogsResponse;
-  } catch (err) {
+  } catch {
     // eslint-disable-next-line no-console
-    console.error(
-      `listAuditLogs threw: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    console.error("listAuditLogs: upstream unavailable");
     return null;
   }
 }

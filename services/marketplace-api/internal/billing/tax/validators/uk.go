@@ -25,12 +25,10 @@ type UKValidator struct {
 	baseURL string
 }
 
-// NewUK constructs the validator. nil client falls back to http.DefaultClient,
+// NewUK constructs the validator. nil client uses a bounded HTTP client,
 // empty baseURL falls back to the production HMRC endpoint.
 func NewUK(client *http.Client, baseURL string) *UKValidator {
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client = registryClient(client)
 	if baseURL == "" {
 		baseURL = HMRCBaseURL
 	}

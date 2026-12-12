@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mark8ly/marketplace-api/internal/httpguard"
 )
 
 // New returns a Gin engine with logging, recovery, and a /health endpoint.
@@ -18,9 +19,13 @@ func New(env string, log *slog.Logger) *gin.Engine {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	r := gin.New()
-	r.Use(gin.Recovery())
+	if err := httpguard.ConfigureProxies(r); err != nil {
+		log.Error("invalid proxy trust configuration; forwarded identity disabled")
+	}
+	r.Use(httpguard.Recovery(log))
 	r.Use(securityHeaders(env))
 	r.Use(requestLogger(log))
+	r.Use(httpguard.BodyLimit(httpguard.MaxRequestBodyBytes))
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
@@ -45,9 +50,8 @@ func requestLogger(log *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()
 		c.Next()
-		log.Info("http",
-			slog.String("method", c.Request.Method),
-			slog.String("path", c.Request.URL.Path),
+		log.Info("http", slog.String("method", httpguard.Method(c)),
+			slog.String("path", httpguard.Route(c)),
 			slog.Int("status", c.Writer.Status()),
 			slog.Duration("dur", time.Since(start)),
 		)

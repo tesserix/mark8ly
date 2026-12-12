@@ -13,7 +13,7 @@ package main
 
 import (
 	"context"
-	"log/slog"
+	"github.com/mark8ly/marketplace-api/pkg/logger"
 	"os"
 	"time"
 
@@ -29,7 +29,7 @@ import (
 )
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := logger.New(os.Getenv("ENV"))
 
 	// LoadCarrierSecretJob reads only DATABASE_URL / SHIPPING_SECRET_STORE
 	// / GCP_PROJECT_ID / SECRET_NAME_PREFIX / OPENBAO_ADDR / OPENBAO_ROLE
@@ -104,7 +104,8 @@ func main() {
 		Counter:      metrics.CarrierSecretCounter,
 	})
 	if buildErr != nil {
-		log.Error("refund-sweep-cron: carrier secret store build failed", "err", buildErr, "shipping_secret_store", cfg.ShippingSecretStore)
+		log.Error("refund-sweep-cron: carrier secret store build failed",
+			"err", buildErr)
 		os.Exit(1)
 	}
 	// carriersecrets.Build degrades to an InlineStore (degraded=true, no
@@ -121,8 +122,7 @@ func main() {
 	// "gcpsm"/"bao" branch), so this check is unreachable there — an
 	// inline configuration never needs a Secret Manager client.
 	if degraded && cfg.ShippingSecretStore != "inline" {
-		log.Error("refund-sweep-cron: carrier secret store degraded to inline, refusing to sweep with a store that cannot resolve gsm:// or bao:// references",
-			"shipping_secret_store", cfg.ShippingSecretStore)
+		log.Error("refund-sweep-cron: carrier secret store degraded to inline, refusing to sweep with a store that cannot resolve gsm:// or bao:// references")
 		os.Exit(1)
 	}
 

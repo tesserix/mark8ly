@@ -1,13 +1,9 @@
 package ratelimit
 
 import (
-	"net/http"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/gin-gonic/gin"
-	"golang.org/x/time/rate"
 )
 
 // PromoPerIP returns a Gin middleware that limits promo-apply requests per
@@ -59,64 +55,4 @@ func PromoPerTenant() gin.HandlerFunc {
 	return buildKeyedLimiter("promo:tenant:", rps, burst, func(c *gin.Context) string {
 		return strings.ToLower(strings.TrimSpace(c.GetString("tenant_id")))
 	})
-}
-
-// buildKeyedLimiter creates a rate-limiter middleware keyed by the string
-// returned by keyFn. Entries are evicted after 2x the refill window.
-func buildKeyedLimiter(prefix string, rps float64, burst int, keyFn func(*gin.Context) string) gin.HandlerFunc {
-	var mu sync.Mutex
-	limiters := make(map[string]*entry)
-
-	// TTL = 2x refill window, floor at 2 minutes.
-	ttl := time.Duration(float64(2*time.Second) / rps)
-	if ttl < 2*time.Minute {
-		ttl = 2 * time.Minute
-	}
-
-	go func() {
-		ticker := time.NewTicker(5 * time.Minute)
-		defer ticker.Stop()
-		for range ticker.C {
-			now := time.Now()
-			mu.Lock()
-			for k, e := range limiters {
-				if now.Sub(e.lastSeen) > ttl {
-					delete(limiters, k)
-				}
-			}
-			mu.Unlock()
-		}
-	}()
-
-	return func(c *gin.Context) {
-		key := prefix + keyFn(c)
-		if key == prefix {
-			// No key available (e.g. email not sent) — skip email limiter.
-			c.Next()
-			return
-		}
-
-		mu.Lock()
-		e, ok := limiters[key]
-		if !ok {
-			e = &entry{
-				limiter:  rate.NewLimiter(rate.Limit(rps), burst),
-				lastSeen: time.Now(),
-			}
-			limiters[key] = e
-		} else {
-			e.lastSeen = time.Now()
-		}
-		mu.Unlock()
-
-		if !e.limiter.Allow() {
-			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
-				"error":   "rate_limited",
-				"message": "too many promo requests, please try again later",
-			})
-			return
-		}
-
-		c.Next()
-	}
 }

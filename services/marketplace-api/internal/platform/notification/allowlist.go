@@ -24,7 +24,7 @@ func WithAllowlist(next Sender, allow email.RecipientAllowlist, log *slog.Logger
 
 func (s allowlistSender) Send(ctx context.Context, msg Email) error {
 	if !s.allow.Allows(msg.To) {
-		s.log.Info("notification: dropped, recipient not on allowlist", "subject", msg.Subject)
+		s.log.Info("notification: dropped, recipient not on allowlist")
 		return nil
 	}
 	return s.next.Send(ctx, msg)

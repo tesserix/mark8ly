@@ -3,6 +3,7 @@ package apikeys_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -86,4 +87,28 @@ func TestRateLimiter_Middleware_NoOpWhenKeyMissing(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/x", nil))
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Equal(t, 0, l.Size(), "no bucket should be created when key missing")
+}
+
+func TestRateLimiterAppliesReducedLimitsImmediately(t *testing.T) {
+	l := apikeys.NewRateLimiter()
+	t.Cleanup(l.Stop)
+	if !l.Allow("key", 100) {
+		t.Fatal("initial request denied")
+	}
+	if !l.Allow("key", 1) {
+		t.Fatal("remaining reduced burst denied")
+	}
+	if l.Allow("key", 1) {
+		t.Fatal("reduced limit retained old burst")
+	}
+}
+
+func TestRateLimiterStopIsSafeForConcurrentCallers(t *testing.T) {
+	l := apikeys.NewRateLimiter()
+	var wg sync.WaitGroup
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); l.Stop() }()
+	}
+	wg.Wait()
 }

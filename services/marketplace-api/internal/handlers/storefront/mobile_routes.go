@@ -299,7 +299,6 @@ func mobileCustomerProfileMW(customerSvc CustomerProfileService, logger *slog.Lo
 			if logger != nil && !errors.Is(err, customer.ErrNotFound) {
 				logger.Error("mobile: failed to look up customer membership",
 					"error", err,
-					"email_masked", maskEmailForLog(email),
 					"store_id", store.ID,
 				)
 			}

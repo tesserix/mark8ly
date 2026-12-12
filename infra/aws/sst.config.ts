@@ -757,6 +757,8 @@ export default $config({
           RUN_WORKERS: "false",
           HTTP_PORT: String(port),
           AWS_LWA_PORT: String(port),
+          // Only the in-process Web Adapter may supply forwarded client addresses.
+          TRUSTED_PROXY_CIDRS: "127.0.0.1/32,::1/128",
           AWS_LWA_READINESS_CHECK_PATH: "/health",
           ...asLambdaSsm(secrets),
         },

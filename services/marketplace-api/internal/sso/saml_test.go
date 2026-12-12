@@ -1,13 +1,19 @@
 package sso_test
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
+	"github.com/crewjam/saml"
+	"log/slog"
 	"math/big"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -141,4 +147,28 @@ func TestSAML_BuildSP_MissingRequiredKeys(t *testing.T) {
 			require.ErrorIs(t, err, sso.ErrInvalidMetadata)
 		})
 	}
+}
+
+func TestSAMLRejectionDoesNotLogAssertionOrProviderDetails(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	cfg := &sso.Config{Provider: sso.ProviderSAML, Metadata: map[string]any{
+		sso.SAMLKeyIDPEntityID: "https://idp.example.test/entity", sso.SAMLKeyIDPACSURL: "https://idp.example.test/sso",
+		sso.SAMLKeyIDPCertPEM: testCertPEM(t), sso.SAMLKeySPEntityID: "https://api.example.test/metadata", sso.SAMLKeySPACSURL: "https://api.example.test/callback",
+	}}
+	sp, err := sso.BuildSAMLServiceProvider(cfg, loadTestKeypair(t))
+	require.NoError(t, err)
+	rec := httptest.NewRecorder()
+	sp.OnError(rec, httptest.NewRequest("POST", "/callback", nil), &saml.InvalidResponseError{
+		Response: "<Assertion>alice@example.test private-assertion</Assertion>", PrivateErr: errors.New("private-provider-detail"),
+	})
+	require.Equal(t, 403, rec.Code)
+	for _, value := range []string{"alice@example.test", "private-assertion", "private-provider-detail"} {
+		if strings.Contains(logs.String()+rec.Body.String(), value) {
+			t.Error("SAML rejection exposed assertion or provider payload")
+		}
+	}
+	require.NotEmpty(t, logs.String(), "keep a safe rejection event")
 }

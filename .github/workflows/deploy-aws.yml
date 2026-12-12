@@ -180,6 +180,24 @@ jobs:
               exit 1
             fi
           fi
+          if [ "$origin_guard" = true ]; then
+            runtime_ready=""
+            if ! runtime_ready=$(aws ssm get-parameter --name "/mark8ly/$STAGE/security/origin-guard-runtime-ready" --query Parameter.Value --output text 2> "$diagnostics"); then
+              if ! grep -q ParameterNotFound "$diagnostics"; then
+                echo "::error::Cannot determine runtime origin proof state."
+                exit 1
+              fi
+            fi
+            if [ "$runtime_ready" != true ]; then
+              # Attach the runtime proof before removing the legacy viewer proof.
+              # Non-targeted viewer functions keep their current code during this step.
+              targets=OriginProofRole,OriginProofPolicy,OriginProof,WebCdnDistribution,OnboardingCdnDistribution,CustomDomains
+              if ! npx sst deploy --stage "$STAGE" --target "$targets" > "$capture" 2> "$diagnostics"; then
+                echo "::error::Runtime proof preparation failed; existing enforcement was retained."
+                exit 1
+              fi
+            fi
+          fi
           if [ "$origin_guard" != true ]; then
             if ! MARK8LY_ORIGIN_GUARD_MODE=prepare npx sst deploy --stage "$STAGE" > "$capture" 2> "$diagnostics"; then
               echo "::error::Origin proof preparation failed; private diagnostics were not published."

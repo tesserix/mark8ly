@@ -1,0 +1,1 @@
+{"version":"0.3.0","protocol":1,"features":["store-reads","configuration-consent","configuration-writes","image-upload","command-schemas","advanced-operation-consent","private-downloads","csv-import","bounded-event-stream"]}

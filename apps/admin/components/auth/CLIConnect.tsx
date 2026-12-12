@@ -28,6 +28,8 @@ export function CLIConnect({
   const hydrated = useHydrated();
   const [storeOverride, setStore] = useState<CLIStore | null>();
   const store = storeOverride === undefined ? initialStore : storeOverride;
+  const [manage, setManage] = useState(false);
+  const [configure, setConfigure] = useState(false);
   const [pending, setPending] = useState(false);
   const [errorOverride, setError] = useState<string | null>();
   const error = errorOverride === undefined ? initialError : errorOverride;
@@ -51,7 +53,7 @@ export function CLIConnect({
     setPending(true);
     setError(null);
     try {
-      const result = await approveCLIConnection(request);
+      const result = await approveCLIConnection(request, configure, manage);
       if (!result.ok) {
         setStore(null);
         setError(result.message);
@@ -92,6 +94,30 @@ export function CLIConnect({
             current permissions. No password or browser cookie is returned to
             the CLI. Sign in again after expiry.
           </p>
+          <label className="mb-4 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={configure}
+              onChange={(event) => setConfigure(event.target.checked)}
+              disabled={!hydrated || pending}
+            />
+            Allow store configuration: create and update products, images,
+            categories, pages, branding, warehouse, payment and delivery
+            settings. This can publish store content. Backend role and
+            subscription limits still apply.
+          </label>
+          <label className="mb-4 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={manage}
+              onChange={(event) => setManage(event.target.checked)}
+              disabled={!hydrated || pending}
+            />
+            Allow advanced store operations, including order and refund actions,
+            customer messages, marketing, billing handoffs and deletion. Each
+            command still requires your current backend role and store
+            permissions.
+          </label>
           <button
             type="button"
             onClick={connect}

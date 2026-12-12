@@ -1,0 +1,24 @@
+{
+  "handle": "cli-demo-trail-sneakers",
+  "title": "Weekend Trail Sneakers",
+  "description": "<p>Sample development product created, photographed and published through the Mark8ly CLI.</p>",
+  "status": "draft",
+  "tags": [
+    "cli-demo",
+    "development"
+  ],
+  "seo_title": "Weekend Trail Sneakers",
+  "seo_description": "Sample weekend trail sneakers for our CLI development walkthrough.",
+  "variants": [
+    {
+      "sku": "CLI-DEMO-SHOE",
+      "price": "89.00",
+      "compare_at_price": "99.0",
+      "currency_code": "AUD",
+      "inventory_quantity": 25,
+      "inventory_policy": "deny",
+      "weight_grams": 850
+    }
+  ],
+  "category_ids": []
+}

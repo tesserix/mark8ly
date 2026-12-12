@@ -1,3 +1,6 @@
+import inputSchemas from "../../../../cli/internal/command/input-schemas.json";
+import protocol from "../../../../cli/internal/command/protocol.json";
+import operations from "../../../../cli/internal/command/operations.json";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { fetchSession, type AuthSession } from "./session";
 
@@ -5,6 +8,7 @@ export interface CLIStore {
   id: string;
   name: string;
   slug: string;
+  status?: string;
 }
 interface Grant {
   cookie: string;
@@ -13,6 +17,8 @@ interface Grant {
   store: CLIStore;
   audience: string;
   expires: number;
+  configure?: boolean;
+  manage?: boolean;
 }
 const purpose = Buffer.from("mark8ly-cli-session-v1");
 function key() {
@@ -25,6 +31,8 @@ export function issueCLIGrant(
   session: AuthSession,
   store: CLIStore,
   audience: string,
+  configure = false,
+  manage = false,
 ): string {
   const nonce = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key(), nonce);
@@ -36,6 +44,8 @@ export function issueCLIGrant(
     store,
     audience,
     expires: Date.now() + 3600_000,
+    configure: configure === true,
+    manage: manage === true,
   };
   const encrypted = Buffer.concat([
     cipher.update(JSON.stringify(grant)),
@@ -88,22 +98,39 @@ export async function cliBackendGet(
   session: AuthSession,
   fetcher: Fetch = fetch,
 ): Promise<Response> {
+  return cliBackendRequest(path, session, "GET", undefined, fetcher);
+}
+
+async function cliBackendRequest(
+  path: string,
+  session: AuthSession,
+  method: string,
+  body: Record<string, unknown> | undefined,
+  fetcher: Fetch,
+  multipart?: { bytes: Uint8Array<ArrayBuffer>; contentType: string },
+): Promise<Response> {
   const secret = process.env.MARKETPLACE_INTERNAL_AUTH_SECRET;
   if (!secret) throw new Error("CLI connection unavailable");
   return fetcher(
     `${process.env.MARKETPLACE_API_URL ?? "http://localhost:8088"}/api/v1/${path}`,
     {
-      method: "GET",
+      method,
       cache: "no-store",
       redirect: "manual",
       signal: AbortSignal.timeout(15_000),
       headers: {
         Accept: "application/json",
+        "Content-Type": multipart?.contentType ?? "application/json",
         "X-Internal-Auth": secret,
         "X-User-Id": session.userId,
         "X-Tenant-Id": session.tenantId,
         "X-User-Email": session.email,
       },
+      ...(multipart
+        ? { body: multipart.bytes }
+        : body
+          ? { body: JSON.stringify(body) }
+          : {}),
     },
   );
 }
@@ -137,10 +164,20 @@ export async function handleCLIRead(
   path: string[],
   fetcher: Fetch = fetch,
 ): Promise<Response> {
-  if (request.method !== "GET") return error(405, "read_only");
+  const method = request.method;
+  if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method))
+    return error(405, "method_not_allowed");
+  if (method === "GET" && path.length === 1 && path[0] === "version")
+    return json(200, {
+      ...protocol,
+      operation_count: operations.length,
+      revision: process.env.MARK8LY_RELEASE_SHA ?? "unknown",
+    });
+  if (method !== "GET" && path.length === 1)
+    return error(405, "method_not_allowed");
   const url = new URL(request.url);
   for (const name of url.searchParams.keys()) {
-    if (/tenant|store.?id|user.?id|internal.?auth|acting/i.test(name))
+    if (/tenant|store.?id|user.?id|^uid$|internal.?auth|acting/i.test(name))
       return error(400, "identity_override");
   }
   const token = /^Bearer ([A-Za-z0-9_-]+)$/.exec(
@@ -169,40 +206,227 @@ export async function handleCLIRead(
       (s) => s.id === grant.store.id && s.slug === grant.store.slug,
     );
     if (!store) return error(403, "forbidden");
-    if (path.length === 1 && path[0] === "context")
+    if (method === "GET" && path.length === 1 && path[0] === "context")
       return json(200, {
         data: {
           user_id: session.userId,
           tenant_id: session.tenantId,
           auth_method: "cli_session",
+          configure: grant.configure === true,
+          manage: grant.manage === true,
+          expires_at: new Date(grant.expires).toISOString(),
         },
       });
-    if (path.length === 1 && path[0] === "stores")
+    if (method === "GET" && path.length === 1 && path[0] === "stores")
       return json(200, { data: [store] });
     if (path[0] !== "stores" || path[1] !== store.id)
       return error(403, "forbidden");
-    // Only known read resource families; all per-resource backend permission gates still run.
-    if (
-      !/^(products|categories|orders|customers|analytics|inventory|locations|settings|shipping|discounts)$/.test(
-        path[2] ?? "",
-      ) ||
-      path.some((p) => !/^[A-Za-z0-9_-]+$/.test(p))
-    )
-      return error(404, "not_found");
-    const response = await cliBackendGet(
-      `admin/${path.join("/")}${url.search}`,
-      session,
-      fetcher,
-    );
+    const relative = path.slice(2);
+    const allowed = operations.find((op) => {
+      const pattern = op.path.split("/");
+      return (
+        op.method === method &&
+        pattern.length === relative.length &&
+        pattern.every((p, i) =>
+          p.startsWith(":")
+            ? /^[A-Za-z0-9_-]+$/.test(relative[i] ?? "")
+            : p === relative[i],
+        )
+      );
+    });
+    if (!allowed)
+      return error(method === "GET" ? 404 : 405, "operation_not_supported");
+    if (allowed.scope === "manage" && grant.manage !== true)
+      return error(403, "management_consent_required");
+    if (allowed.transport === "websocket")
+      return error(406, "use_stream_endpoint");
+    const copy =
+      method === "POST" &&
+      relative.length === 3 &&
+      relative[0] === "products" &&
+      relative[2] === "copy";
+    let multipart:
+      { bytes: Uint8Array<ArrayBuffer>; contentType: string } | undefined;
+    let body: Record<string, unknown> | undefined;
+    if (method !== "GET") {
+      if (
+        allowed.scope === "manage"
+          ? grant.manage !== true
+          : grant.configure !== true && grant.manage !== true
+      )
+        return error(403, "configuration_consent_required");
+      if (url.search) return error(400, "invalid_body");
+      const contentType = request.headers.get("Content-Type") ?? "";
+      if (allowed.transport === "multipart") {
+        if (!contentType.startsWith("multipart/form-data;"))
+          return error(400, "invalid_body");
+        try {
+          const bytes = new Uint8Array(
+            await readRequestBytes(request, 4 * 1024 * 1024),
+          );
+          const form = await new Response(bytes, {
+            headers: { "Content-Type": contentType },
+          }).formData();
+          if (
+            !(form.get("file") instanceof Blob) ||
+            Array.from(form.keys()).some(
+              (name) => !["file", "column_mapping"].includes(name),
+            )
+          )
+            return error(400, "invalid_body");
+          multipart = { bytes, contentType };
+        } catch {
+          return error(400, "invalid_body");
+        }
+      } else {
+        if (!contentType.startsWith("application/json"))
+          return error(400, "invalid_body");
+        try {
+          body = await readJSONBody(request);
+        } catch {
+          return error(400, "invalid_body");
+        }
+        if (
+          Object.keys(body).some(
+            (name) =>
+              /tenant|store.?id|user.?id|^uid$|internal.?auth|acting/i.test(
+                name,
+              ) && !(copy && name === "target_store_id"),
+          )
+        )
+          return error(400, "identity_override");
+        if (
+          copy &&
+          !stores.some(
+            (target) =>
+              target.id === body?.target_store_id && target.status === "active",
+          )
+        )
+          return error(404, "target_store_unavailable");
+      }
+    }
+    const general = relative.length === 1 && relative[0] === "general";
+    let response: Response;
+    if (general) {
+      const secret = process.env.PLATFORM_INTERNAL_AUTH_SECRET;
+      if (!secret) throw new Error("CLI connection unavailable");
+      if (
+        body &&
+        Object.keys(body).some(
+          (name) => !["name", "timezone", "storefront_theme"].includes(name),
+        )
+      )
+        return error(400, "invalid_body");
+      response = await fetcher(
+        `${process.env.PLATFORM_API_URL ?? "http://localhost:8086"}/internal/stores/${encodeURIComponent(store.id)}`,
+        {
+          method,
+          cache: "no-store",
+          redirect: "manual",
+          signal: AbortSignal.timeout(15_000),
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "X-Internal-Auth": secret,
+          },
+          ...(body
+            ? { body: JSON.stringify({ ...body, uid: session.userId }) }
+            : {}),
+        },
+      );
+    } else {
+      response = await cliBackendRequest(
+        `admin/${path.join("/")}${url.search}`,
+        session,
+        method,
+        body,
+        fetcher,
+        multipart,
+      );
+    }
     if (response.status >= 300 && response.status < 400)
       return error(502, "upstream_redirect");
+    if (response.status === 400 || response.status === 422) {
+      const payload = await response.json().catch(() => null);
+      const candidate: unknown = payload?.details?.field;
+      const known = new Set([
+        "body",
+        ...Object.values(inputSchemas).flatMap((schema) =>
+          schema.fields.map((field) => field.name),
+        ),
+      ]);
+      const field =
+        typeof candidate === "string" && known.has(candidate)
+          ? candidate
+          : undefined;
+      return json(response.status, {
+        error: "invalid_parameters",
+        ...(field ? { field } : {}),
+      });
+    }
     if (!response.ok)
       return error(
         response.status >= 500 ? 502 : response.status,
         "request_refused",
       );
-    return json(200, await response.json());
+    if (response.status === 204) return json(200, { saved: true });
+    if (allowed.transport === "download" || allowed.transport === "stream") {
+      const headers = new Headers({
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      for (const name of ["Content-Type", "Content-Disposition"]) {
+        const value = response.headers.get(name);
+        if (value) headers.set(name, value);
+      }
+      return new Response(response.body, { status: response.status, headers });
+    }
+
+    const result = await response.json();
+    if (
+      general &&
+      (result?.data?.id !== store.id ||
+        result?.data?.tenant_id !== session.tenantId)
+    )
+      return error(502, "invalid_store_response");
+    return json(response.status, result);
   } catch {
     return error(502, "store_access_unavailable");
   }
+}
+
+async function readJSONBody(
+  request: Request,
+): Promise<Record<string, unknown>> {
+  const body: unknown = JSON.parse(
+    Buffer.from(await readRequestBytes(request, 1024 * 1024)).toString("utf8"),
+  );
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    throw new Error("invalid body");
+  return body as Record<string, unknown>;
+}
+
+async function readRequestBytes(
+  request: Request,
+  limit: number,
+): Promise<ArrayBuffer> {
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error("missing body");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        throw new Error("body too large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Uint8Array.from(Buffer.concat(chunks)).buffer;
 }

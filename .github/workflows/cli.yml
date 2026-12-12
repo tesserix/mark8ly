@@ -2,9 +2,29 @@ name: CLI
 on:
   push:
     branches: [main]
-    paths: ["cli/**", "apps/admin/**", ".github/workflows/cli.yml"]
+    paths:
+      [
+        "cli/**",
+        "apps/admin/**",
+        ".github/workflows/cli.yml",
+        "scripts/cli-contract/**",
+        "services/marketplace-api/internal/handlers/admin/**",
+        "services/marketplace-api/internal/branding/models.go",
+        "services/marketplace-api/internal/delivery/service.go",
+        "services/marketplace-api/internal/platform/store/handler.go",
+      ]
   pull_request:
-    paths: ["cli/**", "apps/admin/**", ".github/workflows/cli.yml"]
+    paths:
+      [
+        "cli/**",
+        "apps/admin/**",
+        ".github/workflows/cli.yml",
+        "scripts/cli-contract/**",
+        "services/marketplace-api/internal/handlers/admin/**",
+        "services/marketplace-api/internal/branding/models.go",
+        "services/marketplace-api/internal/delivery/service.go",
+        "services/marketplace-api/internal/platform/store/handler.go",
+      ]
 permissions:
   contents: read
 jobs:
@@ -19,7 +39,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
-      - run: make cli-smoke cli-check
+      - run: make cli-contract-check cli-smoke cli-check
 
   browser:
     name: Browser login (fixtures)

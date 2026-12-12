@@ -62,7 +62,7 @@ test("viewer sees read-only settings page after role change", async ({
   const { user_id: uid, tenant_id: tenantId } = sessionBody.data;
 
   // ── 3. Demote owner → viewer in one statement ──────────────────
-  setTenantRole(tenantId, uid, "viewer");
+  await setTenantRole(tenantId, uid, "viewer");
 
   // ── 4. Navigate to settings — now read-only ────────────────────
   // `/settings/general` merged into `/settings/stores` during the
@@ -85,7 +85,16 @@ test("viewer sees read-only settings page after role change", async ({
   // ── 5. Pages the API refuses a viewer are off the menu and say so ──
   // Settings → Shipping reads admin-only endpoints (page-access.ts).
   await expect(page.getByRole("link", { name: "Shipping" })).toHaveCount(0);
-  await page.goto(`/settings/shipping`);
+  const shippingResponse = await page.goto(`/settings/shipping`);
+  await test.info().attach("shipping-permission-state", {
+    contentType: "application/json",
+    body: JSON.stringify({
+      path: new URL(page.url()).pathname,
+      status: shippingResponse?.status(),
+      roles: await page.getByTestId("role-badge").allTextContents(),
+      headings: await page.getByRole("heading", { level: 1 }).allTextContents(),
+    }),
+  });
   await expect(page.getByTestId("no-access")).toHaveText(
     /your role \(viewer\) doesn.t have access to shipping/i,
   );

@@ -11,12 +11,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type failure struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 	Status  int    `json:"http_status,omitempty"`
+	Field   string `json:"field,omitempty"`
 	exit    int
 }
 
@@ -29,6 +31,9 @@ type identity struct {
 	UserID     string `json:"user_id"`
 	TenantID   string `json:"tenant_id"`
 	AuthMethod string `json:"auth_method"`
+	Configure  bool   `json:"configure"`
+	Manage     bool   `json:"manage"`
+	ExpiresAt  string `json:"expires_at,omitempty"`
 }
 type store struct {
 	ID     string `json:"id"`
@@ -56,6 +61,17 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		_ = json.NewEncoder(errOut).Encode(map[string]any{"error": e})
 		return e.exit
 	}
+	if stream, ok := result.(streamResult); ok {
+		if err := stream.write(ctx, out); err != nil {
+			var detail *failure
+			if errors.As(err, &detail) {
+				_ = json.NewEncoder(errOut).Encode(map[string]any{"error": detail})
+				return detail.exit
+			}
+			return 6
+		}
+		return 0
+	}
 	if err := json.NewEncoder(out).Encode(result); err != nil {
 		return 1
 	}
@@ -63,6 +79,9 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 }
 
 func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io.Writer) (any, error) {
+	if result, handled, err := discovery(ctx, args, dir); handled {
+		return result, err
+	}
 	var err error
 	args, err = shortArguments(args)
 	if err != nil {
@@ -71,6 +90,7 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
 		return help(), nil
 	}
+
 	if len(args) < 2 {
 		return nil, fail("usage", "expected a command and subcommand; run mark8ly help", 2)
 	}
@@ -155,7 +175,7 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 			return nil, err
 		}
 		if args[1] == "discover" {
-			return map[string]any{"user_id": who.UserID, "tenant_id": who.TenantID, "stores": available, "auth_stage": "browser-session-grant"}, nil
+			return map[string]any{"user_id": who.UserID, "tenant_id": who.TenantID, "stores": available, "auth_stage": "browser-session-grant", "access": map[string]bool{"configure": who.Configure, "manage": who.Manage}, "expires_at": who.ExpiresAt}, nil
 		}
 		if selector == "" && admin != "" {
 			resolved, err := c.resolveAdminStore(ctx, admin)
@@ -189,11 +209,35 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 			return nil, err
 		}
 		return map[string]any{"logged_out": true, "remote_revoked": false}, nil
-	case "auth status", "stores list", "stores use", "api get":
+	case "auth status", "stores list", "stores use", "api get", "api request", "api upload", "api download", "api stream", "api import":
 		var selector, admin, path *string
+		var method, file, productID, alt, kind, output, mapping string
+		duration := 10 * time.Second
+		if args[0] == "api" {
+			f.StringVar(&output, "output", "", "")
+		}
+		if args[0] == "api" && args[1] == "stream" {
+			f.DurationVar(&duration, "duration", 10*time.Second, "")
+		}
+		if args[0] == "api" && args[1] == "import" {
+			f.StringVar(&file, "file", "", "")
+			f.StringVar(&mapping, "mapping", "", "")
+		}
+		var position int
+		if args[0] == "api" && args[1] == "upload" {
+			f.StringVar(&file, "file", "", "")
+			f.StringVar(&productID, "product", "", "")
+			f.StringVar(&alt, "alt", "", "")
+			f.StringVar(&kind, "kind", "", "")
+			f.IntVar(&position, "position", 0, "")
+		}
 		if args[0] == "stores" && args[1] == "use" {
 			selector = f.String("store", "", "")
 			admin = f.String("admin-url", "", "")
+		}
+		if args[0] == "api" && args[1] == "request" {
+			f.StringVar(&method, "method", "", "")
+			f.StringVar(&file, "file", "", "")
 		}
 		if args[0] == "api" {
 			path = f.String("path", "", "")
@@ -241,16 +285,87 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 			return nil, fail("store_unavailable", "active store is no longer available; run mark8ly stores and mark8ly use STORE", 5)
 		}
 		s.Store = chosen
+		s.Identity = who
+		basePath := "/api/cli/stores/" + url.PathEscape(s.Store.ID) + "/"
+		if args[0] == "api" && args[1] == "import" {
+			data, err := c.importCSV(ctx, basePath+"csv-imports", file, mapping)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"store_id": s.Store.ID, "response": safeJSON(data)}, nil
+		}
+		if args[0] == "api" && args[1] == "upload" {
+			var data json.RawMessage
+			var err error
+			if kind != "" {
+				if productID != "" {
+					return nil, fail("usage", "choose --product or --kind, not both", 2)
+				}
+				data, err = uploadBrandingImage(ctx, c, s, kind, file)
+			} else {
+				data, err = uploadImage(ctx, c, s, productID, file, alt, position)
+			}
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"tenant_id": s.Identity.TenantID, "store_id": s.Store.ID, "response": data}, nil
+		}
 		if path != nil {
-			relative, err := readPath(*path)
+			if method == "" {
+				method = "GET"
+			}
+			if strings.HasSuffix(*path, "/upload-url") {
+				return nil, fail("usage", "use upload IMAGE --product ID; signed URLs are not printed", 2)
+			}
+			relative, err := operationPath(method, *path)
 			if err != nil {
 				return nil, err
 			}
-			data, err := c.get(ctx, "/api/cli/stores/"+url.PathEscape(s.Store.ID)+"/"+relative)
+			op, _ := findOperation(method, strings.Split(relative, "?")[0])
+			transport := op.Transport
+			if args[1] == "download" {
+				return c.download(ctx, basePath+relative, output)
+			}
+			if args[1] == "stream" {
+				if transport != "stream" || duration <= 0 || duration > 15*time.Second {
+					return nil, fail("usage", "stream requires an SSE path and --duration between 1ns and 15s", 2)
+				}
+				return streamResult{c, basePath + relative, duration}, nil
+			}
+			if transport == "download" || transport == "stream" || transport == "websocket" {
+				return nil, fail("usage", "use download PATH --output FILE, or stream PATH for the setup-progress feed", 2)
+			}
+			var body []byte
+			if method != "GET" {
+				if file == "" && (method == "DELETE" || op.Input == "") {
+					body = []byte("{}")
+				} else {
+					body, err = jsonBodyFor(file, in, op.Path == "products/:id/copy")
+				}
+				if err != nil {
+					return nil, err
+				}
+			} else if file != "" {
+				return nil, fail("usage", "GET does not accept a body", 2)
+			}
+			data, err := c.request(ctx, method, "/api/cli/stores/"+url.PathEscape(s.Store.ID)+"/"+relative, body)
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"tenant_id": who.TenantID, "store_id": s.Store.ID, "response": json.RawMessage(data)}, nil
+			if output != "" {
+				f, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+				if err != nil {
+					return nil, fail("output_error", "choose a new private --output filename", 2)
+				}
+				_, writeErr := f.Write(data)
+				closeErr := f.Close()
+				if writeErr != nil || closeErr != nil {
+					_ = os.Remove(output)
+					return nil, fail("output_error", "cannot save response", 1)
+				}
+				return map[string]any{"store_id": s.Store.ID, "file": output, "bytes": len(data)}, nil
+			}
+			return map[string]any{"tenant_id": who.TenantID, "store_id": s.Store.ID, "response": safeJSON(data)}, nil
 		}
 		return public(s), nil
 	default:
@@ -265,7 +380,7 @@ func parse(f *flag.FlagSet, args []string) error {
 	return nil
 }
 func public(s session) any {
-	return map[string]any{"api_url": s.APIURL, "admin_url": s.AdminURL, "user_id": s.Identity.UserID, "tenant_id": s.Identity.TenantID, "store": s.Store, "auth_method": s.Identity.AuthMethod, "auth_stage": "browser-session-grant"}
+	return map[string]any{"api_url": s.APIURL, "admin_url": s.AdminURL, "user_id": s.Identity.UserID, "tenant_id": s.Identity.TenantID, "store": s.Store, "auth_method": s.Identity.AuthMethod, "auth_stage": "browser-session-grant", "access": map[string]bool{"configure": s.Identity.Configure, "manage": s.Identity.Manage}, "expires_at": s.Identity.ExpiresAt}
 }
 func choose(stores []store, selector string) (store, error) {
 	var matches []store

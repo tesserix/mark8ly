@@ -1,0 +1,24 @@
+{
+  "handle": "cli-demo-everyday-mug",
+  "title": "Everyday Ceramic Mug",
+  "description": "<p>Sample development product created, photographed and published through the Mark8ly CLI.</p>",
+  "status": "draft",
+  "tags": [
+    "cli-demo",
+    "development"
+  ],
+  "seo_title": "Everyday Ceramic Mug",
+  "seo_description": "Sample everyday ceramic mug for our CLI development walkthrough.",
+  "variants": [
+    {
+      "sku": "CLI-DEMO-MUG",
+      "price": "24.00",
+      "compare_at_price": "34.0",
+      "currency_code": "AUD",
+      "inventory_quantity": 25,
+      "inventory_policy": "deny",
+      "weight_grams": 400
+    }
+  ],
+  "category_ids": []
+}

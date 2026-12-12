@@ -1,0 +1,8 @@
+{
+  "name": "Demo Adventure Gear",
+  "slug": "cli-demo-adventures",
+  "description": "Development-only adventure collection.",
+  "is_active": true,
+  "featured": true,
+  "position": 1
+}

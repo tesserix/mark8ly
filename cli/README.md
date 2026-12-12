@@ -1,46 +1,69 @@
 # Mark8ly CLI
 
-```sh
-make cli-build
-./cli/bin/mark8ly login https://wear-your-art-admin.mark8ly.com
-./cli/bin/mark8ly status
-./cli/bin/mark8ly stores
-./cli/bin/mark8ly get 'products?limit=20'
-./cli/bin/mark8ly logout
-```
-
-`login` opens the canonical admin in your browser. Use your normal password or Google sign-in, complete any email/authenticator challenge, then approve **Connect CLI**. The CLI receives the credential automatically. An existing completed browser session can proceed directly to approval. The browser and CLI must run on the same machine.
-
-The store URL selects the store slug. Production uses `https://admin.mark8ly.com`; development uses `https://admin.dev.mark8ly.com`. The admin app provides `/api/cli/context`, `/api/cli/stores` and store-scoped reads through `/api/cli/stores/:id/...`. It calls the existing IAM-protected API on behalf of the verified user. No public Go function URL or legacy GIP/Zitadel credential is needed.
-
-Before opening the browser, the CLI checks the connection page's `X-Mark8ly-CLI-Protocol: 1` header and the context route's unauthenticated 401. Old deployments report `browser_login_unavailable` or `cli_api_unavailable` (exit 5). An explicit `--login-origin` bypasses only this availability check for local integration tests.
-
-## Permissions and credentials
-
-Approval issues an encrypted, audience-bound grant for one store and at most one hour. Reads revalidate the parent session and current store membership; resource permissions still come from the existing admin API. The underlying session is sealed inside the grant and cannot be used as a raw browser cookie. Tokens, passwords and cookies never enter browser URLs. The callback encrypts the grant to the CLI's temporary RSA key and validates origin, one-time state, target and expiry.
-
-This release reads data. Store setup writes, independently revocable grants, automatic refresh and cross-tenant selection are not implemented. `stores` returns the grant's selected store. `use` can select that store by slug or ID; to connect another store, run `login` with its admin URL. Custom admin domains are not supported on the AWS connection: use `{slug}-admin.mark8ly.com`.
-
-`logout` removes the local credential; it does not revoke an already copied grant. Grants expire after one hour or when the parent session expires; removed membership is checked on the next read. Re-run `login` when necessary. Credentials are plaintext in a private local `session.json` (0600, containing directory 0700), not an OS vault. On macOS: `~/Library/Application Support/mark8ly`. Use `MARK8LY_CONFIG_DIR` for an isolated private directory. Symlink or public credential files are rejected.
-
-## Agents and advanced use
-
-Output is JSON. Errors use `{error:{code,message,http_status?}}` on stderr. Browser progress and its public sign-in URL also go to stderr. Agents may use the same commands after the user completes browser login. Never print or commit credentials.
-
-`--no-browser` prints the connection URL and waits; it is not a remote SSH device flow. `--token-stdin` imports an already issued Mark8ly CLI grant explicitly. It does not ask users to copy identity-provider tokens. Legacy command names (`auth login`, `auth status`, `stores list`, `api get --path ...`) remain aliases.
-
-Common exits: 0 success, 2 invalid input, 3 unauthenticated/expired/cancelled, 4 forbidden/context changed, 5 missing route/store, 6 network/timeout, 8 subscription restriction, 9 rate limit.
-
-## Local validation
+Version 0.3.0 connects to one store through your normal browser sign-in. It can configure a store, upload images, use store admin operations, import/export products, and watch setup progress.
 
 ```sh
-make cli-smoke cli-check
-(cd cli && GOWORK=off golangci-lint run ./...)
-npm run check-types --workspace @mark8ly/admin
-npm run build --workspace @mark8ly/admin
-make cli-browser-test
+make cli-install
+export PATH="$HOME/.local/bin:$PATH"
+mark8ly version
+mark8ly login https://new-demo-store-admin.dev.mark8ly.com
+mark8ly status
+mark8ly help request
+mark8ly schema products
+mark8ly get 'products?page=1&page_size=20'
 ```
 
-CLI tests require Node with TypeScript stripping for the real WebCrypto-to-Go compatibility check. Browser tests require repository npm dependencies and Playwright Chromium; `MARK8LY_CHROMIUM_PATH` can select an installed Chromium. They run the actual Next app, credential encryption, CLI callback and API bridge against synthetic login/session/API decisions. They do not prove a real Cognito account can authenticate in production.
+Use **Allow store configuration** for product, image, category, page, branding, warehouse and provider settings. **Allow advanced store operations** separately authorizes the remaining store actions, including orders, marketing, billing handoffs and deletion. Both are unchecked by default. Backend role, store ownership, subscription and state-transition rules still apply.
 
-See [release and security notes](../docs/cli/aws-release.md).
+A successful login atomically replaces the previous local credential. Every command uses that single active store and API origin. There is no fallback to an older store. `stores` returns the grant's selected store; connect another store with `login ITS_ADMIN_URL`. Cross-store product copy requires an explicit target ID and a fresh server check of access to that target; no previous login is used.
+
+## Find commands and parameters
+
+```sh
+mark8ly help
+mark8ly request --help
+mark8ly upload --help
+mark8ly schema settings/payments
+mark8ly schema 'products/:id/variants/:variantId'
+mark8ly version --server
+```
+
+`schema` returns methods, relative paths, permission scope, transport, examples, request/query type names, and their fields and binding rules. These are generated from the owning Go registrar and DTOs; regenerate/check with `make cli-contract-check`. Conditional routes remain subject to server availability and plan gates. This is a source contract, not proof that every possible operation has been exercised on a live account.
+
+## Configure and update
+
+```sh
+mark8ly request POST products --file product.json
+mark8ly request PATCH products/PRODUCT_ID --file changes.json
+mark8ly request PUT settings/delivery/options --file delivery.json
+mark8ly upload backpack.jpg --product PRODUCT_ID --alt 'Canvas backpack front view'
+mark8ly upload backpack-detail.jpg --product PRODUCT_ID --alt 'Canvas backpack detail' --position 1
+mark8ly request PATCH products/PRODUCT_ID/media/MEDIA_ID --file image-update.json
+mark8ly upload logo.png --kind logo
+mark8ly upload hero.jpg --kind hero
+```
+
+Writes read JSON from `--file FILE` or `--file -` (stdin). Use stdin for credentials; never put keys in command arguments. Empty actions and DELETE requests can omit a body. JSON input is limited to 1 MiB. Images must be JPEG, PNG or WebP and at most 20 MiB. Uploads use the API's signed S3 destination without forwarding the CLI bearer; signed URLs are not printed. `--kind` accepts `logo`, `favicon` or `hero`.
+
+```sh
+mark8ly download products/export.csv --output products.csv
+mark8ly import-products products.csv --mapping column-mapping.json
+mark8ly get csv-imports/JOB_ID
+mark8ly stream dashboard/setup-progress/stream --duration 10s
+```
+
+Downloads create a new 0600 file, with a 64 MiB limit. CSV multipart requests are limited to 4 MiB including overhead. Import completion must be checked through the job API; a queued job is not a completed import. Progress watching uses bounded, authorized snapshot polling so it works through buffered Lambda gateways; it emits JSON lines and rechecks access on every read. The WebSocket variant is a browser transport; use the CLI progress watcher for that workflow.
+
+JSON results go to stdout; structured errors and login progress go to stderr. Ordinary API commands wrap the original response under `response`; backend envelopes remain intact (for example, product lists have `data`, while page lists are arrays). Sensitive response fields and signed URLs are redacted; `request ... --output NEW_FILE` stores an explicitly requested full response privately instead of printing it. Failed writes are never automatically retried. An interrupted/5xx write reports `outcome_unknown`: read current state before retrying. Use the API's idempotency field where its schema provides one.
+
+Common exits: 0 success, 2 input/usage, 3 unauthenticated/expired, 4 forbidden, 5 missing route/resource, 6 network/unknown outcome, 8 subscription restriction, 9 rate limit.
+
+## Credentials and compatibility
+
+Browser login and CLI run on the same machine. `--no-browser` prints the connection URL and waits; it is not a remote-device flow. `--token-stdin` imports an existing Mark8ly grant. Legacy command aliases remain supported.
+
+Grants last at most one hour and revalidate the parent session, identity and current membership. `logout` removes the local credential. It does not revoke an already copied grant; automatic refresh, independent grant revocation and native OS-vault storage remain future work. Credentials are stored in a private local `session.json` (0600, directory 0700); symlinks/public credential files are rejected. On macOS the default directory is `~/Library/Application Support/mark8ly`. `MARK8LY_CONFIG_DIR` selects an isolated directory.
+
+Production's canonical API is `https://admin.mark8ly.com`; development uses `https://admin.dev.mark8ly.com`. The store URL is `{slug}-admin.dev.mark8ly.com` in development. `version --server` reports both versions, protocol compatibility and the deployed source revision. Only the canonical admin host serves the bearer bridge; a tenant host cannot impersonate the identity provider. Custom merchant admin domains are not supported for CLI login yet.
+
+See the [complete development walkthrough and validation record](../docs/cli/end-to-end-development.md), [replayable demo fixtures](examples/new-demo-store), and [AWS release architecture](../docs/cli/aws-release.md).

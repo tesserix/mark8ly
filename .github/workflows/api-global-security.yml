@@ -36,7 +36,9 @@ jobs:
         env:
           DYNAMODB_TEST_ENDPOINT: http://127.0.0.1:18765
         run: go test -race -tags=dynamodbintegration -count=1 ./internal/ratelimit
+      - name: Verify runtime origin proof behavior
+        run: node --test infra/aws/functions/origin-proof.test.mjs
       - name: Verify historical purge isolation
-        run: python3 -m unittest discover -s scripts/security -p 'test_historical_logs.py'
+        run: python3 -m unittest discover -s scripts/security -p 'test_historical_logs.py' && python3 .github/scripts/test-log-purge-resume.py
       - name: Verify stable CLI version reuse
         run: python3 .github/scripts/test-production-cli-version.py && python3 .github/scripts/test-origin-guard-rollout.py

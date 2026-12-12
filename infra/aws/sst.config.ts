@@ -94,7 +94,7 @@ export default $config({
     const region = "ap-south-1";
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;
-    const { wafPolicy, quotaPermissions, originProofInjection } = await import("./scripts/security-policy.mjs");
+    const { wafPolicy, quotaPermissions, originViewerInjection } = await import("./scripts/security-policy.mjs");
     const edgeProvider = new aws.Provider("SecurityEdge", { region: "us-east-1", allowedAccountIds: [account] });
     const edgeWaf = new aws.wafv2.WebAcl("Mark8lyEdgeWaf", wafPolicy(stage, "CLOUDFRONT"), { provider: edgeProvider });
     const authWaf = new aws.wafv2.WebAcl("Mark8lyAuthWaf", wafPolicy(stage, "REGIONAL"));
@@ -113,7 +113,40 @@ export default $config({
     const originSecret = new aws.ssm.Parameter("OriginGuardSecret", {
       name: `${ssmPrefix}/origin-guard`, type: "SecureString", value: originKey.result,
     });
-    const originInjection = originKey.result.apply(value => String(originProofInjection(value)));
+    const originInjection = String(originViewerInjection());
+    const proofName = `${$app.name}-${stage}-OriginProofEdgeFn`;
+    const proofRole = new aws.iam.Role("OriginProofRole", {
+      name: `${$app.name}-${stage}-origin-proof`,
+      assumeRolePolicy: JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "sts:AssumeRole", Principal: { Service: ["lambda.amazonaws.com", "edgelambda.amazonaws.com"] } }] }),
+    });
+    const proofPolicy = new aws.iam.RolePolicy("OriginProofPolicy", {
+      role: proofRole.id,
+      policy: originSecret.arn.apply(arn => JSON.stringify({ Version: "2012-10-17", Statement: [
+        { Effect: "Allow", Action: ["ssm:GetParameter"], Resource: [arn] },
+        { Effect: "Allow", Action: ["kms:Decrypt"], Resource: "*", Condition: { StringEquals: { "kms:ViaService": `ssm.${region}.amazonaws.com`, "kms:CallerAccount": account } } },
+        { Effect: "Allow", Action: ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"], Resource: [`arn:aws:logs:*:${account}:log-group:/aws/lambda/*${proofName}*`] },
+      ] })),
+    });
+    const { build } = await import("esbuild");
+    const proofBundle = `${$cli.paths.root}/.sst/origin-proof/index.mjs`;
+    await build({
+      entryPoints: [`${$cli.paths.root}/functions/origin-proof.mjs`], outfile: proofBundle,
+      bundle: true, platform: "node", target: "node24", format: "esm", minify: true,
+      define: { "process.env.ORIGIN_GUARD_PARAMETER": JSON.stringify(`${ssmPrefix}/origin-guard`) },
+    });
+    // Direct ZIP upload keeps this EdgeFn inside the existing regional SCP boundary;
+    // no US East SST bootstrap parameter or asset bucket is required.
+    const originProof = new aws.lambda.Function("OriginProof", {
+      name: proofName, role: proofRole.arn, runtime: "nodejs24.x", architectures: ["x86_64"],
+      handler: "index.handler", memorySize: 128, timeout: 5, publish: true,
+      code: new $util.asset.AssetArchive({ "index.mjs": new $util.asset.FileAsset(proofBundle) }),
+    }, { provider: edgeProvider, dependsOn: [proofPolicy] });
+    const proofAssociation = { eventType: "origin-request", lambdaArn: originProof.qualifiedArn, includeBody: false };
+    $transform(aws.cloudfront.Distribution, (args, _opts, name) => {
+      if (name.startsWith("Web") || name.startsWith("Onboarding")) {
+        args.defaultCacheBehavior = $output(args.defaultCacheBehavior).apply(behavior => ({ ...behavior, lambdaFunctionAssociations: [proofAssociation] }));
+      }
+    });
     $transform(sst.aws.Router, args => { args.edge = { ...args.edge, viewerRequest: { injection: originInjection } }; });
     const paramArn = (name: string) => `arn:aws:ssm:${region}:${account}:parameter${ssmPrefix}/${name}`;
     // The Parameters and Secrets extension serves SSM_ENV to the Lambdas.
@@ -951,7 +984,7 @@ export default $config({
       // OpenNext reads the shopper's host from x-forwarded-host (the Router does the same).
       const forwardHost = new aws.cloudfront.Function("CustomDomainsForwardHost", {
         runtime: "cloudfront-js-2.0",
-        code: originInjection.apply(injection => `function handler(event){${injection}event.request.headers['x-forwarded-host']=event.request.headers.host;return event.request;}`),
+        code: `function handler(event){${originInjection}event.request.headers['x-forwarded-host']=event.request.headers.host;return event.request;}`,
       });
       // AWS managed policies.
       const cachingDisabled = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
@@ -1004,6 +1037,7 @@ export default $config({
           cachePolicyId: cachingDisabled, originRequestPolicyId: allViewerExceptHost,
           allowedMethods: { items: all, cachedMethods: ["GET", "HEAD"] },
           functionAssociations: fa,
+          lambdaFunctionAssociations: [{ eventType: "origin-request", lambdaFunctionArn: originProof.qualifiedArn, includeBody: false }],
         },
       });
       const group = new aws.cloudfront.ConnectionGroup("CustomDomainsEdge", { name: `${$app.name}-${$app.stage}-edge`, enabled: true });
@@ -1069,6 +1103,14 @@ export default $config({
       },
       {},
     );
+
+    const originReadyDeps: $util.Input<$util.Resource>[] = [originProof];
+    if (web) originReadyDeps.push(web.nodes.cdn.nodes.distribution);
+    if (onboardingSite.nodes.cdn) originReadyDeps.push(onboardingSite.nodes.cdn.nodes.distribution);
+    if (customDomains) originReadyDeps.push(customDomains.distribution);
+    new aws.ssm.Parameter("OriginRuntimeReady", {
+      name: `${ssmPrefix}/security/origin-guard-runtime-ready`, type: "String", value: "true",
+    }, { dependsOn: originReadyDeps });
 
     // ─── Alerts: CloudWatch alarms → SNS → Slack ────────────────────────
     // AWS Chatbot is denied by the org SCP in member accounts, so a small function posts to the

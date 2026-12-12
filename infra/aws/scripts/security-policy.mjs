@@ -10,7 +10,7 @@ export function wafPolicy(stage, scope) {
     ? ['AWSManagedRulesAmazonIpReputationList', 'AWSManagedRulesKnownBadInputsRuleSet', 'AWSManagedRulesCommonRuleSet', 'AWSManagedRulesSQLiRuleSet']
     : ['AWSManagedRulesAmazonIpReputationList'];
   return {
-    name, scope, description: 'Mark8ly enforcement; no sampled request payloads',
+    name, scope, description: 'Mark8ly enforcement without request payload sampling',
     defaultAction: { allow: {} }, visibilityConfig: visibility(name),
     rules: [
       ...groups.map((group, index) => ({
@@ -33,6 +33,6 @@ export function wafPolicy(stage, scope) {
   };
 }
 
-export function originProofInjection(secret) {
-  return `event.request.headers['x-mark8ly-origin']={value:${JSON.stringify(secret)}};event.request.headers['x-mark8ly-viewer-ip']={value:event.viewer.ip};event.request.headers['x-forwarded-for']={value:event.viewer.ip};`;
+export function originViewerInjection() {
+  return "event.request.headers['x-mark8ly-viewer-ip']={value:event.viewer.ip};event.request.headers['x-forwarded-for']={value:event.viewer.ip};";
 }

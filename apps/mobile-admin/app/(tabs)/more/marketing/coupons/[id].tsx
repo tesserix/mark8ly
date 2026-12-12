@@ -18,6 +18,7 @@ import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
 import { formatMoney } from "@/lib/money";
 import { formatCouponValue, couponStatusTone } from "@/lib/coupon-display";
+import { controlShape } from "@/lib/material";
 
 function titleize(value: string): string {
   return value
@@ -254,7 +255,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -262,7 +263,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.danger,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -8,10 +8,10 @@ import Animated, {
   useReducedMotion,
   type SharedValue,
 } from "react-native-reanimated";
-import { ChevronLeft } from "lucide-react-native";
 import { Text, MAX_FONT_SCALE as TEXT_MAX_FONT_SCALE } from "./Text";
 import { Hairline } from "./Hairline";
 import { IconButton } from "./IconButton";
+import { BackGlyph } from "./BackGlyph";
 import { theme } from "@/lib/theme";
 
 /**
@@ -476,7 +476,7 @@ export function CollapsingHeader({
   // BEFORE the heights because the expanded height depends on it.
   const leading = onBack ? (
     <IconButton onPress={onBack} accessibilityLabel="Go back" tone="ink">
-      <ChevronLeft size={22} color={theme.colors.text} strokeWidth={1.75} />
+      <BackGlyph />
     </IconButton>
   ) : (
     leadingSlot

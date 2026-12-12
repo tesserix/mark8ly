@@ -16,6 +16,7 @@ import {
   type RulesDraft,
   type SegmentRuleType,
 } from "./segment-rules";
+import { controlShape } from "@/lib/material";
 
 export interface SegmentFormValues {
   name: string;
@@ -492,7 +493,7 @@ const styles = StyleSheet.create({
   raw: { fontFamily: theme.fonts.mono },
   btn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

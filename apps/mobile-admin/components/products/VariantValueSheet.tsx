@@ -29,6 +29,7 @@ import type { Product, ProductVariant } from "@repo/mobile-shared/api/types";
 import type { VariantEditField } from "@/lib/admin-api/variant-quick-edit";
 import { FIELD_INPUT_LABEL, FIELD_TITLE } from "./variant-edit-copy";
 import { variantLabel } from "./variant-identity";
+import { controlShape, sheetChrome } from "@/lib/material";
 
 export interface VariantEditTarget {
   product: Product;
@@ -212,6 +213,7 @@ export function VariantValueSheet({
 
   return (
     <BottomSheetModal
+      {...sheetChrome}
       ref={modalRef}
       snapPoints={SNAP_POINTS}
       enableDynamicSizing={false}
@@ -421,7 +423,7 @@ const styles = StyleSheet.create({
   cancelBtn: {
     flex: 1,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     borderWidth: 1,
     borderColor: theme.colors.border,
     alignItems: "center",
@@ -430,7 +432,7 @@ const styles = StyleSheet.create({
   saveBtn: {
     flex: 1,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

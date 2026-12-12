@@ -13,6 +13,7 @@ import {
 } from "@/lib/admin-api/personalisation-actions";
 import { KIND_CHOICES, buildCreateBody, emptyDraft, fieldSummary, kindLabel, type FieldDraft } from "@/lib/personalisation";
 import { theme } from "@/lib/theme";
+import { controlShape } from "@/lib/material";
 
 /**
  * What a buyer can personalise on one product (#959): add, require or remove
@@ -225,7 +226,7 @@ const styles = StyleSheet.create({
   kind: {
     borderWidth: theme.hairline,
     borderColor: theme.colors.border,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.chip,
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: theme.spacing.xs,
   },
@@ -245,7 +246,7 @@ const styles = StyleSheet.create({
   },
   btn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

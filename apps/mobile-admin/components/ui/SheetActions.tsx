@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { MAX_FONT_SCALE, Text } from "./Text";
 import { theme } from "@/lib/theme";
+import { IS_MATERIAL, controlShape, m3Colors, m3Ripple } from "@/lib/material";
 
 /**
  * The submit/dismiss button pair every reason sheet ends with.
@@ -136,7 +137,14 @@ export function SheetActionButton({
         : tone === "accent"
           ? styles.accent
           : styles.neutral;
-  const ripple = tone === "neutral" ? theme.press.rippleInk : theme.press.rippleOnDark;
+  const ripple =
+    tone === "neutral"
+      ? IS_MATERIAL
+        ? m3Ripple.primary
+        : theme.press.rippleInk
+      : IS_MATERIAL
+        ? m3Ripple.onPrimary
+        : theme.press.rippleOnDark;
   const pressedOpacity =
     tone === "neutral" ? theme.press.opacityStandard : theme.press.opacitySolidFill;
 
@@ -176,7 +184,12 @@ export function SheetActionButton({
       ) : (
         // No `numberOfLines`: a clamped label is the bug, not the fix. The
         // box above grows to whatever this wraps to.
-        <Text preset="bodyEmphasis" color={tone === "neutral" ? "text" : "inverse"} align="center">
+        <Text
+          preset="bodyEmphasis"
+          // Material 3 outlined buttons carry their label in the primary.
+          color={tone === "neutral" ? (IS_MATERIAL ? m3Colors.primary : "text") : "inverse"}
+          align="center"
+        >
           {label}
         </Text>
       )}
@@ -191,14 +204,18 @@ const styles = StyleSheet.create({
   button: {
     // Real padding so a wrapped label is never flush against the border.
     paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radii.md,
+    // Android: Material 3 common buttons — fully rounded with 24dp side
+    // padding, the ripple clipped to the pill.
+    paddingHorizontal: IS_MATERIAL ? theme.spacing.xxl : theme.spacing.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
+    ...(IS_MATERIAL ? { overflow: "hidden" as const } : null),
   },
   buttonRow: { flex: 1 },
   buttonStacked: { alignSelf: "stretch" },
-  neutral: { borderWidth: 1, borderColor: theme.colors.border },
+  // Android: the dismiss is a Material 3 outlined button (outline colour).
+  neutral: { borderWidth: 1, borderColor: IS_MATERIAL ? m3Colors.outline : theme.colors.border },
   ink: { backgroundColor: theme.colors.text },
   danger: { backgroundColor: theme.colors.danger },
   accent: { backgroundColor: theme.colors.accent },

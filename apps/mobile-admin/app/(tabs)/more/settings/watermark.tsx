@@ -10,6 +10,7 @@ import { useDockClearance } from "@/components/navigation/dock-metrics";
 import { useBranding, useUpdateBranding } from "@/lib/hooks/use-branding";
 import { buildWatermarkSvg, isAllowedLogoUrl } from "@/lib/watermark";
 import { theme } from "@/lib/theme";
+import { controlShape } from "@/lib/material";
 
 type Settings = Required<Pick<BrandingUpdateBody,
   | "watermark_enabled" | "watermark_mark" | "watermark_placement" | "watermark_size"
@@ -194,7 +195,7 @@ const styles = StyleSheet.create({
   chip: {
     borderWidth: theme.hairline,
     borderColor: theme.colors.border,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.chip,
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: theme.spacing.xs,
   },
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.4 },
   btn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

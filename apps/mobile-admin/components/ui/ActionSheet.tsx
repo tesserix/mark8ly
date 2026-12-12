@@ -26,6 +26,7 @@ import { Hairline } from "./Hairline";
 import { PressableRow } from "./PressableRow";
 import { MAX_FONT_SCALE, Text } from "./Text";
 import { theme } from "@/lib/theme";
+import { sheetChrome } from "@/lib/material";
 
 export interface ActionSheetItem {
   key: string;
@@ -417,6 +418,8 @@ export function ActionSheet({ title, items, visible, onDismiss }: ActionSheetPro
       backdropComponent={renderBackdrop}
       backgroundStyle={styles.background}
       handleIndicatorStyle={styles.handleIndicator}
+      // Android: Material 3 bottom-sheet chrome (empty on iOS).
+      {...sheetChrome}
     >
       <ScrollBody contentContainerStyle={{ paddingBottom: bottomPadding }}>
         {title ? <Eyebrow label={title} numberOfLines={TITLE_LINES} /> : null}

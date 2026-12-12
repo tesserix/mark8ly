@@ -127,12 +127,14 @@ jobs:
           # new code meets the old schema (#1234). Development used to migrate after the rollout,
           # but the Backend workers refuse to boot on an older schema, so ECS rolled the deploy
           # back before that step ran.
-          for task in MarketplaceMigrate PlatformMigrate PlatformSeed; do
-            if ! npx sst deploy --stage "$STAGE" --target "$task" > "$capture" 2> "$diagnostics"; then
-              echo "::error::$STAGE migration task $task could not be updated; private diagnostics were not published."
-              exit 1
-            fi
-          done
+          # One call for every task on the shared image: targeting one at a time makes Pulumi copy
+          # the others from state with their old dependencies, and in development those still
+          # named the Backend image (duplicate URN on 3d6858cd).
+          tasks=MarketplaceMigrate,PlatformMigrate,PlatformSeed,LinkUser
+          if ! npx sst deploy --stage "$STAGE" --target "$tasks" > "$capture" 2> "$diagnostics"; then
+            echo "::error::$STAGE one-off tasks ($tasks) could not be updated; private diagnostics were not published."
+            exit 1
+          fi
           bash scripts/run-migrations.sh
           if ! npx sst deploy --stage "$STAGE" > "$capture" 2> "$diagnostics"; then
             echo "::error::$STAGE deployment failed; private diagnostics were not published."

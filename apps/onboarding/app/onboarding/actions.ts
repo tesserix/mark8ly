@@ -30,8 +30,7 @@ import type { PromoCheck } from "@/lib/promo/message";
 import type { Acquisition } from "@/lib/acquisition";
 
 type Result<T> =
-  | { ok: true; data: T }
-  | { ok: false; code: string; message: string };
+  { ok: true; data: T } | { ok: false; code: string; message: string };
 
 function fail(err: unknown): { ok: false; code: string; message: string } {
   if (err instanceof PlatformApiError) {
@@ -77,16 +76,26 @@ export async function checkPromoCode(
   }
 
   const h = await headers();
-  // x-forwarded-for is a list; the first entry is the client as seen by the
-  // edge. Falling back to a single shared bucket is deliberate — an absent
-  // header must not mean "unlimited".
-  const visitor = (h.get("x-forwarded-for") ?? "unknown").split(",")[0]!.trim();
-  if (!allowPromoCheck(visitor)) {
-    return { ok: false, code: "rate_limited", message: "too many attempts" };
+  // CloudFront appends the viewer address; ignore attacker-supplied earlier entries.
+  const visitor =
+    process.env.ORIGIN_GUARD_REQUIRED === "true"
+      ? h.get("x-mark8ly-viewer-ip") || "unknown"
+      : (h.get("x-forwarded-for") ?? "unknown").split(",").at(-1)?.trim() ||
+        "unknown";
+  try {
+    if (!(await allowPromoCheck(visitor)))
+      return { ok: false, code: "rate_limited", message: "too many attempts" };
+  } catch {
+    return { ok: true, data: null };
   }
 
   try {
-    const res = await onboarding.validatePromo(trimmed, email, currencyCode);
+    const res = await onboarding.validatePromo(
+      trimmed,
+      email,
+      currencyCode,
+      process.env.ORIGIN_GUARD_REQUIRED === "true" ? visitor : undefined,
+    );
     return { ok: true, data: res };
   } catch {
     // Deliberately not `fail(err)`: the caller distinguishes "could not ask"

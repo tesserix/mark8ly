@@ -55,7 +55,8 @@ func NewJournalUnsubscribeHandler(repo journalUnsubscriber, limiter *journal.Rat
 // sibling Subscribe handler, since that failure mode carries no
 // enumeration signal about any particular token.
 func (h *JournalUnsubscribeHandler) Unsubscribe(c *gin.Context) {
-	if h.limiter != nil && !h.limiter.Allow(c.ClientIP()) {
+	if h.limiter != nil && !h.limiter.AllowContext(c.Request.Context(), c.ClientIP()) {
+		c.Header("Retry-After", "60")
 		c.AbortWithStatusJSON(http.StatusTooManyRequests, journalErrEnvelope(
 			apperrors.CodeRateLimited, "too many requests, please try again later"))
 		return

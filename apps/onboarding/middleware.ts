@@ -48,6 +48,10 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     const { ensureAwsRuntime } = await import("@repo/aws-runtime");
     await ensureAwsRuntime();
   }
+  if (process.env.ORIGIN_GUARD_REQUIRED === "true") {
+    const { isTrustedOrigin } = await import("@repo/aws-runtime");
+    if (!(await isTrustedOrigin(request.headers))) return new NextResponse(null, {status:403});
+  }
   const nonce = newNonce()
   const strict = usesNonce(request.nextUrl.pathname)
   const csp = strict ? buildCsp(nonce, await jsonLdHash) : buildStaticCsp()

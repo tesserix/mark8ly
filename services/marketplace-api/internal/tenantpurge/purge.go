@@ -491,6 +491,7 @@ func purgePlan(tenantID string, storeIDs []string) []deleteStep {
 		tenantScoped("idempotency_keys", tenantID),            // 000001: tenant_id
 		tenantScoped("tenant_members", tenantID),              // 000154: tenant_id, no FK (tenants are in platform)
 		storeScoped("store_members", storeIDs),                // 000154: store_id only, no FK to stores
+		storeScoped("merchant_push_outbox", storeIDs),         // 000162: store_id only, no FK to stores
 		tenantScoped("user_sessions", tenantID),               // 000156: tenant_id TEXT, session registry rows
 	)
 

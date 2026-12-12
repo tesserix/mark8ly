@@ -268,8 +268,12 @@ export default $config({
           ).certificateArn;
         })()
       : undefined;
-    const domain = (name: string, aliases?: string[]) =>
-      prod ? { name, ...(aliases ? { aliases } : {}), dns: false as const, cert: siteCert } : { name, ...(aliases ? { aliases } : {}), dns };
+    // `redirects` (not `aliases`) for hosts that must send visitors to `name`: an alias serves the
+    // same pages on a second host, which search engines see as duplicate content.
+    const domain = (name: string, aliases?: string[], redirects?: string[]) => {
+      const extra = { ...(aliases ? { aliases } : {}), ...(redirects ? { redirects } : {}) };
+      return prod ? { name, ...extra, dns: false as const, cert: siteCert } : { name, ...extra, dns };
+    };
 
     // ─── Media: S3 behind cdn.<base> ────────────────────────────────────
     // Public product media is read through CloudFront only; buyer artwork (private) is only
@@ -821,7 +825,7 @@ export default $config({
       },
     ];
     // `where` is the site's own domain, its route on a Router, or nothing (CloudFront URL only).
-    type Where = { domain?: { name: string; aliases?: string[] }; router?: { instance: sst.aws.Router; domain: string } };
+    type Where = { domain?: { name: string; aliases?: string[]; redirects?: string[] }; router?: { instance: sst.aws.Router; domain: string } };
     // Product analytics (PostHog Cloud EU), one "mark8ly" project (same as GKE) for production
     // and development. POSTHOG_ENVIRONMENT tags every event with the stage, and the project's
     // internal/test filter hides environment=development from insights. The key is the public
@@ -847,7 +851,7 @@ export default $config({
       new sst.aws.Nextjs(name, {
         path: `../../apps/${app}`,
         openNextVersion: "4.2.2", // 3.x image optimizer breaks on Next >=16.2.6 (sst#6867)
-        ...(where.domain ? { domain: domain(where.domain.name, where.domain.aliases) } : where),
+        ...(where.domain ? { domain: domain(where.domain.name, where.domain.aliases, where.domain.redirects) } : where),
         // SST ignores server.install for Next.js (the bundle is prebuilt), so the storefront's
         // watermark route had no sharp. Install the linux-arm64 build into a temp dir and merge it
         // in without overwriting (rsync: BSD cp -n exits 1 on a skip): npm --prefix on the bundle itself prunes every other package.
@@ -1017,7 +1021,8 @@ export default $config({
     const onboardingSite = site(
       "Onboarding",
       "onboarding",
-      { domain: { name: base, aliases: [`www.${base}`] } },
+      // www redirects to the apex rather than serving a second copy of the marketing site.
+      { domain: { name: base, redirects: [`www.${base}`] } },
       {
         MARKETPLACE_API_URL: adminUrl,
         PLATFORM_API_URL: $interpolate`${adminUrl}/platform`,

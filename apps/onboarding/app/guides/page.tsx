@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { MarketingPage, PageHero } from "@/components/marketing/primitives";
+import { breadcrumbJsonLd, jsonLdString } from "@/lib/seo/breadcrumbs";
 import { GUIDES } from "./guides";
+
+const BREADCRUMBS = breadcrumbJsonLd([
+  { name: "Home", path: "/" },
+  { name: "Guides", path: "/guides" },
+]);
 
 export const metadata: Metadata = {
   title: "Guides for merchants",
@@ -20,6 +26,10 @@ export const metadata: Metadata = {
 export default function GuidesPage() {
   return (
     <MarketingPage>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(BREADCRUMBS) }}
+      />
       <PageHero
         eyebrow="Guides"
         title={<>Short, honest walkthroughs.</>}

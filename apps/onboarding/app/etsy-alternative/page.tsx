@@ -18,6 +18,7 @@ export const metadata: Metadata = {
 export default function EtsyAlternativePage() {
   return (
     <SeoLanding
+      path="/etsy-alternative"
       eyebrow="Etsy alternative"
       title={
         <>

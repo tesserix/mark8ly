@@ -19,6 +19,7 @@ export const metadata: Metadata = {
 export default function EcommerceForMakersPage() {
   return (
     <SeoLanding
+      path="/ecommerce-for-makers"
       eyebrow="Ecommerce for makers"
       title={
         <>

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { MarketingPage, PageHero, Prose } from "@/components/marketing/primitives";
+import { breadcrumbJsonLd, jsonLdString } from "@/lib/seo/breadcrumbs";
+import { landingForGuide } from "@/lib/seo/related";
 import { ORGANIZATION_ID, SITE_URL } from "@/lib/seo/site-json-ld";
 import { GUIDES, getGuide, type GuideBlock } from "../guides";
 
@@ -128,7 +130,14 @@ export default async function GuidePage({ params }: PageProps) {
     ...(citations.length > 0 ? { citation: citations } : {}),
   };
 
+  const breadcrumbs = breadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Guides", path: "/guides" },
+    { name: guide.heading, path: `/guides/${guide.slug}` },
+  ]);
+
   const otherGuides = GUIDES.filter((g) => g.slug !== guide.slug);
+  const relatedPages = landingForGuide(guide.slug);
 
   return (
     <MarketingPage>
@@ -137,6 +146,11 @@ export default async function GuidePage({ params }: PageProps) {
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
+      />
+
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbs) }}
       />
 
       <PageHero eyebrow={guide.eyebrow} title={guide.heading} lede={guide.lede} />
@@ -168,9 +182,30 @@ export default async function GuidePage({ params }: PageProps) {
         </p>
       </Prose>
 
-      {/* Related — internal links to the other guides + a CTA. */}
+      {/* Related — the landing pages this guide leads to, the other
+          guides, and a CTA. */}
       <section className="border-t border-border-subtle pb-24 pt-16">
         <div className="mx-auto max-w-3xl px-6">
+          {relatedPages.length > 0 ? (
+            <>
+              <p className="eyebrow mb-6">Where Mark8ly fits</p>
+              <ul className="mb-14 divide-y divide-border-subtle">
+                {relatedPages.map((page) => (
+                  <li key={page.path}>
+                    <Link href={page.path} className="group block py-5">
+                      <span className="font-serif text-lg text-foreground group-hover:text-moss-700">
+                        {page.label}
+                      </span>
+                      <span className="mt-1 block text-sm text-foreground-tertiary">
+                        {page.blurb}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+
           <p className="eyebrow mb-6">Keep reading</p>
           <ul className="divide-y divide-border-subtle">
             {otherGuides.map((g) => (

@@ -33,6 +33,6 @@ export function wafPolicy(stage, scope) {
   };
 }
 
-export function originProofInjection(secret) {
-  return `event.request.headers['x-mark8ly-origin']={value:${JSON.stringify(secret)}};event.request.headers['x-mark8ly-viewer-ip']={value:event.viewer.ip};event.request.headers['x-forwarded-for']={value:event.viewer.ip};`;
+export function originViewerInjection() {
+  return "event.request.headers['x-mark8ly-viewer-ip']={value:event.viewer.ip};event.request.headers['x-forwarded-for']={value:event.viewer.ip};";
 }

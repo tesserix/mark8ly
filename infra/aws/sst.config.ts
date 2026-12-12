@@ -94,7 +94,7 @@ export default $config({
     const region = "ap-south-1";
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;
-    const { wafPolicy, quotaPermissions, originProofInjection } = await import("./scripts/security-policy.mjs");
+    const { wafPolicy, quotaPermissions, originViewerInjection } = await import("./scripts/security-policy.mjs");
     const edgeProvider = new aws.Provider("SecurityEdge", { region: "us-east-1", allowedAccountIds: [account] });
     const edgeWaf = new aws.wafv2.WebAcl("Mark8lyEdgeWaf", wafPolicy(stage, "CLOUDFRONT"), { provider: edgeProvider });
     const authWaf = new aws.wafv2.WebAcl("Mark8lyAuthWaf", wafPolicy(stage, "REGIONAL"));
@@ -113,7 +113,28 @@ export default $config({
     const originSecret = new aws.ssm.Parameter("OriginGuardSecret", {
       name: `${ssmPrefix}/origin-guard`, type: "SecureString", value: originKey.result,
     });
-    const originInjection = originKey.result.apply(value => String(originProofInjection(value)));
+    const originInjection = String(originViewerInjection());
+    const originProof = new sst.aws.Function("OriginProof", {
+      handler: "functions/origin-proof.handler", runtime: "nodejs24.x", architecture: "x86_64", memory: "128 MB", timeout: "5 seconds", versioning: true, dev: false,
+      nodejs: { esbuild: { define: { "process.env.ORIGIN_GUARD_PARAMETER": JSON.stringify(`${ssmPrefix}/origin-guard`) } } },
+      permissions: [
+        { actions: ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"], resources: [`arn:aws:logs:*:${account}:log-group:/aws/lambda/*${$app.name}-${stage}-origin-proof*`] },
+        { actions: ["ssm:GetParameter"], resources: [originSecret.arn] },
+        { actions: ["kms:Decrypt"], resources: ["*"], conditions: [
+          { test: "StringEquals", variable: "kms:ViaService", values: [`ssm.${region}.amazonaws.com`] },
+          { test: "StringEquals", variable: "kms:CallerAccount", values: [account] },
+        ] },
+      ],
+      transform: {
+        function: args => { args.environment = undefined; args.name = `${$app.name}-${stage}-origin-proof`; },
+        role: args => { args.assumeRolePolicy = JSON.stringify({Version:"2012-10-17",Statement:[{Effect:"Allow",Action:"sts:AssumeRole",Principal:{Service:["lambda.amazonaws.com","edgelambda.amazonaws.com"]}}]}); },
+      },
+    }, { provider: edgeProvider });
+    const proofAssociation = { eventType: "origin-request", lambdaArn: originProof.nodes.function.qualifiedArn, includeBody: false };
+    $transform(aws.cloudfront.Distribution, args => {
+      args.defaultCacheBehavior = $output(args.defaultCacheBehavior).apply(behavior => ({ ...behavior, lambdaFunctionAssociations: [proofAssociation] }));
+      if (args.orderedCacheBehaviors) args.orderedCacheBehaviors = $output(args.orderedCacheBehaviors).apply(behaviors => behaviors.map(behavior => ({ ...behavior, lambdaFunctionAssociations: [proofAssociation] })));
+    });
     $transform(sst.aws.Router, args => { args.edge = { ...args.edge, viewerRequest: { injection: originInjection } }; });
     const paramArn = (name: string) => `arn:aws:ssm:${region}:${account}:parameter${ssmPrefix}/${name}`;
     // The Parameters and Secrets extension serves SSM_ENV to the Lambdas.
@@ -951,7 +972,7 @@ export default $config({
       // OpenNext reads the shopper's host from x-forwarded-host (the Router does the same).
       const forwardHost = new aws.cloudfront.Function("CustomDomainsForwardHost", {
         runtime: "cloudfront-js-2.0",
-        code: originInjection.apply(injection => `function handler(event){${injection}event.request.headers['x-forwarded-host']=event.request.headers.host;return event.request;}`),
+        code: `function handler(event){${originInjection}event.request.headers['x-forwarded-host']=event.request.headers.host;return event.request;}`,
       });
       // AWS managed policies.
       const cachingDisabled = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
@@ -997,6 +1018,7 @@ export default $config({
           {
             pathPattern: "/_next/image*", targetOriginId: "image", viewerProtocolPolicy: "redirect-to-https", compress: true,
             cachePolicyId: imageCache.id, allowedMethods: { items: get, cachedMethods: ["GET", "HEAD"] },
+            lambdaFunctionAssociations: [{ eventType: "origin-request", lambdaFunctionArn: originProof.nodes.function.qualifiedArn, includeBody: false }],
           },
         ],
         defaultCacheBehavior: {
@@ -1004,6 +1026,7 @@ export default $config({
           cachePolicyId: cachingDisabled, originRequestPolicyId: allViewerExceptHost,
           allowedMethods: { items: all, cachedMethods: ["GET", "HEAD"] },
           functionAssociations: fa,
+          lambdaFunctionAssociations: [{ eventType: "origin-request", lambdaFunctionArn: originProof.nodes.function.qualifiedArn, includeBody: false }],
         },
       });
       const group = new aws.cloudfront.ConnectionGroup("CustomDomainsEdge", { name: `${$app.name}-${$app.stage}-edge`, enabled: true });

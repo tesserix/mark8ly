@@ -145,3 +145,7 @@ func TestRemove_DeletesRow(t *testing.T) {
 		t.Fatal("row still present after Remove")
 	}
 }
+
+func (r *memRepo) ListNeedingSetup(context.Context, *gorm.DB, string, int) ([]CustomDomain, error) {
+	panic("not implemented")
+}

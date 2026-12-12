@@ -42,7 +42,7 @@ describe("CLI connection approval", () => {
     expect(await screen.findByText("Wear Your Art")).toBeVisible();
     expect(mocks.approve).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Connect CLI" }));
-    expect(mocks.approve).toHaveBeenCalledWith(request);
+    expect(mocks.approve).toHaveBeenCalledWith(request, false, false);
     expect(mocks.seal).toHaveBeenCalledWith(request, "synthetic-cli-grant");
     expect(mocks.submit).toHaveBeenCalledWith(request, {
       payload: '{"ciphertext":"encrypted"}',
@@ -97,4 +97,15 @@ it("shows a failed store check instead of silently returning to sign-in", () => 
   expect(screen.getByRole("alert")).toHaveTextContent(
     "Store access could not be verified",
   );
+});
+
+it("only requests configuration access after the user checks the consent control", async () => {
+  render(<CLIConnect request={request} initialStore={store} />);
+  const checkbox = screen.getByRole("checkbox", {
+    name: /Allow store configuration/,
+  });
+  expect(checkbox).not.toBeChecked();
+  await userEvent.click(checkbox);
+  await userEvent.click(screen.getByRole("button", { name: "Connect CLI" }));
+  expect(mocks.approve).toHaveBeenCalledWith(request, true, false);
 });

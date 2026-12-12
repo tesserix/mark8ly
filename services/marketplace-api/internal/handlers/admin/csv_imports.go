@@ -207,9 +207,7 @@ func (h *CSVImportsHandler) Cancel(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "cancelled"})
 }
 
-// DownloadErrors handles GET /admin/stores/:storeId/csv-imports/:id/errors.
-// Streams the error CSV from GCS as text/csv. Currently returns 501 when
-// GCS streaming is not wired (deferred to CI with real GCS).
+// DownloadErrors streams the job's private error CSV after checking store ownership.
 func (h *CSVImportsHandler) DownloadErrors(c *gin.Context) {
 	job, ok := h.requireJobInStore(c)
 	if !ok {
@@ -219,12 +217,21 @@ func (h *CSVImportsHandler) DownloadErrors(c *gin.Context) {
 		RespondErr(c, apperrors.NotFound("error_csv"), h.logger)
 		return
 	}
-
-	// GCS download would go here. For now, return 501.
-	c.JSON(http.StatusNotImplemented, gin.H{
-		"error":   "not_implemented",
-		"message": "error CSV download requires GCS integration (available in CI)",
-	})
+	reader, ok := h.uploader.(csvjob.CSVReader)
+	if !ok {
+		RespondErr(c, fmt.Errorf("csv_imports: object storage reader is not configured"), h.logger)
+		return
+	}
+	body, err := reader.Open(c.Request.Context(), *job.ErrorCSVGCSPath)
+	if err != nil {
+		RespondErr(c, err, h.logger)
+		return
+	}
+	defer body.Close()
+	c.Header("Content-Disposition", `attachment; filename="import-errors.csv"`)
+	c.Header("Cache-Control", "no-store")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.DataFromReader(http.StatusOK, -1, "text/csv; charset=utf-8", body, nil)
 }
 
 // Export handles GET /admin/stores/:storeId/products/export.csv.

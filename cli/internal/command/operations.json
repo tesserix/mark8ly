@@ -1,0 +1,1511 @@
+[
+  {
+    "method": "GET",
+    "path": "products",
+    "description": "Read products",
+    "query": "ListProductsQuery",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:251"
+  },
+  {
+    "method": "GET",
+    "path": "categories",
+    "description": "Read categories",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:295"
+  },
+  {
+    "method": "GET",
+    "path": "orders",
+    "description": "Read orders",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:359",
+    "query": "ListOrdersQuery"
+  },
+  {
+    "method": "GET",
+    "path": "customers",
+    "description": "Read customers",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:724",
+    "query": "AdminCustomerListQuery"
+  },
+  {
+    "method": "GET",
+    "path": "reviews",
+    "description": "Read reviews",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:749",
+    "query": "AdminReviewListQuery"
+  },
+  {
+    "method": "GET",
+    "path": "coupons",
+    "description": "Read coupons",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:602"
+  },
+  {
+    "method": "GET",
+    "path": "gift-cards",
+    "description": "Read gift-cards",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:624"
+  },
+  {
+    "method": "GET",
+    "path": "campaigns",
+    "description": "Read campaigns",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:690"
+  },
+  {
+    "method": "GET",
+    "path": "segments",
+    "description": "Read segments",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:774"
+  },
+  {
+    "method": "GET",
+    "path": "branding",
+    "description": "Read branding",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1051"
+  },
+  {
+    "method": "GET",
+    "path": "audit-logs",
+    "description": "Read audit-logs",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:967"
+  },
+  {
+    "method": "GET",
+    "path": "tickets",
+    "description": "Read tickets",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1003"
+  },
+  {
+    "method": "GET",
+    "path": "notifications",
+    "description": "Read notifications",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1025"
+  },
+  {
+    "method": "GET",
+    "path": "notification-preferences",
+    "description": "Read notification-preferences",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1039"
+  },
+  {
+    "method": "GET",
+    "path": "dashboard",
+    "description": "Read dashboard",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:978"
+  },
+  {
+    "method": "GET",
+    "path": "dashboard/setup-progress",
+    "description": "Read dashboard/setup-progress",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:994"
+  },
+  {
+    "method": "GET",
+    "path": "warehouses",
+    "description": "Read warehouses",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:564"
+  },
+  {
+    "method": "GET",
+    "path": "returns",
+    "description": "Read returns",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:463"
+  },
+  {
+    "method": "GET",
+    "path": "abandoned-carts",
+    "description": "Read abandoned-carts",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:674"
+  },
+  {
+    "method": "GET",
+    "path": "pages",
+    "description": "Read pages",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1072"
+  },
+  {
+    "method": "GET",
+    "path": "domains",
+    "description": "Read domains",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:796"
+  },
+  {
+    "method": "GET",
+    "path": "subscription",
+    "description": "Read subscription",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:827"
+  },
+  {
+    "method": "GET",
+    "path": "subscription/invoices",
+    "description": "Read subscription/invoices",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:830"
+  },
+  {
+    "method": "GET",
+    "path": "csv-imports",
+    "description": "Read csv-imports",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:279",
+    "query": "ListCSVImportsQuery"
+  },
+  {
+    "method": "GET",
+    "path": "settings/payments",
+    "description": "Read settings/payments",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:518"
+  },
+  {
+    "method": "GET",
+    "path": "settings/shipping",
+    "description": "Read settings/shipping",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:535"
+  },
+  {
+    "method": "GET",
+    "path": "settings/delivery",
+    "description": "Read settings/delivery",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:549"
+  },
+  {
+    "method": "GET",
+    "path": "settings/tax",
+    "description": "Read settings/tax",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:589"
+  },
+  {
+    "method": "GET",
+    "path": "settings/supported-providers",
+    "description": "Read settings/supported-providers",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:511"
+  },
+  {
+    "method": "GET",
+    "path": "loyalty/program",
+    "description": "Read loyalty/program",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:646"
+  },
+  {
+    "method": "GET",
+    "path": "loyalty/members",
+    "description": "Read loyalty/members",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:654"
+  },
+  {
+    "method": "GET",
+    "path": "loyalty/referrals",
+    "description": "Read loyalty/referrals",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:664"
+  },
+  {
+    "method": "GET",
+    "path": "notifications/unread-count",
+    "description": "Read notifications/unread-count",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1028"
+  },
+  {
+    "method": "GET",
+    "path": "products/:id",
+    "description": "Read one products",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:253"
+  },
+  {
+    "method": "GET",
+    "path": "orders/:id",
+    "description": "Read one orders",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:365"
+  },
+  {
+    "method": "GET",
+    "path": "customers/:id",
+    "description": "Read one customers",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:727"
+  },
+  {
+    "method": "GET",
+    "path": "reviews/:id",
+    "description": "Read one reviews",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:752"
+  },
+  {
+    "method": "GET",
+    "path": "coupons/:id",
+    "description": "Read one coupons",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:608"
+  },
+  {
+    "method": "GET",
+    "path": "gift-cards/:id",
+    "description": "Read one gift-cards",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:630"
+  },
+  {
+    "method": "GET",
+    "path": "campaigns/:id",
+    "description": "Read one campaigns",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:696"
+  },
+  {
+    "method": "GET",
+    "path": "segments/:id",
+    "description": "Read one segments",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:780"
+  },
+  {
+    "method": "GET",
+    "path": "tickets/:id",
+    "description": "Read one tickets",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1009"
+  },
+  {
+    "method": "GET",
+    "path": "returns/:id",
+    "description": "Read one returns",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:466"
+  },
+  {
+    "method": "GET",
+    "path": "abandoned-carts/:id",
+    "description": "Read one abandoned-carts",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:677"
+  },
+  {
+    "method": "GET",
+    "path": "pages/:id",
+    "description": "Read one pages",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1078"
+  },
+  {
+    "method": "GET",
+    "path": "csv-imports/:id",
+    "description": "Read one csv-imports",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:282"
+  },
+  {
+    "method": "GET",
+    "path": "loyalty/members/:id",
+    "description": "Read one loyalty/members",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:657"
+  },
+  {
+    "method": "GET",
+    "path": "dashboard/metrics/sales",
+    "description": "Read sales metrics",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:983"
+  },
+  {
+    "method": "GET",
+    "path": "dashboard/metrics/orders",
+    "description": "Read orders metrics",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:984"
+  },
+  {
+    "method": "GET",
+    "path": "dashboard/metrics/customers",
+    "description": "Read customers metrics",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:985"
+  },
+  {
+    "method": "GET",
+    "path": "dashboard/metrics/reviews",
+    "description": "Read reviews metrics",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:986"
+  },
+  {
+    "method": "GET",
+    "path": "products/:id/personalisation-fields",
+    "description": "Read product personalisation",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:331"
+  },
+  {
+    "method": "GET",
+    "path": "orders/:id/shipments",
+    "description": "Read shipments",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:404"
+  },
+  {
+    "method": "GET",
+    "path": "general",
+    "description": "Read store identity and region"
+  },
+  {
+    "method": "PATCH",
+    "path": "general",
+    "description": "Update store name, timezone or storefront theme",
+    "example": {
+      "name": "New Demo Store",
+      "timezone": "Asia/Kolkata"
+    },
+    "input": "updateStoreRequest"
+  },
+  {
+    "method": "POST",
+    "path": "categories",
+    "description": "Create a category",
+    "example": {
+      "name": "Demo Essentials",
+      "slug": "demo-essentials",
+      "is_active": true,
+      "featured": true
+    },
+    "input": "CreateCategoryRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:296"
+  },
+  {
+    "method": "PATCH",
+    "path": "categories/:id",
+    "description": "Update a category",
+    "example": {
+      "name": "Demo Essentials",
+      "is_active": true
+    },
+    "input": "UpdateCategoryRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:297"
+  },
+  {
+    "method": "POST",
+    "path": "products",
+    "description": "Create a product",
+    "example": {
+      "title": "Demo Canvas Tote",
+      "handle": "demo-canvas-tote",
+      "status": "draft",
+      "variants": [
+        {
+          "sku": "CLI-DEMO-TOTE",
+          "price": "29.00",
+          "currency_code": "INR",
+          "inventory_quantity": 25,
+          "inventory_policy": "deny",
+          "weight_grams": 300
+        }
+      ]
+    },
+    "input": "CreateProductRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:252"
+  },
+  {
+    "method": "PATCH",
+    "path": "products/:id",
+    "description": "Update or publish a product",
+    "example": {
+      "status": "active"
+    },
+    "input": "UpdateProductRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:254"
+  },
+  {
+    "method": "PATCH",
+    "path": "products/:id/variants/:variantId",
+    "description": "Update a product variant",
+    "example": {
+      "price": "29.00",
+      "inventory_quantity": 25
+    },
+    "input": "UpdateVariantRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:301"
+  },
+  {
+    "method": "POST",
+    "path": "products/:id/media/upload-url",
+    "description": "Request a private signed image upload URL",
+    "example": {
+      "filename": "image.jpg",
+      "content_type": "image/jpeg",
+      "content_hash": "SHA256_HEX"
+    },
+    "input": "UploadURLRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:307"
+  },
+  {
+    "method": "POST",
+    "path": "products/:id/media",
+    "description": "Attach an uploaded image",
+    "example": {
+      "storage_key": "KEY_FROM_UPLOAD",
+      "url": "PUBLIC_IMAGE_URL",
+      "alt": "Demo product",
+      "position": 0,
+      "media_type": "image"
+    },
+    "input": "CreateMediaRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:310"
+  },
+  {
+    "method": "PATCH",
+    "path": "products/:id/media/:mediaId",
+    "description": "Update image alt text or position",
+    "example": {
+      "alt": "Demo product",
+      "position": 0
+    },
+    "input": "UpdateMediaWireRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:313"
+  },
+  {
+    "method": "PUT",
+    "path": "branding",
+    "description": "Configure branding, homepage, footer and SEO",
+    "example": {
+      "tagline": "Made for everyday adventures",
+      "color_accent": "#2563eb",
+      "support_email": "demo@example.test"
+    },
+    "input": "UpdateBrandingRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1054"
+  },
+  {
+    "method": "POST",
+    "path": "pages",
+    "description": "Create a content page",
+    "example": {
+      "slug": "about",
+      "title": "About our demo store",
+      "body": "<p>Dummy development store.</p>",
+      "published": true,
+      "sort_order": 1
+    },
+    "input": "CreatePageRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1075"
+  },
+  {
+    "method": "PATCH",
+    "path": "pages/:id",
+    "description": "Update a content page",
+    "example": {
+      "title": "About our demo store",
+      "published": true
+    },
+    "input": "UpdatePageRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1081"
+  },
+  {
+    "method": "POST",
+    "path": "warehouses",
+    "description": "Create a warehouse",
+    "example": {
+      "name": "Demo Warehouse",
+      "line1": "1 Demo Road",
+      "city": "Mumbai",
+      "region": "Maharashtra",
+      "postal_code": "400001",
+      "country_code": "IN",
+      "phone": "+919876543210",
+      "email": "warehouse@example.test",
+      "contact_person": "Demo Operator"
+    },
+    "input": "WarehouseWriteRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:567"
+  },
+  {
+    "method": "PATCH",
+    "path": "warehouses/:id",
+    "description": "Update a warehouse",
+    "example": {
+      "name": "Demo Warehouse",
+      "line1": "1 Demo Road",
+      "city": "Mumbai",
+      "region": "Maharashtra",
+      "postal_code": "400001",
+      "country_code": "IN",
+      "phone": "+919876543210"
+    },
+    "input": "WarehouseWriteRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:575"
+  },
+  {
+    "method": "PUT",
+    "path": "settings/delivery/mode",
+    "description": "Choose own or carrier delivery",
+    "example": {
+      "mode": "own"
+    },
+    "input": "DeliverySettingsHandler.SetModeInput",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:550"
+  },
+  {
+    "method": "PUT",
+    "path": "settings/delivery/options",
+    "description": "Replace own-delivery options",
+    "example": {
+      "options": [
+        {
+          "name": "Standard demo delivery",
+          "price": "5.00",
+          "estimate": "3-5 business days",
+          "enabled": true
+        }
+      ],
+      "free_shipping_min": "100.00"
+    },
+    "input": "DeliverySettingsHandler.PutOptionsInput",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:551"
+  },
+  {
+    "method": "POST",
+    "path": "settings/delivery/couriers",
+    "description": "Create an own-delivery courier",
+    "example": {
+      "name": "Demo Courier",
+      "tracking_url_template": "https://example.test/track/{number}"
+    },
+    "input": "CourierInput",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:552"
+  },
+  {
+    "method": "PATCH",
+    "path": "settings/delivery/couriers/:id",
+    "description": "Update an own-delivery courier",
+    "example": {
+      "name": "Demo Courier"
+    },
+    "input": "CourierInput",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:553"
+  },
+  {
+    "method": "PUT",
+    "path": "settings/payments/:provider",
+    "description": "Configure a payment provider; credentials from private JSON/stdin",
+    "example": {
+      "api_key": "DUMMY_TEST_VALUE",
+      "secret_key": "DUMMY_TEST_VALUE",
+      "mode": "test",
+      "is_active": true
+    },
+    "input": "paymentUpsertRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:521"
+  },
+  {
+    "method": "PUT",
+    "path": "settings/shipping/:provider",
+    "description": "Configure a shipping provider; credentials from private JSON/stdin",
+    "example": {
+      "api_key": "DUMMY_TEST_VALUE",
+      "mode": "test",
+      "is_active": false,
+      "handling_fee": 0,
+      "free_shipping_min": 100,
+      "default_parcel_weight_grams": 500
+    },
+    "input": "shippingUpsertRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:538"
+  },
+  {
+    "method": "POST",
+    "path": "branding/upload-url",
+    "description": "Authorize branding image upload (use upload --kind)",
+    "input": "BrandingUploadURLRequest",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1057"
+  },
+  {
+    "method": "PUT",
+    "path": "warehouses/:id/default",
+    "description": "Set the default warehouse",
+    "example": {},
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:581"
+  },
+  {
+    "method": "PUT",
+    "path": "warehouses/reorder",
+    "description": "Set the complete ordered warehouse list",
+    "example": {
+      "order": [
+        "WAREHOUSE_ID"
+      ]
+    },
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:572",
+    "input": "ReorderWarehousesRequest"
+  },
+  {
+    "method": "DELETE",
+    "path": "products/:id",
+    "description": "deps.ProductHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:255",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "products/:id/copy",
+    "description": "deps.ProductHandler.Copy",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:256",
+    "scope": "manage",
+    "input": "CopyProductRequest"
+  },
+  {
+    "method": "POST",
+    "path": "products/:id/duplicate",
+    "description": "deps.ProductHandler.Duplicate",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:257",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "products/bulk",
+    "description": "deps.BulkHandler.Bulk",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:261",
+    "scope": "manage",
+    "input": "BulkProductRequest"
+  },
+  {
+    "method": "GET",
+    "path": "products/export.csv",
+    "description": "deps.CSVImportsHandler.Export",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:266",
+    "scope": "read",
+    "transport": "download"
+  },
+  {
+    "method": "POST",
+    "path": "csv-imports",
+    "description": "deps.CSVImportsHandler.Submit",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:276",
+    "scope": "manage",
+    "transport": "multipart"
+  },
+  {
+    "method": "POST",
+    "path": "csv-imports/:id/cancel",
+    "description": "deps.CSVImportsHandler.Cancel",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:285",
+    "scope": "manage"
+  },
+  {
+    "method": "GET",
+    "path": "csv-imports/:id/errors",
+    "description": "deps.CSVImportsHandler.DownloadErrors",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:288",
+    "scope": "read",
+    "transport": "download"
+  },
+  {
+    "method": "DELETE",
+    "path": "categories/:id",
+    "description": "deps.CategoryHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:298",
+    "scope": "manage"
+  },
+  {
+    "method": "DELETE",
+    "path": "products/:id/media/:mediaId",
+    "description": "deps.MediaHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:316",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "products/:id/media/:mediaId/recrop",
+    "description": "deps.MediaHandler.Recrop",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:319",
+    "scope": "manage",
+    "input": "RecropMediaRequest"
+  },
+  {
+    "method": "POST",
+    "path": "products/:id/personalisation-fields",
+    "description": "deps.PersonalisationHandler.Create",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:334",
+    "scope": "manage",
+    "input": "CreatePersonalisationFieldBody"
+  },
+  {
+    "method": "PATCH",
+    "path": "products/:id/personalisation-fields/:id",
+    "description": "deps.PersonalisationHandler.Patch",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:337",
+    "scope": "manage",
+    "input": "PatchPersonalisationFieldBody"
+  },
+  {
+    "method": "DELETE",
+    "path": "products/:id/personalisation-fields/:id",
+    "description": "deps.PersonalisationHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:340",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "products/:id/personalisation-fields/:id/options",
+    "description": "deps.PersonalisationHandler.AddOption",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:343",
+    "scope": "manage",
+    "input": "PersonalisationOptionDTO"
+  },
+  {
+    "method": "PATCH",
+    "path": "products/:id/personalisation-fields/:id/options/:id",
+    "description": "deps.PersonalisationHandler.PatchOption",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:346",
+    "scope": "manage",
+    "input": "PatchPersonalisationOptionBody"
+  },
+  {
+    "method": "DELETE",
+    "path": "products/:id/personalisation-fields/:id/options/:id",
+    "description": "deps.PersonalisationHandler.DeleteOption",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:349",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "orders",
+    "description": "deps.OrdersHandler.Create",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:362",
+    "scope": "manage",
+    "input": "CreateOrderRequest"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/confirm",
+    "description": "deps.OrdersHandler.Confirm",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:368",
+    "scope": "manage",
+    "input": "ConfirmOrderRequest"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/fulfill",
+    "description": "deps.OrdersHandler.MarkFulfilled",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:371",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/cancel",
+    "description": "deps.OrdersHandler.Cancel",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:374",
+    "scope": "manage",
+    "input": "CancelOrderRequest"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/refund",
+    "description": "deps.OrdersHandler.Refund",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:377",
+    "scope": "manage",
+    "input": "RefundOrderRequest"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/invoice/email",
+    "description": "deps.OrdersHandler.EmailInvoice",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:384",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/receipt/email",
+    "description": "deps.OrdersHandler.EmailReceipt",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:387",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/shipments",
+    "description": "deps.ShipmentsHandler.Create",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:393",
+    "scope": "manage",
+    "input": "CreateShipmentRequest"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/shipments/manual",
+    "description": "deps.ShipmentsHandler.CreateManual",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:398",
+    "scope": "manage",
+    "input": "ManualShipmentRequest"
+  },
+  {
+    "method": "PATCH",
+    "path": "orders/:id/shipments/:id/tracking",
+    "description": "deps.ShipmentsHandler.UpdateTracking",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:401",
+    "scope": "manage",
+    "input": "TrackingUpdateRequest"
+  },
+  {
+    "method": "PATCH",
+    "path": "orders/:id/shipments/:id/status",
+    "description": "deps.ShipmentsHandler.UpdateStatus",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:411",
+    "scope": "manage",
+    "input": "UpdateStatusRequest"
+  },
+  {
+    "method": "GET",
+    "path": "orders/:id/shipments/:id/label",
+    "description": "deps.ShipmentsHandler.DownloadLabel",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:416",
+    "scope": "read",
+    "transport": "download"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/shipments/:id/label/email",
+    "description": "deps.ShipmentsHandler.EmailLabel",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:419",
+    "scope": "manage",
+    "input": "EmailLabelRequest"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/shipments/:id/tracking/refresh",
+    "description": "deps.ShipmentsHandler.RefreshTracking",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:425",
+    "scope": "manage"
+  },
+  {
+    "method": "DELETE",
+    "path": "orders/:id/shipments/:id",
+    "description": "deps.ShipmentsHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:432",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/shipments/:id/pickup/schedule",
+    "description": "deps.ShipmentsHandler.SchedulePickup",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:440",
+    "scope": "manage",
+    "input": "SchedulePickupRequest"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/shipments/:id/cancel",
+    "description": "deps.ShipmentsHandler.CancelShipment",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:446",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "orders/:id/returns",
+    "description": "deps.ReturnsHandler.Request",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:458",
+    "scope": "manage",
+    "input": "CreateReturnRequest"
+  },
+  {
+    "method": "POST",
+    "path": "returns/:id/approve",
+    "description": "deps.ReturnsHandler.Approve",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:469",
+    "scope": "manage",
+    "input": "ApproveReturnRequest"
+  },
+  {
+    "method": "PATCH",
+    "path": "returns/:id/pickup",
+    "description": "deps.ReturnsHandler.SetPickupDetails",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:475",
+    "scope": "manage",
+    "input": "ApproveReturnRequest"
+  },
+  {
+    "method": "POST",
+    "path": "returns/:id/reject",
+    "description": "deps.ReturnsHandler.Reject",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:478",
+    "scope": "manage",
+    "input": "RejectReturnRequest"
+  },
+  {
+    "method": "POST",
+    "path": "returns/:id/received",
+    "description": "deps.ReturnsHandler.MarkReceived",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:481",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "returns/:id/refunded",
+    "description": "deps.ReturnsHandler.MarkRefunded",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:484",
+    "scope": "manage",
+    "input": "MarkRefundedRequest"
+  },
+  {
+    "method": "GET",
+    "path": "orders/:id/personalisations/download",
+    "description": "deps.OrderPersonalisationHandler.DownloadAll",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:498",
+    "scope": "read",
+    "transport": "download"
+  },
+  {
+    "method": "GET",
+    "path": "orders/:id/personalisations/:personalisationId/download",
+    "description": "deps.OrderPersonalisationHandler.Download",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:501",
+    "scope": "read",
+    "transport": "download"
+  },
+  {
+    "method": "DELETE",
+    "path": "settings/payments/:provider",
+    "description": "deps.PaymentSettingsHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:524",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "settings/payments/:provider/test",
+    "description": "deps.PaymentSettingsHandler.TestConnection",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:527",
+    "scope": "manage"
+  },
+  {
+    "method": "DELETE",
+    "path": "settings/shipping/:provider",
+    "description": "deps.ShippingSettingsHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:541",
+    "scope": "manage"
+  },
+  {
+    "method": "DELETE",
+    "path": "settings/delivery/couriers/:id",
+    "description": "deps.DeliverySettingsHandler.DeleteCourier",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:554",
+    "scope": "manage"
+  },
+  {
+    "method": "DELETE",
+    "path": "warehouses/:id",
+    "description": "deps.WarehousesHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:578",
+    "scope": "manage"
+  },
+  {
+    "method": "PUT",
+    "path": "settings/tax/taxjar",
+    "description": "deps.TaxSettingsHandler.UpsertTaxJar",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:592",
+    "scope": "manage",
+    "input": "taxJarUpsertRequest"
+  },
+  {
+    "method": "POST",
+    "path": "coupons",
+    "description": "deps.CouponHandler.Create",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:605",
+    "scope": "manage",
+    "input": "CreateCouponRequest"
+  },
+  {
+    "method": "PATCH",
+    "path": "coupons/:id",
+    "description": "deps.CouponHandler.Patch",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:611",
+    "scope": "manage",
+    "input": "PatchCouponRequest"
+  },
+  {
+    "method": "DELETE",
+    "path": "coupons/:id",
+    "description": "deps.CouponHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:614",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "gift-cards",
+    "description": "deps.GiftCardHandler.Issue",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:627",
+    "scope": "manage",
+    "input": "IssueGiftCardRequest"
+  },
+  {
+    "method": "POST",
+    "path": "gift-cards/:id/disable",
+    "description": "deps.GiftCardHandler.Disable",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:633",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "gift-cards/:id/enable",
+    "description": "deps.GiftCardHandler.Enable",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:636",
+    "scope": "manage"
+  },
+  {
+    "method": "PUT",
+    "path": "loyalty/program",
+    "description": "deps.LoyaltyHandler.UpdateProgram",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:649",
+    "scope": "manage",
+    "input": "UpdateLoyaltyProgramRequest"
+  },
+  {
+    "method": "POST",
+    "path": "loyalty/members/:id/adjust",
+    "description": "deps.LoyaltyHandler.AdjustPoints",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:660",
+    "scope": "manage",
+    "input": "AdjustPointsRequest"
+  },
+  {
+    "method": "POST",
+    "path": "abandoned-carts/:id/recovery-email",
+    "description": "deps.AbandonedCartsHandler.TriggerRecoveryEmail",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:680",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "campaigns",
+    "description": "deps.CampaignHandler.Create",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:693",
+    "scope": "manage",
+    "input": "CreateCampaignRequest"
+  },
+  {
+    "method": "PATCH",
+    "path": "campaigns/:id",
+    "description": "deps.CampaignHandler.Patch",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:699",
+    "scope": "manage",
+    "input": "UpdateCampaignRequest"
+  },
+  {
+    "method": "DELETE",
+    "path": "campaigns/:id",
+    "description": "deps.CampaignHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:702",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "campaigns/:id/send",
+    "description": "deps.CampaignHandler.Send",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:705",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "campaigns/:id/schedule",
+    "description": "deps.CampaignHandler.Schedule",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:708",
+    "scope": "manage",
+    "input": "ScheduleCampaignRequest"
+  },
+  {
+    "method": "POST",
+    "path": "campaigns/:id/pause",
+    "description": "deps.CampaignHandler.Pause",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:711",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "campaigns/:id/resume",
+    "description": "deps.CampaignHandler.Resume",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:714",
+    "scope": "manage"
+  },
+  {
+    "method": "PATCH",
+    "path": "customers/:id/tags",
+    "description": "deps.CustomersHandler.UpdateTags",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:730",
+    "scope": "manage",
+    "input": "UpdateTagsRequest"
+  },
+  {
+    "method": "PATCH",
+    "path": "customers/:id/notes",
+    "description": "deps.CustomersHandler.UpdateNotes",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:733",
+    "scope": "manage",
+    "input": "UpdateNotesRequest"
+  },
+  {
+    "method": "POST",
+    "path": "customers/:id/block",
+    "description": "deps.CustomersHandler.Block",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:736",
+    "scope": "manage",
+    "input": "BlockCustomerRequest"
+  },
+  {
+    "method": "POST",
+    "path": "customers/:id/unblock",
+    "description": "deps.CustomersHandler.Unblock",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:739",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "reviews/:id/approve",
+    "description": "deps.ReviewsHandler.Approve",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:755",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "reviews/:id/reject",
+    "description": "deps.ReviewsHandler.Reject",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:758",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "reviews/:id/featured",
+    "description": "deps.ReviewsHandler.ToggleFeatured",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:761",
+    "scope": "manage",
+    "input": "SetFeaturedRequest"
+  },
+  {
+    "method": "POST",
+    "path": "reviews/:id/reply",
+    "description": "deps.ReviewsHandler.Reply",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:764",
+    "scope": "manage",
+    "input": "ReplyRequest"
+  },
+  {
+    "method": "POST",
+    "path": "segments",
+    "description": "deps.SegmentHandler.Create",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:777",
+    "scope": "manage",
+    "input": "CreateSegmentRequest"
+  },
+  {
+    "method": "PATCH",
+    "path": "segments/:id",
+    "description": "deps.SegmentHandler.Update",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:783",
+    "scope": "manage",
+    "input": "UpdateSegmentRequest"
+  },
+  {
+    "method": "DELETE",
+    "path": "segments/:id",
+    "description": "deps.SegmentHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:786",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "domains/validate",
+    "description": "deps.DomainsHandler.Validate",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:805",
+    "scope": "manage",
+    "input": "ValidateDomainRequest"
+  },
+  {
+    "method": "POST",
+    "path": "domains",
+    "description": "deps.DomainsHandler.Add",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:808",
+    "scope": "manage",
+    "input": "AddDomainRequest"
+  },
+  {
+    "method": "DELETE",
+    "path": "domains/:id",
+    "description": "deps.DomainsHandler.Remove",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:811",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "domains/:id/verify",
+    "description": "deps.DomainsHandler.Verify",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:814",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "domains/:id/refresh-status",
+    "description": "deps.DomainsHandler.RefreshStatus",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:817",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "subscription/bootstrap",
+    "description": "deps.SubscriptionHandler.Bootstrap",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:833",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "subscription/checkout",
+    "description": "deps.SubscriptionHandler.CreateCheckout",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:836",
+    "scope": "manage",
+    "input": "CreateCheckoutRequest"
+  },
+  {
+    "method": "POST",
+    "path": "subscription/portal",
+    "description": "deps.SubscriptionHandler.CreatePortal",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:839",
+    "scope": "manage",
+    "input": "CreatePortalRequest"
+  },
+  {
+    "method": "POST",
+    "path": "subscription/change-plan",
+    "description": "deps.ChangePlanHandler.ChangePlan",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:844",
+    "scope": "manage",
+    "input": "changePlanRequest"
+  },
+  {
+    "method": "GET",
+    "path": "subscription/change-plan/preflight",
+    "description": "deps.ChangePlanHandler.ChangePlanPreflight",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:847",
+    "scope": "read"
+  },
+  {
+    "method": "GET",
+    "path": "subscription/complete-action",
+    "description": "deps.CompleteActionHandler.Redirect",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:853",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "subscription/apply-promo",
+    "description": "deps.PromoHandler.ApplyPromo",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:870",
+    "scope": "manage",
+    "input": "applyPromoRequest"
+  },
+  {
+    "method": "DELETE",
+    "path": "subscription/promo",
+    "description": "deps.PromoHandler.CancelPromo",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:875",
+    "scope": "manage",
+    "input": "cancelPromoRequest"
+  },
+  {
+    "method": "POST",
+    "path": "subscription/refund",
+    "description": "deps.RefundHandler.IssueRefund",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:882",
+    "scope": "manage",
+    "input": "issueRefundRequest"
+  },
+  {
+    "method": "POST",
+    "path": "subscription/cancel",
+    "description": "deps.CancelHandler.Cancel",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:891",
+    "scope": "manage"
+  },
+  {
+    "method": "GET",
+    "path": "in-store/catalog",
+    "description": "deps.InStoreHandler.Catalog",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:924",
+    "scope": "read"
+  },
+  {
+    "method": "POST",
+    "path": "in-store/quote",
+    "description": "deps.InStoreHandler.Quote",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:925",
+    "scope": "manage",
+    "input": "InStoreQuoteRequest"
+  },
+  {
+    "method": "POST",
+    "path": "in-store/sales",
+    "description": "deps.InStoreHandler.RecordSale",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:926",
+    "scope": "manage",
+    "input": "InStoreSaleRequest"
+  },
+  {
+    "method": "GET",
+    "path": "in-store/sales",
+    "description": "deps.InStoreHandler.MySales",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:927",
+    "scope": "read"
+  },
+  {
+    "method": "GET",
+    "path": "in-store/permissions",
+    "description": "deps.InStoreHandler.Permissions",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:928",
+    "scope": "read"
+  },
+  {
+    "method": "POST",
+    "path": "in-store/sales/:id/receipt",
+    "description": "deps.InStoreHandler.Receipt",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:929",
+    "scope": "manage",
+    "input": "InStoreReceiptRequest"
+  },
+  {
+    "method": "POST",
+    "path": "in-store/sales/:id/refund",
+    "description": "deps.InStoreHandler.OutsideRefund",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:932",
+    "scope": "manage",
+    "input": "OutsideRefundRequest"
+  },
+  {
+    "method": "GET",
+    "path": "in-store/settings",
+    "description": "deps.InStoreHandler.Settings",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:936",
+    "scope": "read"
+  },
+  {
+    "method": "PUT",
+    "path": "in-store/settings",
+    "description": "deps.InStoreHandler.UpdateSettings",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:938",
+    "scope": "manage",
+    "input": "InStoreSettingsUpdate"
+  },
+  {
+    "method": "POST",
+    "path": "billing/subscription",
+    "description": "deps.TrialBillingHandler.Subscribe",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:947",
+    "scope": "manage",
+    "input": "trialSubscribeRequest"
+  },
+  {
+    "method": "POST",
+    "path": "migration-fast-path/submit",
+    "description": "deps.MigrationFastPathHandler.Submit",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:958",
+    "scope": "manage"
+  },
+  {
+    "method": "GET",
+    "path": "audit-logs/export",
+    "description": "deps.AuditLogsHandler.ExportCSV",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:970",
+    "scope": "read",
+    "transport": "download"
+  },
+  {
+    "method": "GET",
+    "path": "dashboard/setup-progress/stream",
+    "description": "deps.SetupProgressHandler.Stream",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:995",
+    "scope": "read",
+    "transport": "stream"
+  },
+  {
+    "method": "GET",
+    "path": "dashboard/setup-progress/ws",
+    "description": "deps.SetupProgressHandler.WS",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:996",
+    "scope": "read",
+    "transport": "websocket"
+  },
+  {
+    "method": "POST",
+    "path": "tickets",
+    "description": "deps.TicketsHandler.Create",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1006",
+    "scope": "manage",
+    "input": "CreateTicketRequest"
+  },
+  {
+    "method": "POST",
+    "path": "tickets/:id/reply",
+    "description": "deps.TicketsHandler.Reply",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1012",
+    "scope": "manage",
+    "input": "TicketReplyRequest"
+  },
+  {
+    "method": "PATCH",
+    "path": "tickets/:id",
+    "description": "deps.TicketsHandler.UpdateStatus",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1015",
+    "scope": "manage",
+    "input": "UpdateTicketStatusRequest"
+  },
+  {
+    "method": "PATCH",
+    "path": "notifications/:id/read",
+    "description": "deps.NotificationsHandler.MarkRead",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1031",
+    "scope": "manage"
+  },
+  {
+    "method": "PATCH",
+    "path": "notifications/read-all",
+    "description": "deps.NotificationsHandler.MarkAllRead",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1034",
+    "scope": "manage"
+  },
+  {
+    "method": "PATCH",
+    "path": "notification-preferences",
+    "description": "deps.NotificationsHandler.UpdatePreferences",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1042",
+    "scope": "manage",
+    "input": "UpdatePreferencesRequest"
+  },
+  {
+    "method": "DELETE",
+    "path": "pages/:id",
+    "description": "deps.PagesHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1084",
+    "scope": "manage"
+  },
+  {
+    "method": "GET",
+    "path": "webhooks",
+    "description": "deps.WebhooksHandler.List",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1094",
+    "scope": "read"
+  },
+  {
+    "method": "POST",
+    "path": "webhooks",
+    "description": "deps.WebhooksHandler.Create",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1097",
+    "scope": "manage",
+    "input": "CreateWebhookRequest"
+  },
+  {
+    "method": "PATCH",
+    "path": "webhooks/:id",
+    "description": "deps.WebhooksHandler.Patch",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1100",
+    "scope": "manage",
+    "input": "PatchWebhookRequest"
+  },
+  {
+    "method": "DELETE",
+    "path": "webhooks/:id",
+    "description": "deps.WebhooksHandler.Delete",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1103",
+    "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "webhooks/:id/test",
+    "description": "deps.WebhooksHandler.TestSend",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1106",
+    "scope": "manage"
+  },
+  {
+    "method": "GET",
+    "path": "webhooks/:id/deliveries",
+    "description": "deps.WebhooksHandler.ListDeliveries",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1109",
+    "scope": "read"
+  },
+  {
+    "method": "POST",
+    "path": "webhooks/:id/deliveries/:deliveryID/replay",
+    "description": "deps.WebhooksHandler.ReplayDelivery",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1112",
+    "scope": "manage"
+  }
+]

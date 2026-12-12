@@ -1,0 +1,9 @@
+{
+  "slug": "contact",
+  "title": "Contact us",
+  "body": "<p>For this demo, contact demo@example.com. This is a reserved example address and no email is delivered.</p>",
+  "published": true,
+  "sort_order": 2,
+  "seo_title": "Contact us",
+  "seo_description": "For this demo, contact demo@example.com. This is a reserved example address and no email is delivered."
+}

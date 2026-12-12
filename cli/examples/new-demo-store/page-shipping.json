@@ -1,0 +1,9 @@
+{
+  "slug": "shipping",
+  "title": "Shipping and delivery",
+  "body": "<p>Standard demo delivery costs AUD 7.95. Express costs AUD 14.95. Standard delivery is free for orders of AUD 100 or more.</p>",
+  "published": true,
+  "sort_order": 3,
+  "seo_title": "Shipping and delivery",
+  "seo_description": "Standard demo delivery costs AUD 7.95. Express costs AUD 14.95. Standard delivery is free for orders of AUD 100 or more."
+}

@@ -1,26 +1,31 @@
-# Browser CLI login on AWS
+# CLI 0.3.0 on AWS development
 
-The older checkout's GIP browser flow and GKE gateway plan are superseded by this release. Production was verified on AWS account `838547582458`, region `ap-south-1`; development is account `737498657979`. Public admin responses carry CloudFront/Lambda headers. The active GKE deployments are the previous stack and must not be used to release this feature.
+The CLI and admin bridge use semantic version **0.3.0**, protocol **1**. The current development account is `737498657979`, region `ap-south-1`, profile `tesserix-development`. The target store is `https://new-demo-store-admin.dev.mark8ly.com/`. The earlier read-only bridge is superseded by explicit read/configuration/advanced grants. See [the complete CLI walkthrough](end-to-end-development.md) for commands, parameters and acceptance evidence.
 
-## Request flow and authorization
+## Authentication and store binding
 
-1. The CLI derives the canonical admin and store slug, checks server support, creates an ephemeral RSA key and one-use random state, and listens only on literal `127.0.0.1`.
-2. `/cli/login` uses the current Cognito-backed browser login, including its email/authenticator challenges and Google redirect. It may reuse a completed browser session. No grant is issued while simply rendering the page or checking access.
-3. Explicit Connect CLI approval revalidates the session and requested store via the existing staff-protected admin stores endpoint. A grant seals the parent session, selected store, user/tenant, canonical audience and one-hour expiry with AES-GCM and dedicated protocol AAD using the existing server-side session key. No new secrets are created.
-4. Browser WebCrypto encrypts that grant to the CLI's temporary public key. The loopback receiver checks exact Origin/Host, state, target, expiry and single use, then verifies context/store via the API bridge before saving locally.
-5. The read-only `/api/cli/[...path]` bridge accepts only CLI bearer grants. Browser cookies and identity headers cannot authenticate it. It revalidates the parent session, identity/tenant binding and current store list on every request, and restricts requests to the bound store and supported read families. It sends only verified identity headers and the existing internal secret to the IAM-signed admin backend; per-resource permissions still run there. Redirects and identity query overrides are rejected. Internal credentials and upstream error bodies are never returned.
+The CLI checks protocol support, creates an ephemeral RSA key and one-use state, and listens only on literal `127.0.0.1`. Normal Cognito password/Google and verification flows complete in the browser. Connect CLI approval revalidates the session and selected store. Configuration and advanced-operation consent are separate, initially unchecked controls.
 
-The bridge has no write handler. It is uncached and runs only on canonical admin hosts. Only `/cli/login` permits form submission to the loopback callback. The ordinary nonce CSP and sign-in behavior remain in place elsewhere. The grant is not independently revocable: logout removes the local copy, and membership/parent expiry and the one-hour deadline bound its use.
+The grant seals the parent session, store, user/tenant, canonical audience, granted scopes and one-hour deadline using the existing server session key. Browser WebCrypto encrypts it to the CLI's temporary key. The callback verifies exact Origin/Host, state, target, expiry and single use; the API verifies context before the CLI saves it atomically. Successful login replaces the previous local credential. Every command uses that single pinned store and API origin.
 
-## Release procedure
+The bridge accepts CLI bearer grants, never browser cookies or caller identity headers. Each request rechecks the parent session, tenant binding and current store access. The generated method/path registry selects scope and transport; backend roles, plan limits and resource ownership still apply. Cross-store product copy requires an explicit authorized active destination. Ordinary operations cannot override store/tenant identity. Internal identity headers are server-derived. Redirects, unsafe paths and identity overrides are refused; errors and ordinary output redact sensitive data.
 
-No Go API, gateway, database schema or infrastructure change is required for this adaptation. Use the owning AWS workflow:
+Logout removes the local grant. Grants have no independent revoke/refresh endpoint; parent expiry, membership changes and the one-hour deadline bound their use. Separate `MARK8LY_CONFIG_DIR` values are deliberate isolated local profiles.
 
-1. Run focused unit/contract/browser tests, CLI race/vet/build/lint and admin typecheck/lint/build locally.
-2. Commit the scoped source on current main. CI must pass for that exact source; `Deploy (AWS)` then deploys development and records `deployed/development` only after its service checks pass.
-3. Validate the development connection page protocol header, unauthenticated CLI context 401, read-only rejection and canonical-host restriction. Authenticated real-user acceptance remains separate from synthetic browser tests.
-4. Dispatch `Promote to production` for that exact tested SHA. It verifies the commit ran on development and presents the changes before the production environment gate.
-5. The configured production reviewer is `mahesh-sangawar`. Preserve this GitHub approval boundary; task authorization does not bypass it. Production credentials available locally are read-only.
-6. After approval and a successful workflow, check the public production routes and the user's original login command. Do not claim production sign-in acceptance without the user's actual sign-in.
+## Development delivery
 
-The standard deployment workflow runs existing migration tasks even when there is no schema delta. This feature adds none. Stop on a failed CI, unsafe SST diff or deployment/service check. Do not weaken deployment guards, force a production update using another identity, alter DNS or deploy the retired GKE charts as a workaround.
+Keep deployment source in this repository. Before mutation, verify `aws sts get-caller-identity --profile tesserix-development` and the exact account, region and stage. Preserve `EMAIL_RECIPIENT_ALLOWLIST` / `DEV_RECIPIENTS` in memory; never print its values or credentials. The current API function is `mark8ly-development-MarketplaceAdminFunction-erxrznhf`; admin is `mark8ly-development-AdminServerApsouth1Function-badczddt`.
+
+1. Run the affected local checks listed in the walkthrough. Review `git diff --check` and the generated-contract check.
+2. Preview targeted SST development changes from `infra/aws`: `npx sst diff --stage development --target Admin --json` and `--target MarketplaceAdmin`. Supply the verified development credentials and preserved recipient settings through the approved environment. Stop for stateful replacement, schema changes or an unexpected target.
+3. Deploy the same targets with `npx sst deploy --stage development --target TARGET`. This release changes admin code, the API's PostgreSQL tag-array binding and private import-error download. It requires no database migration. Code archive replacements and cache invalidations are expected; datastore replacement is not.
+4. Verify `mark8ly version --server`, authenticated reads and persisted configuration/product updates, CSV transfers and storefront rendering. The admin's `MARK8LY_RELEASE_SHA` and locally built revision identify the source. Dirty preview revisions are development evidence only; finish with the merged source revision.
+5. Commit/push/open the PR, satisfy required checks, merge, and verify the exact merged source in development. Preserve the original dirty checkout; use the isolated release worktree.
+
+Targeted development deployment avoids the standard workflow's migration task; this change adds no schema delta. An `outcome_unknown` write must be reconciled by reading current state before retrying. A queued/completed CSV job is accepted only when its row results and products are verified.
+
+## Production boundary
+
+This task deploys development only. Production account `838547582458` is separate. Production release must use `Promote to production` for the tested development SHA and retain the configured `mahesh-sangawar` reviewer gate. Do not bypass that boundary, change DNS, run a migration or use the retired GKE stack for this release.
+
+Dummy test-provider settings prove persistence and masking, not real Stripe charges, webhooks or carrier transactions. The store's setup checklist is 90%; custom merchant domain ownership remains unverified.

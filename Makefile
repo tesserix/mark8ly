@@ -228,7 +228,7 @@ clean: ## Remove all build artifacts
 
 .PHONY: cli-build cli-check cli-smoke cli-browser-test
 cli-build: ## Build the local Mark8ly CLI
-	cd cli && GOWORK=off go build -o bin/mark8ly ./cmd/mark8ly
+	cd cli && GOWORK=off go build -ldflags "-X github.com/mark8ly/cli/internal/command.revision=$(shell git describe --always --dirty --abbrev=40)" -o bin/mark8ly ./cmd/mark8ly
 
 cli-check: ## Check CLI race tests, vet and build
 	cd cli && GOWORK=off go test -race ./...
@@ -240,3 +240,12 @@ cli-smoke: cli-build ## Exercise the compiled CLI and browser encryption protoco
 
 cli-browser-test: cli-build ## Exercise browser login against isolated local fixtures
 	npx playwright test --config apps/admin/playwright.cli.config.ts
+
+CLI_INSTALL_DIR ?= $(HOME)/.local/bin
+.PHONY: cli-install cli-contract-check
+cli-install: cli-build ## Install the CLI for the current user
+	mkdir -p "$(CLI_INSTALL_DIR)"
+	install -m 755 cli/bin/mark8ly "$(CLI_INSTALL_DIR)/mark8ly"
+
+cli-contract-check: ## Verify CLI parameter docs against the backend DTOs
+	python3 scripts/cli-contract/generate.py --check

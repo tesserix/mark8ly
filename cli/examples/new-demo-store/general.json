@@ -1,0 +1,31 @@
+{
+  "name": "New Demo Store",
+  "timezone": "Australia/Melbourne",
+  "storefront_theme": {
+    "background": "off-white",
+    "colors": {
+      "accent": "#2563eb",
+      "background": "#f8fafc",
+      "primary": "#0f172a",
+      "surface": "#ffffff",
+      "text": "#0f172a"
+    },
+    "density": "balanced",
+    "layout": "split-hero",
+    "mode": "light",
+    "motion": "subtle",
+    "palette": "arctic",
+    "radius": "soft",
+    "statusColors": {
+      "danger": "#b91c1c",
+      "info": "#1d4ed8",
+      "neutral": "#475569",
+      "success": "#15803d",
+      "warning": "#b45309"
+    },
+    "typography": {
+      "bodyFont": "inter",
+      "headingFont": "inter"
+    }
+  }
+}

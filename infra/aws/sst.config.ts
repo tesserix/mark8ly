@@ -1022,8 +1022,12 @@ export default $config({
     const onboardingSite = site(
       "Onboarding",
       "onboarding",
-      // www redirects to the apex rather than serving a second copy of the marketing site.
-      { domain: { name: base, redirects: [`www.${base}`] } },
+      // No www alias or redirect here. www falls through to the `*.<base>` Web router, where the
+      // storefront middleware 301s it to the apex (lib/host-policy.ts, #147), so it never serves a
+      // duplicate of the marketing site. An SST `redirects` entry would build a second CloudFront
+      // distribution for www, which production cannot create while Cloudflare's www record points
+      // at CloudFront (409 CNAMEAlreadyExists, 2026-12-12).
+      { domain: { name: base } },
       {
         MARKETPLACE_API_URL: adminUrl,
         PLATFORM_API_URL: $interpolate`${adminUrl}/platform`,

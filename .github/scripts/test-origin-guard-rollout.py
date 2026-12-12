@@ -19,14 +19,18 @@ class OriginGuardRolloutTests(unittest.TestCase):
             (root / "aws").write_text('''#!/usr/bin/env python3
 import os,sys
 marker=os.environ['MARKER']
+if marker=='legacy':
+ if any('origin-guard-runtime-ready' in arg for arg in sys.argv):
+  print('ParameterNotFound',file=sys.stderr);sys.exit(1)
+ print('true');sys.exit(0)
 if marker in ('true','false'): print(marker)
 else:
  print('ParameterNotFound' if marker=='missing' else 'AccessDenied',file=sys.stderr)
  sys.exit(1)
 ''')
             (root / "npx").write_text('''#!/usr/bin/env python3
-import os
-with open(os.environ['CALLS'],'a') as output: output.write(os.environ.get('MARK8LY_ORIGIN_GUARD_MODE','enforce')+'\\n')
+import os,sys
+with open(os.environ['CALLS'],'a') as output: output.write(('edge-prepare' if '--target' in sys.argv else os.environ.get('MARK8LY_ORIGIN_GUARD_MODE','enforce'))+'\\n')
 ''')
             for name in ["aws", "npx"]:
                 (root / name).chmod(0o700)
@@ -42,6 +46,9 @@ with open(os.environ['CALLS'],'a') as output: output.write(os.environ.get('MARK8
 
     def test_existing_enforcement_is_never_disabled_during_redeploy(self):
         self.assertEqual(self.rollout("true"), (0, ["enforce"]))
+
+    def test_legacy_enforcement_keeps_its_proof_until_runtime_proof_is_attached(self):
+        self.assertEqual(self.rollout("legacy"), (0, ["edge-prepare", "enforce"]))
 
     def test_unknown_permissions_never_disable_enforcement(self):
         status, calls = self.rollout("denied")

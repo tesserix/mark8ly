@@ -36,11 +36,16 @@ trusted adapter peers behind its IAM-authenticated function URLs.
 
 First adoption publishes the proof with enforcement disabled, waits for the full
 CloudFront deployment, then enables the origin guard in a second deployment. An SSM
-status marker prevents subsequent deployments from disabling it again. The stage is
+status marker prevents subsequent deployments from disabling it again. Migration
+from a legacy viewer proof first attaches the runtime proof through a targeted
+CloudFront deployment while retaining existing viewer-function code, then removes
+the embedded proof. A readiness marker depends on all protected distributions. The stage is
 not marked deployed until enforcement succeeds. The origin-request association sets
 `includeBody=false`, so original request bodies
 remain untouched and avoid the 1 MiB limit of automatic Lambda@Edge body signing.
-This adds edge invocation cost and a bounded regional SSM lookup on cold cache fills.
+The published ZIP uses the existing `*EdgeFn*` regional policy exception and does not
+create a US East SST bootstrap parameter or asset bucket. This adds edge invocation
+cost and a bounded regional SSM lookup on cold cache fills.
 
 ## Quota consistency and failure behavior
 

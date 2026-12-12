@@ -7,6 +7,7 @@ import {
 } from "react-native";
 import { MAX_FONT_SCALE } from "./Text";
 import { theme } from "@/lib/theme";
+import { IS_MATERIAL, m3Colors, m3Elevation } from "@/lib/material";
 
 /**
  * A full-bleed bar pinned to the bottom of a screen, holding that screen's
@@ -132,8 +133,14 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: BAR_PADDING_V,
-    backgroundColor: theme.colors.background,
-    borderTopWidth: theme.hairline,
-    borderTopColor: theme.colors.hairline,
+    // Android: Material 3 bottom app bar — surface-container at level 2 with
+    // no rule; the elevation separates it from the content.
+    ...(IS_MATERIAL
+      ? { backgroundColor: m3Colors.surfaceContainer, elevation: m3Elevation.level2 }
+      : {
+          backgroundColor: theme.colors.background,
+          borderTopWidth: theme.hairline,
+          borderTopColor: theme.colors.hairline,
+        }),
   },
 });

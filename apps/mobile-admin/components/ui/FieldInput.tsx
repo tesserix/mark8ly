@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { TextInput, View, StyleSheet, type TextInputProps } from "react-native";
 import {
   BottomSheetTextInput,
@@ -6,6 +7,7 @@ import {
 import { Text } from "./Text";
 import { theme } from "@/lib/theme";
 import { BODY_FONT_FAMILY } from "@/lib/fonts";
+import { IS_MATERIAL, controlShape, m3Colors } from "@/lib/material";
 
 export function FieldLabel({ label }: { label: string }) {
   return (
@@ -24,7 +26,18 @@ interface FieldInputProps extends TextInputProps {
  * create and edit can't drift again (they each used to redefine styles.input,
  * one on elevated and one on surfaceAlt).
  */
-export function FieldInput({ label, style, multiline, ...rest }: FieldInputProps) {
+export function FieldInput({
+  label,
+  style,
+  multiline,
+  onFocus,
+  onBlur,
+  ...rest
+}: FieldInputProps) {
+  // Android draws Material 3's outlined text field, whose outline thickens
+  // to 2dp in the primary colour while focused. iOS has no focus ring and
+  // never reads this state.
+  const [focused, setFocused] = useState(false);
   // Inside a bottom sheet this MUST be gorhom's own input. `keyboardBehavior`
   // only moves the sheet for an input gorhom knows about — it learns that from
   // BottomSheetTextInput registering focus on the internal context. A plain
@@ -44,10 +57,24 @@ export function FieldInput({ label, style, multiline, ...rest }: FieldInputProps
     <View style={styles.wrap}>
       {label ? <FieldLabel label={label} /> : null}
       <Input
-        style={[styles.input, multiline ? styles.multiline : null, style]}
+        style={[
+          styles.input,
+          multiline ? styles.multiline : null,
+          IS_MATERIAL && focused ? styles.focused : null,
+          style,
+        ]}
         placeholderTextColor={theme.colors.textTertiary}
         multiline={multiline}
         textAlignVertical={multiline ? "top" : "auto"}
+        cursorColor={IS_MATERIAL ? m3Colors.primary : undefined}
+        onFocus={(e) => {
+          if (IS_MATERIAL) setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          if (IS_MATERIAL) setFocused(false);
+          onBlur?.(e);
+        }}
         {...rest}
       />
     </View>
@@ -57,13 +84,15 @@ export function FieldInput({ label, style, multiline, ...rest }: FieldInputProps
 const styles = StyleSheet.create({
   wrap: { gap: theme.spacing.xs },
   input: {
-    minHeight: 44,
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radii.md,
-    paddingHorizontal: theme.spacing.sm,
+    // Android: Material 3 outlined text field — 56dp tall, 1dp outline,
+    // 4dp corners, 16dp side padding, on the plain surface.
+    minHeight: IS_MATERIAL ? 56 : 44,
+    borderWidth: IS_MATERIAL ? 1 : theme.hairline,
+    borderColor: IS_MATERIAL ? m3Colors.outline : theme.colors.border,
+    borderRadius: controlShape.field,
+    paddingHorizontal: IS_MATERIAL ? theme.spacing.lg : theme.spacing.sm,
     color: theme.colors.text,
-    backgroundColor: theme.colors.surfaceAlt,
+    backgroundColor: IS_MATERIAL ? "transparent" : theme.colors.surfaceAlt,
     // Was absent — TextInput rendered at RN's default size in the system
     // font, silently skipping the `body` preset every other text surface in
     // the app goes through (see Text.tsx). TextInput can't take a NativeWind
@@ -77,5 +106,15 @@ const styles = StyleSheet.create({
     fontSize: theme.text.body.fontSize,
     lineHeight: theme.text.body.lineHeight,
   },
-  multiline: { minHeight: 96, paddingTop: theme.spacing.sm },
+  multiline: {
+    minHeight: 96,
+    paddingTop: IS_MATERIAL ? theme.spacing.lg : theme.spacing.sm,
+  },
+  // 2dp primary outline; the extra 1dp comes out of the padding so the text
+  // doesn't shift when the field takes focus.
+  focused: {
+    borderWidth: 2,
+    borderColor: m3Colors.primary,
+    paddingHorizontal: theme.spacing.lg - 1,
+  },
 });

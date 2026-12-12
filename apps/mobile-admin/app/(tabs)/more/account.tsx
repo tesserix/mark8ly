@@ -15,6 +15,7 @@ import {
 } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
+import { controlShape } from "@/lib/material";
 
 const DELETE_CONFIRMATION_WORD = "DELETE";
 
@@ -206,7 +207,7 @@ const styles = StyleSheet.create({
   },
   logoutBtn: {
     backgroundColor: "transparent",
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     borderWidth: 1,
     borderColor: theme.colors.danger,
     height: 48,
@@ -223,7 +224,7 @@ const styles = StyleSheet.create({
   dangerInput: { marginTop: theme.spacing.xs },
   deleteBtn: {
     backgroundColor: "transparent",
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     borderWidth: 1,
     borderColor: theme.colors.danger,
     height: 48,

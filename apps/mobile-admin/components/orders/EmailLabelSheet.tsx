@@ -16,6 +16,7 @@ import {
 } from "@gorhom/bottom-sheet";
 import { Text, FieldInput, SheetActions, SheetActionButton } from "@/components/ui";
 import { theme } from "@/lib/theme";
+import { sheetChrome } from "@/lib/material";
 
 export interface EmailLabelSheetHandle {
   present: () => void;
@@ -136,6 +137,7 @@ export const EmailLabelSheet = forwardRef<EmailLabelSheetHandle, EmailLabelSheet
 
     return (
       <BottomSheetModal
+        {...sheetChrome}
         ref={modalRef}
         snapPoints={["44%"]}
         enablePanDownToClose={!isSubmitting}

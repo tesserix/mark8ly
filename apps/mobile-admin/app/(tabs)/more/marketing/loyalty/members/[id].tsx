@@ -8,6 +8,7 @@ import { BackHeader, Eyebrow, FieldInput, Hairline, Screen, Text } from "@/compo
 import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
 import type { LoyaltyTxn } from "@repo/mobile-shared/api/types";
+import { controlShape } from "@/lib/material";
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -217,7 +218,7 @@ const styles = StyleSheet.create({
   txnAmounts: { alignItems: "flex-end", gap: 2 },
   btn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

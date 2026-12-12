@@ -24,3 +24,17 @@ func TestDiscoveryNeedsNoLoginAndExplainsWriteParameters(t *testing.T) {
 		}
 	}
 }
+
+func TestSchemaIncludesDirectHandlerQueryParameters(t *testing.T) {
+	t.Parallel()
+	var out, errs bytes.Buffer
+	code := Run(t.Context(), []string{"schema", "subscription/change-plan/preflight"}, strings.NewReader(""), &out, &errs, t.TempDir())
+	if code != 0 {
+		t.Fatalf("exit=%d err=%s", code, errs.String())
+	}
+	for _, name := range []string{"target_plan", "target_period", "requested_currency"} {
+		if !strings.Contains(out.String(), `"name":"`+name+`"`) {
+			t.Fatalf("missing %s in schema: %s", name, out.String())
+		}
+	}
+}

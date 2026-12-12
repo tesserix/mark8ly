@@ -15,7 +15,7 @@ mark8ly schema products
 mark8ly schema settings/delivery/options
 ```
 
-The supported store API declarations and parameter types are generated from `RegisterAdmin` and its Go request/query DTOs. Each operation has `method`, `path`, optional `input`/`query`, `scope`, `transport`, examples and a source reference. `types` contains the requested operation's fields and nested types. `required`/`validation` reflect wire binding rules; the domain service also validates legal values, relationships and plan limits.
+The supported store API declarations and 108 request/query/nested parameter types are generated from `RegisterAdmin` and its Go request/query DTOs. Each operation has `method`, `path`, optional `input`/`query`, `scope`, `transport`, examples and a source reference. `types` contains the requested operation's fields and nested types. `required`/`validation` reflect wire binding rules; the domain service also validates legal values, relationships and plan limits.
 
 Useful focused queries:
 
@@ -189,9 +189,15 @@ mark8ly stream dashboard/setup-progress/stream --duration 10s
 mark8ly get dashboard/setup-progress
 mark8ly schema orders
 mark8ly schema coupons
+mark8ly get subscription
+mark8ly get subscription/invoices
+mark8ly schema subscription/change-plan/preflight
+mark8ly get 'subscription/change-plan/preflight?target_plan=studio&target_period=monthly&requested_currency=AUD'
 ```
 
 CSV exports use the backend's real columns: `id,handle,title,description,status,sku,base_price,stock`. Import creates products, rather than upserting exported IDs. Importing an unchanged export back into the same store is expected to reject existing handles/SKUs; change them and use draft status to test a copy. Import job creation is not import completion: read job status and row results. Optional `--mapping FILE` supplies the canonical `column_mapping` JSON object.
+
+The live subscription read showed `plan:trial`, `status:trialing` and an image cap of 25 per product. The explicit Studio/monthly/AUD preflight returned `allow_upgrade_now`; no plan change, card attachment or billing action was submitted. Supply the target parameters explicitly for a meaningful preview. Discovery includes direct handler query reads as well as bound query DTOs.
 
 The shared registry covers the 193 declared store routes plus two explicit general-store adapters. Financial actions, customer communication, deletion and other advanced operations require the advanced grant; configuration consent does not authorize them. Methods and parameters still have server-owned role/plan/state validation. WebSocket setup progress has the bounded CLI watcher as its equivalent. Workspace-wide account/team/store-creation APIs are outside a single-store grant.
 

@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { DomainsSettingsClient } from "./DomainsSettingsClient";
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const {routerRefresh}=vi.hoisted(()=>({routerRefresh:vi.fn()}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: routerRefresh }) }));
 vi.mock("@/components/feedback/Toaster", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));
@@ -37,4 +38,28 @@ it("labels DNS verification separately while HTTPS is pending", () => {
   }]} />);
   expect(screen.getByText("DNS verified")).toBeVisible();
   expect(screen.getByText("SSL pending")).toBeVisible();
+});
+
+it("shows certificate issuance as progress and confirms discarded credentials", () => {
+ const {rerender}=render(<DomainsSettingsClient editable domains={[{
+ id:"domain-fixture",domain:"shop.example.test",dns_method:"cloudflare",status:"active",ssl_status:"pending",cert_status:"issuing",error:"Certificate is being issued",verified_at:null,created_at:"2026-12-12T00:00:00Z",
+ }]} />);
+ expect(screen.queryByText("Verification failed")).not.toBeInTheDocument();
+ expect(screen.getByText("Certificate is being issued")).toBeVisible();
+ rerender(<DomainsSettingsClient editable domains={[{
+ id:"domain-fixture",domain:"shop.example.test",dns_method:"cloudflare",status:"active",ssl_status:"active",cloudflare_token_stored:false,verified_at:null,created_at:"2026-12-12T00:00:00Z",
+ }]} />);
+ expect(screen.getByText(/Setup token removed/)).toBeVisible();
+});
+
+it("refreshes setup progress automatically and stops when unmounted", () => {
+ vi.useFakeTimers();routerRefresh.mockClear();
+ try {
+  const {unmount}=render(<DomainsSettingsClient editable domains={[{id:"domain-poll",domain:"poll.example.test",dns_method:"cloudflare",status:"active",ssl_status:"pending",verified_at:null,created_at:"2026-12-12T00:00:00Z"}]} />);
+  act(()=>vi.advanceTimersByTime(10000));
+  expect(routerRefresh).toHaveBeenCalledTimes(1);
+  unmount();
+  act(()=>vi.advanceTimersByTime(10000));
+  expect(routerRefresh).toHaveBeenCalledTimes(1);
+ } finally { vi.useRealTimers() }
 });

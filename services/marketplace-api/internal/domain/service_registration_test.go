@@ -164,3 +164,45 @@ func TestSSLRefreshPersistsProvisioningFailure(t *testing.T) {
 		t.Fatal("certificate failure was hidden")
 	}
 }
+
+type disposableSecrets struct {
+	registrationSecrets
+	destroyed  string
+	destroyErr error
+}
+
+func (s *disposableSecrets) Destroy(_ context.Context, ref string) error {
+	s.destroyed = ref
+	return s.destroyErr
+}
+
+func TestSSLReadyDiscardsCloudflareCredentialButPendingRetainsIt(t *testing.T) {
+	d := newTestDomain(DomainStatusActive, SSLStatusPending)
+	d.DNSMethod = DNSMethodCloudflare
+	d.CFAPITokenRef = "opaque-saved-reference"
+	cert := "tenant-fixture"
+	d.CertSecretName = &cert
+	repo := newMemRepo(d)
+	secrets := &disposableSecrets{}
+	p := &registrationProvisioner{}
+	svc := NewService(ServiceConfig{Repo: repo, Provisioner: p, Secrets: secrets, Logger: newSilentLogger()})
+	out, err := svc.RefreshCertStatus(t.Context(), d.StoreID, d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.CFAPITokenRef == "" || secrets.destroyed != "" {
+		t.Fatal("removed credential before TLS was ready")
+	}
+	p.ready = true
+	out, err = svc.RefreshCertStatus(t.Context(), d.StoreID, d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := repo.GetByID(t.Context(), nil, d.StoreID, d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.CFAPITokenRef != "" || stored.CFAPITokenRef != "" || secrets.destroyed != "opaque-saved-reference" {
+		t.Fatal("retained Cloudflare credential after successful verification")
+	}
+}

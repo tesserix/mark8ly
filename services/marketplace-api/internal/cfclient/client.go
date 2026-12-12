@@ -50,13 +50,19 @@ const (
 // rather than a per-call argument so the domain.CloudflareClient
 // interface stays stable across implementations.
 type Client struct {
-	httpC       *http.Client
-	baseURL     string
-	cnameTarget string
+	httpC           *http.Client
+	baseURL         string
+	cnameTarget     string
+	ownershipTarget string
 }
 
 // Option mutates a Client at construction.
 type Option func(*Client)
+
+// WithOwnershipTarget enables CloudFront's DNS ownership proof for flattened apex records.
+func WithOwnershipTarget(target string) Option {
+	return func(c *Client) { c.ownershipTarget = target }
+}
 
 // WithBaseURL overrides the API root. Used by tests pointing at httptest.
 func WithBaseURL(u string) Option {
@@ -121,6 +127,9 @@ func (c *Client) AddDomain(ctx context.Context, domain, apiToken string) (zoneID
 
 	recordID, err = c.upsertCNAME(ctx, zoneID, domain, c.cnameTarget, apiToken)
 	if err != nil {
+		return "", "", err
+	}
+	if err := c.ensureOwnership(ctx, zoneID, domain, apiToken); err != nil {
 		return "", "", err
 	}
 	return zoneID, recordID, nil
@@ -382,4 +391,45 @@ func apexOf(fqdn string) (string, error) {
 		return "", apperrors.ValidationFailed("domain", "domain is missing a TLD")
 	}
 	return strings.Join(parts[len(parts)-2:], "."), nil
+}
+
+func (c *Client) ensureOwnership(ctx context.Context, zoneID, domain, token string) error {
+	if c.ownershipTarget == "" {
+		return nil
+	}
+	name := "_cf-challenge." + domain
+	q := url.Values{"type": {"TXT"}, "name": {name}}
+	endpoint := fmt.Sprintf("%s/zones/%s/dns_records", c.baseURL, zoneID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+q.Encode(), nil)
+	if err != nil {
+		return err
+	}
+	c.authorize(req, token)
+	resp, err := c.httpC.Do(req)
+	if err != nil {
+		return fmt.Errorf("cloudflare ownership records: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return parseAPIError(resp)
+	}
+	var body struct {
+		Success bool        `json:"success"`
+		Result  []dnsRecord `json:"result"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body); err != nil {
+		return err
+	}
+	if !body.Success {
+		return errors.New("cloudflare could not list ownership records")
+	}
+	for _, rec := range body.Result {
+		if strings.Trim(rec.Content, "\"") == c.ownershipTarget {
+			return nil
+		}
+	}
+	_, err = c.doRecord(ctx, http.MethodPost, endpoint, dnsRecordRequest{
+		Type: "TXT", Name: name, Content: c.ownershipTarget, TTL: 1, Comment: "mark8ly CloudFront domain ownership",
+	}, token)
+	return err
 }

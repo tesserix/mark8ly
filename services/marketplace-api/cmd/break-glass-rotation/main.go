@@ -15,7 +15,7 @@ package main
 
 import (
 	"context"
-	"log/slog"
+	"github.com/mark8ly/marketplace-api/pkg/logger"
 	"os"
 	"time"
 
@@ -28,7 +28,7 @@ import (
 )
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := logger.New(os.Getenv("ENV"))
 
 	// LoadCarrierSecretJob reads only DATABASE_URL / SHIPPING_SECRET_STORE /
 	// OPENBAO_ADDR / OPENBAO_ROLE / OPENBAO_KV_MOUNT / encryption fields —

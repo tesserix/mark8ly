@@ -105,19 +105,16 @@ func (h *CustomerAccountHandler) Join(c *gin.Context) {
 			// resurrect them, and the message must not read as a
 			// retryable glitch.
 			c.JSON(http.StatusForbidden, gin.H{
-				"error":   "account_blocked",
-				"message": "This store has suspended your account, so it can't be reopened here. Please contact the store if you think that's a mistake.",
+				"error": "account_blocked", "message": "This store has suspended your account, so it can't be reopened here. Please contact the store if you think that's a mistake.",
 			})
 			return
 		}
 		h.logger.Error("failed to join store",
 			"error", err,
-			"email_masked", maskEmailForLog(email),
 			"store_id", store.ID,
 		)
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error":   "internal",
-			"message": "We couldn't set up your account with this store. Please try again in a moment.",
+			"error": "internal", "message": "We couldn't set up your account with this store. Please try again in a moment.",
 		})
 		return
 	}

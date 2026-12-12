@@ -65,7 +65,7 @@ func Init(ctx context.Context, serviceName string) (func(context.Context) error,
 	}
 
 	tp := sdktrace.NewTracerProvider(
-		sdktrace.WithBatcher(traceExp),
+		sdktrace.WithBatcher(PrivateExporter(traceExp)),
 		sdktrace.WithResource(res),
 	)
 

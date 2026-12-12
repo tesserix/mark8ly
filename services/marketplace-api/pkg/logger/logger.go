@@ -2,6 +2,7 @@
 package logger
 
 import (
+	"io"
 	"log/slog"
 	"os"
 )
@@ -9,15 +10,21 @@ import (
 // New returns a JSON slog.Logger writing to stdout.
 // In dev, set ENV=dev for text output instead.
 func New(env string) *slog.Logger {
+	return newLogger(env, os.Stdout)
+}
+
+func newLogger(env string, out io.Writer) *slog.Logger {
 	if env == "dev" {
-		return slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-			Level: slog.LevelDebug,
+		return slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{
+			Level:       slog.LevelDebug,
+			ReplaceAttr: redactAttr,
 			// See the JSON handler below.
 			AddSource: true,
 		}))
 	}
-	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelInfo,
+	return slog.New(slog.NewJSONHandler(out, &slog.HandlerOptions{
+		Level:       slog.LevelInfo,
+		ReplaceAttr: redactAttr,
 		// Emits source.{file,line,function} on every record, which is what
 		// lets an error in the observability UI be traced to the exact line
 		// that produced it. The Dockerfile already builds with -trimpath, so

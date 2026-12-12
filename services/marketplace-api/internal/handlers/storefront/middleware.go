@@ -174,9 +174,7 @@ func OptionalCustomerAuth(secret string, customerSvc CustomerProfileService, log
 		}
 
 		if claims.Exp > 0 && time.Now().Unix() > claims.Exp {
-			logger.Debug("expired customer session cookie",
-				"email", claims.Email,
-			)
+			logger.Debug("expired customer session cookie")
 			c.Next()
 			return
 		}
@@ -193,7 +191,6 @@ func OptionalCustomerAuth(secret string, customerSvc CustomerProfileService, log
 		}
 		if !claims.MatchesStore(store) {
 			logger.Debug("customer session scoped to a different store",
-				"email", claims.Email,
 				"session_store_slug", claims.StoreSlug,
 				"request_store_slug", store.Slug,
 			)

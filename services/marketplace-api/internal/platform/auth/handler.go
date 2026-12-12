@@ -68,29 +68,26 @@ func (h *Handler) request(c *gin.Context) {
 		switch {
 		case errors.Is(err, idperr.ErrTooManyAttempts):
 			c.JSON(http.StatusTooManyRequests, gin.H{
-				"error":   "too_many_attempts",
-				"message": "Too many attempts, please try again shortly.",
+				"error": "too_many_attempts", "message": "Too many attempts, please try again shortly.",
 			})
 			return
 		case errors.Is(err, idperr.ErrUnavailable),
 			errors.Is(err, idperr.ErrUnauthenticated):
 			if h.logger != nil {
 				h.logger.Error("auth: password reset upstream failure",
-					"err", err, "email", email)
+					"err", err)
 			}
 			c.JSON(http.StatusBadGateway, gin.H{
-				"error":   "upstream_unavailable",
-				"message": "We couldn't reach the identity service. Please try again in a moment.",
+				"error": "upstream_unavailable", "message": "We couldn't reach the identity service. Please try again in a moment.",
 			})
 			return
 		default:
 			if h.logger != nil {
 				h.logger.Error("auth: password reset failed",
-					"err", err, "email", email)
+					"err", err)
 			}
 			c.JSON(http.StatusInternalServerError, gin.H{
-				"error":   "internal",
-				"message": "internal server error",
+				"error": "internal", "message": "internal server error",
 			})
 			return
 		}

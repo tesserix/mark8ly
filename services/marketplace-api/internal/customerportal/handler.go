@@ -185,11 +185,10 @@ func (h *Handler) CustomerErasure(c *gin.Context) {
 	}
 
 	h.logger.Info("customerportal: erasure request queued",
-		"store_id", storeID, "email_hash", hashForLog(req.Email))
+		"store_id", storeID)
 
 	c.JSON(http.StatusAccepted, gin.H{
-		"status":  "queued",
-		"message": "Your data erasure request has been received and will be processed within 30 days.",
+		"status": "queued", "message": "Your data erasure request has been received and will be processed within 30 days.",
 	})
 }
 

@@ -31,8 +31,8 @@ export async function GET(request: Request): Promise<Response> {
       tenantId: session.tenantId,
     });
     return NextResponse.json({ notifications });
-  } catch (error: unknown) {
-    console.error("notifications list failed", error);
+  } catch {
+    console.error("notifications list failed");
     return NextResponse.json(
       { error: "upstream_error", message: "Failed to load notifications." },
       { status: 502 },

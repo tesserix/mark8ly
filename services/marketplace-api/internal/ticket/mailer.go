@@ -173,7 +173,8 @@ func (m *EmailNotifier) send(ctx context.Context, t *Ticket, subject, body, kind
 		return
 	}
 	if m.logger != nil {
-		m.logger.Info("ticket email sent", "kind", kind, "to", t.SubmittedByEmail)
+		m.logger.Info("ticket email sent",
+			"kind", kind)
 	}
 }
 

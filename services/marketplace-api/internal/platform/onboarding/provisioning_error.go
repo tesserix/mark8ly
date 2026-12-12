@@ -3,7 +3,6 @@ package onboarding
 import (
 	"errors"
 	"log"
-	"strings"
 
 	apperrors "github.com/mark8ly/marketplace-api/internal/platform/pkg/errors"
 )
@@ -54,39 +53,19 @@ const passwordPolicyCode = "password_policy"
 // input that is wrong, and answering 500 tells both the merchant and
 // every dashboard the wrong story about whose fault it is.
 //
-// password is passed in ONLY so redactPassword can guarantee it is not
-// echoed back out of an error string. It is never itself logged.
+// Provider payloads, email and credentials are deliberately omitted from diagnostics.
 func provisioningError(err error, sessionID, email, password string) error {
 	var violation passwordPolicyViolation
 	if errors.As(err, &violation) {
 		rule, message := violation.PasswordPolicyRule()
 		log.Printf("ERROR onboarding.Complete: identity provider rejected the chosen password: "+
-			"session=%s email=%s rule=%s cause=%s",
-			sessionID, email, rule, redactPassword(err.Error(), password))
+			"session=%s rule=%s error_type=%T cause=[redacted]",
+			sessionID, rule, err)
 		return apperrors.Wrap(err, 400, passwordPolicyCode, message)
 	}
 
-	log.Printf("ERROR onboarding.Complete: owner provisioning failed: session=%s email=%s cause=%s",
-		sessionID, email, redactPassword(err.Error(), password))
+	log.Printf("ERROR onboarding.Complete: owner provisioning failed: session=%s error_type=%T cause=[redacted]",
+		sessionID, err)
 	return apperrors.Wrap(err, 500, "provisioning_failed",
 		"we couldn't finish creating your admin account — nothing was charged or created, please try again")
-}
-
-// redactPassword removes password from s.
-//
-// Belt and braces. No error this package receives is supposed to embed
-// the credential — zitadeladmin's apiError formats only method, path,
-// status, error id and sentinel, and never the request body — but the
-// log line above is the first place in this flow that prints an upstream
-// error verbatim, and "no current code path leaks it" is a property that
-// silently stops holding the moment someone adds %v of a request body to
-// an error string upstream.
-//
-// An empty password redacts nothing: strings.ReplaceAll with an empty
-// old value splices the replacement between every character.
-func redactPassword(s, password string) string {
-	if password == "" {
-		return s
-	}
-	return strings.ReplaceAll(s, password, "[redacted]")
 }

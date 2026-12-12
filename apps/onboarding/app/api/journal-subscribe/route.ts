@@ -45,11 +45,11 @@ export async function POST(request: Request): Promise<NextResponse> {
       body: JSON.stringify({ email }),
       cache: "no-store",
     });
-  } catch (error: unknown) {
+  } catch {
     // marketplace-api unreachable (network error, DNS, connection refused).
     // The visitor gets a plain, human message — never a stack trace, and
     // never a silent no-op that looks like success.
-    console.error("journal-subscribe: marketplace-api unreachable", error);
+    console.error("journal-subscribe: marketplace-api unreachable");
     return jsonResponse(
       {
         ok: false,

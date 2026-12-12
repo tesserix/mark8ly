@@ -28,7 +28,7 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"log/slog"
+	"github.com/mark8ly/marketplace-api/pkg/logger"
 	"os"
 	"time"
 
@@ -64,7 +64,7 @@ func main() {
 	)
 	flag.Parse()
 
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := logger.New(os.Getenv("ENV"))
 
 	one, sweep := *requestID != "", *all
 	if one == sweep {

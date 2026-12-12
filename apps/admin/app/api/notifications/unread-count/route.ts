@@ -29,8 +29,8 @@ export async function GET(request: Request): Promise<Response> {
       tenantId: session.tenantId,
     });
     return NextResponse.json({ unread_count });
-  } catch (error: unknown) {
-    console.error("notifications unread-count failed", error);
+  } catch {
+    console.error("notifications unread-count failed");
     return NextResponse.json({ unread_count: 0 });
   }
 }

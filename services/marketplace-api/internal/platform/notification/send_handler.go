@@ -15,13 +15,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
+const deliveryTimeout = 30 * time.Second
+
 // Send renders key for to with vars and delivers it: the send endpoint's
 // work, for in-process callers (sign-in codes and new-device alerts).
 func (h *Handler) Send(ctx context.Context, key, to string, vars any) error {
+	ctx, cancel := context.WithTimeout(ctx, deliveryTimeout)
+	defer cancel()
 	msg, err := h.Loader.Render(ctx, key, to, h.From, "", vars)
 	if err != nil {
 		return fmt.Errorf("notification: render %s: %w", key, err)
@@ -37,6 +42,8 @@ type sendBody struct {
 }
 
 func (h *Handler) send(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), deliveryTimeout)
+	defer cancel()
 	var body sendBody
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request", "message": err.Error()})
@@ -58,13 +65,13 @@ func (h *Handler) send(c *gin.Context) {
 		return
 	}
 
-	msg, err := h.Loader.Render(c.Request.Context(), body.Key, body.To, h.From, body.TenantID, vars)
+	msg, err := h.Loader.Render(ctx, body.Key, body.To, h.From, body.TenantID, vars)
 	if err != nil {
-		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "render_failed", "message": err.Error()})
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "render_failed", "message": "email template could not be rendered"})
 		return
 	}
-	if err := h.Sender.Send(c.Request.Context(), msg); err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "send_failed", "message": err.Error()})
+	if err := h.Sender.Send(ctx, msg); err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "send_failed", "message": "email delivery is unavailable; please try again later"})
 		return
 	}
 

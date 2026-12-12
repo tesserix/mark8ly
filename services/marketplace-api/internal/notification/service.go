@@ -202,7 +202,6 @@ func EmitToCustomer(ctx context.Context, svc *Service, logger *slog.Logger, n No
 	if err := svc.Create(ctx, &n); err != nil && logger != nil {
 		logger.Warn("customer notification emit failed",
 			"type", string(n.Type),
-			"recipient", *n.RecipientUserID,
 			"err", err.Error())
 	}
 }

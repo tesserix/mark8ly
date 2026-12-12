@@ -1,20 +1,20 @@
 name: PII Leak Guard
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
-# =============================================================================
-# Blocks PRs that add log statements containing suspected PII fields.
-# Conservative grep over diff-added lines only; false positives (hashed or
-# redacted values) can be cleared by applying the `pii-audit-cleared` label.
-# =============================================================================
 on:
   pull_request:
     paths:
       - "services/**/*.go"
+      - "scripts/security/**"
+      - ".github/workflows/pii-leak-guard.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/**/*.go"
+      - "scripts/security/**"
+      - ".github/workflows/pii-leak-guard.yml"
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,17 +22,15 @@ concurrency:
 
 jobs:
   pii-grep:
-    name: Grep added log lines for PII fields
+    name: API logging privacy guard
     runs-on: ubuntu-latest
-    if: "!contains(github.event.pull_request.labels.*.name, 'pii-audit-cleared')"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          # Full history so `git diff origin/<base>...HEAD` resolves.
-          fetch-depth: 0
-
-      - name: Fetch base branch
-        run: git fetch origin "${GITHUB_BASE_REF}:${GITHUB_BASE_REF}" --depth=50
-
-      - name: Grep for PII in added log lines
-        run: bash scripts/ci/grep-pii-logs.sh
+          go-version: "1.26.12"
+          cache-dependency-path: services/marketplace-api/go.sum
+      - name: Test the privacy guard
+        run: python3 scripts/security/test_log_guard.py
+      - name: Inspect complete Go log calls
+        run: go run scripts/security/log-guard/main.go

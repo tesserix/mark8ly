@@ -20,11 +20,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, type=pathlib.Path)
     parser.add_argument('--revision', required=True)
+    parser.add_argument('--channel', choices=['development','production'], default='development')
+    parser.add_argument('--version', help='Stable version allocated by production promotion')
     parser.add_argument('--target', action='append', choices=TARGETS)
     args = parser.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}', args.revision):
         parser.error('revision must be a full Git commit SHA')
     protocol = json.loads((ROOT / 'cli/internal/command/protocol.json').read_text())
+    version_args = ['node', str(ROOT / 'scripts/cli-release/version.mjs'), args.channel, args.revision]
+    if args.version: version_args.append(args.version)
+    version = subprocess.check_output(version_args, text=True).strip()
     targets = args.target or list(TARGETS)
     if len(set(targets)) != len(targets):
         parser.error('duplicate build target')
@@ -33,12 +38,12 @@ def main():
         parser.error('output directory must be empty')
     base = f'https://github.com/tesserix/mark8ly/blob/{args.revision}'
     manifest = {
-        'version': protocol['version'], 'protocol': protocol['protocol'],
+        'version': version, 'channel': args.channel, 'protocol': protocol['protocol'],
         'revision': args.revision, 'targets': targets,
         'documentation': f'{base}/cli/README.md',
         'walkthrough': f'{base}/docs/cli/end-to-end-development.md',
     }
-    readme = (f"Mark8ly CLI {protocol['version']}\nSource: {args.revision}\n\n"
+    readme = (f"Mark8ly CLI {version}\nSource: {args.revision}\n\n"
               'Install: mkdir -p "$HOME/.local/bin" && install -m 0755 mark8ly "$HOME/.local/bin/mark8ly"\n'
               'Add $HOME/.local/bin to PATH, then run: mark8ly version\n\n'
               f"CLI documentation: {manifest['documentation']}\n"
@@ -49,7 +54,7 @@ def main():
             goos, goarch = target.split('/')
             env = dict(os.environ, GOWORK='off', CGO_ENABLED='0', GOOS=goos, GOARCH=goarch)
             subprocess.run(['go', 'build', '-trimpath', '-buildvcs=false', '-ldflags',
-                            '-s -w -X github.com/mark8ly/cli/internal/command.revision=' + args.revision,
+                            '-s -w -X github.com/mark8ly/cli/internal/command.revision=' + args.revision + ' -X github.com/mark8ly/cli/internal/command.buildVersion=' + version,
                             '-o', str(binary), './cmd/mark8ly'], cwd=ROOT / 'cli', env=env, check=True)
             archive = args.output / f'mark8ly_{goos}_{goarch}.tar.gz'
             with archive.open('wb') as raw:

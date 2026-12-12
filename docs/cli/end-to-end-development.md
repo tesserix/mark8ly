@@ -15,15 +15,15 @@ mark8ly schema products
 mark8ly schema settings/delivery/options
 ```
 
-The supported store API declarations and 108 request/query/nested parameter types are generated from `RegisterAdmin` and its Go request/query DTOs. Each operation has `method`, `path`, optional `input`/`query`, `scope`, `transport`, examples and a source reference. `types` contains the requested operation's fields and nested types. `required`/`validation` reflect wire binding rules; the domain service also validates legal values, relationships and plan limits.
+The supported store API declarations and 119 request/query/nested parameter types are generated from `RegisterAdmin` and its Go request/query DTOs. Each operation has `method`, `path`, optional `input`/`query`, `scope`, `transport`, examples and a source reference. `types` contains the requested operation's fields and nested types. `required`/`validation` reflect wire binding rules; the domain service also validates legal values, relationships and plan limits.
 
 Useful focused queries:
 
 ```sh
-mark8ly schema products | jq '.operations[] | {method,path,input,scope,transport}'
-mark8ly schema products | jq '.types.CreateProductRequest.fields'
-mark8ly schema products | jq '.types.CreateProductVariantInput.fields'
-mark8ly schema settings/payments | jq '.types.paymentUpsertRequest.fields'
+mark8ly schema products --json | jq '.operations[] | {method,path,input,scope,transport}'
+mark8ly schema products --json | jq '.types.CreateProductRequest.fields'
+mark8ly schema products --json | jq '.types.CreateProductVariantInput.fields'
+mark8ly schema settings/payments --json | jq '.types.paymentUpsertRequest.fields'
 mark8ly schema 'products/:id/media/:mediaId'
 ```
 
@@ -107,10 +107,29 @@ Multiple images are also supported in the initial product POST. After uploading 
   "handle": "my-new-draft",
   "title": "Two-image draft",
   "status": "draft",
-  "variants": [{"sku":"MY-NEW-DRAFT","price":"25.00","currency_code":"AUD","inventory_quantity":3}],
+  "variants": [
+    {
+      "sku": "MY-NEW-DRAFT",
+      "price": "25.00",
+      "currency_code": "AUD",
+      "inventory_quantity": 3
+    }
+  ],
   "media": [
-    {"storage_key":"UPLOADED_KEY_1","url":"UPLOADED_URL_1","alt":"Front","position":0,"media_type":"image"},
-    {"storage_key":"UPLOADED_KEY_2","url":"UPLOADED_URL_2","alt":"Detail","position":1,"media_type":"image"}
+    {
+      "storage_key": "UPLOADED_KEY_1",
+      "url": "UPLOADED_URL_1",
+      "alt": "Front",
+      "position": 0,
+      "media_type": "image"
+    },
+    {
+      "storage_key": "UPLOADED_KEY_2",
+      "url": "UPLOADED_URL_2",
+      "alt": "Detail",
+      "position": 1,
+      "media_type": "image"
+    }
   ]
 }
 ```
@@ -245,3 +264,37 @@ MARK8LY_CHROMIUM_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chr
 ```
 
 The browser executable override is local to this machine; hosted CI installs Playwright Chromium. `.open-next` is generated deployment output, excluded from source lint. The admin suite passed 194 files / 1,611 tests; source lint has 18 existing unused-directive warnings and no errors. Backend affected-package race tests passed 438 tests. Changed-line backend lint passed; an additional unfiltered run reports 110 existing findings outside this change. The tag regression first reproduced the PostgreSQL array error and then passed; the CSV download regression first reproduced HTTP 501 and then passed with cross-store refusal. No claim is made that every registered operation was executed live: destructive, real financial, external messaging and plan-gated operations remain subject to their normal requirements.
+
+## 12. Additional store operations
+
+The [complete operation matrix](operation-coverage.md) includes tax submission/attestation, API-key management and white-label app credentials/add-on routes mounted by registration helpers. These keep the server's plan and role gates. Use `mark8ly schema RESOURCE` before invoking a write.
+
+```sh
+mark8ly schema tax
+mark8ly schema api-keys
+mark8ly schema app-credentials
+mark8ly schema subscription/add-on/white-label-app
+mark8ly request PUT in-store/settings --file in-store-settings.json
+mark8ly get in-store/catalog
+mark8ly get in-store/sales
+```
+
+In-store settings were updated through the CLI with `{"in_store_enabled":true}`; catalog and sales then read successfully. Turning on the feature does not record a sale or charge a payment.
+
+App credential endpoints use multipart bodies. Put text metadata in `fields` and local file paths in `files`, then supply the manifest via a private file or stdin:
+
+```json
+{
+  "fields": { "issuer_id": "ISSUER_ID", "key_id": "KEY_ID" },
+  "files": { "p8": "/private/path/key.p8" }
+}
+```
+
+```sh
+mark8ly request POST app-credentials/apple --multipart /private/path/apple-manifest.json
+mark8ly request POST app-credentials/google --multipart /private/path/google-manifest.json
+```
+
+Google uses `files.service_account_json` and optional `fields.package_name`. Never commit manifests or credential files. These endpoints require the active Pro app add-on; dummy invalid keys do not establish provider acceptance. API-key plaintext is redacted on the terminal: explicitly use `--output NEW_PRIVATE_FILE` for its one-time response. Existing credential rotation/revocation needs the named owner's approval.
+
+On 2026-12-12 the local 1.0.0 client passed 55 safe live read operations after enabling in-store sales. Reads needing absent owned customer/review/coupon/gift-card/campaign/segment/ticket/return/cart/member/shipment/personalisation/webhook fixtures remain unexecuted. Billing completion was deliberately excluded because that GET changes state. The WebSocket workflow uses the bounded watcher. This live sweep is separate from the full 204-operation transport/consent matrix.

@@ -267,10 +267,30 @@ export async function handleCLIRead(
           const form = await new Response(bytes, {
             headers: { "Content-Type": contentType },
           }).formData();
+          const fields =
+            relative.join("/") === "csv-imports"
+              ? [
+                  { name: "file", type: "file" },
+                  { name: "column_mapping", type: "string" },
+                ]
+              : ((
+                  inputSchemas as Record<
+                    string,
+                    { fields: { name: string; type: string }[] }
+                  >
+                )[allowed.input ?? ""]?.fields ?? []);
+          const parameters = new Map(
+            fields.map((field) => [field.name, field.type]),
+          );
           if (
-            !(form.get("file") instanceof Blob) ||
-            Array.from(form.keys()).some(
-              (name) => !["file", "column_mapping"].includes(name),
+            !Array.from(form.values()).some((value) => value instanceof Blob) ||
+            Array.from(form.entries()).some(
+              ([name, value]) =>
+                !parameters.has(name) ||
+                (parameters.get(name) === "file"
+                  ? !(value instanceof Blob)
+                  : typeof value !== "string") ||
+                form.getAll(name).length !== 1,
             )
           )
             return error(400, "invalid_body");

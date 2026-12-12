@@ -283,6 +283,7 @@ for (const provider of ["password", "google"] as const) {
       const cli = spawn(
         path.join(root, "cli/bin/mark8ly"),
         [
+          "--json",
           "login",
           "https://wear-your-art-admin.mark8ly.com",
           "--api-url",
@@ -388,7 +389,7 @@ for (const provider of ["password", "google"] as const) {
         ).toMatchObject({ identity: { auth_method: "cli_session" } });
         const write = spawn(
           path.join(root, "cli/bin/mark8ly"),
-          ["request", "PUT", "settings/delivery/mode", "--file", "-"],
+          ["--json", "request", "PUT", "settings/delivery/mode", "--file", "-"],
           {
             env: { ...process.env, MARK8LY_CONFIG_DIR: dir },
             stdio: ["pipe", "pipe", "pipe"],

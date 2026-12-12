@@ -70,7 +70,8 @@
     "method": "GET",
     "path": "audit-logs",
     "description": "Read audit-logs",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:967"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:967",
+    "query": "AuditLogsHandler.parseFilterQuery"
   },
   {
     "method": "GET",
@@ -195,13 +196,15 @@
     "method": "GET",
     "path": "loyalty/members",
     "description": "Read loyalty/members",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:654"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:654",
+    "query": "loyaltyParsePaginationQuery"
   },
   {
     "method": "GET",
     "path": "loyalty/referrals",
     "description": "Read loyalty/referrals",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:664"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:664",
+    "query": "loyaltyParsePaginationQuery"
   },
   {
     "method": "GET",
@@ -292,31 +295,36 @@
     "method": "GET",
     "path": "loyalty/members/:id",
     "description": "Read one loyalty/members",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:657"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:657",
+    "query": "loyaltyParsePaginationQuery"
   },
   {
     "method": "GET",
     "path": "dashboard/metrics/sales",
     "description": "Read sales metrics",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:983"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:983",
+    "query": "parseRangeQuery"
   },
   {
     "method": "GET",
     "path": "dashboard/metrics/orders",
     "description": "Read orders metrics",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:984"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:984",
+    "query": "parseRangeQuery"
   },
   {
     "method": "GET",
     "path": "dashboard/metrics/customers",
     "description": "Read customers metrics",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:985"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:985",
+    "query": "parseRangeQuery"
   },
   {
     "method": "GET",
     "path": "dashboard/metrics/reviews",
     "description": "Read reviews metrics",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:986"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:986",
+    "query": "parseRangeQuery"
   },
   {
     "method": "GET",
@@ -1396,7 +1404,8 @@
     "description": "deps.AuditLogsHandler.ExportCSV",
     "source": "services/marketplace-api/internal/handlers/admin/routes.go:970",
     "scope": "read",
-    "transport": "download"
+    "transport": "download",
+    "query": "AuditLogsHandler.parseFilterQuery"
   },
   {
     "method": "GET",
@@ -1517,5 +1526,78 @@
     "description": "deps.WebhooksHandler.ReplayDelivery",
     "source": "services/marketplace-api/internal/handlers/admin/routes.go:1112",
     "scope": "manage"
+  },
+  {
+    "method": "POST",
+    "path": "tax/submit",
+    "description": "h.Submit",
+    "scope": "manage",
+    "source": "services/marketplace-api/internal/handlers/admin/tax.go:205",
+    "input": "submitTaxBody"
+  },
+  {
+    "method": "POST",
+    "path": "tax/attestation",
+    "description": "h.SignAttestation",
+    "scope": "manage",
+    "source": "services/marketplace-api/internal/handlers/admin/tax.go:208",
+    "input": "attestationBody"
+  },
+  {
+    "method": "GET",
+    "path": "api-keys",
+    "description": "h.List",
+    "scope": "read",
+    "source": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go:264"
+  },
+  {
+    "method": "POST",
+    "path": "api-keys",
+    "description": "h.Create",
+    "scope": "manage",
+    "source": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go:268",
+    "input": "createAPIKeyBody"
+  },
+  {
+    "method": "POST",
+    "path": "api-keys/:keyId/rotate",
+    "description": "h.Rotate",
+    "scope": "manage",
+    "source": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go:272",
+    "input": "rotateAPIKeyBody"
+  },
+  {
+    "method": "DELETE",
+    "path": "api-keys/:keyId",
+    "description": "h.Revoke",
+    "scope": "manage",
+    "source": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go:276",
+    "input": "revokeAPIKeyBody"
+  },
+  {
+    "method": "POST",
+    "path": "app-credentials/apple",
+    "description": "h.PostApple",
+    "scope": "manage",
+    "source": "services/marketplace-api/internal/handlers/admin/app_routes.go:24",
+    "transport": "multipart",
+    "input": "CLIFormApple"
+  },
+  {
+    "method": "POST",
+    "path": "app-credentials/google",
+    "description": "h.PostGoogle",
+    "scope": "manage",
+    "source": "services/marketplace-api/internal/handlers/admin/app_routes.go:25",
+    "transport": "multipart",
+    "input": "CLIFormGoogle"
+  },
+  {
+    "method": "POST",
+    "path": "subscription/add-on/white-label-app",
+    "description": "h.Purchase",
+    "scope": "manage",
+    "source": "services/marketplace-api/internal/handlers/admin/app_routes.go:34",
+    "input": "appaddon.PurchaseRequest"
   }
 ]

@@ -19,7 +19,7 @@ cli = str(args.cli.resolve())
 
 
 def run(*command, body=None):
-    result = subprocess.run([cli, *command], input=json.dumps(body) if body is not None else None, capture_output=True, text=True, timeout=100)
+    result = subprocess.run([cli, "--json", *command], input=json.dumps(body) if body is not None else None, capture_output=True, text=True, timeout=100)
     if result.returncode:
         print(json.dumps(dict(command=list(command), exit=result.returncode, error=result.stderr.strip())), flush=True)
         sys.exit(result.returncode)

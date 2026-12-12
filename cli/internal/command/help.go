@@ -20,7 +20,7 @@ func help() any {
 			"logout",
 			"help",
 		},
-		"automation": "Add --token-stdin to login to read an existing Mark8ly CLI grant from a pipe. Output is JSON.",
+		"automation": "Add --token-stdin to login to read an existing Mark8ly CLI grant from a pipe. Add --json for machine-readable output.",
 		"advanced_commands": []string{
 			"auth discover --token-stdin [--api-url URL]",
 			"auth login [--token-stdin] [--api-url URL] [--admin-url URL] [--store SLUG_OR_ID] [--login-origin ORIGIN]",

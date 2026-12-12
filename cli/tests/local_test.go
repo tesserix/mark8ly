@@ -24,7 +24,7 @@ func TestLocalBinaryJourney(t *testing.T) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, binary, args...)
+		cmd := exec.CommandContext(ctx, binary, append([]string{"--json"}, args...)...)
 		cmd.Env = append(os.Environ(), "MARK8LY_CONFIG_DIR="+dir)
 		cmd.Stdin = strings.NewReader(input)
 		var stdout, stderr bytes.Buffer

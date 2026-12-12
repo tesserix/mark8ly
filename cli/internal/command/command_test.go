@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -34,7 +35,7 @@ func TestLoginVerifiesIdentityAndExplicitStoreBeforeSaving(t *testing.T) {
 	defer server.Close()
 	dir := filepath.Join(t.TempDir(), "credentials")
 	var out, errs bytes.Buffer
-	code := Run(context.Background(), []string{"auth", "login", "--token-stdin", "--api-url", server.URL, "--store", "test-store"}, strings.NewReader("synthetic-token\n"), &out, &errs, dir)
+	code := runJSON(context.Background(), []string{"auth", "login", "--token-stdin", "--api-url", server.URL, "--store", "test-store"}, strings.NewReader("synthetic-token\n"), &out, &errs, dir)
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, errs.String())
 	}
@@ -93,7 +94,7 @@ func TestLoginFailureNeverCreatesOrOverwritesCredentials(t *testing.T) {
 				t.Fatal(err)
 			}
 			var out, errs bytes.Buffer
-			code := Run(context.Background(), []string{"auth", "login", "--token-stdin", "--api-url", server.URL, "--store", "wanted"}, strings.NewReader("synthetic-secret"), &out, &errs, dir)
+			code := runJSON(context.Background(), []string{"auth", "login", "--token-stdin", "--api-url", server.URL, "--store", "wanted"}, strings.NewReader("synthetic-secret"), &out, &errs, dir)
 			if code != tc.exit {
 				t.Fatalf("exit %d, want %d: %s", code, tc.exit, errs.String())
 			}
@@ -137,7 +138,7 @@ func TestCommandsRecheckAuthorityAndSelectStoresExplicitly(t *testing.T) {
 	call := func(args []string, input string) (int, string, string) {
 		t.Helper()
 		var out, errs bytes.Buffer
-		code := Run(context.Background(), args, strings.NewReader(input), &out, &errs, dir)
+		code := runJSON(context.Background(), args, strings.NewReader(input), &out, &errs, dir)
 		return code, out.String(), errs.String()
 	}
 	if code, _, err := call([]string{"auth", "login", "--api-url", server.URL, "--token-stdin", "--store", "first"}, "synthetic-token"); code != 0 {
@@ -188,7 +189,7 @@ func TestLoginRefusesRedirectsAndInsecureOrigins(t *testing.T) {
 		exit   int
 	}{{redirect.URL, 1}, {"http://api.example.test", 2}, {"https://api.example.test/path", 2}, {"https://user:password@api.example.test", 2}} {
 		var out, errs bytes.Buffer
-		code := Run(context.Background(), []string{"auth", "login", "--token-stdin", "--api-url", tc.origin, "--store", "store-a"}, strings.NewReader("synthetic-token"), &out, &errs, filepath.Join(t.TempDir(), "credentials"))
+		code := runJSON(context.Background(), []string{"auth", "login", "--token-stdin", "--api-url", tc.origin, "--store", "store-a"}, strings.NewReader("synthetic-token"), &out, &errs, filepath.Join(t.TempDir(), "credentials"))
 		if code != tc.exit {
 			t.Fatalf("exit %d want %d: %s", code, tc.exit, errs.String())
 		}
@@ -240,7 +241,7 @@ func TestCredentialsRejectPublicPermissionsAndSymlinks(t *testing.T) {
 				dir = link
 			}
 			var out, errs bytes.Buffer
-			code := Run(context.Background(), []string{"auth", "status"}, strings.NewReader(""), &out, &errs, dir)
+			code := runJSON(context.Background(), []string{"auth", "status"}, strings.NewReader(""), &out, &errs, dir)
 			if code != 1 || !strings.Contains(errs.String(), "credential_storage") {
 				t.Fatalf("unsafe storage accepted: %d %s", code, errs.String())
 			}
@@ -275,7 +276,7 @@ func TestCustomAdminDomainMustMatchAuthorizedStoreIDAndSlug(t *testing.T) {
 			defer server.Close()
 			var out, errs bytes.Buffer
 			dir := filepath.Join(t.TempDir(), "credentials")
-			code := Run(context.Background(), []string{"auth", "login", "--token-stdin", "--api-url", server.URL, "--store", "my-store", "--admin-url", "https://admin.merchant.example"}, strings.NewReader("synthetic-token"), &out, &errs, dir)
+			code := runJSON(context.Background(), []string{"auth", "login", "--token-stdin", "--api-url", server.URL, "--store", "my-store", "--admin-url", "https://admin.merchant.example"}, strings.NewReader("synthetic-token"), &out, &errs, dir)
 			if code != tc.exit {
 				t.Fatalf("exit %d, want %d: %s %s", code, tc.exit, out.String(), errs.String())
 			}
@@ -299,7 +300,7 @@ func TestDiscoverListsVerifiedStoresWithoutPersistingToken(t *testing.T) {
 	defer server.Close()
 	var out, errs bytes.Buffer
 	dir := filepath.Join(t.TempDir(), "credentials")
-	code := Run(context.Background(), []string{"auth", "discover", "--token-stdin", "--api-url", server.URL}, strings.NewReader("synthetic-token"), &out, &errs, dir)
+	code := runJSON(context.Background(), []string{"auth", "discover", "--token-stdin", "--api-url", server.URL}, strings.NewReader("synthetic-token"), &out, &errs, dir)
 	if code != 0 || !strings.Contains(out.String(), `"slug":"my-store"`) || !strings.Contains(out.String(), `"tenant_id":"tenant-a"`) {
 		t.Fatalf("discover %d %s %s", code, out.String(), errs.String())
 	}
@@ -341,7 +342,7 @@ func TestPlatformAdminURLMatchesAuthorizedWearYourArtStore(t *testing.T) {
 			defer server.Close()
 			var out, errs bytes.Buffer
 			dir := filepath.Join(t.TempDir(), "credentials")
-			code := Run(t.Context(), []string{"auth", "login", "--token-stdin", "--api-url", server.URL, "--store", "wear-your-art", "--admin-url", tc.adminURL}, strings.NewReader("synthetic-token"), &out, &errs, dir)
+			code := runJSON(t.Context(), []string{"auth", "login", "--token-stdin", "--api-url", server.URL, "--store", "wear-your-art", "--admin-url", tc.adminURL}, strings.NewReader("synthetic-token"), &out, &errs, dir)
 			if code != tc.exit {
 				t.Fatalf("exit %d, expected %d: %s %s", code, tc.exit, out.String(), errs.String())
 			}
@@ -382,7 +383,7 @@ func TestSimpleLoginDerivesStoreFromAdminURL(t *testing.T) {
 	call := func(args ...string) map[string]any {
 		t.Helper()
 		var out, errs bytes.Buffer
-		code := Run(t.Context(), args, strings.NewReader("synthetic-token"), &out, &errs, dir)
+		code := runJSON(t.Context(), args, strings.NewReader("synthetic-token"), &out, &errs, dir)
 		if code != 0 {
 			t.Fatalf("exit %d: %s", code, errs.String())
 		}
@@ -430,7 +431,7 @@ func TestAdminURLSelectsOnlyKnownEnvironmentDefaults(t *testing.T) {
 func TestDiscoveryWithoutTerminalRequiresExplicitTokenInput(t *testing.T) {
 	t.Parallel()
 	var out, errs bytes.Buffer
-	code := Run(t.Context(), []string{"auth", "discover"}, strings.NewReader(""), &out, &errs, filepath.Join(t.TempDir(), "credentials"))
+	code := runJSON(t.Context(), []string{"auth", "discover"}, strings.NewReader(""), &out, &errs, filepath.Join(t.TempDir(), "credentials"))
 	if code != 2 || !strings.Contains(errs.String(), `"code":"token_required"`) {
 		t.Fatalf("unexpected noninteractive login: %d %s", code, errs.String())
 	}
@@ -451,11 +452,15 @@ func TestDevelopmentLoginPreservesTheAuthorizedStoreAdminURL(t *testing.T) {
 	}))
 	defer server.Close()
 	var out, errs bytes.Buffer
-	code := Run(t.Context(), []string{"login", "https://wear-your-art-admin.dev.mark8ly.com", "--token-stdin", "--api-url", server.URL}, strings.NewReader("synthetic-grant"), &out, &errs, filepath.Join(t.TempDir(), "credentials"))
+	code := runJSON(t.Context(), []string{"login", "https://wear-your-art-admin.dev.mark8ly.com", "--token-stdin", "--api-url", server.URL}, strings.NewReader("synthetic-grant"), &out, &errs, filepath.Join(t.TempDir(), "credentials"))
 	if code != 0 {
 		t.Fatalf("development login failed: %d %s", code, errs.String())
 	}
 	if !strings.Contains(out.String(), `"admin_url":"https://wear-your-art-admin.dev.mark8ly.com"`) {
 		t.Fatalf("incorrect admin URL: %s", out.String())
 	}
+}
+
+func runJSON(ctx context.Context, args []string, in io.Reader, out, errs io.Writer, dir string) int {
+	return Run(ctx, append([]string{"--json"}, args...), in, out, errs, dir)
 }

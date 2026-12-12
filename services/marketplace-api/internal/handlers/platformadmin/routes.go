@@ -27,6 +27,11 @@ type Deps struct {
 	// NonceStore is optional; a Postgres-backed one is built from DB when nil.
 	NonceStore NonceStore
 
+	// IAM is platform-api's IAM caller identity (platformauth.IAMAuthFromEnv,
+	// PLATFORM_FEDERATION_ROLE_ARN). Nil, as everywhere off AWS, leaves the
+	// surface HMAC-only.
+	IAM *IAMAuth
+
 	// TenantDirectory serves /admin/entities/tenants (#277). Nil leaves those
 	// routes unmounted, matching the nil-safe pattern used for Repo above.
 	TenantDirectory TenantDirectory
@@ -305,6 +310,7 @@ func Register(g *gin.RouterGroup, deps Deps) {
 		Secret:     deps.Secret,
 		NonceStore: nonces,
 		Logger:     deps.Logger,
+		IAM:        deps.IAM,
 	}))
 
 	NewAuditLogsHandler(deps.DB, deps.Repo, deps.Logger).Register(group)

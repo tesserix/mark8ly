@@ -40,6 +40,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/platform/invitation"
 	"github.com/mark8ly/marketplace-api/internal/platform/location"
 	"github.com/mark8ly/marketplace-api/internal/platform/marketplaceapi"
+	"github.com/mark8ly/platformauth"
 
 	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/plangate"
@@ -91,6 +92,10 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 		return nil, nil, nil, err
 	}
 	log := logger.New(cfg.Env).With("component", "platform")
+	platformIAM, err := platformauth.IAMAuthFromEnv(context.Background())
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	// Inboxes show "Mark8ly" rather than the bare no-reply address.
 	emailFrom := (&mail.Address{Name: "Mark8ly", Address: cfg.EmailFrom}).String()
 
@@ -436,6 +441,7 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 		DB:      conn,
 		Logger:  log,
 		Secret:  cfg.PlatformAdminSecret,
+		IAM:     platformIAM,
 		Emitter: auditClient,
 		// mark8ly#720 Task 5: the auth/onboarding half of the email
 		// template registry. EmailTemplateRegistry wraps the SAME

@@ -2527,6 +2527,9 @@ func main() {
 				log.Error("register "+name, "err", err)
 			}
 		}
+		addSweep("@every 1m", "custom domain setup", func(ctx context.Context) error {
+			return domainSvc.ReconcilePending(ctx, 100)
+		})
 		if trackingSync != nil {
 			addSweep("@every 2m", "tracking sync", func(ctx context.Context) error {
 				sum := trackingSync(ctx)

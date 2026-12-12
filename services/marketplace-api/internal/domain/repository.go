@@ -31,6 +31,8 @@ type Repository interface {
 	// ListByStatus returns all domains with a given status (across all stores).
 	ListByStatus(ctx context.Context, db *gorm.DB, status DomainStatus) ([]CustomDomain, error)
 
+	ListNeedingSetup(ctx context.Context, db *gorm.DB, limit int) ([]CustomDomain, error)
+
 	// GetByDomain looks up a verified custom domain by its FQDN.
 	GetByDomain(ctx context.Context, db *gorm.DB, domain string) (*CustomDomain, error)
 }
@@ -107,4 +109,16 @@ func (gormRepository) GetByDomain(ctx context.Context, db *gorm.DB, domainName s
 		return nil, fmt.Errorf("domain get by domain: %w", err)
 	}
 	return &d, nil
+}
+
+func (gormRepository) ListNeedingSetup(ctx context.Context, db *gorm.DB, limit int) ([]CustomDomain, error) {
+	if limit < 1 || limit > 100 {
+		limit = 100
+	}
+	var domains []CustomDomain
+	err := db.WithContext(ctx).Where("status IN ? OR (status = ? AND (ssl_status <> ? OR cf_api_token_encrypted <> ''))", []DomainStatus{DomainStatusPending, DomainStatusVerifying, DomainStatusError}, DomainStatusActive, SSLStatusActive).Order("updated_at ASC").Limit(limit).Find(&domains).Error
+	if err != nil {
+		return nil, fmt.Errorf("domains needing setup: %w", err)
+	}
+	return domains, nil
 }

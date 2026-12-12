@@ -206,3 +206,35 @@ func TestSSLReadyDiscardsCloudflareCredentialButPendingRetainsIt(t *testing.T) {
 		t.Fatal("retained Cloudflare credential after successful verification")
 	}
 }
+
+type setupRepo struct{ *memRepo }
+
+func (r *setupRepo) ListNeedingSetup(_ context.Context, _ *gorm.DB, limit int) ([]CustomDomain, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := []CustomDomain{}
+	for _, d := range r.rows {
+		if len(out) < limit {
+			out = append(out, *d)
+		}
+	}
+	return out, nil
+}
+func TestReconcileCompletesDomainWithoutBrowserRefresh(t *testing.T) {
+	d := newTestDomain(DomainStatusPending, SSLStatusPending)
+	d.DNSMethod = DNSMethodCloudflare
+	d.CFAPITokenRef = "opaque-saved-reference"
+	repo := &setupRepo{newMemRepo(d)}
+	secrets := &disposableSecrets{}
+	svc := NewService(ServiceConfig{Repo: repo, CF: &registrationCF{}, Provisioner: &registrationProvisioner{ready: true}, Secrets: secrets, Logger: newSilentLogger()})
+	if err := svc.ReconcilePending(t.Context(), 10); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := repo.GetByID(t.Context(), nil, d.StoreID, d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Status != DomainStatusActive || stored.SSLStatus != SSLStatusActive || stored.CFAPITokenRef != "" {
+		t.Fatal("automatic setup did not complete and discard credential")
+	}
+}

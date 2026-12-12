@@ -22,10 +22,10 @@ const ACCOUNTS: Record<string, string> = {
 // URL tesserix-home's stack prints (not secret); empty keeps the features off.
 const TESSERIX_PLATFORM_API = {
   functionArn: "arn:aws:lambda:ap-south-1:916521377677:function:tesserix-platform-api",
-  url: "",
+  url: "https://c3vtxdxpm5hy74jepo73i6b5qy0cjggj.lambda-url.ap-south-1.on.aws",
   // Must match the mode of /mark8ly/production/stripe/billing-secret-key: a test key resolving live
-  // lookup keys (or the reverse) fails closed, but only once a merchant tries to pay.
-  catalogMode: "test" as "test" | "live",
+  // lookup keys (or the reverse) fails closed, but only once a merchant tries to pay. It is live.
+  catalogMode: "live" as "test" | "live",
 };
 const TESSERIX_CALLERS = {
   adminServer: "mark8ly-production-admin-server",

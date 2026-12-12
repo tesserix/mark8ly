@@ -10,6 +10,7 @@ import {
 import { adminHaptics } from "@repo/mobile-shared/haptics/feedback";
 import { Text, MAX_FONT_SCALE as TEXT_MAX_FONT_SCALE } from "./Text";
 import { theme } from "@/lib/theme";
+import { IS_MATERIAL, m3Colors, m3Ripple, m3Shape } from "@/lib/material";
 
 export interface FilterChip<T extends string> {
   key: T;
@@ -23,8 +24,11 @@ export interface FilterChipsProps<T extends string> {
   onChange: (key: T) => void;
 }
 
-/** Visible pill height at the default text size. */
-const PILL_HEIGHT = 40;
+/**
+ * Visible pill height at the default text size. Android uses Material 3's
+ * 32dp filter chip (still inside the ≥44 press box below).
+ */
+const PILL_HEIGHT = IS_MATERIAL ? 32 : 40;
 
 /**
  * Cap on the Dynamic Type multiplier applied to the chip label. 2.0 honours
@@ -181,7 +185,13 @@ function Chip<T extends string>({ chip, active, heights, onPress }: ChipProps<T>
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       accessibilityLabel={`Filter: ${chip.label}`}
-      android_ripple={active ? theme.press.rippleOnDark : theme.press.rippleInk}
+      android_ripple={
+        IS_MATERIAL
+          ? m3Ripple.onSurface
+          : active
+            ? theme.press.rippleOnDark
+            : theme.press.rippleInk
+      }
       testID={`filter-chip-${chip.key}-target`}
       style={[styles.target, { minHeight: heights.target }]}
     >
@@ -191,14 +201,29 @@ function Chip<T extends string>({ chip, active, heights, onPress }: ChipProps<T>
           styles.pill,
           { height: heights.pill },
           active ? styles.pillActive : styles.pillInactive,
+          IS_MATERIAL && active ? styles.pillActiveWithIcon : null,
           pressed && Platform.OS === "ios"
             ? { opacity: active ? theme.press.opacitySolidFill : theme.press.opacityStandard }
             : null,
         ]}
       >
+        {/* Material 3 selected filter chips lead with a check mark. */}
+        {IS_MATERIAL && active ? (
+          <View style={styles.checkBox} testID={`filter-chip-${chip.key}-check`}>
+            <View style={styles.checkMark} />
+          </View>
+        ) : null}
         <Text
           preset="label"
-          color={active ? "inverse" : "textSecondary"}
+          color={
+            IS_MATERIAL
+              ? active
+                ? m3Colors.onSecondaryContainer
+                : m3Colors.onSurfaceVariant
+              : active
+                ? "inverse"
+                : "textSecondary"
+          }
           numberOfLines={1}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           style={active ? styles.labelActive : undefined}
@@ -246,17 +271,32 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: theme.spacing.lg,
-    borderRadius: theme.radii.pill,
-    borderWidth: theme.hairline,
+    borderRadius: IS_MATERIAL ? m3Shape.small : theme.radii.pill,
+    borderWidth: IS_MATERIAL ? 1 : theme.hairline,
+    ...(IS_MATERIAL ? { flexDirection: "row" as const, gap: theme.spacing.sm } : null),
   },
-  pillActive: {
-    backgroundColor: theme.colors.text,
-    borderColor: theme.colors.text,
+  // Android: Material 3 filter chip — selected is a secondary-container fill,
+  // unselected a 1dp outline on the surface.
+  pillActive: IS_MATERIAL
+    ? { backgroundColor: m3Colors.secondaryContainer, borderColor: m3Colors.secondaryContainer }
+    : { backgroundColor: theme.colors.text, borderColor: theme.colors.text },
+  pillInactive: IS_MATERIAL
+    ? { backgroundColor: "transparent", borderColor: m3Colors.outlineVariant }
+    : { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
+  // An 18dp check, drawn rather than imported so the strip stays free of the
+  // icon package (which the tests that render it don't transform).
+  checkBox: { width: 18, height: 18, alignItems: "center", justifyContent: "center" },
+  checkMark: {
+    width: 11,
+    height: 6,
+    marginTop: -3,
+    borderLeftWidth: 2,
+    borderBottomWidth: 2,
+    borderColor: m3Colors.onSecondaryContainer,
+    transform: [{ rotate: "-45deg" }],
   },
-  pillInactive: {
-    backgroundColor: theme.colors.background,
-    borderColor: theme.colors.border,
-  },
+  // The check icon takes the leading padding (Material 3: 8dp before it).
+  pillActiveWithIcon: { paddingLeft: theme.spacing.sm },
   // Weight, not colour, carries the second half of the active signal — the
   // fill already carries the first.
   labelActive: { fontWeight: "600" },

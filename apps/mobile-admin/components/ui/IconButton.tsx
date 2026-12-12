@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { theme } from "@/lib/theme";
+import { IS_MATERIAL } from "@/lib/material";
 
 /**
  * The one icon-button press surface in the app.
@@ -134,7 +135,13 @@ export function IconButton({
       // merge itself.
       accessibilityState={disabled ? { disabled: true } : undefined}
       testID={testID}
-      android_ripple={disabled ? undefined : { ...TONE_RIPPLE[tone], borderless: true }}
+      // Material 3 icon buttons have a 40dp state layer inside the 48dp
+      // target, so the borderless ripple is capped at a 20dp radius.
+      android_ripple={
+        disabled
+          ? undefined
+          : { ...TONE_RIPPLE[tone], borderless: true, ...(IS_MATERIAL ? { radius: 20 } : null) }
+      }
       // `hitSlop` presence is the opt-out signal: skip the real 44pt
       // minWidth/minHeight box (styles.base) and let the caller's own
       // `style` define the visible size, with hitSlop expanding only the

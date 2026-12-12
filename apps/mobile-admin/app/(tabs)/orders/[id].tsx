@@ -63,6 +63,7 @@ import {
   DOCK_HEIGHT,
   useDockClearance,
 } from "@/components/navigation/dock-metrics";
+import { controlShape } from "@/lib/material";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-AU", {
@@ -893,7 +894,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },

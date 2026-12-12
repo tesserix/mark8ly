@@ -15,6 +15,7 @@ import { useCreateCoupon } from "@/lib/admin-api/coupon-actions";
 import { BackHeader, FieldInput, Screen, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
+import { controlShape } from "@/lib/material";
 
 const TYPE_LABEL: Record<string, string> = {
   percentage: "% off",
@@ -214,7 +215,7 @@ const styles = StyleSheet.create({
   chip: {
     borderWidth: theme.hairline,
     borderColor: theme.colors.border,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.chip,
     paddingHorizontal: theme.spacing.md,
     minHeight: theme.touchTarget,
     justifyContent: "center",
@@ -228,7 +229,7 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

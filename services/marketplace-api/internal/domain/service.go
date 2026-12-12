@@ -193,6 +193,14 @@ func (s *Service) RefreshCertStatus(ctx context.Context, storeID, id uuid.UUID) 
 		d.CertError = &errMsg
 		d.CertStatus = "failed"
 	} else if ready {
+		if d.DNSMethod == DNSMethodCloudflare && d.CFAPITokenRef != "" {
+			if s.secrets != nil {
+				if err := s.secrets.Destroy(ctx, d.CFAPITokenRef); err != nil {
+					return nil, fmt.Errorf("remove completed domain credential: %w", err)
+				}
+			}
+			d.CFAPITokenRef = ""
+		}
 		d.CertStatus = "ready"
 		d.SSLStatus = SSLStatusActive
 		d.CertError = nil
@@ -360,7 +368,7 @@ func (s *Service) Remove(ctx context.Context, storeID, id uuid.UUID) error {
 		return err
 	}
 
-	if d.DNSMethod == DNSMethodCloudflare && s.cf != nil && d.CloudflareZoneID != nil && d.CloudflareDNSRecordID != nil {
+	if d.DNSMethod == DNSMethodCloudflare && s.cf != nil && d.CFAPITokenRef != "" && d.CloudflareZoneID != nil && d.CloudflareDNSRecordID != nil {
 		// Best-effort cleanup of the CF DNS record. If we can't resolve
 		// the token (e.g. secret already destroyed) we still remove the
 		// row so the merchant isn't stuck — the orphan record on
@@ -376,7 +384,7 @@ func (s *Service) Remove(ctx context.Context, storeID, id uuid.UUID) error {
 	}
 
 	// Tear down k8s resources for manual domains — best effort.
-	if s.provisioner != nil && d.DNSMethod == DNSMethodManual {
+	if s.provisioner != nil {
 		if err := s.provisioner.Deprovision(ctx, d.Domain); err != nil {
 			s.logger.Error("k8sprov deprovision failed", "domain", d.Domain, "err", err)
 		}
@@ -555,6 +563,9 @@ func (s *Service) markVerified(ctx context.Context, d *CustomDomain) (*CustomDom
 }
 
 func (s *Service) verifyCloudflare(ctx context.Context, d *CustomDomain) (*CustomDomain, error) {
+	if d.CFAPITokenRef == "" && d.Status == DomainStatusActive && d.SSLStatus == SSLStatusActive {
+		return d, nil
+	}
 	if s.cf == nil {
 		return nil, fmt.Errorf("cloudflare client not configured")
 	}

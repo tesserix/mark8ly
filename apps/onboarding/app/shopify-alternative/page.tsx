@@ -20,6 +20,7 @@ export const metadata: Metadata = {
 export default function ShopifyAlternativePage() {
   return (
     <SeoLanding
+      path="/shopify-alternative"
       eyebrow="Shopify alternative"
       title={
         <>

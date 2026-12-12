@@ -12,7 +12,7 @@ const navItems: NavItem[] = [
   { href: "/#features", label: "Features" },
   { href: "/#pricing", label: "Pricing" },
   { href: "/#compare", label: "Compare" },
-  { href: "/#faq", label: "Questions" },
+  { href: "/guides", label: "Guides" },
   { href: "/about", label: "About" },
 ];
 

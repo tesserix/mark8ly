@@ -40,6 +40,20 @@
         "EXPO_PUBLIC_POSTHOG_KEY": "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g"
       }
     },
+    "dev-apk": {
+      "extends": "development",
+      "developmentClient": false,
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "dev-testflight": {
+      "extends": "development",
+      "developmentClient": false,
+      "distribution": "store",
+      "autoIncrement": true
+    },
     "preview": {
       "environment": "preview",
       "distribution": "internal",
@@ -85,6 +99,12 @@
       "android": {
         "track": "production",
         "releaseStatus": "draft"
+      }
+    },
+    "dev-testflight": {
+      "ios": {
+        "appleTeamId": "2CRHRRYBPL",
+        "ascAppId": "6791884754"
       }
     }
   }

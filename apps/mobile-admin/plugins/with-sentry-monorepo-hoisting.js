@@ -35,17 +35,37 @@ const path = require('path');
 
 const MARKER = '# sentry-monorepo-hoisting';
 
-// Pin the React Native the Sentry podspec resolves. Written as a literal path
-// relative to the Podfile rather than a `node --print`, so it cannot pick up
-// the same ambient resolution it is here to correct. It fails loudly: a silent
-// fallback to the root copy is exactly the outcome this exists to prevent.
+// Pin the React Native the Sentry podspec resolves. Found by walking up from
+// THIS app's directory the way Node resolves `react-native` for the app
+// itself, so it is the app's copy wherever npm hoisted it (nested under
+// apps/mobile-admin while the root held 0.76, at the root since the root
+// moved to 0.85 and mobile-storefront's 0.76 went nested). It is checked
+// against the version the app declares and fails loudly: a silent fallback to
+// another app's copy is exactly the outcome this exists to prevent.
 const ENV_PIN = `
-${MARKER}: @sentry/react-native hoists to the monorepo root and resolves
-${MARKER}: react-native from there (0.76.9) instead of this app's 0.85.3,
-${MARKER}: which mis-sets its Folly and Hermes flags. See the plugin.
+${MARKER}: @sentry/react-native resolves react-native from its own hoisted
+${MARKER}: location, which can be another workspace's copy and mis-set its
+${MARKER}: Folly and Hermes flags. Pin this app's copy. See the plugin.
 ENV['REACT_NATIVE_NODE_MODULES_DIR'] ||= begin
-  dir = File.expand_path('../node_modules/react-native', __dir__)
-  raise "REACT_NATIVE_NODE_MODULES_DIR: no react-native at #{dir}" unless File.exist?(File.join(dir, 'package.json'))
+  require 'json'
+  app_dir = File.expand_path('..', __dir__)
+  want = JSON.parse(File.read(File.join(app_dir, 'package.json'))).dig('dependencies', 'react-native').to_s.sub(/\\A[~^=]/, '')
+  dir = nil
+  probe = app_dir
+  loop do
+    candidate = File.join(probe, 'node_modules', 'react-native')
+    if File.exist?(File.join(candidate, 'package.json'))
+      dir = candidate
+      break
+    end
+    parent = File.dirname(probe)
+    raise "REACT_NATIVE_NODE_MODULES_DIR: no react-native above #{app_dir}" if parent == probe
+    probe = parent
+  end
+  got = JSON.parse(File.read(File.join(dir, 'package.json')))['version']
+  unless want.empty? || got == want || got.start_with?(want.split('.')[0, 2].join('.') + '.')
+    raise "REACT_NATIVE_NODE_MODULES_DIR: #{dir} is react-native #{got}, app wants #{want}"
+  end
   dir
 end
 `;

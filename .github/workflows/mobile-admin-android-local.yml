@@ -1,0 +1,81 @@
+# Builds an installable Android APK ON THIS RUNNER (`eas build --local`) and
+# uploads it to EAS for a shareable install link (`eas upload`).
+#
+# Why: cloud EAS builds (mobile-admin-build.yml) stop when the Free plan's
+# monthly build credits run out. A local build uses Expo only for credential
+# storage (the upload keystore) and for hosting the finished APK, neither of
+# which counts against build credits. The APK is also kept as a workflow
+# artifact in case the upload step fails.
+#
+# This is for test installs (internal distribution). Play releases still need
+# an .aab from the production profile.
+name: Mobile Admin - Android APK (local build)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: EAS build profile (must produce an APK)
+        type: choice
+        options: [dev-apk]
+        default: dev-apk
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-admin-android-local-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Local Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          # Node 24 is required: see mobile-admin-ios-release.yml.
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build APK
+        working-directory: apps/mobile-admin
+        run: |
+          eas build --local --platform android \
+            --profile "${{ inputs.profile }}" \
+            --non-interactive \
+            --output "$RUNNER_TEMP/mark8ly-admin.apk"
+
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: mark8ly-admin-${{ inputs.profile }}-apk
+          path: ${{ runner.temp }}/mark8ly-admin.apk
+          retention-days: 14
+
+      - name: Upload to EAS for an install link
+        working-directory: apps/mobile-admin
+        run: |
+          eas upload --platform android \
+            --build-path "$RUNNER_TEMP/mark8ly-admin.apk" \
+            --non-interactive | tee "$RUNNER_TEMP/upload.txt"
+          {
+            echo "### Install link"
+            grep -Eo 'https://expo\.dev/[^ ]+' "$RUNNER_TEMP/upload.txt" | tail -1
+          } >> "$GITHUB_STEP_SUMMARY"

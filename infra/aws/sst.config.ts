@@ -114,26 +114,38 @@ export default $config({
       name: `${ssmPrefix}/origin-guard`, type: "SecureString", value: originKey.result,
     });
     const originInjection = String(originViewerInjection());
-    const originProof = new sst.aws.Function("OriginProof", {
-      handler: "functions/origin-proof.handler", runtime: "nodejs24.x", architecture: "x86_64", memory: "128 MB", timeout: "5 seconds", versioning: true, dev: false,
-      nodejs: { esbuild: { define: { "process.env.ORIGIN_GUARD_PARAMETER": JSON.stringify(`${ssmPrefix}/origin-guard`) } } },
-      permissions: [
-        { actions: ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"], resources: [`arn:aws:logs:*:${account}:log-group:/aws/lambda/*${$app.name}-${stage}-origin-proof*`] },
-        { actions: ["ssm:GetParameter"], resources: [originSecret.arn] },
-        { actions: ["kms:Decrypt"], resources: ["*"], conditions: [
-          { test: "StringEquals", variable: "kms:ViaService", values: [`ssm.${region}.amazonaws.com`] },
-          { test: "StringEquals", variable: "kms:CallerAccount", values: [account] },
-        ] },
-      ],
-      transform: {
-        function: args => { args.environment = undefined; args.name = `${$app.name}-${stage}-origin-proof`; },
-        role: args => { args.assumeRolePolicy = JSON.stringify({Version:"2012-10-17",Statement:[{Effect:"Allow",Action:"sts:AssumeRole",Principal:{Service:["lambda.amazonaws.com","edgelambda.amazonaws.com"]}}]}); },
-      },
-    }, { provider: edgeProvider });
-    const proofAssociation = { eventType: "origin-request", lambdaArn: originProof.nodes.function.qualifiedArn, includeBody: false };
-    $transform(aws.cloudfront.Distribution, args => {
-      args.defaultCacheBehavior = $output(args.defaultCacheBehavior).apply(behavior => ({ ...behavior, lambdaFunctionAssociations: [proofAssociation] }));
-      if (args.orderedCacheBehaviors) args.orderedCacheBehaviors = $output(args.orderedCacheBehaviors).apply(behaviors => behaviors.map(behavior => ({ ...behavior, lambdaFunctionAssociations: [proofAssociation] })));
+    const proofName = `${$app.name}-${stage}-OriginProofEdgeFn`;
+    const proofRole = new aws.iam.Role("OriginProofRole", {
+      name: `${$app.name}-${stage}-origin-proof`,
+      assumeRolePolicy: JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "sts:AssumeRole", Principal: { Service: ["lambda.amazonaws.com", "edgelambda.amazonaws.com"] } }] }),
+    });
+    const proofPolicy = new aws.iam.RolePolicy("OriginProofPolicy", {
+      role: proofRole.id,
+      policy: originSecret.arn.apply(arn => JSON.stringify({ Version: "2012-10-17", Statement: [
+        { Effect: "Allow", Action: ["ssm:GetParameter"], Resource: [arn] },
+        { Effect: "Allow", Action: ["kms:Decrypt"], Resource: "*", Condition: { StringEquals: { "kms:ViaService": `ssm.${region}.amazonaws.com`, "kms:CallerAccount": account } } },
+        { Effect: "Allow", Action: ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"], Resource: [`arn:aws:logs:*:${account}:log-group:/aws/lambda/*${proofName}*`] },
+      ] })),
+    });
+    const { build } = await import("esbuild");
+    const proofBundle = `${$cli.paths.root}/.sst/origin-proof/index.mjs`;
+    await build({
+      entryPoints: [`${$cli.paths.root}/functions/origin-proof.mjs`], outfile: proofBundle,
+      bundle: true, platform: "node", target: "node24", format: "esm", minify: true,
+      define: { "process.env.ORIGIN_GUARD_PARAMETER": JSON.stringify(`${ssmPrefix}/origin-guard`) },
+    });
+    // Direct ZIP upload keeps this EdgeFn inside the existing regional SCP boundary;
+    // no US East SST bootstrap parameter or asset bucket is required.
+    const originProof = new aws.lambda.Function("OriginProof", {
+      name: proofName, role: proofRole.arn, runtime: "nodejs24.x", architectures: ["x86_64"],
+      handler: "index.handler", memorySize: 128, timeout: 5, publish: true,
+      code: new $util.asset.AssetArchive({ "index.mjs": new $util.asset.FileAsset(proofBundle) }),
+    }, { provider: edgeProvider, dependsOn: [proofPolicy] });
+    const proofAssociation = { eventType: "origin-request", lambdaArn: originProof.qualifiedArn, includeBody: false };
+    $transform(aws.cloudfront.Distribution, (args, _opts, name) => {
+      if (name.startsWith("Web") || name.startsWith("Onboarding")) {
+        args.defaultCacheBehavior = $output(args.defaultCacheBehavior).apply(behavior => ({ ...behavior, lambdaFunctionAssociations: [proofAssociation] }));
+      }
     });
     $transform(sst.aws.Router, args => { args.edge = { ...args.edge, viewerRequest: { injection: originInjection } }; });
     const paramArn = (name: string) => `arn:aws:ssm:${region}:${account}:parameter${ssmPrefix}/${name}`;
@@ -1018,7 +1030,6 @@ export default $config({
           {
             pathPattern: "/_next/image*", targetOriginId: "image", viewerProtocolPolicy: "redirect-to-https", compress: true,
             cachePolicyId: imageCache.id, allowedMethods: { items: get, cachedMethods: ["GET", "HEAD"] },
-            lambdaFunctionAssociations: [{ eventType: "origin-request", lambdaFunctionArn: originProof.nodes.function.qualifiedArn, includeBody: false }],
           },
         ],
         defaultCacheBehavior: {
@@ -1026,7 +1037,7 @@ export default $config({
           cachePolicyId: cachingDisabled, originRequestPolicyId: allViewerExceptHost,
           allowedMethods: { items: all, cachedMethods: ["GET", "HEAD"] },
           functionAssociations: fa,
-          lambdaFunctionAssociations: [{ eventType: "origin-request", lambdaFunctionArn: originProof.nodes.function.qualifiedArn, includeBody: false }],
+          lambdaFunctionAssociations: [{ eventType: "origin-request", lambdaFunctionArn: originProof.qualifiedArn, includeBody: false }],
         },
       });
       const group = new aws.cloudfront.ConnectionGroup("CustomDomainsEdge", { name: `${$app.name}-${$app.stage}-edge`, enabled: true });
@@ -1092,6 +1103,14 @@ export default $config({
       },
       {},
     );
+
+    const originReadyDeps: $util.Resource[] = [originProof];
+    if (web) originReadyDeps.push(web.nodes.cdn.nodes.distribution);
+    if (onboardingSite.nodes.cdn) originReadyDeps.push(onboardingSite.nodes.cdn.nodes.distribution);
+    if (customDomains) originReadyDeps.push(customDomains.distribution);
+    new aws.ssm.Parameter("OriginRuntimeReady", {
+      name: `${ssmPrefix}/security/origin-guard-runtime-ready`, type: "String", value: "true",
+    }, { dependsOn: originReadyDeps });
 
     // ─── Alerts: CloudWatch alarms → SNS → Slack ────────────────────────
     // AWS Chatbot is denied by the org SCP in member accounts, so a small function posts to the

@@ -84,6 +84,12 @@ export default $config({
 
     const stage = $app.stage;
     const prod = stage === "production";
+    const { buildVersion } = await import("../../scripts/cli-release/version.mjs");
+    const { readFileSync } = await import("node:fs");
+    const releaseRevision = (await import("node:child_process")).execFileSync("git", ["describe", "--always", "--dirty", "--abbrev=40"], { encoding: "utf8" }).trim();
+    const cliProtocol = JSON.parse(readFileSync(`${$cli.paths.root}/../../cli/internal/command/protocol.json`, "utf8"));
+    const cliChannel = prod ? "production" : "development";
+    const cliVersion = buildVersion(cliProtocol.version, releaseRevision, cliChannel, process.env.MARK8LY_CLI_PRODUCTION_VERSION || undefined);
     const region = "ap-south-1";
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;
@@ -996,7 +1002,9 @@ export default $config({
           "admin",
           { router: { instance: web, domain: `*admin.${base}` } },
           {
-            MARK8LY_RELEASE_SHA: execFileSync("git", ["describe", "--always", "--dirty", "--abbrev=40"], { encoding: "utf8" }).trim(),
+            MARK8LY_RELEASE_SHA: releaseRevision,
+            MARK8LY_CLI_VERSION: cliVersion,
+            MARK8LY_CLI_CHANNEL: cliChannel,
             MARKETPLACE_API_URL: adminUrl,
             PLATFORM_API_URL: $interpolate`${adminUrl}/platform`,
             AUTH_BFF_URL: adminUrl,

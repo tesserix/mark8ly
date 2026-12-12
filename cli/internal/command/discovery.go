@@ -14,6 +14,7 @@ import (
 var protocolJSON []byte
 
 var revision = "unknown"
+var buildVersion = ""
 
 //go:embed input-schemas.json
 var inputSchemaJSON []byte
@@ -47,6 +48,9 @@ func discovery(ctx context.Context, args []string, dir string) (any, bool, error
 			if json.Unmarshal(protocolJSON, &local) != nil {
 				return nil, true, fail("local_error", "invalid CLI version metadata", 1)
 			}
+			if buildVersion != "" {
+				local["version"] = buildVersion
+			}
 			server["client_version"] = local["version"]
 			server["compatible"] = server["protocol"] == local["protocol"]
 			return server, true, nil
@@ -54,6 +58,9 @@ func discovery(ctx context.Context, args []string, dir string) (any, bool, error
 		var result map[string]any
 		if err := json.Unmarshal(protocolJSON, &result); err != nil {
 			return nil, true, err
+		}
+		if buildVersion != "" {
+			result["version"] = buildVersion
 		}
 		result["os"] = runtime.GOOS
 		result["arch"] = runtime.GOARCH

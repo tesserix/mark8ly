@@ -13,8 +13,10 @@ on:
         type: string
         default: ""
 
-# No concurrency group here: deploy-aws.yml holds deploy-aws-production (a caller sharing its
-# callee's group deadlocks).
+# Keep version allocation and publication serialized, using a different group from the callee.
+concurrency:
+  group: mark8ly-production-promotion
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -25,6 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       sha: ${{ steps.pick.outputs.sha }}
+      cli_version: ${{ steps.version.outputs.value }}
     steps:
       - id: pick
         env:
@@ -72,6 +75,25 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ steps.pick.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24"
+      - name: Allocate the next production CLI version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.pick.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -f scripts/cli-release/version.mjs || { echo "::error::Promote a development build with release-channel support first"; exit 1; }
+          value=$(node scripts/cli-release/version.mjs next-production "$RELEASE_SHA")
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+          echo "Production CLI version: $value" >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
     name: Deploy production (needs approval)
     needs: resolve
@@ -79,9 +101,20 @@ jobs:
     with:
       stage: production
       sha: ${{ needs.resolve.outputs.sha }}
+      cli_version: ${{ needs.resolve.outputs.cli_version }}
     secrets: inherit
     permissions:
       contents: read
       checks: read
       id-token: write
       statuses: write
+
+  cli_release:
+    name: Publish stable CLI after successful production rollout
+    needs: [resolve, deploy]
+    uses: ./.github/workflows/cli-production-release.yml
+    with:
+      sha: ${{ needs.resolve.outputs.sha }}
+      version: ${{ needs.resolve.outputs.cli_version }}
+    permissions:
+      contents: write

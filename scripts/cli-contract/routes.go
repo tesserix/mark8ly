@@ -24,6 +24,7 @@ type body struct {
 	Fields      []field `json:"fields,omitempty"`
 	Query       string  `json:"query,omitempty"`
 	QueryFields []field `json:"query_fields,omitempty"`
+	FormFields  []field `json:"form_fields,omitempty"`
 }
 type route struct {
 	Method  string `json:"method"`
@@ -40,16 +41,21 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	source, err := os.ReadFile(file)
-	if err != nil {
-		panic(err)
+	type declaration struct {
+		fn     *ast.FuncDecl
+		source []byte
+		path   string
 	}
+	declarations := map[string]declaration{}
 	methods := map[string]body{}
 	queries := map[string]body{}
+	helperCalls := map[string][]string{}
+	forms := map[string][]field{}
 	files, err := filepath.Glob("services/marketplace-api/internal/handlers/admin/*.go")
 	if err != nil {
 		panic(err)
 	}
+	files = append(files, "services/marketplace-api/internal/billing/appaddon/handler.go")
 	for _, path := range files {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
@@ -67,18 +73,32 @@ func main() {
 		}
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Recv == nil || fn.Body == nil {
+			if !ok || fn.Body == nil {
 				continue
 			}
-			recv := fn.Recv.List[0].Type
-			if star, ok := recv.(*ast.StarExpr); ok {
-				recv = star.X
+			if fn.Recv == nil {
+				declarations[fn.Name.Name] = declaration{fn, src, path}
 			}
-			id, ok := recv.(*ast.Ident)
-			if !ok {
-				continue
+			key := fn.Name.Name
+			receiverName, receiverType := "", ""
+			if fn.Recv != nil {
+				recv := fn.Recv.List[0].Type
+				if star, ok := recv.(*ast.StarExpr); ok {
+					recv = star.X
+				}
+				id, ok := recv.(*ast.Ident)
+				if !ok {
+					continue
+				}
+				receiverType = id.Name
+				if len(fn.Recv.List[0].Names) > 0 {
+					receiverName = fn.Recv.List[0].Names[0].Name
+				}
+				key = receiverType + "." + fn.Name.Name
+				if f.Name.Name != "admin" {
+					key = f.Name.Name + "." + key
+				}
 			}
-			key := id.Name + "." + fn.Name.Name
 			vars := map[string]ast.Expr{}
 			var directQueries []field
 			seenQueries := map[string]bool{}
@@ -92,9 +112,35 @@ func main() {
 				if !ok || len(call.Args) == 0 {
 					return true
 				}
+				for _, arg := range call.Args {
+					if id, ok := arg.(*ast.Ident); !ok || id.Name != "c" {
+						continue
+					}
+					switch target := call.Fun.(type) {
+					case *ast.Ident:
+						helperCalls[key] = append(helperCalls[key], target.Name)
+					case *ast.SelectorExpr:
+						if recv, ok := target.X.(*ast.Ident); ok && recv.Name == receiverName && receiverName != "" {
+							helperCalls[key] = append(helperCalls[key], receiverType+"."+target.Sel.Name)
+						}
+					}
+					break
+				}
 				sel, ok := call.Fun.(*ast.SelectorExpr)
 				if !ok {
 					return true
+				}
+				if sel.Sel.Name == "FormFile" || sel.Sel.Name == "PostForm" || sel.Sel.Name == "FormValue" {
+					if literal, ok := call.Args[0].(*ast.BasicLit); ok && literal.Kind == token.STRING {
+						name, err := strconv.Unquote(literal.Value)
+						if err == nil {
+							typ := "string"
+							if sel.Sel.Name == "FormFile" {
+								typ = "file"
+							}
+							forms[key] = append(forms[key], field{name, typ, false, "validated by handler/domain"})
+						}
+					}
 				}
 				queryType := ""
 				switch sel.Sel.Name {
@@ -117,7 +163,7 @@ func main() {
 					}
 					return true
 				}
-				if sel.Sel.Name != "ShouldBindJSON" && sel.Sel.Name != "ShouldBindQuery" {
+				if sel.Sel.Name != "ShouldBindJSON" && sel.Sel.Name != "BindJSON" && sel.Sel.Name != "ShouldBindQuery" {
 					return true
 				}
 				arg := call.Args[0]
@@ -132,7 +178,11 @@ func main() {
 				if typ == nil {
 					return true
 				}
-				result := body{Input: snippet(typ)}
+				inputType := snippet(typ)
+				if f.Name.Name != "admin" {
+					inputType = f.Name.Name + "." + inputType
+				}
+				result := body{Input: inputType}
 				if st, ok := typ.(*ast.StructType); ok {
 					result.Input = key + "Input"
 					for _, f := range st.Fields.List {
@@ -175,6 +225,49 @@ func main() {
 			}
 		}
 	}
+	// Shared parsers own filters too; carry their wire fields to each routed caller.
+	for pass := 0; pass < len(helperCalls); pass++ {
+		changed := false
+		for caller, callees := range helperCalls {
+			for _, callee := range callees {
+				namesForm := map[string]bool{}
+				for _, f := range forms[caller] {
+					namesForm[f.Name] = true
+				}
+				for _, f := range forms[callee] {
+					if !namesForm[f.Name] {
+						forms[caller] = append(forms[caller], f)
+						namesForm[f.Name] = true
+						changed = true
+					}
+				}
+				inherited := queries[callee]
+				if inherited.Input == "" {
+					continue
+				}
+				q := queries[caller]
+				if q.Input == "" {
+					q.Input = inherited.Input
+					changed = true
+				}
+				names := map[string]bool{}
+				for _, f := range q.Fields {
+					names[f.Name] = true
+				}
+				for _, f := range inherited.Fields {
+					if !names[f.Name] {
+						q.Fields = append(q.Fields, f)
+						names[f.Name] = true
+						changed = true
+					}
+				}
+				queries[caller] = q
+			}
+		}
+		if !changed {
+			break
+		}
+	}
 	deps := map[string]string{}
 	for _, decl := range tree.Decls {
 		if gen, ok := decl.(*ast.GenDecl); ok {
@@ -197,6 +290,7 @@ func main() {
 			}
 		}
 	}
+
 	literal := func(e ast.Expr) string {
 		if v, ok := e.(*ast.BasicLit); ok && v.Kind == token.STRING {
 			s, _ := strconv.Unquote(v.Value)
@@ -204,24 +298,41 @@ func main() {
 		}
 		return ""
 	}
-	groups := map[string]string{"router": "/api/v1"}
-	var resolve func(ast.Expr) string
-	resolve = func(e ast.Expr) string {
-		if id, ok := e.(*ast.Ident); ok {
-			return groups[id.Name]
+	var routes []route
+	var collect func(string, string, map[string]bool)
+	collect = func(name, base string, visiting map[string]bool) {
+		decl, ok := declarations[name]
+		if !ok || visiting[name] {
+			return
 		}
-		if c, ok := e.(*ast.CallExpr); ok {
-			if sel, ok := c.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Group" && len(c.Args) > 0 {
-				return resolve(sel.X) + literal(c.Args[0])
+		visiting[name] = true
+		defer delete(visiting, name)
+		fn := decl.fn
+		groups := map[string]string{}
+		handlers := map[string]string{}
+		if fn.Type.Params != nil {
+			for index, parameter := range fn.Type.Params.List {
+				typ := strings.TrimPrefix(string(decl.source[fs.Position(parameter.Type.Pos()).Offset:fs.Position(parameter.Type.End()).Offset]), "*")
+				for _, identifier := range parameter.Names {
+					if index == 0 {
+						groups[identifier.Name] = base
+					} else {
+						handlers[identifier.Name] = typ
+					}
+				}
 			}
 		}
-		return ""
-	}
-	var routes []route
-	for _, decl := range tree.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "RegisterAdmin" {
-			continue
+		var resolve func(ast.Expr) string
+		resolve = func(e ast.Expr) string {
+			if id, ok := e.(*ast.Ident); ok {
+				return groups[id.Name]
+			}
+			if c, ok := e.(*ast.CallExpr); ok {
+				if sel, ok := c.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Group" && len(c.Args) > 0 {
+					return resolve(sel.X) + literal(c.Args[0])
+				}
+			}
+			return ""
 		}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			if a, ok := n.(*ast.AssignStmt); ok && len(a.Lhs) == 1 && len(a.Rhs) == 1 {
@@ -237,6 +348,12 @@ func main() {
 			if !ok || len(call.Args) < 2 {
 				return true
 			}
+			if id, ok := call.Fun.(*ast.Ident); ok {
+				if _, known := declarations[id.Name]; known && strings.HasPrefix(resolve(call.Args[0]), "/api/v1/admin/stores/:storeId") {
+					collect(id.Name, resolve(call.Args[0]), visiting)
+				}
+				return true
+			}
 			sel, ok := call.Fun.(*ast.SelectorExpr)
 			if !ok || !strings.Contains("|GET|POST|PUT|PATCH|DELETE|", "|"+sel.Sel.Name+"|") {
 				return true
@@ -247,19 +364,25 @@ func main() {
 				return true
 			}
 			handler := call.Args[len(call.Args)-1]
-			text := string(source[fs.Position(handler.Pos()).Offset:fs.Position(handler.End()).Offset])
+			text := string(decl.source[fs.Position(handler.Pos()).Offset:fs.Position(handler.End()).Offset])
 			parts := strings.Split(text, ".")
-			input := body{}
-			if len(parts) == 3 {
-				input = methods[deps[parts[1]]+"."+parts[2]]
-				q := queries[deps[parts[1]]+"."+parts[2]]
-				input.Query = q.Input
-				input.QueryFields = q.Fields
+			key := ""
+			if len(parts) == 3 && parts[0] == "deps" {
+				key = deps[parts[1]] + "." + parts[2]
 			}
-			routes = append(routes, route{sel.Sel.Name, strings.TrimPrefix(full, prefix), text, file + ":" + strconv.Itoa(fs.Position(call.Pos()).Line), input})
+			if len(parts) == 2 {
+				key = handlers[parts[0]] + "." + parts[1]
+			}
+			input := methods[key]
+			q := queries[key]
+			input.Query = q.Input
+			input.QueryFields = q.Fields
+			input.FormFields = forms[key]
+			routes = append(routes, route{sel.Sel.Name, strings.TrimPrefix(full, prefix), text, decl.path + ":" + strconv.Itoa(fs.Position(call.Pos()).Line), input})
 			return true
 		})
 	}
+	collect("RegisterAdmin", "/api/v1", map[string]bool{})
 	if err := json.NewEncoder(os.Stdout).Encode(routes); err != nil {
 		panic(err)
 	}

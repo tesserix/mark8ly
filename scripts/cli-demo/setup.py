@@ -19,7 +19,7 @@ cli = str(args.cli.resolve())
 
 
 def run(*command, body=None):
-    result = subprocess.run([cli, *command], input=json.dumps(body) if body is not None else None, capture_output=True, text=True, timeout=100)
+    result = subprocess.run([cli, "--json", *command], input=json.dumps(body) if body is not None else None, capture_output=True, text=True, timeout=100)
     if result.returncode:
         print(json.dumps(dict(command=list(command), exit=result.returncode, error=result.stderr.strip())), flush=True)
         sys.exit(result.returncode)
@@ -138,8 +138,9 @@ homepage = load('homepage-content')
 homepage['homepage_content']['hero']['aside_image_url'] = read('branding')['hero_image_url']
 write('PUT', 'branding', homepage)
 
-links = [dict(label=load('page-' + slug)['title'], kind='page', page_slug=slug) for slug in page_ids]
-write('PUT', 'branding', dict(footer_sections=[dict(label='Our store', items=links[:3]), dict(label='Policies', items=links[3:])]))
+storefront = load('storefront-settings')
+storefront['seo_og_image_url'] = read('branding')['hero_image_url']
+write('PUT', 'branding', storefront)
 
 for product_id in product_ids:
     product = read('products/' + product_id)
@@ -150,6 +151,9 @@ assert len(read('pages')) >= 6, 'Pages were not persisted'
 assert read('general')['data']['storefront_theme']['layout'] == load('general')['storefront_theme']['layout'], 'Theme did not persist'
 branding = read('branding')
 assert all(branding.get(k) for k in ['logo_url', 'favicon_url', 'hero_image_url', 'return_policy', 'support_email']), 'Brand configuration did not persist'
+assert branding['homepage_content'] == homepage['homepage_content'], 'Homepage content did not persist'
+assert branding['footer_sections'] == storefront['footer_sections'], 'Storefront navigation did not persist'
+assert branding['seo_og_image_url'] == storefront['seo_og_image_url'], 'Storefront social image did not persist'
 assert len(read('settings/delivery')['options']) == 2, 'Delivery options did not persist'
 assert any(c['mode'] == 'test' for c in read('settings/payments')['data']), 'Payment test configuration did not persist'
 assert any(c['mode'] == 'test' for c in read('settings/shipping')['data']), 'Carrier test configuration did not persist'

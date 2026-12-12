@@ -530,22 +530,13 @@ func (s *Service) markVerified(ctx context.Context, d *CustomDomain) (*CustomDom
 	d.Status = DomainStatusActive
 	d.VerifiedAt = &now
 	d.ErrorMessage = nil
-	// DNS is confirmed; SSL provisioning begins below. Keep SSLStatus as
-	// pending until cert-manager reports Ready=True.
+	// DNS ownership is confirmed; HTTPS remains pending until certificate attachment.
 	d.SSLStatus = SSLStatusPending
 	d.UpdatedAt = now
 
-	// Kick off k8s provisioning: Certificate + Gateway + VirtualService.
-	// Best-effort — failures log but don't fail the verify since DNS is
-	// already confirmed. A background poller can retry later.
-	//
-	// Both DNS methods need provisioning: cert-manager + Istio is what
-	// actually serves HTTPS for the merchant's domain. Cloudflare-auto
-	// only handled the CNAME — TLS still terminates at our ingress, so
-	// this Provision call must run regardless of how DNS got there.
 	if s.provisioner != nil {
 		if res, err := s.provisioner.Provision(ctx, d.Domain); err != nil {
-			s.logger.Error("k8sprov provision failed", "domain", d.Domain, "err", err)
+			s.logger.Error("custom domain provisioning failed", "domain", d.Domain, "err", err)
 			msg := "SSL provisioning error: " + err.Error()
 			d.CertError = &msg
 			d.CertStatus = "failed"
@@ -653,4 +644,32 @@ func (s *Service) resolveToken(ctx context.Context, ref string) (string, error) 
 		return "", errors.New("custom domains: stored token is empty")
 	}
 	return plain, nil
+}
+
+// ReconcilePending advances durable setup state without depending on an open browser.
+func (s *Service) ReconcilePending(ctx context.Context, limit int) error {
+	rows, err := s.repo.ListNeedingSetup(ctx, s.db, limit)
+	if err != nil {
+		return err
+	}
+	var failures []error
+	for _, d := range rows {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(append(failures, err)...)
+		}
+		if d.Status != DomainStatusActive {
+			updated, err := s.Verify(ctx, d.StoreID, d.ID)
+			if err != nil {
+				failures = append(failures, fmt.Errorf("verify domain %s: %w", d.ID, err))
+				continue
+			}
+			d = *updated
+		}
+		if d.Status == DomainStatusActive {
+			if _, err := s.RefreshCertStatus(ctx, d.StoreID, d.ID); err != nil {
+				failures = append(failures, fmt.Errorf("refresh domain %s: %w", d.ID, err))
+			}
+		}
+	}
+	return errors.Join(failures...)
 }

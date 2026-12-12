@@ -47,6 +47,11 @@ type Deps struct {
 	// nil, matching marketplace-api's pattern.
 	NonceStore platformauth.NonceStore
 
+	// IAM is platform-api's IAM caller identity (platformauth.IAMAuthFromEnv,
+	// PLATFORM_FEDERATION_ROLE_ARN). Nil, as everywhere off AWS, leaves the
+	// surface HMAC-only.
+	IAM *platformauth.IAMAuth
+
 	// Emitter is platform-api's existing fire-and-forget audit client
 	// (internal/audit.Client), which posts events to marketplace-api's
 	// /internal/audit-events ingest. It does NOT gate the email-template
@@ -108,6 +113,7 @@ func Register(g *gin.RouterGroup, deps Deps) {
 		Secret:     deps.Secret,
 		NonceStore: nonces,
 		Logger:     deps.Logger,
+		IAM:        deps.IAM,
 	}))
 
 	// Mounted unconditionally (no dependency to be nil-safe against): it

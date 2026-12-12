@@ -33,6 +33,15 @@ const TESSERIX_CALLERS = {
   backendTask: "mark8ly-production-backend-task",
 };
 
+// Tesserix platform-api (console operators) calls MarketplaceAdmin's platform routes over IAM:
+// its pinned role signs the request and sends the operator's Cognito access token. Production
+// only; the Go code (platformauth) reads these as PLATFORM_* env vars on that one function.
+const TESSERIX_FEDERATION = {
+  callerRoleArn: "arn:aws:iam::916521377677:role/tesserix-platform-api",
+  issuer: "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_HNHkFDM1t",
+  clientId: "h9m4eev3qhsjr3kgamlv20aim",
+};
+
 export default $config({
   app(input) {
     const stage = input?.stage ?? "";
@@ -717,8 +726,10 @@ export default $config({
       env: Record<string, $util.Input<string>>,
       secrets: Record<string, string>,
       tesserix?: { role: string },
+      functionName?: string,
     ) =>
       new sst.aws.Function(name, {
+        ...(functionName ? { name: functionName } : {}),
         runtime: "provided.al2023",
         bundle,
         handler: "bootstrap",
@@ -754,9 +765,43 @@ export default $config({
       // Sessions and MFA (the former auth-bff) are on the admin API, which the backend serves.
       AUTH_BFF_URL: internal(8087),
     };
-    const marketplaceAdmin = api("MarketplaceAdmin", marketplaceBin, 8087, { ...lambdaEnv, ...catalogEnv, MODE: "admin" }, marketplaceSecrets, {
-      role: TESSERIX_CALLERS.marketplaceAdmin,
-    });
+    // Federation env goes on this function only (never lambdaEnv/marketplaceEnv): the Go code refuses
+    // to start with the role set outside Lambda, and the ECS backend serves the same routes over HTTP.
+    const federationEnv: Record<string, string> = prod
+      ? {
+          PLATFORM_FEDERATION_ROLE_ARN: TESSERIX_FEDERATION.callerRoleArn,
+          PLATFORM_COGNITO_ISSUER: TESSERIX_FEDERATION.issuer,
+          PLATFORM_COGNITO_CLIENT_ID: TESSERIX_FEDERATION.clientId,
+        }
+      : {};
+    // Pinned name so tesserix-hosted callers and `aws lambda get-policy` can address it; the first
+    // deploy replaces the function and its URL (the admin site reads the new URL in the same deploy).
+    const marketplaceAdmin = api(
+      "MarketplaceAdmin",
+      marketplaceBin,
+      8087,
+      { ...lambdaEnv, ...catalogEnv, ...federationEnv, MODE: "admin" },
+      marketplaceSecrets,
+      { role: TESSERIX_CALLERS.marketplaceAdmin },
+      `mark8ly-${stage}-marketplace-admin`,
+    );
+    if (prod) {
+      // Resource-policy half of the cross-account call, same conditions as tesserix-home's
+      // crossAccountUrlGrants: InvokeFunction only via the URL, so the role cannot hand the Invoke
+      // API a made-up function-URL event.
+      new aws.lambda.Permission("TesserixPlatformApiUrl", {
+        function: marketplaceAdmin.name,
+        action: "lambda:InvokeFunctionUrl",
+        principal: TESSERIX_FEDERATION.callerRoleArn,
+        functionUrlAuthType: "AWS_IAM",
+      });
+      new aws.lambda.Permission("TesserixPlatformApiInvoke", {
+        function: marketplaceAdmin.name,
+        action: "lambda:InvokeFunction",
+        principal: TESSERIX_FEDERATION.callerRoleArn,
+        invokedViaFunctionUrl: true,
+      });
+    }
     const marketplaceStorefront = api("MarketplaceStorefront", marketplaceBin, 8087, { ...lambdaEnv, MODE: "storefront" }, marketplaceSecrets);
 
     // ─── Next.js apps ───────────────────────────────────────────────────
@@ -768,10 +813,16 @@ export default $config({
     const storefrontUrl = noSlash(marketplaceStorefront.url);
     const apiHosts = $interpolate`${fnHost(marketplaceAdmin.url)},${fnHost(marketplaceStorefront.url)}`;
     // IAM-auth function URLs need both actions since AWS's late-2025 change; URL alone is refused.
-    const invokeApis = {
-      actions: ["lambda:InvokeFunctionUrl", "lambda:InvokeFunction"],
-      resources: [marketplaceAdmin.arn, marketplaceStorefront.arn],
-    };
+    // InvokeFunction is limited to calls through the URL: otherwise a site role could Invoke the
+    // function directly with a forged request context naming platform-api's role.
+    const invokeApis = [
+      { actions: ["lambda:InvokeFunctionUrl"], resources: [marketplaceAdmin.arn, marketplaceStorefront.arn] },
+      {
+        actions: ["lambda:InvokeFunction"],
+        resources: [marketplaceAdmin.arn, marketplaceStorefront.arn],
+        conditions: [{ test: "Bool", variable: "lambda:InvokedViaFunctionUrl", values: ["true"] }],
+      },
+    ];
     // `where` is the site's own domain, its route on a Router, or nothing (CloudFront URL only).
     type Where = { domain?: { name: string; aliases?: string[] }; router?: { instance: sst.aws.Router; domain: string } };
     // Product analytics (PostHog Cloud EU), one "mark8ly" project (same as GKE) for production
@@ -818,7 +869,7 @@ export default $config({
           API_SIGV4_HOSTS: tesserix && tesserixUrl ? $interpolate`${apiHosts},${new URL(tesserixUrl).hostname}` : apiHosts,
           ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}),
         },
-        permissions: [invokeApis, ...(tesserix ? tesserixInvoke : []), ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
+        permissions: [...invokeApis, ...(tesserix ? tesserixInvoke : []), ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
         ...(tesserix && prod ? { transform: { server: (args: sst.aws.FunctionArgs) => void (args.transform = { ...args.transform, ...pinnedRole(tesserix.role) }) } } : {}),
       });
 
@@ -1112,6 +1163,7 @@ export default $config({
       cdn: cdn.url,
       dbHost: db.host,
       marketplaceAdmin: marketplaceAdmin.url,
+      marketplaceAdminUrl: marketplaceAdmin.url,
       marketplaceStorefront: marketplaceStorefront.url,
       sellersPool: sellers.pool.id,
       shoppersPool: shoppers.pool.id,

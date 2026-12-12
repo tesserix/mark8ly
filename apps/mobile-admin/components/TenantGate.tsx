@@ -14,6 +14,7 @@ import { useTenantResolver } from "@/lib/hooks/use-tenant-resolver";
 import { StorePicker } from "@/components/StorePicker";
 import { EmptyState, Screen, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
+import { controlShape } from "@/lib/material";
 
 /**
  * Blocks the tabs surface until the signed-in user's tenant has been
@@ -149,7 +150,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.text,
     height: 48,
     paddingHorizontal: theme.spacing.xl,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
     minWidth: 200,

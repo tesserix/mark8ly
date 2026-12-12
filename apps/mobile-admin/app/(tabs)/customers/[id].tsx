@@ -29,6 +29,7 @@ import { addressLines } from "@/lib/customer-address";
 import { customerIdentity } from "@/lib/customer-identity";
 import { BlockReasonSheet, type BlockReasonSheetHandle } from "@/components/customers/BlockReasonSheet";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
+import { controlShape } from "@/lib/material";
 
 function formatDate(dateString: string): string {
   return new Date(dateString).toLocaleDateString("en-US", {
@@ -467,14 +468,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.danger,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },
   unblockBtn: {
     backgroundColor: theme.colors.accent,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },

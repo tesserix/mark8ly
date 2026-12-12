@@ -6,18 +6,20 @@
 
 ## Download the latest CLI
 
-[![Latest CLI build](https://img.shields.io/github/v/release/tesserix/mark8ly?label=CLI)](https://github.com/tesserix/mark8ly/releases/latest)
+**Development:** [download a development prerelease](https://github.com/tesserix/mark8ly/releases?q=cli-v&expanded=true). Every successful `main` CLI build publishes an immutable version such as `1.0.0-dev.gCOMMIT`. The newest development build appears first; these builds never replace the production/latest release.
 
-| Platform                     | Download                                                                                                                |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| macOS — Apple Silicon        | [mark8ly_darwin_arm64.tar.gz](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_darwin_arm64.tar.gz) |
-| macOS — Intel                | [mark8ly_darwin_amd64.tar.gz](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_darwin_amd64.tar.gz) |
-| Linux — ARM64                | [mark8ly_linux_arm64.tar.gz](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_linux_arm64.tar.gz)   |
-| Linux — x86-64 / Windows WSL | [mark8ly_linux_amd64.tar.gz](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_linux_amd64.tar.gz)   |
+**Production:** stable versions (`v1.0.0`, `v1.0.1`, …) publish only after the approved production promotion succeeds. The stable download links below become available with the first production CLI release and then follow production only.
 
-[Install, authenticate and use the CLI](cli/README.md) · [Full development-store walkthrough](docs/cli/end-to-end-development.md) · [Checksums](https://github.com/tesserix/mark8ly/releases/latest/download/SHA256SUMS) · [Build/source metadata](https://github.com/tesserix/mark8ly/releases/latest/download/build.json)
+| Platform                     | Archive                       | Production download                                                                                           |
+| ---------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| macOS — Apple Silicon        | `mark8ly_darwin_arm64.tar.gz` | [Latest production](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_darwin_arm64.tar.gz) |
+| macOS — Intel                | `mark8ly_darwin_amd64.tar.gz` | [Latest production](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_darwin_amd64.tar.gz) |
+| Linux — ARM64                | `mark8ly_linux_arm64.tar.gz`  | [Latest production](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_linux_arm64.tar.gz)  |
+| Linux — x86-64 / Windows WSL | `mark8ly_linux_amd64.tar.gz`  | [Latest production](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_linux_amd64.tar.gz)  |
 
-Every successful CLI build from `main` publishes a new source-pinned release automatically. These stable download links and the version badge follow the latest published release; failed builds cannot replace it. Release notes and the archive's README link to documentation at the exact source commit. PR builds are available as workflow artifacts and do not replace latest. Packages are standalone; Go and Node are not required. Native Windows authentication is not yet supported; use WSL with the matching Linux architecture.
+[Install, authenticate and use the CLI](cli/README.md) · [Development-store walkthrough](docs/cli/end-to-end-development.md) · [Release/channel policy](docs/cli/aws-release.md)
+
+Each archive includes source-pinned documentation; `build.json` records its channel, version and source, and `SHA256SUMS` verifies the assets. PR packages are workflow artifacts. Packages are standalone; Go and Node are not needed to run them. Native Windows authentication is not yet supported; use WSL with the matching Linux architecture.
 
 Multi-tenant commerce platform — the consolidated monorepo carrying
 every mark8ly frontend app, Go service, and shared package. Each tenant

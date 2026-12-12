@@ -23,6 +23,7 @@ import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
 import { formatMoney } from "@/lib/money";
 import { campaignStatusTone, titleizeStatus } from "@/lib/campaign-display";
+import { controlShape } from "@/lib/material";
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
@@ -274,7 +275,7 @@ const styles = StyleSheet.create({
   btnPrimary: {
     backgroundColor: theme.colors.accent,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -282,7 +283,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -290,7 +291,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.danger,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },

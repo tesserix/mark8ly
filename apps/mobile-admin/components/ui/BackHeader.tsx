@@ -1,10 +1,15 @@
 import type { ReactNode } from "react";
 import { View, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { BackGlyph } from "./BackGlyph";
 import { IconButton } from "./IconButton";
 import { Text } from "./Text";
 import { theme } from "@/lib/theme";
+import { IS_MATERIAL } from "@/lib/material";
+
+// Android: Material 3 small top app bar — arrow, then a start-aligned title,
+// 64dp tall, no divider. iOS keeps the centred navigation-bar title.
+const TITLE_ALIGN = IS_MATERIAL ? "left" : "center";
 
 interface BackHeaderProps {
   title?: string;
@@ -21,16 +26,21 @@ export function BackHeader({ title, eyebrow, rightSlot }: BackHeaderProps) {
   return (
     <View style={styles.wrap}>
       <IconButton onPress={() => router.back()} accessibilityLabel="Go back">
-        <ChevronLeft size={22} color={theme.colors.text} strokeWidth={1.75} />
+        <BackGlyph />
       </IconButton>
       <View style={styles.center}>
         {eyebrow ? (
-          <Text preset="eyebrow" color="textTertiary" align="center">
+          <Text preset="eyebrow" color="textTertiary" align={TITLE_ALIGN}>
             {eyebrow}
           </Text>
         ) : null}
         {title ? (
-          <Text preset="bodyEmphasis" color="text" align="center" numberOfLines={1}>
+          <Text
+            preset={IS_MATERIAL ? "h3" : "bodyEmphasis"}
+            color="text"
+            align={TITLE_ALIGN}
+            numberOfLines={1}
+          >
             {title}
           </Text>
         ) : null}
@@ -48,12 +58,17 @@ const styles = StyleSheet.create({
     // minHeight, not height: 48pt fits the eyebrow+title text on iOS, but
     // Android's includeFontPadding adds ~4-6pt per Text node, which would
     // clip a fixed 48 with an eyebrow present (35 screens pass one).
-    minHeight: 48,
-    borderBottomWidth: theme.hairline,
-    borderBottomColor: theme.colors.hairline,
+    minHeight: IS_MATERIAL ? 64 : 48,
+    ...(IS_MATERIAL
+      ? { paddingHorizontal: theme.spacing.xs }
+      : { borderBottomWidth: theme.hairline, borderBottomColor: theme.colors.hairline }),
     backgroundColor: theme.colors.background,
   },
-  center: { flex: 1, alignItems: "center", paddingHorizontal: theme.spacing.sm },
+  center: {
+    flex: 1,
+    alignItems: IS_MATERIAL ? "flex-start" : "center",
+    paddingHorizontal: theme.spacing.sm,
+  },
   // minWidth, NOT width: a fixed 44 is wide enough for the back chevron but not
   // for a text rightSlot — "Saving…"/"Saved" wrapped to two lines ("Save"/"d"),
   // and "Mark all" on the notifications screen has the same problem. `center`

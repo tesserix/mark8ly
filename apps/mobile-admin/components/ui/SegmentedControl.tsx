@@ -3,6 +3,7 @@ import { Platform, View, Pressable, StyleSheet, type ViewStyle } from "react-nat
 import { adminHaptics } from "@repo/mobile-shared/haptics/feedback";
 import { Text } from "./Text";
 import { theme } from "@/lib/theme";
+import { IS_MATERIAL, m3Colors, m3Ripple } from "@/lib/material";
 
 interface Segment<T extends string> {
   key: T;
@@ -37,7 +38,7 @@ function SegmentTab<T extends string>({
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       accessibilityLabel={`Filter: ${seg.label}`}
-      android_ripple={theme.press.rippleInk}
+      android_ripple={m3Ripple.primary}
       style={[
         styles.tab,
         active && styles.tabActive,
@@ -46,7 +47,7 @@ function SegmentTab<T extends string>({
     >
       <Text
         preset="caption"
-        color={active ? "text" : "textTertiary"}
+        color={active ? (IS_MATERIAL ? m3Colors.primary : "text") : "textTertiary"}
         style={active ? styles.tabLabelActive : styles.tabLabel}
       >
         {seg.label}
@@ -96,11 +97,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     minHeight: theme.touchTarget,
     justifyContent: "center",
-    borderBottomWidth: 1.5,
+    // Android: Material 3 tabs — a 3dp primary indicator under the label.
+    borderBottomWidth: IS_MATERIAL ? 3 : 1.5,
     borderBottomColor: "transparent",
   },
   tabActive: {
-    borderBottomColor: theme.colors.text,
+    borderBottomColor: IS_MATERIAL ? m3Colors.primary : theme.colors.text,
   },
   // fontSize was a literal 13 — orphaned by the type rescale. It's anchored
   // to theme.text.caption.fontSize (the preset this tab label already uses

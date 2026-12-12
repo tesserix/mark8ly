@@ -23,6 +23,7 @@ import { ReviewStatusBadge } from "@/components/reviews/ReviewStatusBadge";
 import { ReviewReplySheet, type ReviewReplySheetHandle } from "@/components/reviews/ReviewReplySheet";
 import { ImageViewer, type ViewerImage } from "@/components/products/ImageViewer";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
+import { controlShape } from "@/lib/material";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-AU", {
@@ -303,7 +304,7 @@ const styles = StyleSheet.create({
   approveBtn: {
     backgroundColor: theme.colors.accent,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -311,7 +312,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -320,7 +321,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.danger,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -329,7 +330,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     alignItems: "center",
     justifyContent: "center",
   },

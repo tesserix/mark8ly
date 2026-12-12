@@ -8,6 +8,7 @@ import { theme } from "@/lib/theme";
 import { ApiError } from "@repo/mobile-shared/api/client";
 import type { Category, CategoryRef } from "@repo/mobile-shared/api/schemas/categories";
 import { sortCategoryTree, type CategoryNode } from "./CategoryPicker";
+import { controlShape, sheetChrome } from "@/lib/material";
 
 /**
  * @gorhom/bottom-sheet ships its own copy of @types/react, whose `ReactNode`
@@ -135,6 +136,7 @@ export const CategoryPickerSheet = forwardRef<CategoryPickerSheetHandle, Categor
 
     return (
       <BottomSheetModal
+        {...sheetChrome}
         ref={modalRef}
         snapPoints={["92%"]}
         enablePanDownToClose
@@ -286,7 +288,7 @@ const styles = StyleSheet.create({
   createBtn: {
     paddingHorizontal: theme.spacing.lg,
     height: 44,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

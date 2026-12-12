@@ -7,6 +7,7 @@ import { useInviteTeamMember } from "@/lib/admin-api/team-actions";
 import { BackHeader, FieldInput, Screen, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
+import { controlShape } from "@/lib/material";
 
 const ROLE_HINT: Record<string, string> = {
   admin: "Manage everything except billing and ownership",
@@ -120,7 +121,7 @@ const styles = StyleSheet.create({
   roleCardSelected: { backgroundColor: theme.colors.text, borderColor: theme.colors.text },
   btn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

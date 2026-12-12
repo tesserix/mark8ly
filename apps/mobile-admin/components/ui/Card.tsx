@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { View, StyleSheet, type ViewStyle } from "react-native";
 import { theme } from "@/lib/theme";
+import { IS_MATERIAL, controlShape, m3Colors } from "@/lib/material";
 
 interface CardProps {
   children: ReactNode;
@@ -34,12 +35,12 @@ export function Card({
 const styles = StyleSheet.create({
   base: {
     backgroundColor: theme.colors.elevated,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.card,
   },
-  outline: {
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.hairline,
-  },
+  // Android: Material 3's outlined card (1dp outline-variant, 12dp corners).
+  outline: IS_MATERIAL
+    ? { borderWidth: 1, borderColor: m3Colors.outlineVariant }
+    : { borderWidth: theme.hairline, borderColor: theme.colors.hairline },
   ghost: {
     backgroundColor: "transparent",
   },

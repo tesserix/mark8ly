@@ -7,6 +7,7 @@ import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
 import type { Branding } from "@repo/mobile-shared/api/types";
 import type { BrandingUpdateBody } from "@repo/mobile-shared/api/branding";
+import { controlShape } from "@/lib/material";
 
 export default function BrandingScreen() {
   const { data: branding, isLoading, error } = useBranding();
@@ -168,7 +169,7 @@ const styles = StyleSheet.create({
   },
   btn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",

@@ -16,6 +16,7 @@ import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
 import { TICKET_STATUS_TONE, titleizeStatus } from "./index";
 import type { TicketReply } from "@repo/mobile-shared/api/types";
+import { controlShape } from "@/lib/material";
 
 function formatWhen(iso: string): string {
   const d = new Date(iso);
@@ -218,7 +219,7 @@ const styles = StyleSheet.create({
   replyBox: { gap: theme.spacing.sm },
   sendBtn: {
     height: 48,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     backgroundColor: theme.colors.text,
     alignItems: "center",
     justifyContent: "center",
@@ -227,7 +228,7 @@ const styles = StyleSheet.create({
   statusBtn: {
     flex: 1,
     height: 44,
-    borderRadius: theme.radii.md,
+    borderRadius: controlShape.button,
     borderWidth: 1,
     borderColor: theme.colors.border,
     alignItems: "center",

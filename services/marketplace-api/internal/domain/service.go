@@ -651,7 +651,7 @@ func (s *Service) resolveToken(ctx context.Context, ref string) (string, error) 
 
 // ReconcilePending advances durable setup state without depending on an open browser.
 func (s *Service) ReconcilePending(ctx context.Context, limit int) error {
-	rows, err := s.repo.ListNeedingSetup(ctx, s.db, limit)
+	rows, err := s.repo.ListNeedingSetup(ctx, s.db, s.cnameTarget, limit)
 	if err != nil {
 		return err
 	}

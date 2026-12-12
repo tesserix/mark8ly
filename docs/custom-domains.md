@@ -48,7 +48,7 @@ credentials or their encrypted representation. An accepted request can still
 return pending setup or a persisted provider error; inspect its resulting state.
 
 The worker calls the same domain service as these endpoints. Its bounded batch
-is ordered by update time, runs with a deadline, and prevents overlapping runs
+is limited to records for the current stage’s edge, ordered by update time, runs with a deadline, and prevents overlapping runs
 within the worker process. Unfinished DNS/certificate state survives restarts in
 RDS. Registration is never delegated to a Lambda goroutine after the response.
 

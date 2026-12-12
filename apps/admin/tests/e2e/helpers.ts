@@ -23,7 +23,7 @@ export async function setTenantRole(
     "psql",
     [E2E_DATABASE_URL, "-At", "-v", "ON_ERROR_STOP=1", "-v", `t=${tenantId}`],
     {
-      input: `SELECT COALESCE(bool_and(status = 'completed'), false) FROM public.outbox_events WHERE kind = 'fga.write_membership' AND payload->>'tenant_id' = :'t';`,
+      input: `SELECT COALESCE(bool_and(status = 'completed'), false) FROM platform.outbox_events WHERE kind = 'fga.write_membership' AND payload->>'tenant_id' = :'t';`,
       encoding: "utf8",
     },
   ).trim(), { timeout: 15_000, message: "initial ownership delivery must finish before fixture role change" }).toBe("t");

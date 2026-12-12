@@ -62,7 +62,7 @@ export default $config({
 
   async run() {
     const { verifySharedDevelopment } = await import("./scripts/shared-development.mjs");
-    const { sharedRuntimeImage, retainRuntimeImage, developmentImageTag } = await import("./scripts/runtime-image.mjs");
+    const { retainRuntimeImage, developmentImageTag } = await import("./scripts/runtime-image.mjs");
     // Phase 2 rollout on a stage that still runs OpenFGA (development). One deploy per step:
     //   1  Cognito, SES, the sign-in settings and the AuthzImport task. The storefront gives up
     //      *.<base> (CloudFront refuses an alias that another distribution holds), so it is
@@ -627,7 +627,10 @@ export default $config({
     // (and /platform) too, so Lambdas call it there rather than through the public URLs.
     const internal = (port: number) => $interpolate`http://${backend.service}:${port}`;
 
-    const maintenanceImage = prod ? marketplaceImage : backend.nodes.taskDefinition.containerDefinitions.apply(sharedRuntimeImage);
+    // The one-off tasks build this commit's image themselves (dev tags it dev-<sha>), so the
+    // deploy workflow can update and run the migrations before the Backend rolls out. Reusing
+    // the Backend's image made a targeted deploy read the previous image from state.
+    const maintenanceImage = marketplaceImage;
 
     // ─── One-off tasks (run by hand: npx sst shell, or aws ecs run-task) ─
     new sst.aws.Task("MarketplaceMigrate", {

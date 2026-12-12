@@ -117,3 +117,13 @@ __pycache__/
 
 # go build output
 services/marketplace-api/marketplace-api
+
+# Regenerable local Graft index.
+graft/
+
+# Downloaded CLI release assets and machine-local emulator metadata.
+/mark8ly
+/mark8ly_*.tar.gz
+/SHA256SUMS
+/build.json
+/dynamodb-local-metadata.json

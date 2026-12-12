@@ -76,6 +76,8 @@ class PackageTest(unittest.TestCase):
                 version = json.loads(result)
                 self.assertEqual(version['revision'], revision)
                 self.assertEqual(version['version'], manifest['version'])
+                required_go = next(line.split()[1] for line in (ROOT / 'cli/go.mod').read_text().splitlines() if line.startswith('go '))
+                self.assertEqual(version['go_version'], 'go' + required_go)
                 for line in (dest / 'SHA256SUMS').read_text().splitlines():
                     digest, name = line.split('  ')
                     self.assertEqual(digest, hashlib.sha256((dest / name).read_bytes()).hexdigest())

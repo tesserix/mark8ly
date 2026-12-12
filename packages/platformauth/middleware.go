@@ -200,11 +200,21 @@ type AuthConfig struct {
 	// declared-and-mismatched, and undeclared-read behaviour without
 	// touching the production map, which only break-glass needs today.
 	RequiredReadCaps map[string]string
+
+	// IAM turns on the IAM branch (iam.go): a request carrying the Lambda
+	// request-context header is authenticated as platform-api plus the
+	// forwarded operator token instead of by HMAC. Nil (every non-AWS
+	// deploy) leaves behaviour exactly as before. When set, a request
+	// without that header still needs a valid HMAC signature, and is
+	// refused 401 (not 503) when no Secret is configured.
+	IAM *IAMAuth
 }
 
 // RequirePlatformAuth verifies the gateway signature, enforces the replay
 // window, and extracts the acting operator and the capability being
-// exercised (#275).
+// exercised (#275). With cfg.IAM set, a request carrying the Lambda
+// request-context header is instead authenticated by IAMAuth (iam.go); both
+// branches then go through the same operator and capability enforcement.
 //
 // Deliberately NOT modelled on internalsvc.RequireInternalAuth, which no-ops
 // when its secret is empty. That permissive branch is right for its purpose;
@@ -221,196 +231,228 @@ func RequirePlatformAuth(cfg AuthConfig) gin.HandlerFunc {
 	}
 
 	return func(c *gin.Context) {
-		if cfg.Secret == "" || cfg.NonceStore == nil {
-			abort(c, http.StatusServiceUnavailable, "not_configured",
-				"platform admin surface is not configured")
-			return
-		}
-
-		body, err := readAndRestoreBody(c)
-		if err != nil {
-			abort(c, http.StatusBadRequest, "invalid_request", "request body could not be read")
-			return
-		}
-
-		in := SignatureInput{
-			Method:     c.Request.Method,
-			Path:       c.Request.URL.Path,
-			RawQuery:   c.Request.URL.RawQuery,
-			Body:       body,
-			Timestamp:  c.GetHeader(HeaderTimestamp),
-			Nonce:      c.GetHeader(HeaderNonce),
-			Operator:   c.GetHeader(HeaderOperator),
-			Capability: c.GetHeader(HeaderCapability),
-		}
-
-		// Signature, timestamp and nonce failures all return the same code.
-		// Distinguishing them tells an attacker which half of the check they
-		// passed; the detail goes to our logs instead.
-		presented := c.GetHeader(HeaderSignature)
-		if presented == "" || in.Timestamp == "" || in.Nonce == "" {
-			reject(c, cfg.Logger, "missing signature headers")
-			return
-		}
-		if len(in.Operator) > maxIdentityLen || len(in.Capability) > maxIdentityLen {
-			// Same opaque path as every other rejection here — this is a
-			// sanity bound on a buggy/compromised gateway, not a new
-			// failure mode an attacker should be able to distinguish.
-			reject(c, cfg.Logger, "operator or capability exceeds max length")
-			return
-		}
-
-		// Parsed once: the same instant backs both the window check and the
-		// nonce TTL below, so the two can never disagree about when this
-		// request stops being valid.
-		signedTS, err := parseTimestamp(in.Timestamp)
-		if err != nil || !withinWindow(signedTS, now(), window) {
-			reject(c, cfg.Logger, "timestamp outside window")
-			return
-		}
-
-		ok, err := Verify(cfg.Secret, presented, in)
-		if err != nil || !ok {
-			reject(c, cfg.Logger, "signature mismatch")
-			return
-		}
-
-		// Claim AFTER the signature verifies, so an unauthenticated caller
-		// cannot burn nonces the real gateway might later use.
-		//
-		// The TTL is anchored to the signed timestamp, not to arrival time.
-		// A request signed at signedTS stays signature-valid for the whole
-		// window around it — including the future-dated edge, which can
-		// still arrive here well inside tolerance. Anchoring the TTL to
-		// "now" would let a captured request outlive its own row once
-		// something starts sweeping expired nonces, making it replayable
-		// again. signedTS.Add(window) is exactly the instant this request
-		// stops being signature-valid, so the row can never expire before
-		// the request itself does.
-		fresh, err := cfg.NonceStore.Claim(c.Request.Context(), in.Nonce, signedTS.Add(window))
-		if err != nil || !fresh {
-			reject(c, cfg.Logger, "nonce replayed or unverifiable")
-			return
-		}
-
-		// Authority is asserted upstream by the console and the gateway.
-		// Mark8ly records it and refuses its absence — it never infers one.
-		// Normalise case here the same way CanonicalString does (it upper-
-		// cases Method before signing), so the method the HMAC covers is
-		// exactly the method write-enforcement classifies.
-		writeMethod := strings.ToUpper(strings.TrimSpace(c.Request.Method))
-		if isWrite(writeMethod) {
-			if in.Operator == "" {
-				abort(c, http.StatusUnauthorized, "operator_required",
-					"write requests must carry an operator identity")
+		var operator, capability string
+		if rc := c.GetHeader(HeaderRequestContext); cfg.IAM != nil && rc != "" {
+			// IAM branch: no nonce or timestamp checks, SigV4 already bounds
+			// replay. See iam.go for when this header may be trusted.
+			var ok bool
+			if operator, capability, ok = cfg.IAM.identify(c, rc, cfg.Logger); !ok {
 				return
-			}
-			if in.Capability == "" {
-				abort(c, http.StatusUnauthorized, "capability_required",
-					"write requests must carry a capability")
-				return
-			}
-
-			// Capability PRESENCE is enforced (above). Capability VALUE is
-			// NOT — pending #333. Every write on this surface, including
-			// the irreversible tenant purge (#288), is admitted on ANY
-			// non-empty capability string; the value is recorded on the
-			// audit row and gates nothing.
-			//
-			// That is deliberate, not an oversight: the console's
-			// capability vocabulary is not settled, and hard-coding a
-			// value here would refuse every real request. This block is
-			// the gate, wired and inert: when #333 lands, fill in
-			// RequiredWriteCapabilities' values and flip
-			// CapabilityValueChecked, and enforcement starts here —
-			// nothing else needs writing.
-			capabilityChecked := CapabilityValueChecked
-			if cfg.CapabilityChecked != nil {
-				capabilityChecked = *cfg.CapabilityChecked
-			}
-			if capabilityChecked {
-				requirements := RequiredWriteCapabilities
-				if cfg.RequiredCapabilities != nil {
-					requirements = cfg.RequiredCapabilities
-				}
-
-				// c.FullPath() is the matched route TEMPLATE (e.g.
-				// ".../tenants/:id/purge"), not the literal request path —
-				// see CapabilityKey's doc comment. It is populated by gin
-				// before middleware runs.
-				required, declared := requirements[CapabilityKey(writeMethod, c.FullPath())]
-				if !declared {
-					// Distinguishable from "capability_insufficient" below
-					// on purpose: this means the GATEWAY hasn't declared
-					// what this route needs, not that the CALLER presented
-					// the wrong thing. The two point an operator at
-					// different fixes — one at mark8ly's route
-					// declaration, the other at the console's capability
-					// assertion — and conflating them would send whoever
-					// is debugging a production refusal to the wrong
-					// place. Fails CLOSED: an undeclared write route is
-					// refused, never admitted on any capability, so a
-					// forgotten declaration is a refusal in production,
-					// not a silent hole — the same posture this surface
-					// already takes on a missing secret (503
-					// not_configured, above).
-					abort(c, http.StatusForbidden, "capability_route_undeclared",
-						"this route has not declared a required capability")
-					return
-				}
-				if in.Capability != required {
-					abort(c, http.StatusForbidden, "capability_insufficient",
-						"the presented capability does not authorize this request")
-					return
-				}
 			}
 		} else {
-			// Reads are ungated by default — see RequiredReadCapabilities'
-			// doc comment. Only a route with an entry in that map requires
-			// an operator and a matching capability; every other read on
-			// this surface (audit logs, billing subscriptions, billing
-			// trials, health) has no entry and must proceed exactly as it
-			// does today. This is the reverse posture from the write branch
-			// above, deliberately: an UNDECLARED write fails closed because
-			// every write must declare; an undeclared READ is simply an
-			// ungated read, because gating every read has never been
-			// required and this map exists to opt specific routes in, not
-			// to opt every route out by default.
-			readRequirements := RequiredReadCapabilities
-			if cfg.RequiredReadCaps != nil {
-				readRequirements = cfg.RequiredReadCaps
+			if !authenticateHMAC(c, cfg, now, window) {
+				return
 			}
-
-			if required, declared := readRequirements[CapabilityKey(writeMethod, c.FullPath())]; declared {
-				if in.Operator == "" {
-					abort(c, http.StatusUnauthorized, "operator_required",
-						"this read requires an operator identity")
-					return
-				}
-				if in.Capability == "" {
-					abort(c, http.StatusUnauthorized, "capability_required",
-						"this read requires a capability")
-					return
-				}
-				// Same exact-match rule as the write branch: no lattice, no
-				// prefix match, no implication between capabilities — see
-				// RequiredWriteCapabilities' doc comment and #275.
-				if in.Capability != required {
-					abort(c, http.StatusForbidden, "capability_insufficient",
-						"the presented capability does not authorize this request")
-					return
-				}
-			}
+			operator, capability = c.GetHeader(HeaderOperator), c.GetHeader(HeaderCapability)
 		}
-
-		if in.Operator != "" {
-			c.Set(CtxOperatorID, in.Operator)
-		}
-		if in.Capability != "" {
-			c.Set(CtxCapability, in.Capability)
-		}
-		c.Next()
+		authorize(c, cfg, operator, capability)
 	}
+}
+
+// authenticateHMAC is the gateway-signature branch. On failure it has
+// already aborted the request.
+func authenticateHMAC(c *gin.Context, cfg AuthConfig, now func() time.Time, window time.Duration) bool {
+	if cfg.Secret == "" || cfg.NonceStore == nil {
+		if cfg.IAM != nil {
+			// IAM being configured must not make the HMAC-less path a
+			// different kind of answer than any other unauthenticated call.
+			reject(c, cfg.Logger, "no IAM request context and no HMAC secret")
+			return false
+		}
+		abort(c, http.StatusServiceUnavailable, "not_configured",
+			"platform admin surface is not configured")
+		return false
+	}
+
+	body, err := readAndRestoreBody(c)
+	if err != nil {
+		abort(c, http.StatusBadRequest, "invalid_request", "request body could not be read")
+		return false
+	}
+
+	in := SignatureInput{
+		Method:     c.Request.Method,
+		Path:       c.Request.URL.Path,
+		RawQuery:   c.Request.URL.RawQuery,
+		Body:       body,
+		Timestamp:  c.GetHeader(HeaderTimestamp),
+		Nonce:      c.GetHeader(HeaderNonce),
+		Operator:   c.GetHeader(HeaderOperator),
+		Capability: c.GetHeader(HeaderCapability),
+	}
+
+	// Signature, timestamp and nonce failures all return the same code.
+	// Distinguishing them tells an attacker which half of the check they
+	// passed; the detail goes to our logs instead.
+	presented := c.GetHeader(HeaderSignature)
+	if presented == "" || in.Timestamp == "" || in.Nonce == "" {
+		reject(c, cfg.Logger, "missing signature headers")
+		return false
+	}
+	if len(in.Operator) > maxIdentityLen || len(in.Capability) > maxIdentityLen {
+		// Same opaque path as every other rejection here — this is a
+		// sanity bound on a buggy/compromised gateway, not a new
+		// failure mode an attacker should be able to distinguish.
+		reject(c, cfg.Logger, "operator or capability exceeds max length")
+		return false
+	}
+
+	// Parsed once: the same instant backs both the window check and the
+	// nonce TTL below, so the two can never disagree about when this
+	// request stops being valid.
+	signedTS, err := parseTimestamp(in.Timestamp)
+	if err != nil || !withinWindow(signedTS, now(), window) {
+		reject(c, cfg.Logger, "timestamp outside window")
+		return false
+	}
+
+	ok, err := Verify(cfg.Secret, presented, in)
+	if err != nil || !ok {
+		reject(c, cfg.Logger, "signature mismatch")
+		return false
+	}
+
+	// Claim AFTER the signature verifies, so an unauthenticated caller
+	// cannot burn nonces the real gateway might later use.
+	//
+	// The TTL is anchored to the signed timestamp, not to arrival time.
+	// A request signed at signedTS stays signature-valid for the whole
+	// window around it — including the future-dated edge, which can
+	// still arrive here well inside tolerance. Anchoring the TTL to
+	// "now" would let a captured request outlive its own row once
+	// something starts sweeping expired nonces, making it replayable
+	// again. signedTS.Add(window) is exactly the instant this request
+	// stops being signature-valid, so the row can never expire before
+	// the request itself does.
+	fresh, err := cfg.NonceStore.Claim(c.Request.Context(), in.Nonce, signedTS.Add(window))
+	if err != nil || !fresh {
+		reject(c, cfg.Logger, "nonce replayed or unverifiable")
+		return false
+	}
+	return true
+}
+
+// authorize enforces operator and capability presence and value, the same
+// for both branches, then records them for handlers and audit.buildEntry.
+func authorize(c *gin.Context, cfg AuthConfig, operator, capability string) {
+
+	// Authority is asserted upstream by the console and the gateway.
+	// Mark8ly records it and refuses its absence — it never infers one.
+	// Normalise case here the same way CanonicalString does (it upper-
+	// cases Method before signing), so the method the HMAC covers is
+	// exactly the method write-enforcement classifies.
+	writeMethod := strings.ToUpper(strings.TrimSpace(c.Request.Method))
+	if isWrite(writeMethod) {
+		if operator == "" {
+			abort(c, http.StatusUnauthorized, "operator_required",
+				"write requests must carry an operator identity")
+			return
+		}
+		if capability == "" {
+			abort(c, http.StatusUnauthorized, "capability_required",
+				"write requests must carry a capability")
+			return
+		}
+
+		// Capability PRESENCE is enforced (above). Capability VALUE is
+		// NOT — pending #333. Every write on this surface, including
+		// the irreversible tenant purge (#288), is admitted on ANY
+		// non-empty capability string; the value is recorded on the
+		// audit row and gates nothing.
+		//
+		// That is deliberate, not an oversight: the console's
+		// capability vocabulary is not settled, and hard-coding a
+		// value here would refuse every real request. This block is
+		// the gate, wired and inert: when #333 lands, fill in
+		// RequiredWriteCapabilities' values and flip
+		// CapabilityValueChecked, and enforcement starts here —
+		// nothing else needs writing.
+		capabilityChecked := CapabilityValueChecked
+		if cfg.CapabilityChecked != nil {
+			capabilityChecked = *cfg.CapabilityChecked
+		}
+		if capabilityChecked {
+			requirements := RequiredWriteCapabilities
+			if cfg.RequiredCapabilities != nil {
+				requirements = cfg.RequiredCapabilities
+			}
+
+			// c.FullPath() is the matched route TEMPLATE (e.g.
+			// ".../tenants/:id/purge"), not the literal request path —
+			// see CapabilityKey's doc comment. It is populated by gin
+			// before middleware runs.
+			required, declared := requirements[CapabilityKey(writeMethod, c.FullPath())]
+			if !declared {
+				// Distinguishable from "capability_insufficient" below
+				// on purpose: this means the GATEWAY hasn't declared
+				// what this route needs, not that the CALLER presented
+				// the wrong thing. The two point an operator at
+				// different fixes — one at mark8ly's route
+				// declaration, the other at the console's capability
+				// assertion — and conflating them would send whoever
+				// is debugging a production refusal to the wrong
+				// place. Fails CLOSED: an undeclared write route is
+				// refused, never admitted on any capability, so a
+				// forgotten declaration is a refusal in production,
+				// not a silent hole — the same posture this surface
+				// already takes on a missing secret (503
+				// not_configured, above).
+				abort(c, http.StatusForbidden, "capability_route_undeclared",
+					"this route has not declared a required capability")
+				return
+			}
+			if capability != required {
+				abort(c, http.StatusForbidden, "capability_insufficient",
+					"the presented capability does not authorize this request")
+				return
+			}
+		}
+	} else {
+		// Reads are ungated by default — see RequiredReadCapabilities'
+		// doc comment. Only a route with an entry in that map requires
+		// an operator and a matching capability; every other read on
+		// this surface (audit logs, billing subscriptions, billing
+		// trials, health) has no entry and must proceed exactly as it
+		// does today. This is the reverse posture from the write branch
+		// above, deliberately: an UNDECLARED write fails closed because
+		// every write must declare; an undeclared READ is simply an
+		// ungated read, because gating every read has never been
+		// required and this map exists to opt specific routes in, not
+		// to opt every route out by default.
+		readRequirements := RequiredReadCapabilities
+		if cfg.RequiredReadCaps != nil {
+			readRequirements = cfg.RequiredReadCaps
+		}
+
+		if required, declared := readRequirements[CapabilityKey(writeMethod, c.FullPath())]; declared {
+			if operator == "" {
+				abort(c, http.StatusUnauthorized, "operator_required",
+					"this read requires an operator identity")
+				return
+			}
+			if capability == "" {
+				abort(c, http.StatusUnauthorized, "capability_required",
+					"this read requires a capability")
+				return
+			}
+			// Same exact-match rule as the write branch: no lattice, no
+			// prefix match, no implication between capabilities — see
+			// RequiredWriteCapabilities' doc comment and #275.
+			if capability != required {
+				abort(c, http.StatusForbidden, "capability_insufficient",
+					"the presented capability does not authorize this request")
+				return
+			}
+		}
+	}
+
+	if operator != "" {
+		c.Set(CtxOperatorID, operator)
+	}
+	if capability != "" {
+		c.Set(CtxCapability, capability)
+	}
+	c.Next()
 }
 
 func isWrite(method string) bool {

@@ -44,7 +44,10 @@ var NewNonceStore = platformauth.NewNonceStore
 // Auth middleware, context keys, and the capability enforcement matrix.
 // audit.buildEntry and every handler in this package read CtxOperatorID /
 // CtxCapability unqualified — see this package's doc comment on audit.go.
-type AuthConfig = platformauth.AuthConfig
+type (
+	AuthConfig = platformauth.AuthConfig
+	IAMAuth    = platformauth.IAMAuth
+)
 
 var RequirePlatformAuth = platformauth.RequirePlatformAuth
 

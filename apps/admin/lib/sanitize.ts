@@ -1,4 +1,11 @@
-import DOMPurify from "isomorphic-dompurify";
+import sanitizeHtml from "sanitize-html";
+
+// sanitize-html (htmlparser2, no DOM) instead of isomorphic-dompurify:
+// the latter pulls in jsdom, which Next.js always loads as an external
+// server package, and on Lambda jsdom's ESM-only @exodus/bytes dependency
+// failed with ERR_REQUIRE_ESM, crashing every admin page that rendered
+// sanitised HTML. sanitize-html is bundled, so nothing is required at
+// runtime, and it behaves the same in the browser and on the server.
 
 // Tags permitted in merchant-authored rich text (campaign bodies, help
 // articles). Deliberately excludes <script>, <iframe>, <object>, <embed>,
@@ -51,16 +58,24 @@ const ALLOWED_ATTR = [
   "height",
 ];
 
+// URL schemes allowed in href/src. Anything else (javascript:, data:,
+// vbscript:, ...) is dropped along with the attribute. Relative URLs and
+// in-page anchors stay allowed.
+const ALLOWED_SCHEMES = ["http", "https", "mailto", "tel"];
+
 // sanitizeRichHtml strips every tag/attribute outside the allowlist and
-// blocks javascript:/data: URIs in href/src. DOMPurify also rejects
-// mutation-XSS payloads (clobbering, namespace confusion) that hand-
-// rolled regex sanitizers historically miss.
+// blocks javascript:/data: URIs in href/src. Event-handler attributes
+// (onerror, onclick, ...) are never in the allowlist, so they are removed.
+// The bodies of <script>, <style>, <iframe>, <object>, <embed> and <form>
+// are dropped entirely, not kept as text.
 export function sanitizeRichHtml(dirty: string): string {
-  return DOMPurify.sanitize(dirty, {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR,
-    ALLOW_DATA_ATTR: false,
-    FORBID_TAGS: ["style", "script", "iframe", "object", "embed", "form"],
-    FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover", "onfocus"],
+  return sanitizeHtml(dirty, {
+    allowedTags: ALLOWED_TAGS,
+    allowedAttributes: { "*": ALLOWED_ATTR },
+    allowedSchemes: ALLOWED_SCHEMES,
+    allowedSchemesAppliedToAttributes: ["href", "src"],
+    allowProtocolRelative: true,
+    disallowedTagsMode: "discard",
+    nonTextTags: ["script", "style", "textarea", "option", "noscript", "iframe", "object", "embed", "form"],
   });
 }

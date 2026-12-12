@@ -171,6 +171,21 @@ jobs:
             fi
             bash scripts/run-migrations.sh
           fi
+          # On first adoption, publish the CloudFront proof before requiring it at origins.
+          # Once enforced, future deploys never turn the guard off.
+          origin_guard=""
+          if ! origin_guard=$(aws ssm get-parameter --name "/mark8ly/$STAGE/security/origin-guard-enforced" --query Parameter.Value --output text 2> "$diagnostics"); then
+            if ! grep -q ParameterNotFound "$diagnostics"; then
+              echo "::error::Cannot determine origin guard state; refusing to weaken origin protection."
+              exit 1
+            fi
+          fi
+          if [ "$origin_guard" != true ]; then
+            if ! MARK8LY_ORIGIN_GUARD_MODE=prepare npx sst deploy --stage "$STAGE" > "$capture" 2> "$diagnostics"; then
+              echo "::error::Origin proof preparation failed; private diagnostics were not published."
+              exit 1
+            fi
+          fi
           if ! npx sst deploy --stage "$STAGE" > "$capture" 2> "$diagnostics"; then
             echo "::error::$STAGE deployment failed; private diagnostics were not published."
             exit 1

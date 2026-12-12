@@ -55,6 +55,10 @@ exactly-once delivery or turn synchronous request/response APIs into background 
 
 ## Open production blockers and limits
 
+The [enforcement follow-up](api-enforcement-2026-12-13.md) records the subsequent
+implementation and separate live/deletion acceptance for items 1, 2 and 4 below.
+The following list describes the initial release baseline.
+
 1. **Shared production WAF rules are observational.** Read-only AWS discovery in
    production account `838547582458` found `prod-cloudfront`: the rate-based rule uses
    `Count` (2,000 requests per five minutes), and the AWS managed rule groups use

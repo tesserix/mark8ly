@@ -15,9 +15,11 @@ import (
 	"context"
 	"errors"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/notify"
 	platformserver "github.com/mark8ly/marketplace-api/internal/platform/server"
+	"github.com/mark8ly/marketplace-api/internal/ratelimit"
 	"github.com/mark8ly/platformauth"
 	"log/slog"
 	"net/http"
@@ -326,6 +328,17 @@ func main() {
 	}
 	log := logger.New(cfg.Env)
 	slog.SetDefault(log)
+	if table := os.Getenv("RATE_LIMIT_TABLE"); table != "" {
+		awsCfg, quotaErr := awsconfig.LoadDefaultConfig(context.Background())
+		if quotaErr != nil {
+			log.Error("quota configuration unavailable")
+			os.Exit(1)
+		}
+		ratelimit.InstallShared(ratelimit.NewShared(ratelimit.NewDynamoStore(dynamodb.NewFromConfig(awsCfg, func(o *dynamodb.Options) { o.RetryMaxAttempts = 1 }), table)))
+	} else if os.Getenv("RATE_LIMIT_REQUIRE_SHARED") == "true" || os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
+		log.Error("shared quota store is required")
+		os.Exit(1)
+	}
 
 	// OpenTelemetry — traces + metrics over OTLP gRPC to the in-cluster
 	// collector. No-op when OTEL_EXPORTER_OTLP_ENDPOINT is unset (local dev).

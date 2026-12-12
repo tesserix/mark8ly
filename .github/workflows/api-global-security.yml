@@ -1,0 +1,42 @@
+name: API global security
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shared-quota:
+    name: Shared quota integration
+    runs-on: ubuntu-24.04
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local:1.25.1@sha256:58e980787da883cdc5b6d9c75f4b5f8946fcae9c73046a43f807b0f804f6fe4d
+        ports: ["18765:8000"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: 1.26.12
+          cache-dependency-path: services/marketplace-api/go.sum
+      - name: Wait for isolated DynamoDB
+        run: |
+          python3 - <<'PY'
+          import socket,time
+          for attempt in range(30):
+              try:
+                  with socket.create_connection(('127.0.0.1',18765),timeout=1): break
+              except OSError:
+                  if attempt==29: raise
+                  time.sleep(1)
+          PY
+      - name: Verify atomic quota enforcement across clients
+        working-directory: services/marketplace-api
+        env:
+          DYNAMODB_TEST_ENDPOINT: http://127.0.0.1:18765
+        run: go test -race -tags=dynamodbintegration -count=1 ./internal/ratelimit
+      - name: Verify historical purge isolation
+        run: python3 -m unittest discover -s scripts/security -p 'test_historical_logs.py'
+      - name: Verify stable CLI version reuse
+        run: python3 .github/scripts/test-production-cli-version.py && python3 .github/scripts/test-origin-guard-rollout.py

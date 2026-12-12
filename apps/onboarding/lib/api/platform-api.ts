@@ -101,7 +101,12 @@ export const onboarding = {
    *  secret, which platform-api holds and this app does not. That is the
    *  point — #620 calls an open validate endpoint "an oracle for guessing
    *  valid codes", and routing it this way means no such endpoint exists. */
-  validatePromo: (code: string, email: string, currency: string) =>
+  validatePromo: (
+    code: string,
+    email: string,
+    currency: string,
+    viewerIp?: string,
+  ) =>
     request<{
       valid: boolean;
       trial_extension_days: number;
@@ -109,6 +114,7 @@ export const onboarding = {
     }>("/api/v1/onboarding/promo/validate", {
       method: "POST",
       body: JSON.stringify({ code, email, currency }),
+      ...(viewerIp ? { headers: { "X-Mark8ly-Viewer-IP": viewerIp } } : {}),
     }),
 
   verifyCode: (sessionId: string, code: string) =>

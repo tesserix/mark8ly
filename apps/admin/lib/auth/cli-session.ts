@@ -170,6 +170,8 @@ export async function handleCLIRead(
   if (method === "GET" && path.length === 1 && path[0] === "version")
     return json(200, {
       ...protocol,
+      version: process.env.MARK8LY_CLI_VERSION ?? protocol.version,
+      channel: process.env.MARK8LY_CLI_CHANNEL ?? "development",
       operation_count: operations.length,
       revision: process.env.MARK8LY_RELEASE_SHA ?? "unknown",
     });

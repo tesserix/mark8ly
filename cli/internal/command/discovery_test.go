@@ -39,7 +39,7 @@ func TestSchemaIncludesDirectHandlerQueryParameters(t *testing.T) {
 	}
 }
 
-func TestVersionReportsStableOnePointZeroWithProtocolOne(t *testing.T) {
+func TestSourceBuildReportsDevelopmentVersionWithProtocolOne(t *testing.T) {
 	t.Parallel()
 	var out, errs bytes.Buffer
 	code := runJSON(t.Context(), []string{"version"}, strings.NewReader(""), &out, &errs, t.TempDir())
@@ -50,7 +50,7 @@ func TestVersionReportsStableOnePointZeroWithProtocolOne(t *testing.T) {
 	if code != 0 || json.Unmarshal(out.Bytes(), &got) != nil {
 		t.Fatalf("exit=%d err=%s", code, errs.String())
 	}
-	if got.Version != "1.0.0" || got.Protocol != 1 {
+	if got.Version != "1.0.0-dev" || got.Protocol != 1 {
 		t.Fatalf("version=%q protocol=%d", got.Version, got.Protocol)
 	}
 }

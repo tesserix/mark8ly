@@ -615,3 +615,21 @@ it.each(["unknown", "duplicate", "wrong-type"])(
     expect(upstream).toHaveBeenCalledTimes(1);
   },
 );
+
+it("reports development source metadata unless the deployment supplies its channel version", async () => {
+  vi.stubEnv("MARK8LY_CLI_VERSION", "1.0.0-dev.gaaaaaaaaaaaa");
+  vi.stubEnv("MARK8LY_CLI_CHANNEL", "development");
+  try {
+    const res = await handleCLIRead(
+      new Request("https://admin.mark8ly.com/api/cli/version"),
+      ["version"],
+    );
+    expect(await res.json()).toMatchObject({
+      version: "1.0.0-dev.gaaaaaaaaaaaa",
+      channel: "development",
+      protocol: 1,
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

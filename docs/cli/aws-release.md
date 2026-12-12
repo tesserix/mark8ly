@@ -1,6 +1,6 @@
-# CLI 1.0.0 on AWS development
+# CLI development and production releases
 
-The CLI and admin bridge use semantic version **1.0.0**, protocol **1**. The current development account is `737498657979`, region `ap-south-1`, profile `tesserix-development`. The target store is `https://new-demo-store-admin.dev.mark8ly.com/`. The earlier read-only bridge is superseded by explicit read/configuration/advanced grants. See [the complete CLI walkthrough](end-to-end-development.md) for commands, parameters and acceptance evidence.
+Development builds and the development admin bridge use **1.0.0-dev.gCOMMIT**, protocol **1**. Stable **1.0.0**, **1.0.1**, and later versions are reserved for approved production promotions. The current development account is `737498657979`, region `ap-south-1`, profile `tesserix-development`. The target store is `https://new-demo-store-admin.dev.mark8ly.com/`. The earlier read-only bridge is superseded by explicit read/configuration/advanced grants. See [the complete CLI walkthrough](end-to-end-development.md) for commands, parameters and acceptance evidence.
 
 ## Authentication and store binding
 
@@ -29,3 +29,12 @@ Targeted development deployment avoids the standard workflow's migration task; t
 This task deploys development only. Production account `838547582458` is separate. Production release must use `Promote to production` for the tested development SHA and retain the configured `mahesh-sangawar` reviewer gate. Do not bypass that boundary, change DNS, run a migration or use the retired GKE stack for this release.
 
 Dummy test-provider settings prove persistence and masking, not real Stripe charges, webhooks or carrier transactions. The store's setup checklist is 90%; custom merchant domain ownership remains unverified.
+
+## Release channels
+
+- `main`: immutable development prerelease `cli-v1.0.0-dev.gCOMMIT`; manifest channel `development`. It never changes production/latest. Local source builds report `1.0.0-dev`.
+- Production: `Promote to production` resolves an already deployed development SHA, allocates the next stable version, shows it before the existing production approval, and passes it into the production server build. Only after the production deployment succeeds does the stable CLI package/publish job run. The publisher independently checks `deployed/production` for that exact SHA.
+- Stable numbering starts at `v1.0.0`, increments patch for new promoted source, and reuses a version for retries of the same source. Updating the source base to a newer major/minor starts that series. Promotions serialize allocation, rollout and publication to avoid version races.
+- `MARK8LY_CLI_PRODUCTION_VERSION` is provided by the promotion workflow. A production SST evaluation without an explicit stable version fails; development rejects that override. No production rollout is performed by the release-policy correction.
+
+The initial development-only `v1.0.0` publication was mistaken. Preserve a backup before withdrawing that release/tag; it must not count as a production release or consume the first production version. Legacy development CLI releases are prereleases, not production/latest candidates. No previously built stable binary is relabeled as a development binary: new development packages embed their own development version.

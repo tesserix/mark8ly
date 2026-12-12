@@ -15,7 +15,7 @@ func TestTerminalDefaultsAreReadableAndJSONIsExplicit(t *testing.T) {
 		code int
 	}{
 		{[]string{"help"}, "COMMANDS", 0},
-		{[]string{"--version"}, "mark8ly/1.0.0", 0},
+		{[]string{"--version"}, "mark8ly/1.0.0-dev", 0},
 		{[]string{"request", "--help"}, "USAGE", 0},
 		{[]string{"schema", "subscription/change-plan/preflight"}, "target_plan", 0},
 		{[]string{"helop"}, "Did you mean", 2},

@@ -29,6 +29,9 @@ on:
       mode:
         type: string
         default: full
+      cli_version:
+        type: string
+        default: ""
 
 concurrency:
   group: deploy-aws-${{ inputs.stage || 'development' }}
@@ -51,6 +54,7 @@ jobs:
     env:
       AWS_REGION: ap-south-1
       STAGE: ${{ inputs.stage || 'development' }}
+      MARK8LY_CLI_PRODUCTION_VERSION: ${{ inputs.cli_version }}
       ACCOUNT: ${{ inputs.stage == 'production' && '838547582458' || '737498657979' }}
       DEPLOYMENT_SHA: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
       # Production only: writes the CloudFront certificate validation record in the Cloudflare zone.

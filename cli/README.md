@@ -2,29 +2,28 @@
 
 ## Download and install
 
-Use the [latest CLI release](https://github.com/tesserix/mark8ly/releases/latest) or the [platform download table in the root README](../README.md#download-the-latest-cli). Each successful `main` CLI build publishes standalone macOS/Linux packages, `SHA256SUMS` and `build.json`. The stable latest links update automatically only after tests, packaging and complete asset upload succeed. Release notes and the archive README link to the exact build's documentation. Stable semantic releases use `vVERSION` (for example `v1.0.0`). Later builds of that version use SemVer build metadata, `vVERSION+build.COMMIT`, without replacing the stable version tag. All main releases are published as stable, not prereleases. Older pre-1.0 builds retain their `cli-vVERSION-COMMIT` tags.
+Use [development prereleases](https://github.com/tesserix/mark8ly/releases?q=cli-v&expanded=true) for development and the [latest production release](https://github.com/tesserix/mark8ly/releases/latest) for production. Main builds are named `1.0.0-dev.gCOMMIT`, tagged `cli-v1.0.0-dev.gCOMMIT`, and never advance GitHub's stable/latest pointer. Stable `v1.0.0`, `v1.0.1`, … releases publish only after a successful approved production rollout; there is no production CLI release until that first promotion.
 
-Apple Silicon example (use your platform's archive name from the table):
+## Download and install
+
+Download the matching archive, `SHA256SUMS` and `build.json` from the newest development release page. With GitHub CLI, the latest development build can be selected without hard-coding a commit:
 
 ```sh
-curl -fLO https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_darwin_arm64.tar.gz
-curl -fLO https://github.com/tesserix/mark8ly/releases/latest/download/SHA256SUMS
-awk '$2 == "mark8ly_darwin_arm64.tar.gz" {print}' SHA256SUMS | shasum -a 256 -c -
+dev_tag=$(gh release list --repo tesserix/mark8ly --limit 100 --exclude-drafts --json tagName --jq '[.[] | select(.tagName | test("^cli-v[0-9]+\\.[0-9]+\\.[0-9]+-dev\\.g[0-9a-f]{12}$"))][0].tagName')
+gh release download "$dev_tag" --repo tesserix/mark8ly --pattern mark8ly_darwin_arm64.tar.gz --pattern SHA256SUMS --pattern build.json
+shasum -a 256 --check --ignore-missing SHA256SUMS
 tar -xzf mark8ly_darwin_arm64.tar.gz
 mkdir -p "$HOME/.local/bin"
 install -m 0755 mark8ly "$HOME/.local/bin/mark8ly"
 export PATH="$HOME/.local/bin:$PATH"
-mark8ly version
-mark8ly login https://new-demo-store-admin.dev.mark8ly.com/
-mark8ly status
-mark8ly version --server
+mark8ly --version
 ```
 
-No Go/Node installation is needed for downloaded packages. Add the PATH export to your shell configuration for future terminals. Packages are currently unsigned; verify the checksum and source revision. Windows users can run the Linux package inside WSL; copy the printed login URL into the browser if it does not open automatically. Native Windows builds will require Windows credential ACL support before publication.
+Use the platform archive names in the [root download table](../README.md#download-the-latest-cli). For production, `releases/latest/download/ARCHIVE` and its checksum/metadata assets follow only stable production releases. Release notes and archive README links are pinned to the build's source commit.
 
-The `CLI` workflow tests a native package, cross-builds all four targets and preserves PR packages as artifacts. Its publication job runs only for successful pushes to this repository's `main`, with narrowly scoped release permission. It validates checksums/source, uploads a draft release and then publishes it. Superseded builds cannot move latest backwards. Runtime fixes still require the corresponding server deployment; compare `version --server` before testing a release.
+The `CLI` workflow tests, cross-builds and publishes development prereleases on main. Production promotion allocates the first `1.0.0`, increments the patch for each new promoted source, and reuses the same version on retry. Explicit source-version major/minor bumps establish a new series. The production approval gate remains in place. Publication verifies the successful `deployed/production` status before uploading a stable release. Failed tests/deployments cannot publish a stable CLI. Runtime changes still need their server deployment; compare `version --server`.
 
-Version 1.0.0 connects to one store through your normal browser sign-in. It can configure a store, upload images, use store admin operations, import/export products, and watch setup progress.
+The CLI connects to one store through your normal browser sign-in. It can configure a store, upload images, use store admin operations, import/export products, and watch setup progress.
 
 ```sh
 make cli-install

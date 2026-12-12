@@ -1351,6 +1351,7 @@ func TestEveryDepsWiresEveryMountGuard(t *testing.T) {
 			exceptions: map[string]string{
 				"NonceStore":           "Register builds a Postgres-backed store from DB when nil; supplying one changes nothing about which routes mount",
 				"InboxActionExecutors": "an empty executor list still mounts the action route — it answers 501 per kind, which is the state most kinds are in",
+				"IAM":                  "only selects how RequirePlatformAuth authenticates; no route's mounting depends on it",
 			},
 		},
 	}

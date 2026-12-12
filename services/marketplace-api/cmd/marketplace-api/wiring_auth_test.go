@@ -13,6 +13,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/auth/customer"
 	"github.com/mark8ly/marketplace-api/internal/auth/google"
 	"github.com/mark8ly/marketplace-api/internal/authz"
+	"github.com/mark8ly/marketplace-api/internal/platform/identity"
 	"github.com/mark8ly/marketplace-api/pkg/config"
 )
 
@@ -188,4 +189,8 @@ func TestGoogleRoutesMount(t *testing.T) {
 	if routeSet(off)["POST /auth/google/start"] {
 		t.Fatal("Google routes mounted without GOOGLE_CLIENT_ID")
 	}
+}
+
+func (noPassword) SignInMethods(context.Context, string) (identity.SignInMethods, error) {
+	return identity.SignInMethods{Password: true}, nil
 }

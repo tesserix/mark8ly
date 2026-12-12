@@ -61,7 +61,7 @@ func TestClientExchangeChecksNonce(t *testing.T) {
 	c := testClient(t, srv)
 
 	cl, err := c.Exchange(t.Context(), "code", "verifier", "right-nonce")
-	if err != nil || cl.Email != "a@example.com" || !cl.EmailVerified {
+	if err != nil || cl.Email != "a@example.com" || !cl.EmailVerified || cl.Subject != "g-1" {
 		t.Fatalf("good token: %+v %v", cl, err)
 	}
 	if _, err := c.Exchange(t.Context(), "code", "verifier", "other-nonce"); err == nil {

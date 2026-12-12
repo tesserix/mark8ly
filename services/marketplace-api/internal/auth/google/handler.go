@@ -25,6 +25,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"golang.org/x/oauth2"
 
+	"github.com/mark8ly/marketplace-api/internal/auth/session"
 	"github.com/mark8ly/marketplace-api/internal/auth/session/internalauth"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/autologin"
@@ -43,6 +44,9 @@ const (
 type SellerResolver interface {
 	ResolveUserIDByEmail(ctx context.Context, email string) (string, error)
 	AccountEnabled(ctx context.Context, userID string) (bool, error)
+	ValidateGoogle(ctx context.Context, userID, subject string) error
+	ValidateSocial(ctx context.Context, userID, provider, subject string) error
+	LinkGoogleOnly(ctx context.Context, userID, email, subject string) error
 }
 
 // ShopperAccounts finds or creates the shopper-pool account for an email.
@@ -61,6 +65,7 @@ type Config struct {
 	RedirectURL    string
 	InternalSecret string
 
+	Sessions *session.Manager
 	Sellers  SellerResolver
 	Tenants  signin.TenantLister
 	Complete signin.Completer
@@ -158,6 +163,16 @@ func (h *Handler) start(c *gin.Context) {
 		return
 	}
 	switch req.Kind {
+	case "seller_link":
+		if h.linkSession(c) == nil {
+			return
+		}
+		req.StoreSlug = ""
+		u, _ := url.Parse(h.returnTo("seller", "", req.ReturnTo))
+		u.Path = "/settings/security"
+		u.RawQuery = ""
+		u.Fragment = ""
+		req.ReturnTo = u.String()
 	case "seller":
 		req.StoreSlug = ""
 	case "shopper":
@@ -178,6 +193,15 @@ func (h *Handler) start(c *gin.Context) {
 		CodeVerifier: oauth2.GenerateVerifier(),
 		BindingHash:  hashBinding(binding),
 		Exp:          h.cfg.Now().Add(stateTTL).Unix(),
+	}
+	if req.Kind == "seller_link" {
+		current := h.linkSession(c)
+		if current == nil {
+			return
+		}
+		st.LinkUID = current.UID
+		st.SessionBinding = linkSessionBinding(current)
+		st.JTI = randomToken(16)
 	}
 	sealed, err := h.state.seal(st)
 	if err != nil {
@@ -217,9 +241,10 @@ func (h *Handler) returnTo(kind, slug, raw string) string {
 }
 
 type callbackRequest struct {
-	Code    string `json:"code"`
-	State   string `json:"state"`
-	Binding string `json:"binding"`
+	Cancelled bool   `json:"cancelled,omitempty"`
+	Code      string `json:"code"`
+	State     string `json:"state"`
+	Binding   string `json:"binding"`
 }
 
 func (h *Handler) callback(c *gin.Context) {
@@ -234,6 +259,17 @@ func (h *Handler) callback(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_state", "")
 		return
 	}
+	if req.Cancelled {
+		if st.Kind == "seller_link" {
+			if h.boundLinkSession(c, st) == nil {
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{"data": gin.H{"kind": "link_cancelled", "return_to": st.ReturnTo}})
+			return
+		}
+		fail(c, http.StatusUnauthorized, "google_failed", st.StoreSlug)
+		return
+	}
 	ctx := c.Request.Context()
 	claims, err := h.cfg.Provider.Exchange(ctx, req.Code, st.CodeVerifier, st.Nonce)
 	if err != nil {
@@ -246,15 +282,19 @@ func (h *Handler) callback(c *gin.Context) {
 		fail(c, http.StatusUnauthorized, "email_not_verified", st.StoreSlug)
 		return
 	}
+	if st.Kind == "seller_link" {
+		h.link(c, st, email, claims.Subject)
+		return
+	}
 	if st.Kind == "shopper" {
 		h.shopper(c, st, email)
 		return
 	}
-	h.seller(c, st, email)
+	h.seller(c, st, email, claims.Subject)
 }
 
 // seller finishes exactly as POST /auth/login does after the password check.
-func (h *Handler) seller(c *gin.Context, st state, email string) {
+func (h *Handler) seller(c *gin.Context, st state, email, subject string) {
 	if h.cfg.Sellers == nil || h.cfg.Complete == nil {
 		fail(c, http.StatusServiceUnavailable, "unavailable", "")
 		return
@@ -283,6 +323,16 @@ func (h *Handler) seller(c *gin.Context, st state, email string) {
 		return
 	case !enabled:
 		fail(c, http.StatusForbidden, "account_disabled", "")
+		return
+	}
+	if err := h.cfg.Sellers.ValidateGoogle(ctx, userID, subject); err != nil {
+		status := http.StatusServiceUnavailable
+		code := "unavailable"
+		if errors.Is(err, idperr.ErrInvalidCredentials) {
+			status = http.StatusUnauthorized
+			code = "google_identity_mismatch"
+		}
+		fail(c, status, code, "")
 		return
 	}
 	var tenantID string

@@ -22,7 +22,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (cookieJar.has(name) ? { name, value: cookieJar.get(name) } : undefined),
     set: cookieSet,
-    getAll: () => [],
+    getAll: () => [...cookieJar].map(([name,value])=>({name,value})),
   }),
 }));
 
@@ -252,11 +252,12 @@ describe("GET /auth/google/callback — refusals", () => {
   });
 
   it("Google's own error param goes to /login?error=google_failed", async () => {
+    respond(401,{error:"google_failed"});
     const loc = location(await call("?error=access_denied&state=sealed"));
 
     expect(loc.pathname).toBe("/login");
     expect(loc.searchParams.get("error")).toBe("google_failed");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toMatchObject({cancelled:true,state:"sealed"});
   });
 
   it.each([
@@ -267,7 +268,7 @@ describe("GET /auth/google/callback — refusals", () => {
     ],
     ["backend error", () => respond(401, { error: "no_account" })],
     ["store-named error", () => respond(401, { error: "google_failed", store_slug: "bondi" })],
-    ["Google error param", () => {}, "?error=access_denied&state=sealed"],
+    ["Google error param", () => respond(401,{error:"google_failed"}), "?error=access_denied&state=sealed"],
     ["missing binding", () => cookieJar.clear()],
   ])("clears the binding cookie on %s", async (_name, arrange, search?: string) => {
     arrange();
@@ -333,4 +334,52 @@ it("does not treat an invalid CLI callback as a valid connection continuation", 
     },
   });
   expect(location(await call()).pathname).toBe("/pick-tenant");
+});
+
+describe("Google-only conversion callback", () => {
+  it("returns to the original Security page without replacing the current session", async () => {
+    cookieJar.set("m8_session", "current-session");
+    respond(200, {
+      data: {
+        kind: "linked",
+        return_to: "https://bondi-admin.dev.mark8ly.com/settings/security",
+      },
+    });
+    const res = await call();
+    expect(res.headers.get("location")).toBe(
+      "https://bondi-admin.dev.mark8ly.com/settings/security?google_linked=1",
+    );
+    expect(cookieNamed("m8_session")).toHaveLength(0);
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(init.headers.Cookie).toContain("m8_session=current-session");
+    expect(listMemberTenantsMock).not.toHaveBeenCalled();
+  });
+  it("refuses a linked response with an external destination", async () => {
+    respond(200, {
+      data: {
+        kind: "linked",
+        return_to: "https://attacker.example/settings/security",
+      },
+    });
+    const res = await call();
+    expect(location(res).hostname).toBe(HOST);
+    expect(location(res).searchParams.get("error")).toBe("invalid_state");
+  });
+});
+
+it('returns an incomplete conversion to Security so cleanup can be retried',async()=>{
+ respond(503,{error:'google_link_incomplete',link_return_to:'https://bondi-admin.dev.mark8ly.com/settings/security'});
+ const res=await call();
+ expect(res.headers.get('location')).toBe('https://bondi-admin.dev.mark8ly.com/settings/security?google_link_error=google_link_incomplete');
+ expect(cookieNamed('m8_session')).toHaveLength(0);
+});
+
+
+it('returns a verified cancellation to Security without changing the session',async()=>{
+ respond(200,{data:{kind:'link_cancelled',return_to:'https://bondi-admin.dev.mark8ly.com/settings/security'}});
+ const res=await call('?error=access_denied&state=sealed');
+ expect(res.headers.get('location')).toBe('https://bondi-admin.dev.mark8ly.com/settings/security?google_link_cancelled=1');
+ expect(cookieNamed('m8_session')).toHaveLength(0);
+ const [,init]=fetchMock.mock.calls[0]!;
+ expect(JSON.parse(init.body)).toMatchObject({cancelled:true,state:'sealed',binding:'bind-1'});
 });

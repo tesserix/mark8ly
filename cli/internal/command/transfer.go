@@ -90,7 +90,7 @@ type streamResult struct {
 	duration time.Duration
 }
 
-func (s streamResult) write(ctx context.Context, out io.Writer) error {
+func (s streamResult) write(ctx context.Context, out io.Writer, machine bool) error {
 	// Lambda gateways can buffer SSE; polling the same authorized snapshot also rechecks membership on every read.
 	path := strings.TrimSuffix(s.path, "/stream")
 	raw, err := s.client.get(ctx, path)
@@ -98,7 +98,7 @@ func (s streamResult) write(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	emit := func(data []byte) error {
-		return json.NewEncoder(out).Encode(map[string]any{"event": "progress", "data": json.RawMessage(data)})
+		return writeOutput(out, map[string]any{"event": "progress", "data": json.RawMessage(data)}, machine, []string{"stream"})
 	}
 	if err := emit(raw); err != nil {
 		return err
@@ -140,7 +140,7 @@ func safeJSON(raw []byte) json.RawMessage {
 		case map[string]any:
 			for key, val := range item {
 				lower := strings.ToLower(key)
-				if strings.Contains(lower, "secret") || lower == "api_key" || lower == "token" || lower == "access_token" || lower == "refresh_token" || strings.Contains(lower, "upload_url") {
+				if strings.Contains(lower, "secret") || lower == "plaintext" || lower == "api_key" || lower == "token" || lower == "access_token" || lower == "refresh_token" || strings.Contains(lower, "upload_url") {
 					item[key] = "[redacted; use --output FILE]"
 				} else {
 					item[key] = clean(val)
@@ -177,4 +177,75 @@ func transferExit(status int) int {
 	default:
 		return 5
 	}
+}
+
+func (c *client) multipartRequest(ctx context.Context, path, manifest string, in io.Reader, op operation) (json.RawMessage, error) {
+	raw, err := jsonBody(manifest, in)
+	if err != nil {
+		return nil, err
+	}
+	var payload struct {
+		Fields map[string]string `json:"fields"`
+		Files  map[string]string `json:"files"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&payload) != nil || len(payload.Files) == 0 {
+		return nil, fail("invalid_body", "multipart manifest requires fields and files objects", 2)
+	}
+	var schemas map[string]struct {
+		Fields []struct {
+			Name string `json:"name"`
+			Type string `json:"type"`
+		} `json:"fields"`
+	}
+	if err := json.Unmarshal(inputSchemaJSON, &schemas); err != nil {
+		return nil, err
+	}
+	allowed := map[string]string{}
+	for _, f := range schemas[op.Input].Fields {
+		allowed[f.Name] = f.Type
+	}
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for name, value := range payload.Fields {
+		if allowed[name] != "string" {
+			return nil, fail("invalid_body", "unknown multipart text field; use schema for supported parameters", 2)
+		}
+		if err := writer.WriteField(name, value); err != nil {
+			return nil, err
+		}
+	}
+	for name, file := range payload.Files {
+		if allowed[name] != "file" {
+			return nil, fail("invalid_body", "unknown multipart file field; use schema for supported parameters", 2)
+		}
+		f, err := os.Open(file)
+		if err != nil {
+			return nil, fail("invalid_file", "cannot read multipart file", 2)
+		}
+		data, readErr := io.ReadAll(io.LimitReader(f, 4*1024*1024+1))
+		closeErr := f.Close()
+		if readErr != nil || closeErr != nil || len(data) > 4*1024*1024 {
+			return nil, fail("invalid_file", "multipart file cannot be read or exceeds 4 MiB", 2)
+		}
+		part, err := writer.CreateFormFile(name, filepath.Base(file))
+		if err != nil {
+			return nil, err
+		}
+		if _, err := part.Write(data); err != nil {
+			return nil, err
+		}
+		if body.Len() > 4*1024*1024 {
+			return nil, fail("invalid_file", "multipart body exceeds 4 MiB", 2)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		return nil, err
+	}
+	if body.Len() > 4*1024*1024 {
+		return nil, fail("invalid_file", "multipart body exceeds 4 MiB", 2)
+	}
+	result, err := c.requestContent(ctx, "POST", path, body.Bytes(), writer.FormDataContentType())
+	return json.RawMessage(result), err
 }

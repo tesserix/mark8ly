@@ -21,7 +21,7 @@ func TestCompiledDiscoveryAndUsageWorkWithoutCredentials(t *testing.T) {
 		{[]string{"version", "unexpected"}, 2}, {[]string{"schema", "unknown-resource"}, 2}, {[]string{"request", "PUT"}, 2},
 	} {
 		t.Run(tc.args[0]+"/"+filepath.Join(tc.args...), func(t *testing.T) {
-			cmd := exec.CommandContext(context.Background(), binary, tc.args...)
+			cmd := exec.CommandContext(context.Background(), binary, append([]string{"--json"}, tc.args...)...)
 			cmd.Env = append(os.Environ(), "MARK8LY_CONFIG_DIR="+filepath.Join(t.TempDir(), "credentials"))
 			out, err := cmd.CombinedOutput()
 			code := 0

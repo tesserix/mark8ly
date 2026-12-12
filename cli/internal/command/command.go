@@ -49,8 +49,9 @@ type session struct {
 	Token    string   `json:"token"`
 }
 
-// Run writes JSON results to stdout and safe JSON errors to stderr.
+// Run writes readable results by default; --json selects machine output.
 func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer, dir string) int {
+	args, machine := outputArguments(args)
 	result, err := run(ctx, args, in, dir, errOut)
 	if err != nil {
 		e := &failure{Code: "local_error", Message: "local operation failed", exit: 1}
@@ -58,21 +59,25 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		if errors.As(err, &known) {
 			e = known
 		}
-		_ = json.NewEncoder(errOut).Encode(map[string]any{"error": e})
+		if writeErr := writeFailure(errOut, e, machine, args); writeErr != nil {
+			return 1
+		}
 		return e.exit
 	}
 	if stream, ok := result.(streamResult); ok {
-		if err := stream.write(ctx, out); err != nil {
+		if err := stream.write(ctx, out, machine); err != nil {
 			var detail *failure
 			if errors.As(err, &detail) {
-				_ = json.NewEncoder(errOut).Encode(map[string]any{"error": detail})
+				if writeErr := writeFailure(errOut, detail, machine, args); writeErr != nil {
+					return 1
+				}
 				return detail.exit
 			}
 			return 6
 		}
 		return 0
 	}
-	if err := json.NewEncoder(out).Encode(result); err != nil {
+	if err := writeOutput(out, result, machine, args); err != nil {
 		return 1
 	}
 	return 0
@@ -211,9 +216,9 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 		return map[string]any{"logged_out": true, "remote_revoked": false}, nil
 	case "auth status", "stores list", "stores use", "api get", "api request", "api upload", "api download", "api stream", "api import":
 		var selector, admin, path *string
-		var method, file, productID, alt, kind, output, mapping string
+		var method, file, productID, alt, kind, output, mapping, multipartManifest string
 		duration := 10 * time.Second
-		if args[0] == "api" {
+		if args[0] == "api" && (args[1] == "get" || args[1] == "request" || args[1] == "download") {
 			f.StringVar(&output, "output", "", "")
 		}
 		if args[0] == "api" && args[1] == "stream" {
@@ -237,6 +242,7 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 		}
 		if args[0] == "api" && args[1] == "request" {
 			f.StringVar(&method, "method", "", "")
+			f.StringVar(&multipartManifest, "multipart", "", "")
 			f.StringVar(&file, "file", "", "")
 		}
 		if args[0] == "api" {
@@ -334,6 +340,20 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 			}
 			if transport == "download" || transport == "stream" || transport == "websocket" {
 				return nil, fail("usage", "use download PATH --output FILE, or stream PATH for the setup-progress feed", 2)
+			}
+
+			if transport == "multipart" {
+				if multipartManifest == "" || file != "" || output != "" {
+					return nil, fail("usage", "use request POST PATH --multipart MANIFEST (or import-products for CSV)", 2)
+				}
+				data, err := c.multipartRequest(ctx, basePath+relative, multipartManifest, in, op)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"store_id": s.Store.ID, "response": safeJSON(data)}, nil
+			}
+			if multipartManifest != "" {
+				return nil, fail("usage", "--multipart requires a multipart operation; use schema", 2)
 			}
 			var body []byte
 			if method != "GET" {

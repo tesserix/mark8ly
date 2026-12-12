@@ -45,7 +45,7 @@ func TestLocalBrowserLoginReceivesWebCryptoTokenAutomatically(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	dir := filepath.Join(t.TempDir(), "credentials")
-	cmd := exec.CommandContext(ctx, binary, "login", "https://wear-your-art-admin.mark8ly.com", "--api-url", api.URL, "--login-origin", api.URL, "--no-browser")
+	cmd := exec.CommandContext(ctx, binary, "--json", "login", "https://wear-your-art-admin.mark8ly.com", "--api-url", api.URL, "--login-origin", api.URL, "--no-browser")
 	cmd.Env = append(os.Environ(), "MARK8LY_CONFIG_DIR="+dir)
 	var output bytes.Buffer
 	cmd.Stdout = &output

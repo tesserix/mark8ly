@@ -117,8 +117,8 @@ func commandHelp(name string) any {
 		"stream":          "mark8ly stream dashboard/setup-progress/stream [--duration 10s]",
 		"import-products": "mark8ly import-products FILE [--mapping FILE]",
 		"login":           "mark8ly login ADMIN_URL [--no-browser] [--token-stdin] [--api-url ORIGIN] [--login-origin ORIGIN]",
-		"get":             "mark8ly get 'RESOURCE?key=value'",
-		"request":         "mark8ly request GET|POST|PUT|PATCH|DELETE PATH [--file FILE|-] [--output FILE]",
+		"get":             "mark8ly get 'RESOURCE?key=value' [--output FILE]",
+		"request":         "mark8ly request GET|POST|PUT|PATCH|DELETE PATH [--file FILE|- | --multipart MANIFEST|-] [--output FILE]",
 		"upload":          "mark8ly upload IMAGE (--product ID [--alt TEXT] [--position N] | --kind logo|favicon|hero)",
 		"schema":          "mark8ly schema [PATH_OR_RESOURCE]",
 		"version":         "mark8ly version [--server]",
@@ -127,9 +127,10 @@ func commandHelp(name string) any {
 	if usage, ok := usages[name]; ok {
 		flags := map[string][]map[string]any{
 			"download":        {{"name": "--output", "type": "path", "required": true, "description": "Create a private file without overwriting an existing file; limit 64 MiB"}},
-			"stream":          {{"name": "--duration", "type": "duration", "default": "10s", "description": "Watch SSE events as JSON lines for at most 15 seconds"}},
+			"stream":          {{"name": "--duration", "type": "duration", "default": "10s", "description": "Watch setup progress for at most 15 seconds; --json selects JSON lines"}},
 			"import-products": {{"name": "--mapping", "type": "JSON filename", "description": "Optional source-column to canonical-field mapping; multipart total limit 4 MiB"}},
-			"request":         {{"name": "--file", "type": "path or -", "required": "POST, PUT, PATCH", "description": "Read a JSON object from a file or stdin. Use stdin for credential settings; body values are never command-line flags."}},
+			"get":             {{"name": "--output", "type": "path", "description": "Save the full private response to a new 0600 file"}},
+			"request":         {{"name": "--output", "type": "path", "description": "Save the full private response to a new 0600 file"}, {"name": "--multipart", "type": "path or -", "description": "Manifest with fields text values and files local paths for supported multipart endpoints; use stdin for sensitive metadata"}, {"name": "--file", "type": "path or -", "required": "POST, PUT, PATCH", "description": "Read a JSON object from a file or stdin. Use stdin for credential settings; body values are never command-line flags."}},
 			"upload":          {{"name": "--product", "type": "string", "description": "ID of a product in the active store"}, {"name": "--kind", "type": "logo|favicon|hero", "description": "Upload and set a branding image instead of a product image"}, {"name": "--alt", "type": "string", "default": "", "description": "Accessible description for a product image"}, {"name": "--position", "type": "integer", "default": 0, "description": "Product image ordering, starting at zero"}},
 			"login":           {{"name": "--no-browser", "type": "boolean", "default": false, "description": "Print the sign-in URL and wait on this machine"}, {"name": "--token-stdin", "type": "boolean", "default": false, "description": "Import an existing CLI grant from stdin"}, {"name": "--api-url", "type": "origin", "description": "Pin an API origin explicitly for development"}, {"name": "--login-origin", "type": "origin", "description": "Override browser origin for controlled local integration tests"}},
 			"version":         {{"name": "--server", "type": "boolean", "default": false, "description": "Read version and source revision from the active store's API origin"}},
@@ -141,7 +142,7 @@ func commandHelp(name string) any {
 			"schema":  {"mark8ly schema products", "mark8ly schema settings/payments"},
 			"login":   {"mark8ly login https://new-demo-store-admin.dev.mark8ly.com"},
 		}
-		return map[string]any{"flags": flags[name], "examples": examples[name], "command": name, "usage": usage, "discovery": "mark8ly schema RESOURCE lists methods, path parameters, examples, input fields and backend validation rules", "output": "JSON on stdout; errors and browser progress on stderr", "writes": "require explicit configuration approval at browser login; no automatic retries; read state before retrying an unknown outcome"}
+		return map[string]any{"flags": flags[name], "examples": examples[name], "command": name, "usage": usage, "discovery": "mark8ly schema RESOURCE lists methods, path parameters, examples, input fields and backend validation rules", "output": "Readable text by default; --json selects JSON output for scripts. Errors and browser progress use stderr.", "writes": "require explicit configuration approval at browser login; no automatic retries; read state before retrying an unknown outcome"}
 	}
 	return help()
 }

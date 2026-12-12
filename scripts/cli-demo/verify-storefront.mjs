@@ -11,6 +11,15 @@ try {
   page.on('pageerror', (error) => errors.push(error.name));
   const response = await page.goto(origin, { waitUntil: 'domcontentloaded' });
   if (response.status() !== 200) throw new Error('Storefront homepage did not return 200');
+  // Public branding uses a five-minute cache; reload until the saved configuration propagates.
+  await expect.poll(async () => {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    return page.getByRole('heading', { name: 'Made for everyday adventures.', exact: true }).count();
+  }, { timeout: 360_000, intervals: [1_000, 3_000, 5_000] }).toBe(1);
+  await expect(page.getByRole('link', {name:'Our story',exact:true})).toHaveAttribute('href','/pages/about');
+  await expect(page.getByRole('heading',{name:'Small essentials. More possibilities.',exact:true})).toBeVisible();
+  await expect(page.locator('footer').getByRole('link',{name:'Shop the collection',exact:true})).toHaveAttribute('href','/products');
+  await expect(page.locator('meta[property="og:image"]').first()).toHaveAttribute('content', /cdn\.dev\.mark8ly\.com/);
   await expect(page.getByText('Canvas Adventure Backpack', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Everyday Ceramic Mug', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Weekend Trail Sneakers', { exact: true }).first()).toBeVisible();
@@ -32,7 +41,7 @@ try {
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await expect(page.getByText('Canvas Adventure Backpack', { exact: true }).first()).toBeVisible();
   await page.screenshot({ path: path.join(output, 'mobile.png'), fullPage: true });
-  console.log(JSON.stringify({ origin, verified: ['homepage', '3 product cards', 'uploaded images', 'product detail', 'add-to-cart availability', 'published content pages', 'mobile layout'], loadedImages: images.filter((image) => image.loaded).length, browserErrors: errors, screenshots: output }));
+  console.log(JSON.stringify({ origin, verified: ['homepage hero and story', 'footer navigation', 'SEO social image', '3 product cards', 'uploaded images', 'product detail', 'add-to-cart availability', 'published content pages', 'mobile layout'], loadedImages: images.filter((image) => image.loaded).length, browserErrors: errors, screenshots: output }));
 } finally {
   await browser.close();
 }

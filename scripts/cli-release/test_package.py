@@ -13,13 +13,20 @@ SCRIPT = ROOT / 'scripts/cli-release/package.py'
 
 
 class PackageTest(unittest.TestCase):
+    def test_semantic_version_gets_a_stable_tag_and_subsequent_builds_keep_it(self):
+        from publish import release_tag
+        revision = 'a' * 40
+        self.assertEqual(release_tag('1.0.0', revision, None), 'v1.0.0')
+        self.assertEqual(release_tag('1.0.0', revision, revision), 'v1.0.0')
+        self.assertEqual(release_tag('1.0.0', revision, 'b' * 40), 'v1.0.0+build.aaaaaaaaaaaa')
+
     def test_publication_refuses_wrong_source_and_tampered_downloads(self):
         from package import TARGETS
         from publish import verify
         with tempfile.TemporaryDirectory() as temp:
             dest = pathlib.Path(temp)
             revision = 'a' * 40
-            manifest = dict(version='0.3.0', protocol=1, revision=revision, targets=list(TARGETS))
+            manifest = dict(version='1.0.0', protocol=1, revision=revision, targets=list(TARGETS))
             (dest / 'build.json').write_text(json.dumps(manifest))
             for target in TARGETS:
                 (dest / ('mark8ly_' + target.replace('/', '_') + '.tar.gz')).write_bytes(b'fixture archive')
@@ -49,7 +56,7 @@ class PackageTest(unittest.TestCase):
                 self.assertEqual(set(tf.getnames()), {'mark8ly', 'README.md'})
                 self.assertTrue(tf.getmember('mark8ly').mode & 0o111)
                 tf.extractall(dest / 'unpacked', filter='data')
-            result = subprocess.check_output([str(dest / 'unpacked/mark8ly'), 'version'], text=True)
+            result = subprocess.check_output([str(dest / 'unpacked/mark8ly'), 'version', '--json'], text=True)
             version = json.loads(result)
             self.assertEqual(version['revision'], revision)
             self.assertEqual(version['version'], manifest['version'])

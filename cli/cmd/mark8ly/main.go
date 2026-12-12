@@ -14,8 +14,7 @@ func main() {
 	if dir == "" {
 		base, err := os.UserConfigDir()
 		if err != nil {
-			_, _ = os.Stderr.WriteString("{\"error\":{\"code\":\"credential_storage\",\"message\":\"cannot locate user configuration directory\"}}\n")
-			os.Exit(1)
+			os.Exit(command.StartupError(os.Args[1:], os.Stderr))
 		}
 		dir = filepath.Join(base, "mark8ly")
 	}

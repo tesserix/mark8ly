@@ -1,6 +1,6 @@
-# CLI 0.3.0 on AWS development
+# CLI 1.0.0 on AWS development
 
-The CLI and admin bridge use semantic version **0.3.0**, protocol **1**. The current development account is `737498657979`, region `ap-south-1`, profile `tesserix-development`. The target store is `https://new-demo-store-admin.dev.mark8ly.com/`. The earlier read-only bridge is superseded by explicit read/configuration/advanced grants. See [the complete CLI walkthrough](end-to-end-development.md) for commands, parameters and acceptance evidence.
+The CLI and admin bridge use semantic version **1.0.0**, protocol **1**. The current development account is `737498657979`, region `ap-south-1`, profile `tesserix-development`. The target store is `https://new-demo-store-admin.dev.mark8ly.com/`. The earlier read-only bridge is superseded by explicit read/configuration/advanced grants. See [the complete CLI walkthrough](end-to-end-development.md) for commands, parameters and acceptance evidence.
 
 ## Authentication and store binding
 

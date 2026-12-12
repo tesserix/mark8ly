@@ -1,0 +1,63 @@
+{
+  "tagline": "Made for everyday adventures.",
+  "announcement_link": "/pages/shipping",
+  "footer_tagline": "Simple essentials for everyday adventures.",
+  "seo_default_description": "Explore everyday bags, drinkware and footwear at New Demo Store. A development demo with sample products and test checkout.",
+  "footer_sections": [
+    {
+      "label": "Shop",
+      "items": [
+        {
+          "label": "Shop the collection",
+          "kind": "url",
+          "url": "/products"
+        },
+        {
+          "label": "Your cart",
+          "kind": "url",
+          "url": "/cart"
+        }
+      ]
+    },
+    {
+      "label": "Our store",
+      "items": [
+        {
+          "label": "About New Demo Store",
+          "kind": "page",
+          "page_slug": "about"
+        },
+        {
+          "label": "Contact us",
+          "kind": "page",
+          "page_slug": "contact"
+        }
+      ]
+    },
+    {
+      "label": "Helpful information",
+      "items": [
+        {
+          "label": "Shipping and delivery",
+          "kind": "page",
+          "page_slug": "shipping"
+        },
+        {
+          "label": "Returns policy",
+          "kind": "page",
+          "page_slug": "returns"
+        },
+        {
+          "label": "Privacy policy",
+          "kind": "page",
+          "page_slug": "privacy"
+        },
+        {
+          "label": "Terms of service",
+          "kind": "page",
+          "page_slug": "terms"
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { issueCLIGrant, readCLIGrant, handleCLIRead } from "./cli-session";
+import operations from "../../../../cli/internal/command/operations.json";
+import inputSchemas from "../../../../cli/internal/command/input-schemas.json";
 import { fetchSession } from "./session";
 vi.mock("./session", () => ({ fetchSession: vi.fn() }));
 const session = {
@@ -271,47 +273,54 @@ it("pins general settings to the approved store and derives the platform actor f
   });
 });
 
-it("returns safe validation field names without upstream messages or credentials", async () => {
-  const token = issueCLIGrant(
-    "synthetic-browser-session",
-    session,
-    store,
-    "https://admin.mark8ly.com",
-    true,
-  );
-  const upstream = vi.fn(async (url: string) =>
-    url.endsWith("/stores")
-      ? Response.json({ data: [store] })
-      : Response.json(
-          {
-            error: "validation_failed",
-            message: "upstream-private-payload",
-            details: {
-              field: "support_email",
-              value: "upstream-private-value",
+it.each([
+  ["support_email", "support_email"],
+  ["personalisation_field.price_delta", "price_delta"],
+  ["private-unknown-field", ""],
+])(
+  "returns safe validation field %s without upstream messages or credentials",
+  async (candidate, expected) => {
+    const token = issueCLIGrant(
+      "synthetic-browser-session",
+      session,
+      store,
+      "https://admin.mark8ly.com",
+      true,
+    );
+    const upstream = vi.fn(async (url: string) =>
+      url.endsWith("/stores")
+        ? Response.json({ data: [store] })
+        : Response.json(
+            {
+              error: "validation_failed",
+              message: "upstream-private-payload",
+              details: {
+                field: candidate,
+                value: "upstream-private-value",
+              },
             },
-          },
-          { status: 400 },
-        ),
-  );
-  const response = await handleCLIRead(
-    new Request("https://admin.mark8ly.com/api/cli/stores/store-a/branding", {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ support_email: "demo@example.test" }),
-    }),
-    ["stores", store.id, "branding"],
-    upstream,
-  );
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({
-    error: "invalid_parameters",
-    field: "support_email",
-  });
-});
+            { status: 400 },
+          ),
+    );
+    const response = await handleCLIRead(
+      new Request("https://admin.mark8ly.com/api/cli/stores/store-a/branding", {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ support_email: "demo@example.test" }),
+      }),
+      ["stores", store.id, "branding"],
+      upstream,
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "invalid_parameters",
+      ...(expected ? { field: expected } : {}),
+    });
+  },
+);
 
 it("keeps management commands separate from configuration grants and preserves authorized downloads", async () => {
   const configure = issueCLIGrant(
@@ -427,3 +436,182 @@ it("only permits an explicitly named copy target among the current authorized ac
     upstream.mock.calls.filter(([url]) => !url.endsWith("/stores")),
   ).toHaveLength(1);
 });
+
+// Contract forwarding is separate from provider/database business acceptance.
+it.each(operations)(
+  "dispatches $method $path with pinned identity and consent",
+  async (op) => {
+    process.env.PLATFORM_INTERNAL_AUTH_SECRET = "synthetic-platform-secret";
+    const path = op.path
+      .split("/")
+      .map((part) =>
+        part.startsWith(":") ? `fixture-${part.slice(1)}` : part,
+      );
+    const schema = inputSchemas as Record<
+      string,
+      { fields: { name: string; type: string }[] }
+    >;
+    const fields = "input" in op ? (schema[op.input!]?.fields ?? []) : [];
+    let body: Record<string, unknown> = Object.fromEntries(
+      fields.map((field) => [field.name, `fixture-${field.name}`]),
+    );
+    if (op.path === "general")
+      body = { name: "Demo", timezone: "UTC", storefront_theme: "split-hero" };
+    if (op.path === "products/:id/copy") body.target_store_id = store.id;
+    const query = new URLSearchParams();
+    if ("query" in op)
+      for (const field of schema[op.query!]?.fields ?? [])
+        query.append(field.name, "fixture value + &");
+    const suffix = query.size ? `?${query}` : "";
+    const request = (token: string) => {
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${token}`,
+        "X-Tenant-Id": "attacker",
+      };
+      let data: BodyInit | undefined;
+      if (op.method !== "GET") {
+        if ("transport" in op && op.transport === "multipart") {
+          const form = new FormData();
+          if (op.path === "csv-imports")
+            form.set(
+              "file",
+              new Blob(["title,sku\nDemo,DEMO\n"]),
+              "products.csv",
+            );
+          else
+            for (const field of fields) {
+              if (field.type === "file")
+                form.set(
+                  field.name,
+                  new Blob(["synthetic-file"]),
+                  "fixture.dat",
+                );
+              else form.set(field.name, `fixture-${field.name}`);
+            }
+          data = form;
+        } else {
+          headers["Content-Type"] = "application/json";
+          data = JSON.stringify(body);
+        }
+      }
+      return new Request(
+        `https://admin.mark8ly.com/api/cli/stores/${store.id}/${path.join("/")}${suffix}`,
+        { method: op.method, headers, body: data },
+      );
+    };
+    const upstream = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith("/stores"))
+        return Response.json({ data: [{ ...store, status: "active" }] });
+      if (op.path === "general") {
+        expect(url).toContain(`/internal/stores/${store.id}`);
+        if (op.method !== "GET")
+          expect(JSON.parse(init.body as string)).toEqual({
+            ...body,
+            uid: session.userId,
+          });
+        return Response.json({
+          data: { ...store, tenant_id: session.tenantId },
+        });
+      }
+      expect(url).toContain(
+        `/api/v1/admin/stores/${store.id}/${path.join("/")}${suffix}`,
+      );
+      expect(init.method).toBe(op.method);
+      expect(new Headers(init.headers).get("X-Tenant-Id")).toBe(
+        session.tenantId,
+      );
+      expect(new Headers(init.headers).get("Authorization")).toBeNull();
+      if (
+        op.method !== "GET" &&
+        !("transport" in op && op.transport === "multipart")
+      )
+        expect(JSON.parse(init.body as string)).toEqual(body);
+      if ("transport" in op && op.transport === "multipart") {
+        const form = await new Response(init.body, {
+          headers: init.headers,
+        }).formData();
+        if (op.path === "csv-imports")
+          expect(await (form.get("file") as Blob).text()).toBe(
+            "title,sku\nDemo,DEMO\n",
+          );
+        else
+          for (const field of fields) {
+            if (field.type === "file")
+              expect(await (form.get(field.name) as Blob).text()).toBe(
+                "synthetic-file",
+              );
+            else expect(form.get(field.name)).toBe(`fixture-${field.name}`);
+          }
+      }
+      if ("transport" in op && op.transport === "download")
+        return new Response("fixture bytes", {
+          headers: { "Content-Type": "text/csv" },
+        });
+      if ("transport" in op && op.transport === "stream")
+        return new Response("data: fixture\n\n", {
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      return Response.json({ id: "fixture" });
+    });
+    const relative = ["stores", store.id, ...path];
+    const writable = issueCLIGrant(
+      "synthetic-browser-session",
+      session,
+      store,
+      "https://admin.mark8ly.com",
+      true,
+      true,
+    );
+    const response = await handleCLIRead(request(writable), relative, upstream);
+    const websocket = "transport" in op && op.transport === "websocket";
+    expect(response.status).toBe(websocket ? 406 : 200);
+    expect(
+      upstream.mock.calls.filter(([url]) => !url.endsWith("/stores")),
+    ).toHaveLength(websocket ? 0 : 1);
+    if (("scope" in op && op.scope === "manage") || op.method !== "GET") {
+      upstream.mockClear();
+      expect(
+        (await handleCLIRead(request(grant), relative, upstream)).status,
+      ).toBe(403);
+      expect(
+        upstream.mock.calls.filter(([url]) => !url.endsWith("/stores")),
+      ).toHaveLength(0);
+    }
+  },
+);
+
+it.each(["unknown", "duplicate", "wrong-type"])(
+  "rejects %s multipart credential fields before forwarding",
+  async (kind) => {
+    const token = issueCLIGrant(
+      "synthetic-browser-session",
+      session,
+      store,
+      "https://admin.mark8ly.com",
+      true,
+      true,
+    );
+    const form = new FormData();
+    form.set("p8", new Blob(["synthetic-key"]), "key.p8");
+    form.set("issuer_id", "issuer");
+    form.set("key_id", "key");
+    if (kind === "unknown") form.set("tenant_id", "attacker");
+    if (kind === "duplicate") form.append("key_id", "another");
+    if (kind === "wrong-type") form.set("p8", "string instead of file");
+    const upstream = vi.fn(async () => Response.json({ data: [store] }));
+    const response = await handleCLIRead(
+      new Request(
+        "https://admin.mark8ly.com/api/cli/stores/store-a/app-credentials/apple",
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: form,
+        },
+      ),
+      ["stores", store.id, "app-credentials", "apple"],
+      upstream,
+    );
+    expect(response.status).toBe(400);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  },
+);

@@ -184,6 +184,65 @@
       }
     ]
   },
+  "AuditLogsHandler.parseFilterQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:970",
+    "fields": [
+      {
+        "name": "user",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "action",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "resource_type",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "severity",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "date_from",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "date_to",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "page_size",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
   "BlockCustomerRequest": {
     "source": "services/marketplace-api/internal/handlers/admin/customers_dto.go:72",
     "fields": [
@@ -249,6 +308,46 @@
         "type": "*BulkParams",
         "required": false,
         "validation": ""
+      }
+    ]
+  },
+  "CLIFormApple": {
+    "source": "services/marketplace-api/internal/handlers/admin/app_routes.go:24",
+    "fields": [
+      {
+        "name": "p8",
+        "type": "file",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "issuer_id",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "key_id",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "CLIFormGoogle": {
+    "source": "services/marketplace-api/internal/handlers/admin/app_routes.go:25",
+    "fields": [
+      {
+        "name": "service_account_json",
+        "type": "file",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "package_name",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
       }
     ]
   },
@@ -3350,11 +3449,51 @@
       }
     ]
   },
+  "appaddon.PurchaseRequest": {
+    "source": "services/marketplace-api/internal/billing/appaddon/handler.go:71",
+    "fields": [
+      {
+        "name": "apple_4_2_6_acknowledged",
+        "type": "bool",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "attestation_text",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
   "applyPromoRequest": {
     "source": "services/marketplace-api/internal/handlers/admin/promo.go:50",
     "fields": [
       {
         "name": "code",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      }
+    ]
+  },
+  "attestationBody": {
+    "source": "services/marketplace-api/internal/handlers/admin/tax.go:124",
+    "fields": [
+      {
+        "name": "country",
+        "type": "string",
+        "required": true,
+        "validation": "required,len=2,oneof=US CA"
+      },
+      {
+        "name": "checkbox_text",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "checkbox_version",
         "type": "string",
         "required": true,
         "validation": "required"
@@ -3401,6 +3540,29 @@
       }
     ]
   },
+  "createAPIKeyBody": {
+    "source": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go:39",
+    "fields": [
+      {
+        "name": "label",
+        "type": "string",
+        "required": true,
+        "validation": "required,max=100"
+      },
+      {
+        "name": "scopes",
+        "type": "[]string",
+        "required": true,
+        "validation": "required,min=1"
+      },
+      {
+        "name": "rate_limit_per_min",
+        "type": "int",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
   "issueRefundRequest": {
     "source": "services/marketplace-api/internal/handlers/admin/refund.go:41",
     "fields": [
@@ -3421,6 +3583,34 @@
         "type": "string",
         "required": false,
         "validation": ""
+      }
+    ]
+  },
+  "loyaltyParsePaginationQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:664",
+    "fields": [
+      {
+        "name": "page",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      },
+      {
+        "name": "limit",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
+      }
+    ]
+  },
+  "parseRangeQuery": {
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:986",
+    "fields": [
+      {
+        "name": "range",
+        "type": "string",
+        "required": false,
+        "validation": "validated by handler/domain"
       }
     ]
   },
@@ -3454,6 +3644,28 @@
       {
         "name": "is_active",
         "type": "bool",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "revokeAPIKeyBody": {
+    "source": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go:196",
+    "fields": [
+      {
+        "name": "reason",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "rotateAPIKeyBody": {
+    "source": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go:151",
+    "fields": [
+      {
+        "name": "reason",
+        "type": "string",
         "required": false,
         "validation": ""
       }
@@ -3584,6 +3796,35 @@
       },
       {
         "name": "default_pickup_slot_end",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "submitTaxBody": {
+    "source": "services/marketplace-api/internal/handlers/admin/tax.go:45",
+    "fields": [
+      {
+        "name": "country",
+        "type": "string",
+        "required": true,
+        "validation": "required,len=2"
+      },
+      {
+        "name": "tax_id",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "business_name",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "billing_address",
         "type": "string",
         "required": false,
         "validation": ""

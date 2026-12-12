@@ -96,7 +96,7 @@ func TestProgressWatchWorksThroughBufferedGateways(t *testing.T) {
 	}))
 	defer server.Close()
 	var out bytes.Buffer
-	err := (streamResult{newClient(server.URL, "synthetic-grant"), "/dashboard/setup-progress/stream", time.Millisecond}).write(t.Context(), &out)
+	err := (streamResult{newClient(server.URL, "synthetic-grant"), "/dashboard/setup-progress/stream", time.Millisecond}).write(t.Context(), &out, true)
 	if err != nil || !strings.Contains(out.String(), `"percent":80`) {
 		t.Fatalf("progress=%s err=%v", out.String(), err)
 	}

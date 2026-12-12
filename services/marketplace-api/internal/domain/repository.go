@@ -75,8 +75,18 @@ func (gormRepository) Create(ctx context.Context, db *gorm.DB, d *CustomDomain) 
 }
 
 func (gormRepository) Update(ctx context.Context, db *gorm.DB, d *CustomDomain) error {
-	if err := db.WithContext(ctx).Save(d).Error; err != nil {
-		return fmt.Errorf("domain update: %w", err)
+	query := db.WithContext(ctx).Model(&CustomDomain{}).Where("id = ? AND store_id = ? AND tenant_id = ?", d.ID, d.StoreID, d.TenantID).Select("*")
+	omitted := []string{"ID", "CreatedAt"}
+	// Credentials are written on creation only; stale setup retries cannot restore a discarded token.
+	if d.CFAPITokenRef != "" {
+		omitted = append(omitted, "CFAPITokenRef")
+	}
+	result := query.Omit(omitted...).Updates(d)
+	if result.Error != nil {
+		return fmt.Errorf("domain update: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return apperrors.NotFound("custom domain")
 	}
 	return nil
 }

@@ -73,8 +73,9 @@ type ServiceConfig struct {
 	// what config.Validate forbids in prod.
 	ChallengeSecret string
 	// CnameTarget is the host merchants point their domain at; edge.mark8ly.com when empty.
-	CnameTarget string
-	Logger      *slog.Logger
+	CnameTarget     string
+	OwnershipTarget string
+	Logger          *slog.Logger
 }
 
 // Provisioner is the k8s provisioning interface consumed by Service.
@@ -104,6 +105,7 @@ type Service struct {
 	dns             DNSResolver
 	challengeSecret string
 	cnameTarget     string
+	ownershipTarget string
 	logger          *slog.Logger
 }
 
@@ -122,6 +124,7 @@ func NewService(cfg ServiceConfig) *Service {
 		dns:             dns,
 		challengeSecret: cfg.ChallengeSecret,
 		cnameTarget:     cmp.Or(cfg.CnameTarget, "edge.mark8ly.com"),
+		ownershipTarget: cfg.OwnershipTarget,
 		logger:          cfg.Logger,
 	}
 }
@@ -672,4 +675,9 @@ func (s *Service) ReconcilePending(ctx context.Context, limit int) error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+// OwnershipChallenge supplies the extra CloudFront proof needed when DNS flattens a CNAME.
+func (s *Service) OwnershipChallenge(d *CustomDomain) (string, string, bool) {
+	return "_cf-challenge." + d.Domain, s.ownershipTarget, d.DNSMethod == DNSMethodManual && d.SSLStatus != SSLStatusActive && s.ownershipTarget != ""
 }

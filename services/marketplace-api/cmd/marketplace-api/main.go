@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -690,6 +691,7 @@ func main() {
 		// outstanding domain token.
 		ChallengeSecret: cfg.EncryptionKey,
 		CnameTarget:     cnameTarget,
+		OwnershipTarget: ownershipTarget,
 		Logger:          log,
 	})
 	domainStoresRepo := stores.NewRepository(conn)
@@ -2527,7 +2529,12 @@ func main() {
 				log.Error("register "+name, "err", err)
 			}
 		}
+		var domainSetupMu sync.Mutex
 		addSweep("@every 1m", "custom domain setup", func(ctx context.Context) error {
+			if !domainSetupMu.TryLock() {
+				return nil
+			}
+			defer domainSetupMu.Unlock()
 			return domainSvc.ReconcilePending(ctx, 100)
 		})
 		if trackingSync != nil {

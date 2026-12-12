@@ -33,6 +33,15 @@ const TESSERIX_CALLERS = {
   backendTask: "mark8ly-production-backend-task",
 };
 
+// Tesserix platform-api (console operators) calls MarketplaceAdmin's platform routes over IAM:
+// its pinned role signs the request and sends the operator's Cognito access token. Production
+// only; the Go code (platformauth) reads these as PLATFORM_* env vars on that one function.
+const TESSERIX_FEDERATION = {
+  callerRoleArn: "arn:aws:iam::916521377677:role/tesserix-platform-api",
+  issuer: "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_HNHkFDM1t",
+  clientId: "h9m4eev3qhsjr3kgamlv20aim",
+};
+
 export default $config({
   app(input) {
     const stage = input?.stage ?? "";
@@ -259,8 +268,12 @@ export default $config({
           ).certificateArn;
         })()
       : undefined;
-    const domain = (name: string, aliases?: string[]) =>
-      prod ? { name, ...(aliases ? { aliases } : {}), dns: false as const, cert: siteCert } : { name, ...(aliases ? { aliases } : {}), dns };
+    // `redirects` (not `aliases`) for hosts that must send visitors to `name`: an alias serves the
+    // same pages on a second host, which search engines see as duplicate content.
+    const domain = (name: string, aliases?: string[], redirects?: string[]) => {
+      const extra = { ...(aliases ? { aliases } : {}), ...(redirects ? { redirects } : {}) };
+      return prod ? { name, ...extra, dns: false as const, cert: siteCert } : { name, ...extra, dns };
+    };
 
     // ─── Media: S3 behind cdn.<base> ────────────────────────────────────
     // Public product media is read through CloudFront only; buyer artwork (private) is only
@@ -754,9 +767,42 @@ export default $config({
       // Sessions and MFA (the former auth-bff) are on the admin API, which the backend serves.
       AUTH_BFF_URL: internal(8087),
     };
-    const marketplaceAdmin = api("MarketplaceAdmin", marketplaceBin, 8087, { ...lambdaEnv, ...catalogEnv, MODE: "admin" }, marketplaceSecrets, {
-      role: TESSERIX_CALLERS.marketplaceAdmin,
-    });
+    // Federation env goes on this function only (never lambdaEnv/marketplaceEnv): the Go code refuses
+    // to start with the role set outside Lambda, and the ECS backend serves the same routes over HTTP.
+    const federationEnv: Record<string, string> = prod
+      ? {
+          PLATFORM_FEDERATION_ROLE_ARN: TESSERIX_FEDERATION.callerRoleArn,
+          PLATFORM_COGNITO_ISSUER: TESSERIX_FEDERATION.issuer,
+          PLATFORM_COGNITO_CLIENT_ID: TESSERIX_FEDERATION.clientId,
+        }
+      : {};
+    // Do not rename this function: a new name replaces it and its URL, which leaves the sites unbuilt
+    // at `sst diff` and breaks the targeted migration deploy. Tesserix references its generated ARN.
+    const marketplaceAdmin = api(
+      "MarketplaceAdmin",
+      marketplaceBin,
+      8087,
+      { ...lambdaEnv, ...catalogEnv, ...federationEnv, MODE: "admin" },
+      marketplaceSecrets,
+      { role: TESSERIX_CALLERS.marketplaceAdmin },
+    );
+    if (prod) {
+      // Resource-policy half of the cross-account call, same conditions as tesserix-home's
+      // crossAccountUrlGrants: InvokeFunction only via the URL, so the role cannot hand the Invoke
+      // API a made-up function-URL event.
+      new aws.lambda.Permission("TesserixPlatformApiUrl", {
+        function: marketplaceAdmin.name,
+        action: "lambda:InvokeFunctionUrl",
+        principal: TESSERIX_FEDERATION.callerRoleArn,
+        functionUrlAuthType: "AWS_IAM",
+      });
+      new aws.lambda.Permission("TesserixPlatformApiInvoke", {
+        function: marketplaceAdmin.name,
+        action: "lambda:InvokeFunction",
+        principal: TESSERIX_FEDERATION.callerRoleArn,
+        invokedViaFunctionUrl: true,
+      });
+    }
     const marketplaceStorefront = api("MarketplaceStorefront", marketplaceBin, 8087, { ...lambdaEnv, MODE: "storefront" }, marketplaceSecrets);
 
     // ─── Next.js apps ───────────────────────────────────────────────────
@@ -768,12 +814,18 @@ export default $config({
     const storefrontUrl = noSlash(marketplaceStorefront.url);
     const apiHosts = $interpolate`${fnHost(marketplaceAdmin.url)},${fnHost(marketplaceStorefront.url)}`;
     // IAM-auth function URLs need both actions since AWS's late-2025 change; URL alone is refused.
-    const invokeApis = {
-      actions: ["lambda:InvokeFunctionUrl", "lambda:InvokeFunction"],
-      resources: [marketplaceAdmin.arn, marketplaceStorefront.arn],
-    };
+    // InvokeFunction is limited to calls through the URL: otherwise a site role could Invoke the
+    // function directly with a forged request context naming platform-api's role.
+    const invokeApis = [
+      { actions: ["lambda:InvokeFunctionUrl"], resources: [marketplaceAdmin.arn, marketplaceStorefront.arn] },
+      {
+        actions: ["lambda:InvokeFunction"],
+        resources: [marketplaceAdmin.arn, marketplaceStorefront.arn],
+        conditions: [{ test: "Bool", variable: "lambda:InvokedViaFunctionUrl", values: ["true"] }],
+      },
+    ];
     // `where` is the site's own domain, its route on a Router, or nothing (CloudFront URL only).
-    type Where = { domain?: { name: string; aliases?: string[] }; router?: { instance: sst.aws.Router; domain: string } };
+    type Where = { domain?: { name: string; aliases?: string[]; redirects?: string[] }; router?: { instance: sst.aws.Router; domain: string } };
     // Product analytics (PostHog Cloud EU), one "mark8ly" project (same as GKE) for production
     // and development. POSTHOG_ENVIRONMENT tags every event with the stage, and the project's
     // internal/test filter hides environment=development from insights. The key is the public
@@ -799,7 +851,7 @@ export default $config({
       new sst.aws.Nextjs(name, {
         path: `../../apps/${app}`,
         openNextVersion: "4.2.2", // 3.x image optimizer breaks on Next >=16.2.6 (sst#6867)
-        ...(where.domain ? { domain: domain(where.domain.name, where.domain.aliases) } : where),
+        ...(where.domain ? { domain: domain(where.domain.name, where.domain.aliases, where.domain.redirects) } : where),
         // SST ignores server.install for Next.js (the bundle is prebuilt), so the storefront's
         // watermark route had no sharp. Install the linux-arm64 build into a temp dir and merge it
         // in without overwriting (rsync: BSD cp -n exits 1 on a skip): npm --prefix on the bundle itself prunes every other package.
@@ -818,7 +870,7 @@ export default $config({
           API_SIGV4_HOSTS: tesserix && tesserixUrl ? $interpolate`${apiHosts},${new URL(tesserixUrl).hostname}` : apiHosts,
           ...(Object.keys(secrets).length ? asLambdaSsm(secrets) : {}),
         },
-        permissions: [invokeApis, ...(tesserix ? tesserixInvoke : []), ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
+        permissions: [...invokeApis, ...(tesserix ? tesserixInvoke : []), ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
         ...(tesserix && prod ? { transform: { server: (args: sst.aws.FunctionArgs) => void (args.transform = { ...args.transform, ...pinnedRole(tesserix.role) }) } } : {}),
       });
 
@@ -970,7 +1022,8 @@ export default $config({
     const onboardingSite = site(
       "Onboarding",
       "onboarding",
-      { domain: { name: base, aliases: [`www.${base}`] } },
+      // www redirects to the apex rather than serving a second copy of the marketing site.
+      { domain: { name: base, redirects: [`www.${base}`] } },
       {
         MARKETPLACE_API_URL: adminUrl,
         PLATFORM_API_URL: $interpolate`${adminUrl}/platform`,
@@ -1113,6 +1166,7 @@ export default $config({
       cdn: cdn.url,
       dbHost: db.host,
       marketplaceAdmin: marketplaceAdmin.url,
+      marketplaceAdminUrl: marketplaceAdmin.url,
       marketplaceStorefront: marketplaceStorefront.url,
       sellersPool: sellers.pool.id,
       shoppersPool: shoppers.pool.id,

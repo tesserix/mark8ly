@@ -45,6 +45,14 @@ remove mark8ly from GKE → mobile sign-in on Cognito.
    secrets, MCP key. Platform tickets, the announcements banner and the plan and promo catalogs
    come from Tesserix platform-api over IAM instead: production's pinned roles sign their calls,
    no secret involved (`TESSERIX_PLATFORM_API` in `infra/aws/sst.config.ts`).
+   The reverse direction (console operators managing tenants over IAM): production's
+   MarketplaceAdmin function admits Tesserix platform-api's role (`TESSERIX_FEDERATION`) through two
+   resource-policy statements (`TesserixPlatformApiUrl`, `TesserixPlatformApiInvoke`) and the
+   `PLATFORM_*` env vars, set on that function only. The function keeps SST's generated
+   name (`mark8ly-<stage>-MarketplaceAdminFunction-<hash>`); renaming it would replace the function
+   and its URL. The `marketplaceAdminUrl` stack output is the URL Tesserix's console is configured
+   with, and Tesserix references the production function's generated ARN. The sites' own invoke grant only allows
+   `lambda:InvokeFunction` via the function URL.
 
 ### Parameters in the prod account (`/mark8ly/production/…`, SecureString, console or stdin)
 

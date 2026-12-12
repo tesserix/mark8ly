@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { FaqAccordion, type FaqItem } from "@repo/ui/faq-accordion";
 
+import { breadcrumbJsonLd, jsonLdString } from "@/lib/seo/breadcrumbs";
+import { guidesForLanding, type LandingPath } from "@/lib/seo/related";
+
 import { MarketingPage } from "./primitives";
 
 /* ============================================================
@@ -68,6 +71,11 @@ export interface SeoSection {
 }
 
 export interface SeoLandingProps {
+  /**
+   * The page's own route. Drives the BreadcrumbList and the "further
+   * reading" links to related guides (lib/seo/related.ts).
+   */
+  path: LandingPath;
   eyebrow: string;
   title: ReactNode;
   lede: string;
@@ -153,6 +161,7 @@ function Breakdown({ breakdown }: { breakdown: SeoBreakdown }) {
 }
 
 export function SeoLanding({
+  path,
   eyebrow,
   title,
   lede,
@@ -180,11 +189,23 @@ export function SeoLanding({
     })),
   };
 
+  // The eyebrow is the page's short name ("Shopify alternative"), which
+  // is what the trail should read in a search result.
+  const breadcrumbs = breadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: eyebrow, path },
+  ]);
+  const relatedGuides = guidesForLanding(path);
+
   return (
     <MarketingPage>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbs) }}
       />
 
       {/* Hero — mirrors PageHero but carries its own CTA so the
@@ -334,6 +355,39 @@ export function SeoLanding({
               items={[...faq]}
               className="border-t border-border-subtle"
             />
+          </div>
+        </div>
+      </section>
+
+      {/* Further reading — the guides that answer what this page raises.
+          Before this the landing pages and guides never linked to each
+          other, only to the footer and the /guides hub. */}
+      <section className="border-t border-border-subtle py-16 sm:py-24">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="grid gap-12 lg:grid-cols-[1fr_2fr] lg:gap-16">
+            <div>
+              <p className="eyebrow mb-5">Further reading</p>
+              <h2 className="font-serif text-4xl font-medium leading-[1.05] tracking-[-0.02em] text-foreground">
+                Guides for this step.
+              </h2>
+            </div>
+            <ul className="divide-y divide-border-subtle border-t border-border-subtle">
+              {relatedGuides.map((g) => (
+                <li key={g.slug}>
+                  <Link
+                    href={`/guides/${g.slug}`}
+                    className="group flex items-baseline justify-between gap-6 py-5"
+                  >
+                    <span className="font-serif text-lg text-foreground group-hover:text-moss-700">
+                      {g.heading}
+                    </span>
+                    <span className="shrink-0 text-sm text-foreground-tertiary">
+                      {g.readingMinutes} min
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>

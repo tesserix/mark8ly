@@ -51,11 +51,11 @@ const LAST_MODIFIED: Readonly<Record<string, string>> = {
   "/help": "2026-12-08",
   "/integrations": "2026-12-08",
 
-  "/shopify-alternative": "2026-12-08",
-  "/ecommerce-for-makers": "2026-12-08",
-  "/sell-online-india": "2026-12-08",
-  "/sell-online-australia": "2026-12-08",
-  "/etsy-alternative": "2026-10-20",
+  "/shopify-alternative": "2026-12-12",
+  "/ecommerce-for-makers": "2026-12-12",
+  "/sell-online-india": "2026-12-12",
+  "/sell-online-australia": "2026-12-12",
+  "/etsy-alternative": "2026-12-12",
 
   "/legal": "2026-12-07",
   "/privacy": "2026-12-08",

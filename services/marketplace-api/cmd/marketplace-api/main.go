@@ -18,6 +18,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/notify"
 	platformserver "github.com/mark8ly/marketplace-api/internal/platform/server"
+	"github.com/mark8ly/platformauth"
 	"log/slog"
 	"net/http"
 	"os"
@@ -336,6 +337,14 @@ func main() {
 			log.Error("otel shutdown", "err", err)
 		}
 	}()
+
+	// The platform console's IAM caller identity on AWS; nil (HMAC only) when
+	// PLATFORM_FEDERATION_ROLE_ARN is unset. Half-configured refuses to start.
+	platformIAM, err := platformauth.IAMAuthFromEnv(context.Background())
+	if err != nil {
+		log.Error("platform admin: IAM caller identity", "err", err)
+		os.Exit(1)
+	}
 
 	m, err := mode.Parse(cfg.Mode)
 	if err != nil {
@@ -3114,6 +3123,7 @@ func main() {
 			Repo:                    auditRepo,
 			Logger:                  log,
 			Secret:                  cfg.PlatformAdminSecret,
+			IAM:                     platformIAM,
 			TenantDirectory:         tenantDirectoryClient,
 			OnboardingFunnel:        onboardingFunnelClient,
 			EstateCounts:            estateCountsClient,
@@ -3292,6 +3302,7 @@ func main() {
 				Repo:                    auditRepo,
 				Logger:                  log,
 				Secret:                  cfg.PlatformAdminSecret,
+				IAM:                     platformIAM,
 				TenantDirectory:         tenantDirectoryClient,
 				OnboardingFunnel:        onboardingFunnelClient,
 				EstateCounts:            estateCountsClient,

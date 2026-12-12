@@ -19,6 +19,7 @@ export const metadata: Metadata = {
 export default function SellOnlineIndiaPage() {
   return (
     <SeoLanding
+      path="/sell-online-india"
       eyebrow="Sell online in India"
       title={
         <>

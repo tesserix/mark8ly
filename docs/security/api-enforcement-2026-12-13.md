@@ -96,7 +96,9 @@ Do not delete an active writer's stream. New streams and newer ingestion are exc
 The apply operation pins the exact reviewed file SHA-256 and rechecks ingestion before
 any deletion. CloudWatch does not provide atomic conditional deletion: only run this
 against retired writers. Partial failures are resumable with the same approved plan;
-already-absent streams are ignored.
+already-absent streams are ignored. The workflow's optional `approved_plan_run` input
+downloads that prior metadata artifact for an exact-digest resume; it never enlarges
+the reviewed target list.
 
 Example read-only plan:
 

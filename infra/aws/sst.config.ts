@@ -1104,7 +1104,7 @@ export default $config({
       {},
     );
 
-    const originReadyDeps: $util.Resource[] = [originProof];
+    const originReadyDeps: $util.Input<$util.Resource>[] = [originProof];
     if (web) originReadyDeps.push(web.nodes.cdn.nodes.distribution);
     if (onboardingSite.nodes.cdn) originReadyDeps.push(onboardingSite.nodes.cdn.nodes.distribution);
     if (customDomains) originReadyDeps.push(customDomains.distribution);

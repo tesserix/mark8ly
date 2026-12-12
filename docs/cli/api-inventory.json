@@ -1,0 +1,3970 @@
+[
+  {
+    "file": "services/auth-bff/internal/adminhandoff/handler.go",
+    "line": 49,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/mint-from-admin-handoff",
+    "declared_handlers": "h.mint"
+  },
+  {
+    "file": "services/auth-bff/internal/autologin/handler.go",
+    "line": 54,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/auto-login",
+    "declared_handlers": "h.autoLogin"
+  },
+  {
+    "file": "services/auth-bff/internal/loginotp/handler.go",
+    "line": 61,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cg\u003e/otp/verify",
+    "declared_handlers": "h.verify"
+  },
+  {
+    "file": "services/auth-bff/internal/loginotp/handler.go",
+    "line": 62,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cg\u003e/otp/resend",
+    "declared_handlers": "h.resend"
+  },
+  {
+    "file": "services/auth-bff/internal/session/handler.go",
+    "line": 98,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/session",
+    "declared_handlers": "h.getSession"
+  },
+  {
+    "file": "services/auth-bff/internal/session/handler.go",
+    "line": 99,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/logout",
+    "declared_handlers": "h.logout"
+  },
+  {
+    "file": "services/auth-bff/internal/session/handler.go",
+    "line": 100,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/switch-tenant",
+    "declared_handlers": "h.switchTenant"
+  },
+  {
+    "file": "services/auth-bff/internal/session/handler.go",
+    "line": 101,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/switch-store",
+    "declared_handlers": "h.switchStore"
+  },
+  {
+    "file": "services/auth-bff/internal/session/handler.go",
+    "line": 102,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/mfa-challenge",
+    "declared_handlers": "h.mfaChallenge"
+  },
+  {
+    "file": "services/auth-bff/internal/session/handler.go",
+    "line": 103,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/me/providers",
+    "declared_handlers": "h.getMyProviders"
+  },
+  {
+    "file": "services/auth-bff/internal/session/handler.go",
+    "line": 109,
+    "function": "RegisterAPI",
+    "method": "GET",
+    "path": "\u003cmount\u003e/sessions",
+    "declared_handlers": "h.listSessions"
+  },
+  {
+    "file": "services/auth-bff/internal/session/handler.go",
+    "line": 110,
+    "function": "RegisterAPI",
+    "method": "DELETE",
+    "path": "\u003cmount\u003e/sessions/:id",
+    "declared_handlers": "h.revokeSession"
+  },
+  {
+    "file": "services/auth-bff/internal/session/internal_users.go",
+    "line": 58,
+    "function": "Register",
+    "method": "DELETE",
+    "path": "\u003cmount\u003e/users/:id",
+    "declared_handlers": "h.deleteUser"
+  },
+  {
+    "file": "services/auth-bff/internal/usermfa/handler.go",
+    "line": 32,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/mfa/status",
+    "declared_handlers": "h.status"
+  },
+  {
+    "file": "services/auth-bff/internal/usermfa/handler.go",
+    "line": 33,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/mfa/enable",
+    "declared_handlers": "h.enable"
+  },
+  {
+    "file": "services/auth-bff/internal/usermfa/handler.go",
+    "line": 34,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/mfa/verify",
+    "declared_handlers": "h.verify"
+  },
+  {
+    "file": "services/auth-bff/internal/usermfa/handler.go",
+    "line": 35,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/mfa/disable",
+    "declared_handlers": "h.disable"
+  },
+  {
+    "file": "services/auth-bff/pkg/httpserver/server.go",
+    "line": 27,
+    "function": "New",
+    "method": "GET",
+    "path": "\u003cmount\u003e/health",
+    "declared_handlers": "func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{\"status\": \"ok\"}) }"
+  },
+  {
+    "file": "services/marketplace-api/cmd/marketplace-api/main.go",
+    "line": 1905,
+    "function": "main",
+    "method": "POST",
+    "path": "\u003cmount\u003e/pubsub/merchant-push",
+    "declared_handlers": "pubsubPushHandler"
+  },
+  {
+    "file": "services/marketplace-api/cmd/marketplace-api/main.go",
+    "line": 1950,
+    "function": "main",
+    "method": "POST",
+    "path": "\u003cmount\u003e/webhooks/stripe-billing",
+    "declared_handlers": "stripeBillingWebhookHandler"
+  },
+  {
+    "file": "services/marketplace-api/cmd/marketplace-api/main.go",
+    "line": 1978,
+    "function": "main",
+    "method": "GET",
+    "path": "\u003cengine\u003e/api/v1/public/supported-countries",
+    "declared_handlers": "countryPublicHandler.ListSupported"
+  },
+  {
+    "file": "services/marketplace-api/cmd/marketplace-api/main.go",
+    "line": 1982,
+    "function": "main",
+    "method": "POST",
+    "path": "\u003cengine\u003e/pubsub/merchant-push",
+    "declared_handlers": "pubsubPushHandler"
+  },
+  {
+    "file": "services/marketplace-api/cmd/marketplace-api/main.go",
+    "line": 2039,
+    "function": "main",
+    "method": "GET",
+    "path": "\u003cengine\u003e/api/v1/storefront/resolve-domain",
+    "declared_handlers": "domainsHandler.ResolveDomain"
+  },
+  {
+    "file": "services/marketplace-api/cmd/marketplace-api/main.go",
+    "line": 2041,
+    "function": "main",
+    "method": "POST",
+    "path": "\u003cengine\u003e/webhooks/stripe-billing",
+    "declared_handlers": "stripeBillingWebhookHandler"
+  },
+  {
+    "file": "services/marketplace-api/internal/emailtemplates/handler.go",
+    "line": 61,
+    "function": "Register",
+    "method": "POST",
+    "path": "/internal/templates/refresh",
+    "declared_handlers": "h.refresh"
+  },
+  {
+    "file": "services/marketplace-api/internal/emailtemplates/handler.go",
+    "line": 62,
+    "function": "Register",
+    "method": "POST",
+    "path": "/internal/templates/:key/test",
+    "declared_handlers": "h.testSend"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go",
+    "line": 262,
+    "function": "RegisterAPIKeys",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/api-keys",
+    "declared_handlers": "plangate.RequireFeature(h.resolver, plangate.FeatureReadAPI, logger), fgaMw.RequireTenantRelation(authz.SubscriptionViewRole), h.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go",
+    "line": 266,
+    "function": "RegisterAPIKeys",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/api-keys",
+    "declared_handlers": "plangate.RequireFeature(h.resolver, plangate.FeatureFullAPI, logger), fgaMw.RequireTenantRelation(authz.SubscriptionEditRole), h.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go",
+    "line": 270,
+    "function": "RegisterAPIKeys",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/api-keys/:keyId/rotate",
+    "declared_handlers": "plangate.RequireFeature(h.resolver, plangate.FeatureFullAPI, logger), fgaMw.RequireTenantRelation(authz.SubscriptionEditRole), h.Rotate"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/apikeys_handler.go",
+    "line": 274,
+    "function": "RegisterAPIKeys",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/api-keys/:keyId",
+    "declared_handlers": "plangate.RequireFeature(h.resolver, plangate.FeatureFullAPI, logger), fgaMw.RequireTenantRelation(authz.SubscriptionEditRole), h.Revoke"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/app_routes.go",
+    "line": 20,
+    "function": "MountAppCredentialsRoutes",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/app-credentials/apple",
+    "declared_handlers": "h.PostApple"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/app_routes.go",
+    "line": 21,
+    "function": "MountAppCredentialsRoutes",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/app-credentials/google",
+    "declared_handlers": "h.PostGoogle"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/app_routes.go",
+    "line": 30,
+    "function": "MountAppAddOnRoutes",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/subscription/add-on/white-label-app",
+    "declared_handlers": "h.Purchase"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/arbitrage_appeal.go",
+    "line": 124,
+    "function": "RegisterArbitrageAppeal",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/arbitrage-appeal",
+    "declared_handlers": "fgaMw.RequireTenantRelation(authz.SubscriptionEditRole), h.Submit"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/cli_routes.go",
+    "line": 18,
+    "function": "RegisterCLIContext",
+    "method": "GET",
+    "path": "/api/v1/cli/context",
+    "declared_handlers": "func(c *gin.Context) { c.Header(\"Cache-Control\", \"no-store\") c.JSON(http.StatusOK, gin.H{\"data\": gin.H{ \"user_id\": c.GetString(\"user_id\"), \"tenant_id\": c.GetString(\"tenant_id\"), \"auth_method\": \"gip_bearer\", }}) }"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/domains_internal.go",
+    "line": 43,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cg\u003e/domains/:id/verify",
+    "declared_handlers": "h.Verify"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/domains_internal.go",
+    "line": 44,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cg\u003e/domains/:id/refresh-status",
+    "declared_handlers": "h.RefreshStatus"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 60,
+    "function": "RegisterAdminMobile",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/admin/account",
+    "declared_handlers": "deps.MobileAccountHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 66,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.StoresHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 75,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/dashboard",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.DashboardHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 83,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/products",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.ProductHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 84,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/products",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 85,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/products/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.ProductHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 86,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/products/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 93,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/products/:id/media/upload-url",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.MediaHandler.UploadURL"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 96,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/products/:id/media",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.MediaHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 99,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/products/:id/media/:mediaId",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.MediaHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 102,
+    "function": "RegisterAdminMobile",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/admin/stores/:storeId/products/:id/media/:mediaId",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.MediaHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 110,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/products/:id/variants/:variantId",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.VariantHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 119,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/categories",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.CategoryHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 123,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/categories",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CategoryHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 131,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole), deps.OrdersHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 134,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole), deps.OrdersHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 137,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/confirm",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.Confirm"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 140,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/fulfill",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.MarkFulfilled"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 143,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/cancel",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.Cancel"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 146,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/refund",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersRefundRole), deps.OrdersHandler.Refund"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 153,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/invoice/email",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.EmailInvoice"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 156,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/receipt/email",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.EmailReceipt"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 164,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/shipments",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 167,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/shipments",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole), deps.ShipmentsHandler.GetByOrder"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 170,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/shipments/:shipmentId/status",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.UpdateStatus"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 173,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/shipments/:shipmentId/label",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole), deps.ShipmentsHandler.DownloadLabel"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 176,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/shipments/:shipmentId/label/email",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.EmailLabel"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 179,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/shipments/:shipmentId/tracking/refresh",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.RefreshTracking"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 182,
+    "function": "RegisterAdminMobile",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/shipments/:shipmentId",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 185,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/shipments/:shipmentId/pickup/schedule",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.SchedulePickup"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 194,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/orders/:id/shipments/:shipmentId/cancel",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.CancelShipment"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 205,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/customers",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CustomersViewRole), deps.CustomersHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 208,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/customers/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CustomersViewRole), deps.CustomersHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 211,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/customers/:id/block",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CustomersEditRole), deps.CustomersHandler.Block"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 214,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/customers/:id/unblock",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CustomersEditRole), deps.CustomersHandler.Unblock"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 226,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/reviews",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsViewRole), deps.ReviewsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 229,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/reviews/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsViewRole), deps.ReviewsHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 232,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/reviews/:id/approve",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsEditRole), deps.ReviewsHandler.Approve"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 235,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/reviews/:id/reject",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsEditRole), deps.ReviewsHandler.Reject"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 238,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/reviews/:id/featured",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsEditRole), deps.ReviewsHandler.ToggleFeatured"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 241,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/reviews/:id/reply",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsEditRole), deps.ReviewsHandler.Reply"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 256,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/coupons",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.CouponHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 259,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/coupons",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CouponHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 262,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/coupons/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.CouponHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 265,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/coupons/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CouponHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 268,
+    "function": "RegisterAdminMobile",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/admin/stores/:storeId/coupons/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CouponHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 278,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/gift-cards",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.GiftCardsViewRole), deps.GiftCardHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 281,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/gift-cards",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.GiftCardsEditRole), deps.GiftCardHandler.Issue"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 284,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/gift-cards/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.GiftCardsViewRole), deps.GiftCardHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 293,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/gift-cards/:id/disable",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.GiftCardsEditRole), deps.GiftCardHandler.Disable"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 296,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/gift-cards/:id/enable",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.GiftCardsEditRole), deps.GiftCardHandler.Enable"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 306,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/loyalty/program",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyViewRole), deps.LoyaltyHandler.GetProgram"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 309,
+    "function": "RegisterAdminMobile",
+    "method": "PUT",
+    "path": "/api/v1/mobile/admin/stores/:storeId/loyalty/program",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyEditRole), deps.LoyaltyHandler.UpdateProgram"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 314,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/loyalty/members",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyViewRole), deps.LoyaltyHandler.ListMembers"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 317,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/loyalty/members/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyViewRole), deps.LoyaltyHandler.GetMember"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 320,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/loyalty/members/:id/adjust",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyEditRole), deps.LoyaltyHandler.AdjustPoints"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 324,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/loyalty/referrals",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyViewRole), deps.LoyaltyHandler.ListReferrals"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 334,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/campaigns",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsViewRole), deps.CampaignHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 337,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/campaigns",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 340,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/campaigns/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsViewRole), deps.CampaignHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 343,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/campaigns/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 346,
+    "function": "RegisterAdminMobile",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/admin/stores/:storeId/campaigns/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 349,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/campaigns/:id/send",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Send"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 352,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/campaigns/:id/schedule",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Schedule"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 355,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/campaigns/:id/pause",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Pause"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 358,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/campaigns/:id/resume",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Resume"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 368,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/segments",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsViewRole), deps.SegmentHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 371,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/segments",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.SegmentHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 374,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/segments/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsViewRole), deps.SegmentHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 377,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/segments/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.SegmentHandler.Update"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 380,
+    "function": "RegisterAdminMobile",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/admin/stores/:storeId/segments/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.SegmentHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 395,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/branding",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.BrandingViewRole), deps.BrandingHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 398,
+    "function": "RegisterAdminMobile",
+    "method": "PUT",
+    "path": "/api/v1/mobile/admin/stores/:storeId/branding",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.BrandingEditRole), deps.BrandingHandler.Update"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 408,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/audit-logs",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AuditLogsViewRole), deps.AuditLogsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 418,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/tickets",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.TicketsViewRole), deps.TicketsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 421,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/tickets",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.TicketsEditRole), deps.TicketsHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 424,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/tickets/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.TicketsViewRole), deps.TicketsHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 427,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/tickets/:id/reply",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.TicketsEditRole), deps.TicketsHandler.Reply"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 430,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/tickets/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.TicketsEditRole), deps.TicketsHandler.UpdateStatus"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 445,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/team/members",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.TeamHandler.ListMembers"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 448,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/team/members/role",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.TeamHandler.UpdateRole"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 451,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/team/invitations",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.TeamHandler.ListInvitations"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 454,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/team/invitations",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.TeamHandler.Invite"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 457,
+    "function": "RegisterAdminMobile",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/admin/stores/:storeId/team/invitations/:invId",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.TeamHandler.Revoke"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 467,
+    "function": "RegisterAdminMobile",
+    "method": "POST",
+    "path": "/api/v1/mobile/admin/stores/:storeId/push-tokens",
+    "declared_handlers": "deps.PushTokenHandler.Register"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 468,
+    "function": "RegisterAdminMobile",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/admin/stores/:storeId/push-tokens/:tokenId",
+    "declared_handlers": "deps.PushTokenHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 476,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/notifications",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.NotificationsViewRole), deps.NotificationsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 479,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/notifications/read-all",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.NotificationsEditRole), deps.NotificationsHandler.MarkAllRead"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 486,
+    "function": "RegisterAdminMobile",
+    "method": "GET",
+    "path": "/api/v1/mobile/admin/stores/:storeId/notification-preferences",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.NotificationsViewRole), deps.NotificationsHandler.GetPreferences"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/mobile_routes.go",
+    "line": 489,
+    "function": "RegisterAdminMobile",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/admin/stores/:storeId/notification-preferences",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.NotificationsEditRole), deps.NotificationsHandler.UpdatePreferences"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 125,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/internal/shipments/tracking/sync",
+    "declared_handlers": "deps.ShipmentsHandler.SyncAllOpenShipments"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 134,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/break-glass/login",
+    "declared_handlers": "deps.BreakGlassLoginHandler.Login"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 145,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/tenants/:tenantId/sso/config",
+    "declared_handlers": "deps.SSOConfigHandler.Upsert"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 146,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/tenants/:tenantId/sso/config",
+    "declared_handlers": "deps.SSOConfigHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 147,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/tenants/:tenantId/sso/config",
+    "declared_handlers": "deps.SSOConfigHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 148,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/tenants/:tenantId/sso/test",
+    "declared_handlers": "deps.SSOConfigHandler.Test"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 155,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.StoresHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 164,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/account",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AccountViewRole), deps.AccountHandler.GetProfile"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 167,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/account",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AccountEditRole), deps.AccountHandler.UpdateProfile"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 170,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/account",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AccountDeleteRole), deps.AccountHandler.DeleteAccount"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 173,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/account/avatar/upload-url",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AccountEditRole), deps.AccountHandler.AvatarUploadURL"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 176,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/account/mfa/enable",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AccountEditRole), deps.AccountHandler.EnableMFA"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 179,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/account/mfa/verify",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AccountEditRole), deps.AccountHandler.VerifyMFA"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 182,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/account/mfa/disable",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AccountEditRole), deps.AccountHandler.DisableMFA"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 185,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/account/sessions",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AccountViewRole), deps.AccountHandler.ListSessions"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 188,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/account/sessions/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AccountEditRole), deps.AccountHandler.RevokeSession"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 205,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/products",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.ProductHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 206,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/products",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 207,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/products/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.ProductHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 208,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/products/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 209,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/products/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ProductHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 210,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/products/:id/copy",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ProductHandler.Copy"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 214,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/products/bulk",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.BulkHandler.Bulk"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 219,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/products/export.csv",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CSVExportRole), deps.CSVImportsHandler.Export"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 229,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/csv-imports",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CSVImportRole), deps.CSVImportsHandler.Submit"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 232,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/csv-imports",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CSVImportViewRole), deps.CSVImportsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 235,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/csv-imports/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CSVImportViewRole), deps.CSVImportsHandler.Status"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 238,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/csv-imports/:id/cancel",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CSVImportRole), deps.CSVImportsHandler.Cancel"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 241,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/csv-imports/:id/errors",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CSVImportViewRole), deps.CSVImportsHandler.DownloadErrors"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 248,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/categories",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.CategoryHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 249,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/categories",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CategoryHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 250,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/categories/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CategoryHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 251,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/categories/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CategoryHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 254,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/products/:id/variants/:variantId",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.VariantHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 260,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/products/:id/media/upload-url",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.MediaHandler.UploadURL"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 263,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/products/:id/media",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.MediaHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 266,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/products/:id/media/:mediaId",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.MediaHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 269,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/products/:id/media/:mediaId",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.MediaHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 272,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/products/:id/media/:mediaId/recrop",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.MediaHandler.Recrop"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 281,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/orders",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole), deps.OrdersHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 284,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 287,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole), deps.OrdersHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 290,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/confirm",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.Confirm"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 293,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/fulfill",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.MarkFulfilled"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 296,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/cancel",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.Cancel"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 299,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/refund",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersRefundRole), deps.OrdersHandler.Refund"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 306,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/invoice/email",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.EmailInvoice"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 309,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/receipt/email",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.OrdersHandler.EmailReceipt"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 315,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/shipments",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 318,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/shipments",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole), deps.ShipmentsHandler.GetByOrder"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 325,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/shipments/:shipmentId/status",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.UpdateStatus"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 330,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/shipments/:shipmentId/label",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole), deps.ShipmentsHandler.DownloadLabel"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 333,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/shipments/:shipmentId/label/email",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.EmailLabel"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 339,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/shipments/:shipmentId/tracking/refresh",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.RefreshTracking"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 346,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/shipments/:shipmentId",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 354,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/shipments/:shipmentId/pickup/schedule",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.SchedulePickup"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 360,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/shipments/:shipmentId/cancel",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersEditRole), deps.ShipmentsHandler.CancelShipment"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 372,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/orders/:id/returns",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReturnsEditRole), deps.ReturnsHandler.Request"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 377,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/returns",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReturnsViewRole), deps.ReturnsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 380,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/returns/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReturnsViewRole), deps.ReturnsHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 383,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/returns/:id/approve",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReturnsEditRole), deps.ReturnsHandler.Approve"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 389,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/returns/:id/pickup",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReturnsEditRole), deps.ReturnsHandler.SetPickupDetails"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 392,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/returns/:id/reject",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReturnsEditRole), deps.ReturnsHandler.Reject"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 395,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/returns/:id/received",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReturnsEditRole), deps.ReturnsHandler.MarkReceived"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 398,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/returns/:id/refunded",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReturnsEditRole), deps.ReturnsHandler.MarkRefunded"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 409,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/settings/supported-providers",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.SettingsMetaHandler.GetSupportedProviders"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 416,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/settings/payments",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.PaymentSettingsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 419,
+    "function": "RegisterAdmin",
+    "method": "PUT",
+    "path": "/api/v1/admin/stores/:storeId/settings/payments/:provider",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.PaymentSettingsHandler.Upsert"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 422,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/settings/payments/:provider",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.PaymentSettingsHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 425,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/settings/payments/:provider/test",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.PaymentSettingsHandler.TestConnection"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 433,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/settings/shipping",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ShippingSettingsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 436,
+    "function": "RegisterAdmin",
+    "method": "PUT",
+    "path": "/api/v1/admin/stores/:storeId/settings/shipping/:provider",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.Upsert"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 439,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/settings/shipping/:provider",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 447,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/settings/tax",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.TaxSettingsHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 450,
+    "function": "RegisterAdmin",
+    "method": "PUT",
+    "path": "/api/v1/admin/stores/:storeId/settings/tax/taxjar",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.TaxSettingsHandler.UpsertTaxJar"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 460,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/coupons",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.CouponHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 463,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/coupons",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CouponHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 466,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/coupons/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.CouponHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 469,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/coupons/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CouponHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 472,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/coupons/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.CouponHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 482,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/gift-cards",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.GiftCardsViewRole), deps.GiftCardHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 485,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/gift-cards",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.GiftCardsEditRole), deps.GiftCardHandler.Issue"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 488,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/gift-cards/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.GiftCardsViewRole), deps.GiftCardHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 491,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/gift-cards/:id/disable",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.GiftCardsEditRole), deps.GiftCardHandler.Disable"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 494,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/gift-cards/:id/enable",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.GiftCardsEditRole), deps.GiftCardHandler.Enable"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 504,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/loyalty/program",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyViewRole), deps.LoyaltyHandler.GetProgram"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 507,
+    "function": "RegisterAdmin",
+    "method": "PUT",
+    "path": "/api/v1/admin/stores/:storeId/loyalty/program",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyEditRole), deps.LoyaltyHandler.UpdateProgram"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 512,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/loyalty/members",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyViewRole), deps.LoyaltyHandler.ListMembers"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 515,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/loyalty/members/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyViewRole), deps.LoyaltyHandler.GetMember"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 518,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/loyalty/members/:id/adjust",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyEditRole), deps.LoyaltyHandler.AdjustPoints"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 522,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/loyalty/referrals",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.LoyaltyViewRole), deps.LoyaltyHandler.ListReferrals"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 532,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/abandoned-carts",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AbandonedCartsViewRole), deps.AbandonedCartsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 535,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/abandoned-carts/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AbandonedCartsViewRole), deps.AbandonedCartsHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 538,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/abandoned-carts/:id/recovery-email",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AbandonedCartsEditRole), deps.AbandonedCartsHandler.TriggerRecoveryEmail"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 548,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/campaigns",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsViewRole), deps.CampaignHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 551,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/campaigns",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 554,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/campaigns/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsViewRole), deps.CampaignHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 557,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/campaigns/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Patch"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 560,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/campaigns/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 563,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/campaigns/:id/send",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Send"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 566,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/campaigns/:id/schedule",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Schedule"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 569,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/campaigns/:id/pause",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Pause"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 572,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/campaigns/:id/resume",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.CampaignHandler.Resume"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 582,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/customers",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CustomersViewRole), deps.CustomersHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 585,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/customers/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CustomersViewRole), deps.CustomersHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 588,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/customers/:id/tags",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CustomersEditRole), deps.CustomersHandler.UpdateTags"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 591,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/customers/:id/notes",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CustomersEditRole), deps.CustomersHandler.UpdateNotes"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 594,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/customers/:id/block",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CustomersEditRole), deps.CustomersHandler.Block"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 597,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/customers/:id/unblock",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CustomersEditRole), deps.CustomersHandler.Unblock"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 607,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/reviews",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsViewRole), deps.ReviewsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 610,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/reviews/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsViewRole), deps.ReviewsHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 613,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/reviews/:id/approve",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsEditRole), deps.ReviewsHandler.Approve"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 616,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/reviews/:id/reject",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsEditRole), deps.ReviewsHandler.Reject"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 619,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/reviews/:id/featured",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsEditRole), deps.ReviewsHandler.ToggleFeatured"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 622,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/reviews/:id/reply",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.ReviewsEditRole), deps.ReviewsHandler.Reply"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 632,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/segments",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsViewRole), deps.SegmentHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 635,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/segments",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.SegmentHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 638,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/segments/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsViewRole), deps.SegmentHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 641,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/segments/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.SegmentHandler.Update"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 644,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/segments/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.CampaignsEditRole), deps.SegmentHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 654,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/domains",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.DomainsViewRole), deps.DomainsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 663,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/domains/validate",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.DomainsViewRole), deps.DomainsHandler.Validate"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 666,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/domains",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.DomainsEditRole), deps.DomainsHandler.Add"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 669,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/domains/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.DomainsEditRole), deps.DomainsHandler.Remove"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 672,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/domains/:id/verify",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.DomainsViewRole), deps.DomainsHandler.Verify"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 675,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/domains/:id/refresh-status",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.DomainsViewRole), deps.DomainsHandler.RefreshStatus"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 685,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/subscription",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionViewRole), deps.SubscriptionHandler.GetSubscription"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 688,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/subscription/invoices",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionViewRole), deps.SubscriptionHandler.ListInvoices"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 691,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/subscription/bootstrap",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole), deps.SubscriptionHandler.Bootstrap"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 694,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/subscription/checkout",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole), deps.SubscriptionHandler.CreateCheckout"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 697,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/subscription/portal",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole), deps.SubscriptionHandler.CreatePortal"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 702,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/subscription/change-plan",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole), deps.ChangePlanHandler.ChangePlan"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 705,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/subscription/change-plan/preflight",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionViewRole), deps.ChangePlanHandler.ChangePlanPreflight"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 711,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/subscription/complete-action",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionViewRole), deps.CompleteActionHandler.Redirect"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 718,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/subscription/apply-promo",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole), deps.PromoHandler.ApplyPromo"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 721,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/subscription/promo",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole), deps.PromoHandler.CancelPromo"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 728,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/subscription/refund",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole), deps.RefundHandler.IssueRefund"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 737,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/subscription/cancel",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole), deps.CancelHandler.Cancel"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 773,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/billing/subscription",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole), deps.TrialBillingHandler.Subscribe"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 782,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/migration-fast-path/submit",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole), deps.MigrationFastPathHandler.Submit"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 791,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/audit-logs",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AuditLogsViewRole), deps.AuditLogsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 794,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/audit-logs/export",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.AuditLogsViewRole), deps.AuditLogsHandler.ExportCSV"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 802,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/dashboard",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.RoleStaff), deps.DashboardHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 807,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/dashboard/metrics/sales",
+    "declared_handlers": "deps.DashboardHandler.GetSalesMetrics"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 808,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/dashboard/metrics/orders",
+    "declared_handlers": "deps.DashboardHandler.GetOrdersMetrics"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 809,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/dashboard/metrics/customers",
+    "declared_handlers": "deps.DashboardHandler.GetCustomersMetrics"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 810,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/dashboard/metrics/reviews",
+    "declared_handlers": "deps.DashboardHandler.GetReviewsMetrics"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 818,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/dashboard/setup-progress",
+    "declared_handlers": "deps.SetupProgressHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 819,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/dashboard/setup-progress/stream",
+    "declared_handlers": "deps.SetupProgressHandler.Stream"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 820,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/dashboard/setup-progress/ws",
+    "declared_handlers": "deps.SetupProgressHandler.WS"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 827,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/tickets",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.TicketsViewRole), deps.TicketsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 830,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/tickets",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.TicketsEditRole), deps.TicketsHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 833,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/tickets/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.TicketsViewRole), deps.TicketsHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 836,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/tickets/:id/reply",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.TicketsEditRole), deps.TicketsHandler.Reply"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 839,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/tickets/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.TicketsEditRole), deps.TicketsHandler.UpdateStatus"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 849,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/notifications",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.NotificationsViewRole), deps.NotificationsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 852,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/notifications/unread-count",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.NotificationsViewRole), deps.NotificationsHandler.GetUnreadCount"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 855,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/notifications/:id/read",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.NotificationsEditRole), deps.NotificationsHandler.MarkRead"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 858,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/notifications/read-all",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.NotificationsEditRole), deps.NotificationsHandler.MarkAllRead"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 863,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/notification-preferences",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.NotificationsViewRole), deps.NotificationsHandler.GetPreferences"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 866,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/notification-preferences",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.NotificationsEditRole), deps.NotificationsHandler.UpdatePreferences"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 875,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/branding",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.BrandingViewRole), deps.BrandingHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 878,
+    "function": "RegisterAdmin",
+    "method": "PUT",
+    "path": "/api/v1/admin/stores/:storeId/branding",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.BrandingEditRole), deps.BrandingHandler.Update"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 881,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/branding/upload-url",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.BrandingEditRole), deps.BrandingHandler.UploadURL"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 896,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/pages",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.PageViewRole), deps.PagesHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 899,
+    "function": "RegisterAdmin",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/pages",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.PageEditRole), deps.PagesHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 902,
+    "function": "RegisterAdmin",
+    "method": "GET",
+    "path": "/api/v1/admin/stores/:storeId/pages/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.PageViewRole), deps.PagesHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 905,
+    "function": "RegisterAdmin",
+    "method": "PATCH",
+    "path": "/api/v1/admin/stores/:storeId/pages/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.PageEditRole), deps.PagesHandler.Update"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/routes.go",
+    "line": 908,
+    "function": "RegisterAdmin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/stores/:storeId/pages/:id",
+    "declared_handlers": "deps.AuthzMiddleware.RequireTenantRelation(authz.PageEditRole), deps.PagesHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/tax.go",
+    "line": 205,
+    "function": "RegisterTax",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/tax/submit",
+    "declared_handlers": "fgaMw.RequireTenantRelation(authz.SubscriptionEditRole), h.Submit"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/admin/tax.go",
+    "line": 208,
+    "function": "RegisterTax",
+    "method": "POST",
+    "path": "/api/v1/admin/stores/:storeId/tax/attestation",
+    "declared_handlers": "fgaMw.RequireTenantRelation(authz.SubscriptionEditRole), h.SignAttestation"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/internalsvc/audit_ingest.go",
+    "line": 176,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cgroup\u003e/audit-events",
+    "declared_handlers": "RequireInternalAuth(internalSecret), h.Ingest"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/internalsvc/store_active_domain.go",
+    "line": 105,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cgroup\u003e/store-active-domain/:slug",
+    "declared_handlers": "h.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/internalsvc/storefront_status.go",
+    "line": 157,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cgroup\u003e/storefront-status/:host",
+    "declared_handlers": "RequireInternalAuth(internalSecret), h.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/internalsvc/tenant_purge.go",
+    "line": 71,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cgroup\u003e/tenants/:tenantID/purge",
+    "declared_handlers": "RequireInternalAuth(internalSecret), h.Purge"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/public/routes.go",
+    "line": 30,
+    "function": "RegisterPublic",
+    "method": "GET",
+    "path": "/api/v1/sso/:tenantSlug/login",
+    "declared_handlers": "deps.SSOLoginHandler.Login"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/public/routes.go",
+    "line": 31,
+    "function": "RegisterPublic",
+    "method": "POST",
+    "path": "/api/v1/sso/:tenantSlug/callback",
+    "declared_handlers": "deps.SSOLoginHandler.Callback"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/public/routes.go",
+    "line": 32,
+    "function": "RegisterPublic",
+    "method": "POST",
+    "path": "/api/v1/sso/:tenantSlug/logout",
+    "declared_handlers": "deps.SSOLoginHandler.Logout"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/public/routes.go",
+    "line": 42,
+    "function": "RegisterPublic",
+    "method": "POST",
+    "path": "/api/v1/carrier-webhooks/delhivery",
+    "declared_handlers": "deps.DelhiveryWebhookHandler.Handle"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 60,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/products",
+    "declared_handlers": "deps.Handler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 61,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/products/:handle",
+    "declared_handlers": "deps.Handler.GetByHandle"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 62,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/categories",
+    "declared_handlers": "deps.Handler.ListCategories"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 63,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/categories/:slug/products",
+    "declared_handlers": "deps.Handler.ListByCategorySlug"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 67,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/payment-methods",
+    "declared_handlers": "deps.PaymentMethodsHandler.ListPaymentMethods"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 72,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/products/:handle/reviews",
+    "declared_handlers": "deps.ReviewsHandler.ListProductReviews"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 77,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/branding",
+    "declared_handlers": "deps.BrandingHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 82,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/loyalty/program",
+    "declared_handlers": "deps.LoyaltyHandler.GetProgram"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 92,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/checkout/shipping-rates",
+    "declared_handlers": "optionalAuth, guestCustomerMW, deps.ShippingRatesHandler.GetRates"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 98,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/checkout/submit",
+    "declared_handlers": "optionalAuth, guestCustomerMW, deps.CheckoutExtHandler.Checkout"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 102,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/checkout/submit",
+    "declared_handlers": "optionalAuth, guestCustomerMW, deps.CheckoutHandler.Checkout"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 118,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/checkout",
+    "declared_handlers": "deps.CheckoutExtHandler.Checkout"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 121,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/checkout",
+    "declared_handlers": "deps.CheckoutHandler.Checkout"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 127,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/orders",
+    "declared_handlers": "deps.OrderDetailHandler.ListOrders"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 128,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/orders/:id",
+    "declared_handlers": "deps.OrderDetailHandler.GetOrder"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 133,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/account/register",
+    "declared_handlers": "deps.CustomerAccountHandler.Register"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 136,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/account/check-email",
+    "declared_handlers": "deps.CustomerAccountHandler.CheckEmail"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 137,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/account",
+    "declared_handlers": "deps.CustomerAccountHandler.GetProfile"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 138,
+    "function": "RegisterMobileStorefront",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/account",
+    "declared_handlers": "deps.CustomerAccountHandler.UpdateProfile"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 139,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/account/addresses",
+    "declared_handlers": "deps.CustomerAccountHandler.ListAddresses"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 140,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/account/addresses",
+    "declared_handlers": "deps.CustomerAccountHandler.CreateAddress"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 141,
+    "function": "RegisterMobileStorefront",
+    "method": "PATCH",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/account/addresses/:id",
+    "declared_handlers": "deps.CustomerAccountHandler.UpdateAddress"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 142,
+    "function": "RegisterMobileStorefront",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/account/addresses/:id",
+    "declared_handlers": "deps.CustomerAccountHandler.DeleteAddress"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 147,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/wishlist",
+    "declared_handlers": "deps.WishlistHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 148,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/wishlist",
+    "declared_handlers": "deps.WishlistHandler.Add"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 149,
+    "function": "RegisterMobileStorefront",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/wishlist/:productId",
+    "declared_handlers": "deps.WishlistHandler.Remove"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 150,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/wishlist/check/:productId",
+    "declared_handlers": "deps.WishlistHandler.Check"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 155,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/products/:handle/reviews",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.ReviewsHandler.SubmitReview"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 158,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/my-reviews",
+    "declared_handlers": "deps.ReviewsHandler.ListMyReviews"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 163,
+    "function": "RegisterMobileStorefront",
+    "method": "GET",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/loyalty/me",
+    "declared_handlers": "deps.LoyaltyHandler.GetMe"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 164,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/loyalty/enroll",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.LoyaltyHandler.Enroll"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 167,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/loyalty/redeem",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.LoyaltyHandler.Redeem"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 174,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/coupons/validate",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.CouponValidateHandler.Validate"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 181,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/gift-cards/check-balance",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.GiftCardHandler.CheckBalance"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 188,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/push-tokens",
+    "declared_handlers": "deps.PushTokenHandler.Register"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 189,
+    "function": "RegisterMobileStorefront",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/push-tokens/:tokenId",
+    "declared_handlers": "deps.PushTokenHandler.Delete"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 194,
+    "function": "RegisterMobileStorefront",
+    "method": "POST",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/products/:handle/notify-me",
+    "declared_handlers": "deps.NotifyMeHandler.Subscribe"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/mobile_routes.go",
+    "line": 195,
+    "function": "RegisterMobileStorefront",
+    "method": "DELETE",
+    "path": "/api/v1/mobile/storefront/stores/:storeSlug/products/:handle/notify-me/:notifyType",
+    "declared_handlers": "deps.NotifyMeHandler.Unsubscribe"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/openapi.go",
+    "line": 35,
+    "function": "ServeOpenAPISpec",
+    "method": "GET",
+    "path": "/api/v1/storefront/openapi.json",
+    "declared_handlers": "func(c *gin.Context) { c.JSON(http.StatusOK, openAPISpec()) }"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 69,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/resolve-domain",
+    "declared_handlers": "deps.DomainResolveHandler"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 95,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/products",
+    "declared_handlers": "deps.Handler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 96,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/products/:handle",
+    "declared_handlers": "deps.Handler.GetByHandle"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 97,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/categories",
+    "declared_handlers": "deps.Handler.ListCategories"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 98,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/categories/:slug/products",
+    "declared_handlers": "deps.Handler.ListByCategorySlug"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 103,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/checkout",
+    "declared_handlers": "deps.CheckoutExtHandler.Checkout"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 105,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/checkout",
+    "declared_handlers": "deps.CheckoutHandler.Checkout"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 110,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/payment-methods",
+    "declared_handlers": "deps.PaymentMethodsHandler.ListPaymentMethods"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 113,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/shipping-rates",
+    "declared_handlers": "deps.ShippingRatesHandler.GetRates"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 119,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/tax-preview",
+    "declared_handlers": "deps.CheckoutExtHandler.TaxPreview"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 125,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/shipping-options",
+    "declared_handlers": "deps.ShippingOptionsHandler.GetOptions"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 128,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/orders/:id",
+    "declared_handlers": "deps.OrderDetailHandler.GetOrder"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 131,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/orders/:id/cancel",
+    "declared_handlers": "deps.OrderDetailHandler.Cancel"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 135,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/orders/:id/returns",
+    "declared_handlers": "deps.OrderDetailHandler.ListReturnsForOrder"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 136,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/orders/:id/returns",
+    "declared_handlers": "deps.OrderDetailHandler.RequestReturn"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 144,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/orders/:id/verify-payment",
+    "declared_handlers": "deps.WebhookHandler.HandleVerifyPayment"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 150,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/orders/:id/confirm-payment",
+    "declared_handlers": "deps.WebhookHandler.HandleConfirmPayment"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 157,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/coupons/validate",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.CouponValidateHandler.Validate"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 167,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/gift-cards/check-balance",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.GiftCardHandler.CheckBalance"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 170,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/gift-cards/purchase",
+    "declared_handlers": "ratelimit.PerIP(0.083, 5), deps.GiftCardHandler.Purchase"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 177,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/products/:handle/reviews",
+    "declared_handlers": "deps.ReviewsHandler.ListProductReviews"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 182,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/products/:handle/reviews-guest",
+    "declared_handlers": "ratelimit.PerIP(0.083, 5), deps.ReviewsHandler.SubmitGuestReview"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 189,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/branding",
+    "declared_handlers": "deps.BrandingHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 194,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/pages",
+    "declared_handlers": "deps.PagesHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 195,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/pages/:pageSlug",
+    "declared_handlers": "deps.PagesHandler.Get"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 202,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/support/tickets",
+    "declared_handlers": "ratelimit.PerIP(0.05, 3), deps.TicketsHandler.Create"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 210,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/my-orders/:email/:order_token",
+    "declared_handlers": "ratelimit.PerIP(0.083, 5), deps.CustomerPortalHandler.MyOrders"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 213,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/customer-erasure",
+    "declared_handlers": "ratelimit.PerIP(0.05, 3), deps.CustomerPortalHandler.CustomerErasure"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 223,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/loyalty/program",
+    "declared_handlers": "deps.LoyaltyHandler.GetProgram"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 224,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/loyalty/enroll",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.LoyaltyHandler.Enroll"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 227,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/loyalty/me",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.LoyaltyHandler.GetMe"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 230,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/loyalty/redeem",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.LoyaltyHandler.Redeem"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 245,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account",
+    "declared_handlers": "deps.CustomerAccountHandler.GetProfile"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 246,
+    "function": "RegisterStorefront",
+    "method": "PATCH",
+    "path": "/api/v1/storefront/stores/:storeSlug/account",
+    "declared_handlers": "deps.CustomerAccountHandler.UpdateProfile"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 247,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/addresses",
+    "declared_handlers": "deps.CustomerAccountHandler.ListAddresses"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 248,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/addresses",
+    "declared_handlers": "deps.CustomerAccountHandler.CreateAddress"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 249,
+    "function": "RegisterStorefront",
+    "method": "PATCH",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/addresses/:id",
+    "declared_handlers": "deps.CustomerAccountHandler.UpdateAddress"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 250,
+    "function": "RegisterStorefront",
+    "method": "DELETE",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/addresses/:id",
+    "declared_handlers": "deps.CustomerAccountHandler.DeleteAddress"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 254,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/gift-cards",
+    "declared_handlers": "deps.GiftCardHandler.MyGiftCards"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 259,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/orders",
+    "declared_handlers": "deps.OrderDetailHandler.ListOrders"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 264,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/notifications",
+    "declared_handlers": "deps.CustomerNotificationsHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 265,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/notifications/unread-count",
+    "declared_handlers": "deps.CustomerNotificationsHandler.UnreadCount"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 266,
+    "function": "RegisterStorefront",
+    "method": "PATCH",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/notifications/read-all",
+    "declared_handlers": "deps.CustomerNotificationsHandler.MarkAllRead"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 267,
+    "function": "RegisterStorefront",
+    "method": "PATCH",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/notifications/:id/read",
+    "declared_handlers": "deps.CustomerNotificationsHandler.MarkRead"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 272,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/products/:handle/reviews",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.ReviewsHandler.SubmitReview"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 275,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/reviews/:id/reactions",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.ReviewsHandler.AddReaction"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 281,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/reviews/:id/replies",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.ReviewsHandler.AddCustomerReply"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 288,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/wishlist",
+    "declared_handlers": "deps.WishlistHandler.List"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 289,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/wishlist",
+    "declared_handlers": "deps.WishlistHandler.Add"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 290,
+    "function": "RegisterStorefront",
+    "method": "DELETE",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/wishlist/:productId",
+    "declared_handlers": "deps.WishlistHandler.Remove"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 291,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/wishlist/check/:productId",
+    "declared_handlers": "deps.WishlistHandler.Check"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 300,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/tickets",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.TicketsHandler.ListMine"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 303,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/tickets/:id",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.TicketsHandler.GetMine"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 306,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/tickets/:id/reply",
+    "declared_handlers": "ratelimit.PerIP(0.083, 5), deps.TicketsHandler.AddMyReply"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 314,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/tickets/:id/status",
+    "declared_handlers": "ratelimit.PerIP(0.083, 5), deps.TicketsHandler.UpdateMyStatus"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 323,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/storefront/stores/:storeSlug/account/tickets/:id/transcript",
+    "declared_handlers": "ratelimit.PerIP(0.167, 10), deps.TicketsHandler.GetMyTranscript"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 348,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/webhooks/:storeSlug/:provider",
+    "declared_handlers": "deps.WebhookHandler.HandleScopedWebhook"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 349,
+    "function": "RegisterStorefront",
+    "method": "POST",
+    "path": "/api/v1/legacy-webhooks/:provider",
+    "declared_handlers": "deps.WebhookHandler.HandleWebhook"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/storefront/routes.go",
+    "line": 354,
+    "function": "RegisterStorefront",
+    "method": "GET",
+    "path": "/api/v1/public/supported-countries",
+    "declared_handlers": "deps.CountryHandler.ListSupported"
+  },
+  {
+    "file": "services/marketplace-api/internal/handlers/testroutes/branding.go",
+    "line": 103,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/branding",
+    "declared_handlers": "h.Seed"
+  },
+  {
+    "file": "services/marketplace-api/internal/health/handler.go",
+    "line": 41,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/health",
+    "declared_handlers": "h.health"
+  },
+  {
+    "file": "services/marketplace-api/internal/health/handler.go",
+    "line": 42,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/ready",
+    "declared_handlers": "h.ready"
+  },
+  {
+    "file": "services/marketplace-api/internal/ottobridge/bridge.go",
+    "line": 55,
+    "function": "Mount",
+    "method": "POST",
+    "path": "\u003cg\u003e/conversations",
+    "declared_handlers": "b.proxy(http.MethodPost, staticPath(\"/conversations\"), resolve)"
+  },
+  {
+    "file": "services/marketplace-api/internal/ottobridge/bridge.go",
+    "line": 56,
+    "function": "Mount",
+    "method": "GET",
+    "path": "\u003cg\u003e/resume",
+    "declared_handlers": "b.proxy(http.MethodGet, staticPath(\"/resume\"), resolve)"
+  },
+  {
+    "file": "services/marketplace-api/internal/ottobridge/bridge.go",
+    "line": 57,
+    "function": "Mount",
+    "method": "GET",
+    "path": "\u003cg\u003e/conversations/:id",
+    "declared_handlers": "b.proxy(http.MethodGet, convPath(\"\"), resolve)"
+  },
+  {
+    "file": "services/marketplace-api/internal/ottobridge/bridge.go",
+    "line": 58,
+    "function": "Mount",
+    "method": "GET",
+    "path": "\u003cg\u003e/conversations/:id/messages",
+    "declared_handlers": "b.proxy(http.MethodGet, convPath(\"/messages\"), resolve)"
+  },
+  {
+    "file": "services/marketplace-api/internal/ottobridge/bridge.go",
+    "line": 59,
+    "function": "Mount",
+    "method": "POST",
+    "path": "\u003cg\u003e/conversations/:id/messages",
+    "declared_handlers": "b.proxy(http.MethodPost, convPath(\"/messages\"), resolve)"
+  },
+  {
+    "file": "services/marketplace-api/internal/ottobridge/bridge.go",
+    "line": 60,
+    "function": "Mount",
+    "method": "POST",
+    "path": "\u003cg\u003e/conversations/:id/close",
+    "declared_handlers": "b.proxy(http.MethodPost, convPath(\"/close\"), resolve)"
+  },
+  {
+    "file": "services/marketplace-api/internal/ottobridge/bridge.go",
+    "line": 61,
+    "function": "Mount",
+    "method": "POST",
+    "path": "\u003cg\u003e/conversations/:id/feedback",
+    "declared_handlers": "b.proxy(http.MethodPost, convPath(\"/feedback\"), resolve)"
+  },
+  {
+    "file": "services/marketplace-api/internal/ottobridge/bridge.go",
+    "line": 62,
+    "function": "Mount",
+    "method": "GET",
+    "path": "\u003cg\u003e/conversations/:id/queue",
+    "declared_handlers": "b.proxy(http.MethodGet, convPath(\"/queue\"), resolve)"
+  },
+  {
+    "file": "services/marketplace-api/internal/ottobridge/bridge.go",
+    "line": 63,
+    "function": "Mount",
+    "method": "POST",
+    "path": "\u003cg\u003e/conversations/:id/ws-ticket",
+    "declared_handlers": "b.wsTicket(resolve)"
+  },
+  {
+    "file": "services/marketplace-api/internal/stores/internal_handler.go",
+    "line": 36,
+    "function": "RegisterRoutes",
+    "method": "POST",
+    "path": "\u003cg\u003e/stores/upsert",
+    "declared_handlers": "h.upsert"
+  },
+  {
+    "file": "services/marketplace-api/internal/ticket/internal_handler.go",
+    "line": 57,
+    "function": "RegisterRoutes",
+    "method": "POST",
+    "path": "\u003cg\u003e/v1/tickets/from-conversation",
+    "declared_handlers": "h.fromConversation"
+  },
+  {
+    "file": "services/marketplace-api/internal/vendor/handler.go",
+    "line": 26,
+    "function": "RegisterRoutes",
+    "method": "POST",
+    "path": "\u003cg\u003e/tenants/:tenantID/ensure-self-vendor",
+    "declared_handlers": "h.ensureSelfVendor"
+  },
+  {
+    "file": "services/marketplace-api/internal/vendor/handler.go",
+    "line": 27,
+    "function": "RegisterRoutes",
+    "method": "GET",
+    "path": "\u003cg\u003e/tenants/:tenantID/self-vendor",
+    "declared_handlers": "h.getSelfVendor"
+  },
+  {
+    "file": "services/marketplace-api/internal/vendor/handler.go",
+    "line": 28,
+    "function": "RegisterRoutes",
+    "method": "GET",
+    "path": "\u003cg\u003e/vendors/:id",
+    "declared_handlers": "h.getByID"
+  },
+  {
+    "file": "services/marketplace-api/internal/vendor/handler.go",
+    "line": 29,
+    "function": "RegisterRoutes",
+    "method": "PATCH",
+    "path": "\u003cg\u003e/tenants/:tenantID/self-vendor",
+    "declared_handlers": "h.updateSelfVendor"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 74,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/conversations",
+    "declared_handlers": "h.list"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 75,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/conversations/:id",
+    "declared_handlers": "h.get"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 76,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/conversations/:id/messages",
+    "declared_handlers": "h.listMessages"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 77,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/conversations/:id/accept",
+    "declared_handlers": "h.accept"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 78,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/conversations/:id/messages",
+    "declared_handlers": "h.postMessage"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 79,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/conversations/:id/close",
+    "declared_handlers": "h.close"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 80,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/conversations/:id/reopen",
+    "declared_handlers": "h.reopen"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 81,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/ws-ticket",
+    "declared_handlers": "h.inboxWSTicket"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 82,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/conversations/:id/ws-ticket",
+    "declared_handlers": "h.conversationWSTicket"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 85,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/me/availability",
+    "declared_handlers": "h.getAvailability"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 86,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/me/availability",
+    "declared_handlers": "h.setAvailability"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 87,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/accept-next",
+    "declared_handlers": "h.acceptNext"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 90,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/conversations/:id/audit",
+    "declared_handlers": "h.listAudit"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 91,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/audit",
+    "declared_handlers": "h.listAuditRecent"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 144,
+    "function": "RegisterWS",
+    "method": "GET",
+    "path": "\u003cmount\u003e/ws",
+    "declared_handlers": "h.inboxWebsocket"
+  },
+  {
+    "file": "services/otto/internal/conversation/admin_handler.go",
+    "line": 145,
+    "function": "RegisterWS",
+    "method": "GET",
+    "path": "\u003cmount\u003e/conversations/:id/ws",
+    "declared_handlers": "h.conversationWebsocket"
+  },
+  {
+    "file": "services/otto/internal/conversation/internal_handler.go",
+    "line": 49,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/conversations/:id/transcript",
+    "declared_handlers": "h.getTranscript"
+  },
+  {
+    "file": "services/otto/internal/conversation/storefront_handler.go",
+    "line": 82,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/conversations",
+    "declared_handlers": "h.create"
+  },
+  {
+    "file": "services/otto/internal/conversation/storefront_handler.go",
+    "line": 90,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/resume",
+    "declared_handlers": "h.resume"
+  },
+  {
+    "file": "services/otto/internal/conversation/storefront_handler.go",
+    "line": 95,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/conversations/:id",
+    "declared_handlers": "h.get"
+  },
+  {
+    "file": "services/otto/internal/conversation/storefront_handler.go",
+    "line": 96,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/conversations/:id/messages",
+    "declared_handlers": "h.listMessages"
+  },
+  {
+    "file": "services/otto/internal/conversation/storefront_handler.go",
+    "line": 97,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/conversations/:id/messages",
+    "declared_handlers": "h.postMessage"
+  },
+  {
+    "file": "services/otto/internal/conversation/storefront_handler.go",
+    "line": 98,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/conversations/:id/close",
+    "declared_handlers": "h.close"
+  },
+  {
+    "file": "services/otto/internal/conversation/storefront_handler.go",
+    "line": 101,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/conversations/:id/queue",
+    "declared_handlers": "h.queue"
+  },
+  {
+    "file": "services/otto/internal/conversation/storefront_handler.go",
+    "line": 103,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/conversations/:id/feedback",
+    "declared_handlers": "h.feedback"
+  },
+  {
+    "file": "services/otto/internal/conversation/storefront_handler.go",
+    "line": 108,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/conversations/:id/ws-ticket",
+    "declared_handlers": "h.wsTicket"
+  },
+  {
+    "file": "services/otto/internal/conversation/storefront_handler.go",
+    "line": 116,
+    "function": "RegisterWS",
+    "method": "GET",
+    "path": "\u003cmount\u003e/conversations/:id/ws",
+    "declared_handlers": "h.websocket"
+  },
+  {
+    "file": "services/otto/internal/httpserver/server.go",
+    "line": 60,
+    "function": "New",
+    "method": "GET",
+    "path": "\u003cmount\u003e/health",
+    "declared_handlers": "func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{\"status\": \"ok\"}) }"
+  },
+  {
+    "file": "services/otto/internal/httpserver/server.go",
+    "line": 63,
+    "function": "New",
+    "method": "GET",
+    "path": "\u003cmount\u003e/readyz",
+    "declared_handlers": "func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{\"status\": \"ok\"}) }"
+  },
+  {
+    "file": "services/otto/internal/otp/handler.go",
+    "line": 28,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/verify/start",
+    "declared_handlers": "h.start"
+  },
+  {
+    "file": "services/platform-api/internal/account/handler.go",
+    "line": 34,
+    "function": "Register",
+    "method": "DELETE",
+    "path": "/internal/tenants/:id/account",
+    "declared_handlers": "h.delete"
+  },
+  {
+    "file": "services/platform-api/internal/auth/handler.go",
+    "line": 32,
+    "function": "Register",
+    "method": "POST",
+    "path": "/internal/auth/password-reset/request",
+    "declared_handlers": "h.request"
+  },
+  {
+    "file": "services/platform-api/internal/auth/handler.go",
+    "line": 33,
+    "function": "Register",
+    "method": "POST",
+    "path": "/internal/auth/password-reset/confirm",
+    "declared_handlers": "h.confirm"
+  },
+  {
+    "file": "services/platform-api/internal/invitation/handler.go",
+    "line": 35,
+    "function": "Register",
+    "method": "GET",
+    "path": "/api/v1/invitations/verify",
+    "declared_handlers": "h.verify"
+  },
+  {
+    "file": "services/platform-api/internal/invitation/handler.go",
+    "line": 36,
+    "function": "Register",
+    "method": "POST",
+    "path": "/api/v1/invitations/accept",
+    "declared_handlers": "h.accept"
+  },
+  {
+    "file": "services/platform-api/internal/invitation/handler.go",
+    "line": 41,
+    "function": "Register",
+    "method": "POST",
+    "path": "/internal/tenants/:id/invitations",
+    "declared_handlers": "h.create"
+  },
+  {
+    "file": "services/platform-api/internal/invitation/handler.go",
+    "line": 42,
+    "function": "Register",
+    "method": "GET",
+    "path": "/internal/tenants/:id/invitations",
+    "declared_handlers": "h.listPending"
+  },
+  {
+    "file": "services/platform-api/internal/invitation/handler.go",
+    "line": 43,
+    "function": "Register",
+    "method": "DELETE",
+    "path": "/internal/tenants/:id/invitations/:inv_id",
+    "declared_handlers": "h.revoke"
+  },
+  {
+    "file": "services/platform-api/internal/invitation/handler.go",
+    "line": 45,
+    "function": "Register",
+    "method": "GET",
+    "path": "/internal/tenants/:id/members",
+    "declared_handlers": "h.listMembers"
+  },
+  {
+    "file": "services/platform-api/internal/invitation/handler.go",
+    "line": 46,
+    "function": "Register",
+    "method": "PATCH",
+    "path": "/internal/tenants/:id/members/role",
+    "declared_handlers": "h.updateMemberRole"
+  },
+  {
+    "file": "services/platform-api/internal/location/handler.go",
+    "line": 31,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/locations/countries",
+    "declared_handlers": "h.listCountries"
+  },
+  {
+    "file": "services/platform-api/internal/location/handler.go",
+    "line": 32,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/locations/countries/:code",
+    "declared_handlers": "h.getCountry"
+  },
+  {
+    "file": "services/platform-api/internal/location/handler.go",
+    "line": 33,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/locations/countries/:code/states",
+    "declared_handlers": "h.listStatesByCountry"
+  },
+  {
+    "file": "services/platform-api/internal/location/handler.go",
+    "line": 34,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/locations/states/:id",
+    "declared_handlers": "h.getState"
+  },
+  {
+    "file": "services/platform-api/internal/location/handler.go",
+    "line": 35,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/locations/currencies",
+    "declared_handlers": "h.listCurrencies"
+  },
+  {
+    "file": "services/platform-api/internal/location/handler.go",
+    "line": 36,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/locations/currencies/:code",
+    "declared_handlers": "h.getCurrency"
+  },
+  {
+    "file": "services/platform-api/internal/location/handler.go",
+    "line": 37,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/locations/timezones",
+    "declared_handlers": "h.listTimezones"
+  },
+  {
+    "file": "services/platform-api/internal/location/handler.go",
+    "line": 41,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/locations/timezones/*id",
+    "declared_handlers": "h.getTimezone"
+  },
+  {
+    "file": "services/platform-api/internal/notification/handler.go",
+    "line": 55,
+    "function": "Register",
+    "method": "POST",
+    "path": "/internal/templates/refresh",
+    "declared_handlers": "h.refresh"
+  },
+  {
+    "file": "services/platform-api/internal/notification/handler.go",
+    "line": 56,
+    "function": "Register",
+    "method": "POST",
+    "path": "/internal/templates/:key/test",
+    "declared_handlers": "h.testSend"
+  },
+  {
+    "file": "services/platform-api/internal/notification/handler.go",
+    "line": 58,
+    "function": "Register",
+    "method": "POST",
+    "path": "/internal/notifications/send",
+    "declared_handlers": "h.send"
+  },
+  {
+    "file": "services/platform-api/internal/onboarding/handler.go",
+    "line": 32,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/onboarding/sessions",
+    "declared_handlers": "h.createSession"
+  },
+  {
+    "file": "services/platform-api/internal/onboarding/handler.go",
+    "line": 33,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/onboarding/sessions/:id",
+    "declared_handlers": "h.getSession"
+  },
+  {
+    "file": "services/platform-api/internal/onboarding/handler.go",
+    "line": 34,
+    "function": "Register",
+    "method": "PATCH",
+    "path": "\u003cmount\u003e/onboarding/sessions/:id/draft",
+    "declared_handlers": "h.saveDraft"
+  },
+  {
+    "file": "services/platform-api/internal/onboarding/handler.go",
+    "line": 35,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/onboarding/sessions/:id/verification/send",
+    "declared_handlers": "h.sendVerification"
+  },
+  {
+    "file": "services/platform-api/internal/onboarding/handler.go",
+    "line": 39,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/onboarding/verify-token",
+    "declared_handlers": "h.verifyAndMarkSession"
+  },
+  {
+    "file": "services/platform-api/internal/onboarding/handler.go",
+    "line": 40,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/onboarding/sessions/:id/complete",
+    "declared_handlers": "h.completeSession"
+  },
+  {
+    "file": "services/platform-api/internal/store/handler.go",
+    "line": 45,
+    "function": "Register",
+    "method": "GET",
+    "path": "/api/v1/stores/slug-available",
+    "declared_handlers": "h.checkSlugAvailable"
+  },
+  {
+    "file": "services/platform-api/internal/store/handler.go",
+    "line": 50,
+    "function": "Register",
+    "method": "GET",
+    "path": "/api/v1/stores/by-slug/:slug",
+    "declared_handlers": "h.getPublicStoreBySlug"
+  },
+  {
+    "file": "services/platform-api/internal/store/handler.go",
+    "line": 55,
+    "function": "Register",
+    "method": "GET",
+    "path": "/internal/stores/:id",
+    "declared_handlers": "h.getStore"
+  },
+  {
+    "file": "services/platform-api/internal/store/handler.go",
+    "line": 56,
+    "function": "Register",
+    "method": "PATCH",
+    "path": "/internal/stores/:id",
+    "declared_handlers": "h.updateStore"
+  },
+  {
+    "file": "services/platform-api/internal/store/handler.go",
+    "line": 61,
+    "function": "Register",
+    "method": "GET",
+    "path": "/internal/stores/by-slug/:slug",
+    "declared_handlers": "h.getInternalStoreBySlug"
+  },
+  {
+    "file": "services/platform-api/internal/store/handler.go",
+    "line": 66,
+    "function": "Register",
+    "method": "GET",
+    "path": "/internal/tenants/:id/stores",
+    "declared_handlers": "h.listByTenant"
+  },
+  {
+    "file": "services/platform-api/internal/store/handler.go",
+    "line": 67,
+    "function": "Register",
+    "method": "POST",
+    "path": "/internal/tenants/:id/stores",
+    "declared_handlers": "h.createForTenant"
+  },
+  {
+    "file": "services/platform-api/internal/tenant/handler.go",
+    "line": 51,
+    "function": "Register",
+    "method": "GET",
+    "path": "/api/v1/tenants/by-owner",
+    "declared_handlers": "h.getTenantByOwner"
+  },
+  {
+    "file": "services/platform-api/internal/tenant/handler.go",
+    "line": 60,
+    "function": "Register",
+    "method": "GET",
+    "path": "/api/v1/users/me/tenants",
+    "declared_handlers": "h.listMyTenants"
+  },
+  {
+    "file": "services/platform-api/internal/tenant/handler.go",
+    "line": 65,
+    "function": "Register",
+    "method": "GET",
+    "path": "/internal/tenants/:id",
+    "declared_handlers": "h.getTenant"
+  },
+  {
+    "file": "services/platform-api/internal/tenant/handler.go",
+    "line": 66,
+    "function": "Register",
+    "method": "PATCH",
+    "path": "/internal/tenants/:id",
+    "declared_handlers": "h.updateTenant"
+  },
+  {
+    "file": "services/platform-api/internal/tenant/handler.go",
+    "line": 71,
+    "function": "Register",
+    "method": "GET",
+    "path": "/internal/tenants/:id/me",
+    "declared_handlers": "h.getMe"
+  },
+  {
+    "file": "services/platform-api/internal/test/handler.go",
+    "line": 27,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/test/verification/latest",
+    "declared_handlers": "h.latestToken"
+  },
+  {
+    "file": "services/platform-api/internal/test/handler.go",
+    "line": 28,
+    "function": "Register",
+    "method": "GET",
+    "path": "\u003cmount\u003e/test/invitations/latest",
+    "declared_handlers": "h.latestInvitation"
+  },
+  {
+    "file": "services/platform-api/internal/verification/handler.go",
+    "line": 28,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/verification/send",
+    "declared_handlers": "h.sendMagicLink"
+  },
+  {
+    "file": "services/platform-api/internal/verification/handler.go",
+    "line": 29,
+    "function": "Register",
+    "method": "POST",
+    "path": "\u003cmount\u003e/verification/verify",
+    "declared_handlers": "h.verifyToken"
+  },
+  {
+    "file": "services/platform-api/pkg/httpserver/server.go",
+    "line": 24,
+    "function": "New",
+    "method": "GET",
+    "path": "\u003cmount\u003e/health",
+    "declared_handlers": "func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{\"status\": \"ok\"}) }"
+  }
+]

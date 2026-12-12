@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { applyGeoCookie } from "./lib/geo/geoMiddleware";
 import {
   classifyAdminHost,
+  isCLILoginRequest,
   isCanonicalAllowedPath,
   isValidSlugReturnUrl,
 } from "./lib/auth/host-policy";
@@ -188,6 +189,8 @@ export async function middleware(req: NextRequest) {
   ) {
     return new NextResponse(null, { status: 404 });
   }
+
+  if (isCLILoginRequest(hostHeader, pathname)) return NextResponse.next();
 
   if (PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) {
     return NextResponse.next();

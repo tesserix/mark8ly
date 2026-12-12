@@ -10,7 +10,7 @@
 // Both paths land at /dashboard on success (or /pick-tenant when the user
 // belongs to multiple stores).
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -21,12 +21,21 @@ import { Field } from "@repo/ui/field";
 import { GoogleMark } from "@repo/ui/google-mark";
 import { AppleMark } from "@repo/ui/apple-mark";
 
-import { signInWithPassword, signInWithGoogle, signInWithApple, GIPError } from "@/lib/gip/signup";
+import {
+  signInWithPassword,
+  signInWithGoogle,
+  signInWithApple,
+  GIPError,
+} from "@/lib/gip/signup";
 import { getGoogleCredential } from "@/lib/gip/google-gsi";
 import { getAppleCredential } from "@/lib/gip/apple-js";
 import { appleSignInEnabled } from "@/lib/config";
 import { linkGoogleToInternalPassword } from "@/lib/gip/link";
-import { signIn, confirmMFALogin } from "@/app/login/actions";
+import {
+  signIn,
+  confirmMFALogin,
+  confirmEmailLogin,
+} from "@/app/login/actions";
 import { prepareCrossDomainNavigation } from "@/lib/auth/cross-domain-handoff";
 import { LinkProviderPrompt } from "@repo/ui/auth/link-provider-prompt";
 
@@ -43,7 +52,13 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+export interface SignedInIdentity {
+  idToken: string;
+  uid: string;
+}
+
 interface SignInFormProps {
+  onAuthenticated?: (identity: SignedInIdentity) => Promise<void> | void;
   /**
    * Where to redirect after a successful sign-in. Set by middleware on
    * per-tenant subdomains that bounce users here for authentication.
@@ -53,8 +68,13 @@ interface SignInFormProps {
   returnUrl?: string;
 }
 
-export function SignInForm({ returnUrl }: SignInFormProps = {}) {
+export function SignInForm({
+  returnUrl,
+  onAuthenticated,
+}: SignInFormProps = {}) {
   const router = useRouter();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   // Full-page navigation when returnUrl crosses origins (the common
   // case: signing in at admin.mark8ly.com → bouncing to
@@ -94,6 +114,9 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
   // first step so the post-challenge redirect still respects
   // pick-tenant vs dashboard.
   const [mfaStep, setMfaStep] = useState(false);
+  const [mfaKind, setMfaKind] = useState<"totp" | "email">("totp");
+  const [pendingIdentity, setPendingIdentity] =
+    useState<SignedInIdentity | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const [mfaPending, setMfaPending] = useState(false);
   const [mfaMultipleTenants, setMfaMultipleTenants] = useState(false);
@@ -110,7 +133,7 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
     defaultValues: { email: "", password: "" },
   });
 
-  const disabled = pending || googlePending || applePending;
+  const disabled = !hydrated || pending || googlePending || applePending;
 
   function onValid(values: FormValues) {
     setSubmitError(null);
@@ -132,7 +155,9 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
           return;
         }
         setSubmitError(
-          err instanceof Error ? `Sign-in failed: ${err.message}` : "Sign-in failed",
+          err instanceof Error
+            ? `Sign-in failed: ${err.message}`
+            : "Sign-in failed",
         );
         return;
       }
@@ -148,12 +173,14 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
         }
         return;
       }
-      if (r.data.mfaRequired) {
+      if (r.data.mfaRequired || r.data.emailOtpRequired) {
+        setMfaKind(r.data.emailOtpRequired ? "email" : "totp");
+        setPendingIdentity(onAuthenticated ? { idToken, uid } : null);
         setMfaMultipleTenants(r.data.multipleTenants);
         setMfaStep(true);
         return;
       }
-      await goToDestination(r.data.multipleTenants ? "/pick-tenant" : "/dashboard");
+      await finishSignIn({ idToken, uid }, r.data.multipleTenants);
     });
   }
 
@@ -167,12 +194,29 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
       );
       return;
     }
-    if (r.data.mfaRequired) {
+    if (r.data.mfaRequired || r.data.emailOtpRequired) {
+      setMfaKind(r.data.emailOtpRequired ? "email" : "totp");
+      setPendingIdentity(onAuthenticated ? { idToken, uid } : null);
       setMfaMultipleTenants(r.data.multipleTenants);
       setMfaStep(true);
       return;
     }
-    await goToDestination(r.data.multipleTenants ? "/pick-tenant" : "/dashboard");
+    await finishSignIn({ idToken, uid }, r.data.multipleTenants);
+  }
+
+  async function finishSignIn(
+    identity: SignedInIdentity | null,
+    multipleTenants: boolean,
+  ) {
+    if (onAuthenticated) {
+      if (!identity) {
+        setSubmitError("Start sign-in again to connect the CLI.");
+        return;
+      }
+      await onAuthenticated(identity);
+      setPendingIdentity(null);
+    } else
+      await goToDestination(multipleTenants ? "/pick-tenant" : "/dashboard");
   }
 
   async function handleApple() {
@@ -198,7 +242,9 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
       if (msg.includes("popup_closed") || msg.includes("user_cancelled")) {
         return;
       }
-      setSubmitError(msg ? `Apple sign-in failed: ${msg}` : "Apple sign-in failed");
+      setSubmitError(
+        msg ? `Apple sign-in failed: ${msg}` : "Apple sign-in failed",
+      );
     } finally {
       setApplePending(false);
     }
@@ -265,12 +311,15 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
     setSubmitError(null);
     setMfaPending(true);
     try {
-      const r = await confirmMFALogin(mfaCode);
+      const r =
+        mfaKind === "email"
+          ? await confirmEmailLogin(mfaCode)
+          : await confirmMFALogin(mfaCode);
       if (!r.ok) {
         setSubmitError(r.message);
         return;
       }
-      await goToDestination(mfaMultipleTenants ? "/pick-tenant" : "/dashboard");
+      await finishSignIn(pendingIdentity, mfaMultipleTenants);
     } finally {
       setMfaPending(false);
     }
@@ -279,6 +328,7 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
   function cancelMFA() {
     setMfaStep(false);
     setMfaCode("");
+    setPendingIdentity(null);
     setSubmitError(null);
   }
 
@@ -288,15 +338,16 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
         <div className="space-y-2">
           <p className="eyebrow">mark8ly admin</p>
           <h1 className="font-serif text-4xl font-medium tracking-tight text-foreground">
-            Two-factor check
+            {mfaKind === "email" ? "Check your email" : "Two-factor check"}
           </h1>
           <p className="text-base leading-7 text-foreground-secondary">
-            Enter the 6-digit code from your authenticator app to finish
-            signing in.
+            {mfaKind === "email"
+              ? "Enter the 6-digit code we emailed you to finish signing in."
+              : "Enter the 6-digit code from your authenticator app to finish signing in."}
           </p>
         </div>
 
-        <form onSubmit={handleMFA} className="mt-8 space-y-5">
+        <form method="post" onSubmit={handleMFA} className="mt-8 space-y-5">
           <Field id="mfa-code" label="Verification code">
             <Input
               id="mfa-code"
@@ -351,7 +402,12 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onValid)} noValidate className="mt-8 space-y-5">
+      <form
+        method="post"
+        onSubmit={handleSubmit(onValid)}
+        noValidate
+        className="mt-8 space-y-5"
+      >
         <Field id="email" label="Email address" error={errors.email?.message}>
           <Input
             id="email"
@@ -402,7 +458,10 @@ export function SignInForm({ returnUrl }: SignInFormProps = {}) {
         </button>
 
         <div className="relative py-1">
-          <div className="absolute inset-0 flex items-center" aria-hidden="true">
+          <div
+            className="absolute inset-0 flex items-center"
+            aria-hidden="true"
+          >
             <div className="w-full border-t border-border-subtle" />
           </div>
           <div className="relative flex justify-center">

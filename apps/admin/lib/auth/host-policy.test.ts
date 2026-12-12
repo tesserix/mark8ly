@@ -225,3 +225,14 @@ describe("isValidSlugReturnUrl", () => {
     expect(isValidSlugReturnUrl("https://admin-uat.mark8ly.com/")).toBe(false);
   });
 });
+
+it("allows CLI login only on the canonical host and exact login path", async () => {
+  const { isCLILoginRequest } = await import("./host-policy");
+  expect(isCLILoginRequest("admin.mark8ly.com", "/cli/login")).toBe(true);
+  expect(isCLILoginRequest("localhost:4202", "/cli/login")).toBe(true);
+  expect(
+    isCLILoginRequest("wear-your-art-admin.mark8ly.com", "/cli/login"),
+  ).toBe(false);
+  expect(isCLILoginRequest("admin.mark8ly.com", "/cli/loginevil")).toBe(false);
+  expect(isCanonicalAllowedPath("/cli/login")).toBe(true);
+});

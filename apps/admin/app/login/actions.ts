@@ -12,12 +12,10 @@ import { cookies, headers } from "next/headers";
 import {
   autoLogin,
   completeMFAChallenge,
+  completeEmailChallenge,
   AuthBffError,
 } from "@/lib/auth/auth-bff";
-import {
-  listMemberTenants,
-  PlatformApiError,
-} from "@/lib/api/platform-api";
+import { listMemberTenants, PlatformApiError } from "@/lib/api/platform-api";
 import { platformInternalHeaders } from "@/lib/api/server/platformInternal";
 import { publicConfig } from "@/lib/config";
 
@@ -78,6 +76,7 @@ interface SignInSuccess {
   // The UI must collect a 6-digit code and call confirmMFALogin
   // before treating the sign-in as complete.
   mfaRequired: boolean;
+  emailOtpRequired: boolean;
 }
 
 export async function signIn(
@@ -107,7 +106,7 @@ export async function signIn(
     const h = await headers();
     const hostTenantId = await tenantIdForHostSlug(h.get("host"));
     const hostMatched = hostTenantId
-      ? tenants.find((t) => t.tenant_id === hostTenantId) ?? null
+      ? (tenants.find((t) => t.tenant_id === hostTenantId) ?? null)
       : null;
     const primary = hostMatched ?? tenants[0];
     if (!primary) {
@@ -154,6 +153,7 @@ export async function signIn(
         tenantId: primary.tenant_id,
         multipleTenants,
         mfaRequired: result.mfaRequired,
+        emailOtpRequired: result.emailOtpRequired,
       },
     };
   } catch (err) {
@@ -171,12 +171,28 @@ export async function signIn(
 export async function confirmMFALogin(
   code: string,
 ): Promise<Result<{ tenantId: string }>> {
+  return confirmLoginChallenge(code, "totp");
+}
+
+export async function confirmEmailLogin(
+  code: string,
+): Promise<Result<{ tenantId: string }>> {
+  return confirmLoginChallenge(code, "email");
+}
+
+async function confirmLoginChallenge(
+  code: string,
+  kind: "totp" | "email",
+): Promise<Result<{ tenantId: string }>> {
   try {
     if (!code.trim()) {
       return {
         ok: false,
         code: "invalid_code",
-        message: "Enter the 6-digit code from your authenticator app.",
+        message:
+          kind === "email"
+            ? "Enter the 6-digit code from your email."
+            : "Enter the 6-digit code from your authenticator app.",
       };
     }
     const c = await cookies();
@@ -184,7 +200,10 @@ export async function confirmMFALogin(
       .getAll()
       .map((x) => `${x.name}=${x.value}`)
       .join("; ");
-    const result = await completeMFAChallenge(code.trim(), cookieHeader);
+    const result =
+      kind === "email"
+        ? await completeEmailChallenge(code.trim(), cookieHeader)
+        : await completeMFAChallenge(code.trim(), cookieHeader);
     for (const raw of result.setCookies) {
       const parsed = parseSetCookie(raw);
       if (parsed) {
@@ -244,7 +263,8 @@ function parseSetCookie(raw: string): {
     else if (lower === "secure") out.secure = true;
     else if (lower.startsWith("path=")) out.path = attr.slice(5);
     else if (lower.startsWith("domain=")) out.domain = attr.slice(7);
-    else if (lower.startsWith("max-age=")) out.maxAge = parseInt(attr.slice(8), 10);
+    else if (lower.startsWith("max-age="))
+      out.maxAge = parseInt(attr.slice(8), 10);
   }
   return out;
 }

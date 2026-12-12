@@ -1891,6 +1891,7 @@ func main() {
 		healthHandler.Register(r)
 		admin.RegisterAdmin(r.Group("/api/v1"), adminDeps)
 		admin.RegisterAdminMobile(r.Group("/api/v1"), mobileDeps)
+		admin.RegisterCLIContext(r.Group("/api/v1"), mobileDeps.TokenVerifier, adminDeps.AuthzMiddleware)
 		storefront.RegisterStorefront(r.Group("/api/v1"), storefrontDeps)
 		storefront.RegisterMobileStorefrontSupport(r.Group("/api/v1"), storefrontSupportHandler, storefrontDeps.SlugCache, storefrontCustomerVerifier)
 		public.RegisterPublic(r.Group("/api/v1"), public.PublicDeps{
@@ -1964,6 +1965,7 @@ func main() {
 		if m == mode.Admin {
 			admin.RegisterAdmin(engine.Group("/api/v1"), adminDeps)
 			admin.RegisterAdminMobile(engine.Group("/api/v1"), mobileDeps)
+			admin.RegisterCLIContext(engine.Group("/api/v1"), mobileDeps.TokenVerifier, adminDeps.AuthzMiddleware)
 			// Public Delhivery webhook receiver. Mounted on the admin
 			// engine because the merchant-configured URL points at the
 			// admin hostname (playwrite-test-admin.mark8ly.com) and the

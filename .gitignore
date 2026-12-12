@@ -75,3 +75,6 @@ CLAUDE.md
 
 # Local (kind) Secret — copy of k8s/secrets.example.yaml; never commit real creds
 k8s/secrets.yaml
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+graft/

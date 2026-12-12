@@ -102,3 +102,22 @@ clean: ## Remove all build artifacts
 	rm -rf services/*/bin
 	rm -rf apps/*/.next apps/*/dist
 	rm -rf node_modules
+
+.PHONY: cli-build cli-check cli-smoke cli-browser-test admin-api-inventory
+
+cli-build: ## Build the standalone Mark8ly CLI
+	cd cli && GOWORK=off go build -o bin/mark8ly ./cmd/mark8ly
+
+cli-check: ## Test, vet and build the Mark8ly CLI
+	cd cli && GOWORK=off go test -race ./...
+	cd cli && GOWORK=off go vet ./...
+	cd cli && GOWORK=off go build ./...
+
+cli-smoke: cli-build ## Exercise the compiled CLI against an isolated local API fixture
+	cd cli && MARK8LY_CLI_BINARY="$(CURDIR)/cli/bin/mark8ly" GOWORK=off go test -race -count=1 -v ./tests
+
+cli-browser-test: cli-build ## Test automatic browser sign-in against an isolated local HTTPS app
+	cd apps/admin && ../../node_modules/.bin/playwright test --config playwright.cli.config.ts
+
+admin-api-inventory: ## Regenerate the API and admin UI source inventory
+	go run ./scripts/admin-api-inventory/main.go

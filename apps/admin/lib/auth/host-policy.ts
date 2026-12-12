@@ -97,6 +97,7 @@ const CANONICAL_ALLOWED_PREFIXES: string[] = [
   "/reset-password",
   "/accept-invite",
   "/pick-tenant",
+  "/cli/login",
   "/pricing",
   "/webhooks",
   "/api/health",
@@ -154,4 +155,8 @@ export function isValidSlugReturnUrl(raw: string | null | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+export function isCLILoginRequest(host: string, pathname: string): boolean {
+  return pathname === "/cli/login" && classifyAdminHost(host).kind === "canonical";
 }

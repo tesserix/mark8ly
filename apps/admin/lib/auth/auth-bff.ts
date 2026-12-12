@@ -38,6 +38,7 @@ interface AutoLoginResult {
    *  this as a successful sign-in; it must collect the 6-digit code and
    *  call completeMFAChallenge before authenticated requests work. */
   mfaRequired: boolean;
+  emailOtpRequired: boolean;
 }
 
 interface MFAChallengeResult {
@@ -164,6 +165,7 @@ export async function autoLogin(
       email: string;
       tenant_id: string;
       mfa_required?: boolean;
+      email_otp_required?: boolean;
     };
   };
   const setCookies = readAllSetCookies(res);
@@ -174,6 +176,7 @@ export async function autoLogin(
     tenant_id: body.data.tenant_id,
     setCookies,
     mfaRequired: body.data.mfa_required === true,
+    emailOtpRequired: body.data.email_otp_required === true,
   };
 }
 
@@ -275,4 +278,34 @@ export async function completeMFAChallenge(
     tenant_id: body.data.tenant_id,
     setCookies: readAllSetCookies(res),
   };
+}
+
+export async function completeEmailChallenge(
+  code: string,
+  cookieHeader: string,
+) {
+  const response = await fetch(`${base}/auth/otp/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookieHeader },
+    body: JSON.stringify({ code }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok)
+    throw new AuthBffError(
+      response.status,
+      "verification_failed",
+      "The email verification code could not be verified.",
+    );
+  const body = (await response.json()) as {
+    authenticated?: boolean;
+    tenant_id?: string;
+  };
+  if (body.authenticated !== true || !body.tenant_id)
+    throw new AuthBffError(
+      502,
+      "invalid_response",
+      "Email verification did not complete.",
+    );
+  return { tenant_id: body.tenant_id, setCookies: readAllSetCookies(response) };
 }

@@ -1,8 +1,9 @@
 package journal
 
 import (
-	"sync"
 	"time"
+
+	"github.com/mark8ly/marketplace-api/internal/ratelimit"
 )
 
 // SubscribeRateWindow is the sliding-window length used for per-IP
@@ -13,48 +14,12 @@ const SubscribeRateWindow = 10 * time.Minute
 // SubscribeRateWindow before Allow starts returning false.
 const SubscribeRateMax = 5
 
-// RateLimiter is an in-memory sliding-window counter keyed by client IP.
-// It follows the same shape as internal/breakglass.LoginRateLimiter, but
-// lives in this package rather than importing that one: breakglass is an
-// auth-lockout concern with its own constants and semantics (a hard,
-// DB-persisted lockout on the Nth failure), and reaching into it from a
-// public, unauthenticated marketing endpoint would be a stranger coupling
-// than duplicating the ~20 lines of sliding-window bookkeeping here.
-//
-// Deliberately not shared/Redis-backed, for the same reason breakglass
-// isn't: single-process is good enough for this traffic shape, and a
-// horizontal-scale swap lands behind the same Allow(key) interface.
-type RateLimiter struct {
-	mu       sync.Mutex
-	attempts map[string][]time.Time
-}
+// RateLimiter is bounded process-local abuse protection for public subscriptions.
+// A shared edge or datastore is required for an estate-wide quota.
+type RateLimiter struct{ window *ratelimit.Window }
 
-// NewRateLimiter returns an empty RateLimiter.
 func NewRateLimiter() *RateLimiter {
-	return &RateLimiter{attempts: map[string][]time.Time{}}
+	return &RateLimiter{window: ratelimit.NewWindow(SubscribeRateWindow, SubscribeRateMax)}
 }
 
-// Allow records an attempt for key (the client IP) and reports whether
-// it is within SubscribeRateMax for the current window.
-func (l *RateLimiter) Allow(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	now := time.Now()
-	cutoff := now.Add(-SubscribeRateWindow)
-
-	bucket := l.attempts[key]
-	fresh := bucket[:0]
-	for _, t := range bucket {
-		if t.After(cutoff) {
-			fresh = append(fresh, t)
-		}
-	}
-	if len(fresh) >= SubscribeRateMax {
-		l.attempts[key] = fresh
-		return false
-	}
-	fresh = append(fresh, now)
-	l.attempts[key] = fresh
-	return true
-}
+func (r *RateLimiter) Allow(ip string) bool { return r.window.Allow(ip) }

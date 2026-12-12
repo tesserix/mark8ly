@@ -506,7 +506,7 @@ func (s *Service) Complete(ctx context.Context, req CompleteRequest) (*CompleteR
 	if s.owners != nil {
 		if payload, mErr := json.Marshal(membership(t.ID, st.ID)); mErr == nil {
 			if wErr := NewFGAOutboxHandler(s.owners)(ctx, payload); wErr != nil {
-				log.Printf("onboarding.Complete: immediate membership write for tenant %s (outbox will retry): %v", t.ID, wErr)
+				log.Printf("onboarding.Complete: immediate membership write for tenant %s (outbox will retry), error_type=%T", t.ID, wErr)
 			}
 		}
 	}
@@ -517,7 +517,7 @@ func (s *Service) Complete(ctx context.Context, req CompleteRequest) (*CompleteR
 	// (cmd/backfill-vendors) covers any misses.
 	if s.vendorClient != nil {
 		if _, vErr := s.vendorClient.EnsureSelfVendor(ctx, t.ID, t.Name, st.Slug); vErr != nil {
-			log.Printf("onboarding.Complete: ensure self-vendor for tenant %s: %v", t.ID, vErr)
+			log.Printf("onboarding.Complete: ensure self-vendor for tenant %s: error_type=%T", t.ID, vErr)
 		}
 		// Mirror the authoritative store row into marketplace_api.stores
 		// so admin/storefront slug lookups resolve. Same best-effort
@@ -534,7 +534,7 @@ func (s *Service) Complete(ctx context.Context, req CompleteRequest) (*CompleteR
 			Status:       string(store.StatusActive),
 			CreatedAt:    &st.CreatedAt,
 		}); sErr != nil {
-			log.Printf("onboarding.Complete: ensure self-store for tenant %s store %s: %v", t.ID, st.ID, sErr)
+			log.Printf("onboarding.Complete: ensure self-store for tenant %s store %s: error_type=%T", t.ID, st.ID, sErr)
 		}
 
 		// Start the trial. AFTER EnsureSelfStore, because marketplace-api's
@@ -562,7 +562,7 @@ func (s *Service) Complete(ctx context.Context, req CompleteRequest) (*CompleteR
 			TaxID:       req.TaxID,
 			CountryCode: st.CountryCode,
 		}); subErr != nil {
-			log.Printf("onboarding.Complete: ensure subscription for tenant %s store %s: %v — THIS STORE HAS NO TRIAL CLOCK",
+			log.Printf("onboarding.Complete: ensure subscription for tenant %s store %s: error_type=%T — THIS STORE HAS NO TRIAL CLOCK",
 				t.ID, st.ID, subErr)
 		}
 	}

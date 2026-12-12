@@ -152,7 +152,9 @@ func (p *Provisioner) Deprovision(ctx context.Context, domain string) error {
 			Delete(ctx, t.name, metav1.DeleteOptions{})
 		if err != nil && !apierrors.IsNotFound(err) {
 			if p.logger != nil {
-				p.logger.Error("k8sprov: delete failed", "kind", t.gvr.Resource, "name", t.name, "err", err)
+				p.logger.Error("k8sprov: delete failed",
+					"kind", t.gvr.Resource,
+					"err", err)
 			}
 			if firstErr == nil {
 				firstErr = err

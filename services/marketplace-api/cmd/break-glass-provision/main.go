@@ -80,6 +80,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/mark8ly/marketplace-api/pkg/logger"
 	"log/slog"
 	"os"
 	"strings"
@@ -121,7 +122,7 @@ type env struct {
 }
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := logger.New(os.Getenv("ENV"))
 
 	tenantFlag := flag.String("tenant", "", "tenant UUID to provision a break-glass account for (required)")
 	flag.Parse()

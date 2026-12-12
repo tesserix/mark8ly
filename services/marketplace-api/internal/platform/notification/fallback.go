@@ -51,8 +51,6 @@ func (f *FallbackSender) Send(ctx context.Context, msg Email) error {
 			if i > 0 {
 				f.log.Info("notification: fallback provider delivered",
 					slog.String("provider", nameOf(p)),
-					slog.String("to", msg.To),
-					slog.String("subject", msg.Subject),
 				)
 			}
 			return nil
@@ -68,8 +66,6 @@ func (f *FallbackSender) Send(ctx context.Context, msg Email) error {
 			f.log.Warn("notification: provider failed, retrying on next",
 				slog.String("provider", nameOf(p)),
 				slog.String("next", nameOf(f.providers[i+1])),
-				slog.String("to", msg.To),
-				slog.String("subject", msg.Subject),
 				slog.String("error", err.Error()),
 			)
 		}

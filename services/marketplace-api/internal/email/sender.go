@@ -141,9 +141,6 @@ func (s *LogSender) Send(_ context.Context, msg Message) error {
 		return nil
 	}
 	s.Logger.Info("email: send (log-only)",
-		"to", msg.To,
-		"subject", msg.Subject,
-		"custom_args", msg.CustomArgs,
 		"html_bytes", len(msg.HTMLBody),
 		"text_bytes", len(msg.TextBody),
 		"attachments", len(msg.Attachments))

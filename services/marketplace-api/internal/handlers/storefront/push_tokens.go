@@ -82,16 +82,14 @@ func (h *PushTokenHandler) Register(c *gin.Context) {
 			"store_slug", store.Slug,
 		)
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error":   "internal",
-			"message": "failed to register push token",
+			"error": "internal", "message": "failed to register push token",
 		})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"id":      token.ID,
-		"message": "registered",
-	})
+		"message": "registered"})
 }
 
 // Delete handles DELETE /mobile/storefront/stores/:storeSlug/push-tokens/:tokenId.
@@ -128,11 +126,9 @@ func (h *PushTokenHandler) Delete(c *gin.Context) {
 		h.logger.Error("storefront push token delete failed",
 			"error", err,
 			"customer_id", customerID,
-			"token_id", tokenID,
 		)
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error":   "internal",
-			"message": "failed to delete push token",
+			"error": "internal", "message": "failed to delete push token",
 		})
 		return
 	}

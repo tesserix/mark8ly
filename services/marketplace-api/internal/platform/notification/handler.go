@@ -107,19 +107,15 @@ func (h *Handler) testSend(c *gin.Context) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 30) // best-effort
+	ctx, cancel := context.WithTimeout(c.Request.Context(), deliveryTimeout)
 	defer cancel()
-	_ = ctx
-	// Note: we use the request context directly rather than the timed
-	// one above to avoid premature cancellation if SendGrid is slow.
-	// The timeout is enforced by the SendGrid client itself (15s).
-	msg, err := h.Loader.Render(c.Request.Context(), key, body.To, h.From, "", vars)
+	msg, err := h.Loader.Render(ctx, key, body.To, h.From, "", vars)
 	if err != nil {
-		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "render_failed", "message": err.Error()})
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "render_failed", "message": "email template could not be rendered"})
 		return
 	}
-	if err := h.Sender.Send(c.Request.Context(), msg); err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "send_failed", "message": err.Error()})
+	if err := h.Sender.Send(ctx, msg); err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "send_failed", "message": "email delivery is unavailable; please try again later"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"sent": true, "key": key, "to": body.To})

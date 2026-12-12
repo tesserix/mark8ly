@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	shared "github.com/mark8ly/marketplace-api/internal/observability"
+
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
@@ -69,7 +71,7 @@ func Init(ctx context.Context, serviceName string) (func(context.Context) error,
 		return noop, err
 	}
 	tp := sdktrace.NewTracerProvider(
-		sdktrace.WithBatcher(traceExp),
+		sdktrace.WithBatcher(shared.PrivateExporter(traceExp)),
 		sdktrace.WithResource(res),
 	)
 	otel.SetTracerProvider(tp)

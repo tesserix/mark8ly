@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mark8ly/marketplace-api/internal/httpguard"
 
 	"github.com/mark8ly/marketplace-api/internal/metrics"
 )
@@ -20,7 +21,7 @@ func Prometheus() gin.HandlerFunc {
 		if path == "" {
 			path = "unknown"
 		}
-		method := c.Request.Method
+		method := httpguard.Method(c)
 
 		metrics.HTTPRequestsTotal.WithLabelValues(method, path, status).Inc()
 		metrics.HTTPRequestDuration.WithLabelValues(method, path).Observe(time.Since(start).Seconds())

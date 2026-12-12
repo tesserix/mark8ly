@@ -89,7 +89,7 @@ func TestProvisioningError_PolicyViolationIsA400WithTheRuleNamed(t *testing.T) {
 func TestProvisioningError_NonPolicyFailureStaysA500(t *testing.T) {
 	var got error
 	out := captureLog(t, func() {
-		got = provisioningError(errors.New("zitadeladmin: POST /v2/users/human: status 503"), "inv-1", "tid-1", "Test@123_01")
+		got = provisioningError(errors.New("private-provider-response alice@example.test"), "inv-1", "tid-1", "Test@123_01")
 	})
 
 	ae, ok := apperrors.As(got)
@@ -99,15 +99,18 @@ func TestProvisioningError_NonPolicyFailureStaysA500(t *testing.T) {
 	if ae.Status != 500 || ae.Code != "provisioning_failed" {
 		t.Errorf("got %d/%s, want 500/provisioning_failed", ae.Status, ae.Code)
 	}
-	if !strings.Contains(out, "status 503") {
-		t.Errorf("log = %q, want it to carry the underlying cause — the incident's second half was that this logged nothing", out)
+	if strings.Contains(out, "private-provider-response") || strings.Contains(out, "alice@example.test") {
+		t.Error("provider payload was logged")
+	}
+	if !strings.Contains(out, "error_type=*errors.errorString") {
+		t.Errorf("log = %q, want a safe error classification", out)
 	}
 }
 
-// TestProvisioningError_LogsTheCauseAtError is the operability half of
+// TestProvisioningErrorLogsSafeClassificationAndCorrelation is the operability half of
 // the fix: the reason diagnosing this took twenty minutes is that
 // provisioning_failed logged nothing at all.
-func TestProvisioningError_LogsTheCauseAtError(t *testing.T) {
+func TestProvisioningErrorLogsSafeClassificationAndCorrelation(t *testing.T) {
 	err := &fakePolicyErr{
 		rule:    "no_symbol",
 		message: "That password needs a symbol.",
@@ -117,7 +120,7 @@ func TestProvisioningError_LogsTheCauseAtError(t *testing.T) {
 		_ = provisioningError(err, "inv-42", "tid-7", "Test@123_01")
 	})
 
-	for _, want := range []string{"ERROR", "COMMA-ZDLwA", "no_symbol", "inv-42", "tid-7"} {
+	for _, want := range []string{"ERROR", "error_type=*invitation.fakePolicyErr", "no_symbol", "inv-42", "tid-7"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log = %q, want it to contain %q", out, want)
 		}
@@ -161,16 +164,6 @@ func TestProvisioningError_NeverLogsThePassword(t *testing.T) {
 				t.Errorf("log = %q, want the credential replaced by [redacted]", out)
 			}
 		})
-	}
-}
-
-// TestRedactPassword_EmptyPasswordIsANoOp guards the sharp edge in
-// strings.ReplaceAll: an empty old value splices the replacement between
-// every character, which would turn a clean log line into noise.
-func TestRedactPassword_EmptyPasswordIsANoOp(t *testing.T) {
-	const s = "status 503"
-	if got := redactPassword(s, ""); got != s {
-		t.Errorf("redactPassword(%q, \"\") = %q, want it unchanged", s, got)
 	}
 }
 

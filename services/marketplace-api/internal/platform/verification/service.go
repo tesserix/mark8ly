@@ -131,7 +131,6 @@ func (s *Service) SendMagicLink(ctx context.Context, sessionID, email, businessN
 	verifyURL := s.verifyURLBase + "/onboarding/verify?token=" + token
 
 	slog.Info("verification: magic link issued",
-		slog.String("email", email),
 		slog.String("session_id", sessionID),
 	)
 

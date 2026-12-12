@@ -27,6 +27,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Validate CI contract
         run: python3 .github/scripts/test-ci-contract.py
+      - name: Enforce API logging privacy
+        run: python3 scripts/security/test_log_guard.py && go run scripts/security/log-guard/main.go
       - name: Test AWS deployment guards
         run: node --test infra/aws/scripts/*.test.mjs
       - name: Test logical development database restore

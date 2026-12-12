@@ -26,12 +26,10 @@ type AUValidator struct {
 	guid    string // injected via WithGUID
 }
 
-// NewAU constructs the validator. nil client → http.DefaultClient, empty
+// NewAU constructs the validator. nil client uses a bounded HTTP client, empty
 // baseURL → production ABR endpoint.
 func NewAU(client *http.Client, baseURL string) *AUValidator {
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client = registryClient(client)
 	if baseURL == "" {
 		baseURL = ABRBaseURL
 	}

@@ -48,7 +48,8 @@ const LoginLockoutDuration = 24 * time.Hour
 // was already reading on every attempt anyway.
 type LoginWindow interface {
 	// RecordFailure stamps a failure and returns the in-window count
-	// INCLUDING it. Callers compare against LoginMaxFailures.
+	// INCLUDING it, capped at LoginMaxFailures for the degraded in-memory fallback.
+	// Callers compare against LoginMaxFailures.
 	RecordFailure(ctx context.Context, key LoginKey) (int, error)
 	// Reset clears the bucket for key.
 	Reset(ctx context.Context, key LoginKey) error
@@ -73,7 +74,7 @@ type LoginKey struct {
 // the ip_hash, exactly what LoginRateLimitKey has always produced.
 func (k LoginKey) Bucket() string { return LoginRateLimitKey(k.IPHash) }
 
-// LoginRateLimiter is an in-memory sliding-window counter keyed by
+// LoginRateLimiter is a bounded in-memory sliding-window counter keyed by
 // ip_hash. Pair it with the DB-backed lockouts table: the RL carries
 // recent, fast-moving counts; the table is the durable decision.
 //
@@ -81,13 +82,14 @@ func (k LoginKey) Bucket() string { return LoginRateLimitKey(k.IPHash) }
 // read (#468) — see the login handler — so it is not dead code even where
 // DBLoginWindow is wired.
 type LoginRateLimiter struct {
-	mu       sync.Mutex
-	attempts map[string][]time.Time
+	mu        sync.Mutex
+	attempts  map[string][]time.Time
+	nextSweep time.Time
 }
 
 // NewLoginRateLimiter returns an empty LoginRateLimiter.
 func NewLoginRateLimiter() *LoginRateLimiter {
-	return &LoginRateLimiter{attempts: map[string][]time.Time{}}
+	return &LoginRateLimiter{attempts: map[string][]time.Time{}, nextSweep: time.Now().Add(time.Minute)}
 }
 
 // RecordFailure stamps now() on the bucket for key and returns the
@@ -104,6 +106,10 @@ func (l *LoginRateLimiter) recordFailure(key string) int {
 
 	now := time.Now()
 	cutoff := now.Add(-LoginRateWindow)
+	l.sweep(now)
+	if _, exists := l.attempts[key]; !exists && len(l.attempts) >= 10000 {
+		return LoginMaxFailures
+	}
 
 	bucket := l.attempts[key]
 	// Drop anything outside the window.
@@ -112,6 +118,10 @@ func (l *LoginRateLimiter) recordFailure(key string) int {
 		if t.After(cutoff) {
 			fresh = append(fresh, t)
 		}
+	}
+	if len(fresh) >= LoginMaxFailures {
+		l.attempts[key] = fresh
+		return LoginMaxFailures
 	}
 	fresh = append(fresh, now)
 	l.attempts[key] = fresh
@@ -166,7 +176,12 @@ func (l *LoginRateLimiter) count(key string) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	cutoff := time.Now().Add(-LoginRateWindow)
+	now := time.Now()
+	l.sweep(now)
+	if _, exists := l.attempts[key]; !exists && len(l.attempts) >= 10000 {
+		return LoginMaxFailures
+	}
+	cutoff := now.Add(-LoginRateWindow)
 	bucket := l.attempts[key]
 	count := 0
 	for _, t := range bucket {
@@ -175,4 +190,18 @@ func (l *LoginRateLimiter) count(key string) int {
 		}
 	}
 	return count
+}
+
+// sweep is called under mu. Saturated fallback storage denies new identities.
+func (l *LoginRateLimiter) sweep(now time.Time) {
+	if now.Before(l.nextSweep) {
+		return
+	}
+	cutoff := now.Add(-LoginRateWindow)
+	for key, times := range l.attempts {
+		if len(times) == 0 || !times[len(times)-1].After(cutoff) {
+			delete(l.attempts, key)
+		}
+	}
+	l.nextSweep = now.Add(time.Minute)
 }

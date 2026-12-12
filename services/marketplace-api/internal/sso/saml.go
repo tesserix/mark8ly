@@ -13,6 +13,8 @@ import (
 	"encoding/base64"
 	"encoding/pem"
 	"fmt"
+	"log/slog"
+	"net/http"
 	"net/url"
 
 	"github.com/crewjam/saml"
@@ -140,6 +142,11 @@ func BuildSAMLServiceProvider(cfg *Config, kp tls.Certificate) (*samlsp.Middlewa
 	// Override the auto-derived ACS URL with the explicit one from config
 	// so per-tenant callback paths are honoured.
 	mw.ServiceProvider.AcsURL = *acsURL
+	// The dependency's default error hook dumps the rejected XML assertion and private error.
+	mw.OnError = func(w http.ResponseWriter, r *http.Request, err error) {
+		slog.WarnContext(r.Context(), "SAML assertion rejected", "error_type", fmt.Sprintf("%T", err))
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+	}
 
 	return mw, nil
 }

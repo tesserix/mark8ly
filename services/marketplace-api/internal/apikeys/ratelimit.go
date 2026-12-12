@@ -1,7 +1,9 @@
 package apikeys
 
 import (
+	"math"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -22,6 +24,7 @@ type RateLimiter struct {
 	evictAfter time.Duration
 	now        func() time.Time
 	stop       chan struct{}
+	stopOnce   sync.Once
 }
 
 type entry struct {
@@ -44,12 +47,7 @@ func NewRateLimiter() *RateLimiter {
 
 // Stop halts the janitor goroutine. Idempotent.
 func (l *RateLimiter) Stop() {
-	select {
-	case <-l.stop:
-		return
-	default:
-		close(l.stop)
-	}
+	l.stopOnce.Do(func() { close(l.stop) })
 }
 
 // Allow consumes one token from the (key, perMinute) bucket. Returns true
@@ -61,8 +59,19 @@ func (l *RateLimiter) Allow(key string, perMinute int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	now := l.now()
 	e, ok := l.buckets[key]
 	if !ok {
+		if len(l.buckets) >= 10000 {
+			for k, bucket := range l.buckets {
+				if now.Sub(bucket.lastSeenAt) >= l.evictAfter {
+					delete(l.buckets, k)
+				}
+			}
+			if len(l.buckets) >= 10000 {
+				return false
+			}
+		}
 		// rate.Limit is per-second; perMinute requests per minute = perMinute/60 per second.
 		// Burst = full minute's worth so steady-state usage doesn't trip on the first request.
 		e = &entry{
@@ -70,8 +79,10 @@ func (l *RateLimiter) Allow(key string, perMinute int) bool {
 		}
 		l.buckets[key] = e
 	}
-	e.lastSeenAt = l.now()
-	return e.limiter.Allow()
+	e.lastSeenAt = now
+	e.limiter.SetLimitAt(now, rate.Limit(float64(perMinute)/60))
+	e.limiter.SetBurstAt(now, perMinute)
+	return e.limiter.AllowN(now, 1)
 }
 
 // Middleware is the Gin handler that enforces the per-key bucket. Reads
@@ -88,6 +99,11 @@ func (l *RateLimiter) Middleware() gin.HandlerFunc {
 		limit, _ := perMin.(int)
 		if !l.Allow(keyID, limit) {
 			metrics.APIKeyRateLimitedTotal.WithLabelValues(rateTier(limit)).Inc()
+			effectiveLimit := limit
+			if effectiveLimit <= 0 {
+				effectiveLimit = 100
+			}
+			c.Header("Retry-After", strconv.Itoa(int(math.Max(1, math.Ceil(60/float64(effectiveLimit))))))
 			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
 				"error":   "rate_limit_exceeded",
 				"message": "API key rate limit exceeded",

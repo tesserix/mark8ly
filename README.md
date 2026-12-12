@@ -4,6 +4,21 @@
 [![Logging smoke](https://github.com/tesserix/mark8ly/actions/workflows/logging-smoke.yml/badge.svg?branch=main)](https://github.com/tesserix/mark8ly/actions/workflows/logging-smoke.yml)
 [![PII leak guard](https://github.com/tesserix/mark8ly/actions/workflows/pii-leak-guard.yml/badge.svg?branch=main)](https://github.com/tesserix/mark8ly/actions/workflows/pii-leak-guard.yml)
 
+## Download the latest CLI
+
+[![Latest CLI build](https://img.shields.io/github/v/release/tesserix/mark8ly?label=CLI)](https://github.com/tesserix/mark8ly/releases/latest)
+
+| Platform                     | Download                                                                                                                |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| macOS — Apple Silicon        | [mark8ly_darwin_arm64.tar.gz](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_darwin_arm64.tar.gz) |
+| macOS — Intel                | [mark8ly_darwin_amd64.tar.gz](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_darwin_amd64.tar.gz) |
+| Linux — ARM64                | [mark8ly_linux_arm64.tar.gz](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_linux_arm64.tar.gz)   |
+| Linux — x86-64 / Windows WSL | [mark8ly_linux_amd64.tar.gz](https://github.com/tesserix/mark8ly/releases/latest/download/mark8ly_linux_amd64.tar.gz)   |
+
+[Install, authenticate and use the CLI](cli/README.md) · [Full development-store walkthrough](docs/cli/end-to-end-development.md) · [Checksums](https://github.com/tesserix/mark8ly/releases/latest/download/SHA256SUMS) · [Build/source metadata](https://github.com/tesserix/mark8ly/releases/latest/download/build.json)
+
+Every successful CLI build from `main` publishes a new source-pinned release automatically. These stable download links and the version badge follow the latest published release; failed builds cannot replace it. Release notes and the archive's README link to documentation at the exact source commit. PR builds are available as workflow artifacts and do not replace latest. Packages are standalone; Go and Node are not required. Native Windows authentication is not yet supported; use WSL with the matching Linux architecture.
+
 Multi-tenant commerce platform — the consolidated monorepo carrying
 every mark8ly frontend app, Go service, and shared package. Each tenant
 gets `{slug}-admin.mark8ly.com` (admin) and `{slug}.mark8ly.com`
@@ -130,11 +145,11 @@ Deep dive in [`docs/architecture.md`](./docs/architecture.md).
 
 CI runs a reusable security workflow per change:
 
-| Check            | Scope                                                            |
-|------------------|------------------------------------------------------------------|
-| `npm audit`      | HIGH+ on the production workspaces (`admin`, `storefront`, `onboarding`, `@repo/ui`). |
-| `govulncheck`    | Per Go module (`marketplace-api`, `platformauth`). Reachability-narrowed CVEs. |
-| `Trivy` (image)  | CRITICAL + HIGH on every published image, `ignore-unfixed: true`. |
+| Check           | Scope                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------- |
+| `npm audit`     | HIGH+ on the production workspaces (`admin`, `storefront`, `onboarding`, `@repo/ui`). |
+| `govulncheck`   | Per Go module (`marketplace-api`, `platformauth`). Reachability-narrowed CVEs.        |
+| `Trivy` (image) | CRITICAL + HIGH on every published image, `ignore-unfixed: true`.                     |
 
 All three fail the build on finding. On failure, the
 `notify-security-failure` job in
@@ -166,29 +181,29 @@ without a manual trigger.
 
 ## Knative ksvc names
 
-| App / service     | Image                         | ksvc                     |
-|-------------------|-------------------------------|--------------------------|
-| admin             | `mark8ly-admin`               | `marketplace-admin`      |
-| storefront        | `mark8ly-storefront`          | `mp-storefront`          |
-| onboarding        | `mark8ly-onboarding`          | `marketplace-onboarding` |
-| marketplace-api   | `mark8ly-marketplace-api`     | `mp-marketplace-api`     |
-| products          | `mark8ly-products`            | `mp-products`            |
-| categories        | `mark8ly-categories`          | `mp-categories`          |
-| customers         | `mark8ly-customers`           | `mp-customers`           |
-| coupons           | `mark8ly-coupons`             | `mp-coupons`             |
-| payment           | `mark8ly-payment`             | `mp-payment`             |
-| tax               | `mark8ly-tax`                 | `mp-tax`                 |
+| App / service   | Image                     | ksvc                     |
+| --------------- | ------------------------- | ------------------------ |
+| admin           | `mark8ly-admin`           | `marketplace-admin`      |
+| storefront      | `mark8ly-storefront`      | `mp-storefront`          |
+| onboarding      | `mark8ly-onboarding`      | `marketplace-onboarding` |
+| marketplace-api | `mark8ly-marketplace-api` | `mp-marketplace-api`     |
+| products        | `mark8ly-products`        | `mp-products`            |
+| categories      | `mark8ly-categories`      | `mp-categories`          |
+| customers       | `mark8ly-customers`       | `mp-customers`           |
+| coupons         | `mark8ly-coupons`         | `mp-coupons`             |
+| payment         | `mark8ly-payment`         | `mp-payment`             |
+| tax             | `mark8ly-tax`             | `mp-tax`                 |
 
 ---
 
 ## Required repo secrets
 
-| Secret              | Used by                                              |
-|---------------------|------------------------------------------------------|
-| `PKG_READ_TOKEN`    | Installing `@tesserix/web` from GHCR in every Next app |
-| `GO_PRIVATE_TOKEN`  | `GOPRIVATE=github.com/tesserix/*` for `go-shared`    |
-| `SMTP_USERNAME`     | `reusable-security.yml` notify job                   |
-| `SMTP_PASSWORD`     | `reusable-security.yml` notify job (Gmail app password) |
+| Secret             | Used by                                                 |
+| ------------------ | ------------------------------------------------------- |
+| `PKG_READ_TOKEN`   | Installing `@tesserix/web` from GHCR in every Next app  |
+| `GO_PRIVATE_TOKEN` | `GOPRIVATE=github.com/tesserix/*` for `go-shared`       |
+| `SMTP_USERNAME`    | `reusable-security.yml` notify job                      |
+| `SMTP_PASSWORD`    | `reusable-security.yml` notify job (Gmail app password) |
 
 WIF provider + CI service account are repo variables.
 

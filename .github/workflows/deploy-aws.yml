@@ -121,28 +121,26 @@ jobs:
             exit 1
           fi
           node scripts/postgres-diff-summary.mjs "$capture" "$STAGE"
-          # Production migrates before the rollout: update only the migration tasks to this
+          # Every stage migrates before the rollout: update only the migration tasks to this
           # commit's image, run them, then deploy the rest. The code still serving accepts the
           # newer schema (AssertVersion), so a release with a migration has no window where the
-          # new code meets the old schema (#1234). Development keeps migrate-after: its tasks
-          # reuse the Backend's image.
-          if [ "$STAGE" = production ]; then
-            for task in MarketplaceMigrate PlatformMigrate PlatformSeed; do
-              if ! npx sst deploy --stage "$STAGE" --target "$task" > "$capture" 2> "$diagnostics"; then
-                echo "::error::$STAGE migration task $task could not be updated; private diagnostics were not published."
-                exit 1
-              fi
-            done
-            bash scripts/run-migrations.sh
-          fi
+          # new code meets the old schema (#1234). Development used to migrate after the rollout,
+          # but the Backend workers refuse to boot on an older schema, so ECS rolled the deploy
+          # back before that step ran.
+          for task in MarketplaceMigrate PlatformMigrate PlatformSeed; do
+            if ! npx sst deploy --stage "$STAGE" --target "$task" > "$capture" 2> "$diagnostics"; then
+              echo "::error::$STAGE migration task $task could not be updated; private diagnostics were not published."
+              exit 1
+            fi
+          done
+          bash scripts/run-migrations.sh
           if ! npx sst deploy --stage "$STAGE" > "$capture" 2> "$diagnostics"; then
             echo "::error::$STAGE deployment failed; private diagnostics were not published."
             exit 1
           fi
           echo "$STAGE deployment completed with shared database ownership guarded."
-      # Development (and a first deploy) migrate here, after the rollout: the tasks run the image
-      # this deploy just pushed. On production the migrations already ran before the rollout,
-      # so this finds nothing to apply. Then restart the Backend.
+      # The migrations already ran before the rollout, so this finds nothing to apply except on a
+      # first deploy (no cluster existed before it). Then restart the Backend.
       - name: Migrate
         if: steps.infra.outputs.present == 'true' && inputs.mode != 'reference-only'
         run: |

@@ -16,7 +16,7 @@ on:
       profile:
         description: EAS build profile
         type: choice
-        options: [production, preview]
+        options: [production, preview, dev-testflight]
         default: production
       submit:
         description: Submit to TestFlight when the build succeeds

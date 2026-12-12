@@ -28,7 +28,7 @@ on:
       profile:
         description: EAS build profile
         type: choice
-        options: [preview, production, development]
+        options: [preview, production, development, dev-apk]
         default: production
       submit:
         description: Submit the completed build to the configured store

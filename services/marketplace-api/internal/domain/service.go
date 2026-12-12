@@ -163,6 +163,7 @@ func (s *Service) RefreshCertStatus(ctx context.Context, storeID, id uuid.UUID) 
 		return d, nil
 	}
 	if d.CertSecretName == nil || d.CertStatus == "failed" {
+		s.logger.Info("custom domain: retry provisioning", "domain", d.Domain, "dns_method", d.DNSMethod, "dns_client", s.cf != nil)
 		if d.DNSMethod == DNSMethodCloudflare && s.cf != nil {
 			d, err = s.registerWithCloudflare(ctx, d)
 			if err != nil {

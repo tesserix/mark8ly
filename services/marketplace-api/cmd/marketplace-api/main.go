@@ -666,6 +666,7 @@ func main() {
 		} else {
 			provIface = p
 			ownershipTarget = target
+			log.Info("custom domains: CloudFront configured", "ownership_target", target)
 		}
 	}
 	cnameTarget := cmp.Or(os.Getenv("CUSTOM_DOMAIN_CNAME_TARGET"), "edge.mark8ly.com")

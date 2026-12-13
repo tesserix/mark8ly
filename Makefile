@@ -135,6 +135,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./internal/promo/... \
 	    ./internal/reconciliation/... \
 	    ./internal/shipping/... \
+	    ./internal/shippingconnect/... \
 	    ./internal/signup/... \
 	    ./internal/stockhold/... \
 	    ./internal/storeidentity/... \

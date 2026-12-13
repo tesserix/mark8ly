@@ -41,7 +41,7 @@ func sensitiveKey(key string) bool {
 		}
 		return -1
 	}, key)
-	for _, part := range []string{"email", "phone", "name", "password", "secret", "token", "cookie", "authorization", "credential", "address", "passport", "birth", "taxid", "nationalid", "aadhaar", "ssn", "cvv", "cardnumber", "accountnumber", "textbody", "htmlbody", "payload"} {
+	for _, part := range []string{"apikey", "email", "phone", "name", "password", "secret", "token", "cookie", "authorization", "credential", "address", "passport", "birth", "taxid", "nationalid", "aadhaar", "ssn", "cvv", "cardnumber", "accountnumber", "textbody", "htmlbody", "payload"} {
 		if strings.Contains(key, part) {
 			return true
 		}

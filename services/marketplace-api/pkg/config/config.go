@@ -20,9 +20,11 @@ import (
 // internal/mode. Default is "both" for local dev. Knative Services in
 // the infra repo set this explicitly per service.
 type Config struct {
-	ManualDelivery bool   `envconfig:"MANUAL_DELIVERY" default:"true"`
-	Env            string `envconfig:"ENV" default:"dev"`
-	Mode           string `envconfig:"MODE" default:"both"`
+	ManualDelivery        bool   `envconfig:"MANUAL_DELIVERY" default:"true"`
+	ShippitProvisionerURL string `envconfig:"SHIPPIT_PROVISIONER_URL"`
+	ShippitReaderRole     string `envconfig:"SHIPPIT_READER_ROLE"`
+	Env                   string `envconfig:"ENV" default:"dev"`
+	Mode                  string `envconfig:"MODE" default:"both"`
 	// RunWorkers starts the background loops and crons. On AWS the HTTP API runs on
 	// Lambda with RUN_WORKERS=false (a frozen Lambda cannot run loops) and one
 	// always-on task runs them with the default true.
@@ -276,6 +278,12 @@ type Config struct {
 	// AppSecretsSSMPrefix, when set, stores white-label app credentials and
 	// break-glass logins as SSM SecureStrings under this prefix instead of
 	// OpenBao (the AWS deployment).
+	// Managed shipping metadata contains exact parameter names, never credentials.
+	ManagedShippingConnections string `envconfig:"MANAGED_SHIPPING_CONNECTIONS" default:""`
+	ManagedShippingSSMPrefix   string `envconfig:"MANAGED_SHIPPING_SSM_PREFIX" default:""`
+	ShippitSandboxParameters   string `envconfig:"SHIPPIT_SANDBOX_PARAMETERS" default:""`
+	ShippitSandboxStage        string `envconfig:"SHIPPIT_SANDBOX_STAGE" default:""`
+
 	AppSecretsSSMPrefix string `envconfig:"APP_SECRETS_SSM_PREFIX" default:""`
 
 	// P18 — shipping carrier credentials for v2 country rollout (IE + NZ via

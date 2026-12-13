@@ -10,6 +10,8 @@ import { headers } from "next/headers";
 
 import {
   createShipment,
+  getShippingConnections,
+  type ShippingConnection,
   createManualShipment,
   updateShipmentTracking,
   updateShipmentStatus,
@@ -164,7 +166,9 @@ export async function emailShipmentLabelAction(
   orderId: string,
   shipmentId: string,
   recipient: string,
-): Promise<{ ok: true } | { ok: false; error: { code: string; message: string } }> {
+): Promise<
+  { ok: true } | { ok: false; error: { code: string; message: string } }
+> {
   const ctx = await readContext(storeId);
   if (!ctx) {
     return {
@@ -176,7 +180,10 @@ export async function emailShipmentLabelAction(
   if (!trimmed) {
     return {
       ok: false,
-      error: { code: "validation_failed", message: "Recipient email is required." },
+      error: {
+        code: "validation_failed",
+        message: "Recipient email is required.",
+      },
     };
   }
   const result = await emailShipmentLabel(
@@ -207,10 +214,15 @@ export async function refreshShipmentTrackingAction(
   const ctx = await readContext(storeId);
   if (!ctx) return noSession();
 
-  const result = await refreshShipmentTracking(ctx.storeId, orderId, shipmentId, {
-    userId: ctx.userId,
-    tenantId: ctx.tenantId,
-  });
+  const result = await refreshShipmentTracking(
+    ctx.storeId,
+    orderId,
+    shipmentId,
+    {
+      userId: ctx.userId,
+      tenantId: ctx.tenantId,
+    },
+  );
   if (!result.ok) {
     return {
       ok: false,
@@ -273,7 +285,10 @@ export async function cancelShipmentAction(
   if (!ctx) {
     return {
       ok: false,
-      error: { code: "no_session", message: "Your session has expired. Please sign in again." },
+      error: {
+        code: "no_session",
+        message: "Your session has expired. Please sign in again.",
+      },
     };
   }
 
@@ -300,7 +315,9 @@ export async function deleteShipmentAction(
   storeId: string,
   orderId: string,
   shipmentId: string,
-): Promise<{ ok: true } | { ok: false; error: { code: string; message: string } }> {
+): Promise<
+  { ok: true } | { ok: false; error: { code: string; message: string } }
+> {
   const ctx = await readContext(storeId);
   if (!ctx) {
     return {
@@ -336,11 +353,17 @@ export async function markShippedAction(
   const result = await createManualShipment(
     ctx.storeId,
     orderId,
-    { courier_id: input.courierId, tracking_number: input.trackingNumber.trim() },
+    {
+      courier_id: input.courierId,
+      tracking_number: input.trackingNumber.trim(),
+    },
     { userId: ctx.userId, tenantId: ctx.tenantId },
   );
   if (!result.ok) {
-    return { ok: false, error: { code: result.error.code, message: result.error.message } };
+    return {
+      ok: false,
+      error: { code: result.error.code, message: result.error.message },
+    };
   }
   revalidatePath(`/orders/${orderId}`);
   return { ok: true, data: result.data };
@@ -358,7 +381,11 @@ export async function updateTrackingAction(
   if (!trackingNumber) {
     return {
       ok: false,
-      error: { code: "validation_failed", message: "Tracking number can't be blank.", field: "tracking_number" },
+      error: {
+        code: "validation_failed",
+        message: "Tracking number can't be blank.",
+        field: "tracking_number",
+      },
     };
   }
   const result = await updateShipmentTracking(
@@ -369,8 +396,33 @@ export async function updateTrackingAction(
     { userId: ctx.userId, tenantId: ctx.tenantId },
   );
   if (!result.ok) {
-    return { ok: false, error: { code: result.error.code, message: result.error.message } };
+    return {
+      ok: false,
+      error: { code: result.error.code, message: result.error.message },
+    };
   }
   revalidatePath(`/orders/${orderId}`);
   return { ok: true, data: result.data };
+}
+
+export async function getShippingConnectionsAction(
+  storeId: string,
+): Promise<{ ok: boolean; data: ShippingConnection[]; error?: string }> {
+  const context = await readContext(storeId);
+  if (!context)
+    return {
+      ok: false,
+      data: [],
+      error: "Your session has expired. Please sign in again.",
+    };
+  try {
+    const data = await getShippingConnections(context.storeId, context);
+    return { ok: true, data };
+  } catch {
+    return {
+      ok: false,
+      data: [],
+      error: "Could not load shipping connections. Please try again.",
+    };
+  }
 }

@@ -207,6 +207,15 @@ func (c *NinjaVanCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rate,
 }
 
 func (c *NinjaVanCarrier) CreateShipment(ctx context.Context, in ShipmentRequest) (*Shipment, error) {
+	connection, _, service, selectionErr := DecodeSelection(in.Service)
+	if selectionErr != nil {
+		return nil, selectionErr
+	}
+	if connection != "" && AdapterProvider(connection) != "ninjavan" {
+		return nil, fmt.Errorf("ninjavan: invalid selected connection")
+	}
+	in.Service = service
+
 	totalWeightGrams := 0
 	for _, item := range in.Items {
 		totalWeightGrams += item.WeightGrams * item.Quantity

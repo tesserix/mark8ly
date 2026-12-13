@@ -1,6 +1,6 @@
 {
   "AbandonedCartsHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:674",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:682",
     "fields": [
       {
         "name": "limit",
@@ -185,7 +185,7 @@
     ]
   },
   "AuditLogsHandler.parseFilterQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:970",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:978",
     "fields": [
       {
         "name": "user",
@@ -352,7 +352,7 @@
     ]
   },
   "CampaignHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:690",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:698",
     "fields": [
       {
         "name": "status",
@@ -386,7 +386,7 @@
     ]
   },
   "ChangePlanHandler.ChangePlanPreflightQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:847",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:855",
     "fields": [
       {
         "name": "target_plan",
@@ -437,7 +437,7 @@
     ]
   },
   "CouponHandler.GetQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:608",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:616",
     "fields": [
       {
         "name": "usage_page",
@@ -448,7 +448,7 @@
     ]
   },
   "CouponHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:602",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:610",
     "fields": [
       {
         "name": "page",
@@ -1378,7 +1378,7 @@
     ]
   },
   "CreateShipmentRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:463",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:475",
     "fields": [
       {
         "name": "provider",
@@ -1481,7 +1481,7 @@
     ]
   },
   "DeliverySettingsHandler.PutOptionsInput": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:551",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:559",
     "fields": [
       {
         "name": "options",
@@ -1498,7 +1498,7 @@
     ]
   },
   "DeliverySettingsHandler.SetModeInput": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:550",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:558",
     "fields": [
       {
         "name": "mode",
@@ -1509,7 +1509,7 @@
     ]
   },
   "EmailLabelRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:2305",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:2343",
     "fields": [
       {
         "name": "recipient",
@@ -1566,7 +1566,7 @@
     ]
   },
   "GiftCardHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:624",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:632",
     "fields": [
       {
         "name": "status",
@@ -1920,7 +1920,7 @@
     ]
   },
   "NotificationsHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1025",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1033",
     "fields": [
       {
         "name": "page",
@@ -2396,7 +2396,7 @@
     ]
   },
   "SchedulePickupRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1779",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1809",
     "fields": [
       {
         "name": "date",
@@ -2434,6 +2434,82 @@
       }
     ]
   },
+  "ShippitSandboxAddress": {
+    "source": "services/marketplace-api/internal/handlers/admin/shippit_sandbox.go:21",
+    "fields": [
+      {
+        "name": "line1",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "line2",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "region",
+        "type": "string",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "postal_code",
+        "type": "string",
+        "required": true,
+        "validation": "required,len=4"
+      },
+      {
+        "name": "country_code",
+        "type": "string",
+        "required": true,
+        "validation": "required,eq=AU"
+      }
+    ]
+  },
+  "ShippitSandboxParcel": {
+    "source": "services/marketplace-api/internal/handlers/admin/shippit_sandbox.go:29",
+    "fields": [
+      {
+        "name": "quantity",
+        "type": "int",
+        "required": true,
+        "validation": "required,min=1,max=1000"
+      },
+      {
+        "name": "weight_grams",
+        "type": "int",
+        "required": true,
+        "validation": "required,min=1,max=1000000"
+      },
+      {
+        "name": "length_cm",
+        "type": "float64",
+        "required": false,
+        "validation": "min=0"
+      },
+      {
+        "name": "width_cm",
+        "type": "float64",
+        "required": false,
+        "validation": "min=0"
+      },
+      {
+        "name": "height_cm",
+        "type": "float64",
+        "required": false,
+        "validation": "min=0"
+      }
+    ]
+  },
   "TextColourDTO": {
     "source": "services/marketplace-api/internal/handlers/admin/personalisation_dto.go:63",
     "fields": [
@@ -2463,7 +2539,7 @@
     ]
   },
   "TicketsHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1003",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1011",
     "fields": [
       {
         "name": "page",
@@ -3206,7 +3282,7 @@
     ]
   },
   "UpdateStatusRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1950",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1988",
     "fields": [
       {
         "name": "status",
@@ -3439,7 +3515,7 @@
     ]
   },
   "WarehousesHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:564",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:572",
     "fields": [
       {
         "name": "include_archived",
@@ -3587,7 +3663,7 @@
     ]
   },
   "loyaltyParsePaginationQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:664",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:672",
     "fields": [
       {
         "name": "page",
@@ -3604,7 +3680,7 @@
     ]
   },
   "parseRangeQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:986",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:994",
     "fields": [
       {
         "name": "range",
@@ -3615,7 +3691,7 @@
     ]
   },
   "paymentUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:276",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:277",
     "fields": [
       {
         "name": "api_key",
@@ -3672,7 +3748,7 @@
     ]
   },
   "shippingUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:907",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:941",
     "fields": [
       {
         "name": "api_key",
@@ -3802,6 +3878,46 @@
       }
     ]
   },
+  "shippitConnectRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/shippit_connect.go:21",
+    "fields": [
+      {
+        "name": "api_key",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "warehouse_id",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      }
+    ]
+  },
+  "shippitSandboxRequest": {
+    "source": "services/marketplace-api/internal/handlers/admin/shippit_sandbox.go:36",
+    "fields": [
+      {
+        "name": "warehouse_id",
+        "type": "string",
+        "required": true,
+        "validation": "required,uuid"
+      },
+      {
+        "name": "ship_to",
+        "type": "ShippitSandboxAddress",
+        "required": true,
+        "validation": "required"
+      },
+      {
+        "name": "items",
+        "type": "[]ShippitSandboxParcel",
+        "required": true,
+        "validation": "required,min=1,max=1000,dive"
+      }
+    ]
+  },
   "submitTaxBody": {
     "source": "services/marketplace-api/internal/handlers/admin/tax.go:45",
     "fields": [
@@ -3832,7 +3948,7 @@
     ]
   },
   "taxJarUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1564",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1618",
     "fields": [
       {
         "name": "api_key",

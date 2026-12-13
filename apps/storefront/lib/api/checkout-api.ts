@@ -83,6 +83,8 @@ export interface ShippingRatesBody {
 }
 
 export interface ShippingRate {
+  simulation?: boolean;
+  service_name?: string;
   service: string;
   carrier: string;
   price: string;
@@ -472,7 +474,10 @@ export async function submitCheckout(
       // matters, and losing it would drop the shopper back into the
       // generic error they cannot act on.
       try {
-        const parsed = (await res.json()) as { error?: string; variant_id?: string };
+        const parsed = (await res.json()) as {
+          error?: string;
+          variant_id?: string;
+        };
         if (parsed?.error === "out_of_stock") {
           return { outOfStock: true, variantId: parsed.variant_id };
         }

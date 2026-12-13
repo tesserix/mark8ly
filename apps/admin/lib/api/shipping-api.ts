@@ -4,10 +4,7 @@
 // same conventions as marketplace-api.ts: commonHeaders, parseMutationError,
 // MutationResult discriminated union.
 
-import type {
-  MutationResult,
-  SessionHeaders,
-} from "@/lib/api/marketplace-api";
+import type { MutationResult, SessionHeaders } from "@/lib/api/marketplace-api";
 
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
@@ -21,6 +18,7 @@ function marketplaceInternalAuth(): string {
 // ─────────────────────────────────────────────────────────────────────────
 
 export interface ShipmentResponse {
+  simulation?: boolean;
   id: string;
   order_id: string;
   provider: string;
@@ -282,7 +280,10 @@ export async function emailShipmentLabel(
   if (!res.ok) {
     return { ok: false, error: await parseMutationError(res) };
   }
-  return { ok: true, data: (await res.json()) as { ok: true; recipient: string } };
+  return {
+    ok: true,
+    data: (await res.json()) as { ok: true; recipient: string },
+  };
 }
 
 /**
@@ -426,4 +427,29 @@ export async function updateShipmentTracking(
     return { ok: false, error: await parseMutationError(res) };
   }
   return { ok: true, data: (await res.json()) as ShipmentResponse };
+}
+
+export interface ShippingConnection {
+  provider: string;
+  name: string;
+  ownership: "platform" | "merchant";
+  mode: "test" | "live";
+  simulation?: boolean;
+}
+
+export async function getShippingConnections(
+  storeId: string,
+  session: SessionHeaders,
+): Promise<ShippingConnection[]> {
+  const response = await fetch(
+    `${MARKETPLACE_API_URL}/api/v1/admin/stores/${storeId}/shipping-connections`,
+    {
+      cache: "no-store",
+      headers: readHeaders(session),
+    },
+  );
+  if (!response.ok)
+    throw new Error("Could not load shipping connections. Please try again.");
+  const body = (await response.json()) as { data: ShippingConnection[] };
+  return body.data;
 }

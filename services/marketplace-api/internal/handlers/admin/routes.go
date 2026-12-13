@@ -503,6 +503,10 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 				deps.OrderPersonalisationHandler.Download)
 		}
 
+		if deps.ShipmentsHandler != nil {
+			storeRoute.GET("/shipping-connections", deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole), deps.ShipmentsHandler.ShippingConnections)
+		}
+
 		// Settings — payment, shipping, tax configuration.
 		// Metadata endpoint: returns providers allowed for the store's country,
 		// so the admin UI can render one card per supported provider instead of
@@ -532,6 +536,10 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 		if deps.ShippingSettingsHandler != nil {
 			ss := storeRoute.Group("/settings/shipping")
 			{
+				ss.POST("/shippit/connect", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.ConnectShippit)
+				ss.POST("/shippit/verify",
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.ShippingSettingsHandler.VerifyShippitSandbox)
 				ss.GET("",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.ShippingSettingsHandler.List)

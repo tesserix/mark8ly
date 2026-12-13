@@ -315,3 +315,31 @@ func TestTrackingPatch_RejectsBlankNumber(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 	require.Equal(t, "A1", e.shipments(t)[0].TrackingNumber)
 }
+
+func TestManualDeliveryShipsLegacyCarrierOrderWithoutChangingItsPriceOrDuplicating(t *testing.T) {
+	e := setupManualEnv(t, "shipengine")
+	require.NoError(t, e.db.Exec(`UPDATE orders SET shipping_total=7.95 WHERE id=?`, e.orderID).Error)
+	e.h.WithManualDelivery(true)
+	courier := e.courier(t, e.storeID, "Merchant courier", nil)
+	var before struct {
+		ShippingCarrier *string
+		ShippingAmount  string
+	}
+	require.NoError(t, e.db.Table("orders").Select("shipping_carrier, shipping_total").Where("id=?", e.orderID).Take(&before).Error)
+	out := e.ship(t, map[string]any{"courier_id": courier, "tracking_number": "MANUAL-SYNTHETIC"})
+	require.Equal(t, 201, out.Code, out.Body.String())
+	rows := e.shipments(t)
+	require.Len(t, rows, 1)
+	require.Equal(t, "own", rows[0].Carrier)
+	require.Equal(t, "in_transit", rows[0].Status)
+	out = e.ship(t, map[string]any{"courier_id": courier, "tracking_number": "MANUAL-SYNTHETIC"})
+	require.Equal(t, 409, out.Code)
+	require.Len(t, e.shipments(t), 1)
+	var after struct {
+		ShippingCarrier *string
+		ShippingAmount  string
+	}
+	require.NoError(t, e.db.Table("orders").Select("shipping_carrier, shipping_total").Where("id=?", e.orderID).Take(&after).Error)
+	require.Equal(t, before, after)
+	e.mailer.emailsAfter()
+}

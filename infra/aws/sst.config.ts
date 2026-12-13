@@ -47,6 +47,11 @@ export default $config({
     const stage = input?.stage ?? "";
     if (!ACCOUNTS[stage]) throw new Error(`unknown stage "${stage}": use ${Object.keys(ACCOUNTS).join(" or ")}`);
     const prod = stage === "production";
+    const { buildEnvironment } = await import("./scripts/build-environment.mjs");
+    $util.runtime.registerStackTransformation(({ type, props, opts }) => {
+      if (type !== "command:local:Command") return undefined;
+      return { props: { ...props, environment: $util.output(props.environment).apply(buildEnvironment) }, opts };
+    });
     return {
       name: "mark8ly",
       home: "aws",
@@ -85,6 +90,11 @@ export default $config({
 
     const stage = $app.stage;
     const prod = stage === "production";
+    const { buildEnvironment } = await import("./scripts/build-environment.mjs");
+    $util.runtime.registerStackTransformation(({ type, props, opts }) => {
+      if (type !== "command:local:Command") return undefined;
+      return { props: { ...props, environment: $util.output(props.environment).apply(buildEnvironment) }, opts };
+    });
     const { buildVersion } = await import("../../scripts/cli-release/version.mjs");
     const { readFileSync } = await import("node:fs");
     const releaseRevision = (await import("node:child_process")).execFileSync("git", ["describe", "--always", "--dirty", "--abbrev=40"], { encoding: "utf8" }).trim();
@@ -560,7 +570,8 @@ export default $config({
       ENV: "prod",
       ...(prod ? {} : { DATABASE_ENDPOINT_REVISION: db.host, DB_MAX_OPEN_CONNS: "2" }),
       ENCRYPTION_MODE: "aes",
-      SHIPPING_SECRET_STORE: "inline", // tenant carrier secrets move to SSM in a later step
+      MANUAL_DELIVERY: "true",
+ SHIPPING_SECRET_STORE: "inline", // tenant carrier secrets move to SSM in a later step
       // Stripe webhooks are registered against this host; unset, dev would claim prod's endpoint.
       // The storefront serves /api/v1/webhooks/* on it (api.<base> rides the *.<base> Router).
       MARKETPLACE_PUBLIC_API_BASE_URL: `https://api.${base}`,

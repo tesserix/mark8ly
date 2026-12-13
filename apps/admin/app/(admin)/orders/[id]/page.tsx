@@ -4,7 +4,11 @@
 // composes the editorial detail layout: header (number + status badges) →
 // items table → addresses → totals → actions bar (client component).
 
-import { noAccess, ReadOnlyFor, WriteControls } from "@/components/layout/NoAccess";
+import {
+  noAccess,
+  ReadOnlyFor,
+  WriteControls,
+} from "@/components/layout/NoAccess";
 import { notFound } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/layout";
@@ -19,7 +23,10 @@ import { OrderItemsTable } from "@/components/orders/OrderItemsTable";
 import { OrderLifecycleStepper } from "@/components/orders/OrderLifecycleStepper";
 import { OrderTotalsCard } from "@/components/orders/OrderTotalsCard";
 import { OutsideRefundForm } from "@/components/orders/OutsideRefundForm";
-import { InStoreSaleCard, showsShipping } from "@/components/orders/InStoreSaleCard";
+import {
+  InStoreSaleCard,
+  showsShipping,
+} from "@/components/orders/InStoreSaleCard";
 import { InStoreReceiptCard } from "@/components/orders/InStoreReceiptCard";
 import { getOrder } from "@/lib/api/marketplace-api";
 import { getDeliverySettings } from "@/lib/api/delivery-api";
@@ -55,10 +62,13 @@ export default async function OrderDetailPage({ params }: PageProps) {
     tenantId,
   }).catch(() => null);
 
-  const ownDelivery = order.shipping_carrier === "own";
-  const couriers = ownDelivery
-    ? ((await getDeliverySettings(currentStore.id, { userId, tenantId }))?.couriers ?? [])
-    : [];
+  const delivery = await getDeliverySettings(currentStore.id, {
+    userId,
+    tenantId,
+  });
+  const manualDelivery = delivery?.manual_delivery ?? true;
+  const ownDelivery = manualDelivery || order.shipping_carrier === "own";
+  const couriers = delivery?.couriers ?? [];
 
   return (
     <main className="flex flex-col gap-8" aria-labelledby="order-heading">
@@ -77,7 +87,10 @@ export default async function OrderDetailPage({ params }: PageProps) {
       {/* Lifecycle rail — the canonical status signal. Directly under
           the masthead so a merchant can read "where is this order" in
           one glance. No duplicated status badges above. */}
-      <OrderLifecycleStepper order={order} shipmentStatus={shipment?.status ?? null} />
+      <OrderLifecycleStepper
+        order={order}
+        shipmentStatus={shipment?.status ?? null}
+      />
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* Main column — tighter rhythm between financial sections
@@ -112,27 +125,27 @@ export default async function OrderDetailPage({ params }: PageProps) {
             hairline system; no elevated cards inside. */}
         <aside className="flex flex-col gap-8 lg:sticky lg:top-8 lg:self-start">
           <WriteControls route="/orders/[id]" className="flex flex-col gap-8">
-          <InStoreSaleCard order={order} />
-          <OrderActionsBar
-            order={order}
-            shipmentStatus={shipment?.status ?? null}
-            moneyActions={role === "owner" || role === "admin"}
-          />
+            <InStoreSaleCard order={order} />
+            <OrderActionsBar
+              order={order}
+              shipmentStatus={shipment?.status ?? null}
+              moneyActions={role === "owner" || role === "admin"}
+            />
           </WriteControls>
           {showsShipping(order) ? (
             <div className="border-t border-border-subtle pt-8">
               {ownDelivery ? (
                 <WriteControls route="/orders/[id]">
-                <MarkShippedPanel
-                  storeId={currentStore.id}
-                  orderId={order.id}
-                  orderStatus={order.status}
-                  couriers={couriers}
-                  initialShipment={shipment}
-                  optionName={order.shipping_option_name}
-                  optionEstimate={order.shipping_option_estimate}
-                  canManageCouriers={canView(role, "/settings/shipping")}
-                />
+                  <MarkShippedPanel
+                    storeId={currentStore.id}
+                    orderId={order.id}
+                    orderStatus={order.status}
+                    couriers={couriers}
+                    initialShipment={shipment}
+                    optionName={order.shipping_option_name}
+                    optionEstimate={order.shipping_option_estimate}
+                    canManageCouriers={canView(role, "/settings/shipping")}
+                  />
                 </WriteControls>
               ) : (
                 <ShippingLabelPanel
@@ -147,31 +160,39 @@ export default async function OrderDetailPage({ params }: PageProps) {
             </div>
           ) : null}
           <WriteControls route="/orders/[id]" className="flex flex-col gap-8">
-          <InStoreReceiptCard storeId={currentStore.id} orderId={order.id} channel={order.channel} />
-          {/* Refunds made outside mark8ly (#1110): in-store sales, owner and admin. */}
-          {order.channel === "in_store" &&
-          (role === "owner" || role === "admin") &&
-          (order.payment_status === "paid" || order.payment_status === "partially_refunded") ? (
-            <section aria-labelledby="outside-refund-heading" className="flex flex-col gap-4 border-t border-border-subtle pt-8">
-              <h2
-                id="outside-refund-heading"
-                className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground-tertiary"
+            <InStoreReceiptCard
+              storeId={currentStore.id}
+              orderId={order.id}
+              channel={order.channel}
+            />
+            {/* Refunds made outside mark8ly (#1110): in-store sales, owner and admin. */}
+            {order.channel === "in_store" &&
+            (role === "owner" || role === "admin") &&
+            (order.payment_status === "paid" ||
+              order.payment_status === "partially_refunded") ? (
+              <section
+                aria-labelledby="outside-refund-heading"
+                className="flex flex-col gap-4 border-t border-border-subtle pt-8"
               >
-                Record a refund
-              </h2>
-              <OutsideRefundForm order={order} />
-            </section>
-          ) : null}
-          {/* Invoice-on-accept and receipt-on-delivery are online lifecycles;
+                <h2
+                  id="outside-refund-heading"
+                  className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground-tertiary"
+                >
+                  Record a refund
+                </h2>
+                <OutsideRefundForm order={order} />
+              </section>
+            ) : null}
+            {/* Invoice-on-accept and receipt-on-delivery are online lifecycles;
               an in-store sale has the Receipt card above instead. */}
-          {showsShipping(order) ? (
-            <div className="border-t border-border-subtle pt-8">
-              <OrderDocumentsPanel
-                order={order}
-                shipmentStatus={shipment?.status ?? null}
-              />
-            </div>
-          ) : null}
+            {showsShipping(order) ? (
+              <div className="border-t border-border-subtle pt-8">
+                <OrderDocumentsPanel
+                  order={order}
+                  shipmentStatus={shipment?.status ?? null}
+                />
+              </div>
+            ) : null}
           </WriteControls>
         </aside>
       </div>

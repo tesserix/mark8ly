@@ -4,6 +4,13 @@
    shared workspace package. Editing colors? Edit there. */
 @import "@repo/ui/styles/mark8ly-tokens.css";
 
+/* The shared tertiary grey (ink-400) is 4.2:1 on the page background,
+   under the 4.5:1 that small text needs. Darkened here for the marketing
+   site only; the admin and storefront keep the shared value. */
+:root {
+  --foreground-tertiary: #706D65;
+}
+
 /* Tailwind v4 needs to scan everything that emits class names so
    tree-shaking doesn't drop utilities used by our shared
    packages or the Tesserix design system. */

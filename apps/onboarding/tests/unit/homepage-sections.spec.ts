@@ -105,3 +105,20 @@ test("the film stays small and the captions never name the demo store", () => {
   expect(statSync(path.join(dir, "tour.mp4")).size).toBeLessThanOrEqual(6 * 1024 * 1024);
   expect(readFileSync(path.join(dir, "tour.en.vtt"), "utf8")).not.toMatch(/bondi|demo/i);
 });
+
+test("small grey print meets 4.5:1 contrast on the page background", () => {
+  const hex = (css: string, name: string): string => {
+    const m = css.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`));
+    expect(m, `--${name} as a hex value`).not.toBeNull();
+    return m![1] as string;
+  };
+  const luminance = (h: string): number => {
+    const [r, g, b] = [1, 3, 5]
+      .map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const text = luminance(hex(read("apps/onboarding/app/globals.css"), "foreground-tertiary"));
+  const page = luminance(hex(read("packages/ui/src/styles/mark8ly-tokens.css"), "paper-200"));
+  expect((page + 0.05) / (text + 0.05)).toBeGreaterThanOrEqual(4.5);
+});

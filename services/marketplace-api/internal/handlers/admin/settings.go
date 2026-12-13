@@ -23,6 +23,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/crypto"
 	"github.com/mark8ly/marketplace-api/internal/payment/stripewebhook"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
+	"github.com/mark8ly/marketplace-api/internal/shippingconnect"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/internal/warehouse"
 )
@@ -689,11 +690,15 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 // It delegates to the shipping.Repository for actual DB ops since that repo
 // already has full carrier-config CRUD.
 type ShippingSettingsHandler struct {
-	db          *gorm.DB
-	countryRepo country.Repository
-	encryptor   crypto.Encryptor
-	secretStore carriersecrets.Store
-	logger      *slog.Logger
+	shippitConnector shippingconnect.Connector
+	shippitSandbox   *shipping.ShippitSandboxCatalog
+	shippitTransport http.RoundTripper
+	managed          *shipping.ManagedCatalog
+	db               *gorm.DB
+	countryRepo      country.Repository
+	encryptor        crypto.Encryptor
+	secretStore      carriersecrets.Store
+	logger           *slog.Logger
 	// warehouseRepo upserts the store-level warehouse row (#177, the cheap
 	// half) alongside the legacy warehouse_* columns below. Stateless, so
 	// constructing it here rather than threading it through every caller
@@ -730,6 +735,9 @@ func (h *ShippingSettingsHandler) putCredential(ctx context.Context, tenantID, p
 // maskKeyField resolves a ref/ciphertext through the wired store or
 // encryptor.
 func (h *ShippingSettingsHandler) maskKeyField(ctx context.Context, ref string) string {
+	if strings.HasPrefix(ref, "ssm://") || strings.HasPrefix(ref, "simulation://") {
+		return "Platform managed"
+	}
 	if h.secretStore != nil {
 		return maskStoredKey(ctx, h.secretStore, ref)
 	}
@@ -738,6 +746,8 @@ func (h *ShippingSettingsHandler) maskKeyField(ctx context.Context, ref string) 
 
 // shippingConfigResponse is the safe wire DTO for carrier configs.
 type shippingConfigResponse struct {
+	Simulation            bool   `json:"simulation"`
+	Ownership             string `json:"ownership"`
 	ID                    string `json:"id"`
 	Provider              string `json:"provider"`
 	APIKey                string `json:"api_key"`
@@ -831,10 +841,21 @@ func (h *ShippingSettingsHandler) toShippingResponse(ctx context.Context, cfg Sh
 	if wh.ID != "" {
 		warehouseID = wh.ID
 	}
+	ownership := "merchant"
+	if shipping.IsManagedProvider(cfg.Provider) {
+		ownership = "platform"
+	}
 	return shippingConfigResponse{
-		ID:                       cfg.ID.String(),
-		Provider:                 cfg.Provider,
-		APIKey:                   h.maskKeyField(ctx, cfg.APIKeyEncrypted),
+		Ownership:  ownership,
+		Simulation: shipping.IsSimulatedProvider(cfg.Provider),
+		ID:         cfg.ID.String(),
+		Provider:   cfg.Provider,
+		APIKey: func() string {
+			if cfg.Provider == "shippit" {
+				return "Stored securely"
+			}
+			return h.maskKeyField(ctx, cfg.APIKeyEncrypted)
+		}(),
 		SecretKey:                h.maskKeyField(ctx, cfg.SecretKeyEncrypted),
 		Mode:                     cfg.Mode,
 		Enabled:                  cfg.IsActive,
@@ -884,6 +905,19 @@ func (h *ShippingSettingsHandler) List(c *gin.Context) {
 	resp := make([]shippingConfigResponse, 0, len(configs))
 	for _, cfg := range configs {
 		resp = append(resp, h.toShippingResponse(c.Request.Context(), cfg))
+	}
+
+	managed, err := h.managed.Configs(c.Request.Context(), h.db, store.ID)
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "managed_shipping_unavailable", "message": "Could not load Mark8ly shipping."})
+		return
+	}
+	for _, cfg := range managed {
+		resp = append(resp, h.toShippingResponse(c.Request.Context(), ShippingCarrierConfigRow{
+			ID: cfg.ID, StoreID: cfg.StoreID, TenantID: cfg.TenantID, Provider: cfg.Provider, APIKeyEncrypted: cfg.APIKey,
+			SecretKeyEncrypted: cfg.SecretKey, Mode: cfg.Mode, IsActive: cfg.Enabled, WarehouseID: cfg.WarehouseID,
+			DefaultParcelWeightGrams: cfg.DefaultParcelWeightGrams,
+		}))
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": resp})
@@ -956,6 +990,16 @@ func (h *ShippingSettingsHandler) Upsert(c *gin.Context) {
 		return
 	}
 	provider := strings.ToLower(c.Param("provider"))
+	if provider == "shippit" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "use_shippit_connect", "message": "Use the Shippit connection flow to verify and securely store this account."})
+		return
+	}
+
+	if shipping.IsManagedProvider(provider) {
+		c.JSON(http.StatusForbidden, gin.H{"code": "managed_shipping_read_only", "message": "Mark8ly shipping is managed by the platform and cannot be changed or removed."})
+		return
+	}
+
 	if provider == "" {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{
 			"error":   "validation_failed",
@@ -1367,6 +1411,16 @@ func (h *ShippingSettingsHandler) Delete(c *gin.Context) {
 		return
 	}
 	provider := strings.ToLower(c.Param("provider"))
+	if provider == "shippit" {
+		c.JSON(http.StatusConflict, gin.H{"error": "shippit_disconnect_requires_review", "message": "Contact support to disconnect Shippit while preserving existing shipments and tracking."})
+		return
+	}
+
+	if shipping.IsManagedProvider(provider) {
+		c.JSON(http.StatusForbidden, gin.H{"code": "managed_shipping_read_only", "message": "Mark8ly shipping is managed by the platform and cannot be changed or removed."})
+		return
+	}
+
 	if provider == "" {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{
 			"error":   "validation_failed",
@@ -1663,4 +1717,9 @@ func (h *TaxSettingsHandler) UpsertTaxJar(c *gin.Context) {
 			"is_active": cfg.IsActive,
 		},
 	})
+}
+
+func (h *ShippingSettingsHandler) WithManagedShipping(catalog *shipping.ManagedCatalog) *ShippingSettingsHandler {
+	h.managed = catalog
+	return h
 }

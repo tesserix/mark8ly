@@ -85,6 +85,11 @@ export default $config({
 
     const stage = $app.stage;
     const prod = stage === "production";
+    const { buildEnvironment } = await import("./scripts/build-environment.mjs");
+    $util.runtime.registerStackTransformation(({ type, props, opts }) => {
+      if (type !== "command:local:Command") return undefined;
+      return { props: { ...props, environment: $util.output(props.environment).apply(buildEnvironment) }, opts };
+    });
     const { buildVersion } = await import("../../scripts/cli-release/version.mjs");
     const { readFileSync } = await import("node:fs");
     const releaseRevision = (await import("node:child_process")).execFileSync("git", ["describe", "--always", "--dirty", "--abbrev=40"], { encoding: "utf8" }).trim();
@@ -94,7 +99,14 @@ export default $config({
     const region = "ap-south-1";
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;
-    const { wafPolicy, quotaPermissions, originProofInjection } = await import("./scripts/security-policy.mjs");
+    const {shippingDeployment} = await import("./scripts/shipping-connections.mjs");
+    const managedShipping = shippingDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shipping-connections.json`, "utf8")), {region, account});
+    const { shippitSandboxDeployment } = await import("./scripts/shippit-sandbox.mjs");
+    const shippitSandbox = shippitSandboxDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-sandbox.json`, "utf8")), {region, account});
+ const { shippitManualDeployment } = await import("./scripts/shippit-manual.mjs");
+ const shippitManual = shippitManualDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-manual.json`, "utf8")), {region, account});
+
+    const { wafPolicy, quotaPermissions, originProofInjection, sellerIdentityPermissions } = await import("./scripts/security-policy.mjs");
     const edgeProvider = new aws.Provider("SecurityEdge", { region: "us-east-1", allowedAccountIds: [account] });
     const edgeWaf = new aws.wafv2.WebAcl("Mark8lyEdgeWaf", wafPolicy(stage, "CLOUDFRONT"), { provider: edgeProvider });
     const authWaf = new aws.wafv2.WebAcl("Mark8lyAuthWaf", wafPolicy(stage, "REGIONAL"));
@@ -480,7 +492,7 @@ export default $config({
       }
     }
     // SignUp, InitiateAuth and the other client calls are unauthenticated Cognito APIs; only
-    // the Admin* calls need IAM. The API uses every Admin* call on sellers, two on shoppers.
+    // the Admin* calls need IAM. Restrict these to the account operations implemented by the API.
     // Adds and removes a distribution tenant per merchant domain; CloudFront requests the
     // tenant's ACM certificate in the caller's name.
     const domainPermissions = [
@@ -508,7 +520,7 @@ export default $config({
       { actions: ["acm:RequestCertificate", "acm:DescribeCertificate", "acm:ListCertificates"], resources: ["*"] },
     ];
     const authPermissions = [
-      { actions: ["cognito-idp:Admin*"], resources: [sellers.pool.arn] },
+      sellerIdentityPermissions(sellers.pool.arn),
       {
         // Google sign-in creates and confirms shopper accounts (internal/auth/customer/accounts.go).
         actions: [
@@ -522,6 +534,8 @@ export default $config({
     const sessionCookie = { SESSION_COOKIE_NAME: prod ? "m8_session" : "m8dev_session", SESSION_COOKIE_DOMAIN: `.${base}` };
 
     const marketplaceEnv = {
+      ...managedShipping.environment,
+ ...shippitManual.environment,
       RATE_LIMIT_TABLE: quotaTable.name,
       RATE_LIMIT_REQUIRE_SHARED: "true",
       ENV: "prod",
@@ -613,7 +627,7 @@ export default $config({
     const backend = new sst.aws.Service("Backend", {
       cluster,
       // The workers container runs in admin mode: domain SSL checks and the white-label cron.
-      permissions: [quotaAccess, mediaObjects, ...authPermissions, ...domainPermissions, ...tesserixInvoke],
+      permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, quotaAccess, mediaObjects, ...authPermissions, ...domainPermissions, ...tesserixInvoke],
       architecture: "arm64",
       cpu: prod ? "0.5 vCPU" : "0.25 vCPU",
       memory: prod ? "1 GB" : "0.5 GB",
@@ -722,7 +736,7 @@ export default $config({
       architecture: "arm64",
       image: maintenanceImage,
       command: ["/usr/local/bin/link-user"],
-      permissions: [{ actions: ["cognito-idp:Admin*", "cognito-idp:ForgotPassword"], resources: [sellers.pool.arn] }],
+      permissions: [sellerIdentityPermissions(sellers.pool.arn), { actions: ["cognito-idp:ForgotPassword"], resources: [sellers.pool.arn] }],
       environment: { COGNITO_SELLER_POOL_ID: sellers.pool.id, COGNITO_SELLER_CLIENT_ID: sellers.client.id },
       ssm: { DATABASE_URL: paramArn(marketplaceSecrets.DATABASE_URL) },
     });
@@ -781,9 +795,23 @@ export default $config({
           AWS_LWA_READINESS_CHECK_PATH: "/health",
           ...asLambdaSsm(secrets),
         },
-        permissions: [quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
+        permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
         ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
       });
+
+    // Dedicated control-plane function: API/site/worker roles never receive PutParameter.
+ const shippitProvisioner = shippitManual.enabled ? new sst.aws.Function("ShippitProvisioner", {
+  runtime:"provided.al2023", architecture:"arm64", handler:"bootstrap",
+  bundle:goBundle("shipping-provisioner","../../services/marketplace-api","./cmd/shipping-provisioner"),
+  memory:"256 MB",timeout:"30 seconds",concurrency:{reserved:2},
+  vpc:{privateSubnets,securityGroups:appSecurityGroups},layers:[lwaLayer],url:{authorization:"iam",cors:false},
+  environment:{STAGE:stage,DATABASE_PARAMETER:`${ssmPrefix}/marketplace-api/database-url`,WRITER_ROLE:shippitManual.writerRole,FULFILMENT_ENABLED:String(shippitManual.fulfilment),AWS_LWA_PORT:"8091",AWS_LWA_READINESS_CHECK_PATH:"/health"},
+  permissions:[{actions:["ssm:GetParameter"],resources:[paramArn("marketplace-api/database-url")]},
+   {actions:["sts:AssumeRole"],resources:[shippitManual.writerRole]}],
+ }) : undefined;
+ if(shippitProvisioner){
+  new aws.iam.Role("ShippitCredentialWriter",{name:`mark8ly-${stage}-shippit-writer`,assumeRolePolicy:$jsonStringify({Version:"2012-10-17",Statement:[{Effect:"Allow",Action:"sts:AssumeRole",Principal:{AWS:shippitProvisioner.nodes.role.arn}}]}),inlinePolicies:[{name:"immutable-tenant-credentials",policy:JSON.stringify(shippitManual.writerPolicy)}]});
+ }
 
     const marketplaceBin = goBundle("marketplace-api", "../../services/marketplace-api", "./cmd/marketplace-api");
     const lambdaEnv = {
@@ -809,7 +837,7 @@ export default $config({
       "MarketplaceAdmin",
       marketplaceBin,
       8087,
-      { ...lambdaEnv, ...catalogEnv, ...federationEnv, MODE: "admin" },
+      { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...(shippitProvisioner ? {SHIPPIT_PROVISIONER_URL:shippitProvisioner.url} : {}), MODE: "admin" },
       marketplaceSecrets,
       { role: TESSERIX_CALLERS.marketplaceAdmin },
     );
@@ -835,6 +863,14 @@ export default $config({
     // ─── Next.js apps ───────────────────────────────────────────────────
     // Their servers call the IAM-only API function URLs directly, signing with their own role
     // (packages/aws-runtime); /internal never sits on a public edge.
+    if(shippitProvisioner){
+  new aws.iam.RolePolicy("ShippitProvisionerInvoke",{role:marketplaceAdmin.nodes.role.name,policy:$jsonStringify({Version:"2012-10-17",Statement:[
+   {Effect:"Allow",Action:"lambda:InvokeFunctionUrl",Resource:shippitProvisioner.arn,Condition:{StringEquals:{"lambda:FunctionUrlAuthType":"AWS_IAM"}}},
+   {Effect:"Allow",Action:"lambda:InvokeFunction",Resource:shippitProvisioner.arn,Condition:{Bool:{"lambda:InvokedViaFunctionUrl":"true"}}},
+  ]})});
+  new aws.iam.Role("ShippitCredentialReader",{name:`mark8ly-${stage}-shippit-reader`,assumeRolePolicy:$jsonStringify({Version:"2012-10-17",Statement:[{Effect:"Allow",Action:"sts:AssumeRole",Principal:{AWS:[marketplaceAdmin.nodes.role.arn,marketplaceStorefront.nodes.role.arn,backend.nodes.taskRole.arn]}}]}),inlinePolicies:[{name:"tenant-shippit-read",policy:JSON.stringify(shippitManual.readerPolicy)}]});
+ }
+
     const fnHost = (u: $util.Output<string>) => u.apply((v) => new URL(v).hostname);
     const noSlash = (u: $util.Output<string>) => u.apply((v) => v.replace(/\/$/, ""));
     const adminUrl = noSlash(marketplaceAdmin.url);

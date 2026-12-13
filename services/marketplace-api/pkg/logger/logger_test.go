@@ -44,3 +44,14 @@ func TestLoggerDoesNotTrustCallerSuppliedSourceObjects(t *testing.T) {
 		t.Error("lost built-in source location")
 	}
 }
+
+func TestLoggerRedactsAPIKeyAttributes(t *testing.T) {
+	var out bytes.Buffer
+	log := newLogger("prod", &out)
+	for _, field := range []string{"api_key", "apiKey", "X-Api-Key", "shippit_api_key"} {
+		log.Info("connection checked", field, "synthetic-api-key")
+	}
+	if strings.Contains(out.String(), "synthetic-api-key") {
+		t.Error("API key attribute was logged")
+	}
+}

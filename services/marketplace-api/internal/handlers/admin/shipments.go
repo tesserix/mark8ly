@@ -299,7 +299,7 @@ func (h *ShipmentsHandler) resolvePickupAddress(ctx context.Context, cfg *shippi
 		return pickupAddress{}
 	}
 	return pickupAddress{
-		Name:          wh.Name,
+		Name:          shipping.ManagedWarehouseName(cfg.Provider, wh.ID, wh.Name),
 		Line1:         wh.Line1,
 		Line2:         wh.Line2,
 		City:          wh.City,
@@ -317,6 +317,15 @@ func (h *ShipmentsHandler) resolvePickupAddress(ctx context.Context, cfg *shippi
 // legacy inline refs) and falls back to the Encryptor path so
 // existing tests and deployments continue to work.
 func (h *ShipmentsHandler) resolveCarrierCreds(ctx context.Context, cfg *shipping.CarrierConfig) (apiKey, secretKey string, err error) {
+	if cfg.Provider == "shippit" {
+		if cfg.WarehouseID == nil || h.secretStore == nil {
+			return "", "", errors.New("Shippit credential configuration unavailable")
+		}
+		if err := carriersecrets.ValidateTenantShippingReference(cfg.APIKey, cfg.TenantID.String(), cfg.StoreID.String(), cfg.WarehouseID.String()); err != nil {
+			return "", "", err
+		}
+	}
+
 	if h.secretStore == nil {
 		return h.decryptCarrierCreds(cfg)
 	}
@@ -339,6 +348,9 @@ func (h *ShipmentsHandler) resolveCarrierCreds(ctx context.Context, cfg *shippin
 // errors are logged and swallowed; the read already succeeded and
 // the next call will retry.
 func (h *ShipmentsHandler) maybeRewrapCarrierCreds(ctx context.Context, cfg *shipping.CarrierConfig, apiKey, secretKey string) {
+	if shipping.IsManagedProvider(cfg.Provider) {
+		return
+	}
 	if h.secretStore == nil {
 		return
 	}
@@ -463,6 +475,7 @@ type CreateShipmentRequest struct {
 
 // ShipmentResponse is the wire shape returned by shipment endpoints.
 type ShipmentResponse struct {
+	Simulation         bool       `json:"simulation"`
 	ID                 string     `json:"id"`
 	OrderID            string     `json:"order_id"`
 	Provider           string     `json:"provider"`
@@ -510,10 +523,15 @@ type ShipmentResponse struct {
 }
 
 func toShipmentResponse(rec *shipping.ShipmentRecord) ShipmentResponse {
+	provider := rec.Provider
+	if provider == "" {
+		provider = rec.Carrier
+	}
 	resp := ShipmentResponse{
+		Simulation:         shipping.IsSimulatedProvider(provider),
 		ID:                 rec.ID.String(),
 		OrderID:            rec.OrderID.String(),
-		Provider:           rec.Provider,
+		Provider:           provider,
 		ProviderShipmentID: rec.ProviderShipmentID,
 		TrackingNumber:     rec.TrackingNumber,
 		LabelURL:           rec.LabelURL,
@@ -598,6 +616,12 @@ func (h *ShipmentsHandler) Create(c *gin.Context) {
 
 	// Load carrier config for credentials + warehouse address.
 	provider := strings.ToLower(req.Provider)
+	selectedConnection, _, _, selectionErr := shipping.DecodeSelection(req.Service)
+	if selectionErr != nil || (selectedConnection != "" && selectedConnection != provider) {
+		RespondErr(c, apperrors.ValidationFailed("service", "The service belongs to a different shipping connection."), h.logger)
+		return
+	}
+
 	carrierCfg, err := h.repo.GetCarrierConfig(ctx, storeID, provider)
 	if err != nil {
 		if h.logger != nil {
@@ -778,6 +802,9 @@ func (h *ShipmentsHandler) createSingleShipment(
 		construct = h.newCarrier
 	}
 	carrier, err := construct(provider, apiKey, secretKey, carrierCfg.Mode)
+	if shippit, ok := carrier.(*shipping.ShippitCarrier); ok {
+		shippit.WithJournal(h.db, *carrierCfg)
+	}
 	if err != nil {
 		RespondErr(c, fmt.Errorf("shipments: create carrier: %w", err), h.logger)
 		return
@@ -1116,6 +1143,9 @@ func (h *ShipmentsHandler) createShipmentsPerWarehouse(
 		construct = h.newCarrier
 	}
 	carrier, err := construct(provider, apiKey, secretKey, carrierCfg.Mode)
+	if shippit, ok := carrier.(*shipping.ShippitCarrier); ok {
+		shippit.WithJournal(h.db, *carrierCfg)
+	}
 	if err != nil {
 		RespondErr(c, fmt.Errorf("shipments: create carrier: %w", err), h.logger)
 		return
@@ -1279,7 +1309,7 @@ func (h *ShipmentsHandler) createShipmentsPerWarehouse(
 			return
 		}
 		pickup := pickupAddress{
-			Name:          wh.Name,
+			Name:          shipping.ManagedWarehouseName(provider, wh.ID, wh.Name),
 			Line1:         wh.Line1,
 			Line2:         wh.Line2,
 			City:          wh.City,
@@ -1916,12 +1946,20 @@ func (h *ShipmentsHandler) appendShipmentEvent(
 	kind order.EventKind,
 	description string,
 ) {
+	provider := rec.Provider
+	if provider == "" {
+		provider = rec.Carrier
+	}
+	if shipping.IsSimulatedProvider(provider) && !strings.HasPrefix(description, "Simulation:") {
+		description = "Simulation: " + description
+	}
+
 	evt := &order.OrderEvent{
 		OrderID: orderID,
 		Kind:    string(kind),
 		Payload: order.EncodeShipment(order.ShipmentEventPayload{
 			ShipmentID:     rec.ID.String(),
-			Carrier:        rec.Provider,
+			Carrier:        provider,
 			TrackingNumber: rec.TrackingNumber,
 			Status:         rec.Status,
 			Description:    description,

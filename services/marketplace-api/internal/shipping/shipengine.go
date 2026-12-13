@@ -161,6 +161,8 @@ type seCarriersResponse struct {
 }
 
 type seShipment struct {
+	ExternalID string `json:"external_shipment_id,omitempty"`
+	CarrierID  string `json:"carrier_id,omitempty"`
 	// ServiceCode is REQUIRED on POST /v1/labels and lives INSIDE the
 	// shipment object, not at the root of the body. Putting it at the
 	// root caused ShipEngine to fail validation with
@@ -199,6 +201,7 @@ type seRateErr struct {
 }
 
 type seRate struct {
+	CarrierID      string `json:"carrier_id"`
 	ServiceCode    string `json:"service_code"`
 	CarrierCode    string `json:"carrier_code"`
 	ShippingAmount struct {
@@ -223,9 +226,10 @@ type seLabelResponse struct {
 }
 
 type seTrackingResponse struct {
-	TrackingNumber string    `json:"tracking_number"`
-	StatusCode     string    `json:"status_code"`
-	Events         []seEvent `json:"events"`
+	TrackingNumber    string    `json:"tracking_number"`
+	StatusCode        string    `json:"status_code"`
+	StatusDescription string    `json:"status_description"`
+	Events            []seEvent `json:"events"`
 }
 
 type seEvent struct {
@@ -322,9 +326,10 @@ func (c *ShipEngineCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rat
 	for _, r := range rr.RateResponse.Rates {
 		rates = append(rates, Rate{
 			Service:       r.ServiceCode,
+			CarrierID:     r.CarrierID,
 			Carrier:       r.CarrierCode,
 			Price:         decimal.NewFromFloat(r.ShippingAmount.Amount),
-			CurrencyCode:  r.ShippingAmount.Currency,
+			CurrencyCode:  strings.ToUpper(r.ShippingAmount.Currency),
 			EstimatedDays: r.DeliveryDays,
 		})
 	}
@@ -332,6 +337,31 @@ func (c *ShipEngineCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rat
 }
 
 func (c *ShipEngineCarrier) CreateShipment(ctx context.Context, in ShipmentRequest) (*Shipment, error) {
+	connection, carrierID, service, err := DecodeSelection(in.Service)
+	if err != nil {
+		return nil, err
+	}
+	if connection != "" {
+		if AdapterProvider(connection) != "shipengine" || carrierID == "" {
+			return nil, fmt.Errorf("shipengine: invalid selected connection")
+		}
+		ids, readErr := c.fetchCarrierIDs(ctx)
+		if readErr != nil {
+			return nil, fmt.Errorf("shipengine: selected carrier unavailable")
+		}
+		found := false
+		for _, id := range ids {
+			if id == carrierID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, fmt.Errorf("shipengine: selected carrier not connected")
+		}
+	}
+	in.Service = service
+
 	totalWeightGrams := 0
 	for _, item := range in.Items {
 		totalWeightGrams += item.WeightGrams * item.Quantity
@@ -339,6 +369,8 @@ func (c *ShipEngineCarrier) CreateShipment(ctx context.Context, in ShipmentReque
 
 	body := seLabelRequest{
 		Shipment: seShipment{
+			ExternalID:  in.OrderID,
+			CarrierID:   carrierID,
 			ServiceCode: in.Service,
 			ShipDate:    nextBusinessDay(time.Now().UTC()).Format("2006-01-02"),
 			ShipFrom:    toSEAddress(in.FromAddress),
@@ -358,7 +390,7 @@ func (c *ShipEngineCarrier) CreateShipment(ctx context.Context, in ShipmentReque
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		// Surface the response body in the error so admin staff (and the
 		// admin UI's verbose error surface) see ShipEngine's actual
 		// rejection reason — bare "unexpected status 400" makes label
@@ -385,7 +417,11 @@ func (c *ShipEngineCarrier) CreateShipment(ctx context.Context, in ShipmentReque
 }
 
 func (c *ShipEngineCarrier) GetTracking(ctx context.Context, trackingNumber string) (*Tracking, error) {
-	path := fmt.Sprintf("/v1/tracking?tracking_number=%s", trackingNumber)
+	labelID, err := c.labelIDForTracking(ctx, trackingNumber)
+	if err != nil {
+		return nil, fmt.Errorf("shipengine: get tracking: %w", err)
+	}
+	path := "/v1/labels/" + url.PathEscape(labelID) + "/track"
 
 	resp, err := c.doJSON(ctx, http.MethodGet, path, nil)
 	if err != nil {
@@ -418,7 +454,7 @@ func (c *ShipEngineCarrier) GetTracking(ctx context.Context, trackingNumber stri
 
 	return &Tracking{
 		TrackingNumber: tr.TrackingNumber,
-		Status:         mapSEStatus(tr.StatusCode),
+		Status:         mapSETrackingStatus(tr),
 		Events:         events,
 	}, nil
 }
@@ -693,6 +729,21 @@ func ensureFirstLastName(name string) string {
 		return trimmed
 	}
 	return trimmed + " " + trimmed
+}
+
+func mapSETrackingStatus(tr seTrackingResponse) string {
+	if tr.StatusCode == "NY" || tr.StatusCode == "AC" {
+		return "pending"
+	}
+	if tr.StatusCode == "IT" {
+		if strings.Contains(strings.ToLower(tr.StatusDescription), "out for delivery") {
+			return "out_for_delivery"
+		}
+		if len(tr.Events) > 0 && strings.Contains(strings.ToLower(tr.Events[0].Description), "out for delivery") {
+			return "out_for_delivery"
+		}
+	}
+	return mapSEStatus(tr.StatusCode)
 }
 
 func mapSEStatus(code string) string {

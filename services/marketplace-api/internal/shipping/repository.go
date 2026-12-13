@@ -10,6 +10,7 @@ import (
 	"github.com/shopspring/decimal"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ──────────────────────────────────────────────────────────────────────
@@ -185,6 +186,21 @@ func NewRepository(db *gorm.DB) Repository { return &gormRepository{db: db} }
 func (r *gormRepository) CreateShipment(ctx context.Context, rec *ShipmentRecord) error {
 	if rec.ID == uuid.Nil {
 		rec.ID = uuid.New()
+	}
+	if rec.Carrier == "shippit" {
+		result := r.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(rec)
+		if result.Error != nil {
+			return fmt.Errorf("shipping: create shipment record: %w", result.Error)
+		}
+		if result.RowsAffected == 1 {
+			return nil
+		}
+		var existing ShipmentRecord
+		if err := r.db.WithContext(ctx).Where("tenant_id=? AND store_id=? AND order_id=? AND carrier='shippit' AND tracking_number=?", rec.TenantID, rec.StoreID, rec.OrderID, rec.TrackingNumber).Take(&existing).Error; err != nil {
+			return fmt.Errorf("shipping: existing remote shipment identity requires review")
+		}
+		*rec = existing
+		return nil
 	}
 	if err := r.db.WithContext(ctx).Create(rec).Error; err != nil {
 		return fmt.Errorf("shipping: create shipment record: %w", err)

@@ -17,6 +17,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/notify"
 	platformserver "github.com/mark8ly/marketplace-api/internal/platform/server"
 	"github.com/mark8ly/marketplace-api/internal/ratelimit"
@@ -39,6 +40,7 @@ import (
 
 	"github.com/robfig/cron/v3"
 
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 	marketplaceapi "github.com/mark8ly/marketplace-api"
 	"github.com/mark8ly/marketplace-api/internal/apikeys"
 	"github.com/mark8ly/marketplace-api/internal/audit"
@@ -46,6 +48,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/authbffclient"
 	"github.com/mark8ly/marketplace-api/internal/authz"
 	authzpg "github.com/mark8ly/marketplace-api/internal/authz/pg"
+	"github.com/mark8ly/marketplace-api/internal/awssign"
 	"github.com/mark8ly/marketplace-api/internal/bao"
 	"github.com/mark8ly/marketplace-api/internal/billing/appaddon"
 	appcredspkg "github.com/mark8ly/marketplace-api/internal/billing/appcreds"
@@ -123,6 +126,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/review"
 	"github.com/mark8ly/marketplace-api/internal/shipmentcancel"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
+	"github.com/mark8ly/marketplace-api/internal/shippingconnect"
 	"github.com/mark8ly/marketplace-api/internal/signup"
 	"github.com/mark8ly/marketplace-api/internal/sso"
 	"github.com/mark8ly/marketplace-api/internal/stockhold"
@@ -616,6 +620,47 @@ func main() {
 		os.Exit(1)
 	}
 	_ = carrierSecretStoreDegraded // readiness wiring is a downstream concern; flag kept in scope so future health-check hooks can read it.
+
+	managedShipping, managedErr := shipping.NewManagedCatalog(cfg.ManagedShippingConnections, cfg.ManagedShippingSSMPrefix, cfg.Env != "prod" && cfg.Env != "production")
+	if managedErr != nil {
+		log.Error("invalid managed shipping configuration", "err", managedErr)
+		os.Exit(1)
+	}
+	shippitSandbox, shippitErr := shipping.NewShippitSandboxCatalog(cfg.ShippitSandboxParameters)
+	if shippitErr != nil || (len(shippitSandbox.Parameters()) > 0 && cfg.ShippitSandboxStage != "development") {
+		log.Error("invalid Shippit sandbox configuration")
+		os.Exit(1)
+	}
+	shippingParameters := append(managedShipping.Parameters(), shippitSandbox.Parameters()...)
+	if len(shippingParameters) > 0 {
+		awsCfg, awsErr := awsconfig.LoadDefaultConfig(context.Background())
+		if awsErr != nil {
+			log.Error("managed shipping AWS initialization failed")
+			os.Exit(1)
+		}
+		carrierSecretStore = carriersecrets.NewParameterReader(carrierSecretStore, ssm.NewFromConfig(awsCfg), shippingParameters)
+	}
+
+	carrierSecretStore = carriersecrets.NewSimulationReader(carrierSecretStore, managedShipping.SimulationReferences())
+	var shippitConnector shippingconnect.Connector
+	if cfg.ShippitReaderRole != "" || cfg.ShippitProvisionerURL != "" {
+		awsCfg, awsErr := awsconfig.LoadDefaultConfig(context.Background())
+		if awsErr != nil {
+			log.Error("Shippit AWS initialization failed")
+			os.Exit(1)
+		}
+		if cfg.ShippitReaderRole != "" {
+			carrierSecretStore = carriersecrets.NewTenantParameterReader(carrierSecretStore, sts.NewFromConfig(awsCfg), cfg.ShippitReaderRole, "ap-south-1", "737498657979", "development")
+		}
+		if cfg.ShippitProvisionerURL != "" {
+			remote, remoteErr := shippingconnect.NewRemote(cfg.ShippitProvisionerURL, awssign.NewTransport(nil, awsCfg.Credentials, "ap-south-1"))
+			if remoteErr != nil {
+				log.Error("invalid Shippit provisioning endpoint")
+				os.Exit(1)
+			}
+			shippitConnector = remote
+		}
+	}
 
 	// OpenFGA client — read-only per spec §13.1.1.
 	// AUTHZ_BACKEND=postgres answers the same model from tenant_members /
@@ -1184,8 +1229,11 @@ func main() {
 			// public API base is unset, which leaves the manual flow.
 			WithStripeWebhookProvisioner(stripewebhook.New(), cfg.PublicAPIBaseURL)
 		shippingSettingsHandler := admin.NewShippingSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
+			WithShippitSandbox(shippitSandbox).
+			WithShippitConnector(shippitConnector).
+			WithManagedShipping(managedShipping).
 			WithSecretStore(carrierSecretStore)
-		shippingRepo := shipping.NewRepository(conn)
+		shippingRepo := shipping.WithManagedAccounts(shipping.NewRepository(conn), conn, managedShipping)
 		shippingService := shipping.NewShippingService(shippingRepo)
 		// Label email rides the shared transport; the log-only fallback
 		// now lives inside emailSender, so local dev still exercises the
@@ -1242,7 +1290,7 @@ func main() {
 			WithAdvance(shipmentsHandler.AdvanceShipmentFromTracking)
 		taxSettingsHandler := admin.NewTaxSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
 			WithSecretStore(carrierSecretStore)
-		settingsMetaHandler := admin.NewSettingsMetaHandler(countryRepoAdmin, log)
+		settingsMetaHandler := admin.NewSettingsMetaHandler(countryRepoAdmin, log).WithShippitManualSetup(shippitConnector != nil)
 
 		// Coupon handler (Marketing M1).
 		couponHandler := admin.NewCouponHandler(couponSvc, log)
@@ -2083,6 +2131,7 @@ func main() {
 
 		// P5b — extended checkout, payment methods, shipping rates, webhooks.
 		checkoutExtHandler := storefront.NewCheckoutExtHandler(conn, orderSvcSF, couponSvc, giftCardSvcSF, apiKeyEncryptor, log).
+			WithManagedShipping(managedShipping).
 			// #230 — this is the handler routes.go actually mounts when
 			// wired, so enforcement here is what stops the oversell.
 			WithStockHolds(stockhold.NewRepository()).
@@ -2094,9 +2143,11 @@ func main() {
 		paymentMethodsHandler := storefront.NewPaymentMethodsHandler(conn, apiKeyEncryptor, log).
 			WithSecretStore(carrierSecretStore)
 		shippingRatesHandler := storefront.NewShippingRatesHandler(conn, apiKeyEncryptor, log).
+			WithManagedShipping(managedShipping).
 			WithSecretStore(carrierSecretStore).
 			WithDelivery(delivery.NewService(conn))
 		shippingOptionsHandler := storefront.NewShippingOptionsHandler(conn, log).
+			WithManagedShipping(managedShipping).
 			WithDelivery(delivery.NewService(conn))
 		webhookHandler := storefront.NewWebhookHandler(conn, orderSvcSF, log).
 			WithEncryptor(apiKeyEncryptor).

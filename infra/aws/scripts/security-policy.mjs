@@ -1,3 +1,10 @@
+export function sellerIdentityPermissions(poolArn) {
+  return {
+    actions: ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminSetUserPassword', 'cognito-idp:AdminDeleteUser'],
+    resources: [poolArn],
+  };
+}
+
 export function quotaPermissions(arn) {
   return { actions: ['dynamodb:GetItem', 'dynamodb:PutItem'], resources: [arn] };
 }

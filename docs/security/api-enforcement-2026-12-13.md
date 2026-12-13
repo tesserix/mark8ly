@@ -77,9 +77,10 @@ DynamoDB physical TTL deletion is asynchronous and can lag logical expiry. Expir
 items are treated as empty even before AWS removes them. Deleting a bucket early
 would reset its allowance and is not a cleanup mechanism.
 
-The CLI remains 1.27.5 for this API-only release. Production promotion reuses the
-published CLI when GitHub's CLI and release-script source trees are identical, rather
-than publishing a new binary/version for unrelated server changes.
+The CLI uses Go 1.27.5 and normal release numbering. Production promotion allocates
+the next stable version when CLI or release-script sources change. It reuses the
+published CLI only when those source trees are identical; API-only changes do not
+require a new CLI version.
 
 ## Shared runtime diagnostics
 

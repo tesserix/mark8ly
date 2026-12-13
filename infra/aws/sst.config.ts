@@ -582,6 +582,7 @@ export default $config({
     const sessionCookie = { SESSION_COOKIE_NAME: prod ? "m8_session" : "m8dev_session", SESSION_COOKIE_DOMAIN: `.${base}` };
 
     const marketplaceEnv = {
+      ...(managedShippingConfig ? { SHIPPING_REV: managedShippingConfig.version.apply(String) } : {}),
       ...managedShipping.environment,
  ...shippitManual.environment,
       RATE_LIMIT_TABLE: quotaTable.name,

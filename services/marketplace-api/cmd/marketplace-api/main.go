@@ -621,7 +621,7 @@ func main() {
 	}
 	_ = carrierSecretStoreDegraded // readiness wiring is a downstream concern; flag kept in scope so future health-check hooks can read it.
 
-	managedShipping, managedErr := shipping.NewManagedCatalog(cfg.ManagedShippingConnections, cfg.ManagedShippingSSMPrefix, cfg.Env != "prod" && cfg.Env != "production")
+	managedShipping, managedErr := shipping.NewManagedCatalog(cfg.ManagedShippingConnections, cfg.ManagedShippingSSMPrefix, cfg.ManagedShippingSSMPrefix == "/mark8ly/development")
 	if managedErr != nil {
 		log.Error("invalid managed shipping configuration", "err", managedErr)
 		os.Exit(1)

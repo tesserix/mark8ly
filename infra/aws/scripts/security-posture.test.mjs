@@ -40,15 +40,15 @@ test('detects a missing WAF, insecure edge transport, and missing external acces
   }
 });
 
-test('detects missing inventories, disabled detection, public databases and disabled origin enforcement', async () => {
+test('detects missing inventories, unexpected paid detection, public databases and disabled origin enforcement', async () => {
   const result = await auditSecurityPosture('development', healthyRead({
     's3api list-buckets': {Buckets: []},
-    'guardduty get-detector': {Status: 'DISABLED'},
+    'guardduty get-detector': {Status: 'ENABLED'},
     'rds describe-db-instances': {DBInstances: [{DBInstanceIdentifier: 'development-shared-postgres', PubliclyAccessible: true, StorageEncrypted: true, BackupRetentionPeriod: 7, DeletionProtection: true}]},
     'ssm get-parameter': {Parameter: {Value: 'false'}},
     'cloudtrail get-trail-status': {IsLogging: false},
   }));
-  for (const control of ['bucket-inventory', 'guardduty-enabled', 'database-private-encrypted-recoverable', 'origin-enforcement-marker', 'cloudtrail-logging']) {
+  for (const control of ['bucket-inventory', 'guardduty-no-paid-analysis', 'database-private-encrypted-recoverable', 'origin-enforcement-marker', 'cloudtrail-logging']) {
     assert.equal(result.checks.find(check => check.control === control).status, 'FAIL', control);
   }
 });
@@ -89,7 +89,7 @@ function healthyRead(overrides = {}) {
       's3api get-public-access-block': {PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}},
       's3api get-bucket-policy-status': {PolicyStatus: {IsPublic: false}},
       'guardduty list-detectors': {DetectorIds: ['detector']},
-      'guardduty get-detector': {Status: 'ENABLED'},
+      'guardduty get-detector': {Status: 'DISABLED'},
       'accessanalyzer list-analyzers': {analyzers: [{type: 'ACCOUNT', status: 'ACTIVE'}]},
       'cloudfront list-distributions': {DistributionList: {Items: [{Id: 'edge', Aliases: {Items: ['dev.mark8ly.com', '*.dev.mark8ly.com', 'cdn.dev.mark8ly.com']}, WebACLId: 'arn:aws:wafv2:us-east-1:737498657979:global/webacl/mark8ly-development-edge/test', ViewerCertificate: {MinimumProtocolVersion: 'TLSv1.2_2021'}, DefaultCacheBehavior: {ViewerProtocolPolicy: 'redirect-to-https'}}]}},
       'cloudtrail describe-trails': {trailList: [{TrailARN: 'arn:trail', IsMultiRegionTrail: true, LogFileValidationEnabled: true}]},
@@ -107,4 +107,11 @@ test('reports verified storage, database, origin marker, detection and audit con
   const result = await auditSecurityPosture('development', healthyRead());
   assert.ok(result.checks.length >= 8);
   assert.ok(result.checks.every(check => check.status === 'PASS'), JSON.stringify(result));
+});
+
+test('the shared free policy rejects paid GuardDuty analysis and permits an absent detector', async () => {
+  const enabled = await auditSecurityPosture('development', healthyRead({'guardduty get-detector': {Status: 'ENABLED'}}));
+  assert.equal(enabled.checks.find(check => check.control === 'guardduty-no-paid-analysis')?.status, 'FAIL');
+  const absent = await auditSecurityPosture('development', healthyRead({'guardduty list-detectors': {DetectorIds: []}}));
+  assert.equal(absent.checks.find(check => check.control === 'guardduty-no-paid-analysis')?.status, 'PASS');
 });

@@ -75,7 +75,7 @@ func TestNewCarrier_NinjaVan_RequiresCountryCode(t *testing.T) {
 
 func TestNewCarrier_ShipEngine_AcceptsIEAndNZ(t *testing.T) {
 	for _, cc := range []string{"IE", "NZ"} {
-		c, err := NewCarrier("shipengine", "k", "", "test")
+		c, err := NewCarrier("shipengine", "TEST_contract", "", "test")
 		if err != nil {
 			t.Fatalf("NewCarrier(shipengine) = %v", err)
 		}

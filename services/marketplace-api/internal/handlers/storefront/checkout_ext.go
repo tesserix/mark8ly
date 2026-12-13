@@ -44,6 +44,7 @@ import (
 // CheckoutExtHandler is the extended storefront checkout that integrates
 // payment intent creation, tax calculation, and shipping rate selection.
 type CheckoutExtHandler struct {
+	managed     *shipping.ManagedCatalog
 	db          *gorm.DB
 	orderSvc    *order.Service
 	couponSvc   *coupon.Service
@@ -185,6 +186,9 @@ func (h *CheckoutExtHandler) maybeRewrapPaymentRow(ctx context.Context, rowID, t
 // maybeRewrapShippingRow migrates legacy inline refs on a shipping_carrier_configs
 // row to gsm://. Mirrors maybeRewrapPaymentRow for the shipping domain.
 func (h *CheckoutExtHandler) maybeRewrapShippingRow(ctx context.Context, cfg carrierConfigRow, apiKey, secretKey string) {
+	if shipping.IsManagedProvider(cfg.Provider) {
+		return
+	}
 	if h.secretStore == nil || cfg.ID == "" || cfg.TenantID == "" {
 		return
 	}
@@ -1071,7 +1075,7 @@ func (h *CheckoutExtHandler) calculateShipping(
 	}
 	optionID, isOwn := cutOwnService(req.ShippingService)
 	unavailable := apperrors.ValidationFailed("shipping_service", "this delivery option is not available")
-	if settings.Mode != ownMode {
+	if settings.Mode != ownMode || (strings.HasPrefix(req.ShippingService, "ship:v1:") && !isOwn) {
 		if isOwn {
 			return decimal.Zero, shippingChoice{}, unavailable
 		}
@@ -1111,11 +1115,43 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 		return decimal.Zero, "", nil
 	}
 
+	selectedConnection, _, _, selectionErr := shipping.DecodeSelection(req.ShippingService)
+	if selectionErr != nil {
+		return decimal.Zero, "", selectionErr
+	}
+	configs, err := loadCarrierConnections(ctx, h.db, h.managed, store.ID)
+	if err != nil {
+		return decimal.Zero, "", err
+	}
 	var cfg carrierConfigRow
-	if err := h.db.WithContext(ctx).
-		Where("store_id = ? AND is_active = true AND provider IN ?", store.ID, []string(sc.ShippingCarriers)).
-		First(&cfg).Error; err != nil {
-		return decimal.Zero, "", fmt.Errorf("no active carrier config: %w", err)
+	found := false
+	eligible := []carrierConfigRow{}
+	for _, candidate := range configs {
+		for _, provider := range sc.ShippingCarriers {
+			if provider == shipping.AdapterProvider(candidate.Provider) {
+				eligible = append(eligible, candidate)
+				break
+			}
+		}
+	}
+	for _, candidate := range eligible {
+		if candidate.Provider == selectedConnection || (selectedConnection == "" && len(eligible) == 1) {
+			cfg = candidate
+			found = true
+			break
+		}
+	}
+	if !found {
+		return decimal.Zero, "", fmt.Errorf("select an available shipping service")
+	}
+
+	if cfg.Provider == "shippit" {
+		if cfg.WarehouseID == nil || h.secretStore == nil {
+			return decimal.Zero, "", fmt.Errorf("Shippit credential configuration unavailable")
+		}
+		if err := carriersecrets.ValidateTenantShippingReference(cfg.APIKey, store.TenantID, store.ID, *cfg.WarehouseID); err != nil {
+			return decimal.Zero, "", err
+		}
 	}
 
 	// Resolve API keys before passing to carrier. Routes through the
@@ -1203,8 +1239,16 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 		if sErr != nil {
 			return decimal.Zero, "", fmt.Errorf("carrier.GetRates (split origin): %w", sErr)
 		}
+		if selectedConnection != "" {
+			for i := range combined {
+				combined[i].Service = shipping.EncodeSelection(cfg.Provider, combined[i].CarrierID, combined[i].Service)
+			}
+		}
 		if price, ok := selectShippingPrice(combined, req.ShippingService, cfg.HandlingFee, cfg.FreeShippingMin, req.Subtotal, store.CurrencyCode); ok {
 			return price, cfg.Provider, nil
+		}
+		if selectedConnection != "" {
+			return decimal.Zero, "", fmt.Errorf("selected service cannot ship every parcel")
 		}
 		// Empty intersection: no (carrier, service) pair can ship every
 		// parcel of this order. Falling through to the single-origin
@@ -1285,30 +1329,16 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 		return decimal.Zero, "", fmt.Errorf("carrier.GetRates: %w", err)
 	}
 
-	// Find the rate matching the requested service.
-	for _, r := range rates {
-		if strings.EqualFold(r.Service, req.ShippingService) {
-			price := r.Price.Add(cfg.HandlingFee)
-
-			// Apply free shipping threshold.
-			if reachesFreeShipping(cfg.FreeShippingMin, req.Subtotal) {
-				return decimal.Zero, cfg.Provider, nil
-			}
-
-			return price, cfg.Provider, nil
+	if selectedConnection != "" {
+		for i := range rates {
+			rates[i].Service = shipping.EncodeSelection(cfg.Provider, rates[i].CarrierID, rates[i].Service)
 		}
 	}
-
-	// If the requested service is not found, use the first rate.
-	if len(rates) > 0 {
-		price := rates[0].Price.Add(cfg.HandlingFee)
-		if reachesFreeShipping(cfg.FreeShippingMin, req.Subtotal) {
-			return decimal.Zero, cfg.Provider, nil
-		}
+	if price, ok := selectShippingPrice(rates, req.ShippingService, cfg.HandlingFee, cfg.FreeShippingMin, req.Subtotal, store.CurrencyCode); ok {
 		return price, cfg.Provider, nil
 	}
+	return decimal.Zero, "", fmt.Errorf("selected shipping service is no longer available")
 
-	return decimal.Zero, cfg.Provider, nil
 }
 
 // calculateTax resolves the tax strategy for the store's country and
@@ -1685,4 +1715,9 @@ func derefDecimal(d *decimal.Decimal) decimal.Decimal {
 		return decimal.Zero
 	}
 	return *d
+}
+
+func (h *CheckoutExtHandler) WithManagedShipping(catalog *shipping.ManagedCatalog) *CheckoutExtHandler {
+	h.managed = catalog
+	return h
 }

@@ -1,0 +1,171 @@
+package shipping
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var shippitID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
+
+type shippitOrder struct {
+	TrackingNumber string `json:"tracking_number"`
+	Status         string `json:"status"`
+	Courier        string `json:"courier_allocation"`
+	ManifestID     int64  `json:"manifest_id"`
+}
+
+func (c *ShippitCarrier) ProviderName() string         { return "shippit" }
+func (c *ShippitCarrier) SupportedCountries() []string { return []string{"AU"} }
+func (c *ShippitCarrier) order(ctx context.Context, id string) (shippitOrder, error) {
+	var out shippitOrder
+	if !shippitID.MatchString(id) {
+		return out, errors.New("shippit: invalid shipment identifier")
+	}
+	if err := c.request(ctx, http.MethodGet, "/orders/"+id, nil, &out); err != nil {
+		return out, err
+	}
+	if out.TrackingNumber != id {
+		return out, errors.New("shippit: shipment identity mismatch")
+	}
+	return out, nil
+}
+func (c *ShippitCarrier) CancelShipment(ctx context.Context, id string) error {
+	if _, err := c.order(ctx, id); err != nil {
+		return err
+	}
+	var out shippitOrder
+	if err := c.request(ctx, http.MethodDelete, "/orders/"+id, nil, &out); err != nil {
+		return err
+	}
+	if out.TrackingNumber != id || shippitStatus(out.Status) != "cancelled" {
+		return errors.New("shippit: cancellation not confirmed")
+	}
+	return nil
+}
+func shippitStatus(status string) string {
+	switch strings.ReplaceAll(strings.ToLower(strings.TrimSpace(status)), " ", "_") {
+	case "order_placed", "despatch_in_progress", "awaiting_payment", "awaiting_confirmation", "ready_for_pick_up", "ready_for_pickup":
+		return "pending"
+	case "in_transit", "picked_up":
+		return "in_transit"
+	case "with_driver", "out_for_delivery":
+		return "out_for_delivery"
+	case "completed", "delivered":
+		return "delivered"
+	case "cancelled", "canceled":
+		return "cancelled"
+	case "delivery_attempted", "delivery_failed", "delivery_exception", "exception", "returned_to_sender", "return_to_sender":
+		return "exception"
+	default:
+		return ""
+	}
+}
+func (c *ShippitCarrier) GetTracking(ctx context.Context, id string) (*Tracking, error) {
+	order, err := c.order(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		TrackingNumber string `json:"tracking_number"`
+		Success        bool   `json:"success"`
+		Track          []struct {
+			Status    string          `json:"status"`
+			Date      string          `json:"date"`
+			Timestamp json.RawMessage `json:"timestamp"`
+		} `json:"track"`
+	}
+	if err = c.request(ctx, http.MethodGet, "/orders/"+id+"/tracking", nil, &out); err != nil {
+		return nil, err
+	}
+	if !out.Success || out.TrackingNumber != id {
+		return nil, errors.New("shippit: invalid tracking response")
+	}
+	events := make([]TrackingEvent, 0, len(out.Track))
+	for _, event := range out.Track {
+		status := shippitStatus(event.Status)
+		if status == "" {
+			continue
+		}
+		if len(event.Date) < 10 {
+			return nil, errors.New("shippit: invalid tracking timestamp")
+		}
+		date, err := time.Parse("2006-01-02", event.Date[:10])
+		if err != nil {
+			return nil, errors.New("shippit: invalid tracking timestamp")
+		}
+		raw := strings.Trim(string(event.Timestamp), "\"")
+		seconds, err := strconv.Atoi(raw)
+		if err != nil {
+			clock, parseErr := time.Parse("15:04:05", raw)
+			if parseErr != nil {
+				return nil, errors.New("shippit: invalid tracking timestamp")
+			}
+			seconds = clock.Hour()*3600 + clock.Minute()*60 + clock.Second()
+		}
+		if seconds < 0 || seconds >= 86400 {
+			return nil, errors.New("shippit: invalid tracking timestamp")
+		}
+		events = append(events, TrackingEvent{Status: status, Description: event.Status, Timestamp: date.Add(time.Duration(seconds) * time.Second)})
+	}
+	sort.SliceStable(events, func(i, j int) bool { return events[i].Timestamp.Before(events[j].Timestamp) })
+	status := shippitStatus(order.Status)
+	if status == "" && len(events) > 0 {
+		status = events[len(events)-1].Status
+	}
+	if status == "" {
+		return nil, errors.New("shippit: tracking status not recognized")
+	}
+	return &Tracking{TrackingNumber: id, Status: status, Events: events}, nil
+}
+
+type shippitLabel struct {
+	QualifiedURL string `json:"qualified_url"`
+	Order        struct {
+		TrackingNumber string `json:"tracking_number"`
+		Documents      struct {
+			ShippingLabel struct {
+				URL string `json:"url"`
+			} `json:"shipping_label"`
+		} `json:"documents"`
+	} `json:"order"`
+}
+
+func (c *ShippitCarrier) label(ctx context.Context, id string) (string, error) {
+	var out shippitLabel
+	if !shippitID.MatchString(id) {
+		return "", errors.New("shippit: invalid shipment identifier")
+	}
+	if err := c.request(ctx, http.MethodGet, "/orders/"+id+"/label", nil, &out); err != nil {
+		return "", err
+	}
+	if out.Order.TrackingNumber != "" && out.Order.TrackingNumber != id {
+		return "", errors.New("shippit: label identity mismatch")
+	}
+	target := out.QualifiedURL
+	if target == "" {
+		target = out.Order.Documents.ShippingLabel.URL
+	}
+	if !shippitDocumentURL(target) {
+		return "", errors.New("shippit: label document unavailable")
+	}
+	return target, nil
+}
+func shippitDocumentURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || u.Fragment != "" {
+		return false
+	}
+	switch u.Hostname() {
+	case "shippit-staging.s3.amazonaws.com", "shippit-web-staging.s3.amazonaws.com", "shippit.s3.ap-southeast-2.amazonaws.com":
+		return strings.HasPrefix(u.Path, "/uploads/")
+	}
+	return false
+}

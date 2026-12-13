@@ -258,6 +258,10 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 			}
 		}
 
+		if deps.ShipmentsHandler != nil {
+			storeRoute.GET("/shipping-connections", deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersViewRole), deps.ShipmentsHandler.ShippingConnections)
+		}
+
 		// Product variants
 		if deps.VariantHandler != nil {
 			storeRoute.PATCH("/products/:id/variants/:variantId",

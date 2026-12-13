@@ -106,3 +106,18 @@ describe("installSignedFetch", () => {
     expect(signedHeaders).not.toContain(name);
   });
 });
+
+describe("signed fetch privacy",()=>{
+ it("does not disclose private paths or refusal bodies in diagnostics",async()=>{
+  const warn=vi.spyOn(console,"warn").mockImplementation(()=>{});
+  globalThis.fetch=vi.fn(async()=>new Response('synthetic-private-person@example.invalid secret-token',{status:403})) as typeof fetch;
+  try {
+   installSignedFetch("abc.lambda-url.ap-south-1.on.aws");
+   const response=await fetch(`${API}/auth/reset/synthetic-private-token`);
+   expect(response.status).toBe(403);
+   expect(await response.text()).toContain('synthetic-private-person@example.invalid');
+   expect(JSON.stringify(warn.mock.calls)).not.toMatch(/synthetic-private|secret-token|example\.invalid/);
+   expect(JSON.stringify(warn.mock.calls)).toContain('403');
+  } finally {warn.mockRestore();}
+ });
+});

@@ -81,6 +81,14 @@ The CLI remains 1.27.5 for this API-only release. Production promotion reuses th
 published CLI when GitHub's CLI and release-script source trees are identical, rather
 than publishing a new binary/version for unrelated server changes.
 
+## Shared runtime diagnostics
+
+Signed-fetch refusal diagnostics keep a static event and status. Raw URL paths,
+upstream refusal bodies and arbitrary HTTP methods are not logged. Runtime startup
+failures expose a generic writable Error without the private provider message or
+cause, and reset initialization so a later attempt can recover. The original
+upstream response remains available to its authorized caller.
+
 ## Historical CloudWatch purge
 
 `scripts/security/historical-logs.py` defaults to a metadata-only plan. It cannot read

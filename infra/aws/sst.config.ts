@@ -100,7 +100,7 @@ export default $config({
     const region = "ap-south-1";
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;
-    const { wafPolicy, quotaPermissions, originViewerInjection } = await import("./scripts/security-policy.mjs");
+    const { wafPolicy, quotaPermissions, originViewerInjection, sellerIdentityPermissions } = await import("./scripts/security-policy.mjs");
     const edgeProvider = new aws.Provider("SecurityEdge", { region: "us-east-1", allowedAccountIds: [account] });
     const edgeWaf = new aws.wafv2.WebAcl("Mark8lyEdgeWaf", wafPolicy(stage, "CLOUDFRONT"), { provider: edgeProvider });
     const authWaf = new aws.wafv2.WebAcl("Mark8lyAuthWaf", wafPolicy(stage, "REGIONAL"));
@@ -519,7 +519,7 @@ export default $config({
       }
     }
     // SignUp, InitiateAuth and the other client calls are unauthenticated Cognito APIs; only
-    // the Admin* calls need IAM. The API uses every Admin* call on sellers, two on shoppers.
+    // the Admin* calls need IAM. Restrict these to the account operations implemented by the API.
     // Adds and removes a distribution tenant per merchant domain; CloudFront requests the
     // tenant's ACM certificate in the caller's name.
     const domainPermissions = [
@@ -547,7 +547,7 @@ export default $config({
       { actions: ["acm:RequestCertificate", "acm:DescribeCertificate", "acm:ListCertificates"], resources: ["*"] },
     ];
     const authPermissions = [
-      { actions: ["cognito-idp:Admin*"], resources: [sellers.pool.arn] },
+      sellerIdentityPermissions(sellers.pool.arn),
       {
         // Google sign-in creates and confirms shopper accounts (internal/auth/customer/accounts.go).
         actions: [
@@ -762,7 +762,7 @@ export default $config({
       architecture: "arm64",
       image: maintenanceImage,
       command: ["/usr/local/bin/link-user"],
-      permissions: [{ actions: ["cognito-idp:Admin*", "cognito-idp:ForgotPassword"], resources: [sellers.pool.arn] }],
+      permissions: [sellerIdentityPermissions(sellers.pool.arn), { actions: ["cognito-idp:ForgotPassword"], resources: [sellers.pool.arn] }],
       environment: { COGNITO_SELLER_POOL_ID: sellers.pool.id, COGNITO_SELLER_CLIENT_ID: sellers.client.id },
       ssm: { DATABASE_URL: paramArn(marketplaceSecrets.DATABASE_URL) },
     });

@@ -34,7 +34,7 @@ test('viewer identity overwrites forged headers without embedding a credential',
 });
 
 test('ACL descriptions meet the AWS WAF CreateWebACL character contract',()=>{
- const accepted=/^[\w+=:#@\/\-,.][\w+=:#@\/\-,.\s]+[\w+=:#@\/\-,.]$/;
+ const accepted=/^[\w+=:#@/\-,.][\w+=:#@/\-,.\s]+[\w+=:#@/\-,.]$/;
  for(const stage of ['development','production']) for(const scope of ['CLOUDFRONT','REGIONAL']) {
   assert.match(wafPolicy(stage,scope).description,accepted);
  }

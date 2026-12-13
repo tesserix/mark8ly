@@ -1,5 +1,6 @@
 import { useCallback } from "react";
-import { View, ScrollView, Switch, Alert, ActivityIndicator, StyleSheet } from "react-native";
+import { View, ScrollView, Alert, ActivityIndicator, StyleSheet } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useRouter } from "expo-router";
 import { Users, Gift } from "lucide-react-native";
 import { ApiError } from "@repo/mobile-shared/api/client";

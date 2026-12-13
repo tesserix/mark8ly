@@ -18,6 +18,7 @@ import (
 // SettingsMetaHandler serves read-only settings metadata (supported providers,
 // carriers, and tax strategy) for the store's country.
 type SettingsMetaHandler struct {
+	manualDelivery     bool
 	shippitManualSetup bool
 	countryRepo        country.Repository
 	logger             *slog.Logger
@@ -36,6 +37,7 @@ func (h *SettingsMetaHandler) WithShippitManualSetup(enabled bool) *SettingsMeta
 // supportedProvidersResponse is the wire DTO for the admin supported-providers
 // endpoint. PaymentProviders/ShippingCarriers are always non-nil arrays.
 type supportedProvidersResponse struct {
+	ManualDelivery     bool     `json:"manual_delivery"`
 	ShippitManualSetup bool     `json:"shippit_manual_setup"`
 	CountryCode        string   `json:"country_code"`
 	CountryName        string   `json:"country_name"`
@@ -83,6 +85,7 @@ func (h *SettingsMetaHandler) GetSupportedProviders(c *gin.Context) {
 	}
 
 	resp := supportedProvidersResponse{
+		ManualDelivery:     h.manualDelivery,
 		ShippitManualSetup: h.shippitManualSetup && store.CountryCode == "AU",
 		CountryCode:        supported.CountryCode,
 		CountryName:        supported.Name,
@@ -99,5 +102,8 @@ func (h *SettingsMetaHandler) GetSupportedProviders(c *gin.Context) {
 		resp.ShippingCarriers = []string{}
 	}
 
+	if h.manualDelivery {
+		resp.ShippingCarriers = []string{}
+	}
 	c.JSON(http.StatusOK, gin.H{"data": resp})
 }

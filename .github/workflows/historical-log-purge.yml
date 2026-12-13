@@ -14,7 +14,12 @@ on:
         description: SHA-256 of the owner-approved metadata plan
         type: string
         required: true
+      approved_plan_run:
+        description: Optional prior run containing the exact approved metadata artifact (resume only)
+        type: string
+        default: ""
 permissions:
+  actions: read
   contents: read
   id-token: write
 concurrency:
@@ -30,6 +35,8 @@ jobs:
       STAGE: ${{ inputs.stage }}
       CUTOFF: ${{ inputs.cutoff }}
       PLAN_SHA256: ${{ inputs.plan_sha256 }}
+      APPROVED_PLAN_RUN: ${{ inputs.approved_plan_run }}
+      GH_TOKEN: ${{ github.token }}
       ACCOUNT: ${{ inputs.stage == 'production' && '838547582458' || '737498657979' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -42,7 +49,12 @@ jobs:
           set -euo pipefail
           umask 077
           [[ "$PLAN_SHA256" =~ ^[a-f0-9]{64}$ ]]
-          python3 scripts/security/historical-logs.py --stage "$STAGE" --cutoff "$CUTOFF" --plan "$RUNNER_TEMP/purge-plan.json"
+          if [ -n "$APPROVED_PLAN_RUN" ]; then
+            [[ "$APPROVED_PLAN_RUN" =~ ^[0-9]+$ ]]
+            gh run download "$APPROVED_PLAN_RUN" --repo "$GITHUB_REPOSITORY" --name "historical-log-purge-metadata-$STAGE" --dir "$RUNNER_TEMP"
+          else
+            python3 scripts/security/historical-logs.py --stage "$STAGE" --cutoff "$CUTOFF" --plan "$RUNNER_TEMP/purge-plan.json"
+          fi
           actual=$(sha256sum "$RUNNER_TEMP/purge-plan.json" | cut -d ' ' -f 1)
           if [ "$actual" != "$PLAN_SHA256" ]; then
             echo "::error::Log inventory changed. Review the captured metadata plan; no streams were deleted."

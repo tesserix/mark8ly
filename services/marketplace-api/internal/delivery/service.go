@@ -21,6 +21,7 @@ const (
 
 // Settings is everything the admin UI needs for the delivery page.
 type Settings struct {
+	ManualDelivery  bool             `json:"manual_delivery"`
 	Mode            string           `json:"mode"`
 	FreeShippingMin *decimal.Decimal `json:"free_shipping_min"`
 	Options         []Option         `json:"options"`
@@ -42,9 +43,14 @@ type CourierInput struct {
 	TrackingURLTemplate *string `json:"tracking_url_template"`
 }
 
-type Service struct{ db *gorm.DB }
+type Service struct {
+	db             *gorm.DB
+	manualDelivery bool
+}
 
 func NewService(db *gorm.DB) *Service { return &Service{db: db} }
+
+func (s *Service) WithManualDelivery(enabled bool) *Service { s.manualDelivery = enabled; return s }
 
 // validMoney: 0 to 99,999.99, at most 2 decimals. The exponent check runs first
 // so a hostile 1e999999999 is rejected before any arithmetic.
@@ -72,12 +78,19 @@ func (s *Service) Get(ctx context.Context, storeID string) (Settings, error) {
 	if err := s.db.WithContext(ctx).Where("store_id = ?", storeID).Order("position, created_at").Find(&out.Options).Error; err != nil {
 		return Settings{}, err
 	}
+	out.ManualDelivery = s.manualDelivery
+	if s.manualDelivery {
+		out.Mode = "own"
+	}
 	var err error
 	out.Couriers, err = s.ListCouriers(ctx, storeID)
 	return out, err
 }
 
 func (s *Service) SetMode(ctx context.Context, storeID, mode string) error {
+	if s.manualDelivery && mode == "carrier" {
+		return invalid("mode", "Automated delivery is unavailable. Arrange delivery with your own courier.")
+	}
 	if mode != "carrier" && mode != "own" {
 		return invalid("mode", "must be carrier or own")
 	}

@@ -477,7 +477,7 @@
     ]
   },
   "CourierInput": {
-    "source": "services/marketplace-api/internal/delivery/service.go:40",
+    "source": "services/marketplace-api/internal/delivery/service.go:41",
     "fields": [
       {
         "name": "name",
@@ -1937,7 +1937,7 @@
     ]
   },
   "OptionInput": {
-    "source": "services/marketplace-api/internal/delivery/service.go:31",
+    "source": "services/marketplace-api/internal/delivery/service.go:32",
     "fields": [
       {
         "name": "id",

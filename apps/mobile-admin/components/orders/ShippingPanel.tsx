@@ -17,7 +17,7 @@ import {
 } from "@/lib/admin-api/shipment-actions";
 import { EmailLabelSheet, type EmailLabelSheetHandle } from "./EmailLabelSheet";
 import type { Shipment } from "@repo/mobile-shared/api/types";
-import { controlShape } from "@/lib/material";
+import { controlOutline, controlShape } from "@/lib/material";
 
 // Shipping is only actionable while the order is live. Terminal/cancelled
 // orders hide the panel entirely — mirrors the web ACTIONABLE_STATUSES.
@@ -583,8 +583,8 @@ const styles = StyleSheet.create({
   },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.xs },
   chip: {
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.border,
+    borderWidth: controlOutline.width,
+    borderColor: controlOutline.color,
     borderRadius: controlShape.chip,
     paddingHorizontal: theme.spacing.md,
     minHeight: theme.touchTarget,

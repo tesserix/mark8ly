@@ -151,7 +151,8 @@ export interface TaxJarUpsertInput {
 // renders one configuration card per entry in payment_providers and
 // shipping_carriers, turning the previously empty state into a live picker.
 export interface SupportedProviders {
- shippit_manual_setup?: boolean;
+  shippit_manual_setup?: boolean;
+  manual_delivery?: boolean;
   country_code: string;
   country_name: string;
   currency_code: string;

@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import {
   View,
   ScrollView,
-  Switch,
   Alert,
   Linking,
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { usePushPreference } from "@/lib/hooks/use-push-preference";
 import {
   useNotificationPreferences,

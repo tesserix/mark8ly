@@ -34,11 +34,12 @@ import (
 
 // ShipmentsHandler bundles dependencies for the admin shipment endpoints.
 type ShipmentsHandler struct {
-	db        *gorm.DB
-	svc       *shipping.ShippingService
-	repo      shipping.Repository
-	docMailer *orderdoc.Service     // optional — nil disables receipt-on-delivery email
-	notify    *notification.Service // optional — nil-safe
+	manualDelivery bool
+	db             *gorm.DB
+	svc            *shipping.ShippingService
+	repo           shipping.Repository
+	docMailer      *orderdoc.Service     // optional — nil disables receipt-on-delivery email
+	notify         *notification.Service // optional — nil-safe
 	// encryptor decrypts carrier_config.api_key_encrypted / secret_key_encrypted
 	// before the carrier instance is constructed. The settings handler encrypts
 	// on write; if the shipments handler forgets to decrypt on read, Delhivery
@@ -164,6 +165,9 @@ func (h *ShipmentsHandler) WithCarrierConstructor(fn func(provider, apiKey, secr
 // shipmentcancel executor can resolve a carrier without duplicating decrypt
 // logic (wired as its CarrierResolver in main.go).
 func (h *ShipmentsHandler) CarrierForStore(ctx context.Context, storeID uuid.UUID, provider string) (shipping.Carrier, error) {
+	if h.manualDelivery {
+		return nil, errManualDelivery
+	}
 	provider = strings.ToLower(provider)
 	cfg, err := h.repo.GetCarrierConfig(ctx, storeID.String(), provider)
 	if err != nil {
@@ -571,6 +575,9 @@ func omitNone(s string) string {
 
 // Create handles POST /admin/stores/:storeId/orders/:id/shipments.
 func (h *ShipmentsHandler) Create(c *gin.Context) {
+	if automatedDeliveryDisabled(c, h.manualDelivery) {
+		return
+	}
 	ctx := c.Request.Context()
 	storeID := c.Param("storeId")
 	tenantID := c.GetString("tenant_id")
@@ -984,19 +991,16 @@ func (h *ShipmentsHandler) createSingleShipment(
 	}
 
 	if err != nil {
-		// Temporary verbose surface — bubble the upstream carrier error
-		// so the admin UI shows something actionable instead of "internal
-		// server error". Keep for now; trim after delivery is stable.
 		if h.logger != nil {
 			h.logger.Error("shipments: carrier create failed",
 				"order_id", orderID.String(),
 				"provider", provider,
 				"service", req.Service,
-				"err", err.Error())
+				"error_class", safeCarrierFailure(err))
 		}
 		c.AbortWithStatusJSON(http.StatusBadGateway, gin.H{
 			"error":   "carrier_create_failed",
-			"message": err.Error(),
+			"message": safeCarrierFailure(err),
 		})
 		return
 	}
@@ -1478,11 +1482,11 @@ func (h *ShipmentsHandler) createShipmentsPerWarehouse(
 			if h.logger != nil {
 				h.logger.Error("shipments: carrier create failed for group",
 					"order_id", orderID.String(), "warehouse_id", g.WarehouseID,
-					"created", len(created), "err", err.Error())
+					"created", len(created), "error_class", safeCarrierFailure(err))
 			}
 			c.AbortWithStatusJSON(http.StatusBadGateway, gin.H{
 				"error":   "carrier_create_failed",
-				"message": err.Error(),
+				"message": safeCarrierFailure(err),
 				"created": len(created),
 			})
 			return
@@ -1815,6 +1819,9 @@ type SchedulePickupRequest struct {
 // Returns the updated shipment DTO so the client can echo the new row
 // without a separate refetch.
 func (h *ShipmentsHandler) SchedulePickup(c *gin.Context) {
+	if automatedDeliveryDisabled(c, h.manualDelivery) {
+		return
+	}
 	ctx := c.Request.Context()
 	storeID := c.Param("storeId")
 	orderID, err := uuid.Parse(c.Param("id"))
@@ -2305,6 +2312,9 @@ func fetchLabelByURL(ctx context.Context, url string) ([]byte, string, error) {
 // DownloadLabel handles GET /admin/stores/:storeId/orders/:id/shipments/:shipmentId/label.
 // Streams the PDF as an attachment; browser triggers a file download.
 func (h *ShipmentsHandler) DownloadLabel(c *gin.Context) {
+	if automatedDeliveryDisabled(c, h.manualDelivery) {
+		return
+	}
 	ctx := c.Request.Context()
 	storeID := c.Param("storeId")
 	orderID, err := uuid.Parse(c.Param("id"))
@@ -2339,6 +2349,9 @@ type EmailLabelRequest struct {
 // to the nominated address. Useful when the fulfilment staff is not
 // the same person who physically prints labels (e.g. a 3PL warehouse).
 func (h *ShipmentsHandler) EmailLabel(c *gin.Context) {
+	if automatedDeliveryDisabled(c, h.manualDelivery) {
+		return
+	}
 	if h.labelMailer == nil {
 		c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
 			"error":   "mailer_unavailable",
@@ -2436,6 +2449,9 @@ func (h *ShipmentsHandler) EmailLabel(c *gin.Context) {
 // customer-facing timeline reflects reality. Returns the (possibly
 // updated) shipment record.
 func (h *ShipmentsHandler) RefreshTracking(c *gin.Context) {
+	if automatedDeliveryDisabled(c, h.manualDelivery) {
+		return
+	}
 	ctx := c.Request.Context()
 	storeID := c.Param("storeId")
 	orderID, err := uuid.Parse(c.Param("id"))

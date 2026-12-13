@@ -47,10 +47,11 @@ import (
 // DelhiveryWebhookHandler accepts post-scan events from Delhivery and
 // advances the matching shipment + writes an order_events row.
 type DelhiveryWebhookHandler struct {
-	db          *gorm.DB
-	repo        shipping.Repository
-	encryptor   crypto.Encryptor
-	secretStore carriersecrets.Store
+	manualDelivery bool
+	db             *gorm.DB
+	repo           shipping.Repository
+	encryptor      crypto.Encryptor
+	secretStore    carriersecrets.Store
 	// advance is the function the handler calls to mutate the local
 	// shipment + emit the order_events row. Injected from the admin
 	// ShipmentsHandler so webhook-driven and poller-driven
@@ -71,6 +72,12 @@ type DelhiveryWebhookAdvanceFunc func(
 	rec *shipping.ShipmentRecord,
 	tracking *shipping.Tracking,
 ) (bool, error)
+
+// WithManualDelivery disables carrier-driven status changes while merchants track delivery themselves.
+func (h *DelhiveryWebhookHandler) WithManualDelivery(enabled bool) *DelhiveryWebhookHandler {
+	h.manualDelivery = enabled
+	return h
+}
 
 // NewDelhiveryWebhookHandler constructs a DelhiveryWebhookHandler.
 func NewDelhiveryWebhookHandler(
@@ -142,6 +149,10 @@ type dlWebhookBody struct {
 // happen legitimately when a merchant's second account replays old
 // webhooks or when we purge a test shipment.
 func (h *DelhiveryWebhookHandler) Handle(c *gin.Context) {
+	if h.manualDelivery {
+		c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "automated_delivery_disabled", "message": "Automated delivery updates are disabled."})
+		return
+	}
 	// Respond fast; do the heavy lifting in a detached goroutine.
 	// Delhivery's webhook retry cadence is aggressive; we'd rather
 	// ack a duplicate than timeout on the network round-trip.

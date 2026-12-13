@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the schema migrations and reference seed as one-off Fargate tasks, in order, from each
-# task's newest definition, and fails on the first non-zero exit. Used by deploy-aws.yml twice:
-# before the production rollout (migrate first) and after every deploy (no-op once current).
+# task's newest definition, and fails on the first non-zero exit. Used by deploy-aws.yml before
+# the rollout when the commit changes the schema or reference seed (either stage; see
+# migrate-first.mjs), and after every deploy (no-op once current).
 # Env: STAGE, ACCOUNT. Prints nothing secret.
 set -euo pipefail
 : "${STAGE:?}" "${ACCOUNT:?}"

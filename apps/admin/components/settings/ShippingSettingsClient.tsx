@@ -51,6 +51,28 @@ export function ShippingSettingsClient({
   // look up its own state in O(1).
   const configByCarrier = new Map(configs.map((c) => [c.provider, c]));
 
+  if (supported.manual_delivery || delivery?.manual_delivery) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h3 className="font-serif text-xl">Manual delivery</h3>
+          <p className="text-sm text-foreground-secondary">
+            Arrange delivery with your courier. Set your delivery prices and
+            couriers here, then record shipment tracking on each order. Labels
+            are created outside Mark8ly.
+          </p>
+        </div>
+        {delivery ? (
+          <OwnDeliverySettings settings={delivery} editable={editable} />
+        ) : (
+          <p role="alert">
+            Delivery settings could not be loaded. Refresh the page before
+            making changes.
+          </p>
+        )}
+      </div>
+    );
+  }
   const managed = configs.filter(
     (config) =>
       config.ownership === "platform" || config.provider.startsWith("mark8ly_"),

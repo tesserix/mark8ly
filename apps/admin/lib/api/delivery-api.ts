@@ -31,6 +31,7 @@ export interface Courier {
 }
 
 export interface DeliverySettings {
+  manual_delivery?: boolean;
   mode: ShippingMode;
   free_shipping_min: string | null;
   options: DeliveryOption[];
@@ -57,7 +58,8 @@ function headers(session: SessionHeaders, json = false): HeadersInit {
     Accept: "application/json",
   };
   if (json) h["Content-Type"] = "application/json";
-  if (marketplaceInternalAuth()) h["X-Internal-Auth"] = marketplaceInternalAuth();
+  if (marketplaceInternalAuth())
+    h["X-Internal-Auth"] = marketplaceInternalAuth();
   return h;
 }
 
@@ -146,10 +148,23 @@ export const updateCourier = (
   courierId: string,
   input: CourierInput,
   session: SessionHeaders,
-) => send(storeId, `/couriers/${encodeURIComponent(courierId)}`, "PATCH", session, input);
+) =>
+  send(
+    storeId,
+    `/couriers/${encodeURIComponent(courierId)}`,
+    "PATCH",
+    session,
+    input,
+  );
 
 export const deleteCourier = (
   storeId: string,
   courierId: string,
   session: SessionHeaders,
-) => send(storeId, `/couriers/${encodeURIComponent(courierId)}`, "DELETE", session);
+) =>
+  send(
+    storeId,
+    `/couriers/${encodeURIComponent(courierId)}`,
+    "DELETE",
+    session,
+  );

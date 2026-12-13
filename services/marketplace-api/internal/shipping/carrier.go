@@ -5,10 +5,14 @@ package shipping
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/shopspring/decimal"
 )
+
+// ErrCarrierAuthentication reports rejected provider credentials without retaining its response body.
+var ErrCarrierAuthentication = errors.New("delivery account authentication failed; check the configured API key")
 
 // Carrier is the interface every shipping provider must implement.
 type Carrier interface {

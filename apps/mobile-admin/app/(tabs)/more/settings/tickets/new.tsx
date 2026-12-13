@@ -6,7 +6,7 @@ import { useCreateTicket } from "@/lib/admin-api/ticket-actions";
 import { BackHeader, FieldInput, Screen, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
-import { controlShape } from "@/lib/material";
+import { controlOutline, controlShape } from "@/lib/material";
 
 const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 
@@ -97,8 +97,8 @@ const styles = StyleSheet.create({
   scroll: { padding: theme.spacing.lg, gap: theme.spacing.md, paddingBottom: theme.spacing.huge },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.xs },
   chip: {
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.border,
+    borderWidth: controlOutline.width,
+    borderColor: controlOutline.color,
     borderRadius: controlShape.chip,
     paddingHorizontal: theme.spacing.md,
     minHeight: theme.touchTarget,

@@ -19,11 +19,12 @@ const touchesSchema = path => SCHEMA_PATHS.some(prefix => path.startsWith(prefix
   || (path.startsWith('services/') && path.includes('/seed'));
 
 // Returns [needsMigrateFirst, reason]. Anything it cannot vouch for counts as a schema change.
+// `fileCount` is the number of entries GitHub listed, which is what its cap applies to; `files`
+// holds more names than that when a rename contributes both of its paths.
 export function decide({ base, compareStatus, files, fileCount }) {
   if (!base) return [true, 'no deployed base commit found'];
   if (compareStatus !== 'ahead' && compareStatus !== 'identical') return [true, `compare status is ${compareStatus}`];
-  if (!Array.isArray(files) || !Number.isSafeInteger(fileCount) || fileCount >= FILE_LIST_CAP
-    || files.length !== fileCount) {
+  if (!Array.isArray(files) || !Number.isSafeInteger(fileCount) || fileCount >= FILE_LIST_CAP) {
     return [true, 'the changed-file list is incomplete'];
   }
   const hit = files.find(path => typeof path !== 'string' || touchesSchema(path));
@@ -47,7 +48,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const files = Array.isArray(compare?.files)
       ? compare.files.flatMap(f => f?.previous_filename ? [f.filename, f.previous_filename] : [f?.filename])
       : undefined;
-    result = decide({ base, compareStatus: compare?.status, files, fileCount: files?.length });
+    result = decide({ base, compareStatus: compare?.status, files, fileCount: compare?.files?.length });
   } catch {
     // Fail safe: keep result as migrate-first.
   }

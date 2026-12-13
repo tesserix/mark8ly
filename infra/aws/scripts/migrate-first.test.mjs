@@ -19,10 +19,16 @@ test('a diverged or behind comparison migrates first', () => {
   assert.equal(check(['README.md'], null), true);
 });
 
-test('a truncated or inconsistent file list migrates first', () => {
+test('a truncated or unreadable file list migrates first', () => {
   assert.equal(check(Array.from({ length: 300 }, (_, i) => `apps/web/f${i}.ts`)), true);
-  assert.equal(needsMigrateFirst({ base, compareStatus: 'ahead', files: ['README.md'], fileCount: 2 }), true);
   assert.equal(needsMigrateFirst({ base, compareStatus: 'ahead', files: undefined, fileCount: 0 }), true);
+  assert.equal(needsMigrateFirst({ base, compareStatus: 'ahead', files: ['README.md'], fileCount: undefined }), true);
+});
+
+test('the cap counts the entries GitHub listed, not the names renames add', () => {
+  // 150 renames list 150 entries but contribute 300 names.
+  const names = Array.from({ length: 300 }, (_, i) => `apps/web/f${i}.ts`);
+  assert.equal(needsMigrateFirst({ base, compareStatus: 'ahead', files: names, fileCount: 150 }), false);
 });
 
 test('a marketplace migration migrates first', () => {

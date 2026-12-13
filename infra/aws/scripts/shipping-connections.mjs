@@ -14,6 +14,8 @@ export function shippingDeployment(stage, manifest, { region, account }) {
   for (const connection of connections) {
     if (!connection || typeof connection !== "object" || Array.isArray(connection) ||
       Object.keys(connection).some(key => !metadataFields.has(key)) ||
+      Object.entries(connection).some(([key, value]) => key !== "countries" &&
+        typeof value !== (key === "simulate" ? "boolean" : "string")) ||
       (connection.countries !== undefined && (!Array.isArray(connection.countries) ||
         connection.countries.some(country => typeof country !== "string" || !/^[A-Z]{2}$/.test(country)))))
       throw new Error("Shipping configuration must contain only connection metadata");

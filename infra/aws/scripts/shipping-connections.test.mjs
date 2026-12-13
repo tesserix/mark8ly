@@ -40,7 +40,7 @@ test("empty shipping configuration needs no parameter and oversized metadata fai
 });
 test("shipping metadata rejects credential fields before it can enter infrastructure state", () => {
   const connection = { provider: "shipengine", countries: ["AU"], mode: "test", simulate: true };
-  for (const extra of [{ api_key: "fixture-only" }, { secret_key: "fixture-only" }, { countries: [{ api_key: "fixture-only" }] }]) {
+  for (const extra of [{ api_key: "fixture-only" }, { secret_key: "fixture-only" }, { countries: [{ api_key: "fixture-only" }] }, { provider: { api_key: "fixture-only" } }, { scenario: { secret_key: "fixture-only" } }]) {
     assert.throws(() => shippingDeployment("development", { development: [{ ...connection, ...extra }] }, context), /metadata/);
   }
 });

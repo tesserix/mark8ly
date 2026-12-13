@@ -1,0 +1,4 @@
+{
+  "development": { "enabled": false, "fulfilment_enabled": false },
+  "production": { "enabled": false, "fulfilment_enabled": false }
+}

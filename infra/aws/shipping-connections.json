@@ -1,0 +1,19 @@
+{
+  "development": [
+    {
+      "provider": "shipengine",
+      "countries": ["AU", "US"],
+      "mode": "test",
+      "simulate": true,
+      "scenario": "happy"
+    },
+    {
+      "provider": "delhivery",
+      "countries": ["IN"],
+      "mode": "test",
+      "simulate": true,
+      "scenario": "happy"
+    }
+  ],
+  "production": []
+}

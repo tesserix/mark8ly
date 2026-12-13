@@ -1,0 +1,110 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { shippingDeployment } from "./shipping-connections.mjs";
+
+const context = { region: "ap-south-1", account: "737498657979" };
+test("simulations need no carrier credentials or IAM secret grants", () => {
+  const config = shippingDeployment(
+    "development",
+    {
+      development: [
+        {
+          provider: "shipengine",
+          countries: ["AU"],
+          mode: "test",
+          simulate: true,
+        },
+      ],
+    },
+    context,
+  );
+  assert.equal(
+    JSON.parse(config.environment.MANAGED_SHIPPING_CONNECTIONS)[0].simulate,
+    true,
+  );
+  assert.equal(
+    config.environment.MANAGED_SHIPPING_SSM_PREFIX,
+    "/mark8ly/development",
+  );
+  assert.deepEqual(config.permissions, []);
+});
+test("production refuses simulations and development refuses live connections", () => {
+  assert.throws(() =>
+    shippingDeployment(
+      "production",
+      {
+        production: [
+          {
+            provider: "shipengine",
+            countries: ["AU"],
+            mode: "test",
+            simulate: true,
+          },
+        ],
+      },
+      context,
+    ),
+  );
+  assert.throws(() =>
+    shippingDeployment(
+      "development",
+      {
+        development: [
+          {
+            provider: "shipengine",
+            countries: ["AU"],
+            mode: "live",
+            api_key_parameter: "/mark8ly/development/shipping/key",
+          },
+        ],
+      },
+      context,
+    ),
+  );
+});
+test("real connections grant GetParameter on exact configured paths only", () => {
+  const config = shippingDeployment(
+    "development",
+    {
+      development: [
+        {
+          provider: "shipengine",
+          countries: ["AU"],
+          mode: "test",
+          api_key_parameter: "/mark8ly/development/shipping/shipengine/api-key",
+        },
+      ],
+    },
+    context,
+  );
+  assert.deepEqual(config.permissions, [
+    {
+      actions: ["ssm:GetParameter"],
+      resources: [
+        "arn:aws:ssm:ap-south-1:737498657979:parameter/mark8ly/development/shipping/shipengine/api-key",
+      ],
+    },
+  ]);
+  for (const path of [
+    "/mark8ly/production/shipping/key",
+    "/mark8ly/development/shipping/*",
+    "/mark8ly/development/db/marketplace-migrator-url",
+  ]) {
+    assert.throws(() =>
+      shippingDeployment(
+        "development",
+        {
+          development: [
+            {
+              provider: "shipengine",
+              countries: ["AU"],
+              mode: "test",
+              api_key_parameter: path,
+            },
+          ],
+        },
+        context,
+      ),
+    );
+  }
+});

@@ -18,9 +18,10 @@ import (
 // SettingsMetaHandler serves read-only settings metadata (supported providers,
 // carriers, and tax strategy) for the store's country.
 type SettingsMetaHandler struct {
-	manualDelivery bool
-	countryRepo    country.Repository
-	logger         *slog.Logger
+	manualDelivery     bool
+	shippitManualSetup bool
+	countryRepo        country.Repository
+	logger             *slog.Logger
 }
 
 // NewSettingsMetaHandler constructs a SettingsMetaHandler.
@@ -28,17 +29,23 @@ func NewSettingsMetaHandler(countryRepo country.Repository, logger *slog.Logger)
 	return &SettingsMetaHandler{countryRepo: countryRepo, logger: logger}
 }
 
+func (h *SettingsMetaHandler) WithShippitManualSetup(enabled bool) *SettingsMetaHandler {
+	h.shippitManualSetup = enabled
+	return h
+}
+
 // supportedProvidersResponse is the wire DTO for the admin supported-providers
 // endpoint. PaymentProviders/ShippingCarriers are always non-nil arrays.
 type supportedProvidersResponse struct {
-	ManualDelivery   bool     `json:"manual_delivery"`
-	CountryCode      string   `json:"country_code"`
-	CountryName      string   `json:"country_name"`
-	CurrencyCode     string   `json:"currency_code"`
-	PaymentProviders []string `json:"payment_providers"`
-	ShippingCarriers []string `json:"shipping_carriers"`
-	TaxStrategy      string   `json:"tax_strategy"`
-	TaxRate          *float64 `json:"tax_rate,omitempty"`
+	ManualDelivery     bool     `json:"manual_delivery"`
+	ShippitManualSetup bool     `json:"shippit_manual_setup"`
+	CountryCode        string   `json:"country_code"`
+	CountryName        string   `json:"country_name"`
+	CurrencyCode       string   `json:"currency_code"`
+	PaymentProviders   []string `json:"payment_providers"`
+	ShippingCarriers   []string `json:"shipping_carriers"`
+	TaxStrategy        string   `json:"tax_strategy"`
+	TaxRate            *float64 `json:"tax_rate,omitempty"`
 }
 
 // GetSupportedProviders handles GET /settings/supported-providers.
@@ -78,14 +85,15 @@ func (h *SettingsMetaHandler) GetSupportedProviders(c *gin.Context) {
 	}
 
 	resp := supportedProvidersResponse{
-		ManualDelivery:   h.manualDelivery,
-		CountryCode:      supported.CountryCode,
-		CountryName:      supported.Name,
-		CurrencyCode:     supported.CurrencyCode,
-		PaymentProviders: []string(supported.PaymentProviders),
-		ShippingCarriers: []string(supported.ShippingCarriers),
-		TaxStrategy:      supported.TaxStrategy,
-		TaxRate:          supported.TaxRate,
+		ManualDelivery:     h.manualDelivery,
+		ShippitManualSetup: h.shippitManualSetup && store.CountryCode == "AU",
+		CountryCode:        supported.CountryCode,
+		CountryName:        supported.Name,
+		CurrencyCode:       supported.CurrencyCode,
+		PaymentProviders:   []string(supported.PaymentProviders),
+		ShippingCarriers:   []string(supported.ShippingCarriers),
+		TaxStrategy:        supported.TaxStrategy,
+		TaxRate:            supported.TaxRate,
 	}
 	if resp.PaymentProviders == nil {
 		resp.PaymentProviders = []string{}

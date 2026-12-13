@@ -1241,6 +1241,7 @@ func main() {
 		// AdvanceShipmentFromTracking so push-updates and poller-updates
 		// produce identical order_events rows.
 		delhiveryWebhookHandler = public.NewDelhiveryWebhookHandler(conn, shippingRepo, log).
+			WithManualDelivery(cfg.ManualDelivery).
 			WithEncryptor(apiKeyEncryptor).
 			WithSecretStore(carrierSecretStore).
 			WithAdvance(shipmentsHandler.AdvanceShipmentFromTracking)

@@ -17,7 +17,8 @@ When enabled:
   its historical carrier choice and shipping charge are not rewritten.
 - Automated label creation, label retrieval/email, pickup and tracking refresh
   are rejected before credentials are resolved. Tracking workers are not started,
-  and the cancellation resolver refuses carrier access. Existing carrier settings
+  provider webhooks cannot overwrite manually recorded status, and the
+  cancellation resolver refuses carrier access. Existing carrier settings
   are retained for a future verified rollout and not returned to the settings UI.
 - Previously booked carrier shipments remain visible; their provider booking is
   not silently converted, voided or duplicated. Merchants can record dispatch

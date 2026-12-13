@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { SvgXml } from "react-native-svg";
 import { ApiError } from "@repo/mobile-shared/api/client";
 import type { Branding } from "@repo/mobile-shared/api/types";
@@ -10,7 +11,7 @@ import { useDockClearance } from "@/components/navigation/dock-metrics";
 import { useBranding, useUpdateBranding } from "@/lib/hooks/use-branding";
 import { buildWatermarkSvg, isAllowedLogoUrl } from "@/lib/watermark";
 import { theme } from "@/lib/theme";
-import { controlShape } from "@/lib/material";
+import { controlOutline, controlShape } from "@/lib/material";
 
 type Settings = Required<Pick<BrandingUpdateBody,
   | "watermark_enabled" | "watermark_mark" | "watermark_placement" | "watermark_size"
@@ -193,8 +194,8 @@ const styles = StyleSheet.create({
   group: { gap: theme.spacing.xs },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.xs },
   chip: {
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.border,
+    borderWidth: controlOutline.width,
+    borderColor: controlOutline.color,
     borderRadius: controlShape.chip,
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: theme.spacing.xs,

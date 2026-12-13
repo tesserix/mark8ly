@@ -1,9 +1,7 @@
 import { noAccess } from "@/components/layout/NoAccess";
 import { canEdit } from "@/lib/auth/page-access";
 import { AdminPage, ReadOnlyNotice } from "@/components/layout";
-import {
-  getServerSessionContext,
-} from "@/lib/auth/serverSession";
+import { getServerSessionContext } from "@/lib/auth/serverSession";
 import {
   getSupportedProviders,
   listShippingConfigs,
@@ -31,39 +29,42 @@ export default async function ShippingSettingsPage() {
   const denied = await noAccess("/settings/shipping");
   if (denied) return denied;
 
-  const { tenantName, email, role, memberships, tenantId, userId, currentStore } =
-    await getServerSessionContext();
+  const {
+    tenantName,
+    email,
+    role,
+    memberships,
+    tenantId,
+    userId,
+    currentStore,
+  } = await getServerSessionContext();
 
   const editable = canEdit(role, "/settings/shipping");
   const country = currentStore?.country_code;
 
   return (
-          <AdminPage
-        eyebrow="Selling"
-        title="Shipping"
-        description={
-          <>
-            Where your store ships from, and which carriers quote for it
-            {country ? ` (${country})` : ""}. Carriers quote rates from a
-            warehouse address, so add a warehouse first.
-          </>
-        }
-        readOnlyNotice={!editable && role ? <ReadOnlyNotice role={role} /> : undefined}
-      >
-        {currentStore ? (
-          <ShippingSettingsContent
-            storeId={currentStore.id}
-            userId={userId}
-            tenantId={tenantId}
-            editable={editable}
-            storeCountry={(currentStore.country_code ?? "").toUpperCase()}
-          />
-        ) : (
-          <p className="text-sm text-danger">
-            No store found. Please create a store before configuring shipping.
-          </p>
-        )}
-      </AdminPage>
+    <AdminPage
+      eyebrow="Selling"
+      title="Shipping"
+      description="Set your delivery prices and couriers, and record tracking for orders you deliver yourself."
+      readOnlyNotice={
+        !editable && role ? <ReadOnlyNotice role={role} /> : undefined
+      }
+    >
+      {currentStore ? (
+        <ShippingSettingsContent
+          storeId={currentStore.id}
+          userId={userId}
+          tenantId={tenantId}
+          editable={editable}
+          storeCountry={(currentStore.country_code ?? "").toUpperCase()}
+        />
+      ) : (
+        <p className="text-sm text-danger">
+          No store found. Please create a store before configuring shipping.
+        </p>
+      )}
+    </AdminPage>
   );
 }
 
@@ -116,10 +117,9 @@ async function ShippingSettingsContent({
 
       <section id="carriers" className="scroll-mt-24 space-y-5">
         <div className="space-y-1.5">
-          <h2 className="font-serif text-xl text-foreground">Carriers</h2>
+          <h2 className="font-serif text-xl text-foreground">Delivery</h2>
           <p className="max-w-2xl text-sm text-foreground-secondary">
-            Credentials and fees per carrier. Each one ships from a warehouse
-            above.
+            Your delivery prices, couriers and tracking links.
           </p>
         </div>
         <ShippingSettingsClient

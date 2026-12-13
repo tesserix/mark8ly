@@ -690,6 +690,7 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 // It delegates to the shipping.Repository for actual DB ops since that repo
 // already has full carrier-config CRUD.
 type ShippingSettingsHandler struct {
+	manualDelivery   bool
 	shippitConnector shippingconnect.Connector
 	shippitSandbox   *shipping.ShippitSandboxCatalog
 	shippitTransport http.RoundTripper
@@ -883,6 +884,13 @@ func (h *ShippingSettingsHandler) toShippingResponse(ctx context.Context, cfg Sh
 
 // List handles GET /settings/shipping — returns all shipping carrier configs.
 func (h *ShippingSettingsHandler) List(c *gin.Context) {
+	if h.manualDelivery {
+		if storeFromCtx(c) == nil {
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"data": []shippingConfigResponse{}})
+		return
+	}
 	store := storeFromCtx(c)
 	if store == nil {
 		return
@@ -985,6 +993,9 @@ func blankPreservesExistingWarehouseField(submitted, existing string) string {
 // Upsert handles PUT /settings/shipping/:provider — create or update a shipping
 // carrier config. Validates the carrier is supported for the store's country.
 func (h *ShippingSettingsHandler) Upsert(c *gin.Context) {
+	if automatedDeliveryDisabled(c, h.manualDelivery) {
+		return
+	}
 	store := storeFromCtx(c)
 	if store == nil {
 		return
@@ -1406,6 +1417,9 @@ func (h *ShippingSettingsHandler) resolveCred(ctx context.Context, ref string) (
 
 // Delete handles DELETE /settings/shipping/:provider — removes the config row.
 func (h *ShippingSettingsHandler) Delete(c *gin.Context) {
+	if automatedDeliveryDisabled(c, h.manualDelivery) {
+		return
+	}
 	store := storeFromCtx(c)
 	if store == nil {
 		return

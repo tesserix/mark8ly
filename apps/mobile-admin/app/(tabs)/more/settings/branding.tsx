@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { View, ScrollView, Switch, Pressable, Alert, ActivityIndicator, StyleSheet } from "react-native";
+import { View, ScrollView, Pressable, Alert, ActivityIndicator, StyleSheet } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { ApiError } from "@repo/mobile-shared/api/client";
 import { useBranding, useUpdateBranding } from "@/lib/hooks/use-branding";
 import { BackHeader, Eyebrow, FieldInput, Screen, Text } from "@/components/ui";

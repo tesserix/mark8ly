@@ -123,7 +123,7 @@ func (h *ShipmentsHandler) CreateManual(c *gin.Context) {
 			}
 			return err
 		}
-		if o.ShippingCarrier == nil || *o.ShippingCarrier != ownCarrier {
+		if !h.manualDelivery && (o.ShippingCarrier == nil || *o.ShippingCarrier != ownCarrier) {
 			return errNotOwnDelivery
 		}
 		if o.Status == string(order.OrderStatusCancelled) || o.PaymentStatus == string(order.PaymentStatusRefunded) {

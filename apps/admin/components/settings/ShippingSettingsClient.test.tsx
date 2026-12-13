@@ -122,3 +122,34 @@ describe("built-in Mark8ly shipping", () => {
     expect(region.textContent).toContain("Sandbox");
   });
 });
+
+it("manual_delivery hides provider credentials and the automated mode switch", () => {
+  render(
+    <ShippingSettingsClient
+      supported={
+        {
+          country_code: "AU",
+          country_name: "Australia",
+          shipping_carriers: ["shipengine"],
+          manual_delivery: true,
+        } as never
+      }
+      configs={[]}
+      warehouses={[]}
+      editable
+      storeCountry="AU"
+      delivery={
+        {
+          mode: "carrier",
+          manual_delivery: true,
+          free_shipping_min: null,
+          options: [],
+          couriers: [],
+        } as never
+      }
+    />,
+  );
+  expect(screen.queryByText("ShipEngine")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Mark8ly couriers")).not.toBeInTheDocument();
+  expect(screen.getByText("Manual delivery")).toBeInTheDocument();
+});

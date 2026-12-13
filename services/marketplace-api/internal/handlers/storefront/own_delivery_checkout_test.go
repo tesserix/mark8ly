@@ -390,3 +390,15 @@ func TestCheckout_RejectsForgedOwnService(t *testing.T) {
 		})
 	}
 }
+
+func TestManualDeliveryQuotesMerchantOptionsForLegacyCarrierStoreWithoutCallingCarrier(t *testing.T) {
+	r := setupOwnRig(t)
+	r.seedOwnOptions(t, r.store, nil)
+	r.dsvc.WithManualDelivery(true)
+	// The DB remains in carrier mode; the global policy must win over cached/store state.
+	data := ratesData(t, ownPost(t, r.router(t, true), "/rates", rateRequestBody(r.variantID, 1)))
+	require.Len(t, data, 1)
+	require.Equal(t, "own", data[0]["carrier"])
+	require.Equal(t, "100.00", data[0]["price"])
+	require.Empty(t, r.carrier.calls)
+}

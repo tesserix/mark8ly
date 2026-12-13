@@ -20,6 +20,7 @@ import (
 // internal/mode. Default is "both" for local dev. Knative Services in
 // the infra repo set this explicitly per service.
 type Config struct {
+	ManualDelivery        bool   `envconfig:"MANUAL_DELIVERY" default:"true"`
 	ShippitProvisionerURL string `envconfig:"SHIPPIT_PROVISIONER_URL"`
 	ShippitReaderRole     string `envconfig:"SHIPPIT_READER_ROLE"`
 	Env                   string `envconfig:"ENV" default:"dev"`

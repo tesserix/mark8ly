@@ -138,7 +138,7 @@ export default $config({
     // no US East SST bootstrap parameter or asset bucket is required.
     const originProof = new aws.lambda.Function("OriginProof", {
       name: proofName, role: proofRole.arn, runtime: "nodejs24.x", architectures: ["x86_64"],
-      handler: "index.handler", memorySize: 128, timeout: 5, publish: true,
+      handler: "index.handler", memorySize: 512, timeout: 10, publish: true,
       code: new $util.asset.AssetArchive({ "index.mjs": new $util.asset.FileAsset(proofBundle) }),
     }, { provider: edgeProvider, dependsOn: [proofPolicy] });
     const proofAssociation = { eventType: "origin-request", lambdaArn: originProof.qualifiedArn, includeBody: false };

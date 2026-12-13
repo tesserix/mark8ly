@@ -20,6 +20,11 @@ jobs:
         with:
           go-version: 1.26.12
           cache-dependency-path: services/marketplace-api/go.sum
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24"
+      - name: Install pinned origin runtime build dependencies
+        run: npm ci --prefix infra/aws --ignore-scripts --no-audit --no-fund
       - name: Wait for isolated DynamoDB
         run: |
           python3 - <<'PY'

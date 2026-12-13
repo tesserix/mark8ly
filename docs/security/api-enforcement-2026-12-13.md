@@ -25,7 +25,9 @@ requests without a CloudFront-generated origin proof. A dedicated 64-character
 random proof is persisted in SSM SecureString and fetched at runtime by the existing
 application loader and origin-request Lambda@Edge function. Its cache lasts
 at most five minutes; concurrent cold requests coalesce one lookup. Lookup failure
-returns a safe 503 rather than forwarding an unproved request. The proof is never
+returns a safe 503 rather than forwarding an unproved request. The SSM deadline is
+eight seconds within a ten-second, 512 MiB origin-request function; this covers the
+observed cross-region cold start while retaining a bounded failure. The proof is never
 embedded in deployed function source, a plain Lambda environment variable or a public
 frontend setting. It must not be logged. The proof
 is shared only within one stage. Existing static/image middleware exclusions remain;

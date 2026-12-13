@@ -30,7 +30,7 @@ async function loadProof() {
   const client = new AwsClient({accessKeyId:process.env.AWS_ACCESS_KEY_ID,secretAccessKey:process.env.AWS_SECRET_ACCESS_KEY,sessionToken:process.env.AWS_SESSION_TOKEN,service:'ssm',region:'ap-south-1',retries:0});
   const response = await client.fetch('https://ssm.ap-south-1.amazonaws.com/', {
     method:'POST',headers:{'Content-Type':'application/x-amz-json-1.1','X-Amz-Target':'AmazonSSM.GetParameter'},
-    body:JSON.stringify({Name:process.env.ORIGIN_GUARD_PARAMETER,WithDecryption:true}),signal:AbortSignal.timeout(3000),
+    body:JSON.stringify({Name:process.env.ORIGIN_GUARD_PARAMETER,WithDecryption:true}),signal:AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error('origin unavailable');
   const result = await response.json();

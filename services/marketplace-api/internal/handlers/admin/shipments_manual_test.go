@@ -49,11 +49,12 @@ func (m *countingMailer) emailsAfter() int {
 var manualShipmentTables = append([]string{"store_couriers"}, perWarehouseTables...)
 
 type manualEnv struct {
-	db                *gorm.DB
-	h                 *ShipmentsHandler
-	mailer            *countingMailer
-	storeID, tenantID uuid.UUID
-	orderID           uuid.UUID
+	db                 *gorm.DB
+	h                  *ShipmentsHandler
+	mailer             *countingMailer
+	storeID, tenantID  uuid.UUID
+	orderID            uuid.UUID
+	expectedDispatched atomic.Int32
 }
 
 func setupManualEnv(t *testing.T, carrier string) *manualEnv {
@@ -78,7 +79,14 @@ func setupManualEnv(t *testing.T, carrier string) *manualEnv {
 	h := newPerWarehouseHandler(db, &stubCarrier{})
 	h.docMailer = docSvc
 	h.WithDelivery(delivery.NewService(db))
-	return &manualEnv{db: db, h: h, mailer: mailer, storeID: storeID, tenantID: tenantID, orderID: orderID}
+	env := &manualEnv{db: db, h: h, mailer: mailer, storeID: storeID, tenantID: tenantID, orderID: orderID}
+	t.Cleanup(func() {
+		// Email input reads must finish before NewDB truncates the fixture tables.
+		require.Eventually(t, func() bool {
+			return mailer.shipped.Load() == env.expectedDispatched.Load()
+		}, 10*time.Second, 10*time.Millisecond, "shipment email work must finish before database cleanup")
+	})
+	return env
 }
 
 func (e *manualEnv) courier(t *testing.T, storeID uuid.UUID, name string, template *string) string {
@@ -103,7 +111,11 @@ func (e *manualEnv) call(t *testing.T, method string, params gin.Params, body an
 }
 
 func (e *manualEnv) ship(t *testing.T, body any) *httptest.ResponseRecorder {
-	return e.call(t, http.MethodPost, nil, body, e.h.CreateManual)
+	response := e.call(t, http.MethodPost, nil, body, e.h.CreateManual)
+	if response.Code == http.StatusCreated {
+		e.expectedDispatched.Add(1)
+	}
+	return response
 }
 
 func (e *manualEnv) patchTracking(t *testing.T, shipmentID string, body any) *httptest.ResponseRecorder {

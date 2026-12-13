@@ -260,14 +260,14 @@ function buildHomeJsonLd(currency: Currency) {
       {
         "@type": "VideoObject",
         "@id": `${SITE_URL}#tour`,
-        name: "Mark8ly product tour",
+        name: "How Mark8ly works",
         description:
-          "One minute on the Mark8ly demo store: adding a product, the " +
-          "product page, cart, checkout, and the order in the admin.",
+          "Thirty-six seconds: add a product, publish it, share your shop " +
+          "link, and receive a paid order.",
         thumbnailUrl: `${SITE_URL}/video/tour-poster.jpg`,
         contentUrl: `${SITE_URL}/video/tour.mp4`,
-        duration: "PT1M",
-        uploadDate: "2026-10-20T00:00:00+11:00",
+        duration: "PT36S",
+        uploadDate: "2026-12-13T00:00:00+11:00",
       },
       {
         "@type": "FAQPage",
@@ -384,12 +384,13 @@ function Hero() {
               preload="metadata"
               poster="/video/tour-poster.jpg"
               className="absolute inset-0 h-full w-full object-cover"
-              aria-label="How Mark8ly works: adding a product, the product page, checkout, then the order in the admin"
+              aria-label="How Mark8ly works: a maker adds a product, publishes it, shares the link, and receives a paid order"
             >
               <source src="/video/tour.mp4" type="video/mp4" />
-              {/* The film burns in short scene titles; this track is the
-                  full voiceover transcript, off by default. */}
+              {/* The film is silent and carries no burned-in titles, so the
+                  captions are on unless the viewer turns them off. */}
               <track
+                default
                 kind="captions"
                 src="/video/tour.en.vtt"
                 srcLang="en"
@@ -398,7 +399,7 @@ function Hero() {
             </video>
           </div>
           <figcaption className="mt-3 text-sm text-foreground-secondary">
-            ▶ Watch how it works · 1 min
+            ▶ Watch how it works · 36 sec
           </figcaption>
         </figure>
       </div>

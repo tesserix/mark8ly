@@ -3,6 +3,18 @@
 The homepage needs a new 36-second video. This is the list of clips to make.
 Design: `docs/superpowers/specs/2026-12-13-homepage-clarity-design.md`.
 
+## Where things stand
+
+A first 36-second cut is live in `apps/onboarding/public/video/tour.mp4`,
+made without new footage:
+
+- The two human shots are the "How it works" step photos with a slow zoom.
+- The screen shots are cropped and zoomed from the previous 60-second tour.
+- It is silent, with captions on by default.
+
+Everything below is how to make a better second cut. Replacing any one clip
+improves it; none is required.
+
 ## What to hand over
 
 Five files in one folder, named as below. Each is 1920×1080. No sound is
@@ -53,7 +65,7 @@ Those are the three things the video must not invent.
 | Time | Caption |
 | --- | --- |
 | 0–4s | Sell what you make from your own online shop. |
-| 4–12s | Add a product: a photo, a name, a price. |
+| 4–12s | Add a product: a name, a price, how many you have. (Change to "a photo, a name, a price" once the recording shows a photo being added.) |
 | 12–17s | Publish. It's live on your shop. |
 | 17–22s | Share your link. |
 | 22–30s | Customers pay. The order lands with you. |

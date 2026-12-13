@@ -186,6 +186,7 @@ type RateRequest struct {
 
 // Rate is a single shipping rate option returned by the carrier.
 type Rate struct {
+	CarrierID     string `json:"carrier_id,omitempty"`
 	Service       string
 	Carrier       string
 	Price         decimal.Decimal

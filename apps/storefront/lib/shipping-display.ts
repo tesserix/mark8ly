@@ -12,20 +12,34 @@ export function humanizeService(service: string): string {
     standard: "Standard Shipping",
   };
   const key = service.toLowerCase().replace(/[\s-]+/g, "_");
-  return map[key] ?? service.charAt(0).toUpperCase() + service.slice(1).replace(/_/g, " ");
+  return (
+    map[key] ??
+    service.charAt(0).toUpperCase() + service.slice(1).replace(/_/g, " ")
+  );
 }
 
-export function rateLabel(rate: { service: string; name?: string }): string {
-  return rate.name || humanizeService(rate.service);
+export function rateLabel(rate: {
+  service: string;
+  name?: string;
+  service_name?: string;
+  simulation?: boolean;
+}): string {
+  const label = rate.name || humanizeService(rate.service_name || rate.service);
+  return rate.simulation ? `Simulation · ${label}` : label;
 }
 
-export function rateEstimate(rate: { estimate?: string; estimated_days?: number }): string | null {
+export function rateEstimate(rate: {
+  estimate?: string;
+  estimated_days?: number;
+}): string | null {
   if (rate.estimate) return rate.estimate;
   const d = rate.estimated_days ?? 0;
   return d > 0 ? `Est. ${d} business day${d !== 1 ? "s" : ""}` : null;
 }
 
-export function trackingHref(shipment: { tracking_url?: string }): string | null {
+export function trackingHref(shipment: {
+  tracking_url?: string;
+}): string | null {
   const u = shipment.tracking_url;
   return u && u.startsWith("https://") ? u : null;
 }
@@ -40,14 +54,17 @@ export function isFreeRate(rate: { price: string }): boolean {
  * "own" entry listing the seller's option names, and checkout must not talk
  * about carriers or live rates.
  */
-export function isOwnDelivery(options: readonly { carrier: string }[]): boolean {
-  return options.some((o) => o.carrier === "own");
+export function isOwnDelivery(
+  options: readonly { carrier: string }[],
+): boolean {
+  return options.length > 0 && options.every((o) => o.carrier === "own");
 }
 
 // prettyCarrier maps a lowercase carrier slug (shipengine, delhivery, …)
 // to the display name the carrier uses in its own marketing. Falls
 // back to a capitalized version for unknown providers.
 export function prettyCarrier(slug: string): string {
+  if (slug.startsWith("mark8ly_")) return "Mark8ly shipping";
   const map: Record<string, string> = {
     shipengine: "ShipEngine",
     delhivery: "Delhivery",
@@ -57,6 +74,7 @@ export function prettyCarrier(slug: string): string {
     ups: "UPS",
     usps: "USPS",
     auspost: "Australia Post",
+    australia_post: "Australia Post",
   };
   if (map[slug]) return map[slug];
   return slug.charAt(0).toUpperCase() + slug.slice(1);

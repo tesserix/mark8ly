@@ -35,7 +35,7 @@ type Order struct {
 	CurrencyCode           string          `gorm:"column:currency_code;type:char(3);not null"`
 	PaymentProvider        *string         `gorm:"column:payment_provider;type:varchar(40)"`
 	PaymentIntentID        *string         `gorm:"column:payment_intent_id;type:varchar(200)"`
-	ShippingService        *string         `gorm:"column:shipping_service;type:varchar(40)"`
+	ShippingService        *string         `gorm:"column:shipping_service;type:text"`
 	ShippingCarrier        *string         `gorm:"column:shipping_carrier;type:varchar(40)"`
 	ShippingOptionName     *string         `gorm:"column:shipping_option_name;type:varchar(40)"`
 	ShippingOptionEstimate *string         `gorm:"column:shipping_option_estimate;type:varchar(40)"`

@@ -1,0 +1,52 @@
+import path from "node:path";
+
+// Only metadata enters Lambda/ECS configuration. Credential values stay in SSM.
+export function shippingDeployment(stage, manifest, { region, account }) {
+  if (!["development", "production"].includes(stage))
+    throw new Error("Unknown shipping stage");
+  const connections = manifest[stage] ?? [];
+  if (!Array.isArray(connections))
+    throw new Error("Shipping connections must be a list");
+  const prefix = `/mark8ly/${stage}`;
+  const resources = new Set();
+  for (const connection of connections) {
+    if (stage === "development" && connection.mode !== "test")
+      throw new Error("Development shipping must use test mode");
+    if (connection.simulate) {
+      if (
+        stage === "production" ||
+        connection.api_key_parameter ||
+        connection.secret_key_parameter
+      )
+        throw new Error(
+          "Simulations are development-only and cannot read credentials",
+        );
+      continue;
+    }
+    if (!connection.api_key_parameter)
+      throw new Error("Shipping API key parameter is required");
+    for (const name of [
+      connection.api_key_parameter,
+      connection.secret_key_parameter,
+    ].filter(Boolean)) {
+      if (
+        !name.startsWith(`${prefix}/shipping/`) ||
+        path.posix.normalize(name) !== name ||
+        /[*?\s]/.test(name)
+      )
+        throw new Error(
+          "Shipping parameter must be an exact path in this stage",
+        );
+      resources.add(`arn:aws:ssm:${region}:${account}:parameter${name}`);
+    }
+  }
+  return {
+    environment: {
+      MANAGED_SHIPPING_CONNECTIONS: JSON.stringify(connections),
+      MANAGED_SHIPPING_SSM_PREFIX: prefix,
+    },
+    permissions: resources.size
+      ? [{ actions: ["ssm:GetParameter"], resources: [...resources] }]
+      : [],
+  };
+}

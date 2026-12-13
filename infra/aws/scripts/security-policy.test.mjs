@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {wafPolicy,quotaPermissions} from './security-policy.mjs';
+import {wafPolicy,quotaPermissions,sellerIdentityPermissions} from './security-policy.mjs';
 test('edge rules enforce blocking and never sample request payloads',()=>{
  const policy=wafPolicy('development','CLOUDFRONT');
  assert.deepEqual(policy.defaultAction,{allow:{}});
@@ -34,8 +34,21 @@ test('viewer identity overwrites forged headers without embedding a credential',
 });
 
 test('ACL descriptions meet the AWS WAF CreateWebACL character contract',()=>{
- const accepted=/^[\w+=:#@\/\-,.][\w+=:#@\/\-,.\s]+[\w+=:#@\/\-,.]$/;
+ const accepted=/^[\w+=:#@/\-,.][\w+=:#@/\-,.\s]+[\w+=:#@/\-,.]$/;
  for(const stage of ['development','production']) for(const scope of ['CLOUDFRONT','REGIONAL']) {
   assert.match(wafPolicy(stage,scope).description,accepted);
  }
+});
+
+test('seller account IAM permissions are limited to implemented operations on the seller pool',()=>{
+ const permissions=sellerIdentityPermissions('arn:seller-pool');
+ const expected=new Set([
+  'cognito-idp:AdminCreateUser',
+  'cognito-idp:AdminGetUser',
+  'cognito-idp:AdminDeleteUser',
+  'cognito-idp:AdminSetUserPassword',
+ ]);
+ assert.deepEqual(new Set(permissions.actions),expected);
+ assert.equal(permissions.actions.length,expected.size);
+ assert.deepEqual(permissions.resources,['arn:seller-pool']);
 });

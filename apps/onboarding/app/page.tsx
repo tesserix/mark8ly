@@ -347,7 +347,7 @@ export default function HomePage() {
 function Hero() {
   return (
     <section className="relative overflow-hidden">
-      <div className="mx-auto grid max-w-6xl gap-10 px-6 pb-16 pt-8 sm:pt-16 lg:grid-cols-[1.3fr_1fr] lg:items-center lg:gap-12 lg:pb-24 lg:pt-20">
+      <div className="mx-auto grid max-w-6xl gap-10 px-6 pb-16 pt-8 sm:pt-16 lg:grid-cols-2 lg:items-center lg:gap-12 lg:pb-24 lg:pt-20">
         <div>
           <h1 className="font-serif text-4xl font-medium leading-[1.05] tracking-[-0.025em] text-foreground sm:text-5xl sm:leading-[1.02] lg:text-[3.5rem]">
             {HERO.title}

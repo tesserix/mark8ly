@@ -6,6 +6,7 @@ import { theme } from "@/lib/theme";
 import type { ProductOption } from "@repo/mobile-shared/api/schemas/products";
 import type { UpdateProductOptionBody } from "@repo/mobile-shared/api/products";
 import { OptionBuilderSheet, type OptionBuilderSheetHandle } from "./OptionBuilderSheet";
+import { controlOutline } from "@/lib/material";
 
 /**
  * Converts the RESPONSE option shape into the REQUEST one.
@@ -155,8 +156,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.sm,
     height: 32,
     borderRadius: theme.radii.sm,
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.border,
+    borderWidth: controlOutline.width,
+    borderColor: controlOutline.color,
     backgroundColor: theme.colors.elevated,
   },
 });

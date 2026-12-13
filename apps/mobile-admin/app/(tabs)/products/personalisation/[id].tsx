@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Switch } from "@/components/ui/Switch";
 import { useLocalSearchParams } from "expo-router";
 import { ApiError } from "@repo/mobile-shared/api/client";
 import type { PersonalisationField } from "@repo/mobile-shared/api/personalisation";
@@ -13,7 +14,7 @@ import {
 } from "@/lib/admin-api/personalisation-actions";
 import { KIND_CHOICES, buildCreateBody, emptyDraft, fieldSummary, kindLabel, type FieldDraft } from "@/lib/personalisation";
 import { theme } from "@/lib/theme";
-import { controlShape } from "@/lib/material";
+import { controlOutline, controlShape } from "@/lib/material";
 
 /**
  * What a buyer can personalise on one product (#959): add, require or remove
@@ -224,8 +225,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   kinds: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.xs },
   kind: {
-    borderWidth: theme.hairline,
-    borderColor: theme.colors.border,
+    borderWidth: controlOutline.width,
+    borderColor: controlOutline.color,
     borderRadius: controlShape.chip,
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: theme.spacing.xs,

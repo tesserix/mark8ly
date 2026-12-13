@@ -5,15 +5,31 @@ Design: `docs/superpowers/specs/2026-12-13-homepage-clarity-design.md`.
 
 ## Where things stand
 
-A first 36-second cut is live in `apps/onboarding/public/video/tour.mp4`,
-made without new footage:
+A 32-second cut is in `apps/onboarding/public/video/tour.mp4`. It is built
+from stills with a slow zoom, silent, with captions on by default.
 
-- The two human shots are the "How it works" step photos with a slow zoom.
-- The screen shots are cropped and zoomed from the previous 60-second tour.
-- It is silent, with captions on by default.
+| Seconds | Scene | Source |
+| --- | --- | --- |
+| 0–4 | Maker at her bench | Step photo, standing in for Flow shot 1 |
+| 4–8 | Sign-up form | Fresh capture of mark8ly.com/onboarding (typed in, not submitted) |
+| 8–14 | New product form | Fresh capture of the dev admin (typed in, not saved) |
+| 14–18 | Product page | Fresh capture of the public demo shop |
+| 18–22 | Sending the link | Step photo, standing in for Flow shot 2 |
+| 22–28 | Checkout, then the orders list | Fresh captures; customer names and emails replaced on screen |
+| 28–32 | End card | From the previous film |
 
-Everything below is how to make a better second cut. Replacing any one clip
-improves it; none is required.
+The captures and the build script are in `docs/marketing/assets/homepage-film/`.
+Run `build-film.sh <captures dir> <work dir> <apps/onboarding>`; the work dir
+needs `old.mp4` (the previous film, for the end card) and `badge.png`.
+
+Two things were staged for the film and are not what the demo shop shows:
+
+- The demo shop stamps "The Bondi Store" across product photos. The product
+  page capture uses the step photo in its place.
+- The shop's name bar and demo banner are hidden in the shop captures.
+
+To finish it, generate the two Flow shots below and swap them in for scenes
+1 and 5.
 
 ## What to hand over
 

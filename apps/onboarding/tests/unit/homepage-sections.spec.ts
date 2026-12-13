@@ -73,7 +73,7 @@ test("the hero carries the video and never the demo store", () => {
   expect(hero).not.toContain("<Image");
   expect(hero).toContain("See an example shop");
   expect(hero).toContain('<p className="mt-5 text-base text-foreground">{HERO.terms}</p>');
-  expect(hero).toContain("How it works · 36-second video");
+  expect(hero).toContain("How it works · 32-second video");
   expect(hero).not.toContain("▶");
 });
 
@@ -95,9 +95,9 @@ test("captions show without being turned on", () => {
 test("the structured data describes the new film", () => {
   const src = codeOnly(read(HOMEPAGE));
   expect(src).toContain('name: "How Mark8ly works"');
-  expect(src).toContain('duration: "PT36S"');
+  expect(src).toContain('duration: "PT32S"');
   expect(src).not.toContain('duration: "PT1M"');
-  expect(src).toContain("How it works · 36-second video");
+  expect(src).toContain("How it works · 32-second video");
 });
 
 test("the film stays small and the captions never name the demo store", () => {

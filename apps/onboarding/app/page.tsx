@@ -262,11 +262,11 @@ function buildHomeJsonLd(currency: Currency) {
         "@id": `${SITE_URL}#tour`,
         name: "How Mark8ly works",
         description:
-          "Thirty-six seconds: add a product, publish it, share your shop " +
+          "Thirty-two seconds: start free, add a product, share your shop " +
           "link, and receive a paid order.",
         thumbnailUrl: `${SITE_URL}/video/tour-poster.jpg`,
         contentUrl: `${SITE_URL}/video/tour.mp4`,
-        duration: "PT36S",
+        duration: "PT32S",
         uploadDate: "2026-12-13T00:00:00+11:00",
       },
       {
@@ -384,7 +384,7 @@ function Hero() {
               preload="metadata"
               poster="/video/tour-poster.jpg"
               className="absolute inset-0 h-full w-full object-cover"
-              aria-label="How Mark8ly works: a maker adds a product, publishes it, shares the link, and receives a paid order"
+              aria-label="How Mark8ly works: a maker signs up, adds a product, shares the shop link, and receives a paid order"
             >
               <source src="/video/tour.mp4" type="video/mp4" />
               {/* The film is silent and carries no burned-in titles, so the
@@ -399,7 +399,7 @@ function Hero() {
             </video>
           </div>
           <figcaption className="mt-3 text-sm text-foreground-secondary">
-            How it works · 36-second video
+            How it works · 32-second video
           </figcaption>
         </figure>
       </div>

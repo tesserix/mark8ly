@@ -1,5 +1,7 @@
 import path from "node:path";
 
+const metadataFields = new Set(["provider", "countries", "mode", "simulate", "scenario", "api_key_parameter", "secret_key_parameter"]);
+
 // Only metadata enters Lambda/ECS configuration. Credential values stay in SSM.
 export function shippingDeployment(stage, manifest, { region, account }) {
   if (!["development", "production"].includes(stage))
@@ -10,6 +12,13 @@ export function shippingDeployment(stage, manifest, { region, account }) {
   const prefix = `/mark8ly/${stage}`;
   const resources = new Set();
   for (const connection of connections) {
+    if (!connection || typeof connection !== "object" || Array.isArray(connection) ||
+      Object.keys(connection).some(key => !metadataFields.has(key)) ||
+      Object.entries(connection).some(([key, value]) => key !== "countries" &&
+        typeof value !== (key === "simulate" ? "boolean" : "string")) ||
+      (connection.countries !== undefined && (!Array.isArray(connection.countries) ||
+        connection.countries.some(country => typeof country !== "string" || !/^[A-Z]{2}$/.test(country)))))
+      throw new Error("Shipping configuration must contain only connection metadata");
     if (stage === "development" && connection.mode !== "test")
       throw new Error("Development shipping must use test mode");
     if (connection.simulate) {
@@ -40,11 +49,16 @@ export function shippingDeployment(stage, manifest, { region, account }) {
       resources.add(`arn:aws:ssm:${region}:${account}:parameter${name}`);
     }
   }
+  const value = JSON.stringify(connections);
+  if (Buffer.byteLength(value, "utf8") > 4096)
+    throw new Error("Shipping metadata exceeds a free Standard parameter");
   return {
-    environment: {
-      MANAGED_SHIPPING_CONNECTIONS: JSON.stringify(connections),
-      MANAGED_SHIPPING_SSM_PREFIX: prefix,
-    },
+    configuration: connections.length
+      ? { path: "shipping/connections", value }
+      : undefined,
+    environment: connections.length
+      ? { MANAGED_SHIPPING_SSM_PREFIX: prefix }
+      : {},
     permissions: resources.size
       ? [{ actions: ["ssm:GetParameter"], resources: [...resources] }]
       : [],

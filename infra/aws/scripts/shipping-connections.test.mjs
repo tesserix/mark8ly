@@ -19,7 +19,7 @@ test("simulations need no carrier credentials or IAM secret grants", () => {
     context,
   );
   assert.equal(
-    JSON.parse(config.environment.MANAGED_SHIPPING_CONNECTIONS)[0].simulate,
+    JSON.parse(config.configuration.value)[0].simulate,
     true,
   );
   assert.equal(
@@ -27,6 +27,22 @@ test("simulations need no carrier credentials or IAM secret grants", () => {
     "/mark8ly/development",
   );
   assert.deepEqual(config.permissions, []);
+  assert.equal(config.configuration.path, "shipping/connections");
+  assert.equal(config.environment.MANAGED_SHIPPING_CONNECTIONS, undefined);
+});
+test("empty shipping configuration needs no parameter and oversized metadata fails closed", () => {
+  const empty = shippingDeployment("development", {}, context);
+  assert.equal(empty.configuration, undefined);
+  assert.deepEqual(empty.environment, {});
+  assert.throws(() => shippingDeployment("development", { development: [{
+    provider: "shipengine", mode: "test", simulate: true, scenario: "x".repeat(4096),
+  }] }, context), /Standard parameter/);
+});
+test("shipping metadata rejects credential fields before it can enter infrastructure state", () => {
+  const connection = { provider: "shipengine", countries: ["AU"], mode: "test", simulate: true };
+  for (const extra of [{ api_key: "fixture-only" }, { secret_key: "fixture-only" }, { countries: [{ api_key: "fixture-only" }] }, { provider: { api_key: "fixture-only" } }, { scenario: { secret_key: "fixture-only" } }]) {
+    assert.throws(() => shippingDeployment("development", { development: [{ ...connection, ...extra }] }, context), /metadata/);
+  }
 });
 test("production refuses simulations and development refuses live connections", () => {
   assert.throws(() =>

@@ -2,8 +2,8 @@ export function sellerIdentityPermissions(poolArn) {
   return {
     actions: [
       'cognito-idp:AdminCreateUser',
-      'cognito-idp:AdminGetUser',
       'cognito-idp:AdminDeleteUser',
+      'cognito-idp:AdminGetUser',
       'cognito-idp:AdminSetUserPassword',
     ],
     resources: [poolArn],

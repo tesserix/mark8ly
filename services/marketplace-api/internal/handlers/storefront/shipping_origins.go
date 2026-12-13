@@ -283,7 +283,7 @@ func combineOriginRates(perGroup [][]shipping.Rate) []shipping.Rate {
 		return nil
 	}
 
-	type key struct{ carrier, service string }
+	type key struct{ carrier, service, carrierID string }
 	groupsOffering := map[key]int{}
 	price := map[key]decimal.Decimal{}
 	days := map[key]int{}
@@ -295,7 +295,7 @@ func combineOriginRates(perGroup [][]shipping.Rate) []shipping.Rate {
 		// not be double-counted into the sum or the "every group" count.
 		countedThisGroup := map[key]bool{}
 		for _, r := range rates {
-			k := key{r.Carrier, r.Service}
+			k := key{r.Carrier, r.Service, r.CarrierID}
 			if countedThisGroup[k] {
 				continue
 			}
@@ -323,6 +323,7 @@ func combineOriginRates(perGroup [][]shipping.Rate) []shipping.Rate {
 		}
 		result = append(result, shipping.Rate{
 			Carrier:       k.carrier,
+			CarrierID:     k.carrierID,
 			Service:       k.service,
 			Price:         price[k],
 			CurrencyCode:  currency[k],
@@ -381,11 +382,16 @@ func selectShippingPrice(
 		return decimal.Zero, false
 	}
 	chosen := rates[0]
+	matched := false
 	for _, r := range rates {
-		if strings.EqualFold(r.Service, service) {
+		if r.Service == service || (!strings.HasPrefix(service, "ship:v1:") && strings.EqualFold(r.Service, service)) {
+			matched = true
 			chosen = r
 			break
 		}
+	}
+	if strings.HasPrefix(service, "ship:v1:") && !matched {
+		return decimal.Zero, false
 	}
 	if reachesFreeShipping(freeShippingMin, subtotal) {
 		return decimal.Zero, true

@@ -334,7 +334,10 @@ func TestGetRates_ServiceMissingFromOneOriginIsExcluded(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &parsed))
 	require.Len(t, parsed.Data, 1, "only the service present in EVERY origin group may be offered")
-	require.Equal(t, "Standard", parsed.Data[0]["service"])
+	connection, _, service, decodeErr := shipping.DecodeSelection(parsed.Data[0]["service"].(string))
+	require.NoError(t, decodeErr)
+	require.Equal(t, "delhivery", connection)
+	require.Equal(t, "Standard", service)
 }
 
 // TestGetRates_EstimatedDaysIsMaxAcrossOrigins pins the days rule

@@ -1,0 +1,137 @@
+{
+  "stage": "development",
+  "account": "737498657979",
+  "region": "ap-south-1",
+  "checks": [
+    {
+      "control": "account-s3-public-block",
+      "resource": "737498657979",
+      "status": "FAIL"
+    },
+    {
+      "control": "bucket-inventory",
+      "resource": "development",
+      "status": "PASS"
+    },
+    {
+      "control": "bucket-s3-public-block",
+      "resource": "mark8ly-development-adminassetsbucket-mzoacscr",
+      "status": "PASS"
+    },
+    {
+      "control": "bucket-policy-private",
+      "resource": "mark8ly-development-adminassetsbucket-mzoacscr",
+      "status": "PASS"
+    },
+    {
+      "control": "bucket-s3-public-block",
+      "resource": "mark8ly-development-mediabucket-wcasouak",
+      "status": "PASS"
+    },
+    {
+      "control": "bucket-policy-private",
+      "resource": "mark8ly-development-mediabucket-wcasouak",
+      "status": "PASS"
+    },
+    {
+      "control": "bucket-s3-public-block",
+      "resource": "mark8ly-development-mediaprivatebucket-bdetzwxk",
+      "status": "PASS"
+    },
+    {
+      "control": "bucket-policy-private",
+      "resource": "mark8ly-development-mediaprivatebucket-bdetzwxk",
+      "status": "PASS"
+    },
+    {
+      "control": "bucket-s3-public-block",
+      "resource": "mark8ly-development-onboardingassetsbucket-vtarroku",
+      "status": "PASS"
+    },
+    {
+      "control": "bucket-policy-private",
+      "resource": "mark8ly-development-onboardingassetsbucket-vtarroku",
+      "status": "PASS"
+    },
+    {
+      "control": "bucket-s3-public-block",
+      "resource": "mark8ly-development-storefrontassetsbucket-trfrrvva",
+      "status": "PASS"
+    },
+    {
+      "control": "bucket-policy-private",
+      "resource": "mark8ly-development-storefrontassetsbucket-trfrrvva",
+      "status": "PASS"
+    },
+    {
+      "control": "guardduty-detector-present",
+      "resource": "ap-south-1",
+      "status": "FAIL"
+    },
+    {
+      "control": "external-access-analysis",
+      "resource": "ap-south-1",
+      "status": "FAIL"
+    },
+    {
+      "control": "edge-domain-present",
+      "resource": "dev.mark8ly.com",
+      "status": "PASS"
+    },
+    {
+      "control": "edge-domain-present",
+      "resource": "*.dev.mark8ly.com",
+      "status": "PASS"
+    },
+    {
+      "control": "edge-domain-present",
+      "resource": "cdn.dev.mark8ly.com",
+      "status": "PASS"
+    },
+    {
+      "control": "edge-waf-and-https",
+      "resource": "EP858C48L5VDC",
+      "status": "PASS"
+    },
+    {
+      "control": "edge-waf-and-https",
+      "resource": "E1JF94PEKCX6X",
+      "status": "PASS"
+    },
+    {
+      "control": "edge-waf-and-https",
+      "resource": "E1GYJP3VWKEDJ8",
+      "status": "PASS"
+    },
+    {
+      "control": "edge-waf-and-https",
+      "resource": "EM5OIPY9K3QM4",
+      "status": "PASS"
+    },
+    {
+      "control": "validated-multiregion-trail-present",
+      "resource": "737498657979",
+      "status": "PASS"
+    },
+    {
+      "control": "cloudtrail-logging",
+      "resource": "arn:aws:cloudtrail:ap-south-1:329930151578:trail/org-trail",
+      "status": "PASS"
+    },
+    {
+      "control": "database-present",
+      "resource": "development-shared-postgres",
+      "status": "PASS"
+    },
+    {
+      "control": "database-private-encrypted-recoverable",
+      "resource": "development-shared-postgres",
+      "status": "PASS"
+    },
+    {
+      "control": "origin-enforcement-marker",
+      "resource": "/mark8ly/development/security/origin-guard-enforced",
+      "status": "PASS"
+    }
+  ]
+}

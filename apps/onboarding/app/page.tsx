@@ -340,9 +340,8 @@ export default function HomePage() {
    Hero
    ------------------------------------------------------------
    Says what the product is before anything about the brand: first-time
-   visitors could not tell what the site was for. The storefront shot
-   sits on the first screen at every width, so the page is never text
-   only above the fold.
+   visitors could not tell what the site was for. The product film sits
+   beside it, behind a poster that shows a product for sale.
    ============================================================ */
 
 function Hero() {
@@ -369,25 +368,37 @@ function Hero() {
             </Link>
             {DEMO_STORE_URL && (
               <Link href={DEMO_STORE_URL} className="btn-ghost">
-                See a demo shop
+                See an example shop
               </Link>
             )}
           </div>
 
-          <p className="mt-6 text-sm text-foreground-tertiary">{HERO.terms}</p>
+          <p className="mt-5 text-base text-foreground">{HERO.terms}</p>
         </div>
 
-        <figure className="relative aspect-[16/10] overflow-hidden rounded-lg bg-paper-100 ring-1 ring-border-subtle lg:aspect-[4/3]">
-          <Image
-            src="/screens/storefront-product.jpg"
-            alt="A product page on The Bondi Store, a Mark8ly demo store: a sandstone ceramic mug at A$45 with a personalisation field"
-            fill
-            priority
-            sizes="(min-width: 1024px) 560px, 100vw"
-            className="object-cover object-top"
-          />
-          <figcaption className="absolute left-3 top-3 rounded-full bg-ink-900/80 px-3 py-1 text-xs font-medium text-paper-50">
-            Demo store
+        <figure>
+          <div className="relative aspect-video overflow-hidden rounded-lg bg-paper-100 ring-1 ring-border-subtle">
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              poster="/video/tour-poster.jpg"
+              className="absolute inset-0 h-full w-full object-cover"
+              aria-label="How Mark8ly works: adding a product, the product page, checkout, then the order in the admin"
+            >
+              <source src="/video/tour.mp4" type="video/mp4" />
+              {/* The film burns in short scene titles; this track is the
+                  full voiceover transcript, off by default. */}
+              <track
+                kind="captions"
+                src="/video/tour.en.vtt"
+                srcLang="en"
+                label="English"
+              />
+            </video>
+          </div>
+          <figcaption className="mt-3 text-sm text-foreground-secondary">
+            ▶ Watch how it works · 1 min
           </figcaption>
         </figure>
       </div>
@@ -417,21 +428,21 @@ function HowItWorks() {
       title: "Add your products.",
       image: "/steps/add-products.jpg",
       imageAlt: "A seller photographing a ceramic mug on linen with a phone",
-      body: "Photos, prices and stock. Connect your payment provider so customers can pay.",
+      body: "Photos, prices and stock.",
     },
     {
       number: "02",
       title: "Share your store.",
       image: "/steps/share-store.jpg",
       imageAlt: "A woman at a cafe table sending a link from her phone",
-      body: "Send customers your store link, or use your own domain.",
+      body: "Send customers your shop link.",
     },
     {
       number: "03",
       title: "Receive and dispatch orders.",
       image: "/steps/dispatch-orders.jpg",
       imageAlt: "A seller packing a folded linen shirt into a mailer box",
-      body: "Customers pay on your store. Every order lands in your dashboard, ready to pack and ship.",
+      body: "Orders land in your dashboard, paid and ready to pack.",
     },
   ];
 
@@ -450,25 +461,29 @@ function HowItWorks() {
 
         <ol className="mt-12 grid gap-10 sm:grid-cols-3 sm:gap-8">
           {steps.map((step) => (
-            <li key={step.number}>
-              <div className="relative mb-6 aspect-[4/3] overflow-hidden rounded-lg bg-paper-100">
+            // On a phone each step is a row, small photo beside the text,
+            // so all three fit on one screen.
+            <li key={step.number} className="flex gap-5 sm:block">
+              <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-paper-100 sm:mb-6 sm:aspect-[4/3] sm:h-auto sm:w-auto">
                 <Image
                   src={step.image}
                   alt={step.imageAlt}
                   fill
-                  sizes="(min-width: 640px) 33vw, 100vw"
+                  sizes="(min-width: 640px) 33vw, 96px"
                   className="object-cover"
                 />
               </div>
-              <p className="font-serif text-3xl text-moss-700">
-                {step.number}
-              </p>
-              <h3 className="mt-4 font-serif text-xl leading-[1.2] text-foreground">
-                {step.title}
-              </h3>
-              <p className="mt-3 text-foreground-secondary leading-relaxed">
-                {step.body}
-              </p>
+              <div>
+                <p className="font-serif text-xl text-moss-700 sm:text-3xl">
+                  {step.number}
+                </p>
+                <h3 className="mt-1 font-serif text-xl leading-[1.2] text-foreground sm:mt-4">
+                  {step.title}
+                </h3>
+                <p className="mt-1 text-foreground-secondary leading-relaxed sm:mt-3">
+                  {step.body}
+                </p>
+              </div>
             </li>
           ))}
         </ol>

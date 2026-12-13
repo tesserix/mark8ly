@@ -60,3 +60,26 @@ test("every public asset the homepage names exists", () => {
     expect(existsSync(path.join(REPO_ROOT, "apps/onboarding/public", p)), p).toBe(true);
   }
 });
+
+test("the hero carries the video and never the demo store", () => {
+  const src = codeOnly(read(HOMEPAGE));
+  const hero = src.slice(src.indexOf("function Hero()"), src.indexOf("function HowItWorks()"));
+  expect(hero).toContain('<source src="/video/tour.mp4" type="video/mp4" />');
+  expect(hero).toContain('poster="/video/tour-poster.jpg"');
+  expect(hero).toContain('preload="metadata"');
+  expect(hero).toContain("controls");
+  expect(hero).not.toMatch(/\bautoPlay\b/);
+  expect(hero).not.toMatch(/bondi/i);
+  expect(hero).not.toContain("<Image");
+  expect(hero).toContain("See an example shop");
+  expect(hero).toContain('<p className="mt-5 text-base text-foreground">{HERO.terms}</p>');
+  expect(hero).toContain("▶ Watch how it works · 1 min");
+});
+
+test("each how-it-works step is one short line", () => {
+  const src = codeOnly(read(HOMEPAGE));
+  expect(src).toContain('body: "Photos, prices and stock."');
+  expect(src).toContain('body: "Send customers your shop link."');
+  expect(src).toContain('body: "Orders land in your dashboard, paid and ready to pack."');
+  expect(src).not.toContain("Connect your payment provider");
+});

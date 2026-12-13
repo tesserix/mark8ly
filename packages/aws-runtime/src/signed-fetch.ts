@@ -47,9 +47,7 @@ export function installSignedFetch(hosts: string | undefined = process.env.API_S
     for (const [name, value] of unsigned) signedReq.headers.set(name, value);
     const res = await base(signedReq, { signal: req.signal, redirect: req.redirect, cache: req.cache });
     if (res.status === 401 || res.status === 403) {
-      // AWS's refusal text says whether it was the signature or the permission; it holds no secret.
-      const why = (await res.clone().text()).slice(0, 160);
-      console.warn(`aws-runtime: ${req.method} ${new URL(req.url).pathname} refused with ${res.status}: ${why}`);
+      console.warn("aws-runtime: upstream request refused", { status: res.status });
     }
     return res;
   }) as typeof fetch;

@@ -20,8 +20,9 @@ When enabled:
   and the cancellation resolver refuses carrier access. Existing carrier settings
   are retained for a future verified rollout and not returned to the settings UI.
 - Previously booked carrier shipments remain visible; their provider booking is
-  not silently converted, voided or duplicated. Manage those deliveries directly
-  with the courier. Manual tracking edits apply to own-delivery shipments.
+  not silently converted, voided or duplicated. Merchants can record dispatch
+  and delivery status manually; booking changes remain with the courier. Manual
+  tracking edits apply to own-delivery shipments.
 
 Merchants arrange and pay for physical delivery themselves, then record the
 courier and tracking number in Mark8ly and mark delivery complete when appropriate.
@@ -46,7 +47,7 @@ status; ShipEngine error sanitization; affected Go tests/vet/build and admin
 TypeScript checks. Live development acceptance is recorded in the PR/deploy result.
 
 Local validation passed: four affected API/delivery suites with `-race`, real
-PostgreSQL and serial fixtures; 24 admin component tests; admin TypeScript;
+PostgreSQL and serial fixtures; 26 admin component tests; admin TypeScript;
 affected Go vet/build; build-input security test; CLI contract regeneration and
 route-manifest check. A direct ESLint run could not start because the repository
 has no ESLint 9+ flat configuration; no lint success is claimed.

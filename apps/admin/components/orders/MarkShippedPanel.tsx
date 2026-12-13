@@ -149,14 +149,14 @@ export function MarkShippedPanel({
     </p>
   ) : null;
 
-  const markDelivered = () => {
+  const recordStatus = (status: "in_transit" | "delivered") => {
     setError(null);
     startTransition(async () => {
       const result = await updateShipmentStatusAction(
         storeId,
         orderId,
         shipment!.id,
-        { status: "delivered" },
+        { status },
       );
       if (!result.ok || !result.data) {
         setError(result.error?.message ?? "Could not update delivery status.");
@@ -175,7 +175,10 @@ export function MarkShippedPanel({
       <>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
           <dt className="text-foreground-tertiary">Courier</dt>
-          <dd>{shipment.courier_name ?? "Own delivery"}</dd>
+          <dd>
+            {shipment.courier_name ??
+              (manualShipment ? "Own delivery" : "Previously booked shipment")}
+          </dd>
           <dt className="text-foreground-tertiary">Tracking</dt>
           <dd className="font-mono">
             {url ? (
@@ -206,20 +209,33 @@ export function MarkShippedPanel({
             Edit tracking
           </button>
         )}
+        {["pending", "created"].includes(shipment.status) && (
+          <button
+            type="button"
+            className={btnCls}
+            disabled={pending}
+            onClick={() => recordStatus("in_transit")}
+          >
+            Mark as shipped
+          </button>
+        )}
         <p role="status">
-          {shipment.status === "delivered" ? "Delivered" : "Shipped"}
+          {shipment.status === "delivered"
+            ? "Delivered"
+            : ["pending", "created"].includes(shipment.status)
+              ? "Awaiting dispatch"
+              : "Shipped"}
         </p>
-        {manualShipment &&
-          ["in_transit", "out_for_delivery"].includes(shipment.status) && (
-            <button
-              type="button"
-              className={btnCls}
-              disabled={pending}
-              onClick={markDelivered}
-            >
-              Mark delivered
-            </button>
-          )}
+        {["in_transit", "out_for_delivery"].includes(shipment.status) && (
+          <button
+            type="button"
+            className={btnCls}
+            disabled={pending}
+            onClick={() => recordStatus("delivered")}
+          >
+            Mark delivered
+          </button>
+        )}
         {errorEl}
         {!manualShipment && (
           <p className="text-sm">

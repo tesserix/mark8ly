@@ -135,18 +135,26 @@ export default async function OrderDetailPage({ params }: PageProps) {
           {showsShipping(order) ? (
             <div className="border-t border-border-subtle pt-8">
               {ownDelivery ? (
-                <WriteControls route="/orders/[id]">
-                  <MarkShippedPanel
-                    storeId={currentStore.id}
-                    orderId={order.id}
-                    orderStatus={order.status}
-                    couriers={couriers}
-                    initialShipment={shipment}
-                    optionName={order.shipping_option_name}
-                    optionEstimate={order.shipping_option_estimate}
-                    canManageCouriers={canView(role, "/settings/shipping")}
-                  />
-                </WriteControls>
+                delivery ? (
+                  <WriteControls route="/orders/[id]">
+                    <MarkShippedPanel
+                      key={`${currentStore.id}:${order.id}`}
+                      storeId={currentStore.id}
+                      orderId={order.id}
+                      orderStatus={order.status}
+                      couriers={couriers}
+                      initialShipment={shipment}
+                      optionName={order.shipping_option_name}
+                      optionEstimate={order.shipping_option_estimate}
+                      canManageCouriers={canView(role, "/settings/shipping")}
+                    />
+                  </WriteControls>
+                ) : (
+                  <p role="alert" className="text-sm">
+                    Delivery settings could not be loaded. Refresh the page
+                    before recording a shipment.
+                  </p>
+                )
               ) : (
                 <ShippingLabelPanel
                   storeId={currentStore.id}

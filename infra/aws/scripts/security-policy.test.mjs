@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {wafPolicy,quotaPermissions} from './security-policy.mjs';
+import {wafPolicy,quotaPermissions,sellerIdentityPermissions} from './security-policy.mjs';
 test('edge rules enforce blocking and never sample request payloads',()=>{
  const policy=wafPolicy('development','CLOUDFRONT');
  assert.deepEqual(policy.defaultAction,{allow:{}});
@@ -38,4 +38,11 @@ test('ACL descriptions meet the AWS WAF CreateWebACL character contract',()=>{
  for(const stage of ['development','production']) for(const scope of ['CLOUDFRONT','REGIONAL']) {
   assert.match(wafPolicy(stage,scope).description,accepted);
  }
+});
+
+test('seller account IAM permissions are limited to implemented operations on the seller pool',()=>{
+ assert.deepEqual(sellerIdentityPermissions('arn:seller-pool'),{
+  actions:['cognito-idp:AdminCreateUser','cognito-idp:AdminGetUser','cognito-idp:AdminSetUserPassword','cognito-idp:AdminDeleteUser'],
+  resources:['arn:seller-pool'],
+ });
 });

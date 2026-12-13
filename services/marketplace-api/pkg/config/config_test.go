@@ -43,6 +43,9 @@ func TestLoad_Defaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
+	if !cfg.ManualDelivery {
+		t.Error("ManualDelivery must default on until automated delivery is verified")
+	}
 	// Deployments that never set RUN_WORKERS (GKE today) must keep their workers.
 	if !cfg.RunWorkers {
 		t.Errorf("RunWorkers = false, want true by default")

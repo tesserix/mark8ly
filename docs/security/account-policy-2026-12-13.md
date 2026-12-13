@@ -1,5 +1,12 @@
 # Shared account security policy and cost decision
 
+Development delivery also validates the final Lambda environment byte size before
+AWS applies it. Non-secret managed-shipping metadata is stored in the free Standard
+SSM parameter `/mark8ly/development/shipping/connections`, read through the existing
+Lambda extension and ECS bindings with exact-path permissions. Carrier credentials
+remain separate encrypted SecureStrings. The parameter uses neither the Advanced
+tier nor higher API throughput.
+
 The owner selected the free baseline on 2026-12-13 and explicitly approved disabling
 the newly created development GuardDuty detector. The shared definition lives in
 [aws-foundation PR 20](https://github.com/tesserix/aws-foundation/pull/20), under

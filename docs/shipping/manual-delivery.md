@@ -1,9 +1,11 @@
 # Manual delivery release
 
 `manual_delivery` is exposed in delivery settings and supported-provider metadata.
-Its deployment setting is `MANUAL_DELIVERY`; it defaults to `true` and AWS sets it
-explicitly for both development and future production releases. Production is not
-deployed by this change.
+Its deployment setting is `MANUAL_DELIVERY`; the application fallback is `true`.
+AWS explicitly sets it to `false` in development so manual and automated delivery
+features are available for testing, and `true` in production so only manual
+delivery is available by default. Automated providers still require valid
+store credentials and configuration. Production is not deployed by this change.
 
 When enabled:
 

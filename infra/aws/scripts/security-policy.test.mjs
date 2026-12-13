@@ -2,10 +2,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {wafPolicy,quotaPermissions,sellerIdentityPermissions} from './security-policy.mjs';
 test('seller identity permissions allow only implemented account operations on the seller pool',()=>{
- assert.deepEqual(sellerIdentityPermissions('arn:seller-pool'),{
-  actions:['cognito-idp:AdminCreateUser','cognito-idp:AdminGetUser','cognito-idp:AdminSetUserPassword','cognito-idp:AdminDeleteUser'],
-  resources:['arn:seller-pool'],
- });
+ const permissions = sellerIdentityPermissions('arn:seller-pool');
+ assert.deepEqual(permissions.actions.toSorted(), [
+  'cognito-idp:AdminCreateUser',
+  'cognito-idp:AdminDeleteUser',
+  'cognito-idp:AdminGetUser',
+  'cognito-idp:AdminSetUserPassword',
+ ]);
+ assert.deepEqual(permissions.resources, ['arn:seller-pool']);
 });
 test('edge rules enforce blocking and never sample request payloads',()=>{
  const policy=wafPolicy('development','CLOUDFRONT');

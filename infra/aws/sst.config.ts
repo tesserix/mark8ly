@@ -85,15 +85,22 @@ export default $config({
 
     const stage = $app.stage;
     const prod = stage === "production";
+    const { buildEnvironment } = await import("./scripts/build-environment.mjs");
+    $util.runtime.registerStackTransformation(({ type, props, opts }) => {
+      if (type !== "command:local:Command") return undefined;
+      return { props: { ...props, environment: $util.output(props.environment).apply(buildEnvironment) }, opts };
+    });
     const { buildVersion } = await import("../../scripts/cli-release/version.mjs");
     const { readFileSync } = await import("node:fs");
     const releaseRevision = (await import("node:child_process")).execFileSync("git", ["describe", "--always", "--dirty", "--abbrev=40"], { encoding: "utf8" }).trim();
     const cliProtocol = JSON.parse(readFileSync(`${$cli.paths.root}/../../cli/internal/command/protocol.json`, "utf8"));
     const cliChannel = prod ? "production" : "development";
-    const cliVersion = buildVersion(cliProtocol.version, releaseRevision, cliChannel, process.env.MARK8LY_CLI_PRODUCTION_VERSION || undefined);
+    const cliVersion = prod ? buildVersion(cliProtocol.version, releaseRevision, cliChannel, process.env.MARK8LY_CLI_PRODUCTION_VERSION || undefined) : "1.0.0-dev.gf1219a352fe2"; // Preserve the published CLI version during this gateway-only pilot.
     const region = "ap-south-1";
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;
+ const { shippitSandboxDeployment } = await import("./scripts/shippit-sandbox.mjs");
+ const shippitSandbox = shippitSandboxDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-sandbox.json`, "utf8")), {region, account});
     const { wafPolicy, quotaPermissions, originViewerInjection } = await import("./scripts/security-policy.mjs");
     const edgeProvider = new aws.Provider("SecurityEdge", { region: "us-east-1", allowedAccountIds: [account] });
     const edgeWaf = new aws.wafv2.WebAcl("Mark8lyEdgeWaf", wafPolicy(stage, "CLOUDFRONT"), { provider: edgeProvider });
@@ -814,7 +821,7 @@ export default $config({
           AWS_LWA_READINESS_CHECK_PATH: "/health",
           ...asLambdaSsm(secrets),
         },
-        permissions: [quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
+        permissions: [...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
         ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
       });
 
@@ -842,7 +849,7 @@ export default $config({
       "MarketplaceAdmin",
       marketplaceBin,
       8087,
-      { ...lambdaEnv, ...catalogEnv, ...federationEnv, MODE: "admin" },
+      { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, MODE: "admin" },
       marketplaceSecrets,
       { role: TESSERIX_CALLERS.marketplaceAdmin },
     );

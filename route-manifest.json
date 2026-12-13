@@ -195,6 +195,7 @@
         "POST /api/v1/admin/stores/:storeId/segments",
         "POST /api/v1/admin/stores/:storeId/settings/delivery/couriers",
         "POST /api/v1/admin/stores/:storeId/settings/payments/:provider/test",
+        "POST /api/v1/admin/stores/:storeId/settings/shipping/shippit/verify",
         "POST /api/v1/admin/stores/:storeId/subscription/add-on/white-label-app",
         "POST /api/v1/admin/stores/:storeId/subscription/apply-promo",
         "POST /api/v1/admin/stores/:storeId/subscription/bootstrap",

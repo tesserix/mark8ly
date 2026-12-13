@@ -17,6 +17,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/notify"
 	platformserver "github.com/mark8ly/marketplace-api/internal/platform/server"
 	"github.com/mark8ly/marketplace-api/internal/ratelimit"
@@ -616,6 +617,19 @@ func main() {
 		os.Exit(1)
 	}
 	_ = carrierSecretStoreDegraded // readiness wiring is a downstream concern; flag kept in scope so future health-check hooks can read it.
+	shippitSandbox, shippitErr := shipping.NewShippitSandboxCatalog(cfg.ShippitSandboxParameters)
+	if shippitErr != nil || (len(shippitSandbox.Parameters()) > 0 && cfg.ShippitSandboxStage != "development") {
+		log.Error("invalid Shippit sandbox configuration")
+		os.Exit(1)
+	}
+	if len(shippitSandbox.Parameters()) > 0 {
+		awsCfg, awsErr := awsconfig.LoadDefaultConfig(context.Background())
+		if awsErr != nil {
+			log.Error("Shippit AWS initialization failed")
+			os.Exit(1)
+		}
+		carrierSecretStore = carriersecrets.NewParameterReader(carrierSecretStore, ssm.NewFromConfig(awsCfg), shippitSandbox.Parameters())
+	}
 
 	// OpenFGA client — read-only per spec §13.1.1.
 	// AUTHZ_BACKEND=postgres answers the same model from tenant_members /
@@ -1184,6 +1198,7 @@ func main() {
 			// public API base is unset, which leaves the manual flow.
 			WithStripeWebhookProvisioner(stripewebhook.New(), cfg.PublicAPIBaseURL)
 		shippingSettingsHandler := admin.NewShippingSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
+			WithShippitSandbox(shippitSandbox).
 			WithSecretStore(carrierSecretStore)
 		shippingRepo := shipping.NewRepository(conn)
 		shippingService := shipping.NewShippingService(shippingRepo)

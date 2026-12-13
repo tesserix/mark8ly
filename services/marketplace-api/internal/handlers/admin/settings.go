@@ -689,11 +689,13 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 // It delegates to the shipping.Repository for actual DB ops since that repo
 // already has full carrier-config CRUD.
 type ShippingSettingsHandler struct {
-	db          *gorm.DB
-	countryRepo country.Repository
-	encryptor   crypto.Encryptor
-	secretStore carriersecrets.Store
-	logger      *slog.Logger
+	shippitSandbox   *shipping.ShippitSandboxCatalog
+	shippitTransport http.RoundTripper
+	db               *gorm.DB
+	countryRepo      country.Repository
+	encryptor        crypto.Encryptor
+	secretStore      carriersecrets.Store
+	logger           *slog.Logger
 	// warehouseRepo upserts the store-level warehouse row (#177, the cheap
 	// half) alongside the legacy warehouse_* columns below. Stateless, so
 	// constructing it here rather than threading it through every caller

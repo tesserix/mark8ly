@@ -264,3 +264,35 @@ it("records delivery manually and does not call a carrier", async () => {
   expect(await screen.findByText("Delivered")).toBeInTheDocument();
   expect(markShippedAction).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["pending", "Mark as shipped", "in_transit"],
+  ["in_transit", "Mark delivered", "delivered"],
+])(
+  "records %s carrier shipment status manually without rebooking",
+  async (status, label, next) => {
+    const existing = {
+      ...shipped,
+      provider: "shipengine",
+      courier_id: undefined,
+      courier_name: undefined,
+      status,
+    };
+    updateShipmentStatusAction.mockResolvedValue({
+      ok: true,
+      data: { ...existing, status: next },
+    });
+    render(<MarkShippedPanel {...base} initialShipment={existing} />);
+    await userEvent.click(screen.getByRole("button", { name: label }));
+    await waitFor(() =>
+      expect(updateShipmentStatusAction).toHaveBeenCalledWith(
+        "st1",
+        "o1",
+        "s1",
+        { status: next },
+      ),
+    );
+    expect(markShippedAction).not.toHaveBeenCalled();
+    expect(updateTrackingAction).not.toHaveBeenCalled();
+  },
+);

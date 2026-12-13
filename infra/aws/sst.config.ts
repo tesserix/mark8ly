@@ -57,6 +57,7 @@ export default $config({
 
     const stage = $app.stage;
     const prod = stage === "production";
+    if (!prod) $transform(aws.cloudwatch.LogGroup, (args) => { args.retentionInDays = 1; });
     const region = "ap-south-1";
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;

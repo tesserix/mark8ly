@@ -40,11 +40,16 @@ export function shippingDeployment(stage, manifest, { region, account }) {
       resources.add(`arn:aws:ssm:${region}:${account}:parameter${name}`);
     }
   }
+  const value = JSON.stringify(connections);
+  if (Buffer.byteLength(value, "utf8") > 4096)
+    throw new Error("Shipping metadata exceeds a free Standard parameter");
   return {
-    environment: {
-      MANAGED_SHIPPING_CONNECTIONS: JSON.stringify(connections),
-      MANAGED_SHIPPING_SSM_PREFIX: prefix,
-    },
+    configuration: connections.length
+      ? { path: "shipping/connections", value }
+      : undefined,
+    environment: connections.length
+      ? { MANAGED_SHIPPING_SSM_PREFIX: prefix }
+      : {},
     permissions: resources.size
       ? [{ actions: ["ssm:GetParameter"], resources: [...resources] }]
       : [],

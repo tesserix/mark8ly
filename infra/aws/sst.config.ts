@@ -253,7 +253,21 @@ export default $config({
     // Empty keeps app Google sign-in off ("not available yet").
     const mobileGoogleClientIds: string[] = ["290737078562-h93d4g6fm3pbhu7soohc1igu7cq0qvtv.apps.googleusercontent.com"]; // iOS; Android sign-in uses the web client as audience
     const googleSignin = true; // prod client: Google project mark8ly-prod, redirect admin.mark8ly.com/auth/google/callback
+    // Non-secret shipping metadata uses a free Standard parameter to stay below
+    // Lambda's 4 KB environment limit. Credential values remain separate SecureStrings.
+    const managedShippingConfig = managedShipping.configuration
+      ? new aws.ssm.Parameter("ManagedShippingConnections", {
+          name: `${ssmPrefix}/${managedShipping.configuration.path}`,
+          type: "String",
+          tier: "Standard",
+          value: managedShipping.configuration.value,
+        })
+      : undefined;
+    const shippingConfigDependencies = managedShippingConfig ? [managedShippingConfig] : [];
     const marketplaceSecrets: Record<string, string> = {
+      ...(managedShipping.configuration
+        ? { MANAGED_SHIPPING_CONNECTIONS: managedShipping.configuration.path }
+        : {}),
       DATABASE_URL: "marketplace-api/database-url",
       MARKETPLACE_INTERNAL_AUTH_SECRET: "internal-auth-secret",
       MARKETPLACE_PLATFORM_API_SECRET: "platform-internal-auth-secret",
@@ -708,7 +722,7 @@ export default $config({
           ssm: asTaskSsm(marketplaceSecrets),
         },
       ],
-    });
+    }, { dependsOn: shippingConfigDependencies });
     // Service-to-service calls stay inside the VPC: the backend task serves the full admin API
     // (and /platform) too, so Lambdas call it there rather than through the public URLs.
     const internal = (port: number) => $interpolate`http://${backend.service}:${port}`;
@@ -831,8 +845,17 @@ export default $config({
           ...asLambdaSsm(secrets),
         },
         permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
-        ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
-      });
+        transform: {
+          ...(tesserix ? pinnedRole(tesserix.role) : {}),
+          function: (args: aws.lambda.FunctionArgs) => {
+            args.environment = $output(args.environment).apply(async environment => {
+              const { validateLambdaEnvironment } = await import("./scripts/lambda-environment.mjs");
+              if (environment?.variables) validateLambdaEnvironment(environment.variables);
+              return environment;
+            });
+          },
+        },
+      }, { dependsOn: shippingConfigDependencies });
 
     // Dedicated control-plane function: API/site/worker roles never receive PutParameter.
  const shippitProvisioner = shippitManual.enabled ? new sst.aws.Function("ShippitProvisioner", {

@@ -6,11 +6,18 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@tesserix/web";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@tesserix/web";
 
 import {
   markShippedAction,
   updateTrackingAction,
+  updateShipmentStatusAction,
 } from "@/app/(admin)/orders/[id]/shipping-actions";
 import type { Courier } from "@/lib/api/delivery-api";
 import type { ShipmentResponse } from "@/lib/api/shipping-api";
@@ -142,18 +149,45 @@ export function MarkShippedPanel({
     </p>
   ) : null;
 
+  const recordStatus = (status: "in_transit" | "delivered") => {
+    setError(null);
+    startTransition(async () => {
+      const result = await updateShipmentStatusAction(
+        storeId,
+        orderId,
+        shipment!.id,
+        { status },
+      );
+      if (!result.ok || !result.data) {
+        setError(result.error?.message ?? "Could not update delivery status.");
+        return;
+      }
+      setShipment(result.data);
+    });
+  };
+  const manualShipment = shipment?.provider === "own";
   let body;
   if (shipment && !editing) {
-    const url = shipment.tracking_url?.startsWith("https://") ? shipment.tracking_url : null;
+    const url = shipment.tracking_url?.startsWith("https://")
+      ? shipment.tracking_url
+      : null;
     body = (
       <>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
           <dt className="text-foreground-tertiary">Courier</dt>
-          <dd>{shipment.courier_name ?? "Own delivery"}</dd>
+          <dd>
+            {shipment.courier_name ??
+              (manualShipment ? "Own delivery" : "Previously booked shipment")}
+          </dd>
           <dt className="text-foreground-tertiary">Tracking</dt>
           <dd className="font-mono">
             {url ? (
-              <a href={url} target="_blank" rel="noopener noreferrer" className="underline">
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
                 {shipment.tracking_number}
               </a>
             ) : (
@@ -161,24 +195,61 @@ export function MarkShippedPanel({
             )}
           </dd>
         </dl>
-        <button
-          type="button"
-          className={btnCls}
-          onClick={() => {
-            setTracking(shipment.tracking_number);
-            setCourierId(shipment.courier_id ?? courierId);
-            setError(null);
-            setEditing(true);
-          }}
-        >
-          Edit tracking
-        </button>
+        {manualShipment && (
+          <button
+            type="button"
+            className={btnCls}
+            onClick={() => {
+              setTracking(shipment.tracking_number);
+              setCourierId(shipment.courier_id ?? courierId);
+              setError(null);
+              setEditing(true);
+            }}
+          >
+            Edit tracking
+          </button>
+        )}
+        {["pending", "created"].includes(shipment.status) && (
+          <button
+            type="button"
+            className={btnCls}
+            disabled={pending}
+            onClick={() => recordStatus("in_transit")}
+          >
+            Mark as shipped
+          </button>
+        )}
+        <p role="status">
+          {shipment.status === "delivered"
+            ? "Delivered"
+            : ["pending", "created"].includes(shipment.status)
+              ? "Awaiting dispatch"
+              : "Shipped"}
+        </p>
+        {["in_transit", "out_for_delivery"].includes(shipment.status) && (
+          <button
+            type="button"
+            className={btnCls}
+            disabled={pending}
+            onClick={() => recordStatus("delivered")}
+          >
+            Mark delivered
+          </button>
+        )}
+        {errorEl}
+        {!manualShipment && (
+          <p className="text-sm">
+            This shipment was booked previously. Manage delivery with your
+            courier directly.
+          </p>
+        )}
       </>
     );
   } else if (!shipment && couriers.length === 0 && !canManageCouriers) {
     body = (
       <p className="text-sm text-foreground-tertiary">
-        No couriers are set up yet. Ask the store owner to add one in Settings → Shipping.
+        No couriers are set up yet. Ask the store owner to add one in Settings →
+        Shipping.
       </p>
     );
   } else if (!shipment && couriers.length === 0) {
@@ -199,10 +270,18 @@ export function MarkShippedPanel({
         {errorEl}
         <div className="flex gap-2">
           {/* Tracking is optional when first shipping, but an edit must keep a number. */}
-          <button type="submit" className={btnCls} disabled={pending || (!!shipment && !tracking.trim())}>
+          <button
+            type="submit"
+            className={btnCls}
+            disabled={pending || (!!shipment && !tracking.trim())}
+          >
             Save
           </button>
-          <button type="button" className={btnCls} onClick={() => setEditing(false)}>
+          <button
+            type="button"
+            className={btnCls}
+            onClick={() => setEditing(false)}
+          >
             Cancel
           </button>
         </div>
@@ -231,6 +310,9 @@ export function MarkShippedPanel({
       >
         Shipping
       </h2>
+      <p className="text-sm text-foreground-secondary">
+        Arrange delivery with your courier and keep tracking up to date here.
+      </p>
       {optionName ? (
         <p className="text-sm">
           Buyer chose: {optionName}

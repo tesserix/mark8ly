@@ -22,15 +22,59 @@ describe("ShippingSettingsClient", () => {
   it("shows the mode switch even when no carriers are supported", () => {
     render(
       <ShippingSettingsClient
-        supported={{ country_code: "ZZ", country_name: "Nowhere", shipping_carriers: [] } as never}
+        supported={
+          {
+            country_code: "ZZ",
+            country_name: "Nowhere",
+            shipping_carriers: [],
+          } as never
+        }
         configs={[]}
         warehouses={[]}
         editable
         storeCountry="ZZ"
-        delivery={{ mode: "carrier", free_shipping_min: null, options: [], couriers: [] }}
+        delivery={{
+          mode: "carrier",
+          free_shipping_min: null,
+          options: [],
+          couriers: [],
+        }}
       />,
     );
     expect(screen.getByLabelText("Own delivery")).toBeInTheDocument();
-    expect(screen.getByText(/No shipping carriers are currently available/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/No shipping carriers are currently available/),
+    ).toBeInTheDocument();
   });
+});
+
+it("manual_delivery hides provider credentials and the automated mode switch", () => {
+  render(
+    <ShippingSettingsClient
+      supported={
+        {
+          country_code: "AU",
+          country_name: "Australia",
+          shipping_carriers: ["shipengine"],
+          manual_delivery: true,
+        } as never
+      }
+      configs={[]}
+      warehouses={[]}
+      editable
+      storeCountry="AU"
+      delivery={
+        {
+          mode: "carrier",
+          manual_delivery: true,
+          free_shipping_min: null,
+          options: [],
+          couriers: [],
+        } as never
+      }
+    />,
+  );
+  expect(screen.queryByText("ShipEngine")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Mark8ly couriers")).not.toBeInTheDocument();
+  expect(screen.getByText("Manual delivery")).toBeInTheDocument();
 });

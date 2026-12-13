@@ -1,5 +1,7 @@
 import path from "node:path";
 
+const metadataFields = new Set(["provider", "countries", "mode", "simulate", "scenario", "api_key_parameter", "secret_key_parameter"]);
+
 // Only metadata enters Lambda/ECS configuration. Credential values stay in SSM.
 export function shippingDeployment(stage, manifest, { region, account }) {
   if (!["development", "production"].includes(stage))
@@ -10,6 +12,11 @@ export function shippingDeployment(stage, manifest, { region, account }) {
   const prefix = `/mark8ly/${stage}`;
   const resources = new Set();
   for (const connection of connections) {
+    if (!connection || typeof connection !== "object" || Array.isArray(connection) ||
+      Object.keys(connection).some(key => !metadataFields.has(key)) ||
+      (connection.countries !== undefined && (!Array.isArray(connection.countries) ||
+        connection.countries.some(country => typeof country !== "string" || !/^[A-Z]{2}$/.test(country)))))
+      throw new Error("Shipping configuration must contain only connection metadata");
     if (stage === "development" && connection.mode !== "test")
       throw new Error("Development shipping must use test mode");
     if (connection.simulate) {

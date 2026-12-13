@@ -295,8 +295,8 @@ function buildHomeJsonLd(currency: Currency) {
  * `searchParams` read here silently costs every visitor a
  * round-trip to a single pod in Sydney (#597).
  *
- * The client islands are the FAQ accordion and the Pricing
- * section. Everything else is static markup so
+ * The client islands are the testimonials, the Pricing section
+ * and the FAQ accordion. Everything else is static markup so
  * the JS bundle on the highest-traffic page stays close to zero.
  *
  * Layout philosophy: editorial, left-aligned, asymmetric. No
@@ -399,7 +399,7 @@ function Hero() {
             </video>
           </div>
           <figcaption className="mt-3 text-sm text-foreground-secondary">
-            ▶ Watch how it works · 36 sec
+            How it works · 36-second video
           </figcaption>
         </figure>
       </div>
@@ -410,16 +410,8 @@ function Hero() {
 }
 
 /* ============================================================
-   Pricing — rendered by the client island at
-   components/marketing/Pricing.tsx. Source of truth for prices
-   is @repo/ui/subscription/pricing-data.ts (shared with admin
-   /pricing). Feature copy matches spec v2.3 §9 exactly.
-   ============================================================ */
-
-/* ============================================================
    How it works — three steps, numbered, left-aligned, narrow
-   measure. Ends at the first order, not at "live": taking payments
-   needs a processor connection, so publishing alone isn't selling.
+   measure. One short line each; ends at the first order.
    ============================================================ */
 
 function HowItWorks() {

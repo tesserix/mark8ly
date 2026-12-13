@@ -4,7 +4,11 @@
 // Follows the same calling convention as marketplace-api.ts — server
 // components pass SessionHeaders from getServerSessionContext().
 
-import type { SessionHeaders, MutationResult, MutationError } from "./marketplace-api";
+import type {
+  SessionHeaders,
+  MutationResult,
+  MutationError,
+} from "./marketplace-api";
 
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
@@ -51,6 +55,8 @@ export interface TestConnectionResult {
 }
 
 export interface ShippingConfig {
+  ownership?: "platform" | "merchant";
+  simulation?: boolean;
   id: string;
   provider: string;
   api_key: string; // masked
@@ -145,6 +151,7 @@ export interface TaxJarUpsertInput {
 // renders one configuration card per entry in payment_providers and
 // shipping_carriers, turning the previously empty state into a live picker.
 export interface SupportedProviders {
+ shippit_manual_setup?: boolean;
   country_code: string;
   country_name: string;
   currency_code: string;
@@ -313,7 +320,10 @@ export async function testPaymentConnection(
     },
   );
   if (!res.ok) {
-    return { success: false, error: `Request failed with status ${res.status}` };
+    return {
+      success: false,
+      error: `Request failed with status ${res.status}`,
+    };
   }
   const body = (await res.json()) as { data: TestConnectionResult };
   return body.data;
@@ -414,15 +424,12 @@ export async function upsertTaxJarConfig(
   body: TaxJarUpsertInput,
   session: SessionHeaders,
 ): Promise<MutationResult<true>> {
-  const res = await fetch(
-    settingsUrl(storeId, "tax/taxjar"),
-    {
-      method: "PUT",
-      cache: "no-store",
-      headers: commonHeaders(session),
-      body: JSON.stringify(body),
-    },
-  );
+  const res = await fetch(settingsUrl(storeId, "tax/taxjar"), {
+    method: "PUT",
+    cache: "no-store",
+    headers: commonHeaders(session),
+    body: JSON.stringify(body),
+  });
   if (!res.ok) {
     return { ok: false, error: await parseMutationError(res) };
   }

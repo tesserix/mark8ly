@@ -18,11 +18,24 @@ func NewCarrier(provider, apiKey, secretKey, mode string, countryCode ...string)
 		return nil, fmt.Errorf("shipping: NewCarrier: mode must be \"test\" or \"live\", got %q", mode)
 	}
 
-	switch strings.ToLower(provider) {
+	if IsSimulatedProvider(provider) {
+		return newSimulatedCarrier(provider, apiKey, mode)
+	}
+	switch AdapterProvider(provider) {
+	case "shippit":
+		return NewShippitCarrier(apiKey, mode, nil)
 	case "shipengine":
+		if (mode == "test") != strings.HasPrefix(apiKey, "TEST_") {
+			return nil, fmt.Errorf("shipping: ShipEngine credential does not match the selected mode")
+		}
 		return NewShipEngineCarrier(apiKey, mode), nil
 	case "delhivery":
-		return NewDelhiveryCarrier(apiKey, mode), nil
+		carrier := NewDelhiveryCarrier(apiKey, mode)
+		carrier.managed = IsManagedProvider(provider)
+		if carrier.managed && mode == "test" {
+			carrier.baseURL = delhiverySandboxURL
+		}
+		return carrier, nil
 	case "ninjavan":
 		if secretKey == "" {
 			return nil, fmt.Errorf("shipping: NewCarrier: secretKey is required for ninjavan")

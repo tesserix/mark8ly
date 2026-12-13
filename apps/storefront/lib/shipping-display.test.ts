@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isFreeRate, isOwnDelivery, rateEstimate, rateLabel, trackingHref } from "./shipping-display";
+import {
+  isFreeRate,
+  isOwnDelivery,
+  rateEstimate,
+  rateLabel,
+  trackingHref,
+} from "./shipping-display";
 
 const carrier = { service: "two_day", estimated_days: 2 };
 
@@ -29,7 +35,9 @@ describe("rateEstimate", () => {
 
 describe("trackingHref", () => {
   it("returns https urls only", () => {
-    expect(trackingHref({ tracking_url: "https://c.in/t?awb=1" })).toBe("https://c.in/t?awb=1");
+    expect(trackingHref({ tracking_url: "https://c.in/t?awb=1" })).toBe(
+      "https://c.in/t?awb=1",
+    );
     expect(trackingHref({ tracking_url: "http://c.in/t" })).toBeNull();
     expect(trackingHref({ tracking_url: "javascript:alert(1)" })).toBeNull();
     expect(trackingHref({})).toBeNull();
@@ -51,4 +59,20 @@ describe("isOwnDelivery", () => {
     expect(isOwnDelivery([{ carrier: "shipengine" }])).toBe(false);
     expect(isOwnDelivery([])).toBe(false);
   });
+});
+
+it("does not describe a mixed checkout as own delivery only", () => {
+  expect(
+    isOwnDelivery([{ carrier: "own" }, { carrier: "mark8ly_delhivery" }]),
+  ).toBe(false);
+});
+
+it("labels simulated carrier rates explicitly", () => {
+  expect(
+    rateLabel({
+      service: "opaque-selection",
+      service_name: "auspost_parcel_post",
+      simulation: true,
+    }),
+  ).toBe("Simulation · Auspost parcel post");
 });

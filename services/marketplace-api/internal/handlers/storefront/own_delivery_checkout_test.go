@@ -188,7 +188,10 @@ func TestGetRates_CarrierModeIgnoresOwnOptions(t *testing.T) {
 
 	data := ratesData(t, ownPost(t, r.router(t, true), "/rates", rateRequestBody(r.variantID, 1)))
 	require.Len(t, data, 1)
-	require.Equal(t, "Standard", data[0]["service"])
+	connection, _, service, decodeErr := shipping.DecodeSelection(data[0]["service"].(string))
+	require.NoError(t, decodeErr)
+	require.Equal(t, "delhivery", connection)
+	require.Equal(t, "Standard", service)
 	require.Equal(t, "delhivery", data[0]["carrier"])
 	require.Equal(t, "5.00", data[0]["price"])
 	_, hasName := data[0]["name"]

@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
 
 import { ShippingLabelPanel } from "@/components/orders/ShippingLabelPanel";
@@ -23,14 +23,25 @@ const shipment = {
 } as ShipmentResponse;
 
 const getShipment = vi.fn();
+const listConnections = vi.fn();
+const createShipment = vi.fn();
 
 vi.mock("@/components/feedback/Toaster", () => ({
-  useToast: () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }),
+  useToast: () => ({
+    toast: {
+      success: vi.fn(),
+      error: vi.fn(),
+      warning: vi.fn(),
+      info: vi.fn(),
+    },
+  }),
 }));
 
 vi.mock("@/app/(admin)/orders/[id]/shipping-actions", () => ({
   getShipmentAction: (...a: unknown[]) => getShipment(...a),
-  createShipmentAction: vi.fn(),
+  createShipmentAction: (...args: unknown[]) => createShipment(...args),
+  getShippingConnectionsAction: (...args: unknown[]) =>
+    listConnections(...args),
   updateShipmentStatusAction: vi.fn(),
   emailShipmentLabelAction: vi.fn(),
   refreshShipmentTrackingAction: vi.fn(),
@@ -45,8 +56,15 @@ describe("ShippingLabelPanel readOnly", () => {
   it("keeps the label download and hides every write control", async () => {
     getShipment.mockResolvedValue(shipment);
     render(<ShippingLabelPanel {...props} readOnly />);
-    expect(await screen.findByRole("button", { name: "Download label" })).toBeEnabled();
-    for (const name of ["Email label", "Refresh tracking", "Delete shipment", "Reschedule pickup"]) {
+    expect(
+      await screen.findByRole("button", { name: "Download label" }),
+    ).toBeEnabled();
+    for (const name of [
+      "Email label",
+      "Refresh tracking",
+      "Delete shipment",
+      "Reschedule pickup",
+    ]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });
@@ -54,13 +72,92 @@ describe("ShippingLabelPanel readOnly", () => {
   it("offers no create form when there is no shipment", async () => {
     getShipment.mockResolvedValue(null);
     const { container } = render(<ShippingLabelPanel {...props} readOnly />);
-    await vi.waitFor(() => expect(screen.queryByText(/Loading shipment/)).toBeNull());
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/Loading shipment/)).toBeNull(),
+    );
     expect(container).toBeEmptyDOMElement();
   });
 
   it("still shows write controls for editors", async () => {
     getShipment.mockResolvedValue(shipment);
     render(<ShippingLabelPanel {...props} />);
-    expect(await screen.findByRole("button", { name: "Email label" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Email label" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("ShippingLabelPanel selected connection", () => {
+  it("preserves the opaque customer selection when generating a simulated label", async () => {
+    getShipment.mockResolvedValue(null);
+    listConnections.mockResolvedValue({
+      ok: true,
+      data: [
+        {
+          provider: "mark8ly_mock_shipengine",
+          name: "Mark8ly shipping",
+          simulation: true,
+        },
+      ],
+    });
+    createShipment.mockResolvedValue({
+      ok: true,
+      data: { ...shipment, provider: "mark8ly_mock_shipengine" },
+    });
+    const selection =
+      "ship:v1:" +
+      btoa(
+        JSON.stringify([
+          "mark8ly_mock_shipengine",
+          "se-sim-au",
+          "auspost_parcel_post",
+        ]),
+      );
+    render(
+      <ShippingLabelPanel
+        {...props}
+        customerCarrier="mark8ly_mock_shipengine"
+        customerService={selection}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create shipping label" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Approve & generate label" }),
+      ).toBeEnabled(),
+    );
+    expect(screen.getByText(/Simulation only/)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Approve & generate label" }),
+    );
+    await waitFor(() =>
+      expect(createShipment).toHaveBeenCalledWith("st", "o1", {
+        provider: "mark8ly_mock_shipengine",
+        service: selection,
+      }),
+    );
+  });
+  it("does not silently replace an unavailable customer connection", async () => {
+    getShipment.mockResolvedValue(null);
+    listConnections.mockResolvedValue({
+      ok: true,
+      data: [{ provider: "shipengine", name: "ShipEngine" }],
+    });
+    render(
+      <ShippingLabelPanel
+        {...props}
+        customerCarrier="mark8ly_mock_shipengine"
+        customerService="ship:v1:unavailable"
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create shipping label" }),
+    );
+    await screen.findByRole("alert");
+    expect(
+      screen.getByRole("button", { name: "Approve & generate label" }),
+    ).toBeDisabled();
   });
 });

@@ -22,15 +22,103 @@ describe("ShippingSettingsClient", () => {
   it("shows the mode switch even when no carriers are supported", () => {
     render(
       <ShippingSettingsClient
-        supported={{ country_code: "ZZ", country_name: "Nowhere", shipping_carriers: [] } as never}
+        supported={
+          {
+            country_code: "ZZ",
+            country_name: "Nowhere",
+            shipping_carriers: [],
+          } as never
+        }
         configs={[]}
         warehouses={[]}
         editable
         storeCountry="ZZ"
-        delivery={{ mode: "carrier", free_shipping_min: null, options: [], couriers: [] }}
+        delivery={{
+          mode: "carrier",
+          free_shipping_min: null,
+          options: [],
+          couriers: [],
+        }}
       />,
     );
     expect(screen.getByLabelText("Own delivery")).toBeInTheDocument();
-    expect(screen.getByText(/No shipping carriers are currently available/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/No shipping carriers are currently available/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("built-in Mark8ly shipping", () => {
+  const delivery = {
+    mode: "own",
+    free_shipping_min: null,
+    options: [],
+    couriers: [],
+  } as const;
+  for (const [country, adapter] of [
+    ["AU", "shipengine"],
+    ["IN", "delhivery"],
+  ]) {
+    it(`keeps ${country} platform shipping visible alongside merchant delivery`, () => {
+      render(
+        <ShippingSettingsClient
+          supported={
+            {
+              country_code: country,
+              country_name: country,
+              shipping_carriers: [adapter],
+            } as never
+          }
+          configs={[]}
+          warehouses={[]}
+          editable
+          storeCountry={country!}
+          delivery={delivery as never}
+        />,
+      );
+      expect(
+        screen.getByRole("region", { name: "Mark8ly shipping" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Mark8ly is finishing setup/),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Your delivery partners" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Add courier" }),
+      ).toBeInTheDocument();
+    });
+  }
+  it("does not expose platform credentials or controls to replace them", () => {
+    render(
+      <ShippingSettingsClient
+        supported={
+          {
+            country_code: "AU",
+            country_name: "Australia",
+            shipping_carriers: [],
+          } as never
+        }
+        configs={[
+          {
+            provider: "mark8ly_shipengine",
+            ownership: "platform",
+            enabled: true,
+            mode: "test",
+            api_key: "Platform managed",
+            warehouse_id: "warehouse",
+          } as never,
+        ]}
+        warehouses={[]}
+        editable
+        storeCountry="AU"
+      />,
+    );
+    const region = screen.getByRole("region", { name: "Mark8ly shipping" });
+    expect(region.querySelector("button")).toBeNull();
+    expect(region.querySelector("input")).toBeNull();
+    expect(region.textContent).not.toContain("Platform managed");
+    expect(region.textContent).toContain("Sandbox");
   });
 });

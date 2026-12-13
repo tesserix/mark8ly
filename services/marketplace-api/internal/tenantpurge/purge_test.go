@@ -332,3 +332,9 @@ func TestStoreSequenceNames_ProduceOnlyIdentifierSafeCharacters(t *testing.T) {
 		}
 	}
 }
+
+func TestPurgePlanShippitRecoveryRowsPrecedeReferencedParents(t *testing.T) {
+	steps := purgePlan(testTenantID, testStoreIDs)
+	require.Less(t, mustIndex(t, steps, "shipping_connection_grants"), mustIndex(t, steps, "warehouses"))
+	require.Less(t, mustIndex(t, steps, "shippit_commands"), mustIndex(t, steps, "orders"))
+}

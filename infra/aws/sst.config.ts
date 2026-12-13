@@ -47,11 +47,7 @@ export default $config({
     const stage = input?.stage ?? "";
     if (!ACCOUNTS[stage]) throw new Error(`unknown stage "${stage}": use ${Object.keys(ACCOUNTS).join(" or ")}`);
     const prod = stage === "production";
-    const { buildEnvironment } = await import("./scripts/build-environment.mjs");
-    $util.runtime.registerStackTransformation(({ type, props, opts }) => {
-      if (type !== "command:local:Command") return undefined;
-      return { props: { ...props, environment: $util.output(props.environment).apply(buildEnvironment) }, opts };
-    });
+
     return {
       name: "mark8ly",
       home: "aws",

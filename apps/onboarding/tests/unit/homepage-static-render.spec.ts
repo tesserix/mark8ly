@@ -69,13 +69,10 @@ for (const file of [HOMEPAGE, LAYOUT]) {
 }
 
 test("the currency-bearing marketing sections are client islands (#597)", () => {
-  // These two render prices in the visitor's currency. They can only do
-  // that without the server reading a cookie if they resolve it after
+  // This one renders prices in the visitor's currency. It can only do
+  // that without the server reading a cookie if it resolves it after
   // mount, which requires the client boundary.
-  const islands = [
-    "apps/onboarding/components/marketing/Pricing.tsx",
-    "apps/onboarding/components/marketing/Comparison.tsx",
-  ];
+  const islands = ["apps/onboarding/components/marketing/Pricing.tsx"];
 
   for (const rel of islands) {
     const src = read(rel);

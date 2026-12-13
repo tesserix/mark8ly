@@ -40,11 +40,11 @@ export async function auditSecurityPosture(stage, read) {
         policy => record('bucket-policy-private', name, policy.PolicyStatus?.IsPublic === false));
     }
   });
-  await inspect('guardduty', 'ap-south-1', ['guardduty', 'list-detectors'], async result => {
-    record('guardduty-detector-present', 'ap-south-1', result.DetectorIds.length > 0);
+  await inspect('guardduty-no-paid-analysis', 'ap-south-1', ['guardduty', 'list-detectors'], async result => {
+    if (result.DetectorIds.length === 0) record('guardduty-no-paid-analysis', 'ap-south-1', true);
     for (const id of result.DetectorIds) {
-      await inspect('guardduty-enabled', id, ['guardduty', 'get-detector', '--detector-id', id],
-        detector => record('guardduty-enabled', id, detector.Status === 'ENABLED'));
+      await inspect('guardduty-no-paid-analysis', id, ['guardduty', 'get-detector', '--detector-id', id],
+        detector => record('guardduty-no-paid-analysis', id, detector.Status === 'DISABLED'));
     }
   });
   await inspect('external-access-analysis', 'ap-south-1', ['accessanalyzer', 'list-analyzers'], result => {

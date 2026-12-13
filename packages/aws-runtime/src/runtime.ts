@@ -8,14 +8,11 @@ export function ensureAwsRuntime(): Promise<void> {
   // A failed load is not cached, so the next request on this instance tries again.
   ready ??= loadSsmEnv()
     .then(() => installSignedFetch())
-    .catch((err: unknown) => {
+    .catch(() => {
       ready = null;
-      // Next prefixes err.message on instrumentation failures; errors whose message is a getter
-      // (DOMException, e.g. a fetch timeout) make that throw and hide the cause. Rethrow plainly.
-      const e = err as { name?: unknown; message?: unknown } | null;
-      const why = `${String(e?.name ?? typeof err)}: ${String(e?.message ?? err)}`;
-      console.error(`aws-runtime: startup failed: ${why}`);
-      throw new Error(`aws-runtime startup failed: ${why}`, { cause: err });
+      // Next rewrites instrumentation errors, so expose a writable, payload-free message.
+      console.error("aws-runtime: startup failed");
+      throw new Error("aws-runtime startup failed");
     });
   return ready;
 }

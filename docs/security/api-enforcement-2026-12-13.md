@@ -25,7 +25,9 @@ requests without a CloudFront-generated origin proof. A dedicated 64-character
 random proof is persisted in SSM SecureString and fetched at runtime by the existing
 application loader and origin-request Lambda@Edge function. Its cache lasts
 at most five minutes; concurrent cold requests coalesce one lookup. Lookup failure
-returns a safe 503 rather than forwarding an unproved request. The proof is never
+returns a safe 503 rather than forwarding an unproved request. The SSM deadline is
+eight seconds within a ten-second, 512 MiB origin-request function; this covers the
+observed cross-region cold start while retaining a bounded failure. The proof is never
 embedded in deployed function source, a plain Lambda environment variable or a public
 frontend setting. It must not be logged. The proof
 is shared only within one stage. Existing static/image middleware exclusions remain;
@@ -75,9 +77,18 @@ DynamoDB physical TTL deletion is asynchronous and can lag logical expiry. Expir
 items are treated as empty even before AWS removes them. Deleting a bucket early
 would reset its allowance and is not a cleanup mechanism.
 
-The CLI remains 1.27.5 for this API-only release. Production promotion reuses the
-published CLI when GitHub's CLI and release-script source trees are identical, rather
-than publishing a new binary/version for unrelated server changes.
+The CLI uses Go 1.27.5 and normal release numbering. Production promotion allocates
+the next stable version when CLI or release-script sources change. It reuses the
+published CLI only when those source trees are identical; API-only changes do not
+require a new CLI version.
+
+## Shared runtime diagnostics
+
+Signed-fetch refusal diagnostics keep a static event and status. Raw URL paths,
+upstream refusal bodies and arbitrary HTTP methods are not logged. Runtime startup
+failures expose a generic writable Error without the private provider message or
+cause, and reset initialization so a later attempt can recover. The original
+upstream response remains available to its authorized caller.
 
 ## Historical CloudWatch purge
 

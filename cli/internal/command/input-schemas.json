@@ -1378,7 +1378,7 @@
     ]
   },
   "CreateShipmentRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:471",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:475",
     "fields": [
       {
         "name": "provider",
@@ -1509,7 +1509,7 @@
     ]
   },
   "EmailLabelRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:2333",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:2343",
     "fields": [
       {
         "name": "recipient",
@@ -2396,7 +2396,7 @@
     ]
   },
   "SchedulePickupRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1805",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1809",
     "fields": [
       {
         "name": "date",
@@ -3282,7 +3282,7 @@
     ]
   },
   "UpdateStatusRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1981",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1988",
     "fields": [
       {
         "name": "status",
@@ -3748,7 +3748,7 @@
     ]
   },
   "shippingUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:933",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:941",
     "fields": [
       {
         "name": "api_key",
@@ -3879,7 +3879,7 @@
     ]
   },
   "shippitConnectRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shippit_connect.go:19",
+    "source": "services/marketplace-api/internal/handlers/admin/shippit_connect.go:21",
     "fields": [
       {
         "name": "api_key",
@@ -3948,7 +3948,7 @@
     ]
   },
   "taxJarUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1604",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1618",
     "fields": [
       {
         "name": "api_key",

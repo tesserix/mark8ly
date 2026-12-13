@@ -1184,6 +1184,7 @@ func main() {
 			// public API base is unset, which leaves the manual flow.
 			WithStripeWebhookProvisioner(stripewebhook.New(), cfg.PublicAPIBaseURL)
 		shippingSettingsHandler := admin.NewShippingSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
+			WithManualDelivery(cfg.ManualDelivery).
 			WithSecretStore(carrierSecretStore)
 		shippingRepo := shipping.NewRepository(conn)
 		shippingService := shipping.NewShippingService(shippingRepo)
@@ -1192,11 +1193,12 @@ func main() {
 		// dispatch path and the admin UI sees a 200 instead of a 503.
 		labelMailer := shipping.NewEmailLabelMailer(emailSender, cfg.EmailFrom, log)
 		shipmentsHandler := admin.NewShipmentsHandler(conn, shippingService, shippingRepo, orderDocSvc, log).
+			WithManualDelivery(cfg.ManualDelivery).
 			WithEncryptor(apiKeyEncryptor).
 			WithSecretStore(carrierSecretStore).
 			WithLabelMailer(labelMailer).
 			WithOrderService(orderSvc).
-			WithDelivery(delivery.NewService(conn))
+			WithDelivery(delivery.NewService(conn).WithManualDelivery(cfg.ManualDelivery))
 
 		// Shipment-cancel executor — resolves + executes the carrier action
 		// when an order is fully refunded or cancelled. Reuses the shipments
@@ -1225,7 +1227,9 @@ func main() {
 			}()
 		}
 		refundCoordinator = refundCoordinator.WithShipmentCanceller(cancelShipmentsAsync)
-		trackingSync = shipmentsHandler.RunTrackingSync
+		if !cfg.ManualDelivery {
+			trackingSync = shipmentsHandler.RunTrackingSync
+		}
 		// enabled=true like cmd/refund-sweep-cron: the sweep is the recovery path
 		// for the REFUND_GATEWAY_ENABLED kill switch.
 		sweepCoord := orderrefund.NewCoordinator(conn, refundResolver, paymentSvc, orderSvc, orderRepo, true).WithLogger(log)
@@ -1237,12 +1241,13 @@ func main() {
 		// AdvanceShipmentFromTracking so push-updates and poller-updates
 		// produce identical order_events rows.
 		delhiveryWebhookHandler = public.NewDelhiveryWebhookHandler(conn, shippingRepo, log).
+			WithManualDelivery(cfg.ManualDelivery).
 			WithEncryptor(apiKeyEncryptor).
 			WithSecretStore(carrierSecretStore).
 			WithAdvance(shipmentsHandler.AdvanceShipmentFromTracking)
 		taxSettingsHandler := admin.NewTaxSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
 			WithSecretStore(carrierSecretStore)
-		settingsMetaHandler := admin.NewSettingsMetaHandler(countryRepoAdmin, log)
+		settingsMetaHandler := admin.NewSettingsMetaHandler(countryRepoAdmin, log).WithManualDelivery(cfg.ManualDelivery)
 
 		// Coupon handler (Marketing M1).
 		couponHandler := admin.NewCouponHandler(couponSvc, log)
@@ -1831,7 +1836,7 @@ func main() {
 			CSVImportsHandler:           csvImportsHandler,
 			PaymentSettingsHandler:      paymentSettingsHandler,
 			ShippingSettingsHandler:     shippingSettingsHandler,
-			DeliverySettingsHandler:     admin.NewDeliverySettingsHandler(delivery.NewService(conn), log),
+			DeliverySettingsHandler:     admin.NewDeliverySettingsHandler(delivery.NewService(conn).WithManualDelivery(cfg.ManualDelivery), log),
 			WarehousesHandler:           admin.NewWarehousesHandler(conn, log),
 			ShipmentsHandler:            shipmentsHandler,
 			OrderPersonalisationHandler: orderPersonalisationHandler,
@@ -2089,15 +2094,15 @@ func main() {
 			WithAudit(auditEmitter).
 			WithSecretStore(carrierSecretStore).
 			WithNotifier(notificationSvc).
-			WithDelivery(delivery.NewService(conn))
+			WithDelivery(delivery.NewService(conn).WithManualDelivery(cfg.ManualDelivery))
 		checkoutExtHandler.SetLoyaltyService(loyaltySvcSF)
 		paymentMethodsHandler := storefront.NewPaymentMethodsHandler(conn, apiKeyEncryptor, log).
 			WithSecretStore(carrierSecretStore)
 		shippingRatesHandler := storefront.NewShippingRatesHandler(conn, apiKeyEncryptor, log).
 			WithSecretStore(carrierSecretStore).
-			WithDelivery(delivery.NewService(conn))
+			WithDelivery(delivery.NewService(conn).WithManualDelivery(cfg.ManualDelivery))
 		shippingOptionsHandler := storefront.NewShippingOptionsHandler(conn, log).
-			WithDelivery(delivery.NewService(conn))
+			WithDelivery(delivery.NewService(conn).WithManualDelivery(cfg.ManualDelivery))
 		webhookHandler := storefront.NewWebhookHandler(conn, orderSvcSF, log).
 			WithEncryptor(apiKeyEncryptor).
 			WithSecretStore(carrierSecretStore).

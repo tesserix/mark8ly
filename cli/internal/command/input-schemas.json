@@ -477,7 +477,7 @@
     ]
   },
   "CourierInput": {
-    "source": "services/marketplace-api/internal/delivery/service.go:40",
+    "source": "services/marketplace-api/internal/delivery/service.go:41",
     "fields": [
       {
         "name": "name",
@@ -1378,7 +1378,7 @@
     ]
   },
   "CreateShipmentRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:459",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:463",
     "fields": [
       {
         "name": "provider",
@@ -1509,7 +1509,7 @@
     ]
   },
   "EmailLabelRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:2295",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:2305",
     "fields": [
       {
         "name": "recipient",
@@ -1937,7 +1937,7 @@
     ]
   },
   "OptionInput": {
-    "source": "services/marketplace-api/internal/delivery/service.go:31",
+    "source": "services/marketplace-api/internal/delivery/service.go:32",
     "fields": [
       {
         "name": "id",
@@ -2396,7 +2396,7 @@
     ]
   },
   "SchedulePickupRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1775",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1779",
     "fields": [
       {
         "name": "date",
@@ -3206,7 +3206,7 @@
     ]
   },
   "UpdateStatusRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1943",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1950",
     "fields": [
       {
         "name": "status",
@@ -3672,7 +3672,7 @@
     ]
   },
   "shippingUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:899",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:907",
     "fields": [
       {
         "name": "api_key",
@@ -3832,7 +3832,7 @@
     ]
   },
   "taxJarUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1550",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1564",
     "fields": [
       {
         "name": "api_key",

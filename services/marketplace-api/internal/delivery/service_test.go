@@ -147,3 +147,27 @@ func TestReplaceOptionsMaxPriceAndFreeMin(t *testing.T) {
 		t.Fatal("minimum cleared despite failed replace")
 	}
 }
+
+func TestManualDeliveryOverridesCarrierModeWithoutInventingDeliveryPrices(t *testing.T) {
+	svc, tid, sid := seed(t)
+	_, err := svc.ReplaceOptions(t.Context(), tid, sid, []delivery.OptionInput{opt("Standard", "7.95")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.WithManualDelivery(true)
+	settings, err := svc.Get(t.Context(), sid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.Mode != "own" || !settings.ManualDelivery || len(settings.Options) != 1 || settings.Options[0].Price.String() != "7.95" {
+		t.Fatalf("unexpected manual delivery settings: %+v", settings)
+	}
+	if err := svc.SetMode(t.Context(), sid, "carrier"); err == nil {
+		t.Fatal("carrier mode was accepted during manual delivery")
+	}
+	svc.WithManualDelivery(false)
+	settings, err = svc.Get(t.Context(), sid)
+	if err != nil || settings.Mode != "carrier" {
+		t.Fatalf("stored carrier mode was overwritten: %+v %v", settings, err)
+	}
+}

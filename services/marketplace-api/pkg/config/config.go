@@ -20,8 +20,9 @@ import (
 // internal/mode. Default is "both" for local dev. Knative Services in
 // the infra repo set this explicitly per service.
 type Config struct {
-	Env  string `envconfig:"ENV" default:"dev"`
-	Mode string `envconfig:"MODE" default:"both"`
+	ManualDelivery bool   `envconfig:"MANUAL_DELIVERY" default:"true"`
+	Env            string `envconfig:"ENV" default:"dev"`
+	Mode           string `envconfig:"MODE" default:"both"`
 	// RunWorkers starts the background loops and crons. On AWS the HTTP API runs on
 	// Lambda with RUN_WORKERS=false (a frozen Lambda cannot run loops) and one
 	// always-on task runs them with the default true.

@@ -3,7 +3,9 @@ import { test, expect } from "@playwright/test";
 test("on a phone, Start free is on the first screen and above the video", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const cta = page.getByRole("link", { name: "Start free" }).first();
+  // Scoped to main: the sticky header has its own "Start free" link, which
+  // is always on screen and would make this pass whatever the hero does.
+  const cta = page.locator("main").getByRole("link", { name: "Start free" }).first();
   const video = page.locator("main video");
   await expect(cta).toBeInViewport();
   await expect(video).toHaveCount(1);

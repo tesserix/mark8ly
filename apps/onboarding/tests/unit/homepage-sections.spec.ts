@@ -67,13 +67,14 @@ test("the hero carries the video and never the demo store", () => {
   expect(hero).toContain('<source src="/video/tour.mp4" type="video/mp4" />');
   expect(hero).toContain('poster="/video/tour-poster.jpg"');
   expect(hero).toContain('preload="metadata"');
-  expect(hero).toContain("controls");
-  expect(hero).not.toMatch(/\bautoPlay\b/);
+  expect(hero).toMatch(/^\s*controls$/m);
+  expect(hero).not.toMatch(/autoplay/i);
   expect(hero).not.toMatch(/bondi/i);
   expect(hero).not.toContain("<Image");
   expect(hero).toContain("See an example shop");
   expect(hero).toContain('<p className="mt-5 text-base text-foreground">{HERO.terms}</p>');
-  expect(hero).toContain("▶ Watch how it works");
+  expect(hero).toContain("How it works · 36-second video");
+  expect(hero).not.toContain("▶");
 });
 
 test("each how-it-works step is one short line", () => {
@@ -96,7 +97,7 @@ test("the structured data describes the new film", () => {
   expect(src).toContain('name: "How Mark8ly works"');
   expect(src).toContain('duration: "PT36S"');
   expect(src).not.toContain('duration: "PT1M"');
-  expect(src).toContain("Watch how it works · 36 sec");
+  expect(src).toContain("How it works · 36-second video");
 });
 
 test("the film stays small and the captions never name the demo store", () => {

@@ -7,8 +7,10 @@ package storefront
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -27,6 +29,7 @@ import (
 
 // ShippingRatesHandler serves shipping rate quotes for a store.
 type ShippingRatesHandler struct {
+	managed     *shipping.ManagedCatalog
 	db          *gorm.DB
 	encryptor   crypto.Encryptor
 	secretStore carriersecrets.Store
@@ -148,6 +151,8 @@ func (h *ShippingRatesHandler) cartReachesFreeShipping(ctx context.Context, stor
 
 // shippingRateResponse is a single rate option in the response.
 type shippingRateResponse struct {
+	Simulation    bool   `json:"simulation,omitempty"`
+	ServiceName   string `json:"service_name,omitempty"`
 	Service       string `json:"service"`
 	Carrier       string `json:"carrier"`
 	Price         string `json:"price"`
@@ -296,7 +301,8 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 
 	ctx := c.Request.Context()
 
-	// Own delivery: the seller's enabled options, never a carrier quote.
+	ownRates := []shippingRateResponse{}
+	// Manual options coexist with configured platform shipping.
 	settings, err := deliverySettings(ctx, h.delivery, store)
 	if err != nil {
 		if h.logger != nil {
@@ -323,8 +329,11 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 			}
 			result = append(result, row)
 		}
-		c.JSON(http.StatusOK, gin.H{"data": result})
-		return
+		if !h.managed.Supports(store.CountryCode) {
+			c.JSON(http.StatusOK, gin.H{"data": result})
+			return
+		}
+		ownRates = result
 	}
 
 	// Look up country to get the list of shipping carriers for the store's country.
@@ -337,28 +346,52 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 				"country_code", store.CountryCode,
 				"err", err)
 		}
-		c.JSON(http.StatusOK, gin.H{"data": []shippingRateResponse{}})
+		c.JSON(http.StatusOK, gin.H{"data": ownRates})
 		return
 	}
 
 	if len(sc.ShippingCarriers) == 0 {
-		c.JSON(http.StatusOK, gin.H{"data": []shippingRateResponse{}})
+		c.JSON(http.StatusOK, gin.H{"data": ownRates})
 		return
 	}
 
-	// Load the first active carrier config for this store matching the country's carriers.
-	var cfg carrierConfigRow
-	if err := h.db.WithContext(ctx).
-		Where("store_id = ? AND is_active = true AND provider IN ?", store.ID, []string(sc.ShippingCarriers)).
-		First(&cfg).Error; err != nil {
-		if h.logger != nil {
-			h.logger.Warn("shipping_rates: no active carrier config",
-				"store_id", store.ID,
-				"carriers", sc.ShippingCarriers,
-				"err", err)
-		}
-		c.JSON(http.StatusOK, gin.H{"data": []shippingRateResponse{}})
+	configs, err := loadCarrierConnections(ctx, h.db, h.managed, store.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "Unable to load shipping connections."})
 		return
+	}
+	result := ownRates
+	successes, attempts := 0, 0
+	for _, cfg := range configs {
+		if !slices.Contains([]string(sc.ShippingCarriers), shipping.AdapterProvider(cfg.Provider)) {
+			continue
+		}
+		attempts++
+		rates, quoteErr := h.quoteConnection(ctx, store, req, cfg)
+		if quoteErr != nil {
+			if h.logger != nil {
+				h.logger.Warn("shipping connection quote unavailable", "provider", cfg.Provider)
+			}
+			continue
+		}
+		successes++
+		result = append(result, rates...)
+	}
+	if attempts > 0 && successes == 0 && len(result) == 0 {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "shipping_unavailable", "message": "Shipping rates are temporarily unavailable."})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": result})
+}
+
+func (h *ShippingRatesHandler) quoteConnection(ctx context.Context, store *stores.Store, req shippingRatesRequest, cfg carrierConfigRow) ([]shippingRateResponse, error) {
+	if cfg.Provider == "shippit" {
+		if cfg.WarehouseID == nil || h.secretStore == nil {
+			return nil, fmt.Errorf("Shippit credential configuration unavailable")
+		}
+		if err := carriersecrets.ValidateTenantShippingReference(cfg.APIKey, store.TenantID, store.ID, *cfg.WarehouseID); err != nil {
+			return nil, err
+		}
 	}
 
 	// Resolve API keys before passing to carrier. Routes through the
@@ -369,22 +402,14 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		if h.logger != nil {
 			h.logger.Error("shipping_rates: resolve api_key failed", "err", err)
 		}
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-			"error":   "internal",
-			"message": "internal server error",
-		})
-		return
+		return nil, fmt.Errorf("shipping: connection quote failed")
 	}
 	secretKey, err := h.resolveCredential(ctx, cfg.SecretKey)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.Error("shipping_rates: resolve secret_key failed", "err", err)
 		}
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-			"error":   "internal",
-			"message": "internal server error",
-		})
-		return
+		return nil, fmt.Errorf("shipping: connection quote failed")
 	}
 
 	// Lazy migration: if the stored references are legacy inline and
@@ -401,11 +426,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 				"provider", cfg.Provider,
 				"err", err)
 		}
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-			"error":   "internal",
-			"message": "internal server error",
-		})
-		return
+		return nil, fmt.Errorf("shipping: connection quote failed")
 	}
 
 	free := h.cartReachesFreeShipping(ctx, store.ID, req.Items, cfg.FreeShippingMin)
@@ -450,11 +471,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 					"provider", cfg.Provider,
 					"err", ferr)
 			}
-			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-				"error":   "internal",
-				"message": "unable to calculate shipping rates",
-			})
-			return
+			return nil, fmt.Errorf("shipping: connection quote failed")
 		}
 
 		// Never offer a rate the store cannot charge in (#1007). Showing
@@ -466,7 +483,9 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		result := make([]shippingRateResponse, 0, len(combined))
 		for _, r := range combined {
 			result = append(result, shippingRateResponse{
-				Service:       r.Service,
+				Service:       shipping.EncodeSelection(cfg.Provider, r.CarrierID, r.Service),
+				ServiceName:   strings.ReplaceAll(r.Service, "_", " "),
+				Simulation:    shipping.IsSimulatedProvider(cfg.Provider),
 				Carrier:       r.Carrier,
 				Price:         carrierRatePrice(r.Price, cfg.HandlingFee, free).StringFixed(2),
 				CurrencyCode:  r.CurrencyCode,
@@ -474,8 +493,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 				ShipmentCount: len(groups),
 			})
 		}
-		c.JSON(http.StatusOK, gin.H{"data": result})
-		return
+		return result, nil
 	}
 
 	// Build origin address, preferring the store-level warehouses row over
@@ -516,11 +534,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 				"provider", cfg.Provider,
 				"err", err)
 		}
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-			"error":   "internal",
-			"message": "unable to calculate shipping rates",
-		})
-		return
+		return nil, fmt.Errorf("shipping: connection quote failed")
 	}
 
 	// Same currency guard as the split-origin branch above (#1007).
@@ -530,7 +544,9 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 	result := make([]shippingRateResponse, 0, len(rates))
 	for _, r := range rates {
 		result = append(result, shippingRateResponse{
-			Service:       r.Service,
+			Service:       shipping.EncodeSelection(cfg.Provider, r.CarrierID, r.Service),
+			ServiceName:   strings.ReplaceAll(r.Service, "_", " "),
+			Simulation:    shipping.IsSimulatedProvider(cfg.Provider),
 			Carrier:       r.Carrier,
 			Price:         carrierRatePrice(r.Price, cfg.HandlingFee, free).StringFixed(2),
 			CurrencyCode:  r.CurrencyCode,
@@ -538,7 +554,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		})
 	}
 
-	c.JSON(http.StatusOK, gin.H{"data": result})
+	return result, nil
 }
 
 // carrierRatePrice is what checkout will charge for a carrier rate: the
@@ -556,6 +572,9 @@ func carrierRatePrice(quote, handlingFee decimal.Decimal, free bool) decimal.Dec
 // every resolve — the Store's MaybeRewrap skips already-migrated
 // refs. Persist failures only log; the read already succeeded.
 func (h *ShippingRatesHandler) maybeRewrapRow(ctx context.Context, cfg carrierConfigRow, apiKey, secretKey string) {
+	if shipping.IsManagedProvider(cfg.Provider) {
+		return
+	}
 	if h.secretStore == nil || cfg.ID == "" || cfg.TenantID == "" {
 		return
 	}
@@ -646,4 +665,9 @@ func (h *ShippingRatesHandler) dropForeignCurrencyRates(
 			"kept", len(kept))
 	}
 	return kept
+}
+
+func (h *ShippingRatesHandler) WithManagedShipping(catalog *shipping.ManagedCatalog) *ShippingRatesHandler {
+	h.managed = catalog
+	return h
 }

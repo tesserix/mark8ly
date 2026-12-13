@@ -199,7 +199,7 @@ func (h *DelhiveryWebhookHandler) Handle(c *gin.Context) {
 	// Verify the shared secret against the carrier config. If no
 	// carrier config exists for this store+provider, reject — we
 	// can't validate anything.
-	cfg, err := h.repo.GetCarrierConfig(c.Request.Context(), sh.StoreID.String(), "delhivery")
+	cfg, err := h.repo.GetCarrierConfig(c.Request.Context(), sh.StoreID.String(), sh.Carrier)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.Warn("delhivery webhook: missing carrier config",
@@ -234,7 +234,7 @@ func (h *DelhiveryWebhookHandler) Handle(c *gin.Context) {
 	// webhook 200 hostage.
 	tracking := &shipping.Tracking{
 		TrackingNumber: awb,
-		Status:         shipping.MapDelhiveryStatus(body.Shipment.Status.StatusType),
+		Status:         shipping.MapDelhiveryScan(body.Shipment.Status.StatusType, body.Shipment.Status.Status),
 	}
 	if len(body.Shipment.Scans) > 0 {
 		last := body.Shipment.Scans[len(body.Shipment.Scans)-1]

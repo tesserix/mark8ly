@@ -333,6 +333,7 @@ func purgePlan(tenantID string, storeIDs []string) []deleteStep {
 		tenantScoped("coupon_usage", tenantID),          // 000009: tenant_id
 		tenantScoped("stripe_webhook_events", tenantID), // 000043: tenant_id (nullable)
 		tenantScoped("payment_transactions", tenantID),  // 000008: tenant_id, store_id
+		tenantScoped("shippit_commands", tenantID),      // 000200: metadata-only remote operation state
 		tenantScoped("shipments", tenantID),             // 000008: tenant_id, store_id
 	)
 
@@ -469,6 +470,7 @@ func purgePlan(tenantID string, storeIDs []string) []deleteStep {
 		},
 		storeScoped("payment_action_reminders", storeIDs),     // 000057+000106: store_id only, no tenant_id
 		tenantScoped("trial_reminders", tenantID),             // 000088: tenant_id, store_id
+		tenantScoped("shipping_connection_grants", tenantID),  // 000200: before warehouses; no plaintext credentials
 		tenantScoped("warehouses", tenantID),                  // 000095: tenant_id, store_id
 		tenantScoped("white_label_app_lifecycle", tenantID),   // 000048ish: tenant_id, store_id
 		tenantScoped("white_label_app_state", tenantID),       // 000076: tenant_id, store_id

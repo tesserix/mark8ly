@@ -17,11 +17,19 @@ import {
 } from "@tesserix/web";
 
 import { useToast } from "@/components/feedback/Toaster";
-import type { ShipmentResponse } from "@/lib/api/shipping-api";
+import {
+  shippingConnectionName,
+  shippingServiceName,
+} from "@/lib/shipping/connections";
+import type {
+  ShipmentResponse,
+  ShippingConnection,
+} from "@/lib/api/shipping-api";
 import { shipmentCancellationCopy } from "@/lib/copy/shipmentCancellation";
 
 import {
   createShipmentAction,
+  getShippingConnectionsAction,
   getShipmentAction,
   updateShipmentStatusAction,
   emailShipmentLabelAction,
@@ -91,7 +99,10 @@ export function ShippingLabelPanel({
 
   if (loading) {
     return (
-      <section aria-labelledby="shipping-heading" className="flex flex-col gap-4">
+      <section
+        aria-labelledby="shipping-heading"
+        className="flex flex-col gap-4"
+      >
         <h2
           id="shipping-heading"
           className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground-tertiary"
@@ -107,13 +118,22 @@ export function ShippingLabelPanel({
 
   if (shipment) {
     return (
-      <section aria-labelledby="shipping-heading" className="flex flex-col gap-4">
+      <section
+        aria-labelledby="shipping-heading"
+        className="flex flex-col gap-4"
+      >
         <h2
           id="shipping-heading"
           className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground-tertiary"
         >
           Shipping
         </h2>
+        {shipment.simulation && (
+          <p role="status" className="text-sm text-foreground-secondary">
+            Simulation shipment. This label cannot be used for delivery;
+            tracking events are simulated.
+          </p>
+        )}
         <ShipmentDetails
           storeId={storeId}
           orderId={orderId}
@@ -207,9 +227,11 @@ function ShipmentDetails({
   // confirmations (DetailRow); "failed" and "unsupported" need the
   // merchant's attention (warning banner) — same split as isStub above.
   const cancelNeedsAttention =
-    shipment.cancel_status === "failed" || shipment.cancel_status === "unsupported";
+    shipment.cancel_status === "failed" ||
+    shipment.cancel_status === "unsupported";
   const cancelIsQuiet =
-    shipment.cancel_status === "succeeded" || shipment.cancel_status === "requested";
+    shipment.cancel_status === "succeeded" ||
+    shipment.cancel_status === "requested";
 
   const labelProxyURL = `/api/admin/stores/${storeId}/orders/${orderId}/shipments/${shipment.id}/label`;
 
@@ -217,7 +239,10 @@ function ShipmentDetails({
     <div className="flex flex-col gap-5">
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
         {shipment.provider && (
-          <DetailRow label="Carrier" value={shipment.provider} />
+          <DetailRow
+            label="Carrier"
+            value={shippingConnectionName(shipment.provider)}
+          />
         )}
         {shipment.service && (
           <DetailRow label="Service" value={shipment.service} />
@@ -245,9 +270,9 @@ function ShipmentDetails({
           role="status"
           className="rounded-md border border-[color:var(--warning)]/30 bg-[color:var(--warning)]/[0.06] px-4 py-3 text-xs text-[color:var(--warning)]"
         >
-          This shipment uses a mock tracking number from an earlier test run
-          and won&apos;t produce a real label. Clear it and create a new
-          shipment to generate a real waybill.
+          This shipment uses a mock tracking number from an earlier test run and
+          won&apos;t produce a real label. Clear it and create a new shipment to
+          generate a real waybill.
         </div>
       )}
       {cancelNeedsAttention && (
@@ -321,7 +346,8 @@ function LabelActions({
   const [downloadPending, setDownloadPending] = useState(false);
   const [downloadErr, setDownloadErr] = useState<string | null>(null);
   const [deletePending, deleteStartTransition] = useTransition();
-  const [cancelShipmentPending, cancelShipmentStartTransition] = useTransition();
+  const [cancelShipmentPending, cancelShipmentStartTransition] =
+    useTransition();
   // Pickup reschedule popover state. Kept local to LabelActions so the
   // rest of the panel doesn't need to know the slot catalogue.
   const [showReschedule, setShowReschedule] = useState(false);
@@ -353,9 +379,16 @@ function LabelActions({
 
   const refresh = useCallback(() => {
     refreshStartTransition(async () => {
-      const r = await refreshShipmentTrackingAction(storeId, orderId, shipment.id);
+      const r = await refreshShipmentTrackingAction(
+        storeId,
+        orderId,
+        shipment.id,
+      );
       if (!r.ok) {
-        toast.error("Tracking refresh failed", r.error?.message ?? "Please try again.");
+        toast.error(
+          "Tracking refresh failed",
+          r.error?.message ?? "Please try again.",
+        );
         return;
       }
       if (r.data) {
@@ -415,7 +448,10 @@ function LabelActions({
           slot_start: rescheduleSlot || undefined,
         });
         if (!r.ok) {
-          toast.error("Reschedule failed", r.error?.message ?? "Please try again.");
+          toast.error(
+            "Reschedule failed",
+            r.error?.message ?? "Please try again.",
+          );
           return;
         }
         if (r.data) {
@@ -425,7 +461,15 @@ function LabelActions({
         }
       });
     },
-    [storeId, orderId, shipment.id, rescheduleDate, rescheduleSlot, onUpdated, toast],
+    [
+      storeId,
+      orderId,
+      shipment.id,
+      rescheduleDate,
+      rescheduleSlot,
+      onUpdated,
+      toast,
+    ],
   );
 
   // Manual "Cancel / return shipment" — the merchant-triggered
@@ -497,37 +541,43 @@ function LabelActions({
           so they visually recede behind the primary CTAs without needing
           their own bordered buttons fighting for attention. */}
       {readOnly ? null : (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground-secondary">
-        <TextLink onClick={refresh} disabled={refreshPending || isStub}>
-          {refreshPending ? "Syncing tracking…" : "Refresh tracking"}
-        </TextLink>
-        <span aria-hidden="true" className="text-foreground-tertiary">·</span>
-        <TextLink
-          onClick={cancelReturnShipment}
-          disabled={cancelShipmentPending || isStub}
-          tone={shipment.cancel_status === "failed" ? "danger" : "default"}
-        >
-          {cancelShipmentPending
-            ? shipmentCancellationCopy.manualActionPending
-            : shipmentCancellationCopy.manualActionLabel}
-        </TextLink>
-        <span aria-hidden="true" className="text-foreground-tertiary">·</span>
-        <TextLink
-          onClick={() => setShowReschedule((v) => !v)}
-          disabled={isStub || reschedulePending}
-          active={showReschedule}
-        >
-          {showReschedule ? "Cancel reschedule" : "Reschedule pickup"}
-        </TextLink>
-        <span aria-hidden="true" className="text-foreground-tertiary">·</span>
-        <TextLink
-          onClick={clearShipment}
-          disabled={deletePending}
-          tone="danger"
-        >
-          {deletePending ? "Deleting…" : "Delete shipment"}
-        </TextLink>
-      </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground-secondary">
+          <TextLink onClick={refresh} disabled={refreshPending || isStub}>
+            {refreshPending ? "Syncing tracking…" : "Refresh tracking"}
+          </TextLink>
+          <span aria-hidden="true" className="text-foreground-tertiary">
+            ·
+          </span>
+          <TextLink
+            onClick={cancelReturnShipment}
+            disabled={cancelShipmentPending || isStub}
+            tone={shipment.cancel_status === "failed" ? "danger" : "default"}
+          >
+            {cancelShipmentPending
+              ? shipmentCancellationCopy.manualActionPending
+              : shipmentCancellationCopy.manualActionLabel}
+          </TextLink>
+          <span aria-hidden="true" className="text-foreground-tertiary">
+            ·
+          </span>
+          <TextLink
+            onClick={() => setShowReschedule((v) => !v)}
+            disabled={isStub || reschedulePending}
+            active={showReschedule}
+          >
+            {showReschedule ? "Cancel reschedule" : "Reschedule pickup"}
+          </TextLink>
+          <span aria-hidden="true" className="text-foreground-tertiary">
+            ·
+          </span>
+          <TextLink
+            onClick={clearShipment}
+            disabled={deletePending}
+            tone="danger"
+          >
+            {deletePending ? "Deleting…" : "Delete shipment"}
+          </TextLink>
+        </div>
       )}
       {downloadErr && (
         <p role="alert" className="text-xs text-[color:var(--danger)]">
@@ -642,13 +692,24 @@ function AdvanceStatusBar({
       delivered: "Delivered",
     };
     startTransition(async () => {
-      const r = await updateShipmentStatusAction(storeId, orderId, shipment.id, { status });
+      const r = await updateShipmentStatusAction(
+        storeId,
+        orderId,
+        shipment.id,
+        { status },
+      );
       setTarget(null);
       if (r.ok && r.data) {
         onUpdated(r.data);
-        toast.success("Shipment updated", `Marked as ${labelMap[status] ?? status}.`);
+        toast.success(
+          "Shipment updated",
+          `Marked as ${labelMap[status] ?? status}.`,
+        );
       } else if (!r.ok) {
-        toast.error("Couldn't update shipment", r.error?.message ?? "Please try again.");
+        toast.error(
+          "Couldn't update shipment",
+          r.error?.message ?? "Please try again.",
+        );
       }
     });
   }
@@ -808,19 +869,10 @@ interface CreateShipmentFormProps {
   onCancel: () => void;
 }
 
-const CARRIERS = [
-  { value: "delhivery", label: "Delhivery" },
-  { value: "shipengine", label: "ShipEngine" },
-] as const;
-
 const SERVICE_LEVELS = [
   { value: "standard", label: "Standard" },
   { value: "express", label: "Express" },
 ] as const;
-
-function isKnownCarrier(value: string): boolean {
-  return CARRIERS.some((c) => c.value === value);
-}
 
 function isKnownService(value: string): boolean {
   return SERVICE_LEVELS.some((s) => s.value === value);
@@ -836,20 +888,61 @@ function CreateShipmentForm({
 }: CreateShipmentFormProps) {
   const { toast } = useToast();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<ShippingActionResult["error"] | undefined>();
+  const [error, setError] = useState<
+    ShippingActionResult["error"] | undefined
+  >();
   // Default to whatever the customer picked at checkout (persisted on the
-  // order). The carrier value is one of CARRIERS so we can sanity-check
-  // it; the service is a carrier-specific code like
+  // order). Resolve available accounts from the store; the service is a code like
   // "auspost_parcel_post_australia" or "usps_priority_mail" — we MUST
   // pass it through unchanged because that's what ShipEngine's /v1/labels
   // expects. Filtering it through SERVICE_LEVELS (only standard|express)
   // collapsed every real code to "standard", which ShipEngine rejects
   // with `field_value_required: 'service_code' must not be empty`.
-  const initialProvider =
-    customerCarrier && isKnownCarrier(customerCarrier) ? customerCarrier : "shipengine";
+  const initialProvider = customerCarrier || "";
   const initialService = customerService || "standard";
   const [provider, setProvider] = useState(initialProvider);
   const [service, setService] = useState(initialService);
+
+  const [connections, setConnections] = useState<ShippingConnection[] | null>(
+    null,
+  );
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    getShippingConnectionsAction(storeId)
+      .then((result) => {
+        if (!active) return;
+        setConnections(result.data);
+        if (!result.ok)
+          setConnectionError(
+            result.error || "Could not load shipping connections.",
+          );
+        if (
+          result.ok &&
+          !result.data.some(
+            (connection) => connection.provider === initialProvider,
+          )
+        ) {
+          if (initialProvider) {
+            setConnectionError(
+              "The customer's shipping connection is unavailable. Choose an available connection explicitly.",
+            );
+          } else {
+            setProvider(result.data[0]?.provider || "");
+            setService("standard");
+          }
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setConnections([]);
+          setConnectionError("Could not load shipping connections.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [storeId, initialProvider]);
   const [showOverride, setShowOverride] = useState(false);
   const haveCustomerChoice = Boolean(customerCarrier);
 
@@ -864,7 +957,10 @@ function CreateShipmentForm({
         });
         if (!r.ok) {
           setError(r.error);
-          toast.error("Couldn't generate label", r.error?.message ?? "Please try again.");
+          toast.error(
+            "Couldn't generate label",
+            r.error?.message ?? "Please try again.",
+          );
           return;
         }
         if (r.data) {
@@ -884,11 +980,29 @@ function CreateShipmentForm({
         </h3>
         <p className="text-xs text-foreground-tertiary">
           {haveCustomerChoice ? "Picked by customer" : "Default"}:{" "}
-          {CARRIERS.find((c) => c.value === provider)?.label ?? provider}
+          {shippingConnectionName(provider)}
           {" · "}
-          {SERVICE_LEVELS.find((s) => s.value === service)?.label ?? service}
+          {SERVICE_LEVELS.find((s) => s.value === service)?.label ??
+            shippingServiceName(service)}
         </p>
       </div>
+      {connectionError && (
+        <p role="alert" className="text-sm text-danger">
+          {connectionError}
+        </p>
+      )}
+      {connections?.length === 0 && !connectionError && (
+        <p role="status" className="text-sm text-foreground-secondary">
+          Add a pickup location and finish shipping setup in Settings → Shipping
+          before generating a label.
+        </p>
+      )}
+      {provider.startsWith("mark8ly_mock_") && (
+        <p role="status" className="text-sm text-foreground-secondary">
+          Simulation only. Labels are watermarked, status updates are simulated,
+          and no postage or pickup is purchased.
+        </p>
+      )}
       <form onSubmit={submit} className="flex flex-col gap-4">
         {showOverride && (
           <>
@@ -896,14 +1010,24 @@ function CreateShipmentForm({
               <span className="text-xs uppercase tracking-wider text-foreground-tertiary">
                 Carrier
               </span>
-              <Select value={provider} onValueChange={(v) => setProvider(v)}>
+              <Select
+                value={provider}
+                onValueChange={(v) => {
+                  setProvider(v);
+                  setService(
+                    v === customerCarrier && customerService
+                      ? customerService
+                      : "standard",
+                  );
+                }}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="Select carrier" />
                 </SelectTrigger>
                 <SelectContent>
-                  {CARRIERS.map((c) => (
-                    <SelectItem key={c.value} value={c.value}>
-                      {c.label}
+                  {(connections || []).map((c) => (
+                    <SelectItem key={c.provider} value={c.provider}>
+                      {shippingConnectionName(c.provider)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -929,14 +1053,25 @@ function CreateShipmentForm({
           </>
         )}
         {error && (
-          <p role="alert" className="rounded-md border border-[color:var(--signal)]/30 bg-[color:var(--signal)]/[0.06] px-3 py-2 text-sm text-[color:var(--signal)]">
+          <p
+            role="alert"
+            className="rounded-md border border-[color:var(--signal)]/30 bg-[color:var(--signal)]/[0.06] px-3 py-2 text-sm text-[color:var(--signal)]"
+          >
             {error.message}
           </p>
         )}
         <div className="flex items-center gap-3">
           <button
             type="submit"
-            disabled={pending || !provider || !service}
+            disabled={
+              pending ||
+              !provider ||
+              !service ||
+              connections === null ||
+              !connections.some(
+                (connection) => connection.provider === provider,
+              )
+            }
             className="inline-flex items-center gap-2 rounded-md bg-[color:var(--moss-700)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[color:var(--moss-800)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending ? "Generating…" : "Approve & generate label"}

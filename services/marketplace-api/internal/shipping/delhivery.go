@@ -30,6 +30,7 @@ const (
 
 // DelhiveryCarrier implements Carrier for the Delhivery API (India domestic).
 type DelhiveryCarrier struct {
+	managed bool
 	apiKey  string
 	mode    string
 	baseURL string
@@ -230,6 +231,21 @@ func (c *DelhiveryCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rate
 }
 
 func (c *DelhiveryCarrier) CreateShipment(ctx context.Context, in ShipmentRequest) (*Shipment, error) {
+	connection, _, service, selectionErr := DecodeSelection(in.Service)
+	if selectionErr != nil {
+		return nil, selectionErr
+	}
+	if connection != "" && AdapterProvider(connection) != "delhivery" {
+		return nil, fmt.Errorf("delhivery: invalid selected connection")
+	}
+	in.Service = service
+
+	if c.managed {
+		if err := c.UpsertWarehouse(ctx, Warehouse{Name: in.FromAddress.Name, RegisteredName: in.FromAddress.Name, Address: strings.TrimSpace(in.FromAddress.Line1 + " " + in.FromAddress.Line2), City: in.FromAddress.City, Region: in.FromAddress.Region, PinCode: in.FromAddress.PostalCode, CountryCode: in.FromAddress.CountryCode, Phone: in.FromAddress.Phone, Email: in.FromAddress.Email}); err != nil {
+			return nil, fmt.Errorf("delhivery: managed warehouse registration failed: %w", err)
+		}
+	}
+
 	totalWeightGrams := 0
 	for _, item := range in.Items {
 		totalWeightGrams += item.WeightGrams * item.Quantity
@@ -261,7 +277,7 @@ func (c *DelhiveryCarrier) CreateShipment(ctx context.Context, in ShipmentReques
 			Country:     in.ToAddress.CountryCode,
 			Phone:       in.ToAddress.Phone,
 			OrderID:     in.OrderID,
-			PaymentMode: "Pre-paid",
+			PaymentMode: "Prepaid",
 			ProductDesc: productDesc,
 			Weight:      float64(totalWeightGrams),
 		},
@@ -549,7 +565,7 @@ func (c *DelhiveryCarrier) GetTracking(ctx context.Context, trackingNumber strin
 
 	return &Tracking{
 		TrackingNumber: trackingNumber,
-		Status:         MapDelhiveryStatus(shipment.Status.StatusType),
+		Status:         MapDelhiveryScan(shipment.Status.StatusType, shipment.Status.Status),
 		Events:         events,
 	}, nil
 }
@@ -1153,7 +1169,7 @@ func MapDelhiveryStatus(statusType string) string {
 	switch statusType {
 	case "DL":
 		return "delivered"
-	case "RT", "UD":
+	case "RT":
 		return "exception"
 	default:
 		return "in_transit"
@@ -1170,4 +1186,20 @@ func parseDelhiveryETD(etd string) int {
 		return lo
 	}
 	return 7 // safe fallback
+}
+
+// MapDelhiveryScan uses both documented fields: UD covers the normal forward
+// journey, and DL/RTO means returned to sender rather than buyer delivery.
+func MapDelhiveryScan(statusType, status string) string {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "manifested", "not picked":
+		return "pending"
+	case "dispatched":
+		if statusType == "UD" {
+			return "out_for_delivery"
+		}
+	case "rto":
+		return "exception"
+	}
+	return MapDelhiveryStatus(statusType)
 }

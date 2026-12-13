@@ -23,6 +23,7 @@ import (
 // ShippingOptionsHandler serves the public "what does this store ship?"
 // summary. Instantiated in main wire-up alongside ShippingRatesHandler.
 type ShippingOptionsHandler struct {
+	managed  *shipping.ManagedCatalog
 	db       *gorm.DB
 	logger   *slog.Logger
 	delivery *delivery.Service
@@ -86,6 +87,7 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 	ctx := c.Request.Context()
 	storeCountry := strings.ToUpper(strings.TrimSpace(store.CountryCode))
 
+	ownOptions := []shippingOptionResponse{}
 	// Own delivery: one "own" entry naming the enabled options (the same
 	// names /shipping-rates already returns), never a carrier.
 	settings, err := deliverySettings(ctx, h.delivery, store)
@@ -107,18 +109,19 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		if len(names) > 0 {
 			out = append(out, shippingOptionResponse{Carrier: ownCarrier, Services: names, SupportedCountries: []string{storeCountry}})
 		}
-		c.JSON(http.StatusOK, gin.H{"data": out})
-		return
+		if !h.managed.Supports(store.CountryCode) {
+			c.JSON(http.StatusOK, gin.H{"data": out})
+			return
+		}
+		ownOptions = out
 	}
 
 	// Pull every active carrier config for this store. We project the
 	// full shipping.CarrierConfig here; only Provider + Mode are
 	// surfaced to the client, but reusing the model keeps column names
 	// in sync with the migration.
-	var cfgs []shipping.CarrierConfig
-	if err := h.db.WithContext(ctx).
-		Where("store_id = ? AND is_active = true", store.ID).
-		Find(&cfgs).Error; err != nil {
+	cfgs, err := loadCarrierConnections(ctx, h.db, h.managed, store.ID)
+	if err != nil {
 		if h.logger != nil {
 			h.logger.Error("shipping_options: query failed",
 				"store_id", store.ID, "err", err)
@@ -127,9 +130,9 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		return
 	}
 
-	out := make([]shippingOptionResponse, 0, len(cfgs))
+	out := ownOptions
 	for _, cfg := range cfgs {
-		services := serviceLevelsByCarrier[cfg.Provider]
+		services := serviceLevelsByCarrier[shipping.AdapterProvider(cfg.Provider)]
 		if services == nil {
 			services = []string{"standard"}
 		}
@@ -140,7 +143,7 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		// the store's country instead of letting them pick any of the
 		// carrier's regional capabilities.
 		countries := []string{}
-		for _, c := range carrierSupportedCountries[cfg.Provider] {
+		for _, c := range carrierSupportedCountries[shipping.AdapterProvider(cfg.Provider)] {
 			if c == storeCountry {
 				countries = []string{storeCountry}
 				break
@@ -155,4 +158,9 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"data": out})
+}
+
+func (h *ShippingOptionsHandler) WithManagedShipping(catalog *shipping.ManagedCatalog) *ShippingOptionsHandler {
+	h.managed = catalog
+	return h
 }

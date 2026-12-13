@@ -1,0 +1,139 @@
+package shippingconnect
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/mark8ly/marketplace-api/internal/shipping"
+	"github.com/mark8ly/marketplace-api/internal/warehouse"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+)
+
+type Grant struct {
+	ID          string    `gorm:"type:uuid;primaryKey"`
+	TenantID    string    `gorm:"type:uuid;not null"`
+	StoreID     string    `gorm:"type:uuid;not null"`
+	WarehouseID string    `gorm:"type:uuid;not null"`
+	ActorID     string    `gorm:"type:uuid;not null"`
+	Mode        string    `gorm:"not null"`
+	Status      string    `gorm:"not null"`
+	ExpiresAt   time.Time `gorm:"not null"`
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (Grant) TableName() string { return "shipping_connection_grants" }
+
+type Input struct {
+	GrantID string `json:"grant_id"`
+	APIKey  string `json:"api_key"`
+}
+type Output struct {
+	Status string `json:"status,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+type OriginVerifier interface {
+	VerifyOrigin(context.Context, shipping.Address) error
+}
+type Provisioner struct {
+	db         *gorm.DB
+	api        ParameterWriter
+	stage      string
+	fulfilment bool
+	verify     func(string, string) (OriginVerifier, error)
+}
+
+func NewProvisioner(db *gorm.DB, api ParameterWriter, stage string, fulfilment bool, verify func(string, string) (OriginVerifier, error)) *Provisioner {
+	return &Provisioner{db: db.Session(&gorm.Session{Logger: logger.Default.LogMode(logger.Silent)}), api: api, stage: stage, fulfilment: fulfilment, verify: verify}
+}
+
+// Connect accepts only a short-lived grant, never a caller-selected path or tenant.
+func (p *Provisioner) Connect(ctx context.Context, in Input) Output {
+	if _, err := uuid.Parse(in.GrantID); err != nil || !ValidKey(in.APIKey) {
+		return Output{Error: "invalid_request"}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	var grant Grant
+	err := p.db.WithContext(ctx).Where("id=?", in.GrantID).Take(&grant).Error
+	if err != nil {
+		return Output{Error: "invalid_grant"}
+	}
+	if grant.Status == "verified" || grant.Status == "ready" {
+		return Output{Status: grant.Status}
+	}
+	if grant.Status != "pending" || !grant.ExpiresAt.After(time.Now()) {
+		return Output{Error: "grant_unavailable"}
+	}
+	scope := Scope{TenantID: grant.TenantID, StoreID: grant.StoreID, WarehouseID: grant.WarehouseID, Generation: grant.ID, Mode: grant.Mode}
+	if _, err = scope.Parameter(p.stage); err != nil {
+		return Output{Error: "invalid_grant"}
+	}
+	var wh warehouse.Warehouse
+	if !p.authorized(ctx, grant) || p.db.WithContext(ctx).Where("id=? AND tenant_id=? AND store_id=? AND archived_at IS NULL", grant.WarehouseID, grant.TenantID, grant.StoreID).Take(&wh).Error != nil || wh.CountryCode != "AU" {
+		return Output{Error: "invalid_grant"}
+	}
+	claimed := p.db.WithContext(ctx).Model(&Grant{}).Where("id=? AND status='pending' AND expires_at>NOW()", grant.ID).Update("status", "verifying")
+	if claimed.Error != nil || claimed.RowsAffected != 1 {
+		return Output{Error: "grant_unavailable"}
+	}
+	failure := func(code string) Output {
+		p.db.WithContext(ctx).Model(&Grant{}).Where("id=?", grant.ID).Update("status", code)
+		return Output{Error: code}
+	}
+	verifier, err := p.verify(in.APIKey, grant.Mode)
+	if err != nil {
+		return failure("verification_failed")
+	}
+	if err = verifier.VerifyOrigin(ctx, shipping.Address{Line1: wh.Line1, Line2: wh.Line2, City: wh.City, Region: wh.Region, PostalCode: wh.PostalCode, CountryCode: wh.CountryCode}); err != nil {
+		return failure("verification_failed")
+	}
+	var count int64
+	if err = p.db.WithContext(ctx).Model(&shipping.CarrierConfig{}).Where("tenant_id=? AND store_id=? AND provider='shippit'", grant.TenantID, grant.StoreID).Count(&count).Error; err != nil {
+		return failure("storage_failed")
+	}
+	if count != 0 {
+		return failure("already_connected")
+	}
+	// This generation is immutable. A DB failure after SSM success is retained for reconciliation.
+	ref, err := WriteKey(ctx, p.api, p.stage, scope, in.APIKey)
+	if err != nil {
+		return failure("reconciliation_required")
+	}
+	state := "verified"
+	if p.fulfilment {
+		state = "ready"
+	}
+	err = p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var current warehouse.Warehouse
+		if err := tx.Where("id=? AND tenant_id=? AND store_id=? AND archived_at IS NULL", wh.ID, wh.TenantID, wh.StoreID).Take(&current).Error; err != nil {
+			return err
+		}
+		if current.Line1 != wh.Line1 || current.Line2 != wh.Line2 || current.City != wh.City || current.Region != wh.Region || current.PostalCode != wh.PostalCode || current.CountryCode != wh.CountryCode || !p.authorized(ctx, grant) {
+			return errors.New("scope changed")
+		}
+		tenantID, _ := uuid.Parse(grant.TenantID)
+		storeID, _ := uuid.Parse(grant.StoreID)
+		whID, _ := uuid.Parse(grant.WarehouseID)
+		cfg := shipping.CarrierConfig{ID: uuid.MustParse(grant.ID), TenantID: tenantID, StoreID: storeID, Provider: "shippit", APIKey: ref, Mode: grant.Mode, Enabled: p.fulfilment, WarehouseID: &whID, DefaultParcelWeightGrams: 500}
+		if err := tx.Create(&cfg).Error; err != nil {
+			return err
+		}
+		return tx.Model(&Grant{}).Where("id=? AND status='verifying'", grant.ID).Update("status", state).Error
+	})
+	if err != nil {
+		return failure("reconciliation_required")
+	}
+	return Output{Status: state}
+}
+func (p *Provisioner) authorized(ctx context.Context, g Grant) bool {
+	var stores int64
+	if p.db.WithContext(ctx).Table("stores").Where("id=? AND tenant_id=? AND country_code='AU'", g.StoreID, g.TenantID).Count(&stores).Error != nil || stores != 1 {
+		return false
+	}
+	var count int64
+	return p.db.WithContext(ctx).Table("tenant_members").Where("tenant_id=? AND user_id=? AND role='owner'", g.TenantID, g.ActorID).Count(&count).Error == nil && count > 0
+}

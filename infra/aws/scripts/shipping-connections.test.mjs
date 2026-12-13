@@ -38,6 +38,12 @@ test("empty shipping configuration needs no parameter and oversized metadata fai
     provider: "shipengine", mode: "test", simulate: true, scenario: "x".repeat(4096),
   }] }, context), /Standard parameter/);
 });
+test("shipping metadata rejects credential fields before it can enter infrastructure state", () => {
+  const connection = { provider: "shipengine", countries: ["AU"], mode: "test", simulate: true };
+  for (const extra of [{ api_key: "fixture-only" }, { secret_key: "fixture-only" }, { countries: [{ api_key: "fixture-only" }] }]) {
+    assert.throws(() => shippingDeployment("development", { development: [{ ...connection, ...extra }] }, context), /metadata/);
+  }
+});
 test("production refuses simulations and development refuses live connections", () => {
   assert.throws(() =>
     shippingDeployment(

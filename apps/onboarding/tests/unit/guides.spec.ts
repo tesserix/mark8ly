@@ -62,3 +62,12 @@ test.describe("guides content", () => {
     }
   });
 });
+
+test("only a country-specific guide links to a country page", async () => {
+  const { landingForGuide } = await import("../../lib/seo/related");
+  for (const g of GUIDES) {
+    const countryLinks = landingForGuide(g.slug).filter((l) => l.path.startsWith("/sell-online-"));
+    if (g.slug === "accept-upi-payments-online") continue;
+    expect(countryLinks.map((l) => l.path), g.slug).toEqual([]);
+  }
+});

@@ -1,7 +1,7 @@
 # Passkey sign-in for the seller admin — design
 
 Date: 2026-12-14
-Status: draft, awaiting owner approval
+Status: approved by the owner, 2026-12-14
 Next after this: Face ID unlock for the mobile app, and the how-to videos page
 (separate designs).
 

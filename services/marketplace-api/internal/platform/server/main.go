@@ -28,6 +28,9 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mark8ly/marketplace-api/internal/auth/passkey"
+	signinaudit "github.com/mark8ly/marketplace-api/internal/auth/signin/audit"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/usersessions"
 	authzpg "github.com/mark8ly/marketplace-api/internal/authz/pg"
 	platformapi "github.com/mark8ly/marketplace-api/internal/platform"
 	"github.com/mark8ly/marketplace-api/internal/platform/account"
@@ -67,13 +70,15 @@ import (
 const Schema = "platform"
 
 // WithSearchPath points a Postgres URL at the platform schema.
-func WithSearchPath(dbURL string) (string, error) {
+func WithSearchPath(dbURL string) (string, error) { return withSchema(dbURL, Schema) }
+
+func withSchema(dbURL, schema string) (string, error) {
 	u, err := url.Parse(dbURL)
 	if err != nil {
 		return "", fmt.Errorf("platform: parse database url: %w", err)
 	}
 	q := u.Query()
-	q.Set("search_path", Schema)
+	q.Set("search_path", schema)
 	u.RawQuery = q.Encode()
 	return u.String(), nil
 }
@@ -337,9 +342,34 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 
 	var authHandler *auth.Handler
 	if resetProvider != nil || resetCodes != nil {
+		var passkeys auth.PasskeyRemover
+		if cfg.IdentityProvider == "cognito" {
+			// passkeys, auth_identities and user_sessions live in public; conn's search_path is platform.
+			publicURL, perr := withSchema(cfg.DatabaseURL, "public")
+			if perr != nil {
+				panic(perr)
+			}
+			publicConn, perr := db.Open(publicURL)
+			if perr != nil {
+				panic(perr)
+			}
+			publicDB, perr := publicConn.DB()
+			if perr != nil {
+				panic(perr)
+			}
+			passkeys = &passkey.ResetRemover{
+				Store:    passkey.NewStore(publicDB),
+				Sessions: usersessions.NewRepository(publicDB),
+				Pool:     cfg.CognitoSellerPoolID,
+				Tenants:  fga,
+				Emit:     func(ev signinaudit.Event) { auditClient.EmitAsync(audit.Event(ev)) },
+				Logger:   log,
+			}
+		}
 		authSvc := auth.NewService(auth.Config{
 			Admin:             resetProvider,
 			Codes:             resetCodes,
+			Passkeys:          passkeys,
 			Sender:            sender,
 			Loader:            templateLoader,
 			EmailFrom:         emailFrom,

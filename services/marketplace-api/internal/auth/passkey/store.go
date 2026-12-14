@@ -159,6 +159,17 @@ func (s *Store) UserIDForEmail(ctx context.Context, email string) (string, error
 	return id, err
 }
 
+// UserIDForEmailInPool is UserIDForEmail within one Cognito pool, so a shopper
+// with the same email is never matched.
+func (s *Store) UserIDForEmailInPool(ctx context.Context, pool, email string) (string, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM auth_identities WHERE pool = $1 AND lower(email) = lower($2)`, pool, email).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}
+
 // EmailForUser is the sign-in email auth_identities holds for userID.
 func (s *Store) EmailForUser(ctx context.Context, userID string) (string, error) {
 	var email string

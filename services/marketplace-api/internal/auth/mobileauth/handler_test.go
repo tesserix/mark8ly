@@ -36,6 +36,16 @@ func (f *fakePassword) ResetPassword(context.Context, string, string, string) er
 	return f.resetErr
 }
 
+type fakeRemover struct {
+	emails []string
+	err    error
+}
+
+func (f *fakeRemover) RemoveAllForEmail(_ context.Context, email string) (int, error) {
+	f.emails = append(f.emails, email)
+	return 1, f.err
+}
+
 // fakeCompleter behaves like autologin: on a step-up it writes the pending
 // cookie, otherwise it reports the registry row it wrote.
 type fakeCompleter struct {
@@ -102,6 +112,7 @@ func (f *fakeRegistry) Revoke(_ context.Context, id, _ string) error {
 type rig struct {
 	engine   *gin.Engine
 	pw       *fakePassword
+	passkeys *fakeRemover
 	complete *fakeCompleter
 	otp      *fakeOTP
 	mfa      *fakeMFA
@@ -121,6 +132,7 @@ func newRig(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	r := &rig{
+		passkeys: &fakeRemover{},
 		pw:       &fakePassword{uid: "user-1", email: "seller@example.com"},
 		complete: &fakeCompleter{sessions: mgr},
 		otp:      &fakeOTP{},
@@ -135,7 +147,7 @@ func newRig(t *testing.T) *rig {
 	h := New(Config{
 		Password: r.pw, Complete: r.complete, Tenants: r.tenants, EmailOTP: r.otp,
 		MFA: r.mfa, Registry: r.reg, Sessions: mgr, Codec: r.codec,
-		Sellers: r.sellers, Google: r.google, Apple: r.apple,
+		Sellers: r.sellers, Google: r.google, Apple: r.apple, Passkeys: r.passkeys,
 	})
 	r.engine = gin.New()
 	h.Register(r.engine.Group("/auth"))
@@ -308,5 +320,22 @@ func TestVerifierRejectsWebCookie(t *testing.T) {
 	web, _ := mgr.EncodeSession(session.Session{UID: "user-1", TenantID: "t"})
 	if _, err := NewVerifier(NewCodec(mgr)).Verify(context.Background(), web); err == nil {
 		t.Fatal("a web session cookie must not work as a mobile bearer")
+	}
+}
+
+func TestMobileResetRemovesPasskeys(t *testing.T) {
+	r := newRig(t)
+	body := map[string]string{"email": " Seller@Example.com ", "code": "1", "password": "Str0ng!Passw0rd"}
+	if code, _ := r.post(t, "/password/reset", body); code != 200 || len(r.passkeys.emails) != 1 || r.passkeys.emails[0] != "seller@example.com" {
+		t.Fatalf("code %d, removed for %v", code, r.passkeys.emails)
+	}
+	// A remover failure does not fail the reset; a failed reset removes nothing.
+	r.passkeys.err = fmt.Errorf("db down")
+	if code, _ := r.post(t, "/password/reset", body); code != 200 {
+		t.Fatalf("remover failure: %d", code)
+	}
+	r.passkeys.emails, r.pw.resetErr = nil, idperr.ErrInvalidOobCode
+	if code, _ := r.post(t, "/password/reset", body); code != 400 || len(r.passkeys.emails) != 0 {
+		t.Fatalf("bad code: %d, removed %v", code, r.passkeys.emails)
 	}
 }

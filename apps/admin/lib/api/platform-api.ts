@@ -627,7 +627,7 @@ export async function requestPasswordReset(
 }
 
 export type ConfirmPasswordResetResult =
-  | { ok: true }
+  | { ok: true; passkeysRemoved: number }
   | {
       ok: false;
       code:
@@ -659,7 +659,11 @@ export async function confirmPasswordReset(
         ),
       }),
     );
-    if (res.status === 204) return { ok: true };
+    if (res.status === 204) return { ok: true, passkeysRemoved: 0 };
+    if (res.status === 200) {
+      const done: { passkeys_removed?: number } = await res.json().catch(() => ({}));
+      return { ok: true, passkeysRemoved: done.passkeys_removed ?? 0 };
+    }
 
     let body: { error?: string; message?: string } = {};
     try {

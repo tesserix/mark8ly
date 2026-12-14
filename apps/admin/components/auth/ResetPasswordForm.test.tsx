@@ -36,7 +36,7 @@ async function resetPassword() {
 }
 
 beforeEach(() => {
-  confirm.mockReset().mockResolvedValue({ ok: true });
+  confirm.mockReset().mockResolvedValue({ ok: true, passkeysRemoved: 0 });
   search = new URLSearchParams();
 });
 
@@ -74,5 +74,24 @@ describe("ResetPasswordForm success screen", () => {
     await resetPassword();
     expect(screen.getByText(/-admin\.dev\.mark8ly\.com/)).toBeTruthy();
     expect(screen.queryByText(/-admin\.mark8ly\.com/)).toBeNull();
+  });
+});
+
+describe("ResetPasswordForm passkeys line", () => {
+  const line = /the passkeys on your account were removed/i;
+
+  it("shows the passkeys-removed line only when some were removed", async () => {
+    onHost("admin.dev.mark8ly.com");
+    await resetPassword();
+    expect(screen.queryByText(line)).toBeNull();
+  });
+
+  it("says so when passkeys were removed", async () => {
+    onHost("admin.dev.mark8ly.com");
+    confirm.mockResolvedValue({ ok: true, passkeysRemoved: 2 });
+    await resetPassword();
+    expect(
+      screen.getByText("For your safety, the passkeys on your account were removed. You can add a new one after you sign in."),
+    ).toBeTruthy();
   });
 });

@@ -138,6 +138,22 @@ func TestUserIDForEmailIsCaseInsensitive(t *testing.T) {
 	}
 }
 
+func TestUserIDForEmailInPoolIgnoresOtherPools(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	gdb := testdb.NewDB(t)
+	db, _ := gdb.DB()
+	if _, err := db.ExecContext(ctx, `INSERT INTO auth_identities (cognito_sub, pool, user_id, email) VALUES ('sub-s','sellers','u-seller','x@example.com'), ('sub-c','shoppers','u-shopper','x@example.com')`); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.UserIDForEmailInPool(ctx, "sellers", "X@example.com"); err != nil || got != "u-seller" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if _, err := s.UserIDForEmailInPool(ctx, "other", "x@example.com"); !errors.Is(err, passkey.ErrNotFound) {
+		t.Fatalf("other pool: %v", err)
+	}
+}
+
 func TestEmailForUser(t *testing.T) {
 	ctx := context.Background()
 	s := newStore(t)

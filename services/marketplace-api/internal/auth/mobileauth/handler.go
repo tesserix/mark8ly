@@ -32,6 +32,12 @@ type Password interface {
 	ResetPassword(ctx context.Context, email, code, newPassword string) error
 }
 
+// PasskeyRemover removes every passkey of the account with this email and
+// revokes the sessions they started.
+type PasskeyRemover interface {
+	RemoveAllForEmail(ctx context.Context, email string) (int, error)
+}
+
 // Completer runs the post-identity gauntlet. *autologin.Service.
 type Completer interface {
 	CompleteForProvider(ctx context.Context, w http.ResponseWriter, lc autologin.LoginContext) (*autologin.Result, error)
@@ -72,6 +78,8 @@ type Config struct {
 	EmailOTP EmailOTP
 	MFA      MFA
 	Registry Registry
+	// Passkeys, when set, clears the account's passkeys after a password reset.
+	Passkeys PasskeyRemover
 	// Sellers, Google and Apple back native social sign-in; a nil verifier
 	// answers that route with provider_unavailable.
 	Sellers  Sellers
@@ -486,6 +494,12 @@ func (h *Handler) resetPassword(c *gin.Context) {
 	err := h.cfg.Password.ResetPassword(c.Request.Context(), req.Email, req.Code, req.Password)
 	switch {
 	case err == nil:
+		// The reset has succeeded; a failure here is logged, never returned.
+		if h.cfg.Passkeys != nil {
+			if _, rerr := h.cfg.Passkeys.RemoveAllForEmail(c.Request.Context(), strings.TrimSpace(strings.ToLower(req.Email))); rerr != nil {
+				h.cfg.Logger.Error("mobile password reset: remove passkeys", "err", rerr)
+			}
+		}
 		c.JSON(http.StatusOK, gin.H{"data": gin.H{"reset": true}})
 	case errors.Is(err, idperr.ErrInvalidOobCode), errors.Is(err, idperr.ErrUserNotFound):
 		abort(c, http.StatusBadRequest, "invalid_code", "That code isn't right, or it has expired. Request a new one.")

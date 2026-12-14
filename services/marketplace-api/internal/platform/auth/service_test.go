@@ -152,7 +152,7 @@ func TestConfirmPasswordReset_DelegatesToProvider(t *testing.T) {
 	fake := &fakeProvider{}
 	svc := newTestService(fake)
 
-	if err := svc.ConfirmPasswordReset(context.Background(), "", " oob-xyz ", "correct horse battery staple"); err != nil {
+	if _, err := svc.ConfirmPasswordReset(context.Background(), "", " oob-xyz ", "correct horse battery staple"); err != nil {
 		t.Fatalf("ConfirmPasswordReset: %v", err)
 	}
 	if fake.resetOob != "oob-xyz" {
@@ -167,7 +167,7 @@ func TestConfirmPasswordReset_WeakPasswordRejectedBeforeProvider(t *testing.T) {
 	fake := &fakeProvider{}
 	svc := newTestService(fake)
 
-	err := svc.ConfirmPasswordReset(context.Background(), "", "oob-xyz", "short")
+	_, err := svc.ConfirmPasswordReset(context.Background(), "", "oob-xyz", "short")
 	if !errors.Is(err, idperr.ErrWeakPassword) {
 		t.Fatalf("err = %v, want ErrWeakPassword", err)
 	}
@@ -179,7 +179,7 @@ func TestConfirmPasswordReset_WeakPasswordRejectedBeforeProvider(t *testing.T) {
 func TestConfirmPasswordReset_MissingOobCodeRejected(t *testing.T) {
 	svc := newTestService(&fakeProvider{})
 
-	if err := svc.ConfirmPasswordReset(context.Background(), "", "  ", "correct horse battery staple"); err == nil {
+	if _, err := svc.ConfirmPasswordReset(context.Background(), "", "  ", "correct horse battery staple"); err == nil {
 		t.Fatal("expected error for empty oob code")
 	}
 }
@@ -218,13 +218,13 @@ func TestCodeFlow_RequestAndConfirm(t *testing.T) {
 	if codes.sentEmail != "merchant@example.com" || sender.sent != 0 {
 		t.Fatalf("sent to %q, own emails %d", codes.sentEmail, sender.sent)
 	}
-	if err := svc.ConfirmPasswordReset(context.Background(), "Merchant@Example.com", " 123456 ", "correct horse battery staple"); err != nil {
+	if _, err := svc.ConfirmPasswordReset(context.Background(), "Merchant@Example.com", " 123456 ", "correct horse battery staple"); err != nil {
 		t.Fatal(err)
 	}
 	if codes.resetEmail != "merchant@example.com" || codes.resetCode != "123456" || codes.resetPass != "correct horse battery staple" {
 		t.Fatalf("reset got %+v", codes)
 	}
-	if err := svc.ConfirmPasswordReset(context.Background(), " ", "123456", "correct horse battery staple"); err == nil {
+	if _, err := svc.ConfirmPasswordReset(context.Background(), " ", "123456", "correct horse battery staple"); err == nil {
 		t.Fatal("confirm without email must fail in the code flow")
 	}
 }
@@ -233,5 +233,45 @@ func TestCodeFlow_UnknownEmailSuppressesEnumeration(t *testing.T) {
 	svc := NewService(Config{Codes: &fakeCodes{sendErr: idperr.ErrUserNotFound}, Logger: testLogger()})
 	if err := svc.RequestPasswordReset(context.Background(), "nobody@example.com"); err != nil {
 		t.Fatalf("got %v, want nil", err)
+	}
+}
+
+type fakeRemover struct {
+	n     int
+	err   error
+	email string
+}
+
+func (f *fakeRemover) RemoveAllForEmail(_ context.Context, email string) (int, error) {
+	f.email = email
+	return f.n, f.err
+}
+
+func TestConfirmResetRemovesPasskeys(t *testing.T) {
+	rm := &fakeRemover{n: 2}
+	svc := NewService(Config{Codes: &fakeCodes{}, Passkeys: rm, Logger: testLogger()})
+	n, err := svc.ConfirmPasswordReset(context.Background(), " Merchant@Example.com ", "123456", "correct horse battery staple")
+	if err != nil || n != 2 || rm.email != "merchant@example.com" {
+		t.Fatalf("n=%d err=%v email=%q", n, err, rm.email)
+	}
+}
+
+func TestConfirmResetSucceedsWhenRemoverFails(t *testing.T) {
+	svc := NewService(Config{Codes: &fakeCodes{}, Passkeys: &fakeRemover{err: errors.New("db down")}, Logger: testLogger()})
+	n, err := svc.ConfirmPasswordReset(context.Background(), "a@example.com", "123456", "correct horse battery staple")
+	if err != nil || n != 0 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+}
+
+func TestConfirmResetSkipsPasskeysWhenResetFailsOrLinkFlow(t *testing.T) {
+	rm := &fakeRemover{n: 1}
+	svc := NewService(Config{Codes: &fakeCodes{resetErr: idperr.ErrInvalidOobCode}, Passkeys: rm, Logger: testLogger()})
+	if _, err := svc.ConfirmPasswordReset(context.Background(), "a@example.com", "000000", "correct horse battery staple"); err == nil || rm.email != "" {
+		t.Fatalf("err=%v removed for %q", err, rm.email)
+	}
+	link := NewService(Config{Admin: &fakeProvider{}, Passkeys: rm, Logger: testLogger()})
+	if n, err := link.ConfirmPasswordReset(context.Background(), "", "oob", "correct horse battery staple"); err != nil || n != 0 || rm.email != "" {
+		t.Fatalf("link flow n=%d err=%v", n, err)
 	}
 }

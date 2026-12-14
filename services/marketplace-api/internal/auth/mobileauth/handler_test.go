@@ -3,15 +3,19 @@ package mobileauth
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/mark8ly/marketplace-api/internal/auth"
+	"github.com/mark8ly/marketplace-api/internal/auth/passkey"
 	"github.com/mark8ly/marketplace-api/internal/auth/session"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/autologin"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/emailotp"
@@ -34,6 +38,17 @@ func (f *fakePassword) SignIn(context.Context, string, string) (string, string, 
 func (f *fakePassword) SendPasswordResetCode(context.Context, string) error { return f.forgotErr }
 func (f *fakePassword) ResetPassword(context.Context, string, string, string) error {
 	return f.resetErr
+}
+
+type fakeRemover struct {
+	emails []string
+	err    error
+	ctxErr error
+}
+
+func (f *fakeRemover) RemoveAllForEmail(ctx context.Context, email string) (int, error) {
+	f.emails, f.ctxErr = append(f.emails, email), ctx.Err()
+	return 1, f.err
 }
 
 // fakeCompleter behaves like autologin: on a step-up it writes the pending
@@ -82,8 +97,16 @@ type fakeMFA struct{ err error }
 func (f *fakeMFA) Verify(context.Context, string, string) error { return f.err }
 
 type fakeRegistry struct {
-	revoked map[string]bool
-	created int
+	revoked   map[string]bool
+	created   int
+	createdAt map[string]time.Time
+}
+
+func (f *fakeRegistry) CreatedAt(_ context.Context, id, _ string) (time.Time, error) {
+	if at, ok := f.createdAt[id]; ok {
+		return at, nil
+	}
+	return time.Time{}, sql.ErrNoRows
 }
 
 func (f *fakeRegistry) Create(context.Context, usersessions.CreateParams) (string, error) {
@@ -102,6 +125,7 @@ func (f *fakeRegistry) Revoke(_ context.Context, id, _ string) error {
 type rig struct {
 	engine   *gin.Engine
 	pw       *fakePassword
+	passkeys *fakeRemover
 	complete *fakeCompleter
 	otp      *fakeOTP
 	mfa      *fakeMFA
@@ -111,9 +135,13 @@ type rig struct {
 	sellers  *fakeSellers
 	google   *fakeIDToken
 	apple    *fakeIDToken
+	pk       *fakePasskeys
+	demo     bool
 }
 
-func newRig(t *testing.T) *rig {
+func newRig(t *testing.T) *rig { t.Helper(); return newRigWith(t, testRPID) }
+
+func newRigWith(t *testing.T, rpID string) *rig {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	mgr, err := session.NewManager(session.Config{CookieName: "m8_test", EncryptKey: "0123456789abcdef0123456789abcdef"})
@@ -121,6 +149,7 @@ func newRig(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	r := &rig{
+		passkeys: &fakeRemover{},
 		pw:       &fakePassword{uid: "user-1", email: "seller@example.com"},
 		complete: &fakeCompleter{sessions: mgr},
 		otp:      &fakeOTP{},
@@ -131,14 +160,24 @@ func newRig(t *testing.T) *rig {
 		sellers:  &fakeSellers{uid: "user-1", enabled: true},
 		google:   &fakeIDToken{claims: &SocialClaims{Subject: "google-owner", Email: "Seller@Example.com", EmailVerified: true}},
 		apple:    &fakeIDToken{claims: &SocialClaims{Subject: "apple-owner", Email: "seller@example.com", EmailVerified: true}},
+		pk: &fakePasskeys{
+			loginCred: passkey.Credential{ID: "pk-1", UserID: "user-1"},
+			emails:    map[string]string{"user-1": "seller@example.com"},
+		},
 	}
 	h := New(Config{
 		Password: r.pw, Complete: r.complete, Tenants: r.tenants, EmailOTP: r.otp,
 		MFA: r.mfa, Registry: r.reg, Sessions: mgr, Codec: r.codec,
-		Sellers: r.sellers, Google: r.google, Apple: r.apple,
+		Sellers: r.sellers, Google: r.google, Apple: r.apple, Passkeys: r.passkeys,
+		Passkey: PasskeyConfig{
+			RPID: rpID, AndroidCertSHA256: []string{testCert},
+			Ceremonies: r.pk, Store: r.pk, Notifier: r.pk, Audit: r.pk,
+			IsDemo: func(string) bool { return r.demo },
+		},
 	})
 	r.engine = gin.New()
 	h.Register(r.engine.Group("/auth"))
+	h.RegisterMe(r.engine.Group("/me", auth.BearerAuth(NewVerifier(r.codec))))
 	return r
 }
 
@@ -298,7 +337,7 @@ func TestPasswordReset(t *testing.T) {
 		t.Fatalf("weak: %d %v", code, d)
 	}
 	r.pw.resetErr = nil
-	if code, _ := r.post(t, "/password/reset", map[string]string{"email": "a@b.c", "code": "1", "password": "Str0ng!Passw0rd"}); code != 200 {
+	if code, _ := r.post(t, "/password/reset", map[string]string{"email": "a@b.c", "code": "1", "password": "pw"}); code != 200 {
 		t.Fatalf("reset: %d", code)
 	}
 }
@@ -308,5 +347,35 @@ func TestVerifierRejectsWebCookie(t *testing.T) {
 	web, _ := mgr.EncodeSession(session.Session{UID: "user-1", TenantID: "t"})
 	if _, err := NewVerifier(NewCodec(mgr)).Verify(context.Background(), web); err == nil {
 		t.Fatal("a web session cookie must not work as a mobile bearer")
+	}
+}
+
+func TestMobileResetRemovesPasskeys(t *testing.T) {
+	r := newRig(t)
+	body := map[string]string{"email": " Seller@Example.com ", "code": "1", "password": "pw"}
+	if code, _ := r.post(t, "/password/reset", body); code != 200 || len(r.passkeys.emails) != 1 || r.passkeys.emails[0] != "seller@example.com" {
+		t.Fatalf("code %d, removed for %v", code, r.passkeys.emails)
+	}
+	// A remover failure does not fail the reset; a failed reset removes nothing.
+	r.passkeys.err = fmt.Errorf("db down")
+	if code, _ := r.post(t, "/password/reset", body); code != 200 {
+		t.Fatalf("remover failure: %d", code)
+	}
+	r.passkeys.emails, r.pw.resetErr = nil, idperr.ErrInvalidOobCode
+	if code, _ := r.post(t, "/password/reset", body); code != 400 || len(r.passkeys.emails) != 0 {
+		t.Fatalf("bad code: %d, removed %v", code, r.passkeys.emails)
+	}
+}
+
+func TestMobileResetRemovesPasskeysEvenWhenRequestCancelled(t *testing.T) {
+	r := newRig(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	b, _ := json.Marshal(map[string]string{"email": "seller@example.com", "code": "1", "password": "pw"})
+	req := httptest.NewRequest(http.MethodPost, "/auth/password/reset", bytes.NewReader(b)).WithContext(ctx)
+	req.Header.Set("Content-Type", "application/json")
+	r.engine.ServeHTTP(httptest.NewRecorder(), req)
+	if len(r.passkeys.emails) != 1 || r.passkeys.ctxErr != nil {
+		t.Fatalf("removed %v, remover ctx err %v", r.passkeys.emails, r.passkeys.ctxErr)
 	}
 }

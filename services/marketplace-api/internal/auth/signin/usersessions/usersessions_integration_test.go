@@ -4,8 +4,10 @@ package usersessions_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/deviceguard"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/usersessions"
@@ -69,5 +71,120 @@ func TestRegistryAgainstUserSessions(t *testing.T) {
 	}
 	if rows, _ := repo.ListForUser(ctx, "u-2"); len(rows) != 1 {
 		t.Fatal("revoke-all touched another user")
+	}
+}
+
+// Removing a passkey ends the sessions it started and no others.
+func TestRevokeByPasskeyOnlyThatPasskey(t *testing.T) {
+	ctx := context.Background()
+	gdb := testdb.NewDB(t, "public.user_sessions", "public.passkeys")
+	db, err := gdb.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := usersessions.NewRepository(db)
+	// The passkey row is still there: only the revocation ends these sessions.
+	var passkey string
+	if err := db.QueryRowContext(ctx, `INSERT INTO public.passkeys (user_id, credential_id, public_key, name) VALUES ('u-1', 'cred-1', 'pk', 'Mac') RETURNING id`).Scan(&passkey); err != nil {
+		t.Fatal(err)
+	}
+
+	var ids []string
+	for _, p := range []string{passkey, passkey, ""} {
+		id, err := repo.Create(ctx, usersessions.CreateParams{UserID: "u-1", TenantID: "t-1", PasskeyID: p})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	// Another user's session from the same passkey id must survive.
+	other, err := repo.Create(ctx, usersessions.CreateParams{UserID: "u-2", TenantID: "t-1", PasskeyID: passkey})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	n, err := repo.RevokeByPasskey(ctx, "u-1", passkey)
+	if err != nil || n != 2 {
+		t.Fatalf("RevokeByPasskey = %d, %v; want 2", n, err)
+	}
+	for i, want := range []bool{false, false, true} {
+		if ok, _ := repo.IsActive(ctx, ids[i], "u-1"); ok != want {
+			t.Errorf("session %d active = %v, want %v", i, ok, want)
+		}
+	}
+	if ok, _ := repo.IsActive(ctx, other, "u-2"); !ok {
+		t.Error("revoked another user's session")
+	}
+}
+
+// CreatedAt answers only for the owner of the row.
+func TestCreatedAtOwnerOnly(t *testing.T) {
+	ctx := context.Background()
+	gdb := testdb.NewDB(t, "public.user_sessions")
+	db, err := gdb.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := usersessions.NewRepository(db)
+	before := time.Now().Add(-time.Minute)
+	id, err := repo.Create(ctx, usersessions.CreateParams{UserID: "u-1", TenantID: "t-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	at, err := repo.CreatedAt(ctx, id, "u-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at.Before(before) || at.After(time.Now().Add(time.Minute)) {
+		t.Errorf("CreatedAt = %v, not around now", at)
+	}
+	if _, err := repo.CreatedAt(ctx, id, "u-2"); !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("other user: err = %v, want sql.ErrNoRows", err)
+	}
+}
+
+// A passkey sign-in that finishes while its passkey is being removed leaves a
+// row naming a passkey that no longer exists: that row is not a live session.
+func TestSessionOfRemovedPasskeyIsNotActive(t *testing.T) {
+	ctx := context.Background()
+	gdb := testdb.NewDB(t, "public.user_sessions", "public.passkeys")
+	db, err := gdb.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := usersessions.NewRepository(db)
+	var live string
+	if err := db.QueryRowContext(ctx, `INSERT INTO public.passkeys (user_id, credential_id, public_key, name) VALUES ('u-1', 'cred-live', 'pk', 'Mac') RETURNING id`).Scan(&live); err != nil {
+		t.Fatal(err)
+	}
+	const gone = "6f1c2b0e-4a1d-4c35-9b0a-2d7c1e5f8a90"
+
+	orphan, err := repo.Create(ctx, usersessions.CreateParams{UserID: "u-1", TenantID: "t-1", PasskeyID: gone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withKey, err := repo.Create(ctx, usersessions.CreateParams{UserID: "u-1", TenantID: "t-1", PasskeyID: live})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := repo.Create(ctx, usersessions.CreateParams{UserID: "u-1", TenantID: "t-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, err := repo.IsActive(ctx, orphan, "u-1"); err != nil || ok {
+		t.Errorf("orphan IsActive = %v, %v; want false", ok, err)
+	}
+	if _, err := repo.CreatedAt(ctx, orphan, "u-1"); !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("orphan CreatedAt err = %v, want sql.ErrNoRows", err)
+	}
+	for _, id := range []string{withKey, plain} {
+		if ok, err := repo.IsActive(ctx, id, "u-1"); err != nil || !ok {
+			t.Errorf("%s IsActive = %v, %v; want true", id, ok, err)
+		}
+		if _, err := repo.CreatedAt(ctx, id, "u-1"); err != nil {
+			t.Errorf("%s CreatedAt: %v", id, err)
+		}
 	}
 }

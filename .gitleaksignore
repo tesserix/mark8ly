@@ -15,3 +15,22 @@
 # Test-only AES key fixture (0123456789abcdef repeated) in the Google sign-in tests; not a credential.
 d1112978d31abc83d6f269d8858e1553f4062750:services/marketplace-api/cmd/marketplace-api/wiring_auth_test.go:generic-api-key:143
 d1112978d31abc83d6f269d8858e1553f4062750:services/marketplace-api/internal/auth/google/state_test.go:generic-api-key:10
+
+# Passkey branch: generic-api-key matches that are not secrets. Public WebAuthn
+# authenticator AAGUIDs (ceremony.go), browser/app storage key names (passkey-offer),
+# and test fixtures (fake Android key-hash origins, a fixed UUID). Exact occurrences only.
+e208abc857ead399d9338cdb413a58a371fd9bcb:services/marketplace-api/internal/auth/passkey/origin_test.go:generic-api-key:16
+e208abc857ead399d9338cdb413a58a371fd9bcb:services/marketplace-api/internal/auth/passkey/handler_test.go:generic-api-key:553
+a7f3ff71b3f2e3fd21b19b7443912d23426eaa53:apps/mobile-admin/__tests__/passkey-offer.test.ts:generic-api-key:20
+a7f3ff71b3f2e3fd21b19b7443912d23426eaa53:apps/mobile-admin/lib/passkey-offer.ts:generic-api-key:11
+945a9e4ce81af92cf69b5a5868263d65a4c56aee:apps/admin/lib/auth/passkey-offer.test.ts:generic-api-key:5
+945a9e4ce81af92cf69b5a5868263d65a4c56aee:apps/admin/lib/auth/passkey-offer.ts:generic-api-key:7
+971c40f38c1c85817dfffc3c16c4790b35e050bc:services/marketplace-api/internal/auth/passkey/origin_test.go:generic-api-key:63
+971c40f38c1c85817dfffc3c16c4790b35e050bc:services/marketplace-api/internal/auth/mobileauth/passkey_test.go:generic-api-key:23
+a09651a115f466b060c637cbb050745cd8f80fad:services/marketplace-api/internal/auth/signin/usersessions/usersessions_integration_test.go:generic-api-key:86
+e8c0fd517eac9f81cfe1bd321c54c23719483a36:services/marketplace-api/internal/auth/passkey/origin_test.go:generic-api-key:20
+e8c0fd517eac9f81cfe1bd321c54c23719483a36:services/marketplace-api/internal/auth/passkey/ceremony.go:generic-api-key:220
+e8c0fd517eac9f81cfe1bd321c54c23719483a36:services/marketplace-api/internal/auth/passkey/ceremony.go:generic-api-key:221
+e8c0fd517eac9f81cfe1bd321c54c23719483a36:services/marketplace-api/internal/auth/passkey/ceremony.go:generic-api-key:222
+e8c0fd517eac9f81cfe1bd321c54c23719483a36:services/marketplace-api/internal/auth/passkey/ceremony.go:generic-api-key:227
+e8c0fd517eac9f81cfe1bd321c54c23719483a36:services/marketplace-api/internal/auth/passkey/ceremony_test.go:generic-api-key:259

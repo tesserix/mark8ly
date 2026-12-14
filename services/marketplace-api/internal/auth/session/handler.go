@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -28,13 +30,22 @@ type MFAVerifier interface {
 	Verify(ctx context.Context, userID, code string) error
 }
 
+// SessionRegistry is the user_sessions table. *usersessions.Repository.
+type SessionRegistry interface {
+	Create(ctx context.Context, p usersessions.CreateParams) (string, error)
+	IsActive(ctx context.Context, id, userID string) (bool, error)
+	ListForUser(ctx context.Context, userID string) ([]usersessions.Session, error)
+	Revoke(ctx context.Context, id, userID string) error
+	RevokeAllForUser(ctx context.Context, userID string) error
+}
+
 // Handler is the HTTP layer for session introspection and logout. Lives
 // in the same package as Manager because these routes are the only two
 // callers of Read/Clear outside the autologin mint path.
 type Handler struct {
 	mgr      *Manager
 	fga      FGAChecker // may be nil in dev if OpenFGA init failed
-	registry *usersessions.Repository
+	registry SessionRegistry
 	mfa      MFAVerifier
 	audit    *audit.Client // optional — emits user.signed_out / user.mfa_completed
 	logger   *slog.Logger
@@ -57,7 +68,7 @@ func NewHandler(mgr *Manager, fga FGAChecker) *Handler {
 
 // WithRegistry wires the user_sessions registry + logger. Nil-safe:
 // the list/revoke endpoints return empty / no-op when registry is nil.
-func (h *Handler) WithRegistry(r *usersessions.Repository, logger *slog.Logger) *Handler {
+func (h *Handler) WithRegistry(r SessionRegistry, logger *slog.Logger) *Handler {
 	h.registry = r
 	h.logger = logger
 	return h
@@ -124,6 +135,9 @@ type sessionResponse struct {
 	Email    string `json:"email"`
 	TenantID string `json:"tenant_id"`
 	StoreID  string `json:"store_id,omitempty"`
+	// SessionID lets the admin carry the registry row across the
+	// custom-domain handoff, so that cookie stays revocable too.
+	SessionID string `json:"session_id,omitempty"`
 }
 
 // getSession reads the session cookie and returns its payload. The
@@ -146,6 +160,27 @@ func (h *Handler) getSession(c *gin.Context) {
 		})
 		return
 	}
+	if s != nil && s.SessionID != "" && h.registry != nil {
+		// Cookies minted before they carried a SessionID skip this and
+		// are accepted as before, so a deploy does not sign everyone out.
+		active, err := h.registry.IsActive(c.Request.Context(), s.SessionID, s.UID)
+		switch {
+		case err != nil:
+			// Fail open: sign-in availability must not hinge on this lookup.
+			if h.logger != nil {
+				h.logger.Error("session: registry check failed", "err", err)
+			}
+		case !active:
+			// Revoked from the session list (or by removing a passkey).
+			// A custom admin host's cookie was minted on that host.
+			if host := requestHost(c); IsAdminCustomHost(host) {
+				h.mgr.ClearWithDomain(c.Writer, host)
+			} else {
+				h.mgr.Clear(c.Writer)
+			}
+			s = nil
+		}
+	}
 	if s == nil {
 		// No cookie on the request at all. Distinct from an invalid one
 		// so the client can tell "never logged in" from "session died."
@@ -158,12 +193,26 @@ func (h *Handler) getSession(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": sessionResponse{
-			UserID:   s.UID,
-			Email:    s.Email,
-			TenantID: s.TenantID,
-			StoreID:  s.StoreID,
+			UserID:    s.UID,
+			Email:     s.Email,
+			TenantID:  s.TenantID,
+			StoreID:   s.StoreID,
+			SessionID: s.SessionID,
 		},
 	})
+}
+
+// requestHost is the host the browser addressed, port stripped. Only used
+// to pick a cookie Domain to clear, so a spoofed value can do no harm.
+func requestHost(c *gin.Context) string {
+	host := c.GetHeader("X-Forwarded-Host")
+	if host == "" {
+		host = c.Request.Host
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.ToLower(host)
 }
 
 // mfaChallengeRequest is the body shape for POST /auth/mfa-challenge.
@@ -240,10 +289,29 @@ func (h *Handler) mfaChallenge(c *gin.Context) {
 		return
 	}
 
+	// Best-effort, before the cookie so the cookie can carry the row id
+	// and be revoked from the session list. A failed write still signs
+	// the user in, just with a cookie that names no row.
+	var sid string
+	if h.registry != nil {
+		id, err := h.registry.Create(c.Request.Context(), usersessions.CreateParams{
+			UserID:    pending.UID,
+			TenantID:  pending.TenantID,
+			Device:    "Browser",
+			IPAddress: c.ClientIP(),
+			UserAgent: c.Request.UserAgent(),
+		})
+		if err != nil && h.logger != nil {
+			h.logger.Warn("mfa-challenge: session registry write failed", "err", err, "user_id", pending.UID)
+		}
+		sid = id
+	}
+
 	if err := h.mgr.Mint(c.Writer, Session{
-		UID:      pending.UID,
-		Email:    pending.Email,
-		TenantID: pending.TenantID,
+		UID:       pending.UID,
+		Email:     pending.Email,
+		TenantID:  pending.TenantID,
+		SessionID: sid,
 	}); err != nil {
 		if h.logger != nil {
 			h.logger.Error("mfa-challenge: mint", "err", err, "user_id", pending.UID)
@@ -500,6 +568,7 @@ func (h *Handler) switchTenant(c *gin.Context) {
 		IssuedAt:    now,
 		ExpiresAt:   existing.ExpiresAt,
 		AuthContext: existing.AuthContext,
+		SessionID:   existing.SessionID,
 	}
 	if err := h.mgr.Mint(c.Writer, next); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -557,6 +626,7 @@ func (h *Handler) switchStore(c *gin.Context) {
 		IssuedAt:    now,
 		ExpiresAt:   existing.ExpiresAt,
 		AuthContext: existing.AuthContext,
+		SessionID:   existing.SessionID,
 	}
 	if err := h.mgr.Mint(c.Writer, next); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{

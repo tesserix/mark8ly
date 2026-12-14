@@ -100,6 +100,9 @@ export default $config({
     const region = "ap-south-1";
     const account = ACCOUNTS[stage];
     const ssmPrefix = `/mark8ly/${stage}`;
+    // Every key the Android admin app may be installed with, per stage: the upload key AND Google Play's
+    // app-signing key. Empty keeps Android passkeys off (API accepts no Android origin, assetlinks serves []).
+    const androidAdminCerts: string[] = JSON.parse(readFileSync(`${$cli.paths.root}/android-admin-certs.json`, "utf8"))[stage];
     const {shippingDeployment} = await import("./scripts/shipping-connections.mjs");
     const managedShipping = shippingDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shipping-connections.json`, "utf8")), {region, account});
     const { shippitSandboxDeployment } = await import("./scripts/shippit-sandbox.mjs");
@@ -628,6 +631,8 @@ export default $config({
       // Merchant app native sign-in: public OAuth client ids, not secrets.
       ...(mobileGoogleClientIds.length ? { MOBILE_GOOGLE_CLIENT_IDS: mobileGoogleClientIds.join(",") } : {}),
       MOBILE_APPLE_BUNDLE_IDS: "com.mark8ly.admin",
+      WEBAUTHN_RP_ID: base,
+      WEBAUTHN_ANDROID_CERT_SHA256: androidAdminCerts.join(","),
       // The App Review account skips the new-device emailed code: the
       // reviewer can't read our mailbox. Exact address, nothing else.
       DEMO_LOGIN_EMAILS: "demo+appreview@mark8ly.com",
@@ -1162,6 +1167,7 @@ export default $config({
         PLATFORM_API_URL: $interpolate`${adminUrl}/platform`,
         BASE_URL: `https://${base}`,
         NEXT_PUBLIC_ADMIN_URL_TEMPLATE: `https://{slug}-admin.${base}`,
+        ANDROID_ADMIN_CERT_SHA256: androidAdminCerts.join(","),
       },
       {},
     );

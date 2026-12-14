@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // Pins SignInForm:
@@ -14,11 +14,34 @@ const confirmEmailOTPLogin = vi.fn();
 const resendEmailOTPCode = vi.fn();
 const push = vi.fn();
 
+const beginPasskeySignIn = vi.fn();
+const finishPasskeySignIn = vi.fn();
+
 vi.mock("@/app/login/actions", () => ({
   signInWithPassword: (...args: unknown[]) => signInWithPassword(...args),
   confirmMFALogin: vi.fn(),
   confirmEmailOTPLogin: (...args: unknown[]) => confirmEmailOTPLogin(...args),
   resendEmailOTPCode: (...args: unknown[]) => resendEmailOTPCode(...args),
+  beginPasskeySignIn: (...args: unknown[]) => beginPasskeySignIn(...args),
+  finishPasskeySignIn: (...args: unknown[]) => finishPasskeySignIn(...args),
+}));
+
+const webauthn = vi.hoisted(() => ({
+  browserSupportsWebAuthn: vi.fn(),
+  browserSupportsWebAuthnAutofill: vi.fn(),
+  startAuthentication: vi.fn(),
+  cancelCeremony: vi.fn(),
+}));
+vi.mock("@simplewebauthn/browser", () => ({
+  browserSupportsWebAuthn: webauthn.browserSupportsWebAuthn,
+  browserSupportsWebAuthnAutofill: webauthn.browserSupportsWebAuthnAutofill,
+  startAuthentication: webauthn.startAuthentication,
+  WebAuthnAbortService: { cancelCeremony: webauthn.cancelCeremony },
+}));
+
+const markPasskeyDone = vi.fn();
+vi.mock("@/lib/auth/passkey-offer", () => ({
+  markPasskeyDone: () => markPasskeyDone(),
 }));
 
 const startCognitoGoogleSignIn = vi.fn();
@@ -49,8 +72,10 @@ beforeEach(() => {
   assign.mockReset();
   Object.defineProperty(window, "location", {
     writable: true,
-    value: { assign, origin: "https://admin.mark8ly.com" },
+    value: { assign, origin: "https://admin.mark8ly.com", host: "admin.mark8ly.com" },
   });
+  webauthn.browserSupportsWebAuthn.mockReturnValue(true);
+  webauthn.browserSupportsWebAuthnAutofill.mockResolvedValue(false);
 });
 
 async function fillAndSubmit() {
@@ -241,6 +266,215 @@ describe("SignInForm — Google (NEXT_PUBLIC_GOOGLE_SIGNIN)", () => {
 
     expect(assign).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^password$/i)).toBeTruthy();
+  });
+});
+
+describe("SignInForm — passkey", () => {
+  const passkeyButton = () => screen.queryByRole("button", { name: /sign in with a passkey/i });
+  const assertion = { id: "cred-1", type: "public-key" };
+
+  function beginOk() {
+    beginPasskeySignIn.mockResolvedValue({
+      ok: true,
+      data: { challengeId: "ch-1", options: { challenge: "abc" } },
+    });
+  }
+
+  it("shows the passkey button on a mark8ly host", () => {
+    render(<SignInForm />);
+    expect(passkeyButton()).toBeInTheDocument();
+    expect(screen.getByLabelText(/email address/i)).toHaveAttribute("autocomplete", "username webauthn");
+  });
+
+  it("hides it on a custom admin domain", () => {
+    Object.defineProperty(window, "location", {
+      writable: true,
+      value: { assign, origin: "https://admin.bondi.com.au", host: "admin.bondi.com.au" },
+    });
+    render(<SignInForm />);
+    expect(passkeyButton()).toBeNull();
+    expect(screen.getByLabelText(/email address/i)).toHaveAttribute("autocomplete", "email");
+  });
+
+  it("hides it when WebAuthn is unsupported", () => {
+    webauthn.browserSupportsWebAuthn.mockReturnValue(false);
+    render(<SignInForm />);
+    expect(passkeyButton()).toBeNull();
+    expect(screen.getByLabelText(/email address/i)).toHaveAttribute("autocomplete", "email");
+  });
+
+  it("signs in and routes like a password sign-in", async () => {
+    beginOk();
+    webauthn.startAuthentication.mockResolvedValue(assertion);
+    finishPasskeySignIn.mockResolvedValue({
+      ok: true,
+      data: { tenantId: "t1", multipleTenants: true, mfaRequired: false, emailOtpRequired: false },
+    });
+
+    render(<SignInForm />);
+    await userEvent.click(passkeyButton()!);
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/pick-tenant"));
+    expect(webauthn.startAuthentication).toHaveBeenCalledWith({
+      optionsJSON: { challenge: "abc" },
+      useBrowserAutofill: false,
+    });
+    expect(finishPasskeySignIn).toHaveBeenCalledWith({ challengeId: "ch-1", credential: assertion });
+    expect(markPasskeyDone).toHaveBeenCalledOnce();
+    expect(signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("goes to the returnUrl after a passkey sign-in", async () => {
+    beginOk();
+    webauthn.startAuthentication.mockResolvedValue(assertion);
+    finishPasskeySignIn.mockResolvedValue({
+      ok: true,
+      data: { tenantId: "t1", multipleTenants: false, mfaRequired: false, emailOtpRequired: false },
+    });
+
+    render(<SignInForm returnUrl="https://bondi-admin.dev.mark8ly.com/orders" />);
+    await userEvent.click(passkeyButton()!);
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://bondi-admin.dev.mark8ly.com/orders"));
+  });
+
+  it("a cancelled prompt shows no error", async () => {
+    beginOk();
+    webauthn.startAuthentication.mockRejectedValue(
+      Object.assign(new Error("The operation either timed out or was not allowed."), { name: "NotAllowedError" }),
+    );
+
+    render(<SignInForm />);
+    await userEvent.click(passkeyButton()!);
+
+    await waitFor(() => expect(webauthn.startAuthentication).toHaveBeenCalled());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(finishPasskeySignIn).not.toHaveBeenCalled();
+    expect(markPasskeyDone).not.toHaveBeenCalled();
+  });
+
+  it("any other failure shows the passkey message", async () => {
+    beginOk();
+    webauthn.startAuthentication.mockRejectedValue(
+      Object.assign(new Error("boom"), { name: "UnknownError" }),
+    );
+
+    render(<SignInForm />);
+    await userEvent.click(passkeyButton()!);
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe(
+        "That passkey didn't work. Try again or use your password.",
+      ),
+    );
+  });
+
+  it("hides the button for good when passkeys are off on this stage", async () => {
+    beginPasskeySignIn.mockResolvedValue({ ok: false, code: "not_found", message: "" });
+
+    render(<SignInForm />);
+    await userEvent.click(passkeyButton()!);
+
+    await waitFor(() => expect(passkeyButton()).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(webauthn.startAuthentication).not.toHaveBeenCalled();
+  });
+
+  it("starts an autofill request on mount and cancels it on password submit", async () => {
+    webauthn.browserSupportsWebAuthnAutofill.mockResolvedValue(true);
+    beginOk();
+    webauthn.startAuthentication.mockReturnValue(new Promise(() => {}));
+    signInWithPassword.mockResolvedValue({
+      ok: true,
+      data: { tenantId: "t1", multipleTenants: false, mfaRequired: false, emailOtpRequired: false },
+    });
+
+    render(<SignInForm />);
+    await waitFor(() =>
+      expect(webauthn.startAuthentication).toHaveBeenCalledWith({
+        optionsJSON: { challenge: "abc" },
+        useBrowserAutofill: true,
+      }),
+    );
+
+    await fillAndSubmit();
+    expect(webauthn.cancelCeremony).toHaveBeenCalled();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+  });
+
+  describe("autofill challenge refresh", () => {
+    const autofillCalls = () =>
+      webauthn.startAuthentication.mock.calls.filter(([o]) => o.useBrowserAutofill).length;
+
+    async function mountWithAutofill() {
+      webauthn.browserSupportsWebAuthnAutofill.mockResolvedValue(true);
+      beginOk();
+      webauthn.startAuthentication.mockReturnValue(new Promise(() => {}));
+      render(<SignInForm />);
+      await waitFor(() => expect(autofillCalls()).toBe(1));
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(0);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("focusing the email field after 4 minutes starts a fresh request", async () => {
+      await mountWithAutofill();
+      vi.setSystemTime(4 * 60_000 + 1_000);
+      fireEvent.focus(screen.getByLabelText(/email address/i));
+      await waitFor(() => expect(autofillCalls()).toBe(2));
+      expect(beginPasskeySignIn).toHaveBeenCalledTimes(2);
+    });
+
+    it("focusing within the first minute keeps the open request", async () => {
+      await mountWithAutofill();
+      vi.setSystemTime(60_000);
+      fireEvent.focus(screen.getByLabelText(/email address/i));
+      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(beginPasskeySignIn).toHaveBeenCalledTimes(1);
+      expect(autofillCalls()).toBe(1);
+    });
+
+    it("re-arms autofill after a picked passkey is refused", async () => {
+      webauthn.browserSupportsWebAuthnAutofill.mockResolvedValue(true);
+      beginOk();
+      webauthn.startAuthentication
+        .mockResolvedValueOnce(assertion)
+        .mockReturnValue(new Promise(() => {}));
+      finishPasskeySignIn.mockResolvedValue({
+        ok: false,
+        code: "challenge_expired",
+        message: "That passkey didn't work. Try again or use your password.",
+      });
+
+      render(<SignInForm />);
+
+      await waitFor(() => expect(autofillCalls()).toBe(2));
+      expect(beginPasskeySignIn).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("alert").textContent).toMatch(/passkey didn't work/i);
+    });
+
+    it("the button still cancels the autofill request", async () => {
+      await mountWithAutofill();
+      webauthn.cancelCeremony.mockClear();
+      await userEvent.click(passkeyButton()!);
+      expect(webauthn.cancelCeremony).toHaveBeenCalled();
+      await waitFor(() =>
+        expect(webauthn.startAuthentication).toHaveBeenLastCalledWith({
+          optionsJSON: { challenge: "abc" },
+          useBrowserAutofill: false,
+        }),
+      );
+    });
+  });
+
+  it("does not start an autofill request without autofill support", async () => {
+    render(<SignInForm />);
+    await waitFor(() => expect(webauthn.browserSupportsWebAuthnAutofill).toHaveBeenCalled());
+    expect(beginPasskeySignIn).not.toHaveBeenCalled();
   });
 });
 

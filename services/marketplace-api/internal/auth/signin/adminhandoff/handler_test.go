@@ -221,3 +221,75 @@ func TestMint_RejectsFGAError(t *testing.T) {
 		t.Errorf("status: got %d want 500", w.Code)
 	}
 }
+
+type fakeRegistry struct {
+	active map[string]bool
+	err    error
+}
+
+func (f *fakeRegistry) IsActive(_ context.Context, id, _ string) (bool, error) {
+	return f.active[id], f.err
+}
+
+func TestMint_CarriesSessionID(t *testing.T) {
+	minter := &fakeMinter{}
+	h := adminhandoff.NewHandler(adminhandoff.Config{
+		HMACKey: testKey, FGA: &fakeFGA{allow: true}, Sessions: minter,
+		Registry: &fakeRegistry{active: map[string]bool{"sid-1": true}},
+	})
+	claims := handlerClaims()
+	claims.SessionID = "sid-1"
+	w := postCode(t, makeRouter(h), mintCode(t, claims, testKey))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d, body=%s", w.Code, w.Body.String())
+	}
+	if minter.gotS.SessionID != "sid-1" {
+		t.Errorf("SessionID = %q, want sid-1", minter.gotS.SessionID)
+	}
+}
+
+// A revoked session must not be able to start a new custom-domain one.
+func TestMint_RefusesRevokedSessionID(t *testing.T) {
+	minter := &fakeMinter{}
+	h := adminhandoff.NewHandler(adminhandoff.Config{
+		HMACKey: testKey, FGA: &fakeFGA{allow: true}, Sessions: minter,
+		Registry: &fakeRegistry{active: map[string]bool{}},
+	})
+	claims := handlerClaims()
+	claims.SessionID = "sid-gone"
+	w := postCode(t, makeRouter(h), mintCode(t, claims, testKey))
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status %d, want 401; body=%s", w.Code, w.Body.String())
+	}
+	if minter.called {
+		t.Error("minted a session for a revoked sid")
+	}
+}
+
+func TestMint_RegistryErrorFailsOpen(t *testing.T) {
+	minter := &fakeMinter{}
+	h := adminhandoff.NewHandler(adminhandoff.Config{
+		HMACKey: testKey, FGA: &fakeFGA{allow: true}, Sessions: minter,
+		Registry: &fakeRegistry{err: errors.New("db down")},
+	})
+	claims := handlerClaims()
+	claims.SessionID = "sid-1"
+	if w := postCode(t, makeRouter(h), mintCode(t, claims, testKey)); w.Code != http.StatusOK {
+		t.Fatalf("status %d, want 200 (fail open)", w.Code)
+	}
+}
+
+// Codes minted before session_id existed still redeem.
+func TestMint_CodeWithoutSessionIDStillWorks(t *testing.T) {
+	minter := &fakeMinter{}
+	h := adminhandoff.NewHandler(adminhandoff.Config{
+		HMACKey: testKey, FGA: &fakeFGA{allow: true}, Sessions: minter,
+		Registry: &fakeRegistry{active: map[string]bool{}},
+	})
+	if w := postCode(t, makeRouter(h), mintCode(t, handlerClaims(), testKey)); w.Code != http.StatusOK {
+		t.Fatalf("status %d, want 200", w.Code)
+	}
+	if minter.gotS.SessionID != "" {
+		t.Errorf("SessionID = %q, want empty", minter.gotS.SessionID)
+	}
+}

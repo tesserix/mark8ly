@@ -1,16 +1,24 @@
 "use client";
 
-// Returning-user sign-in for the admin app. Two paths:
+// Returning-user sign-in for the admin app. Three paths:
 //
 //   1. Email + password — the signInWithPassword server action
 //      (marketplace-api /auth/login, Cognito).
 //   2. Continue with Google (when NEXT_PUBLIC_GOOGLE_SIGNIN=true) — a
 //      full-page navigation to Google, returning at /auth/google/callback.
+//   3. A passkey — the button or browser autofill, through the
+//      begin/finishPasskeySignIn server actions.
 //
-// Both paths land at /dashboard on success (or /pick-tenant when the user
+// All paths land at /dashboard on success (or /pick-tenant when the user
 // belongs to multiple stores).
 
-import { useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
+import {
+  browserSupportsWebAuthn,
+  browserSupportsWebAuthnAutofill,
+  startAuthentication,
+  WebAuthnAbortService,
+} from "@simplewebauthn/browser";
 import { useHydrated } from "@/lib/use-hydrated";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,13 +35,27 @@ import {
   confirmMFALogin,
   confirmEmailOTPLogin,
   resendEmailOTPCode,
+  beginPasskeySignIn,
+  finishPasskeySignIn,
 } from "@/app/login/actions";
 import { startCognitoGoogleSignIn } from "@/app/auth/idp/actions";
 import { messageForCognitoGoogleError } from "@/lib/auth/google-sign-in-admin";
 import { prepareCrossDomainNavigation } from "@/lib/auth/cross-domain-handoff";
+import { classifyAdminHost } from "@/lib/auth/host-policy";
+import { markPasskeyDone } from "@/lib/auth/passkey-offer";
 
 const MARKETING_URL =
   process.env.NEXT_PUBLIC_MARKETING_URL ?? "http://localhost:4201";
+
+const PASSKEY_FAILED = "That passkey didn't work. Try again or use your password.";
+
+// Under the server's 5-minute challenge TTL, with room for the pick and finish.
+const AUTOFILL_REFRESH_MS = 4 * 60 * 1000;
+
+// The user dismissed the prompt, or another ceremony replaced this one.
+function passkeyCancelled(err: unknown): boolean {
+  return err instanceof Error && (err.name === "NotAllowedError" || err.name === "AbortError");
+}
 
 const schema = z.object({
   email: z
@@ -154,6 +176,88 @@ export function SignInForm({
 
   const disabled = !hydrated || pending || googlePending;
 
+  // Passkeys are not offered on a custom admin domain (the relying party is
+  // mark8ly's), nor once begin answered 404 (passkeys off on this stage).
+  const [passkeysOff, setPasskeysOff] = useState(false);
+  const passkeyOffered =
+    hydrated &&
+    !passkeysOff &&
+    browserSupportsWebAuthn() &&
+    classifyAdminHost(window.location.host).kind !== "custom_admin";
+
+  // The live autofill request, or null when none is open. `at` is when its
+  // challenge was requested; each run owns its object, so a replaced run
+  // settling late cannot clear its successor.
+  const autofillRun = useRef<{ at: number } | null>(null);
+
+  // `autofill` is the conditional request: it stays silent unless the user
+  // picked a passkey from the autofill list.
+  async function signInWithPasskey(autofill: boolean) {
+    const run = { at: Date.now() };
+    if (autofill) {
+      autofillRun.current = run;
+    } else {
+      // One WebAuthn request at a time: the button replaces the autofill one.
+      WebAuthnAbortService.cancelCeremony();
+      setSubmitError(null);
+    }
+    const settle = () => {
+      if (autofillRun.current === run) autofillRun.current = null;
+    };
+    const begin = await beginPasskeySignIn();
+    if (!begin.ok) {
+      settle();
+      if (begin.code === "not_found") setPasskeysOff(true);
+      else if (!autofill) setSubmitError(begin.message);
+      return;
+    }
+    let credential;
+    try {
+      credential = await startAuthentication({
+        optionsJSON: begin.data.options,
+        useBrowserAutofill: autofill,
+      });
+    } catch (err) {
+      settle();
+      // No immediate re-arm here: a setup error would loop. The next focus of the email field re-arms.
+      if (!passkeyCancelled(err)) setSubmitError(PASSKEY_FAILED);
+      return;
+    }
+    settle();
+    startTransition(async () => {
+      const r = await finishPasskeySignIn({ challengeId: begin.data.challengeId, credential });
+      if (r.ok) markPasskeyDone();
+      await afterSignIn(r);
+      // The user picked a passkey and it was refused: offer the list again.
+      if (!r.ok && autofill) void armAutofill();
+    });
+  }
+
+  async function armAutofill() {
+    if (await browserSupportsWebAuthnAutofill().catch(() => false)) {
+      await signInWithPasskey(true);
+    }
+  }
+
+  // Refresh on focus, never on a timer (that could abort a list the user has
+  // open): the challenge dies after 5 minutes on the server.
+  function onEmailFocus() {
+    const run = autofillRun.current;
+    if (passkeyOffered && !pending && (!run || Date.now() - run.at > AUTOFILL_REFRESH_MS)) {
+      void armAutofill();
+    }
+  }
+
+  const startAutofill = useEffectEvent(() => armAutofill());
+
+  useEffect(() => {
+    if (!passkeyOffered) return;
+    void startAutofill();
+    // Unmount (or the offer going away) ends any WebAuthn request still open.
+    return () => WebAuthnAbortService.cancelCeremony();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- startAutofill is a useEffectEvent, which the shared config's eslint-plugin-react-hooks 5.2 does not recognise
+  }, [passkeyOffered]);
+
   async function afterSignIn(
     r: Awaited<ReturnType<typeof signInWithPassword>>,
   ) {
@@ -178,6 +282,7 @@ export function SignInForm({
   }
 
   function onValid(values: FormValues) {
+    WebAuthnAbortService.cancelCeremony();
     setSubmitError(null);
     const trimmedEmail = values.email.trim().toLowerCase();
 
@@ -348,12 +453,24 @@ export function SignInForm({
       </div>
 
       <form method="POST" onSubmit={handleSubmit(onValid)} noValidate className="mt-8 space-y-5">
+        {passkeyOffered && (
+          <button
+            type="button"
+            onClick={() => void signInWithPasskey(false)}
+            disabled={disabled}
+            className="inline-flex h-11 w-full items-center justify-center rounded-md border border-border bg-background-elevated px-6 text-sm font-medium text-foreground hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Sign in with a passkey
+          </button>
+        )}
+
         <Field id="email" label="Email address" error={errors.email?.message}>
           <Input
             id="email"
             type="email"
             placeholder="founder@yourbusiness.com"
-            autoComplete="email"
+            autoComplete={passkeyOffered ? "username webauthn" : "email"}
+            onFocus={onEmailFocus}
             spellCheck={false}
             disabled={disabled}
             aria-invalid={errors.email ? true : undefined}

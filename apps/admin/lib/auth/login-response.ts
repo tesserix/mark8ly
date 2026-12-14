@@ -82,6 +82,8 @@ const LOGIN_ERROR_COPY: Record<string, string> = {
   too_many_attempts: "Too many sign-in attempts. Wait a few minutes, then try again.",
   // marketplace-api's /auth/login: the password was right but the account has no store.
   forbidden: "We couldn't find a store for this account. Did you finish onboarding?",
+  // The passkey sign-in's answer for a disabled seller.
+  account_disabled: "This account is disabled. Contact support.",
 };
 
 /** The user-facing message for a sign-in error code, or undefined when the code has none. */

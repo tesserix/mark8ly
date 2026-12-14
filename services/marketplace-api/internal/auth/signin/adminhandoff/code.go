@@ -49,6 +49,10 @@ type Claims struct {
 	// session doesn't lose its marker mid-hop. Empty on codes minted
 	// before this field existed; omitempty keeps those decoding.
 	AuthContext string `json:"auth_context,omitempty"`
+	// SessionID is the canonical session's registry row, carried so the
+	// custom-domain cookie can be revoked with it. Empty on codes minted
+	// before this field existed; those still redeem.
+	SessionID string `json:"session_id,omitempty"`
 }
 
 // Errors returned by Verify. Callers map these to HTTP status codes.

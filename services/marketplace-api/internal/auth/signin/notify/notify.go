@@ -1,6 +1,6 @@
-// Package notify sends the two security emails on the login path through
-// the platform notification sender, in-process: the one-time sign-in code
-// and the unrecognised-device alert.
+// Package notify sends the security emails on the login path through the
+// platform notification sender, in-process: the one-time sign-in code, the
+// unrecognised-device alert and the "passkey added" alert.
 //
 // The two have opposite failure semantics on purpose. A failed OTP send
 // must fail the request — the user is about to wait for a code that will
@@ -65,6 +65,18 @@ func (c *Client) NotifyNewDevice(ctx context.Context, a deviceguard.Alert) error
 		SecureURL:    c.secureURL,
 		SupportEmail: c.supportEmail,
 	})
+}
+
+// NotifyPasskeyAdded sends the "passkey added" alert to to. SecureURL and
+// SupportEmail default to the client's own when v leaves them empty.
+func (c *Client) NotifyPasskeyAdded(ctx context.Context, to string, v notification.PasskeyAddedVars) error {
+	if v.SecureURL == "" {
+		v.SecureURL = c.secureURL
+	}
+	if v.SupportEmail == "" {
+		v.SupportEmail = c.supportEmail
+	}
+	return c.deliver(ctx, "passkey_added", to, v)
 }
 
 func (c *Client) deliver(ctx context.Context, key, to string, vars any) error {

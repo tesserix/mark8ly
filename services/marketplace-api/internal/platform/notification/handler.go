@@ -165,6 +165,12 @@ func decodeVars(key string, raw json.RawMessage) (any, error) {
 			return nil, err
 		}
 		return v, nil
+	case "passkey_added":
+		var v PasskeyAddedVars
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return nil, err
+		}
+		return v, nil
 	}
 	return nil, fmt.Errorf("notification: no vars binding for key %q", key)
 }

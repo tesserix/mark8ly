@@ -28,6 +28,9 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mark8ly/marketplace-api/internal/auth/passkey"
+	signinaudit "github.com/mark8ly/marketplace-api/internal/auth/signin/audit"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/usersessions"
 	authzpg "github.com/mark8ly/marketplace-api/internal/authz/pg"
 	platformapi "github.com/mark8ly/marketplace-api/internal/platform"
 	"github.com/mark8ly/marketplace-api/internal/platform/account"
@@ -337,9 +340,21 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 
 	var authHandler *auth.Handler
 	if resetProvider != nil || resetCodes != nil {
+		var passkeys auth.PasskeyRemover
+		if cfg.IdentityProvider == "cognito" {
+			passkeys = &passkey.ResetRemover{
+				Store:    passkey.NewStore(sqlConn, cfg.CognitoSellerPoolID),
+				Sessions: usersessions.NewRepository(sqlConn),
+				Pool:     cfg.CognitoSellerPoolID,
+				Tenants:  fga,
+				Emit:     func(ev signinaudit.Event) { auditClient.EmitAsync(audit.Event(ev)) },
+				Logger:   log,
+			}
+		}
 		authSvc := auth.NewService(auth.Config{
 			Admin:             resetProvider,
 			Codes:             resetCodes,
+			Passkeys:          passkeys,
 			Sender:            sender,
 			Loader:            templateLoader,
 			EmailFrom:         emailFrom,

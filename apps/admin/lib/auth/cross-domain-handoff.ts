@@ -82,6 +82,7 @@ export async function prepareCrossDomainNavigation(
     email: string;
     tenant_id: string;
     store_id?: string;
+    session_id?: string;
   } | null = null;
   try {
     const res = await fetch(`${config.authBffUrl}/auth/session`, {
@@ -96,6 +97,7 @@ export async function prepareCrossDomainNavigation(
           email: string;
           tenant_id: string;
           store_id?: string;
+          session_id?: string;
         };
       };
       session = body.data;
@@ -124,6 +126,7 @@ export async function prepareCrossDomainNavigation(
         tenant_id: session.tenant_id,
         store_id: session.store_id,
         target_host: targetHost,
+        session_id: session.session_id,
       },
       sessionEncryptKey(),
       HANDOFF_TTL_SECONDS,

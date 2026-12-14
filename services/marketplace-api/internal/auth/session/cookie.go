@@ -34,6 +34,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -255,11 +256,21 @@ func (m *Manager) Decode(encoded string) (*Session, error) {
 // to delete it. The Domain/Path/SameSite must match the original cookie
 // or the browser will set a SECOND cookie instead of deleting.
 func (m *Manager) Clear(w http.ResponseWriter) {
+	m.ClearWithDomain(w, "")
+}
+
+// ClearWithDomain is Clear for a cookie minted by MintWithDomain: the
+// domain must match the one it was minted on. Empty means m.domain.
+func (m *Manager) ClearWithDomain(w http.ResponseWriter, domainOverride string) {
+	domain := m.domain
+	if domainOverride != "" {
+		domain = domainOverride
+	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     m.cookieName,
 		Value:    "",
 		Path:     "/",
-		Domain:   m.domain,
+		Domain:   domain,
 		MaxAge:   -1,
 		HttpOnly: true,
 		Secure:   m.secure,
@@ -312,4 +323,28 @@ func (m *Manager) decode(encoded string) (*Session, error) {
 		return nil, err
 	}
 	return &s, nil
+}
+
+// IsAdminCustomHost is the structural check: target_host must be an
+// off-mark8ly admin host (`admin.<merchant-tld>` with ≥3 labels). This
+// rules out a code carrying e.g. `admin.mark8ly.com` (would write a
+// cookie back onto the canonical host) or a single-label string.
+func IsAdminCustomHost(h string) bool {
+	host := strings.ToLower(strings.TrimSpace(h))
+	if !strings.HasPrefix(host, "admin.") {
+		return false
+	}
+	if strings.HasSuffix(host, ".mark8ly.com") || strings.HasSuffix(host, ".mark8ly.dev") {
+		return false
+	}
+	parts := strings.Split(host, ".")
+	if len(parts) < 3 {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" {
+			return false
+		}
+	}
+	return true
 }

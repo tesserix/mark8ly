@@ -156,3 +156,18 @@ func TestHumaniseTTL(t *testing.T) {
 		}
 	}
 }
+
+// TestNotifyPasskeyAdded sends passkey_added, filling the links the
+// caller leaves out from the client's config.
+func TestNotifyPasskeyAdded(t *testing.T) {
+	f := &fakeSender{}
+	c := New(Config{Send: f.send, SupportEmail: "help@mark8ly.com", SecureURL: "https://admin.mark8ly.com/settings/security"})
+
+	if err := c.NotifyPasskeyAdded(context.Background(), "user@example.com", notification.PasskeyAddedVars{Device: "iCloud Keychain", At: "now"}); err != nil {
+		t.Fatal(err)
+	}
+	want := notification.PasskeyAddedVars{Device: "iCloud Keychain", At: "now", SecureURL: "https://admin.mark8ly.com/settings/security", SupportEmail: "help@mark8ly.com"}
+	if len(f.calls) != 1 || f.calls[0].key != "passkey_added" || f.calls[0].to != "user@example.com" || f.calls[0].vars != want {
+		t.Fatalf("calls = %#v", f.calls)
+	}
+}

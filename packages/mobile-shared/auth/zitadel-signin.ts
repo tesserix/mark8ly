@@ -3,6 +3,7 @@ import {
   ZitadelAuthError,
   type CompleteSignIn,
   type IdpProvider,
+  type PasskeyPlatform,
   type SignInResult,
   type StepUpRequired,
 } from "./zitadel-client";
@@ -46,6 +47,15 @@ export interface NativeIdentity {
 }
 
 export type NativeIdentityGetter = () => Promise<NativeIdentity | null>;
+
+/**
+ * The platform's passkey sheet: takes the server's WebAuthn options as JSON
+ * and returns the credential as JSON, or "" when the merchant closed the
+ * sheet. Injected for the same reason as NativeIdentityGetter.
+ */
+export type PasskeyCeremony = (optionsJSON: string) => Promise<string>;
+
+const PASSKEY_FAILED = "Couldn't sign you in with that passkey. Try again or use your password.";
 
 /**
  * The per-provider half of the federated flow: everything about it that is
@@ -178,6 +188,45 @@ export function createZitadelSignIn(baseUrl: string) {
       setTenantId: (id: string) => void,
     ): Promise<SignInOutcome> {
       return federatedSignIn(APPLE, getIdentity, setTenantId);
+    },
+
+    /** "Sign in with a passkey". Never a step-up: the passkey is the second factor. */
+    async passkeySignIn(
+      platform: PasskeyPlatform,
+      getCredential: PasskeyCeremony,
+      setTenantId: (id: string) => void,
+    ): Promise<SignInOutcome> {
+      const { challengeId, options } = await client.passkeyLoginBegin(platform);
+      let credential: string;
+      try {
+        credential = await getCredential(JSON.stringify(options));
+      } catch {
+        throw new ZitadelAuthError("passkey_failed", PASSKEY_FAILED);
+      }
+      if (!credential) throw new ZitadelAuthError("cancelled", "");
+      const res = await client.passkeyLoginFinish(challengeId, JSON.parse(credential), platform);
+      await persist(res, setTenantId);
+      return { kind: "signed_in", email: res.email, tenantId: res.tenantId };
+    },
+
+    /**
+     * Adds a passkey for the signed-in merchant. Server refusals arrive as
+     * ZitadelAuthError codes; the sheet's own errors (cancel, a passkey that
+     * already exists) are left as thrown so the caller can tell them apart.
+     */
+    /** Whether the signed-in merchant may add a passkey; false when signed out. */
+    async passkeyEligible(): Promise<boolean> {
+      const bearer = await zitadelSession.accessTokenIfFresh();
+      return bearer ? client.passkeyEligible(bearer) : false;
+    },
+
+    async registerPasskey(platform: PasskeyPlatform, createCredential: PasskeyCeremony): Promise<void> {
+      const bearer = await zitadelSession.accessTokenIfFresh();
+      if (!bearer) throw new ZitadelAuthError("reauthentication_required", "");
+      const { challengeId, options } = await client.passkeyRegisterBegin(bearer, platform);
+      const credential = await createCredential(JSON.stringify(options));
+      if (!credential) throw new ZitadelAuthError("cancelled", "");
+      await client.passkeyRegisterFinish(bearer, challengeId, JSON.parse(credential), platform);
     },
 
     async verifyOtp(

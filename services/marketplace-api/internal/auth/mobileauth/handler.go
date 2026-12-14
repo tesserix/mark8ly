@@ -32,6 +32,12 @@ type Password interface {
 	ResetPassword(ctx context.Context, email, code, newPassword string) error
 }
 
+// PasskeyRemover removes every passkey of the account with this email and
+// revokes the sessions they started.
+type PasskeyRemover interface {
+	RemoveAllForEmail(ctx context.Context, email string) (int, error)
+}
+
 // Completer runs the post-identity gauntlet. *autologin.Service.
 type Completer interface {
 	CompleteForProvider(ctx context.Context, w http.ResponseWriter, lc autologin.LoginContext) (*autologin.Result, error)
@@ -60,6 +66,7 @@ type Registry interface {
 	IsActive(ctx context.Context, id, userID string) (bool, error)
 	Touch(ctx context.Context, id string) error
 	Revoke(ctx context.Context, id, userID string) error
+	CreatedAt(ctx context.Context, id, userID string) (time.Time, error)
 }
 
 // Config holds the Handler's dependencies. EmailOTP may be nil (the
@@ -72,6 +79,8 @@ type Config struct {
 	EmailOTP EmailOTP
 	MFA      MFA
 	Registry Registry
+	// Passkeys, when set, clears the account's passkeys after a password reset.
+	Passkeys PasskeyRemover
 	// Sellers, Google and Apple back native social sign-in; a nil verifier
 	// answers that route with provider_unavailable.
 	Sellers  Sellers
@@ -80,6 +89,8 @@ type Config struct {
 	Sessions *session.Manager
 	Codec    *Codec
 	Logger   *slog.Logger
+	// Passkey backs passkey sign-in and setup; an empty RPID leaves those routes unmounted.
+	Passkey PasskeyConfig
 }
 
 // Handler serves the mobile sign-in routes.
@@ -107,6 +118,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST("/password/reset", h.resetPassword)
 	g.POST("/google", h.google)
 	g.POST("/apple", h.apple)
+	if h.cfg.Passkey.RPID != "" {
+		g.POST("/passkey/login/begin", h.passkeyLoginBegin)
+		g.POST("/passkey/login/finish", h.passkeyLoginFinish)
+	}
 }
 
 var errNoRows = sql.ErrNoRows
@@ -138,13 +153,14 @@ func (h *Handler) login(c *gin.Context) {
 		h.signInError(c, err)
 		return
 	}
-	h.finish(c, uid, email, "cognito_mobile")
+	h.finish(c, uid, email, "cognito_mobile", "")
 }
 
 // finish runs everything after the identity is proven: store lookup, the
 // web sign-in gauntlet, then either a pending step-up token or app tokens.
-// Password, Google and Apple sign-in all end here so they cannot diverge.
-func (h *Handler) finish(c *gin.Context, uid, email, provider string) {
+// Password, Google, Apple and passkey sign-in all end here so they cannot
+// diverge. passkeyID is the passkey used, "" for the others.
+func (h *Handler) finish(c *gin.Context, uid, email, provider, passkeyID string) {
 	ctx := c.Request.Context()
 	tenants, err := h.cfg.Tenants.ListMyTenants(ctx, uid)
 	if err != nil {
@@ -171,6 +187,7 @@ func (h *Handler) finish(c *gin.Context, uid, email, provider string) {
 		Device:    signin.DeviceFromUA(ua),
 		Country:   geoip.CountryFromHeaders(c.Request.Header),
 		Provider:  provider,
+		PasskeyID: passkeyID,
 	})
 	switch {
 	case errors.Is(err, autologin.ErrNotMember):
@@ -486,6 +503,12 @@ func (h *Handler) resetPassword(c *gin.Context) {
 	err := h.cfg.Password.ResetPassword(c.Request.Context(), req.Email, req.Code, req.Password)
 	switch {
 	case err == nil:
+		// The reset has succeeded; a failure here is logged, never returned.
+		if h.cfg.Passkeys != nil {
+			if _, rerr := h.cfg.Passkeys.RemoveAllForEmail(context.WithoutCancel(c.Request.Context()), strings.TrimSpace(strings.ToLower(req.Email))); rerr != nil {
+				h.cfg.Logger.Error("mobile password reset: remove passkeys", "err", rerr)
+			}
+		}
 		c.JSON(http.StatusOK, gin.H{"data": gin.H{"reset": true}})
 	case errors.Is(err, idperr.ErrInvalidOobCode), errors.Is(err, idperr.ErrUserNotFound):
 		abort(c, http.StatusBadRequest, "invalid_code", "That code isn't right, or it has expired. Request a new one.")

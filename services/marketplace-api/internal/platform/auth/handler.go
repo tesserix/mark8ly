@@ -120,7 +120,8 @@ func (h *Handler) confirm(c *gin.Context) {
 	if code == "" {
 		code = body.OobCode
 	}
-	if err := h.svc.ConfirmPasswordReset(c.Request.Context(), body.Email, code, body.NewPassword); err != nil {
+	removed, err := h.svc.ConfirmPasswordReset(c.Request.Context(), body.Email, code, body.NewPassword)
+	if err != nil {
 		var violation interface {
 			PasswordPolicyRule() (rule string, message string)
 		}
@@ -168,5 +169,5 @@ func (h *Handler) confirm(c *gin.Context) {
 		}
 	}
 
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, gin.H{"passkeys_removed": removed})
 }

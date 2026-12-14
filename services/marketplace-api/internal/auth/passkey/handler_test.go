@@ -35,6 +35,7 @@ type fakes struct {
 	loginCred Credential
 	loginErr  error
 	regErr    error
+	begun     []string // origins a ceremony began at
 
 	creds    []Credential
 	emails   map[string]string
@@ -59,16 +60,22 @@ func newFakes() *fakes {
 }
 
 // Ceremonies
+// The ceremonies accept every origin the real allowlist does, native ones included.
 func (f *fakes) BeginLogin(_ context.Context, origin string) (string, json.RawMessage, error) {
-	if origin != "https://admin.mark8ly.com" {
+	if !AllowedOrigin("mark8ly.com", origin, []string{fixtureFP}) {
 		return "", nil, ErrOriginNotAllowed
 	}
+	f.begun = append(f.begun, origin)
 	return "ch-1", json.RawMessage(`{"publicKey":{}}`), nil
 }
 func (f *fakes) FinishLogin(context.Context, string, json.RawMessage) (Credential, error) {
 	return f.loginCred, f.loginErr
 }
-func (f *fakes) BeginRegister(_ context.Context, _ string, u User, existing []Credential) (string, json.RawMessage, error) {
+func (f *fakes) BeginRegister(_ context.Context, origin string, u User, existing []Credential) (string, json.RawMessage, error) {
+	if !AllowedOrigin("mark8ly.com", origin, []string{fixtureFP}) {
+		return "", nil, ErrOriginNotAllowed
+	}
+	f.begun = append(f.begun, origin)
 	f.calls = append(f.calls, "BeginRegister:"+u.ID)
 	return "ch-2", json.RawMessage(`{"publicKey":{}}`), nil
 }
@@ -537,5 +544,34 @@ func TestLoginDeviceRefusesControlCharacters(t *testing.T) {
 	}
 	if d := f.complete[0].Device; strings.ContainsAny(d, "\n") || strings.Contains(d, "Routine") {
 		t.Errorf("device = %q", d)
+	}
+}
+
+// The web routes serve only the admin hosts: the iOS app's origin (the bare
+// RP ID, i.e. the marketing site) and the Android app's are refused here.
+func TestWebBeginRefusesNativeOrigins(t *testing.T) {
+	native := []string{"https://mark8ly.com", "android:apk-key-hash:-sYXRdwJA3hvue3mKpYrOZ9zSPC7b4mbgzJmdZEDO5w"}
+	for _, origin := range native {
+		f := newFakes()
+		r, sm := newRouter(t, f, "mark8ly.com")
+		body, _ := json.Marshal(map[string]string{"origin": origin})
+		for _, path := range []string{"/auth/passkey/login/begin", "/auth/passkeys/register/begin"} {
+			if w := do(t, r, sm, seller("sid-1"), http.MethodPost, path, string(body)); w.Code != http.StatusBadRequest || errCode(w) != "origin_not_allowed" {
+				t.Errorf("%s %s: %d %s", path, origin, w.Code, w.Body)
+			}
+		}
+		if len(f.begun) != 0 {
+			t.Errorf("ceremony began at %v", f.begun)
+		}
+	}
+	f := newFakes()
+	r, sm := newRouter(t, f, "mark8ly.com")
+	for _, origin := range []string{"https://admin.mark8ly.com", "https://bondi-admin.mark8ly.com"} {
+		body, _ := json.Marshal(map[string]string{"origin": origin})
+		for _, path := range []string{"/auth/passkey/login/begin", "/auth/passkeys/register/begin"} {
+			if w := do(t, r, sm, seller("sid-1"), http.MethodPost, path, string(body)); w.Code != http.StatusOK {
+				t.Errorf("%s %s: %d %s", path, origin, w.Code, w.Body)
+			}
+		}
 	}
 }

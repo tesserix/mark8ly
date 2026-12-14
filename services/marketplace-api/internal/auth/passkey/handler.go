@@ -164,13 +164,27 @@ type originRequest struct {
 	Origin string `json:"origin"`
 }
 
-func (h *Handler) loginBegin(c *gin.Context) {
+// webOrigin reads {origin} and refuses anything but an admin page: the
+// native apps' origins are for the mobile routes only.
+func (h *Handler) webOrigin(c *gin.Context) (string, bool) {
 	var req originRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.Origin == "" {
 		fail(c, http.StatusBadRequest, "invalid_request")
+		return "", false
+	}
+	if !AllowedWebOrigin(h.cfg.RPID, req.Origin) {
+		fail(c, http.StatusBadRequest, "origin_not_allowed")
+		return "", false
+	}
+	return req.Origin, true
+}
+
+func (h *Handler) loginBegin(c *gin.Context) {
+	origin, ok := h.webOrigin(c)
+	if !ok {
 		return
 	}
-	id, opts, err := h.cfg.Ceremonies.BeginLogin(c.Request.Context(), req.Origin)
+	id, opts, err := h.cfg.Ceremonies.BeginLogin(c.Request.Context(), origin)
 	if !h.ok(c, err, "begin login") {
 		return
 	}
@@ -346,9 +360,8 @@ func (h *Handler) registerBegin(c *gin.Context) {
 	if s == nil {
 		return
 	}
-	var req originRequest
-	if err := c.ShouldBindJSON(&req); err != nil || req.Origin == "" {
-		fail(c, http.StatusBadRequest, "invalid_request")
+	origin, ok := h.webOrigin(c)
+	if !ok {
 		return
 	}
 	if h.cfg.IsDemo(s.Email) {
@@ -367,7 +380,7 @@ func (h *Handler) registerBegin(c *gin.Context) {
 		fail(c, http.StatusConflict, "limit_reached")
 		return
 	}
-	id, opts, err := h.cfg.Ceremonies.BeginRegister(ctx, req.Origin, User{ID: s.UID, Email: s.Email}, existing)
+	id, opts, err := h.cfg.Ceremonies.BeginRegister(ctx, origin, User{ID: s.UID, Email: s.Email}, existing)
 	if !h.ok(c, err, "begin register") {
 		return
 	}

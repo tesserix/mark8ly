@@ -50,3 +50,28 @@ func TestBeginRefusesForeignOrigin(t *testing.T) {
 		t.Fatalf("BeginRegister err = %v, want ErrOriginNotAllowed", err)
 	}
 }
+
+func TestNativeOrigin(t *testing.T) {
+	android := []string{"not-hex", fixtureFP}
+	for _, tc := range []struct {
+		rpID, platform string
+		certs          []string
+		want           string
+		ok             bool
+	}{
+		{"mark8ly.com", "ios", android, "https://mark8ly.com", true},
+		{"mark8ly.com", "android", android, "android:apk-key-hash:-sYXRdwJA3hvue3mKpYrOZ9zSPC7b4mbgzJmdZEDO5w", true},
+		{"mark8ly.com", "android", nil, "", false},
+		{"mark8ly.com", "web", android, "", false},
+		{"mark8ly.com", "", android, "", false},
+		{"", "ios", android, "", false},
+	} {
+		got, ok := NativeOrigin(tc.rpID, tc.platform, tc.certs)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("NativeOrigin(%q, %q) = %q, %v; want %q, %v", tc.rpID, tc.platform, got, ok, tc.want, tc.ok)
+		}
+		if ok && !AllowedOrigin(tc.rpID, got, tc.certs) {
+			t.Errorf("NativeOrigin(%q) = %q, which AllowedOrigin refuses", tc.platform, got)
+		}
+	}
+}

@@ -27,8 +27,12 @@ type MobileDeps struct {
 	// CognitoAuth is the merchant app's sign-in on Cognito
 	// (internal/auth/mobileauth). When set it serves every route under
 	// /mobile/admin/auth, behind the same per-IP limit as LoginHandler,
-	// and LoginHandler/IDPHandler are not mounted.
-	CognitoAuth interface{ Register(*gin.RouterGroup) }
+	// and LoginHandler/IDPHandler are not mounted. RegisterMe mounts its
+	// signed-in routes (passkey setup) under /mobile/admin/me.
+	CognitoAuth interface {
+		Register(*gin.RouterGroup)
+		RegisterMe(*gin.RouterGroup)
+	}
 	// MyTenantsHandler serves the ONE mobile admin route mounted outside
 	// the tenant gate — see its doc comment for why that is required
 	// rather than an oversight. Nil leaves the route unmounted, which
@@ -190,6 +194,11 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 	if deps.MyTenantsHandler != nil {
 		me := router.Group("/mobile/admin/me", bearerAuth, rateLimiter)
 		me.GET("/tenants", deps.MyTenantsHandler.List)
+	}
+	// Passkey setup: the caller's own account, so the same chain as
+	// tenant discovery — authenticated, per-user limited, no tenant gate.
+	if deps.CognitoAuth != nil {
+		deps.CognitoAuth.RegisterMe(router.Group("/mobile/admin/me", bearerAuth, rateLimiter))
 	}
 
 	// Tenant-wide routes

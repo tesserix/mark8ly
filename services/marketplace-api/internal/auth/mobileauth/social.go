@@ -194,7 +194,7 @@ func (h *Handler) social(c *gin.Context, provider string, v IDTokenVerifier) {
 		abort(c, status, code, failMsg)
 		return
 	}
-	h.finish(c, uid, email, provider+"_mobile")
+	h.finish(c, uid, email, provider+"_mobile", "")
 }
 
 func displayName(provider string) string {

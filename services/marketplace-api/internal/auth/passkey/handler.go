@@ -59,7 +59,7 @@ type CredentialStore interface {
 
 // SessionRegistry is the part of *usersessions.Repository the handler uses.
 type SessionRegistry interface {
-	CreatedAt(ctx context.Context, id, userID string) (time.Time, error)
+	SessionCreator
 	RevokeByPasskey(ctx context.Context, userID, passkeyID string) (int64, error)
 }
 
@@ -260,24 +260,33 @@ func (h *Handler) loginFinish(c *gin.Context) {
 
 // ok maps a ceremony error to its response; true when err is nil.
 func (h *Handler) ok(c *gin.Context, err error, op string) bool {
-	switch {
-	case err == nil:
+	if err == nil {
 		return true
-	case errors.Is(err, ErrOriginNotAllowed):
-		fail(c, http.StatusBadRequest, "origin_not_allowed")
-	case errors.Is(err, ErrNotFound):
-		fail(c, http.StatusBadRequest, "challenge_expired")
-	case errors.Is(err, ErrVerificationFailed):
-		fail(c, http.StatusBadRequest, "verification_failed")
-	case errors.Is(err, ErrAlreadyRegistered):
-		fail(c, http.StatusConflict, "already_registered")
-	case errors.Is(err, ErrLimitReached):
-		fail(c, http.StatusConflict, "limit_reached")
-	default:
-		h.cfg.Logger.Error("passkey: "+op, "err", err)
-		fail(c, http.StatusInternalServerError, "internal_error")
 	}
+	status, code := CeremonyError(err)
+	if status == http.StatusInternalServerError {
+		h.cfg.Logger.Error("passkey: "+op, "err", err)
+	}
+	fail(c, status, code)
 	return false
+}
+
+// CeremonyError is the status and error code for a non-nil ceremony or
+// store error, never the library's text; anything unmapped is 500 internal_error.
+func CeremonyError(err error) (int, string) {
+	switch {
+	case errors.Is(err, ErrOriginNotAllowed):
+		return http.StatusBadRequest, "origin_not_allowed"
+	case errors.Is(err, ErrNotFound):
+		return http.StatusBadRequest, "challenge_expired"
+	case errors.Is(err, ErrVerificationFailed):
+		return http.StatusBadRequest, "verification_failed"
+	case errors.Is(err, ErrAlreadyRegistered):
+		return http.StatusConflict, "already_registered"
+	case errors.Is(err, ErrLimitReached):
+		return http.StatusConflict, "limit_reached"
+	}
+	return http.StatusInternalServerError, "internal_error"
 }
 
 // session reads the cookie session, answering 401 when there is none.
@@ -349,24 +358,37 @@ func (h *Handler) registerBegin(c *gin.Context) {
 // recentSignIn answers 403 reauthentication_required unless the cookie names
 // a live registry session created within RecentSignIn.
 func (h *Handler) recentSignIn(c *gin.Context, s *session.Session) bool {
-	if s.SessionID == "" {
-		fail(c, http.StatusForbidden, "reauthentication_required")
-		return false
-	}
-	at, err := h.cfg.Registry.CreatedAt(c.Request.Context(), s.SessionID, s.UID)
+	ok, err := SignedInRecently(c.Request.Context(), h.cfg.Registry, s.SessionID, s.UID, h.cfg.Now())
 	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		fail(c, http.StatusForbidden, "reauthentication_required")
-		return false
 	case err != nil:
 		h.cfg.Logger.Error("passkey: session sign-in time", "err", err, "user_id", s.UID)
 		fail(c, http.StatusInternalServerError, "internal_error")
-		return false
-	case h.cfg.Now().Sub(at) > RecentSignIn:
+	case !ok:
 		fail(c, http.StatusForbidden, "reauthentication_required")
-		return false
 	}
-	return true
+	return err == nil && ok
+}
+
+// SessionCreator is the part of *usersessions.Repository SignedInRecently reads.
+type SessionCreator interface {
+	CreatedAt(ctx context.Context, id, userID string) (time.Time, error)
+}
+
+// SignedInRecently reports whether registry session sessionID of userID was
+// created within RecentSignIn of now. No session id, or a missing or revoked
+// row, is false with no error.
+func SignedInRecently(ctx context.Context, reg SessionCreator, sessionID, userID string, now time.Time) (bool, error) {
+	if sessionID == "" {
+		return false, nil
+	}
+	at, err := reg.CreatedAt(ctx, sessionID, userID)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return now.Sub(at) <= RecentSignIn, nil
 }
 
 type registerFinishRequest struct {
@@ -389,19 +411,12 @@ func (h *Handler) registerFinish(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	ctx := c.Request.Context()
-	cred, err := h.cfg.Ceremonies.FinishRegister(ctx, req.ChallengeID, s.UID, req.Credential, name)
+	cred, err := h.cfg.Ceremonies.FinishRegister(c.Request.Context(), req.ChallengeID, s.UID, req.Credential, name)
 	if !h.ok(c, err, "finish register") {
 		return
 	}
-	h.emit(c, s, "user.passkey_added", cred.ID, nil)
-	if err := h.cfg.Notifier.NotifyPasskeyAdded(ctx, s.Email, notification.PasskeyAddedVars{
-		Device: cred.Name,
-		At:     h.cfg.Now().UTC().Format("2 Jan 2006 at 15:04 MST"),
-	}); err != nil {
-		// The passkey is stored; a lost email must not undo that. No address in the log.
-		h.cfg.Logger.Warn("passkey: added email not sent", "err", err, "user_id", s.UID)
-	}
+	Announce{Notifier: h.cfg.Notifier, Audit: h.cfg.Audit, Logger: h.cfg.Logger}.
+		Added(c, actorOf(s), cred, h.cfg.Now())
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{"id": cred.ID, "name": cred.Name}})
 }
 
@@ -451,7 +466,7 @@ func (h *Handler) remove(c *gin.Context) {
 	if !h.found(c, h.cfg.Store.Remove(ctx, s.UID, id), "remove") {
 		return
 	}
-	h.emit(c, s, "user.passkey_removed", id, map[string]any{"sessions_revoked": n})
+	emit(c, h.cfg.Audit, actorOf(s), "user.passkey_removed", id, map[string]any{"sessions_revoked": n})
 	c.Status(http.StatusNoContent)
 }
 
@@ -479,19 +494,46 @@ func (h *Handler) found(c *gin.Context, err error, op string) bool {
 	return false
 }
 
-func (h *Handler) emit(c *gin.Context, s *session.Session, action, id string, meta map[string]any) {
-	if h.cfg.Audit == nil {
+// Actor is the signed-in user a passkey event is about.
+type Actor struct{ UserID, Email, TenantID, StoreID string }
+
+func actorOf(s *session.Session) Actor {
+	return Actor{UserID: s.UID, Email: s.Email, TenantID: s.TenantID, StoreID: s.StoreID}
+}
+
+// Announce records a newly added passkey for the web and the app alike.
+type Announce struct {
+	Notifier Notifier
+	Audit    Auditor
+	Logger   *slog.Logger
+}
+
+// Added emits user.passkey_added and sends the "passkey added" email to the
+// actor. A failed send is logged, never returned: the passkey is stored.
+func (a Announce) Added(c *gin.Context, who Actor, cred Credential, now time.Time) {
+	emit(c, a.Audit, who, "user.passkey_added", cred.ID, nil)
+	if err := a.Notifier.NotifyPasskeyAdded(c.Request.Context(), who.Email, notification.PasskeyAddedVars{
+		Device: cred.Name,
+		At:     now.UTC().Format("2 Jan 2006 at 15:04 MST"),
+	}); err != nil {
+		// No address in the log.
+		a.Logger.Warn("passkey: added email not sent", "err", err, "user_id", who.UserID)
+	}
+}
+
+func emit(c *gin.Context, au Auditor, who Actor, action, id string, meta map[string]any) {
+	if au == nil {
 		return
 	}
-	h.cfg.Audit.EmitAsync(audit.Event{
-		TenantID:     s.TenantID,
-		StoreID:      s.StoreID,
+	au.EmitAsync(audit.Event{
+		TenantID:     who.TenantID,
+		StoreID:      who.StoreID,
 		Action:       action,
 		ResourceType: "passkey",
 		ResourceID:   id,
 		ActorType:    "user",
-		ActorUserID:  s.UID,
-		ActorEmail:   s.Email,
+		ActorUserID:  who.UserID,
+		ActorEmail:   who.Email,
 		IPAddress:    c.ClientIP(),
 		UserAgent:    c.Request.UserAgent(),
 		Metadata:     meta,

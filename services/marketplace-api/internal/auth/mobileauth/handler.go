@@ -66,6 +66,7 @@ type Registry interface {
 	IsActive(ctx context.Context, id, userID string) (bool, error)
 	Touch(ctx context.Context, id string) error
 	Revoke(ctx context.Context, id, userID string) error
+	CreatedAt(ctx context.Context, id, userID string) (time.Time, error)
 }
 
 // Config holds the Handler's dependencies. EmailOTP may be nil (the
@@ -88,6 +89,8 @@ type Config struct {
 	Sessions *session.Manager
 	Codec    *Codec
 	Logger   *slog.Logger
+	// Passkey backs passkey sign-in and setup; an empty RPID leaves those routes unmounted.
+	Passkey PasskeyConfig
 }
 
 // Handler serves the mobile sign-in routes.
@@ -115,6 +118,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST("/password/reset", h.resetPassword)
 	g.POST("/google", h.google)
 	g.POST("/apple", h.apple)
+	if h.cfg.Passkey.RPID != "" {
+		g.POST("/passkey/login/begin", h.passkeyLoginBegin)
+		g.POST("/passkey/login/finish", h.passkeyLoginFinish)
+	}
 }
 
 var errNoRows = sql.ErrNoRows
@@ -146,13 +153,14 @@ func (h *Handler) login(c *gin.Context) {
 		h.signInError(c, err)
 		return
 	}
-	h.finish(c, uid, email, "cognito_mobile")
+	h.finish(c, uid, email, "cognito_mobile", "")
 }
 
 // finish runs everything after the identity is proven: store lookup, the
 // web sign-in gauntlet, then either a pending step-up token or app tokens.
-// Password, Google and Apple sign-in all end here so they cannot diverge.
-func (h *Handler) finish(c *gin.Context, uid, email, provider string) {
+// Password, Google, Apple and passkey sign-in all end here so they cannot
+// diverge. passkeyID is the passkey used, "" for the others.
+func (h *Handler) finish(c *gin.Context, uid, email, provider, passkeyID string) {
 	ctx := c.Request.Context()
 	tenants, err := h.cfg.Tenants.ListMyTenants(ctx, uid)
 	if err != nil {
@@ -179,6 +187,7 @@ func (h *Handler) finish(c *gin.Context, uid, email, provider string) {
 		Device:    signin.DeviceFromUA(ua),
 		Country:   geoip.CountryFromHeaders(c.Request.Header),
 		Provider:  provider,
+		PasskeyID: passkeyID,
 	})
 	switch {
 	case errors.Is(err, autologin.ErrNotMember):

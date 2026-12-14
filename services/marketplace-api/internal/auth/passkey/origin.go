@@ -27,10 +27,39 @@ func AllowedOrigin(rpID, origin string, androidCertSHA256 []string) bool {
 		}
 	}
 	for _, fp := range androidCertSHA256 {
-		b, err := hex.DecodeString(strings.ReplaceAll(fp, ":", ""))
-		if err == nil && len(b) == sha256.Size && origin == "android:apk-key-hash:"+base64.RawURLEncoding.EncodeToString(b) {
+		if o, ok := androidOrigin(fp); ok && origin == o {
 			return true
 		}
 	}
 	return false
+}
+
+// androidOrigin is the origin an Android app signed with the certificate
+// whose SHA-256 fingerprint is fp (hex, colons allowed) presents.
+func androidOrigin(fp string) (string, bool) {
+	b, err := hex.DecodeString(strings.ReplaceAll(fp, ":", ""))
+	if err != nil || len(b) != sha256.Size {
+		return "", false
+	}
+	return "android:apk-key-hash:" + base64.RawURLEncoding.EncodeToString(b), true
+}
+
+// NativeOrigin is the origin the mobile admin app presents on platform
+// ("ios" or "android"); false for any other platform or no usable certificate.
+func NativeOrigin(rpID, platform string, androidCertSHA256 []string) (string, bool) {
+	switch {
+	case rpID == "":
+		return "", false
+	case platform == "ios":
+		return "https://" + rpID, true
+	case platform == "android":
+		// shortcut: a ceremony is bound to one origin, so the first usable
+		// certificate wins; list one per stage, or send the origin from the app if a stage needs two.
+		for _, fp := range androidCertSHA256 {
+			if o, ok := androidOrigin(fp); ok {
+				return o, true
+			}
+		}
+	}
+	return "", false
 }

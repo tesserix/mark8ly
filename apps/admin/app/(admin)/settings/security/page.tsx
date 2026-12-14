@@ -1,10 +1,13 @@
 import { noAccess } from "@/components/layout/NoAccess";
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { AdminPage, PageSection } from "@/components/layout";
 import { getMyProviders } from "@/lib/auth/auth-bff";
 import { messageForCognitoGoogleError } from "@/lib/auth/google-sign-in-admin";
 import { cognitoGoogleSignIn } from "@/lib/config";
+import { classifyAdminHost } from "@/lib/auth/host-policy";
+import { PasskeysClient } from "./PasskeysClient";
+import { listPasskeysAction } from "./passkey-actions";
 import { SecurityClient } from "./SecurityClient";
 
 export const metadata: Metadata = { title: "Security" };
@@ -42,6 +45,13 @@ export default async function SecurityPage({
       err instanceof Error ? err.message : "Could not load providers.";
   }
 
+  // Loaded on the server like the providers above; omitted for ineligible (demo) accounts.
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const customAdminHost = classifyAdminHost(host).kind === "custom_admin";
+  const passkeys = customAdminHost ? null : await listPasskeysAction();
+  const showPasskeys = customAdminHost || (passkeys?.ok && passkeys.data.eligible);
+
   return (
     <AdminPage
       eyebrow="Settings"
@@ -68,6 +78,17 @@ export default async function SecurityPage({
           )}
         />
       </PageSection>
+      {showPasskeys && (
+        <PageSection
+          title="Passkeys"
+          description="Sign in with Face ID, your fingerprint or a security key instead of your password."
+        >
+          <PasskeysClient
+            initialPasskeys={passkeys?.ok ? passkeys.data.passkeys : []}
+            customAdminHost={customAdminHost}
+          />
+        </PageSection>
+      )}
     </AdminPage>
   );
 }

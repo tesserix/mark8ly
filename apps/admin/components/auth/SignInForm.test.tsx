@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // Pins SignInForm:
@@ -400,6 +400,75 @@ describe("SignInForm — passkey", () => {
     await fillAndSubmit();
     expect(webauthn.cancelCeremony).toHaveBeenCalled();
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+  });
+
+  describe("autofill challenge refresh", () => {
+    const autofillCalls = () =>
+      webauthn.startAuthentication.mock.calls.filter(([o]) => o.useBrowserAutofill).length;
+
+    async function mountWithAutofill() {
+      webauthn.browserSupportsWebAuthnAutofill.mockResolvedValue(true);
+      beginOk();
+      webauthn.startAuthentication.mockReturnValue(new Promise(() => {}));
+      render(<SignInForm />);
+      await waitFor(() => expect(autofillCalls()).toBe(1));
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(0);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("focusing the email field after 4 minutes starts a fresh request", async () => {
+      await mountWithAutofill();
+      vi.setSystemTime(4 * 60_000 + 1_000);
+      fireEvent.focus(screen.getByLabelText(/email address/i));
+      await waitFor(() => expect(autofillCalls()).toBe(2));
+      expect(beginPasskeySignIn).toHaveBeenCalledTimes(2);
+    });
+
+    it("focusing within the first minute keeps the open request", async () => {
+      await mountWithAutofill();
+      vi.setSystemTime(60_000);
+      fireEvent.focus(screen.getByLabelText(/email address/i));
+      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(beginPasskeySignIn).toHaveBeenCalledTimes(1);
+      expect(autofillCalls()).toBe(1);
+    });
+
+    it("re-arms autofill after a picked passkey is refused", async () => {
+      webauthn.browserSupportsWebAuthnAutofill.mockResolvedValue(true);
+      beginOk();
+      webauthn.startAuthentication
+        .mockResolvedValueOnce(assertion)
+        .mockReturnValue(new Promise(() => {}));
+      finishPasskeySignIn.mockResolvedValue({
+        ok: false,
+        code: "challenge_expired",
+        message: "That passkey didn't work. Try again or use your password.",
+      });
+
+      render(<SignInForm />);
+
+      await waitFor(() => expect(autofillCalls()).toBe(2));
+      expect(beginPasskeySignIn).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("alert").textContent).toMatch(/passkey didn't work/i);
+    });
+
+    it("the button still cancels the autofill request", async () => {
+      await mountWithAutofill();
+      webauthn.cancelCeremony.mockClear();
+      await userEvent.click(passkeyButton()!);
+      expect(webauthn.cancelCeremony).toHaveBeenCalled();
+      await waitFor(() =>
+        expect(webauthn.startAuthentication).toHaveBeenLastCalledWith({
+          optionsJSON: { challenge: "abc" },
+          useBrowserAutofill: false,
+        }),
+      );
+    });
   });
 
   it("does not start an autofill request without autofill support", async () => {

@@ -93,7 +93,7 @@ export function FaqAccordion({ items, className }: FaqAccordionProps) {
               }}
             >
               <div className="overflow-hidden">
-                <p className="pb-6 pr-12 text-foreground-secondary leading-relaxed">
+                <p className="pb-6 pr-12 text-base text-foreground-secondary leading-relaxed sm:text-lg">
                   {item.answer}
                 </p>
               </div>

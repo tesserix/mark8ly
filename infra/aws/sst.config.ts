@@ -610,7 +610,7 @@ export default $config({
       ...(prod ? {} : { DATABASE_ENDPOINT_REVISION: db.host, DB_MAX_OPEN_CONNS: "2" }),
       ENCRYPTION_MODE: "aes",
       MANUAL_DELIVERY: String(prod),
- SHIPPING_SECRET_STORE: "inline", // tenant carrier secrets move to SSM in a later step
+ SHIPPING_SECRET_STORE: "inline", // seller credentials: AES-encrypted in the database (AGENTS.md)
       // Stripe webhooks are registered against this host; unset, dev would claim prod's endpoint.
       // The storefront serves /api/v1/webhooks/* on it (api.<base> rides the *.<base> Router).
       MARKETPLACE_PUBLIC_API_BASE_URL: `https://api.${base}`,

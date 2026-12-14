@@ -8,7 +8,7 @@ package platformadmin
 // mark8ly_platform_admin grant and then pinging
 // POST /internal/templates/refresh to evict the send path's cache. The new
 // console has no database credential and reaches every product the same
-// way — HMAC-signed federation into this package — so the registry moves
+// way — IAM-authenticated federation into this package — so the registry moves
 // onto the same rails as /admin/notifications and /admin/email-sends.
 //
 // /internal/templates/* is left mounted and unchanged. Retiring it is
@@ -107,9 +107,8 @@ type EmailTemplatesHandler struct {
 // NewEmailTemplatesHandler constructs the handler.
 //
 // logger and sender may be nil — a nil sender leaves the test-send route
-// mounted and answering 503 not_configured, matching how a missing
-// MARKETPLACE_PLATFORM_ADMIN_SECRET leaves this whole surface mounted but
-// inert rather than absent. writable gates the PUT; see Register.
+// mounted and answering 503 not_configured, matching how missing IAM
+// config leaves this whole surface mounted but inert rather than absent. writable gates the PUT; see Register.
 //
 // db backs Idempotency-Key replay on the PUT (#730). It is a separate
 // parameter from writable even though production derives both from the same
@@ -296,7 +295,7 @@ type upsertRequest struct {
 // UPSERT it replaces (apps/web/lib/db/email-templates.ts), so moving the
 // console onto this surface does not change what lands in the row. What it
 // does NOT keep is the attribution source: updated_by comes from the
-// SIGNED operator id on the request, never from the body.
+// AUTHENTICATED operator id on the request, never from the body.
 func (h *EmailTemplatesHandler) Upsert(c *gin.Context) {
 	// Checked FIRST, before the key or the body. platform-api's
 	// federation.Client refuses to make a write without this header
@@ -371,7 +370,7 @@ func (h *EmailTemplatesHandler) Upsert(c *gin.Context) {
 
 	operator := strings.TrimSpace(c.GetString(CtxOperatorID))
 	if operator == "" {
-		// RequirePlatformAuth requires a signed operator on every write, so
+		// RequirePlatformAuth requires an operator on every write, so
 		// this is unreachable through the mounted surface. It is checked
 		// anyway because it is the field the whole attribution rests on:
 		// an empty updated_by would land a row nobody can be held to.

@@ -23,7 +23,7 @@ const (
 )
 
 // HealthHandler serves GET /admin/health — the conformance route this task
-// exists to prove: that a request signed with the console's scheme reaches
+// exists to prove: that an authenticated platform-api request reaches
 // an authenticated handler on this surface end to end. It is intentionally
 // minimal; see the package doc comment for what a later task adds.
 type HealthHandler struct {

@@ -169,19 +169,18 @@ func templateRouter(
 }
 
 // emailTemplatesTestRouter builds a full platformadmin.Register router —
-// signature-checked, like the rest of routes_test.go — with the
+// authenticated, like the rest of routes_test.go — with the
 // email-templates handler wired via a stub store/registry. Used by
 // TestNegativeControl's email-templates subtest, which needs the route
-// actually mounted so an unsigned 401 is distinguishable from an
+// actually mounted so an unauthenticated 401 is distinguishable from an
 // unmounted 404.
-func emailTemplatesTestRouter(t *testing.T, secret string, nonces platformauth.NonceStore) *gin.Engine {
+func emailTemplatesTestRouter(t *testing.T, iam *platformauth.IAMAuth) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
 	r := gin.New()
 	platformadmin.Register(r.Group(platformadmin.MountPrefix), platformadmin.Deps{
-		Secret:                secret,
-		NonceStore:            nonces,
+		IAM:                   iam,
 		EmailTemplates:        newStubTemplateStore(),
 		EmailTemplateRegistry: newStubRegistry(nil),
 	})
@@ -348,7 +347,7 @@ func TestGetRejectsUnknownKey(t *testing.T) {
 
 const validBody = `{"subject":"Hi {{.Name}}","html_body":"<p>{{.Name}}</p>","text_body":"{{.Name}}","status":"published"}`
 
-func TestUpsertStampsSignedOperatorAndBumpsVersion(t *testing.T) {
+func TestUpsertStampsAuthenticatedOperatorAndBumpsVersion(t *testing.T) {
 	store := newStubTemplateStore(fixtureRow("login_otp", emailtemplates.StatusPublished))
 	reg := newStubRegistry(welcomeFallback())
 	r := templateRouter(store, reg, nil, true, nil)
@@ -429,14 +428,13 @@ func TestWriteRouteRequiresDBThroughRegister(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	platformadmin.Register(r.Group(platformadmin.MountPrefix), platformadmin.Deps{
-		Secret:                testSecret,
-		NonceStore:            newMemNonces(),
+		IAM:                   testPool.IAM,
 		EmailTemplates:        newStubTemplateStore(fixtureRow("login_otp", emailtemplates.StatusPublished)),
 		EmailTemplateRegistry: newStubRegistry(nil),
 		DB:                    nil,
 	})
 
-	req := signedRequest(t, testSecret, http.MethodPut, platformadmin.MountPrefix+"/admin/email-templates/login_otp")
+	req := authedRequest(http.MethodPut, platformadmin.MountPrefix+"/admin/email-templates/login_otp")
 	req.Body = http.NoBody
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)

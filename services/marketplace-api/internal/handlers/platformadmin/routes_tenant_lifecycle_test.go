@@ -39,7 +39,7 @@ func TestRegisterRequiresEmitterToMountTenantLifecycle(t *testing.T) {
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
 		Repo:            &stubRepo{},
-		Secret:          "test-secret",
+		IAM:             testIAM,
 		DB:              &gorm.DB{},
 		TenantLifecycle: &stubLifecycle{},
 		Emitter:         nil, // the point of this test
@@ -60,7 +60,7 @@ func TestRegisterMountsTenantLifecycleWhenFullyWired(t *testing.T) {
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
 		Repo:            &stubRepo{},
-		Secret:          "test-secret",
+		IAM:             testIAM,
 		DB:              &gorm.DB{},
 		TenantLifecycle: &stubLifecycle{},
 		Emitter:         mustEmitter(t, &recordingRepo{}),

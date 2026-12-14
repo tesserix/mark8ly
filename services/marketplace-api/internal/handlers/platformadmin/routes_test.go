@@ -11,15 +11,14 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/handlers/platformadmin"
 )
 
-// With no secret configured the surface must be inert — 503, not 200 and not
+// With no IAM configured the surface must be inert — 503, not 200 and not
 // 404. This is what makes rollout steps 2 and 3 safe to separate.
 func TestRegisterMountsBehindAuthAndFailsClosed(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
-		Repo:   &stubRepo{},
-		Secret: "",
+		Repo: &stubRepo{},
 	})
 
 	rec := httptest.NewRecorder()
@@ -50,8 +49,8 @@ func TestRegisterMountsHealth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
-		Repo:   &stubRepo{},
-		Secret: "test-secret",
+		Repo: &stubRepo{},
+		IAM:  testIAM,
 	})
 
 	found := false

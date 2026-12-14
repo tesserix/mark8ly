@@ -92,9 +92,8 @@ type EmailTemplatesHandler struct {
 // NewEmailTemplatesHandler constructs the handler.
 //
 // logger and sender may be nil — a nil sender leaves the test-send route
-// mounted and answering 503 not_configured, matching how an unset
-// PLATFORM_API_PLATFORM_ADMIN_SECRET leaves this whole surface mounted but
-// inert. writable gates the PUT; see Register in routes.go for what that
+// mounted and answering 503 not_configured, matching how unset IAM config
+// leaves this whole surface mounted but inert. writable gates the PUT; see Register in routes.go for what that
 // requires.
 //
 // db backs Idempotency-Key replay on the PUT. It is a separate parameter
@@ -320,7 +319,7 @@ func (h *EmailTemplatesHandler) Upsert(c *gin.Context) {
 
 	operator := strings.TrimSpace(c.GetString(platformauth.CtxOperatorID))
 	if operator == "" {
-		// RequirePlatformAuth requires a signed operator on every write, so
+		// RequirePlatformAuth requires an operator on every write, so
 		// this is unreachable through the mounted surface. Checked anyway
 		// because it is the field the whole attribution rests on.
 		h.logError("platform email template write without an operator id", errors.New("missing operator"))

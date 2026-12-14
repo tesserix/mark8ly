@@ -41,9 +41,9 @@ func TestRegisterKPIsIsNilSafeWhenAnyDepMissing(t *testing.T) {
 	}
 }
 
-// Mounted but with no secret: 503 not_configured, same as every other
+// Mounted but with no IAM config: 503 not_configured, same as every other
 // route on this surface.
-func TestKPIsFailsClosedWithoutSecret(t *testing.T) {
+func TestKPIsFailsClosedWithoutIAM(t *testing.T) {
 	estate, funnel, subs := kpisFixture()
 
 	gin.SetMode(gin.TestMode)
@@ -53,7 +53,6 @@ func TestKPIsFailsClosedWithoutSecret(t *testing.T) {
 		EstateCounts:     estate,
 		OnboardingFunnel: funnel,
 		Subscriptions:    subs,
-		Secret:           "",
 	})
 
 	rec := httptest.NewRecorder()

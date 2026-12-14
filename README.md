@@ -56,7 +56,7 @@ mark8ly/
 │   └── tax/                 Go — tax engine
 ├── packages/
 │   ├── ui/                  Shared React compositions
-│   ├── platformauth/        Go — signed service-to-service request verification
+│   ├── platformauth/        Go — IAM auth for the platform-admin surface
 │   ├── eslint-config/
 │   └── typescript-config/
 ├── infra/                   docker-compose dev stack (infra/dev), AWS (infra/aws), OpenFGA model

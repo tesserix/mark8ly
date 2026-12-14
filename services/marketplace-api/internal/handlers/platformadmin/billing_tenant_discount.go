@@ -90,9 +90,8 @@ func NewBillingTenantDiscountHandler(db *gorm.DB, svc TenantDiscounter, logger *
 //     mandatory reason. A DELETE body has no defined semantics in HTTP and
 //     intermediaries are permitted to drop it.
 //  2. The caller is tesserix-home's platform-api, whose federated requests
-//     are HMAC-signed over a sha256 OF THE BODY, and the path traverses an
-//     Istio waypoint. A hop that stripped the body would break the signature,
-//     and the failure would surface as a 401 — reading as an authentication
+//     are SigV4-signed, and SigV4 covers a sha256 OF THE BODY. A hop that
+//     stripped the body would break the signature, and the failure would surface as a 401 — reading as an authentication
 //     problem rather than a stripped payload, and extremely hard to diagnose.
 //  3. platform-api's federation.Client has no DELETE helper at all, and Put's
 //     docstring there argues against a free-form method parameter precisely

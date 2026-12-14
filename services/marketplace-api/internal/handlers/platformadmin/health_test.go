@@ -289,10 +289,7 @@ func TestHealthMatchesContract(t *testing.T) {
 
 // TestHealthNilDatabaseReportsUnknownNotFabricatedOK exercises the SOURCE's
 // nil-database handling directly, bypassing RequirePlatformAuth entirely
-// (a prior version of this test went through Register with DB nil, but
-// with DB nil the NonceStore is also nil, so RequirePlatformAuth's own
-// nil-NonceStore guard rejects the request with 503 before the handler is
-// ever reached — that version proved nothing about errNoDB). Here we build
+// so nothing in front of the handler can answer first. Here we build
 // the real DB-backed source with NewDBHealthSource(nil) and mount it
 // directly, so the request reaches the handler and the four instrumented
 // checks must run against a nil *gorm.DB and hit their errNoDB guard.

@@ -24,7 +24,7 @@ func TestRegisterMountsTrialExtendWhenFullyWired(t *testing.T) {
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
 		Repo:          &stubRepo{},
-		Secret:        "test-secret",
+		IAM:           testIAM,
 		DB:            &gorm.DB{},
 		TrialExtender: &stubExtender{},
 		Emitter:       mustEmitter(t, &recordingRepo{}),
@@ -59,7 +59,7 @@ func TestRegisterRequiresEmitterToMountTrialExtend(t *testing.T) {
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
 		Repo:          &stubRepo{},
-		Secret:        "test-secret",
+		IAM:           testIAM,
 		DB:            &gorm.DB{},
 		TrialExtender: &stubExtender{},
 		Emitter:       nil, // the point of this test

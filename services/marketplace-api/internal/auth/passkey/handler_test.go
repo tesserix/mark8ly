@@ -495,3 +495,47 @@ func TestLoginRoutesHaveNoPerIPLimit(t *testing.T) {
 		}
 	}
 }
+
+// A passkey name lands in the "passkey added" email, so a control or format
+// character (a forged line, a bidi override) is refused on every path.
+func TestPasskeyNamesRefuseControlCharacters(t *testing.T) {
+	bad := []string{"\nRoutine update", "Mac\r\nBcc: x", "Mac‮gnp.exe", "Mac​", "Mac\tBook", "Mac Book"}
+	for _, name := range bad {
+		body, _ := json.Marshal(map[string]any{"challenge_id": "ch-2", "credential": map[string]any{"id": "x"}, "name": name})
+		f := newFakes()
+		f.creds = []Credential{{ID: pkID, UserID: "u-1"}}
+		r, sm := newRouter(t, f, "mark8ly.com")
+		if w := do(t, r, sm, seller("sid-1"), http.MethodPost, "/auth/passkeys/register/finish", string(body)); w.Code != http.StatusBadRequest || errCode(w) != "invalid_name" {
+			t.Errorf("register %q: %d %s", name, w.Code, w.Body)
+		}
+		rb, _ := json.Marshal(map[string]string{"name": name})
+		if w := do(t, r, sm, seller("sid-1"), http.MethodPatch, "/auth/passkeys/"+pkID, string(rb)); w.Code != http.StatusBadRequest || errCode(w) != "invalid_name" {
+			t.Errorf("rename %q: %d %s", name, w.Code, w.Body)
+		}
+		if len(f.sent) != 0 || len(f.calls) != 0 {
+			t.Errorf("%q reached the store or the email: %v %v", name, f.calls, f.sent)
+		}
+	}
+	f := newFakes()
+	f.creds = []Credential{{ID: pkID, UserID: "u-1"}}
+	r, sm := newRouter(t, f, "mark8ly.com")
+	if w := do(t, r, sm, seller("sid-1"), http.MethodPost, "/auth/passkeys/register/finish", `{"challenge_id":"ch-2","credential":{"id":"x"},"name":"Ноутбук 東京 ✓"}`); w.Code != http.StatusOK || f.sent[0].Device != "Ноутбук 東京 ✓" {
+		t.Errorf("multibyte register: %d %s", w.Code, w.Body)
+	}
+	if w := do(t, r, sm, seller("sid-1"), http.MethodPatch, "/auth/passkeys/"+pkID, `{"name":"Ноутбук 東京 ✓"}`); w.Code != http.StatusNoContent {
+		t.Errorf("multibyte rename: %d %s", w.Code, w.Body)
+	}
+}
+
+// A device label that is not a clean name falls back to the user agent.
+func TestLoginDeviceRefusesControlCharacters(t *testing.T) {
+	f := newFakes()
+	r, sm := newRouter(t, f, "mark8ly.com")
+	body := `{"challenge_id":"ch-1","credential":{"id":"x"},"device":"\nRoutine update"}`
+	if w := do(t, r, sm, nil, http.MethodPost, "/auth/passkey/login/finish", body); w.Code != http.StatusOK {
+		t.Fatalf("status %d %s", w.Code, w.Body)
+	}
+	if d := f.complete[0].Device; strings.ContainsAny(d, "\n") || strings.Contains(d, "Routine") {
+		t.Errorf("device = %q", d)
+	}
+}

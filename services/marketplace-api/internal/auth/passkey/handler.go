@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
@@ -40,6 +41,24 @@ import (
 const RecentSignIn = 15 * time.Minute
 
 const maxNameLen = 60
+
+// ValidName trims plain spaces from s and reports whether it is 1 to 60 printable runes. Names
+// reach the "passkey added" email and the audit log, so control and format
+// characters (a forged line, a bidi override) are refused; plain space is the
+// only whitespace allowed.
+func ValidName(s string) (string, bool) {
+	// Only spaces: TrimSpace would quietly drop a leading newline and accept the rest.
+	s = strings.Trim(s, " ")
+	if s == "" || utf8.RuneCountInString(s) > maxNameLen {
+		return s, false
+	}
+	for _, r := range s {
+		if !unicode.IsPrint(r) {
+			return s, false
+		}
+	}
+	return s, true
+}
 
 // CeremonyRunner is *Ceremonies.
 type CeremonyRunner interface {
@@ -225,8 +244,8 @@ func (h *Handler) loginFinish(c *gin.Context) {
 		return
 	}
 	ua := c.Request.UserAgent()
-	device := strings.TrimSpace(req.Device)
-	if device == "" || utf8.RuneCountInString(device) > maxNameLen {
+	device, ok := ValidName(req.Device)
+	if !ok {
 		device = signin.DeviceFromUA(ua)
 	}
 	res, err := h.cfg.Complete.CompleteForProvider(ctx, c.Writer, autologin.LoginContext{
@@ -403,12 +422,14 @@ func (h *Handler) registerFinish(c *gin.Context) {
 		return
 	}
 	var req registerFinishRequest
-	name := ""
-	if err := c.ShouldBindJSON(&req); err == nil {
-		name = strings.TrimSpace(req.Name)
-	}
-	if req.ChallengeID == "" || len(req.Credential) == 0 || utf8.RuneCountInString(name) > maxNameLen {
+	if err := c.ShouldBindJSON(&req); err != nil || req.ChallengeID == "" || len(req.Credential) == 0 {
 		fail(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	// No name is fine: the ceremony names the passkey after its provider.
+	name, ok := ValidName(req.Name)
+	if !ok && name != "" {
+		fail(c, http.StatusBadRequest, "invalid_name")
 		return
 	}
 	cred, err := h.cfg.Ceremonies.FinishRegister(c.Request.Context(), req.ChallengeID, s.UID, req.Credential, name)
@@ -435,9 +456,9 @@ func (h *Handler) rename(c *gin.Context) {
 	}
 	var req renameRequest
 	_ = c.ShouldBindJSON(&req)
-	name := strings.TrimSpace(req.Name)
-	if name == "" || utf8.RuneCountInString(name) > maxNameLen {
-		fail(c, http.StatusBadRequest, "invalid_request")
+	name, ok := ValidName(req.Name)
+	if !ok {
+		fail(c, http.StatusBadRequest, "invalid_name")
 		return
 	}
 	if !h.found(c, h.cfg.Store.Rename(c.Request.Context(), s.UID, id, name), "rename") {

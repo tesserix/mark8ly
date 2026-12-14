@@ -24,6 +24,7 @@ const MESSAGES: Record<string, string> = {
   already_registered: "You already have a passkey on this device.",
   challenge_expired: "That took too long. Try again.",
   not_found: "That passkey no longer exists.",
+  invalid_name: "Use up to 60 letters, numbers or symbols for the name.",
 };
 
 function fail(err: unknown): { ok: false; code: string; message: string } {

@@ -60,6 +60,7 @@ export default defineConfig({
       "@repo/ui/watermark": path.resolve(__dirname, "../../packages/ui/src/watermark.ts"),
       "@repo/ui/google-mark": path.resolve(__dirname, "../../packages/ui/src/google-mark.tsx"),
       "@repo/ui/apple-mark": path.resolve(__dirname, "../../packages/ui/src/apple-mark.tsx"),
+      "@repo/ui/howto": path.resolve(__dirname, "../../packages/ui/src/howto/index.ts"),
       "@repo/ui": path.resolve(__dirname, "../../packages/ui/src/index.ts"),
       react: path.resolve(__dirname, "../../node_modules/react"),
       "react-dom": path.resolve(__dirname, "../../node_modules/react-dom"),

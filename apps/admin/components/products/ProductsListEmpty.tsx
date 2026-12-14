@@ -7,6 +7,7 @@
 import Link from "next/link";
 
 import { SafeLink } from "@/components/SafeLink";
+import { WatchHowLink } from "@/components/support/WatchHowLink";
 
 export interface ProductsListEmptyProps {
   variant: "no-products" | "no-matches";
@@ -37,6 +38,7 @@ export function ProductsListEmpty({
         >
           + New product
         </SafeLink>
+        <WatchHowLink placement="empty-products" />
       </div>
     );
   }

@@ -51,6 +51,7 @@ import { OptionsTab } from "./form/OptionsTab";
 import { MediaTab } from "./form/MediaTab";
 import { PersonalisationEditor } from "./personalisation/PersonalisationEditor";
 import { DuplicateProductButton } from "./DuplicateProductButton";
+import { WatchHowLink } from "@/components/support/WatchHowLink";
 import { TaxSection } from "./form/TaxSection";
 import { ProductSection } from "./form/ProductSection";
 import { DetailsSection } from "./form/DetailsSection";
@@ -693,6 +694,7 @@ export function ProductForm({
           {mode === "edit" && initialProduct && (
           <div className="flex items-center gap-3">
             <DuplicateProductButton storeId={storeId} productId={initialProduct.id} />
+            <WatchHowLink placement="product-page" />
           {canDelete && (
             <button
               type="button"

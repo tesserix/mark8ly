@@ -29,6 +29,7 @@ import { FooterSectionsEditor } from "./FooterSectionsEditor";
 import { ImageUploadInput } from "./ImageUploadInput";
 import { updateBrandingAction } from "@/app/(admin)/settings/themes/actions";
 import { useToast } from "@/components/feedback/Toaster";
+import { WatchHowLink } from "@/components/support/WatchHowLink";
 import { useUnsavedGuard } from "@/lib/hooks/useUnsavedGuard";
 
 // ─── Types ──────────────────────────────────────────────────────────
@@ -424,6 +425,7 @@ function IdentityTab({ form, patch, editable }: TabProps) {
         title="Identity"
         description="Your store's logo, favicon, and tagline. These appear across your storefront and browser tabs."
       />
+      {!form.logo_url && <WatchHowLink placement="branding" />}
 
       <div className="space-y-5">
         <div className="space-y-1.5">
@@ -629,6 +631,7 @@ function PoliciesTab({ form, patch, editable }: TabProps) {
         title="Policies"
         description="Customer-facing policies shown on your storefront. A clear return policy is required for most payment providers and signals trust to shoppers."
       />
+      {!form.return_policy && <WatchHowLink placement="policies" />}
       <div className="space-y-3">
         <div className="flex items-baseline justify-between">
           <FieldLabel htmlFor="return_policy">Return policy</FieldLabel>

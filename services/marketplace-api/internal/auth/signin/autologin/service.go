@@ -54,11 +54,16 @@ type ChallengeIssuer interface {
 	IssueChallenge(ctx context.Context, email, ip string) error
 }
 
+// SessionRegistry records the session a sign-in starts. *usersessions.Repository.
+type SessionRegistry interface {
+	Create(ctx context.Context, p usersessions.CreateParams) (string, error)
+}
+
 // Service is the autologin business logic.
 type Service struct {
 	fga      MembershipChecker
 	sessions *session.Manager
-	registry *usersessions.Repository
+	registry SessionRegistry
 	mfa      MFAStatusChecker
 	devices  DeviceEvaluator
 	emailOTP ChallengeIssuer
@@ -88,7 +93,7 @@ type Config struct {
 	// Registry is the side-table of active sessions. Optional — when
 	// nil, the login path still mints JWT cookies normally and the
 	// admin "Active sessions" UI just stays empty.
-	Registry *usersessions.Repository
+	Registry SessionRegistry
 	// MFA is the TOTP enrolment checker. Optional — when nil, every
 	// login skips the challenge step (pre-MFA behaviour). When wired,
 	// a login short-circuits to MintPending + MFARequired whenever
@@ -374,18 +379,11 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 		}, nil
 	}
 
-	// Step 3: mint the session cookie.
-	if err := s.sessions.Mint(w, session.Session{
-		UID:      id.UID,
-		Email:    id.Email,
-		TenantID: req.WorkspaceTenant,
-	}); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrSessionMintFail, err)
-	}
-
-	// Step 4 (best-effort): record the new session in the registry for
-	// the admin "Active sessions" UI. A DB failure here must not break
-	// login — the user is already authenticated and the cookie is set.
+	// Step 3 (best-effort): record the new session in the registry for
+	// the admin "Active sessions" UI. Written before the cookie so the
+	// cookie can carry the row id, which is what lets revoking the row end
+	// this web session. A DB failure here must not break login — the
+	// cookie is then minted without an id, as cookies were before.
 	var registryID string
 	if s.registry != nil {
 		rowID, err := s.registry.Create(ctx, usersessions.CreateParams{
@@ -400,6 +398,16 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 			s.logger.Warn("usersessions: create failed", "err", err, "user_id", id.UID)
 		}
 		registryID = rowID
+	}
+
+	// Step 4: mint the session cookie.
+	if err := s.sessions.Mint(w, session.Session{
+		UID:       id.UID,
+		Email:     id.Email,
+		TenantID:  req.WorkspaceTenant,
+		SessionID: registryID,
+	}); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrSessionMintFail, err)
 	}
 
 	// Step 5 (best-effort): emit cross-service audit event. Async, never

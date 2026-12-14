@@ -113,14 +113,14 @@ type recordingRegistry struct {
 	err     error
 }
 
-func (r *recordingRegistry) CreateSession(_ context.Context, p CreateParams) error {
+func (r *recordingRegistry) CreateSession(_ context.Context, p CreateParams) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.err != nil {
-		return r.err
+		return "", r.err
 	}
 	r.created = append(r.created, p)
-	return nil
+	return "sid-otp", nil
 }
 
 func (r *recordingRegistry) count() int {
@@ -265,6 +265,28 @@ func TestVerify_RecordsDeviceAsKnown(t *testing.T) {
 	}
 	if got.Device != "Chrome on macOS" {
 		t.Errorf("Device = %q", got.Device)
+	}
+}
+
+// The session minted after the code must name its registry row, or
+// revoking that row cannot end it.
+func TestVerify_CookieCarriesRegistrySessionID(t *testing.T) {
+	h := newHarness(t)
+	pc := h.pendingCookie(t, "u@e.com")
+	_ = h.gate.IssueChallenge(context.Background(), "u@e.com", "")
+
+	w := h.post(t, "/auth/otp/verify", `{"code":"`+h.mailer.last()+`"}`, pc)
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, c := range w.Result().Cookies() {
+		req.AddCookie(c)
+	}
+	s, err := h.mgr.Read(req)
+	if err != nil || s == nil {
+		t.Fatalf("Read: %v, %v", s, err)
+	}
+	if s.SessionID != "sid-otp" {
+		t.Errorf("SessionID = %q, want sid-otp", s.SessionID)
 	}
 }
 

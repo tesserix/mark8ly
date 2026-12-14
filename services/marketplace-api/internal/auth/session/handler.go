@@ -28,13 +28,22 @@ type MFAVerifier interface {
 	Verify(ctx context.Context, userID, code string) error
 }
 
+// SessionRegistry is the user_sessions table. *usersessions.Repository.
+type SessionRegistry interface {
+	Create(ctx context.Context, p usersessions.CreateParams) (string, error)
+	IsActive(ctx context.Context, id, userID string) (bool, error)
+	ListForUser(ctx context.Context, userID string) ([]usersessions.Session, error)
+	Revoke(ctx context.Context, id, userID string) error
+	RevokeAllForUser(ctx context.Context, userID string) error
+}
+
 // Handler is the HTTP layer for session introspection and logout. Lives
 // in the same package as Manager because these routes are the only two
 // callers of Read/Clear outside the autologin mint path.
 type Handler struct {
 	mgr      *Manager
 	fga      FGAChecker // may be nil in dev if OpenFGA init failed
-	registry *usersessions.Repository
+	registry SessionRegistry
 	mfa      MFAVerifier
 	audit    *audit.Client // optional — emits user.signed_out / user.mfa_completed
 	logger   *slog.Logger
@@ -57,7 +66,7 @@ func NewHandler(mgr *Manager, fga FGAChecker) *Handler {
 
 // WithRegistry wires the user_sessions registry + logger. Nil-safe:
 // the list/revoke endpoints return empty / no-op when registry is nil.
-func (h *Handler) WithRegistry(r *usersessions.Repository, logger *slog.Logger) *Handler {
+func (h *Handler) WithRegistry(r SessionRegistry, logger *slog.Logger) *Handler {
 	h.registry = r
 	h.logger = logger
 	return h
@@ -145,6 +154,22 @@ func (h *Handler) getSession(c *gin.Context) {
 			"message": "failed to read session",
 		})
 		return
+	}
+	if s != nil && s.SessionID != "" && h.registry != nil {
+		// Cookies minted before they carried a SessionID skip this and
+		// are accepted as before, so a deploy does not sign everyone out.
+		active, err := h.registry.IsActive(c.Request.Context(), s.SessionID, s.UID)
+		switch {
+		case err != nil:
+			// Fail open: sign-in availability must not hinge on this lookup.
+			if h.logger != nil {
+				h.logger.Error("session: registry check failed", "err", err)
+			}
+		case !active:
+			// Revoked from the session list (or by removing a passkey).
+			h.mgr.Clear(c.Writer)
+			s = nil
+		}
 	}
 	if s == nil {
 		// No cookie on the request at all. Distinct from an invalid one
@@ -240,10 +265,29 @@ func (h *Handler) mfaChallenge(c *gin.Context) {
 		return
 	}
 
+	// Best-effort, before the cookie so the cookie can carry the row id
+	// and be revoked from the session list. A failed write still signs
+	// the user in, just with a cookie that names no row.
+	var sid string
+	if h.registry != nil {
+		id, err := h.registry.Create(c.Request.Context(), usersessions.CreateParams{
+			UserID:    pending.UID,
+			TenantID:  pending.TenantID,
+			Device:    "Browser",
+			IPAddress: c.ClientIP(),
+			UserAgent: c.Request.UserAgent(),
+		})
+		if err != nil && h.logger != nil {
+			h.logger.Warn("mfa-challenge: session registry write failed", "err", err, "user_id", pending.UID)
+		}
+		sid = id
+	}
+
 	if err := h.mgr.Mint(c.Writer, Session{
-		UID:      pending.UID,
-		Email:    pending.Email,
-		TenantID: pending.TenantID,
+		UID:       pending.UID,
+		Email:     pending.Email,
+		TenantID:  pending.TenantID,
+		SessionID: sid,
 	}); err != nil {
 		if h.logger != nil {
 			h.logger.Error("mfa-challenge: mint", "err", err, "user_id", pending.UID)
@@ -500,6 +544,7 @@ func (h *Handler) switchTenant(c *gin.Context) {
 		IssuedAt:    now,
 		ExpiresAt:   existing.ExpiresAt,
 		AuthContext: existing.AuthContext,
+		SessionID:   existing.SessionID,
 	}
 	if err := h.mgr.Mint(c.Writer, next); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -557,6 +602,7 @@ func (h *Handler) switchStore(c *gin.Context) {
 		IssuedAt:    now,
 		ExpiresAt:   existing.ExpiresAt,
 		AuthContext: existing.AuthContext,
+		SessionID:   existing.SessionID,
 	}
 	if err := h.mgr.Mint(c.Writer, next); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{

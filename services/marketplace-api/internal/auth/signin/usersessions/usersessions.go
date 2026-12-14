@@ -50,6 +50,9 @@ type CreateParams struct {
 	// Fingerprint is the deviceguard hash of the user agent. Recording
 	// it here is what makes the next login from this device recognised.
 	Fingerprint string
+	// PasskeyID is the passkey that started this session; empty → NULL.
+	// Removing that passkey revokes the sessions it started.
+	PasskeyID string
 }
 
 // Create inserts a new session row and returns the generated ID.
@@ -59,10 +62,10 @@ func (r *Repository) Create(ctx context.Context, p CreateParams) (string, error)
 	}
 	id := uuid.NewString()
 	const q = `
-		INSERT INTO user_sessions (id, user_id, tenant_id, device, ip_address, user_agent, fingerprint)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO user_sessions (id, user_id, tenant_id, device, ip_address, user_agent, fingerprint, passkey_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid)
 	`
-	if _, err := r.db.ExecContext(ctx, q, id, p.UserID, p.TenantID, p.Device, p.IPAddress, p.UserAgent, p.Fingerprint); err != nil {
+	if _, err := r.db.ExecContext(ctx, q, id, p.UserID, p.TenantID, p.Device, p.IPAddress, p.UserAgent, p.Fingerprint, p.PasskeyID); err != nil {
 		return "", fmt.Errorf("usersessions: create: %w", err)
 	}
 	return id, nil
@@ -97,6 +100,24 @@ func (r *Repository) IsActive(ctx context.Context, id, userID string) (bool, err
 		return false, fmt.Errorf("usersessions: is active: %w", err)
 	}
 	return ok, nil
+}
+
+// CreatedAt is when the session's full sign-in happened: the row is written
+// once per sign-in and never re-stamped (switching tenant or store keeps the
+// row). Returns sql.ErrNoRows when the row is missing, revoked or not userID's.
+func (r *Repository) CreatedAt(ctx context.Context, id, userID string) (time.Time, error) {
+	if r == nil || r.db == nil {
+		return time.Time{}, sql.ErrNoRows
+	}
+	var at time.Time
+	const q = `SELECT created_at FROM user_sessions WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`
+	if err := r.db.QueryRowContext(ctx, q, id, userID).Scan(&at); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return time.Time{}, err
+		}
+		return time.Time{}, fmt.Errorf("usersessions: created at: %w", err)
+	}
+	return at, nil
 }
 
 // ListForUser returns every non-revoked session for the user, newest first.
@@ -178,4 +199,22 @@ func (r *Repository) RevokeAllForUser(ctx context.Context, userID string) error 
 		return fmt.Errorf("usersessions: revoke all: %w", err)
 	}
 	return nil
+}
+
+// RevokeByPasskey revokes every active session of userID that passkeyID
+// started, and returns how many it revoked. Used when a passkey is removed.
+func (r *Repository) RevokeByPasskey(ctx context.Context, userID, passkeyID string) (int64, error) {
+	if r == nil || r.db == nil {
+		return 0, nil
+	}
+	const q = `UPDATE user_sessions SET revoked_at = NOW() WHERE user_id = $1 AND passkey_id = $2::uuid AND revoked_at IS NULL`
+	res, err := r.db.ExecContext(ctx, q, userID, passkeyID)
+	if err != nil {
+		return 0, fmt.Errorf("usersessions: revoke by passkey: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("usersessions: rows affected: %w", err)
+	}
+	return n, nil
 }

@@ -159,6 +159,16 @@ func (s *Store) UserIDForEmail(ctx context.Context, email string) (string, error
 	return id, err
 }
 
+// EmailForUser is the sign-in email auth_identities holds for userID.
+func (s *Store) EmailForUser(ctx context.Context, userID string) (string, error) {
+	var email string
+	err := s.db.QueryRowContext(ctx, `SELECT email FROM auth_identities WHERE user_id = $1 ORDER BY created_at LIMIT 1`, userID).Scan(&email)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return email, err
+}
+
 func (s *Store) PutChallenge(ctx context.Context, ch Challenge) (string, error) {
 	var uid any
 	if ch.UserID != "" {

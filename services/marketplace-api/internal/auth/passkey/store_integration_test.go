@@ -137,3 +137,19 @@ func TestUserIDForEmailIsCaseInsensitive(t *testing.T) {
 		t.Fatalf("unknown: %v", err)
 	}
 }
+
+func TestEmailForUser(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	gdb := testdb.NewDB(t)
+	db, _ := gdb.DB()
+	if _, err := db.ExecContext(ctx, `INSERT INTO auth_identities (cognito_sub, pool, user_id, email) VALUES ('sub-2','sellers','u-8','seller@example.com')`); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.EmailForUser(ctx, "u-8"); err != nil || got != "seller@example.com" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if _, err := s.EmailForUser(ctx, "u-none"); !errors.Is(err, passkey.ErrNotFound) {
+		t.Fatalf("unknown: %v", err)
+	}
+}

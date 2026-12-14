@@ -64,6 +64,16 @@ type NewDeviceLoginVars struct {
 	SupportEmail string
 }
 
+// PasskeyAddedVars are the variables for the "passkey added" alert. Device
+// is the passkey's name, which the user chose, so it is rendered only
+// through html/template.
+type PasskeyAddedVars struct {
+	Device       string
+	At           string // formatted timestamp including zone
+	SecureURL    string
+	SupportEmail string
+}
+
 // RenderEmailVerification renders the verification OTP email and returns
 // a fully populated Email ready to hand to a Sender.
 func RenderEmailVerification(to, from string, vars EmailVerificationVars) (Email, error) {
@@ -160,6 +170,25 @@ func RenderNewDeviceLogin(to, from string, vars NewDeviceLoginVars) (Email, erro
 		To:       to,
 		From:     from,
 		Subject:  "New sign-in to your Mark8ly account",
+		HTMLBody: html,
+		TextBody: text,
+	}, nil
+}
+
+// RenderPasskeyAdded renders the alert sent when a passkey is registered.
+func RenderPasskeyAdded(to, from string, vars PasskeyAddedVars) (Email, error) {
+	html, err := renderHTML("templates/passkey_added.html", vars)
+	if err != nil {
+		return Email{}, err
+	}
+	text, err := renderText("templates/passkey_added.txt", vars)
+	if err != nil {
+		return Email{}, err
+	}
+	return Email{
+		To:       to,
+		From:     from,
+		Subject:  "A passkey was added to your Mark8ly account",
 		HTMLBody: html,
 		TextBody: text,
 	}, nil

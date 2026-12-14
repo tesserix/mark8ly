@@ -37,14 +37,14 @@ describe("WatchHowLink", () => {
     expect(screen.getByText("Add a photo, a name and a price, then save.")).toBeInTheDocument();
   });
 
-  it("Watch how link plays from NEXT_PUBLIC_MARKETING_URL", async () => {
+  it("Watch how link plays from the admin's own origin", async () => {
     vi.stubEnv("NEXT_PUBLIC_MARKETING_URL", "https://marketing.test");
     const user = userEvent.setup();
     render(<WatchHowLink checklistKey="has_product" />);
     await user.click(screen.getByRole("button", { name: /Watch how/ }));
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(dialog.querySelector("source")).not.toBeNull());
-    expect(dialog.querySelector("source")!.getAttribute("src")).toMatch(/^https:\/\/marketing\.test\//);
+    expect(dialog.querySelector("source")!.getAttribute("src")).toMatch(/^\/video\/howto\/add-product\.mp4$/);
   });
 
   it("Escape closes and returns focus", async () => {
@@ -65,6 +65,16 @@ describe("WatchHowLink", () => {
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(dialog.querySelector("video")).not.toBeNull());
     expect(dialog.querySelector("video")).toHaveClass("w-full");
+  });
+
+  it("dialog has a close button and the video is reachable by Tab", async () => {
+    const user = userEvent.setup();
+    render(<WatchHowLink placement="empty-products" />);
+    await user.click(screen.getByRole("button", { name: /Watch how/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(screen.getByRole("button", { name: /close/i })).toBeInTheDocument();
+    await waitFor(() => expect(dialog.querySelector("video")).not.toBeNull());
+    expect(dialog.querySelector("video")).toHaveAttribute("tabindex", "0");
   });
 
   it("the HowToVideo type stays importable from @repo/ui/howto", () => {

@@ -10,7 +10,7 @@ const HowToPlayer = dynamic(() => import("@repo/ui/howto").then((m) => m.HowToPl
 /** Body of a how-to video dialog; render inside a @tesserix/web <Dialog>. */
 export function HowToVideoDialog({ video, base }: { video: HowToVideo; base: string }) {
   return (
-    <DialogContent size="lg">
+    <DialogContent size="lg" showCloseButton>
       <DialogHeader>
         <DialogTitle className="font-serif text-lg text-foreground">{video.title}</DialogTitle>
       </DialogHeader>

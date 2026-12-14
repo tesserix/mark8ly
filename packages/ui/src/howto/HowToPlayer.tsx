@@ -14,6 +14,7 @@ export function HowToPlayer({ video, base, autoPlay = false, className }: HowToP
     <video
       controls
       playsInline
+      tabIndex={0}
       preload="none"
       autoPlay={autoPlay}
       poster={videoUrl(base, video.id, "jpg")}

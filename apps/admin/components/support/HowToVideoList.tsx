@@ -12,8 +12,8 @@ export function HowToVideoList({ videos }: { videos: HowToVideo[] }) {
   if (videos.length === 0) {
     return <p className="text-sm text-foreground-secondary">Videos are on their way.</p>;
   }
-  // The videos are served by the marketing site of the same stage.
-  const base = process.env.NEXT_PUBLIC_MARKETING_URL || "https://mark8ly.com";
+  // Same origin: prebuild copies the files in, so the CSP and caption CORS need nothing extra.
+  const base = "";
   const open = videos.find((v) => v.id === openId);
 
   return (

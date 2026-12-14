@@ -19,13 +19,13 @@ export function WatchHowLink(props: WatchHowLinkProps) {
   const [open, setOpen] = useState(false);
   const video = "placement" in props ? videoFor(props.placement) : videoForChecklistKey(props.checklistKey);
   if (!video) return null;
-  // The videos are served by the marketing site of the same stage.
-  const base = process.env.NEXT_PUBLIC_MARKETING_URL || "https://mark8ly.com";
+  // Same origin: prebuild copies the files in, so the CSP and caption CORS need nothing extra.
+  const base = "";
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className="inline-flex items-center gap-2 rounded-md text-xs font-medium text-[color:var(--moss-700)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- a 56px poster from another origin; next/image adds nothing */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- a 56px poster; next/image adds nothing */}
         <img
           src={videoUrl(base, video.id, "jpg")}
           alt=""

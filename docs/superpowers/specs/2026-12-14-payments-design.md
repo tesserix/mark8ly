@@ -1,7 +1,7 @@
 # Payments: one-click connection and more ways to pay — design
 
 Date: 2026-12-14
-Status: draft, awaiting owner approval
+Status: draft, awaiting owner approval (revised after owner feedback, 2026-12-14)
 Decisions: the owner handed every decision to the builder ("u decide"), so
 everything below is the builder's call unless marked otherwise.
 Build order: after the how-to videos, the FAQ fix and the app submission.
@@ -15,8 +15,10 @@ asked for two things: connect Stripe and Razorpay without typing keys, and
 consider more payment options such as Cashfree.
 
 Today the storefront knows Stripe (cards only), Razorpay (card, UPI,
-netbanking) and PayPal (switched off in migration 000121). Online checkout
-has no cash on delivery; the in-store till does take cash.
+netbanking) and PayPal (switched off in migration 000121).
+
+The owner's priority for India (2026-12-14): "we need to have a simple gateway
+for sellers to register in India". Stripe covers the other regions well.
 
 ## Goals
 
@@ -24,7 +26,9 @@ has no cash on delivery; the in-store till does take cash.
    approving, with no keys typed or seen.
 2. Buyers see the ways they actually like to pay in each market, without the
    owner configuring each one.
-3. Indian sellers can offer cash on delivery.
+3. An Indian seller with no payment account can sign up for one from inside
+   Mark8ly in minutes, as an individual with just a PAN and a bank account, no
+   registered business or GST needed.
 
 ## Non-goals
 
@@ -32,6 +36,7 @@ has no cash on delivery; the in-store till does take cash.
   "Not now".
 - PayPal. It stays off.
 - Manual "pay to my UPI ID or bank account" checkout. See "Not now".
+- Cash on delivery. Decided by the owner: not offered.
 - Changing Mark8ly's own subscription billing.
 
 ## Anti-goals
@@ -46,11 +51,10 @@ has no cash on delivery; the in-store till does take cash.
 
 ## The line-up
 
-| Market | Provider | How the seller connects | What buyers get |
+| Market | Provider | How the seller gets set up | What buyers get |
 | --- | --- | --- | --- |
-| Australia and everywhere else | Stripe | One click (Stripe Connect) | Cards, Apple Pay, Google Pay, and local methods Stripe offers in that country, such as Afterpay in Australia |
-| India | Razorpay | One click once Mark8ly is an approved Razorpay partner; the key form until then | Cards, UPI, netbanking, wallets |
-| India | Cash on delivery | A switch in Settings → Payments | Pay the courier in cash |
+| Everywhere except India | Stripe | One click (Stripe Connect): sign in to Stripe or create an account there, approve, return connected | Cards, Apple Pay, Google Pay, and local methods Stripe offers in that country, such as Afterpay in Australia |
+| India | Razorpay | Sign up for Razorpay from inside Mark8ly (as a Razorpay partner), or connect an existing Razorpay account in one click | Cards, UPI, netbanking, wallets |
 
 ### Stripe: one click, and more than cards
 
@@ -65,37 +69,44 @@ has no cash on delivery; the in-store till does take cash.
   "Switch to one-click connection" and, after they switch, Mark8ly deletes
   the stored key.
 
-### Razorpay: one click after partner approval
+### Razorpay: sign up from inside Mark8ly
 
-- Mark8ly applies to Razorpay's partner programme for the account-connection
-  flow. Until approval, the key form stays, rewritten with a short "where to
-  find these" guide and a how-to video.
-- After approval, "Connect with Razorpay" works like Stripe's, and stored keys
-  are deleted after a seller switches.
-- **To check first:** whether approval is needed, how long it takes, and what
-  the flow gives us (payments on the seller's account; webhooks). The builder
-  confirms with Razorpay's current documentation before building.
+Why Razorpay and not Cashfree as the Indian gateway: Razorpay is already
+integrated in our checkout (cards, UPI, netbanking), and both offer the same
+kind of platform sign-up, so Razorpay is the smaller build. Cashfree's
+Embedded Payments is the fallback if Razorpay's partner application is
+refused or stalls.
 
-### Cash on delivery (India)
-
-- A switch in Settings → Payments, off by default, shown for stores whose
-  country is India.
-- The seller sets an optional order limit (default ₹5,000) and an optional
-  extra charge shown to the buyer at checkout.
-- An order placed with cash on delivery is "Awaiting payment" until the
-  seller marks it paid, which they do when the courier remits. It counts as a
-  sale for the dashboard only once paid.
-- Returns to origin (buyer refuses the parcel) are the seller's risk; the
-  setting says so in one line.
+- Mark8ly applies to Razorpay's partner programme now, because approval
+  gates everything below.
+- **A seller with no Razorpay account** taps "Set up payments", and signs up
+  for a Razorpay account linked to Mark8ly as an individual or a business.
+  Prefer the route where the seller completes KYC on Razorpay's own pages
+  (a partner sign-up link), so PAN, bank and identity documents never pass
+  through Mark8ly. Use Razorpay's onboarding APIs, where Mark8ly collects
+  those details and sends them on, only if that route doesn't exist; that
+  would put identity data on our servers and needs its own privacy review.
+- **A seller who already has Razorpay** connects it in one click, if the
+  partner programme gives us an account-connection flow; otherwise with
+  their API keys as today, through the rewritten form below.
+- Until approval: the key form stays, rewritten with a short "where to find
+  these" guide and a how-to video.
+- Payments land in the seller's own Razorpay account; Mark8ly takes no
+  commission.
+- **To check first:** which partner type fits a SaaS store builder, approval
+  time, whether individuals without GST can be activated through the partner
+  route, how long activation takes after KYC, and how webhooks reach us for
+  linked accounts. The builder confirms against Razorpay's current partner
+  documentation before designing screens.
 
 ## Not now, and when to revisit
 
-- **Cashfree, or another Indian gateway.** Razorpay already gives Indian
+- **Cashfree, or a second Indian gateway.** Razorpay already gives Indian
   buyers UPI, cards, netbanking and wallets, so a second gateway adds no new
-  way to pay. It does double the checkout, webhook, refund and reconciliation
-  code we must keep correct. Revisit if sellers are refused by Razorpay's
-  onboarding, or ask for Cashfree's rates; then it is the second-choice
-  gateway, not an extra button at checkout.
+  way to pay, and doubles the checkout, webhook, refund and reconciliation
+  code we must keep correct. Cashfree's Embedded Payments (a ready-made
+  sign-up link for sellers) becomes the plan if Razorpay's partner
+  application is refused or stalls.
 - **Manual UPI or bank transfer.** Common among small Instagram sellers, but
   payment can't be confirmed automatically, so orders sit in limbo and buyers
   can be misled. Revisit only with a design for confirming payment.
@@ -117,7 +128,7 @@ has no cash on delivery; the in-store till does take cash.
 - Stripe Connect account type and onboarding flow details, within "the seller
   owns the account, no application fee".
 - How existing key-connected Stripe sellers are migrated.
-- Cash on delivery's order-state names, within the existing order model.
+- Which Razorpay partner route, within "KYC on Razorpay's pages if at all possible".
 
 ## Open questions
 

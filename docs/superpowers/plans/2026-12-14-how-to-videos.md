@@ -4,9 +4,9 @@
 
 **Goal:** Short silent captioned videos of the real admin, one task each, shown where owners get stuck (setup checklist steps, empty screens), listed in the admin Help Center and on mark8ly.com/help.
 
-**Architecture:** One catalogue in `packages/ui` lists every video (title, summary, length, file names, where it attaches) and a shared player renders it. The video files live in the marketing app's public folder and are served from the marketing site to both apps. The admin gets a "Watch how" link that opens the player in a dialog, a How-to videos section in the Help Center and its own page; the public help page lists the same videos. A Playwright recording harness plus an ffmpeg cut script produce the files from the development demo store.
+**Architecture:** One catalogue in `packages/ui` lists every video (title, summary, length, file names, where it attaches) and a shared player renders it. The video files live in the marketing app's public folder and are served from the marketing site to both apps. The admin gets a "Watch how" link that opens the player in a dialog, a How-to videos section in the Help Center and its own page; the public help page lists the same videos. The controller captures each video's screens through the owner's signed-in Chrome on the development store, and an ffmpeg script assembles them, like the homepage film.
 
-**Tech Stack:** Next.js 16 / React 19 (apps/admin, apps/onboarding), `packages/ui`, Playwright (recording), ffmpeg, vitest (admin), Playwright unit runner (onboarding).
+**Tech Stack:** Next.js 16 / React 19 (apps/admin, apps/onboarding), `packages/ui`, the browser tool (capture), ffmpeg, vitest (admin), Playwright unit runner (onboarding).
 
 **Spec:** `docs/superpowers/specs/2026-12-14-how-to-videos-design.md`
 
@@ -112,7 +112,7 @@
 ### Task 5: Record videos 3–8
 
 **Files:**
-- Create: `docs/marketing/assets/howto/record.mjs` (Playwright: one scenario per id), `docs/marketing/assets/howto/cut.sh` (webm → mp4, trims, speed-ups, poster), `docs/marketing/assets/howto/captions/<id>.en.vtt` (source captions), `docs/marketing/assets/howto/README.md` (how to re-record one video)
+- Create: `docs/marketing/assets/howto/record.md` (screens per video), `docs/marketing/assets/howto/build.sh` (stills → mp4 with captions-aligned timing, poster), `docs/marketing/assets/howto/captions/<id>.en.vtt` (source captions), `docs/marketing/assets/howto/README.md` (how to re-record one video)
 - Create: `apps/onboarding/public/video/howto/<id>.mp4`, `<id>.jpg`, `<id>.en.vtt` for logo-and-theme, policies, payments, shipping, share-link, first-order
 - Modify: `packages/ui/src/howto/videos.ts` (`recorded: true`, real `seconds`, `uploaded`)
 - Test: Task 1's catalogue test (now exercises real files) and `apps/onboarding/tests/unit/howto-captions.spec.ts`
@@ -120,11 +120,12 @@
 **Interfaces:**
 - Consumes: the development demo store; Task 1 file naming.
 - Recording rules:
-  - Sign-in: the harness reads a Playwright storage-state file path from `HOWTO_STORAGE_STATE` (created once by the owner with `npx playwright codegen --save-storage=<path> https://<store>-admin.dev.mark8ly.com`). Never write credentials into a script or the repo; the storage file stays outside the repo.
-  - Viewport 1280×800 at deviceScaleFactor 2, browser zoom so text is readable on a phone; slow, deliberate pointer moves; one task per video, ending on the result.
-  - Before every capture, replace any email not ending in `@example.com` and any customer name on screen with example values (same approach as the homepage film: a page script run before recording starts, re-run after navigations).
+  - Captured by the controller through the owner's signed-in Chrome on the development admin (`the-bondi-store-admin.dev.mark8ly.com`), with the browser tool: one sharp screenshot per step of the task, at a phone-readable zoom. No login files, no credentials in scripts or the repo. Never the production store.
+  - Before every capture, replace any email not ending in `@example.com` and any customer name on screen with example values (a page script run before each screenshot, as for the homepage film).
   - Payments and shipping videos stop before any real credential entry; they show where to connect and what the owner will see, with no keys typed.
-  - Nothing is saved that changes the demo store in a way another video depends on; each scenario cleans up or uses throwaway data it created.
+  - Saves are allowed only on the development store, and each scenario uses throwaway data it created or puts things back.
+  - `docs/marketing/assets/howto/record.md` replaces `record.mjs`: the ordered list of screens per video, so any video can be re-captured.
+- Assemble: the stills become the video with ffmpeg (slow zoom per still, as `docs/marketing/assets/homepage-film/build-film.sh` does), one caption cue per still.
 - Cut: H.264, CRF tuned to stay ≤ 4 MB, 30–90 s, `-movflags +faststart`, no audio track, poster = a frame showing the finished result.
 
 - [ ] **Step 1: Write the failing test** `howto-captions.spec.ts`: every recorded video's `.vtt` parses as WEBVTT, its last cue ends within the video's `seconds`, and `no non-example.com email in any caption`.

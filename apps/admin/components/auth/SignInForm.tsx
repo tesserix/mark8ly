@@ -48,13 +48,20 @@ const MARKETING_URL =
   process.env.NEXT_PUBLIC_MARKETING_URL ?? "http://localhost:4201";
 
 const PASSKEY_FAILED = "That passkey didn't work. Try again or use your password.";
+// Browsers report "closed" and "no passkey for this site" the same way, so say both.
+const PASSKEY_NONE = "No passkey was used. If you haven't added one on this device or browser, sign in with your password.";
 
 // Under the server's 5-minute challenge TTL, with room for the pick and finish.
 const AUTOFILL_REFRESH_MS = 4 * 60 * 1000;
 
-// The user dismissed the prompt, or another ceremony replaced this one.
-function passkeyCancelled(err: unknown): boolean {
-  return err instanceof Error && (err.name === "NotAllowedError" || err.name === "AbortError");
+// Another ceremony replaced this one.
+function passkeyAborted(err: unknown): boolean {
+  return err instanceof Error && err.name === "AbortError";
+}
+
+// The user dismissed the prompt, or the browser had no passkey for this site.
+function passkeyNotAllowed(err: unknown): boolean {
+  return err instanceof Error && err.name === "NotAllowedError";
 }
 
 const schema = z.object({
@@ -220,7 +227,13 @@ export function SignInForm({
     } catch (err) {
       settle();
       // No immediate re-arm here: a setup error would loop. The next focus of the email field re-arms.
-      if (!passkeyCancelled(err)) setSubmitError(PASSKEY_FAILED);
+      if (passkeyAborted(err)) return;
+      // The autofill request ends quietly; only a tapped button explains itself.
+      if (passkeyNotAllowed(err)) {
+        if (!autofill) setSubmitError(PASSKEY_NONE);
+        return;
+      }
+      setSubmitError(PASSKEY_FAILED);
       return;
     }
     settle();

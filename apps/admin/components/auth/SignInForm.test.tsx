@@ -338,7 +338,7 @@ describe("SignInForm — passkey", () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://bondi-admin.dev.mark8ly.com/orders"));
   });
 
-  it("a cancelled prompt shows no error", async () => {
+  it("a cancelled or empty prompt explains itself without failing", async () => {
     beginOk();
     webauthn.startAuthentication.mockRejectedValue(
       Object.assign(new Error("The operation either timed out or was not allowed."), { name: "NotAllowedError" }),
@@ -347,8 +347,7 @@ describe("SignInForm — passkey", () => {
     render(<SignInForm />);
     await userEvent.click(passkeyButton()!);
 
-    await waitFor(() => expect(webauthn.startAuthentication).toHaveBeenCalled());
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(await screen.findByText(/No passkey was used/)).toBeInTheDocument();
     expect(finishPasskeySignIn).not.toHaveBeenCalled();
     expect(markPasskeyDone).not.toHaveBeenCalled();
   });

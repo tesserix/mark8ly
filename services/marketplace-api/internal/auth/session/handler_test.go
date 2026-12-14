@@ -192,3 +192,39 @@ func TestMFAChallengeCookieCarriesRegistrySessionID(t *testing.T) {
 		t.Errorf("SessionID = %q, want sid-9", got)
 	}
 }
+
+// A revoked cookie on a custom admin host lives on that host's domain, so
+// the clear must target it or the browser keeps the dead cookie.
+func TestGetSessionClearsRevokedCookieOnCustomHost(t *testing.T) {
+	mgr := newTestManager(t)
+	reg := &fakeRegistry{active: map[string]string{}}
+	req := cookieRequest(t, mgr, http.MethodGet, "/auth/session", "", Session{UID: "user-1", TenantID: "t-1", SessionID: "sid-1"})
+	req.Host = "admin.primasyss.com"
+
+	w := httptest.NewRecorder()
+	registryRouter(mgr, reg).ServeHTTP(w, req)
+
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", w.Code)
+	}
+	var domain string
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "m8_test" && c.MaxAge < 0 {
+			domain = c.Domain
+		}
+	}
+	if domain != "admin.primasyss.com" {
+		t.Errorf("cleared on domain %q, want admin.primasyss.com", domain)
+	}
+}
+
+func TestGetSessionReturnsSessionID(t *testing.T) {
+	mgr := newTestManager(t)
+	reg := &fakeRegistry{active: map[string]string{"sid-1": "user-1"}}
+	req := cookieRequest(t, mgr, http.MethodGet, "/auth/session", "", Session{UID: "user-1", TenantID: "t-1", SessionID: "sid-1"})
+	w := httptest.NewRecorder()
+	registryRouter(mgr, reg).ServeHTTP(w, req)
+	if !strings.Contains(w.Body.String(), `"session_id":"sid-1"`) {
+		t.Errorf("body lacks session_id: %s", w.Body.String())
+	}
+}

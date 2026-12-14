@@ -11,3 +11,10 @@ test("both stages list well-formed, unique SHA-256 fingerprints", () => {
     assert.equal(new Set(certs[stage]).size, certs[stage].length, `${stage} has duplicates`);
   }
 });
+
+test("MarketplaceAdmin reads the fingerprints from SSM, not its 4 KB environment", () => {
+  const config = readFileSync(new URL("../sst.config.ts", import.meta.url), "utf8");
+  const lambdaEnv = config.slice(config.indexOf("const marketplaceEnv = {"), config.indexOf("};", config.indexOf("const marketplaceEnv = {")));
+  assert.doesNotMatch(lambdaEnv, /WEBAUTHN_ANDROID_CERT_SHA256/);
+  assert.match(config, /WEBAUTHN_ANDROID_CERT_SHA256: "webauthn\/android-certs"/);
+});

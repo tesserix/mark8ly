@@ -37,7 +37,24 @@ test("help page lists recorded videos above the FAQ, same-origin player, hidden 
   expect(src).toContain('base=""');
   expect(src).toContain("minutesOnly(");
   expect(src).toContain("Watch how it works");
-  expect(src).toMatch(/videos\.length > 0/);
+  expect(isGated(src)).toBe(true);
   expect(src.indexOf("Watch how it works")).toBeLessThan(src.indexOf("CATEGORIES.map"));
   expect(src).toContain("helpVideoJsonLd(videos)");
+});
+
+// Both the section and the JSON-LD script must sit behind the guard, and
+// the section's guard must come before the player.
+function isGated(src: string): boolean {
+  return (
+    (src.match(/videos\.length > 0 &&/g) ?? []).length === 2 &&
+    /videos\.length > 0 &&[\s\S]*?<HowToPlayer/.test(src) &&
+    /videos\.length > 0 &&\s*\(\s*<script[\s\S]*?helpVideoJsonLd\(videos\)/.test(src)
+  );
+}
+
+test("isGated rejects an ungated copy", () => {
+  const real = readFileSync(path.join(__dirname, "../../app/help/page.tsx"), "utf8");
+  expect(isGated(real)).toBe(true);
+  expect(isGated(real.replace("videos.length > 0 &&", "true &&"))).toBe(false);
+  expect(isGated(real.replaceAll("videos.length > 0 &&", "true &&"))).toBe(false);
 });

@@ -1,6 +1,6 @@
 import { videoUrl, type HowToVideo } from "@repo/ui/howto";
 
-const SITE_URL = "https://mark8ly.com";
+import { SITE_URL } from "./seo/site-json-ld";
 
 /** One schema.org VideoObject per video, for the /help page's JSON-LD. */
 export function helpVideoJsonLd(videos: readonly HowToVideo[]) {

@@ -48,7 +48,7 @@ const LAST_MODIFIED: Readonly<Record<string, string>> = {
   "/": "2026-12-14",
   "/about": "2026-10-20",
   "/contact": "2026-09-02",
-  "/help": "2026-12-08",
+  "/help": "2026-12-14",
   "/integrations": "2026-12-08",
 
   "/shopify-alternative": "2026-12-12",

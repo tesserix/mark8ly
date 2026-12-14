@@ -9,9 +9,8 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { href: "/#features", label: "Features" },
+  { href: "/#how-it-works", label: "How it works" },
   { href: "/#pricing", label: "Pricing" },
-  { href: "/#compare", label: "Compare" },
   { href: "/guides", label: "Guides" },
   { href: "/about", label: "About" },
 ];

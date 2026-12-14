@@ -1,4 +1,5 @@
-// Mirrors services/*/pkg/config/ssmenv.go: SSM_ENV is "NAME=/param/path,..."; each
+// Mirrors services/*/pkg/config/ssmenv.go: SSM_ENV is "NAME=/param/path,..." (a path not
+// starting with "/" or "arn:" is relative to SSM_PREFIX); each
 // variable not already set is read from SSM or a plain Secrets Manager ARN through the Lambda
 // extension. Values are never logged.
 const EXTENSION_URL = "http://localhost:2773/systemsmanager/parameters/get";
@@ -13,9 +14,10 @@ export async function loadSsmEnv(
     if (!entry) continue;
     const eq = entry.indexOf("=");
     const name = entry.slice(0, eq).trim();
-    const path = entry.slice(eq + 1).trim();
-    if (eq < 1 || !path) throw new Error(`ssm-env: malformed entry "${name || entry}"`);
+    const given = entry.slice(eq + 1).trim();
+    if (eq < 1 || !given) throw new Error(`ssm-env: malformed entry "${name || entry}"`);
     if (process.env[name] !== undefined) continue;
+    const path = resolvePath(name, given);
     const secret = path.startsWith("arn:aws:secretsmanager:");
     const endpoint = secret
       ? `http://localhost:2773/secretsmanager/get?secretId=${encodeURIComponent(path)}`
@@ -30,4 +32,13 @@ export async function loadSsmEnv(
     if (!value) throw new Error(`ssm-env: ${path}: empty value`);
     process.env[name] = value;
   }
+}
+
+function resolvePath(name: string, path: string): string {
+  if (path.startsWith("/") || path.startsWith("arn:")) return path;
+  const prefix = (process.env.SSM_PREFIX ?? "").trim().replace(/\/$/, "");
+  if (!prefix.startsWith("/")) {
+    throw new Error(`ssm-env: ${name} has a path relative to SSM_PREFIX, but SSM_PREFIX is unset or not absolute`);
+  }
+  return `${prefix}/${path}`;
 }

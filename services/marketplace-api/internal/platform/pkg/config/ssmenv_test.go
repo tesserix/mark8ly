@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -48,5 +49,41 @@ func TestLoadSSMEnv(t *testing.T) {
 	t.Setenv("SSM_ENV", "garbage")
 	if err := loadSSMEnv(); err == nil {
 		t.Error("a malformed entry must fail the boot")
+	}
+}
+
+func TestLoadSSMEnvRelativePaths(t *testing.T) {
+	var names []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		names = append(names, r.URL.Query().Get("name"))
+		_, _ = w.Write([]byte(`{"Parameter":{"Value":"v"}}`))
+	}))
+	defer srv.Close()
+	old := ssmExtensionURL
+	ssmExtensionURL = srv.URL
+	defer func() { ssmExtensionURL = old }()
+	for _, n := range []string{"SSMENV_REL_A", "SSMENV_REL_B"} {
+		os.Unsetenv(n)
+		defer os.Unsetenv(n)
+	}
+
+	t.Setenv("SSM_PREFIX", "/mark8ly/test")
+	t.Setenv("SSM_ENV", "SSMENV_REL_A=auth/key,SSMENV_REL_B=/other/abs")
+	if err := loadSSMEnv(); err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 2 || names[0] != "/mark8ly/test/auth/key" || names[1] != "/other/abs" {
+		t.Errorf("read %q", names)
+	}
+
+	os.Unsetenv("SSMENV_REL_A")
+	names = nil
+	t.Setenv("SSM_PREFIX", "")
+	err := loadSSMEnv()
+	if err == nil || !strings.Contains(err.Error(), "SSM_PREFIX") {
+		t.Errorf("relative path without SSM_PREFIX: %v", err)
+	}
+	if len(names) != 0 {
+		t.Errorf("read a bare relative path: %q", names)
 	}
 }

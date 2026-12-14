@@ -90,7 +90,7 @@ const CATEGORIES: ReadonlyArray<FaqCategory> = [
       {
         question: "What happens when the trial ends?",
         answer:
-          "You choose the Studio plan, at $15.17 a month billed yearly ($182 a year), or $19 a month billed monthly. There’s no auto-upgrade and no surprise charge: if you haven’t picked a plan, your store simply won’t take new orders until you do.",
+          "You choose the Studio plan, paid monthly or yearly, at the price shown in your currency under Pricing on the home page. There’s no auto-upgrade and no surprise charge: if you haven’t picked a plan, your store simply won’t take new orders until you do.",
       },
       {
         question: "Can I cancel or change plans later?",

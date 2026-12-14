@@ -12,6 +12,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
@@ -26,6 +27,8 @@ const (
 
 	flagUP = 0x01
 	flagUV = 0x04
+	flagBE = 0x08
+	flagBS = 0x10
 	flagAT = 0x40
 )
 
@@ -125,12 +128,17 @@ func (a *fakeAuthenticator) get(t *testing.T, options json.RawMessage, origin st
 
 func register(t *testing.T, c *passkey.Ceremonies, a *fakeAuthenticator, userID string) passkey.Credential {
 	t.Helper()
+	return registerWith(t, c, a, userID, flagUP|flagUV)
+}
+
+func registerWith(t *testing.T, c *passkey.Ceremonies, a *fakeAuthenticator, userID string, flags byte) passkey.Credential {
+	t.Helper()
 	ctx := context.Background()
 	id, opts, err := c.BeginRegister(ctx, origin, passkey.User{ID: userID, Email: userID + "@example.com", DisplayName: "Test"}, nil)
 	if err != nil {
 		t.Fatalf("BeginRegister: %v", err)
 	}
-	cred, err := c.FinishRegister(ctx, id, userID, a.create(t, opts, origin, flagUP|flagUV), "")
+	cred, err := c.FinishRegister(ctx, id, userID, a.create(t, opts, origin, flags), "")
 	if err != nil {
 		t.Fatalf("FinishRegister: %v", err)
 	}
@@ -267,5 +275,48 @@ func TestLoginFromAndroidApp(t *testing.T) {
 	got, err := c.FinishLogin(ctx, id, a.get(t, opts, app, flagUP|flagUV, "u-1"))
 	if err != nil || got.ID != reg.ID {
 		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+func TestBackupEligibilityEnforced(t *testing.T) {
+	c := passkey.NewCeremonies(newStore(t), rpID, nil)
+	a := newAuthenticator(t)
+	reg := registerWith(t, c, a, "u-1", flagUP|flagUV|flagBE)
+	if !reg.BackupEligible || reg.BackupState {
+		t.Fatalf("registered flags BE=%v BS=%v, want BE only", reg.BackupEligible, reg.BackupState)
+	}
+	// Backup state may change between uses; it is recorded.
+	got, err := login(t, c, a, "u-1", origin, flagUP|flagUV|flagBE|flagBS)
+	if err != nil {
+		t.Fatalf("BE=1 sign-in: %v", err)
+	}
+	if !got.BackupState {
+		t.Error("backup state not updated on sign-in")
+	}
+	// Eligibility may not change.
+	_, err = login(t, c, a, "u-1", origin, flagUP|flagUV)
+	if !errors.Is(err, passkey.ErrVerificationFailed) || !strings.Contains(err.Error(), "Backup Eligible") {
+		t.Fatalf("BE=0 for a BE=1 credential: err = %v, want ErrVerificationFailed on backup eligibility", err)
+	}
+}
+
+func TestFinishWithMalformedChallengeID(t *testing.T) {
+	c := passkey.NewCeremonies(newStore(t), rpID, nil)
+	if _, err := c.FinishLogin(context.Background(), "not-a-uuid", json.RawMessage(`{}`)); !errors.Is(err, passkey.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestRegisterSameCredentialTwice(t *testing.T) {
+	c := passkey.NewCeremonies(newStore(t), rpID, nil)
+	a := newAuthenticator(t)
+	register(t, c, a, "u-1")
+	ctx := context.Background()
+	id, opts, err := c.BeginRegister(ctx, origin, passkey.User{ID: "u-1", Email: "u@example.com"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.FinishRegister(ctx, id, "u-1", a.create(t, opts, origin, flagUP|flagUV), ""); !errors.Is(err, passkey.ErrAlreadyRegistered) {
+		t.Fatalf("err = %v, want ErrAlreadyRegistered", err)
 	}
 }

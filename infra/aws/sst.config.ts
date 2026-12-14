@@ -91,6 +91,17 @@ export default $config({
       if (type !== "command:local:Command") return undefined;
       return { props: { ...props, environment: $util.output(props.environment).apply(buildEnvironment) }, opts };
     });
+    // Every Lambda this config creates (sst.aws.Function, Nextjs servers, triggers, subscribers)
+    // is checked against AWS's 4 KB environment limit before AWS refuses the update mid-deploy.
+    const { validateLambdaEnvironment, lambdaSsm } = await import("./scripts/lambda-environment.mjs");
+    $transform(aws.lambda.Function, (args) => {
+      if (args.environment) {
+        args.environment = $output(args.environment).apply(environment => {
+          if (environment?.variables) validateLambdaEnvironment(environment.variables);
+          return environment;
+        });
+      }
+    });
     const { buildVersion } = await import("../../scripts/cli-release/version.mjs");
     const { readFileSync } = await import("node:fs");
     const releaseRevision = (await import("node:child_process")).execFileSync("git", ["describe", "--always", "--dirty", "--abbrev=40"], { encoding: "utf8" }).trim();
@@ -295,9 +306,8 @@ export default $config({
       ...(prod ? { SLACK_WEBHOOK_URL: "slack/notices-webhook" } : {}),
       ...(googleSignin ? { GOOGLE_CLIENT_ID: "google/client-id", GOOGLE_CLIENT_SECRET: "google/client-secret" } : {}),
     };
-    const asLambdaSsm = (s: Record<string, string>) => ({
-      SSM_ENV: Object.entries(s).map(([k, v]) => `${k}=${v.startsWith("arn:") ? v : `${ssmPrefix}/${v}`}`).join(","),
-    });
+    // Paths relative to SSM_PREFIX: the prefix repeated on every entry pushed MarketplaceAdmin past 4 KB.
+    const asLambdaSsm = (s: Record<string, string>) => lambdaSsm(ssmPrefix, s);
     const asTaskSsm = (s: Record<string, string>) =>
       Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.startsWith("arn:") ? v : paramArn(v)]));
     const ssmRead = (s: Record<string, string>) => [
@@ -470,7 +480,7 @@ export default $config({
               KMS_KEY_ARN: cognitoMailKey.arn,
               EMAIL_FROM: resendFrom,
               EMAIL_RECIPIENT_ALLOWLIST: emailAllowlist,
-              SSM_ENV: `RESEND_API_KEY=${sharedResendArn ?? `${ssmPrefix}/resend/api-key`}`,
+              ...asLambdaSsm({ RESEND_API_KEY: sharedResendArn ?? "resend/api-key" }),
             },
             permissions: [
               { actions: ["kms:Decrypt"], resources: [cognitoMailKey.arn] },
@@ -851,16 +861,7 @@ export default $config({
           ...asLambdaSsm(secrets),
         },
         permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
-        transform: {
-          ...(tesserix ? pinnedRole(tesserix.role) : {}),
-          function: (args: aws.lambda.FunctionArgs) => {
-            args.environment = $output(args.environment).apply(async environment => {
-              const { validateLambdaEnvironment } = await import("./scripts/lambda-environment.mjs");
-              if (environment?.variables) validateLambdaEnvironment(environment.variables);
-              return environment;
-            });
-          },
-        },
+        ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
       }, { dependsOn: shippingConfigDependencies });
 
     // Dedicated control-plane function: API/site/worker roles never receive PutParameter.
@@ -1188,7 +1189,7 @@ export default $config({
       handler: "functions/alerts-to-slack.handler",
       architecture: "arm64",
       layers: [ssmLayer],
-      environment: { STAGE: stage, SSM_ENV: `SLACK_WEBHOOK_URL=${ssmPrefix}/slack/alerts-webhook` },
+      environment: { STAGE: stage, ...asLambdaSsm({ SLACK_WEBHOOK_URL: "slack/alerts-webhook" }) },
       permissions: [
         { actions: ["ssm:GetParameter"], resources: [paramArn("slack/alerts-webhook")] },
         {

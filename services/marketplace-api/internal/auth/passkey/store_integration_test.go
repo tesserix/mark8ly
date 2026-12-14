@@ -121,6 +121,37 @@ func TestExpiredChallengeRefused(t *testing.T) {
 	}
 }
 
+// Writing a challenge clears the ones that expired over an hour ago.
+func TestPutChallengePurgesOldChallenges(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	db, _ := testdb.NewDB(t).DB()
+	now := time.Now()
+	put := func(exp time.Time) string {
+		id, err := s.PutChallenge(ctx, passkey.Challenge{Kind: "login", Origin: "https://x", SessionData: []byte(`{}`), ExpiresAt: exp})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	old := put(now.Add(-2 * time.Hour))
+	recent := put(now.Add(-time.Minute)) // expired, but within the hour
+	put(now.Add(5 * time.Minute))
+	count := func(id string) int {
+		var n int
+		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM passkey_challenges WHERE id = $1`, id).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count(old) != 0 {
+		t.Error("challenge expired two hours ago survived a write")
+	}
+	if count(recent) != 1 {
+		t.Error("recently expired challenge was purged")
+	}
+}
+
 func TestUserIDForEmailIsCaseInsensitive(t *testing.T) {
 	ctx := context.Background()
 	s := newStore(t)

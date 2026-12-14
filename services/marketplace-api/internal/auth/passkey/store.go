@@ -185,6 +185,9 @@ func (s *Store) PutChallenge(ctx context.Context, ch Challenge) (string, error) 
 	if ch.UserID != "" {
 		uid = ch.UserID
 	}
+	// Begin is unauthenticated, so every write also clears long-dead rows
+	// (on the expires_at index). Best-effort: a failed purge never fails a begin.
+	_, _ = s.db.ExecContext(ctx, `DELETE FROM passkey_challenges WHERE expires_at < now() - interval '1 hour'`)
 	var id string
 	err := s.db.QueryRowContext(ctx,
 		`INSERT INTO passkey_challenges (kind, user_id, origin, session_data, expires_at) VALUES ($1,$2,$3,$4,$5) RETURNING id`,

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/lib/pq"
 )
 
@@ -23,12 +24,15 @@ const (
 var (
 	ErrNotFound     = errors.New("passkey: not found")
 	ErrLimitReached = errors.New("passkey: limit reached")
+	// ErrAlreadyRegistered: the credential id is already stored (for any user).
+	ErrAlreadyRegistered = errors.New("passkey: credential already registered")
 )
 
 type Credential struct {
 	ID, UserID, Name                string
 	CredentialID, PublicKey, AAGUID []byte
 	SignCount                       uint32
+	BackupEligible, BackupState     bool
 	Transports                      []string
 	CreatedAt                       time.Time
 	LastUsedAt                      *time.Time
@@ -44,12 +48,12 @@ type Store struct{ db *sql.DB }
 
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
 
-const cols = `id, user_id, credential_id, public_key, sign_count, aaguid, transports, name, created_at, last_used_at`
+const cols = `id, user_id, credential_id, public_key, sign_count, aaguid, transports, name, created_at, last_used_at, backup_eligible, backup_state`
 
 func scan(r interface{ Scan(...any) error }) (Credential, error) {
 	var c Credential
 	var sc int64
-	err := r.Scan(&c.ID, &c.UserID, &c.CredentialID, &c.PublicKey, &sc, &c.AAGUID, pq.Array(&c.Transports), &c.Name, &c.CreatedAt, &c.LastUsedAt)
+	err := r.Scan(&c.ID, &c.UserID, &c.CredentialID, &c.PublicKey, &sc, &c.AAGUID, pq.Array(&c.Transports), &c.Name, &c.CreatedAt, &c.LastUsedAt, &c.BackupEligible, &c.BackupState)
 	c.SignCount = uint32(sc)
 	return c, err
 }
@@ -77,10 +81,14 @@ func (s *Store) Add(ctx context.Context, c Credential) (string, error) {
 		tr = []string{}
 	}
 	var id string
+	// ON CONFLICT keeps the duplicate check driver-independent: no row back means already registered.
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO passkeys (user_id, credential_id, public_key, sign_count, aaguid, transports, name)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-		c.UserID, c.CredentialID, c.PublicKey, int64(c.SignCount), c.AAGUID, pq.Array(tr), c.Name).Scan(&id)
+		`INSERT INTO passkeys (user_id, credential_id, public_key, sign_count, aaguid, transports, name, backup_eligible, backup_state)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (credential_id) DO NOTHING RETURNING id`,
+		c.UserID, c.CredentialID, c.PublicKey, int64(c.SignCount), c.AAGUID, pq.Array(tr), c.Name, c.BackupEligible, c.BackupState).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrAlreadyRegistered
+	}
 	if err != nil {
 		return "", err
 	}
@@ -112,8 +120,9 @@ func (s *Store) ByCredentialID(ctx context.Context, credentialID []byte) (Creden
 	return c, err
 }
 
-func (s *Store) Touch(ctx context.Context, id string, signCount uint32, at time.Time) error {
-	return one(s.db.ExecContext(ctx, `UPDATE passkeys SET sign_count = $2, last_used_at = $3 WHERE id = $1`, id, int64(signCount), at))
+// Touch records a sign-in. Backup state may change between uses; eligibility never does.
+func (s *Store) Touch(ctx context.Context, id string, signCount uint32, backupState bool, at time.Time) error {
+	return one(s.db.ExecContext(ctx, `UPDATE passkeys SET sign_count = $2, backup_state = $3, last_used_at = $4 WHERE id = $1`, id, int64(signCount), backupState, at))
 }
 
 func (s *Store) Rename(ctx context.Context, userID, id, name string) error {
@@ -164,6 +173,10 @@ func (s *Store) PutChallenge(ctx context.Context, ch Challenge) (string, error) 
 
 // TakeChallenge atomically consumes a live challenge; anything else is ErrNotFound.
 func (s *Store) TakeChallenge(ctx context.Context, id, kind string, now time.Time) (Challenge, error) {
+	// Client-supplied id: a malformed one is simply not found, never a database error.
+	if _, err := uuid.Parse(id); err != nil {
+		return Challenge{}, ErrNotFound
+	}
 	var ch Challenge
 	var uid sql.NullString
 	err := s.db.QueryRowContext(ctx,

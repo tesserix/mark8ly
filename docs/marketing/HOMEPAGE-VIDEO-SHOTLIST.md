@@ -1,49 +1,43 @@
 # Homepage video: what to record and generate
 
-The homepage needs a new 36-second video. This is the list of clips to make.
+How the 32-second homepage video was made, and what to record to redo it.
 Design: `docs/superpowers/specs/2026-12-13-homepage-clarity-design.md`.
 
 ## Where things stand
 
-A 32-second cut is in `apps/onboarding/public/video/tour.mp4`. It opens on a
-Flow clip, shows the real screens as stills with a slow zoom, and is silent,
+A 32-second cut is in `apps/onboarding/public/video/tour.mp4`. It is silent,
 with captions on by default.
 
 | Seconds | Scene | Source |
 | --- | --- | --- |
-| 0–4 | Seller sorting order slips | Flow clip `flow/1-hook-sorting-order-slips.mp4` |
-| 4–8 | Sign-up form | Fresh capture of mark8ly.com/onboarding (typed in, not submitted) |
-| 8–14 | New product form | Fresh capture of the dev admin (typed in, not saved) |
-| 14–18 | Product page | Fresh capture of the public demo shop |
-| 18–22 | Seller clears the table and picks up the phone | Flow clip `flow/2-turn-clears-table-picks-phone.mp4`, sped up to 4s |
-| 22–28 | Checkout, then the orders list | Fresh captures; customer names and emails replaced on screen |
+| 0–4 | Sorting order slips | Flow clip 1 |
+| 4–8 | Sign-up form | Capture of mark8ly.com/onboarding (typed in, not submitted) |
+| 8–14 | New product form | Capture of the dev admin (typed in, not saved) |
+| 14–18 | Product page | Capture of the public demo shop |
+| 18–22 | Tapping the phone among the clothes | Flow clip 3, with the shop's product page on the phone |
+| 22–25 | Checkout | Capture of the public demo shop |
+| 25–28 | Packing the parcel as the order arrives | Flow clip 4, with the admin's order page on the phone |
 | 28–32 | End card | From the previous film |
 
-The captures and the build script are in `docs/marketing/assets/homepage-film/`.
-Run `build-film.sh <captures dir> <work dir> <apps/onboarding>`; the work dir
+Flow clip 2 (clearing the table) is no longer in the film.
+
+The captures, the Flow clips and the build scripts are in
+`docs/marketing/assets/homepage-film/`. Run
+`build-film.sh <captures dir> <work dir> <apps/onboarding>`; the work dir
 needs `old.mp4` (the previous film, for the end card) and `badge.png`.
+`phone-screen.sh` puts a capture behind a clip's green phone screen.
 
-Two things were staged for the film and are not what the demo shop shows:
+What was staged, so nobody mistakes it for the product as it is:
 
-- The demo shop stamps "The Bondi Store" across product photos. The product
-  page capture uses the step photo in its place.
-- The shop's name bar and demo banner are hidden in the shop captures.
-
-## Flow clips
-
-Four raw Flow clips are in `docs/marketing/assets/homepage-film/flow/`. Each is
-6 seconds, 1080×1920 portrait, at 24fps. The film crops a 16:9 band out of
-each one, so a clip framed for portrait loses its top and bottom.
-
-| File | Shot | In the film |
-| --- | --- | --- |
-| `1-hook-sorting-order-slips.mp4` | Hook: sorting paper order slips | 0–4s |
-| `2-turn-clears-table-picks-phone.mp4` | Turn: clears the table, picks up the phone | 18–22s |
-| `3-share-green-screen-phone.mp4` | Share: taps a phone with a green screen | Not yet |
-| `4-order-packing-shirt.mp4` | Order arriving: packs a shirt in a mailer | Not yet |
-
-Clips 3 and 4 show a green phone screen. They stay out of the film until a
-screen recording is composited onto the phone.
+- The two phone captures were taken from the production demo shop and its
+  admin in Chrome's device mode. The shop's name bar and demo banner are
+  hidden. On the order page the customer's name and email were replaced on
+  screen before capturing.
+- Flow clip 4 is turned 180 degrees, because its phone lies notch-down.
+- The 14–18s product page uses a step photo in place of the shop's product
+  photo, from when the demo shop stamped its name across photos.
+- The admin's order page is wider than a phone screen, so its right edge is
+  cut off on the phone in the film. That is how it looks on a phone today.
 
 ## What to hand over
 

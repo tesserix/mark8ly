@@ -134,6 +134,7 @@ const PATHS = {
   // Passkeys. Sign-in is public; setup needs the signed-in bearer.
   passkeyLoginBegin: "/api/v1/mobile/admin/auth/passkey/login/begin",
   passkeyLoginFinish: "/api/v1/mobile/admin/auth/passkey/login/finish",
+  passkeyEligibility: "/api/v1/mobile/admin/me/passkeys/eligibility",
   passkeyRegisterBegin: "/api/v1/mobile/admin/me/passkeys/register/begin",
   passkeyRegisterFinish: "/api/v1/mobile/admin/me/passkeys/register/finish",
 } as const;
@@ -280,6 +281,20 @@ export function createZitadelAuthClient(config: ZitadelAuthClientConfig) {
     /** Answers with the password sign-in's token body; a passkey never needs a step-up. */
     async passkeyLoginFinish(challengeId: string, credential: unknown, platform: PasskeyPlatform): Promise<CompleteSignIn> {
       return completed(await post(PATHS.passkeyLoginFinish, { challenge_id: challengeId, credential, platform }));
+    },
+
+    /** True only for a 200 saying eligible; any failure reads as "don't offer". */
+    async passkeyEligible(bearer: string): Promise<boolean> {
+      try {
+        const res = await fetch(config.baseUrl + PATHS.passkeyEligibility, {
+          headers: { Accept: "application/json", Authorization: `Bearer ${bearer}` },
+        });
+        if (res.status !== 200) return false;
+        const body = (await res.json()) as { data?: { eligible?: unknown } };
+        return body.data?.eligible === true;
+      } catch {
+        return false;
+      }
     },
 
     async passkeyRegisterBegin(bearer: string, platform: PasskeyPlatform): Promise<PasskeyChallenge> {

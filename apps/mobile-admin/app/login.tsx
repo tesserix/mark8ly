@@ -29,6 +29,7 @@ import { ZitadelAuthError, type IdpProvider } from '@repo/mobile-shared/auth/zit
 // user-cancelled sheet — that case stays silent by design.
 const GENERIC_AUTH_ERROR = 'Something went wrong. Please try again.';
 const PASSKEY_FAILED = "Couldn't sign you in with that passkey. Try again or use your password.";
+const PASSKEY_REFUSALS = ['invalid_credentials', 'challenge_expired', 'verification_failed', 'origin_not_allowed'];
 
 // Both stores require an in-app, reachable privacy policy for account-based
 // apps. These point at the live web pages served from mark8ly.com.
@@ -329,8 +330,8 @@ export default function LoginScreen() {
       router.replace('/(tabs)');
     } catch (e: unknown) {
       if (!(e instanceof ZitadelAuthError)) return setError(GENERIC_AUTH_ERROR);
-      // A refused passkey must not read as a wrong email or password.
-      const msg = e.code === 'invalid_credentials' ? PASSKEY_FAILED : zitadelErrorMessage(e, null);
+      // A refused or failed passkey must not read as a wrong password or as "something went wrong".
+      const msg = PASSKEY_REFUSALS.includes(e.code) ? PASSKEY_FAILED : zitadelErrorMessage(e, null);
       if (msg !== null) setError(msg);
     } finally {
       setSubmitting(false);

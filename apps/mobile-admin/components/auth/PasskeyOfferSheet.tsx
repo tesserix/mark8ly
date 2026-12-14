@@ -59,10 +59,12 @@ export function PasskeyOfferSheet() {
     if (!armed) return;
     usePasskeyOfferArmed.setState({ armed: false });
     if (!passkeySupported()) return;
-    void readOfferState().then((s) => {
-      if (shouldOfferPasskey(s, new Date())) modalRef.current?.present();
-    });
-  }, [armed]);
+    void (async () => {
+      if (!shouldOfferPasskey(await readOfferState(), new Date())) return;
+      // Demo accounts and stages with passkeys off answer false: no offer that can only be refused.
+      if (await createZitadelSignIn(env.apiBaseUrl).passkeyEligible()) modalRef.current?.present();
+    })();
+  }, [armed, env.apiBaseUrl]);
 
   async function setUp() {
     setPhase("busy");

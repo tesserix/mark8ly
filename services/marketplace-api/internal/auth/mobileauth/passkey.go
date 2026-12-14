@@ -6,6 +6,7 @@ package mobileauth
 //
 //	POST /mobile/admin/auth/passkey/login/begin    {platform}                         -> {challenge_id, options}
 //	POST /mobile/admin/auth/passkey/login/finish   {challenge_id, credential}         -> the /login token body
+//	GET  /mobile/admin/me/passkeys/eligibility                                        -> {eligible}
 //	POST /mobile/admin/me/passkeys/register/begin  {platform}                         -> {challenge_id, options}
 //	POST /mobile/admin/me/passkeys/register/finish {challenge_id, credential, name?}  -> {id, name}
 
@@ -69,6 +70,7 @@ func (h *Handler) RegisterMe(g *gin.RouterGroup) {
 	if h.cfg.Passkey.RPID == "" {
 		return
 	}
+	g.GET("/passkeys/eligibility", h.passkeyEligibility)
 	g.POST("/passkeys/register/begin", h.passkeyRegisterBegin)
 	g.POST("/passkeys/register/finish", h.passkeyRegisterFinish)
 }
@@ -173,6 +175,17 @@ func (h *Handler) signedIn(c *gin.Context) *session.Session {
 		return nil
 	}
 	return s
+}
+
+// passkeyEligibility tells the app whether to offer a passkey at all, so a
+// demo account never sees an offer that can only be refused.
+func (h *Handler) passkeyEligibility(c *gin.Context) {
+	s := h.signedIn(c)
+	if s == nil {
+		return
+	}
+	demo := h.cfg.Passkey.IsDemo != nil && h.cfg.Passkey.IsDemo(s.Email)
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"eligible": !demo}})
 }
 
 func (h *Handler) passkeyRegisterBegin(c *gin.Context) {

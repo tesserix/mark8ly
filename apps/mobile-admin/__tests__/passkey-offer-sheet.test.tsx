@@ -7,6 +7,7 @@ import { armPasskeyOffer } from '@/lib/passkey-offer';
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 
 const mockRegister = jest.fn();
+const mockEligible = jest.fn();
 const mockPresent = jest.fn();
 const mockDismiss = jest.fn();
 
@@ -27,7 +28,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
 });
 
 jest.mock('@repo/mobile-shared/auth/zitadel-signin', () => ({
-  createZitadelSignIn: () => ({ registerPasskey: mockRegister }),
+  createZitadelSignIn: () => ({ registerPasskey: mockRegister, passkeyEligible: mockEligible }),
 }));
 
 jest.mock('@repo/mobile-shared/config/env', () => ({
@@ -53,10 +54,20 @@ beforeEach(() => {
 });
 
 it('presents after a sign-in arms it, and only then', async () => {
+  mockEligible.mockResolvedValue(true);
   render(<PasskeyOfferSheet />);
   expect(mockPresent).not.toHaveBeenCalled();
   act(() => armPasskeyOffer());
   await waitFor(() => expect(mockPresent).toHaveBeenCalled());
+});
+
+it('is never presented to an account that cannot add a passkey', async () => {
+  mockEligible.mockResolvedValue(false);
+  render(<PasskeyOfferSheet />);
+  act(() => armPasskeyOffer());
+  await waitFor(() => expect(mockEligible).toHaveBeenCalled());
+  await act(async () => {});
+  expect(mockPresent).not.toHaveBeenCalled();
 });
 
 it('adds a passkey and says so', async () => {

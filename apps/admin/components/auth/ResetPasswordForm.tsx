@@ -78,6 +78,7 @@ export function ResetPasswordForm({ email = "" }: ResetPasswordFormProps) {
   const adminDomain = adminBaseDomain(host);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [passkeysRemoved, setPasskeysRemoved] = useState(0);
   // Success screen on the canonical host with no returnUrl: the user types
   // their store address (a pasted full URL works too) to get a sign-in link.
   const [storeAddress, setStoreAddress] = useState("");
@@ -101,6 +102,7 @@ export function ResetPasswordForm({ email = "" }: ResetPasswordFormProps) {
     startTransition(async () => {
       const result = await confirmPasswordResetAction(values.code, values.password, values.email);
       if (result.ok) {
+        setPasskeysRemoved(result.passkeysRemoved);
         setDone(true);
         // Only bounce when we have a sign-in target middleware accepts.
         // Bare /login 404s on the canonical host, so without a valid
@@ -145,6 +147,11 @@ export function ResetPasswordForm({ email = "" }: ResetPasswordFormProps) {
           <p className="max-w-md text-[15px] leading-relaxed text-foreground-secondary">
             You can now sign in with your new password.
           </p>
+          {passkeysRemoved > 0 && (
+            <p className="max-w-md text-[15px] leading-relaxed text-foreground-secondary">
+              For your safety, the passkeys on your account were removed. You can add a new one after you sign in.
+            </p>
+          )}
         </div>
         {doneHref ? (
           <Link href={doneHref} className="inline-flex h-10 items-center rounded-md bg-[color:var(--ink-900)] px-5 text-sm font-medium text-white transition-colors hover:bg-[color:var(--ink-800)]">

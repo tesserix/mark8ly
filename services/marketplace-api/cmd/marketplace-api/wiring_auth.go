@@ -352,6 +352,10 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		Logger:   log,
 	})
 
+	resetPasskeys := &passkey.ResetRemover{
+		Store: passkeyStore, Sessions: registry, Pool: cfg.CognitoSellerPoolID, Tenants: d.tenants,
+		Emit: func(ev audit.Event) { auditClient.EmitAsync(ev) }, Logger: log,
+	}
 	if d.mobileOut != nil && d.mobilePassword != nil && d.mobileTenants != nil {
 		codec := mobileauth.NewCodec(sessions)
 		// The app asks Google for ID tokens addressed to the same web client
@@ -378,6 +382,7 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 			EmailOTP: otp,
 			MFA:      mfaSvc,
 			Registry: registry,
+			Passkeys: resetPasskeys,
 			Sessions: sessions,
 			Codec:    codec,
 			Logger:   log,

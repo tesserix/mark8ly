@@ -100,6 +100,18 @@ interface WireData {
   mfa_required?: boolean;
   totp_required?: boolean;
   pending_token?: string;
+  challenge_id?: string;
+  /** go-webauthn wraps the options as {publicKey: {...}}. */
+  options?: { publicKey?: unknown };
+}
+
+/** Which app asks: the server derives the ceremony's origin from it. */
+export type PasskeyPlatform = "ios" | "android";
+
+/** A begun passkey ceremony: hand `options` to the platform, then finish with `challengeId`. */
+export interface PasskeyChallenge {
+  challengeId: string;
+  options: unknown;
 }
 
 const PATHS = {
@@ -119,15 +131,24 @@ const PATHS = {
   // Native Google / Apple: the phone's identity token, verified server-side.
   google: "/api/v1/mobile/admin/auth/google",
   apple: "/api/v1/mobile/admin/auth/apple",
+  // Passkeys. Sign-in is public; setup needs the signed-in bearer.
+  passkeyLoginBegin: "/api/v1/mobile/admin/auth/passkey/login/begin",
+  passkeyLoginFinish: "/api/v1/mobile/admin/auth/passkey/login/finish",
+  passkeyRegisterBegin: "/api/v1/mobile/admin/me/passkeys/register/begin",
+  passkeyRegisterFinish: "/api/v1/mobile/admin/me/passkeys/register/finish",
 } as const;
 
 export function createZitadelAuthClient(config: ZitadelAuthClientConfig) {
-  async function post(path: string, body: unknown): Promise<WireData> {
+  async function post(path: string, body: unknown, bearer?: string): Promise<WireData> {
     let res: Response;
     try {
       res = await fetch(config.baseUrl + path, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        },
         body: JSON.stringify(body),
       });
     } catch {
@@ -207,6 +228,13 @@ export function createZitadelAuthClient(config: ZitadelAuthClientConfig) {
     };
   }
 
+  function challengeFrom(d: WireData): PasskeyChallenge {
+    if (!d.challenge_id || !d.options?.publicKey) {
+      throw new ZitadelAuthError("auth_unavailable", "");
+    }
+    return { challengeId: d.challenge_id, options: d.options.publicKey };
+  }
+
   return {
     async signIn(email: string, password: string): Promise<SignInResult> {
       const d = await post(PATHS.login, { email, password });
@@ -243,6 +271,28 @@ export function createZitadelAuthClient(config: ZitadelAuthClientConfig) {
         tenants: d.tenants ?? [],
         tokens: tokensFrom(d),
       };
+    },
+
+    async passkeyLoginBegin(platform: PasskeyPlatform): Promise<PasskeyChallenge> {
+      return challengeFrom(await post(PATHS.passkeyLoginBegin, { platform }));
+    },
+
+    /** Answers with the password sign-in's token body; a passkey never needs a step-up. */
+    async passkeyLoginFinish(challengeId: string, credential: unknown, platform: PasskeyPlatform): Promise<CompleteSignIn> {
+      return completed(await post(PATHS.passkeyLoginFinish, { challenge_id: challengeId, credential, platform }));
+    },
+
+    async passkeyRegisterBegin(bearer: string, platform: PasskeyPlatform): Promise<PasskeyChallenge> {
+      return challengeFrom(await post(PATHS.passkeyRegisterBegin, { platform }, bearer));
+    },
+
+    async passkeyRegisterFinish(
+      bearer: string,
+      challengeId: string,
+      credential: unknown,
+      platform: PasskeyPlatform,
+    ): Promise<void> {
+      await post(PATHS.passkeyRegisterFinish, { challenge_id: challengeId, credential, platform }, bearer);
     },
 
     async verifyOtp(pendingToken: string, code: string): Promise<CompleteSignIn> {

@@ -334,7 +334,7 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		log.Warn("auth: passkeys off — WEBAUTHN_RP_ID is set but there is no seller account check")
 		rpID = ""
 	}
-	passkeyStore := passkey.NewStore(d.db)
+	passkeyStore := passkey.NewStore(d.db, cfg.CognitoSellerPoolID)
 	ceremonies := passkey.NewCeremonies(passkeyStore, cfg.WebAuthnRPID, cfg.WebAuthnAndroidCertSHA256)
 	passkeys := passkey.NewHandler(passkey.HandlerConfig{
 		RPID:           rpID,

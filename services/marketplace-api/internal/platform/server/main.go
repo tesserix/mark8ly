@@ -343,7 +343,7 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 		var passkeys auth.PasskeyRemover
 		if cfg.IdentityProvider == "cognito" {
 			passkeys = &passkey.ResetRemover{
-				Store:    passkey.NewStore(sqlConn),
+				Store:    passkey.NewStore(sqlConn, cfg.CognitoSellerPoolID),
 				Sessions: usersessions.NewRepository(sqlConn),
 				Pool:     cfg.CognitoSellerPoolID,
 				Tenants:  fga,

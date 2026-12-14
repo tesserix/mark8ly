@@ -10,6 +10,7 @@ import { getDeliverySettings } from "@/lib/api/delivery-api";
 import { listWarehouses } from "@/lib/api/warehouses-api";
 import { ShippingSettingsClient } from "@/components/settings/ShippingSettingsClient";
 import { WarehousesSettingsClient } from "@/components/settings/WarehousesSettingsClient";
+import { WatchHowLink } from "@/components/support/WatchHowLink";
 
 /**
  * /settings/shipping — the whole "where do we ship from, and with whom"
@@ -100,6 +101,7 @@ async function ShippingSettingsContent({
 
   return (
     <div className="space-y-12">
+      {configs.length === 0 && <WatchHowLink placement="shipping" />}
       <section id="warehouses" className="scroll-mt-24 space-y-5">
         <div className="space-y-1.5">
           <h2 className="font-serif text-xl text-foreground">Ships from</h2>

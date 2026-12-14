@@ -14,6 +14,8 @@ import { TopProducts } from "@/components/dashboard/TopProducts";
 import { LowStockAlerts } from "@/components/dashboard/LowStockAlerts";
 import { AnalyticsSection } from "@/components/dashboard/AnalyticsSection";
 import { MobileAppPrompt } from "@/components/dashboard/MobileAppPrompt";
+import { WatchHowLink } from "@/components/support/WatchHowLink";
+import { videoFor } from "@repo/ui/howto";
 
 /**
  * Dashboard — data-driven merchant home with stats, orders, products,
@@ -66,6 +68,7 @@ export default async function DashboardPage() {
             dashboard={dashboard}
             currencyCode={currentStore.currency_code ?? "USD"}
             storeId={currentStore.id}
+            storeSlug={currentStore.slug}
             tenantId={tenantId}
           />
         )}
@@ -113,11 +116,13 @@ function DashboardContent({
   dashboard,
   currencyCode,
   storeId,
+  storeSlug,
   tenantId,
 }: {
   dashboard: DashboardResponse;
   currencyCode: string;
   storeId: string;
+  storeSlug: string;
   tenantId: string;
 }) {
   const { stats, setup_checklist, recent_orders, top_products, low_stock } =
@@ -140,6 +145,25 @@ function DashboardContent({
         </section>
       ) : (
         <>
+          {/* Between first product and first sale: nudge the merchant to share
+              the shop. Shown only once its how-to video is recorded. */}
+          {!setup_checklist.has_first_order && videoFor("dashboard-share") && (
+            <section className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-subtle pt-6 text-sm text-foreground-secondary">
+              <span>
+                Share your shop link:{" "}
+                <a
+                  href={`https://${storeSlug}.mark8ly.com`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-[color:var(--moss-700)] hover:underline"
+                >
+                  {storeSlug}.mark8ly.com
+                </a>
+              </span>
+              <WatchHowLink placement="dashboard-share" />
+            </section>
+          )}
+
           {/* Editorial masthead — this-month revenue hero + secondary column,
               replacing the old equal-weight 4-card grid. */}
           <DashboardHero stats={stats} currencyCode={currencyCode} />

@@ -70,15 +70,13 @@ import (
 const Schema = "platform"
 
 // WithSearchPath points a Postgres URL at the platform schema.
-func WithSearchPath(dbURL string) (string, error) { return withSchema(dbURL, Schema) }
-
-func withSchema(dbURL, schema string) (string, error) {
+func WithSearchPath(dbURL string) (string, error) {
 	u, err := url.Parse(dbURL)
 	if err != nil {
 		return "", fmt.Errorf("platform: parse database url: %w", err)
 	}
 	q := u.Query()
-	q.Set("search_path", schema)
+	q.Set("search_path", Schema)
 	u.RawQuery = q.Encode()
 	return u.String(), nil
 }
@@ -344,22 +342,9 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 	if resetProvider != nil || resetCodes != nil {
 		var passkeys auth.PasskeyRemover
 		if cfg.IdentityProvider == "cognito" {
-			// passkeys, auth_identities and user_sessions live in public; conn's search_path is platform.
-			publicURL, perr := withSchema(cfg.DatabaseURL, "public")
-			if perr != nil {
-				panic(perr)
-			}
-			publicConn, perr := db.Open(publicURL)
-			if perr != nil {
-				panic(perr)
-			}
-			publicDB, perr := publicConn.DB()
-			if perr != nil {
-				panic(perr)
-			}
 			passkeys = &passkey.ResetRemover{
-				Store:    passkey.NewStore(publicDB),
-				Sessions: usersessions.NewRepository(publicDB),
+				Store:    passkey.NewStore(sqlConn),
+				Sessions: usersessions.NewRepository(sqlConn),
 				Pool:     cfg.CognitoSellerPoolID,
 				Tenants:  fga,
 				Emit:     func(ev signinaudit.Event) { auditClient.EmitAsync(audit.Event(ev)) },

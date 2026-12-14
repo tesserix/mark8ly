@@ -192,7 +192,8 @@ func (s *Service) ConfirmPasswordReset(ctx context.Context, email, code, newPass
 		return 0, nil
 	}
 	// The reset has succeeded; a failure here is logged, never returned.
-	n, err := s.cfg.Passkeys.RemoveAllForEmail(ctx, email)
+	// Detached: a caller hanging up after the reset must not leave passkeys behind.
+	n, err := s.cfg.Passkeys.RemoveAllForEmail(context.WithoutCancel(ctx), email)
 	if err != nil && s.cfg.Logger != nil {
 		s.cfg.Logger.Error("auth: remove passkeys after password reset", "err", err)
 	}

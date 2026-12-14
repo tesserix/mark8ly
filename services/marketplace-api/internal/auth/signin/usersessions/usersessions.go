@@ -207,7 +207,7 @@ func (r *Repository) RevokeByPasskey(ctx context.Context, userID, passkeyID stri
 	if r == nil || r.db == nil {
 		return 0, nil
 	}
-	const q = `UPDATE user_sessions SET revoked_at = NOW() WHERE user_id = $1 AND passkey_id = $2::uuid AND revoked_at IS NULL`
+	const q = `UPDATE public.user_sessions SET revoked_at = NOW() WHERE user_id = $1 AND passkey_id = $2::uuid AND revoked_at IS NULL`
 	res, err := r.db.ExecContext(ctx, q, userID, passkeyID)
 	if err != nil {
 		return 0, fmt.Errorf("usersessions: revoke by passkey: %w", err)

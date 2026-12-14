@@ -237,13 +237,14 @@ func TestCodeFlow_UnknownEmailSuppressesEnumeration(t *testing.T) {
 }
 
 type fakeRemover struct {
-	n     int
-	err   error
-	email string
+	n      int
+	err    error
+	email  string
+	ctxErr error
 }
 
-func (f *fakeRemover) RemoveAllForEmail(_ context.Context, email string) (int, error) {
-	f.email = email
+func (f *fakeRemover) RemoveAllForEmail(ctx context.Context, email string) (int, error) {
+	f.email, f.ctxErr = email, ctx.Err()
 	return f.n, f.err
 }
 
@@ -273,5 +274,16 @@ func TestConfirmResetSkipsPasskeysWhenResetFailsOrLinkFlow(t *testing.T) {
 	link := NewService(Config{Admin: &fakeProvider{}, Passkeys: rm, Logger: testLogger()})
 	if n, err := link.ConfirmPasswordReset(context.Background(), "", "oob", "correct horse battery staple"); err != nil || n != 0 || rm.email != "" {
 		t.Fatalf("link flow n=%d err=%v", n, err)
+	}
+}
+
+func TestConfirmResetRemovesPasskeysEvenWhenRequestCancelled(t *testing.T) {
+	rm := &fakeRemover{n: 1}
+	svc := NewService(Config{Codes: &fakeCodes{}, Passkeys: rm, Logger: testLogger()})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	n, err := svc.ConfirmPasswordReset(ctx, "a@example.com", "123456", "correct horse battery staple")
+	if err != nil || n != 1 || rm.ctxErr != nil {
+		t.Fatalf("n=%d err=%v remover ctx err=%v", n, err, rm.ctxErr)
 	}
 }

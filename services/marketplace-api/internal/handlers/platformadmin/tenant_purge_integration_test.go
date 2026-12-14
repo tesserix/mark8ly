@@ -44,7 +44,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -209,9 +208,7 @@ func newPurgeIntegrationRouter(t *testing.T, db *gorm.DB, td platformadmin.Tenan
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(platformadmin.RequirePlatformAuth(platformadmin.AuthConfig{
-		Secret:     testSecret,
-		NonceStore: newMemNonces(),
-		Now:        func() time.Time { return fixedNow },
+		IAM: testIAM,
 	}))
 
 	emitter, err := audit.NewEmitter(audit.EmitterConfig{DB: db, Repo: audit.NewRepository(), Logger: slog.Default()})
@@ -254,7 +251,7 @@ func TestPurge_Integration_DestroysOneTenantAndLeavesTheOther(t *testing.T) {
 
 	target := "/admin/tenants/" + tenantA + "/purge"
 	body := fmt.Sprintf(`{"store_slugs":["%s"],"reason_code":"merchant_request"}`, storeA.Slug)
-	req := signedRequest(t, http.MethodPost, target, []byte(body))
+	req := authedRequest(t, http.MethodPost, target, []byte(body))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
@@ -320,7 +317,7 @@ func TestPurge_Integration_AuditRowSurvivesTheDeleteItRecords(t *testing.T) {
 
 	target := "/admin/tenants/" + tenantA + "/purge"
 	body := fmt.Sprintf(`{"store_slugs":["%s"],"reason_code":"fraud","reason":"confirmed fraud"}`, storeA.Slug)
-	req := signedRequest(t, http.MethodPost, target, []byte(body))
+	req := authedRequest(t, http.MethodPost, target, []byte(body))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
@@ -350,7 +347,7 @@ func TestPurge_Integration_AuditRowSurvivesTheDeleteItRecords(t *testing.T) {
 	require.Equal(t, "tenant.purged", got.Action)
 	require.Equal(t, "operator", got.ActorType)
 	require.NotNil(t, got.ActorOperatorID)
-	require.Equal(t, "op_7f3a", *got.ActorOperatorID, "operator id from the signed request's X-Platform-Operator header")
+	require.Equal(t, "op_7f3a", *got.ActorOperatorID, "operator id from the operator token's sub")
 	require.NotNil(t, got.Capability)
 	require.Equal(t, "audit.read", *got.Capability)
 	require.Nil(t, got.StoreID, "a purge is tenant-scoped, not store-scoped — store_id must be NULL")
@@ -394,7 +391,7 @@ func TestPurge_Integration_PreviewCountsMatchWhatThePurgeThenDestroys(t *testing
 	}
 
 	// GET preview -> report P.
-	previewReq := signedRequest(t, http.MethodGet, "/admin/tenants/"+tenantA+"/purge/preview", nil)
+	previewReq := authedRequest(t, http.MethodGet, "/admin/tenants/"+tenantA+"/purge/preview", nil)
 	previewRec := httptest.NewRecorder()
 	r.ServeHTTP(previewRec, previewReq)
 	require.Equal(t, http.StatusOK, previewRec.Code, previewRec.Body.String())
@@ -411,7 +408,7 @@ func TestPurge_Integration_PreviewCountsMatchWhatThePurgeThenDestroys(t *testing
 
 	// POST purge -> report Q.
 	purgeBody := fmt.Sprintf(`{"store_slugs":["%s"],"reason_code":"merchant_request"}`, storeA.Slug)
-	purgeReq := signedRequest(t, http.MethodPost, "/admin/tenants/"+tenantA+"/purge", []byte(purgeBody))
+	purgeReq := authedRequest(t, http.MethodPost, "/admin/tenants/"+tenantA+"/purge", []byte(purgeBody))
 	purgeRec := httptest.NewRecorder()
 	r.ServeHTTP(purgeRec, purgeReq)
 	require.Equal(t, http.StatusOK, purgeRec.Code, purgeRec.Body.String())
@@ -458,7 +455,7 @@ func TestPurge_Integration_MismatchDestroysNothing(t *testing.T) {
 	// Purge tenant A, but confirm with tenant B's slug.
 	target := "/admin/tenants/" + tenantA + "/purge"
 	body := fmt.Sprintf(`{"store_slugs":["%s"],"reason_code":"merchant_request"}`, storeB.Slug)
-	req := signedRequest(t, http.MethodPost, target, []byte(body))
+	req := authedRequest(t, http.MethodPost, target, []byte(body))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 
@@ -513,7 +510,7 @@ func TestPurge_Integration_OutboxBackstopReRunDoesNotDeleteTheAuditRow(t *testin
 
 	target := "/admin/tenants/" + tenantA + "/purge"
 	body := fmt.Sprintf(`{"store_slugs":["%s"],"reason_code":"erasure_request"}`, storeA.Slug)
-	req := signedRequest(t, http.MethodPost, target, []byte(body))
+	req := authedRequest(t, http.MethodPost, target, []byte(body))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
@@ -610,9 +607,7 @@ func TestPurge_Integration_IncompletePurgeIsRecordedAsAFailure(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(platformadmin.RequirePlatformAuth(platformadmin.AuthConfig{
-		Secret:     testSecret,
-		NonceStore: newMemNonces(),
-		Now:        func() time.Time { return fixedNow },
+		IAM: testIAM,
 	}))
 	emitter, err := audit.NewEmitter(audit.EmitterConfig{DB: db, Repo: audit.NewRepository(), Logger: slog.Default()})
 	require.NoError(t, err)
@@ -629,7 +624,7 @@ func TestPurge_Integration_IncompletePurgeIsRecordedAsAFailure(t *testing.T) {
 	target := "/admin/tenants/" + tenantA + "/purge"
 	body := fmt.Sprintf(`{"store_slugs":["%s"],"reason_code":"erasure_request"}`, storeA.Slug)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodPost, target, []byte(body)))
+	r.ServeHTTP(rec, authedRequest(t, http.MethodPost, target, []byte(body)))
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
 	require.Contains(t, rec.Body.String(), "purge_incomplete")

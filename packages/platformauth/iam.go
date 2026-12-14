@@ -40,16 +40,19 @@ import (
 // (CloudFront, API Gateway, a public URL), or the same image served over
 // plain HTTP inside the VPC (the ECS backend task on :8087, which every
 // mark8ly Lambda calls without SigV4). IAMAuthFromEnv therefore refuses to
-// enable the IAM branch outside Lambda (AWS_LAMBDA_FUNCTION_NAME unset), so
+// enable IAM auth outside Lambda (AWS_LAMBDA_FUNCTION_NAME unset), so
 // a role ARN leaking into a shared env fails startup instead of opening it.
 
-// Header names on the IAM branch.
+// Request headers.
 const (
 	// HeaderRequestContext is set by the Lambda Web Adapter to the invoke
 	// event's requestContext, as JSON.
 	HeaderRequestContext = "x-amzn-request-context"
 	// HeaderOperatorToken carries the operator's Cognito access token.
 	HeaderOperatorToken = "x-operator-token"
+	// HeaderCapability names the capability the request exercises; the
+	// operator token's capabilities claim must hold it.
+	HeaderCapability = "X-Platform-Capability"
 )
 
 // MachineOperator is the operator recorded for a token-less MachineGETs call.
@@ -124,7 +127,7 @@ func NewIAMAuth(ctx context.Context, cfg IAMConfig) (*IAMAuth, error) {
 
 // IAMAuthFromEnv builds the IAMAuth from PLATFORM_FEDERATION_ROLE_ARN,
 // PLATFORM_COGNITO_ISSUER and PLATFORM_COGNITO_CLIENT_ID. An unset role
-// returns (nil, nil): the IAM branch is off. A role without both Cognito
+// returns (nil, nil): the surface is not configured and refuses everything. A role without both Cognito
 // values is an error, so a half-configured deploy fails at startup, and so
 // is a role set outside Lambda: see the SECURITY comment above.
 func IAMAuthFromEnv(ctx context.Context) (*IAMAuth, error) {

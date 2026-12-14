@@ -28,7 +28,7 @@ func emailTemplateRoutes(t *testing.T, deps platformadmin.Deps) map[string]bool 
 func baseTemplateDeps() platformadmin.Deps {
 	return platformadmin.Deps{
 		Repo:                  &stubRepo{},
-		Secret:                testSecret,
+		IAM:                   testIAM,
 		EmailTemplates:        newStubTemplateStore(),
 		EmailTemplateRegistry: newStubRegistry(nil),
 	}
@@ -87,7 +87,7 @@ func TestRegisterLeavesTheEmailTemplateWriteUnmountedWithoutDB(t *testing.T) {
 
 // The routes must sit under /api/v1/platform and never /api/v1/admin: an
 // Istio AuthorizationPolicy denies un-JWT'd requests to that prefix and
-// this surface authenticates by HMAC, so the mesh would answer 403 before
+// this surface authenticates by IAM, not that JWT, so the mesh would answer 403 before
 // the app saw the request — invisible in local dev and CI.
 func TestEmailTemplateRoutesAreNotUnderTheAdminPrefix(t *testing.T) {
 	deps := baseTemplateDeps()
@@ -102,12 +102,12 @@ func TestEmailTemplateRoutesAreNotUnderTheAdminPrefix(t *testing.T) {
 	}
 }
 
-// Every route on this surface sits behind RequirePlatformAuth, so an
-// unconfigured secret leaves them inert rather than open.
-func TestEmailTemplateRoutesFailClosedWithoutASecret(t *testing.T) {
+// Every route on this surface sits behind RequirePlatformAuth, so
+// unconfigured IAM leaves them inert rather than open.
+func TestEmailTemplateRoutesFailClosedWithoutIAM(t *testing.T) {
 	deps := baseTemplateDeps()
 	deps.DB = &gorm.DB{}
-	deps.Secret = ""
+	deps.IAM = nil
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	platformadmin.Register(r.Group(platformadmin.MountPrefix), deps)

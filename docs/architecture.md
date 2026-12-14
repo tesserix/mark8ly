@@ -287,7 +287,7 @@ including `/api/v1/admin/*`, `/api/v1/staff/*`, `/api/v1/analytics/*`,
 
 Any surface that authenticates by something other than a JWT — e.g.
 `marketplace-api`'s platform-console admin surface
-(`internal/handlers/platformadmin/`), which is HMAC-signed — must be mounted
+(`internal/handlers/platformadmin/`), which authenticates by IAM — must be mounted
 outside those prefixes, or the mesh rejects it with `403` and body
 `RBAC: access denied` before the app-level auth even runs. This is why that
 surface is mounted at `/api/v1/platform/...` rather than `/api/v1/admin/...`

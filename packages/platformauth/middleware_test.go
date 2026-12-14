@@ -2,57 +2,29 @@ package platformauth_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/mark8ly/platformauth"
+	"github.com/mark8ly/platformauth/platformauthtest"
 )
 
-const testSecret = "test-platform-secret"
+// pool is the Cognito pool every request in this file is authenticated
+// against, and newRouter's IAMAuth trusts.
+var pool = platformauthtest.New()
 
-var fixedNow = time.Unix(1755859200, 0).UTC()
-
-// memNonces is an in-memory NonceStore. Fine for middleware tests, which are
-// about the enforcement matrix; Task 5 covers the real cross-replica store.
-// It records the expiresAt it was last handed so tests can pin the TTL the
-// middleware computes.
-type memNonces struct {
-	seen          map[string]bool
-	lastExpiresAt time.Time
-}
-
-func newMemNonces() *memNonces { return &memNonces{seen: map[string]bool{}} }
-
-func (m *memNonces) Claim(_ context.Context, nonce string, expiresAt time.Time) (bool, error) {
-	m.lastExpiresAt = expiresAt
-	if m.seen[nonce] {
-		return false, nil
-	}
-	m.seen[nonce] = true
-	return true, nil
-}
-
-func newRouter(t *testing.T, secret string, nonces platformauth.NonceStore) *gin.Engine {
+func newRouter(t *testing.T) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
 	r := gin.New()
-	r.Use(platformauth.RequirePlatformAuth(platformauth.AuthConfig{
-		Secret:     secret,
-		NonceStore: nonces,
-		Now:        func() time.Time { return fixedNow },
-	}))
+	r.Use(platformauth.RequirePlatformAuth(pool.AuthConfig()))
 	r.GET("/admin/ping", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"operator":   c.GetString("platform_operator_id"),
@@ -63,55 +35,27 @@ func newRouter(t *testing.T, secret string, nonces platformauth.NonceStore) *gin
 	return r
 }
 
-type reqOpt func(*platformauth.SignatureInput)
+// caller is who an authedRequest claims to be.
+type caller struct{ operator, capability string }
 
-func withoutOperator(in *platformauth.SignatureInput)   { in.Operator = "" }
-func withoutCapability(in *platformauth.SignatureInput) { in.Capability = "" }
+type reqOpt func(*caller)
 
-func signedRequest(t *testing.T, method, target string, body []byte, opts ...reqOpt) *http.Request {
+func withoutCapability(in *caller) { in.capability = "" }
+
+// withCapability overrides the presented capability value.
+func withCapability(v string) reqOpt {
+	return func(in *caller) { in.capability = v }
+}
+
+// authedRequest is an authentic platform-api call for operator op_7f3a with
+// capability audit.read, unless opts say otherwise.
+func authedRequest(t *testing.T, method, target string, body []byte, opts ...reqOpt) *http.Request {
 	t.Helper()
-
-	// Split target into Path and RawQuery separately rather than assigning
-	// the whole target to Path — the canonicaliser signs them as distinct
-	// fields, and no current test target carries a query string, but a
-	// future one that does must not silently sign the wrong thing.
-	parsed, err := url.Parse(target)
-	require.NoError(t, err)
-
-	in := platformauth.SignatureInput{
-		Method:     method,
-		Path:       parsed.Path,
-		RawQuery:   parsed.RawQuery,
-		Body:       body,
-		Timestamp:  "1755859200",
-		Nonce:      uuid.NewString(),
-		Operator:   "op_7f3a",
-		Capability: "audit.read",
-	}
+	in := caller{operator: "op_7f3a", capability: "audit.read"}
 	for _, o := range opts {
 		o(&in)
 	}
-
-	sig, err := platformauth.Sign(testSecret, in)
-	require.NoError(t, err)
-
-	var rdr *bytes.Reader
-	if body == nil {
-		rdr = bytes.NewReader(nil)
-	} else {
-		rdr = bytes.NewReader(body)
-	}
-	req := httptest.NewRequest(method, target, rdr)
-	req.Header.Set(platformauth.HeaderTimestamp, in.Timestamp)
-	req.Header.Set(platformauth.HeaderNonce, in.Nonce)
-	req.Header.Set(platformauth.HeaderSignature, sig)
-	if in.Operator != "" {
-		req.Header.Set(platformauth.HeaderOperator, in.Operator)
-	}
-	if in.Capability != "" {
-		req.Header.Set(platformauth.HeaderCapability, in.Capability)
-	}
-	return req
+	return pool.Authenticate(httptest.NewRequest(method, target, bytes.NewReader(body)), in.operator, in.capability)
 }
 
 func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
@@ -123,224 +67,44 @@ func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
 	return body.Error
 }
 
-// Cell: secret unset -> 503 on every path. This surface fails CLOSED, unlike
-// internalsvc.RequireInternalAuth which no-ops on an empty secret. An
-// unconfigured deploy must be inert, not open.
-func TestUnconfiguredSecretFailsClosed(t *testing.T) {
-	r := newRouter(t, "", newMemNonces())
-
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/ping", nil))
-
-	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
-	require.Equal(t, "not_configured", errorCode(t, rec))
-}
-
-// Cell: valid signature on a read -> allowed, context populated.
+// Cell: authentic read -> allowed, context populated.
 func TestValidReadIsAllowed(t *testing.T) {
-	r := newRouter(t, testSecret, newMemNonces())
+	r := newRouter(t)
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodGet, "/admin/ping", nil))
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/admin/ping", nil))
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), "op_7f3a")
 	require.Contains(t, rec.Body.String(), "audit.read")
 }
 
-// Cell: read without operator identity -> permitted (#275 acceptance).
-func TestReadWithoutOperatorIsPermitted(t *testing.T) {
-	r := newRouter(t, testSecret, newMemNonces())
-
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodGet, "/admin/ping", nil, withoutOperator, withoutCapability))
-
-	require.Equal(t, http.StatusOK, rec.Code)
-}
-
-// Cell: write without operator identity -> refused.
-func TestWriteWithoutOperatorIsRefused(t *testing.T) {
-	r := newRouter(t, testSecret, newMemNonces())
-	body := []byte(`{"x":1}`)
-
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodPost, "/admin/ping", body, withoutOperator))
-
-	require.Equal(t, http.StatusUnauthorized, rec.Code)
-	require.Equal(t, "operator_required", errorCode(t, rec))
-}
-
 // Cell: write without capability -> refused. Never inferred from the route.
 func TestWriteWithoutCapabilityIsRefused(t *testing.T) {
-	r := newRouter(t, testSecret, newMemNonces())
+	r := newRouter(t)
 	body := []byte(`{"x":1}`)
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodPost, "/admin/ping", body, withoutCapability))
+	r.ServeHTTP(rec, authedRequest(t, http.MethodPost, "/admin/ping", body, withoutCapability))
 
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
 	require.Equal(t, "capability_required", errorCode(t, rec))
 }
 
-func TestMissingSignatureIsRefused(t *testing.T) {
-	r := newRouter(t, testSecret, newMemNonces())
-
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/ping", nil))
-
-	require.Equal(t, http.StatusUnauthorized, rec.Code)
-	require.Equal(t, "unauthenticated", errorCode(t, rec))
-}
-
-// Signature, timestamp and nonce failures share one code deliberately —
-// distinguishing them tells an attacker which half of the check they
-// passed.
-func TestStaleTimestampIsRefusedWithOpaqueCode(t *testing.T) {
-	r := newRouter(t, testSecret, newMemNonces())
-
-	req := signedRequest(t, http.MethodGet, "/admin/ping", nil)
-	// Re-sign with a timestamp well outside the +/-300s window.
-	in := platformauth.SignatureInput{
-		Method: http.MethodGet, Path: "/admin/ping",
-		Timestamp: "1755000000", Nonce: uuid.NewString(),
-		Operator: "op_7f3a", Capability: "audit.read",
-	}
-	sig, err := platformauth.Sign(testSecret, in)
-	require.NoError(t, err)
-	req.Header.Set(platformauth.HeaderTimestamp, in.Timestamp)
-	req.Header.Set(platformauth.HeaderNonce, in.Nonce)
-	req.Header.Set(platformauth.HeaderSignature, sig)
-
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, req)
-
-	require.Equal(t, http.StatusUnauthorized, rec.Code)
-	require.Equal(t, "unauthenticated", errorCode(t, rec))
-}
-
-func TestReplayedRequestIsRefused(t *testing.T) {
-	r := newRouter(t, testSecret, newMemNonces())
-	req := signedRequest(t, http.MethodGet, "/admin/ping", nil)
-
-	first := httptest.NewRecorder()
-	r.ServeHTTP(first, req.Clone(context.Background()))
-	require.Equal(t, http.StatusOK, first.Code)
-
-	second := httptest.NewRecorder()
-	r.ServeHTTP(second, req.Clone(context.Background()))
-	require.Equal(t, http.StatusUnauthorized, second.Code)
-	require.Equal(t, "unauthenticated", errorCode(t, second))
-}
-
-// The handler must still be able to read the body after the middleware has
-// hashed it.
-func TestBodyIsReadableDownstream(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	r.Use(platformauth.RequirePlatformAuth(platformauth.AuthConfig{
-		Secret: testSecret, NonceStore: newMemNonces(),
-		Now: func() time.Time { return fixedNow },
-	}))
-	r.POST("/admin/echo", func(c *gin.Context) {
-		var payload map[string]any
-		require.NoError(t, c.ShouldBindJSON(&payload))
-		c.JSON(http.StatusOK, payload)
-	})
-
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodPost, "/admin/echo", []byte(`{"hello":"world"}`)))
-
-	require.Equal(t, http.StatusOK, rec.Code)
-	require.JSONEq(t, `{"hello":"world"}`, rec.Body.String())
-}
-
-// Fix round 1, item 1: the nonce TTL must be anchored to the SIGNED
-// timestamp, not to arrival time. A request signed at signedTS stays
-// signature-valid across the whole window around it, including the
-// future-dated edge — which can still arrive well inside tolerance. If the
-// TTL were anchored to "now" instead, a sweeper (Task 9) could expire the
-// row before the request itself stops being replayable.
-func TestNonceTTLAnchoredToSignedTimestamp(t *testing.T) {
-	nonces := newMemNonces()
-	r := newRouter(t, testSecret, nonces)
-
-	// Future-dated relative to fixedNow, but still inside the +/-5min window.
-	futureTS := fixedNow.Add(4 * time.Minute)
-	in := platformauth.SignatureInput{
-		Method:     http.MethodGet,
-		Path:       "/admin/ping",
-		Timestamp:  strconv.FormatInt(futureTS.Unix(), 10),
-		Nonce:      uuid.NewString(),
-		Operator:   "op_7f3a",
-		Capability: "audit.read",
-	}
-	sig, err := platformauth.Sign(testSecret, in)
-	require.NoError(t, err)
-
-	req := httptest.NewRequest(http.MethodGet, "/admin/ping", nil)
-	req.Header.Set(platformauth.HeaderTimestamp, in.Timestamp)
-	req.Header.Set(platformauth.HeaderNonce, in.Nonce)
-	req.Header.Set(platformauth.HeaderSignature, sig)
-	req.Header.Set(platformauth.HeaderOperator, in.Operator)
-	req.Header.Set(platformauth.HeaderCapability, in.Capability)
-
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusOK, rec.Code)
-
-	minExpiry := futureTS.Add(5 * time.Minute)
-	require.False(t, nonces.lastExpiresAt.Before(minExpiry),
-		"nonce TTL %s must be at or after signedTS+window %s", nonces.lastExpiresAt, minExpiry)
-}
-
-// Fix round 1, item 2: the method the HMAC covers (always upper-cased by
-// CanonicalString) must be the same method write-enforcement classifies.
-// gin's router happens to 404 a lowercase method before reaching a real
-// handler, but that safety must not be the only thing standing between a
-// lowercase write and being treated as a read.
-func TestLowercaseWriteMethodStillRequiresOperator(t *testing.T) {
-	r := newRouter(t, testSecret, newMemNonces())
+// The method write-enforcement classifies is upper-cased first: gin's
+// router happens to 404 a lowercase method before reaching a real handler,
+// but that safety must not be the only thing standing between a lowercase
+// write and being treated as a read.
+func TestLowercaseWriteMethodStillRequiresCapability(t *testing.T) {
+	r := newRouter(t)
 	body := []byte(`{"x":1}`)
-
-	req := signedRequest(t, "post", "/admin/ping", body, withoutOperator)
-
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, req)
-
-	require.Equal(t, http.StatusUnauthorized, rec.Code)
-	require.Equal(t, "operator_required", errorCode(t, rec))
-}
-
-// Fix round 1, item 3: a signed timestamp with a leading '+' or '-' must be
-// rejected rather than accepted as an alternate spelling of the same
-// instant — two byte strings for one instant is a wart in a scheme
-// published as the reference implementation for the console team.
-func TestTimestampWithLeadingSignIsRejected(t *testing.T) {
-	r := newRouter(t, testSecret, newMemNonces())
-
-	in := platformauth.SignatureInput{
-		Method:     http.MethodGet,
-		Path:       "/admin/ping",
-		Timestamp:  "+1755859200",
-		Nonce:      uuid.NewString(),
-		Operator:   "op_7f3a",
-		Capability: "audit.read",
-	}
-	sig, err := platformauth.Sign(testSecret, in)
-	require.NoError(t, err)
-
-	req := httptest.NewRequest(http.MethodGet, "/admin/ping", nil)
-	req.Header.Set(platformauth.HeaderTimestamp, in.Timestamp)
-	req.Header.Set(platformauth.HeaderNonce, in.Nonce)
-	req.Header.Set(platformauth.HeaderSignature, sig)
-	req.Header.Set(platformauth.HeaderOperator, in.Operator)
-	req.Header.Set(platformauth.HeaderCapability, in.Capability)
+	req := authedRequest(t, "post", "/admin/ping", body, withoutCapability)
 
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
-	require.Equal(t, "unauthenticated", errorCode(t, rec))
+	require.Equal(t, "capability_required", errorCode(t, rec))
 }
 
 // Fix round 1, item 4: operator/capability are bounded at 256 bytes so a
@@ -348,11 +112,11 @@ func TestTimestampWithLeadingSignIsRejected(t *testing.T) {
 // trail this surface exists to produce. Rejected through the SAME opaque
 // unauthenticated path as every other failure here — no new oracle.
 func TestOversizedOperatorIsRefused(t *testing.T) {
-	r := newRouter(t, testSecret, newMemNonces())
+	r := newRouter(t)
 	tooLong := strings.Repeat("a", 257)
 
-	req := signedRequest(t, http.MethodGet, "/admin/ping", nil, func(in *platformauth.SignatureInput) {
-		in.Operator = tooLong
+	req := authedRequest(t, http.MethodGet, "/admin/ping", nil, func(in *caller) {
+		in.operator = tooLong
 	})
 
 	rec := httptest.NewRecorder()
@@ -362,56 +126,35 @@ func TestOversizedOperatorIsRefused(t *testing.T) {
 	require.Equal(t, "unauthenticated", errorCode(t, rec))
 }
 
-// Confirms item 4's new rejection path did not introduce a distinguishable
-// response: every 401 this middleware can produce — missing signature,
-// stale timestamp, oversized identity field, replay — must be byte-for-byte
-// the same response body.
+// Every 401 this middleware can produce — no request context, another IAM
+// role, an oversized identity field, a forged token — must be byte-for-byte
+// the same response body: distinguishing them tells an attacker which half
+// of the check they passed.
 func TestAllUnauthenticatedBodiesAreByteIdentical(t *testing.T) {
-	missingRec := httptest.NewRecorder()
-	newRouter(t, testSecret, newMemNonces()).ServeHTTP(missingRec,
-		httptest.NewRequest(http.MethodGet, "/admin/ping", nil))
-
-	staleIn := platformauth.SignatureInput{
-		Method: http.MethodGet, Path: "/admin/ping",
-		Timestamp: "1755000000", Nonce: uuid.NewString(),
-		Operator: "op_7f3a", Capability: "audit.read",
+	r := newRouter(t)
+	serve := func(req *http.Request) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusUnauthorized, rec.Code)
+		return rec
 	}
-	staleSig, err := platformauth.Sign(testSecret, staleIn)
-	require.NoError(t, err)
-	staleReq := httptest.NewRequest(http.MethodGet, "/admin/ping", nil)
-	staleReq.Header.Set(platformauth.HeaderTimestamp, staleIn.Timestamp)
-	staleReq.Header.Set(platformauth.HeaderNonce, staleIn.Nonce)
-	staleReq.Header.Set(platformauth.HeaderSignature, staleSig)
-	staleRec := httptest.NewRecorder()
-	newRouter(t, testSecret, newMemNonces()).ServeHTTP(staleRec, staleReq)
 
-	oversizedRec := httptest.NewRecorder()
-	newRouter(t, testSecret, newMemNonces()).ServeHTTP(oversizedRec,
-		signedRequest(t, http.MethodGet, "/admin/ping", nil, func(in *platformauth.SignatureInput) {
-			in.Operator = strings.Repeat("a", 257)
-		}))
+	missing := serve(httptest.NewRequest(http.MethodGet, "/admin/ping", nil))
 
-	r4 := newRouter(t, testSecret, newMemNonces())
-	replayReq := signedRequest(t, http.MethodGet, "/admin/ping", nil)
-	first := httptest.NewRecorder()
-	r4.ServeHTTP(first, replayReq.Clone(context.Background()))
-	require.Equal(t, http.StatusOK, first.Code)
-	replayRec := httptest.NewRecorder()
-	r4.ServeHTTP(replayRec, replayReq.Clone(context.Background()))
+	otherRole := authedRequest(t, http.MethodGet, "/admin/ping", nil)
+	otherRole.Header.Set(platformauth.HeaderRequestContext, platformauthtest.RequestContext("838547582458",
+		"arn:aws:sts::838547582458:assumed-role/mark8ly-production-admin/s"))
 
-	require.Equal(t, http.StatusUnauthorized, missingRec.Code)
-	require.Equal(t, http.StatusUnauthorized, staleRec.Code)
-	require.Equal(t, http.StatusUnauthorized, oversizedRec.Code)
-	require.Equal(t, http.StatusUnauthorized, replayRec.Code)
+	oversized := authedRequest(t, http.MethodGet, "/admin/ping", nil, func(in *caller) {
+		in.operator = strings.Repeat("a", 257)
+	})
 
-	require.Equal(t, missingRec.Body.String(), staleRec.Body.String())
-	require.Equal(t, missingRec.Body.String(), oversizedRec.Body.String())
-	require.Equal(t, missingRec.Body.String(), replayRec.Body.String())
-}
+	forged := authedRequest(t, http.MethodGet, "/admin/ping", nil)
+	forged.Header.Set(platformauth.HeaderOperatorToken, platformauthtest.New().Mint(pool.AccessClaims("op_7f3a", "audit.read")))
 
-// withCapability overrides the signed capability value.
-func withCapability(v string) reqOpt {
-	return func(in *platformauth.SignatureInput) { in.Capability = v }
+	for _, req := range []*http.Request{otherRole, oversized, forged} {
+		require.Equal(t, missing.Body.String(), serve(req).Body.String())
+	}
 }
 
 // Capability PRESENCE is enforced; capability VALUE is not — pending #333.
@@ -435,20 +178,20 @@ func TestWriteCapabilityValueIsRecordedButNotEnforced(t *testing.T) {
 	require.False(t, platformauth.CapabilityValueChecked,
 		"value enforcement is off pending #333; if this is now on, the second half of this test and the note in middleware.go both need updating")
 
-	r := newRouter(t, testSecret, newMemNonces())
+	r := newRouter(t)
 	body := []byte(`{"x":1}`)
 
-	// A capability nobody has ever defined, on an otherwise valid signed
+	// A capability nobody has ever defined, on an otherwise authentic
 	// write. It is admitted, and the value is carried through to the audit
 	// context rather than checked against anything.
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodPost, "/admin/ping", body,
+	r.ServeHTTP(rec, authedRequest(t, http.MethodPost, "/admin/ping", body,
 		withCapability("not.a.real.capability")))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
 	// And the read path reports the value it recorded, unmodified.
 	readRec := httptest.NewRecorder()
-	r.ServeHTTP(readRec, signedRequest(t, http.MethodGet, "/admin/ping", nil,
+	r.ServeHTTP(readRec, authedRequest(t, http.MethodGet, "/admin/ping", nil,
 		withCapability("not.a.real.capability")))
 	require.Equal(t, http.StatusOK, readRec.Code)
 	require.Contains(t, readRec.Body.String(), `"capability":"not.a.real.capability"`)
@@ -470,13 +213,10 @@ func newRouterWithCapabilityConfig(t *testing.T, checked *bool, required map[str
 	gin.SetMode(gin.TestMode)
 
 	r := gin.New()
-	r.Use(platformauth.RequirePlatformAuth(platformauth.AuthConfig{
-		Secret:               testSecret,
-		NonceStore:           newMemNonces(),
-		Now:                  func() time.Time { return fixedNow },
-		CapabilityChecked:    checked,
-		RequiredCapabilities: required,
-	}))
+	cfg := pool.AuthConfig()
+	cfg.CapabilityChecked = checked
+	cfg.RequiredCapabilities = required
+	r.Use(platformauth.RequirePlatformAuth(cfg))
 	r.POST("/admin/ping", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 	return r
 }
@@ -496,7 +236,7 @@ func TestAuthConfigCapabilityCheckedNilDefaultsToProductionOff(t *testing.T) {
 	body := []byte(`{"x":1}`)
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodPost, "/admin/ping", body,
+	r.ServeHTTP(rec, authedRequest(t, http.MethodPost, "/admin/ping", body,
 		withCapability("literally.anything")))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 }
@@ -511,7 +251,7 @@ func TestCapabilityCheckedOnAdmitsMatchingCapability(t *testing.T) {
 	body := []byte(`{"x":1}`)
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodPost, "/admin/ping", body,
+	r.ServeHTTP(rec, authedRequest(t, http.MethodPost, "/admin/ping", body,
 		withCapability("billing.trial.extend")))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 }
@@ -528,7 +268,7 @@ func TestCapabilityCheckedOnRefusesMismatchedCapability(t *testing.T) {
 	body := []byte(`{"x":1}`)
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodPost, "/admin/ping", body,
+	r.ServeHTTP(rec, authedRequest(t, http.MethodPost, "/admin/ping", body,
 		withCapability("something.else")))
 	require.Equal(t, http.StatusForbidden, rec.Code)
 	require.Equal(t, "capability_insufficient", errorCode(t, rec))
@@ -545,7 +285,7 @@ func TestCapabilityCheckedOnFailsClosedForUndeclaredRoute(t *testing.T) {
 	body := []byte(`{"x":1}`)
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodPost, "/admin/ping", body,
+	r.ServeHTTP(rec, authedRequest(t, http.MethodPost, "/admin/ping", body,
 		withCapability("anything")))
 	require.Equal(t, http.StatusForbidden, rec.Code)
 	require.Equal(t, "capability_route_undeclared", errorCode(t, rec))
@@ -562,12 +302,9 @@ func newRouterWithReadCapabilityConfig(t *testing.T, required map[string]string)
 	gin.SetMode(gin.TestMode)
 
 	r := gin.New()
-	r.Use(platformauth.RequirePlatformAuth(platformauth.AuthConfig{
-		Secret:           testSecret,
-		NonceStore:       newMemNonces(),
-		Now:              func() time.Time { return fixedNow },
-		RequiredReadCaps: required,
-	}))
+	cfg := pool.AuthConfig()
+	cfg.RequiredReadCaps = required
+	r.Use(platformauth.RequirePlatformAuth(cfg))
 	r.GET("/admin/ping", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"operator":   c.GetString("platform_operator_id"),
@@ -587,7 +324,7 @@ func TestDeclaredReadWithExactCapabilityIsAdmitted(t *testing.T) {
 	r := newRouterWithReadCapabilityConfig(t, required)
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodGet, "/admin/ping", nil,
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/admin/ping", nil,
 		withCapability("rotate-credentials")))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 }
@@ -603,7 +340,7 @@ func TestDeclaredReadWithWrongCapabilityIsRefused(t *testing.T) {
 	r := newRouterWithReadCapabilityConfig(t, required)
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodGet, "/admin/ping", nil,
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/admin/ping", nil,
 		withCapability("platform")))
 	require.Equal(t, http.StatusForbidden, rec.Code)
 	require.Equal(t, "capability_insufficient", errorCode(t, rec))
@@ -619,33 +356,16 @@ func TestDeclaredReadWithNoCapabilityHeaderIsRefused(t *testing.T) {
 	r := newRouterWithReadCapabilityConfig(t, required)
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodGet, "/admin/ping", nil, withoutCapability))
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/admin/ping", nil, withoutCapability))
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
 	require.Equal(t, "capability_required", errorCode(t, rec))
-}
-
-// TestDeclaredReadWithCapabilityButNoOperatorIsRefused: the declared route,
-// presented with a capability but no operator, is refused 401
-// operator_required. Operator is checked first, mirroring the write
-// branch's ordering.
-func TestDeclaredReadWithCapabilityButNoOperatorIsRefused(t *testing.T) {
-	required := map[string]string{
-		platformauth.CapabilityKey(http.MethodGet, "/admin/ping"): "rotate-credentials",
-	}
-	r := newRouterWithReadCapabilityConfig(t, required)
-
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodGet, "/admin/ping", nil,
-		withoutOperator, withCapability("rotate-credentials")))
-	require.Equal(t, http.StatusUnauthorized, rec.Code)
-	require.Equal(t, "operator_required", errorCode(t, rec))
 }
 
 // TestUndeclaredReadRouteWithNoCapabilityAtAllStillSucceeds is the
 // load-bearing assertion of this task: a read route that is ABSENT from
 // RequiredReadCapabilities — every shipped read on this surface today,
 // including /admin/audit-logs, /admin/health, and both billing reads — must
-// keep working with no operator and no capability header whatsoever. This
+// keep working with no capability header whatsoever. This
 // is the regression that would take down four routes already live in
 // production if the read gate's undeclared branch ever changed to fail
 // closed instead of proceeding.
@@ -656,8 +376,7 @@ func TestUndeclaredReadRouteWithNoCapabilityAtAllStillSucceeds(t *testing.T) {
 	r := newRouterWithReadCapabilityConfig(t, map[string]string{})
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodGet, "/admin/ping", nil,
-		withoutOperator, withoutCapability))
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/admin/ping", nil, withoutCapability))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 }
 
@@ -685,11 +404,7 @@ func TestRequiredReadCapabilitiesHasExactlyTheBreakGlassEntry(t *testing.T) {
 func TestAuthConfigRequiredReadCapsNilDefaultsToProductionMap(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.Use(platformauth.RequirePlatformAuth(platformauth.AuthConfig{
-		Secret:     testSecret,
-		NonceStore: newMemNonces(),
-		Now:        func() time.Time { return fixedNow },
-	}))
+	r.Use(platformauth.RequirePlatformAuth(pool.AuthConfig()))
 	r.GET("/api/v1/platform/admin/break-glass", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"ok": true})
 	})
@@ -699,14 +414,14 @@ func TestAuthConfigRequiredReadCapsNilDefaultsToProductionMap(t *testing.T) {
 	// does declare it even though this test passed nothing for
 	// RequiredReadCaps.
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, signedRequest(t, http.MethodGet, "/api/v1/platform/admin/break-glass", nil,
-		withoutOperator, withoutCapability))
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/break-glass", nil,
+		withoutCapability))
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
-	require.Equal(t, "operator_required", errorCode(t, rec))
+	require.Equal(t, "capability_required", errorCode(t, rec))
 
 	// And the exact required value admits it.
 	okRec := httptest.NewRecorder()
-	r.ServeHTTP(okRec, signedRequest(t, http.MethodGet, "/api/v1/platform/admin/break-glass", nil,
+	r.ServeHTTP(okRec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/break-glass", nil,
 		withCapability("rotate-credentials")))
 	require.Equal(t, http.StatusOK, okRec.Code, okRec.Body.String())
 }

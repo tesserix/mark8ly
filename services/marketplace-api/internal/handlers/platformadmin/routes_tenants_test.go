@@ -26,15 +26,14 @@ func TestRegisterTenantDirectoryIsNilSafe(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, rec.Code)
 }
 
-// Mounted but with no secret: 503 not_configured, same as every other route
+// Mounted but with no IAM config: 503 not_configured, same as every other route
 // on this surface.
-func TestTenantDirectoryFailsClosedWithoutSecret(t *testing.T) {
+func TestTenantDirectoryFailsClosedWithoutIAM(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
 		Repo:            &stubRepo{},
 		TenantDirectory: &stubDirectory{},
-		Secret:          "",
 	})
 
 	rec := httptest.NewRecorder()

@@ -357,8 +357,9 @@ func main() {
 		}
 	}()
 
-	// The platform console's IAM caller identity on AWS; nil (HMAC only) when
-	// PLATFORM_FEDERATION_ROLE_ARN is unset. Half-configured refuses to start.
+	// The platform console's IAM caller identity on AWS; nil (platform admin
+	// surface inert, 503) when PLATFORM_FEDERATION_ROLE_ARN is unset.
+	// Half-configured refuses to start.
 	platformIAM, err := platformauth.IAMAuthFromEnv(context.Background())
 	if err != nil {
 		log.Error("platform admin: IAM caller identity", "err", err)
@@ -2724,33 +2725,18 @@ func main() {
 		log.Error("register webhook prune cron", "err", err)
 	}
 
-	// Platform admin nonce sweep — daily at 09:45 UTC, deletes
-	// platform_request_nonces rows past expires_at. Only registered when the
-	// platform admin secret is configured: an unconfigured deploy is
-	// refusing all /admin/* traffic (see platformadmin.Register), so there
-	// is nothing accumulating in the table yet to sweep.
-	if cfg.PlatformAdminSecret != "" {
-		if _, err := trialScheduler.AddFunc(platformadmin.SweepSpec, func() {
-			deleted, err := platformadmin.SweepExpiredNonces(workerCtx, conn)
-			if err != nil {
-				log.Error("platform admin nonce sweep failed", "err", err)
-				return
-			}
-			log.Info("platform admin nonce sweep complete", "rows_deleted", deleted)
-		}); err != nil {
-			log.Error("register platform admin nonce sweep cron", "err", err)
+	// Platform admin idempotency sweep — daily at 09:45 UTC, deletes
+	// idempotency_keys rows past expiry. Unconditional: the workers task
+	// that runs this cron is not where platform-admin auth is configured.
+	if _, err := trialScheduler.AddFunc(platformadmin.SweepSpec, func() {
+		deleted, err := platformadmin.SweepExpiredIdempotencyKeys(workerCtx, conn)
+		if err != nil {
+			log.Error("platform admin idempotency sweep failed", "err", err)
+			return
 		}
-
-		if _, err := trialScheduler.AddFunc(platformadmin.SweepSpec, func() {
-			deleted, err := platformadmin.SweepExpiredIdempotencyKeys(workerCtx, conn)
-			if err != nil {
-				log.Error("platform admin idempotency sweep failed", "err", err)
-				return
-			}
-			log.Info("platform admin idempotency sweep complete", "rows_deleted", deleted)
-		}); err != nil {
-			log.Error("register platform admin idempotency sweep cron", "err", err)
-		}
+		log.Info("platform admin idempotency sweep complete", "rows_deleted", deleted)
+	}); err != nil {
+		log.Error("register platform admin idempotency sweep cron", "err", err)
 	}
 
 	// P17 T10 — daily Stripe reconciliation, in-process rather than the
@@ -3206,7 +3192,6 @@ func main() {
 			DB:                      conn,
 			Repo:                    auditRepo,
 			Logger:                  log,
-			Secret:                  cfg.PlatformAdminSecret,
 			IAM:                     platformIAM,
 			TenantDirectory:         tenantDirectoryClient,
 			OnboardingFunnel:        onboardingFunnelClient,
@@ -3385,7 +3370,6 @@ func main() {
 				DB:                      conn,
 				Repo:                    auditRepo,
 				Logger:                  log,
-				Secret:                  cfg.PlatformAdminSecret,
 				IAM:                     platformIAM,
 				TenantDirectory:         tenantDirectoryClient,
 				OnboardingFunnel:        onboardingFunnelClient,

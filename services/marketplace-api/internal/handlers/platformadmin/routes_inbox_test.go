@@ -33,9 +33,9 @@ func TestRegisterMountsInboxWhenSupplied(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
-		Repo:   &stubRepo{},
-		Inbox:  &routeInboxAggregator{},
-		Secret: "test-secret",
+		Repo:  &stubRepo{},
+		Inbox: &routeInboxAggregator{},
+		IAM:   testIAM,
 	})
 
 	rec := httptest.NewRecorder()
@@ -59,8 +59,8 @@ func TestRegisterLeavesInboxUnmountedWhenNil(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
-		Repo:   &stubRepo{},
-		Secret: "test-secret",
+		Repo: &stubRepo{},
+		IAM:  testIAM,
 	})
 
 	rec := httptest.NewRecorder()
@@ -78,7 +78,7 @@ func TestRegisterMountsInboxActionsWhenItemSourceSupplied(t *testing.T) {
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
 		Repo:       &stubRepo{},
 		InboxItems: stubRouteItemSource{},
-		Secret:     "test-secret",
+		IAM:        testIAM,
 	})
 
 	rec := httptest.NewRecorder()
@@ -92,9 +92,9 @@ func TestRegisterLeavesInboxActionsUnmountedWhenItemSourceNil(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
-		Repo:   &stubRepo{},
-		Inbox:  &routeInboxAggregator{},
-		Secret: "test-secret",
+		Repo:  &stubRepo{},
+		Inbox: &routeInboxAggregator{},
+		IAM:   testIAM,
 	})
 
 	rec := httptest.NewRecorder()
@@ -117,7 +117,7 @@ func TestRegisterMountsEmailSendsWhenSupplied(t *testing.T) {
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
 		Repo:       &stubRepo{},
 		EmailSends: &routeSendLister{},
-		Secret:     "test-secret",
+		IAM:        testIAM,
 	})
 
 	rec := httptest.NewRecorder()
@@ -135,7 +135,7 @@ func TestRegisterLeavesEmailSendsUnmountedWhenNil(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
-		Repo: &stubRepo{}, Secret: "test-secret",
+		Repo: &stubRepo{}, IAM: testIAM,
 	})
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,

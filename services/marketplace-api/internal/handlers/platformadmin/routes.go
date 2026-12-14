@@ -19,17 +19,9 @@ type Deps struct {
 	Repo   audit.Repository
 	Logger *slog.Logger
 
-	// Secret is MARKETPLACE_PLATFORM_ADMIN_SECRET. Empty leaves the surface
-	// mounted but inert — every request answers 503 not_configured. That is
-	// what lets the binary ship before the secret exists.
-	Secret string
-
-	// NonceStore is optional; a Postgres-backed one is built from DB when nil.
-	NonceStore NonceStore
-
 	// IAM is platform-api's IAM caller identity (platformauth.IAMAuthFromEnv,
 	// PLATFORM_FEDERATION_ROLE_ARN). Nil, as everywhere off AWS, leaves the
-	// surface HMAC-only.
+	// surface mounted but inert — every request answers 503 not_configured.
 	IAM *IAMAuth
 
 	// TenantDirectory serves /admin/entities/tenants (#277). Nil leaves those
@@ -174,7 +166,7 @@ type Deps struct {
 	InboxActionExecutors []InboxActionExecutor
 
 	// InboxActionIdem records idempotency keys for destructive actions. A
-	// Postgres-backed one is built from DB when nil, matching NonceStore.
+	// Postgres-backed one is built from DB when nil.
 	InboxActionIdem InboxActionIdempotency
 
 	// EmailSends serves /admin/email-sends (#348D), the cross-tenant outbound
@@ -198,9 +190,8 @@ type Deps struct {
 	// mounting it.
 	//
 	// EmailTemplateTestSender may be nil: the test-send route still mounts
-	// and answers 503 not_configured, matching how an unset
-	// MARKETPLACE_PLATFORM_ADMIN_SECRET leaves this whole surface mounted
-	// but inert. An absent SendGrid key in dev must not silently remove a
+	// and answers 503 not_configured, matching how unset IAM config
+	// leaves this whole surface mounted but inert. An absent SendGrid key in dev must not silently remove a
 	// route the console expects to find.
 	EmailTemplates          EmailTemplateStore
 	EmailTemplateRegistry   EmailTemplateRegistry
@@ -283,8 +274,8 @@ type TenantGateInvalidator interface {
 //  1. The mesh. An Istio AuthorizationPolicy in the cluster,
 //     `require-customer-auth` (namespace istio-ingress, repo tesserix-k8s),
 //     denies any request without a valid JWT to a fixed list of prefixes
-//     that includes /api/v1/admin/*. This surface authenticates by HMAC
-//     signature, not JWT, so mounting it under /api/v1/admin/* gets every
+//     that includes /api/v1/admin/*. This surface authenticates by IAM,
+//     not by that JWT, so mounting it under /api/v1/admin/* gets every
 //     request rejected with 403 "RBAC: access denied" at the mesh — before
 //     it ever reaches this package. See docs/architecture.md, "Gateway JWT
 //     gate (istio-ingress)", for the full writeup. This is invisible
@@ -301,16 +292,9 @@ func Register(g *gin.RouterGroup, deps Deps) {
 		return
 	}
 
-	nonces := deps.NonceStore
-	if nonces == nil && deps.DB != nil {
-		nonces = NewNonceStore(deps.DB)
-	}
-
 	group := g.Group("", RequirePlatformAuth(AuthConfig{
-		Secret:     deps.Secret,
-		NonceStore: nonces,
-		Logger:     deps.Logger,
-		IAM:        deps.IAM,
+		Logger: deps.Logger,
+		IAM:    deps.IAM,
 	}))
 
 	NewAuditLogsHandler(deps.DB, deps.Repo, deps.Logger).Register(group)
@@ -318,13 +302,9 @@ func Register(g *gin.RouterGroup, deps Deps) {
 	// Health needs only the DB, so it mounts alongside the surface itself
 	// rather than behind a nil-dependency guard like the client-backed
 	// routes below. The source's nil-DB guard (errNoDB -> `unknown`) is
-	// defensive: it is not reachable in the main.go wiring, because neither
-	// call site sets NonceStore, so a nil DB leaves it nil and
-	// RequirePlatformAuth answers 503 not_configured before any handler
-	// runs. It IS reachable by a caller that supplies its own NonceStore
-	// alongside a nil DB — Deps.NonceStore is exported and documented
-	// optional — and by anyone constructing the source directly, where a
-	// nil *gorm.DB would otherwise panic on WithContext.
+	// defensive: main.go always passes a DB, but a test or anyone
+	// constructing the source directly can pass nil, where a nil *gorm.DB
+	// would otherwise panic on WithContext.
 	NewHealthHandler(NewDBHealthSource(deps.DB), deps.Logger).Register(group)
 
 	// §8.8. Mounted beside health and for the same reason: it depends on

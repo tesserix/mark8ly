@@ -344,7 +344,7 @@ func TestGetRejectsUnknownKey(t *testing.T) {
 
 const validPut = `{"subject":"Hi {{.Name}}","html_body":"<p>{{.Name}}</p>","text_body":"{{.Name}}","status":"published"}`
 
-func TestUpsertStampsSignedOperatorAndBumpsVersion(t *testing.T) {
+func TestUpsertStampsAuthenticatedOperatorAndBumpsVersion(t *testing.T) {
 	store := newStubTemplateStore(fixtureRow("orderdoc_invoice", emailtemplates.StatusPublished))
 	reg := newStubRegistry(nil)
 	rec := do(t, templateRouter(store, reg, nil, true), http.MethodPut,
@@ -353,7 +353,7 @@ func TestUpsertStampsSignedOperatorAndBumpsVersion(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	require.NotNil(t, store.gotUpsert)
 	require.Equal(t, testOperatorID, store.gotUpsert.UpdatedBy,
-		"updated_by must come from the signed request, never the body")
+		"updated_by must come from the authenticated request, never the body")
 	require.Equal(t, "platform.email_templates.write", store.gotUpsert.Capability)
 
 	data := decodeData(t, rec)

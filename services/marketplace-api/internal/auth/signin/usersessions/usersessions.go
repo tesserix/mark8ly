@@ -87,15 +87,21 @@ func (r *Repository) Touch(ctx context.Context, id string) error {
 	return nil
 }
 
-// IsActive reports whether the session row exists, belongs to userID and
-// has not been revoked. Mobile refresh calls it so that revoking a phone in
+// startedByLivePasskey holds unless the row names a passkey that has since
+// been removed: a passkey sign-in that finished while its passkey was being
+// removed must not leave a live session behind. Schema-qualified so it works
+// on both the marketplace and platform connections.
+const startedByLivePasskey = `(passkey_id IS NULL OR EXISTS (SELECT 1 FROM public.passkeys p WHERE p.id = user_sessions.passkey_id))`
+
+// IsActive reports whether the session row exists, belongs to userID, has
+// not been revoked and was not started by a since-removed passkey. Mobile refresh calls it so that revoking a phone in
 // the web's session list ends that phone's sign-in.
 func (r *Repository) IsActive(ctx context.Context, id, userID string) (bool, error) {
 	if r == nil || r.db == nil {
 		return true, nil
 	}
 	var ok bool
-	const q = `SELECT EXISTS(SELECT 1 FROM user_sessions WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL)`
+	const q = `SELECT EXISTS(SELECT 1 FROM public.user_sessions WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL AND ` + startedByLivePasskey + `)`
 	if err := r.db.QueryRowContext(ctx, q, id, userID).Scan(&ok); err != nil {
 		return false, fmt.Errorf("usersessions: is active: %w", err)
 	}
@@ -104,13 +110,14 @@ func (r *Repository) IsActive(ctx context.Context, id, userID string) (bool, err
 
 // CreatedAt is when the session's full sign-in happened: the row is written
 // once per sign-in and never re-stamped (switching tenant or store keeps the
-// row). Returns sql.ErrNoRows when the row is missing, revoked or not userID's.
+// row). Returns sql.ErrNoRows when the row is missing, revoked, not userID's
+// or started by a since-removed passkey.
 func (r *Repository) CreatedAt(ctx context.Context, id, userID string) (time.Time, error) {
 	if r == nil || r.db == nil {
 		return time.Time{}, sql.ErrNoRows
 	}
 	var at time.Time
-	const q = `SELECT created_at FROM user_sessions WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`
+	const q = `SELECT created_at FROM public.user_sessions WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL AND ` + startedByLivePasskey
 	if err := r.db.QueryRowContext(ctx, q, id, userID).Scan(&at); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return time.Time{}, err

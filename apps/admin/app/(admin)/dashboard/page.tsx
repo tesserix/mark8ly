@@ -16,6 +16,9 @@ import { AnalyticsSection } from "@/components/dashboard/AnalyticsSection";
 import { MobileAppPrompt } from "@/components/dashboard/MobileAppPrompt";
 import { WatchHowLink } from "@/components/support/WatchHowLink";
 import { videoFor } from "@repo/ui/howto";
+import { headers } from "next/headers";
+import { listDomains } from "@/lib/api/settings-tier2-api";
+import { shopAddress } from "@/lib/shop-address";
 
 /**
  * Dashboard — data-driven merchant home with stats, orders, products,
@@ -34,6 +37,12 @@ function firstNameFromEmail(email: string | null | undefined): string | null {
   if (!cleaned || !/^[a-z]+$/i.test(cleaned)) return null;
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase();
 }
+
+async function adminHost(): Promise<string> {
+  const h = await headers();
+  return h.get("x-forwarded-host") ?? h.get("host") ?? "";
+}
+
 export default async function DashboardPage() {
   const denied = await noAccess("/dashboard");
   if (denied) return denied;
@@ -54,6 +63,18 @@ export default async function DashboardPage() {
 
   const firstName = firstNameFromEmail(email);
 
+  // Between first product and first sale, once its how-to video is recorded,
+  // the dashboard nudges the merchant to share the shop's real address.
+  const checklist = dashboard?.setup_checklist;
+  const shareAddress =
+    currentStore && checklist?.has_product && !checklist.has_first_order && videoFor("dashboard-share")
+      ? shopAddress(
+          currentStore.slug,
+          await adminHost(),
+          await listDomains(currentStore.id, { userId, tenantId }).catch(() => []),
+        )
+      : null;
+
   return (
           <AdminPage
         eyebrow={firstName ? `Welcome back, ${firstName}` : "Welcome back"}
@@ -68,7 +89,7 @@ export default async function DashboardPage() {
             dashboard={dashboard}
             currencyCode={currentStore.currency_code ?? "USD"}
             storeId={currentStore.id}
-            storeSlug={currentStore.slug}
+            shareAddress={shareAddress}
             tenantId={tenantId}
           />
         )}
@@ -116,13 +137,13 @@ function DashboardContent({
   dashboard,
   currencyCode,
   storeId,
-  storeSlug,
+  shareAddress,
   tenantId,
 }: {
   dashboard: DashboardResponse;
   currencyCode: string;
   storeId: string;
-  storeSlug: string;
+  shareAddress: string | null;
   tenantId: string;
 }) {
   const { stats, setup_checklist, recent_orders, top_products, low_stock } =
@@ -145,19 +166,17 @@ function DashboardContent({
         </section>
       ) : (
         <>
-          {/* Between first product and first sale: nudge the merchant to share
-              the shop. Shown only once its how-to video is recorded. */}
-          {!setup_checklist.has_first_order && videoFor("dashboard-share") && (
+          {shareAddress && (
             <section className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-subtle pt-6 text-sm text-foreground-secondary">
               <span>
                 Share your shop link:{" "}
                 <a
-                  href={`https://${storeSlug}.mark8ly.com`}
+                  href={`https://${shareAddress}`}
                   target="_blank"
                   rel="noreferrer"
                   className="font-medium text-[color:var(--moss-700)] hover:underline"
                 >
-                  {storeSlug}.mark8ly.com
+                  {shareAddress}
                 </a>
               </span>
               <WatchHowLink placement="dashboard-share" />

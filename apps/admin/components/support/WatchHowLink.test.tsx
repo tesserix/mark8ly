@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { HOW_TO_VIDEOS } from "@repo/ui/howto";
+import { HOW_TO_VIDEOS, type HowToVideo } from "@repo/ui/howto";
 
 import { setupStepKeys } from "@/components/dashboard/SetupChecklist";
 
@@ -65,6 +65,11 @@ describe("WatchHowLink", () => {
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(dialog.querySelector("video")).not.toBeNull());
     expect(dialog.querySelector("video")).toHaveClass("w-full");
+  });
+
+  it("the HowToVideo type stays importable from @repo/ui/howto", () => {
+    const v: HowToVideo = HOW_TO_VIDEOS[0]!;
+    expect(v.id).toBe("add-product");
   });
 
   it("every checklist key a video names exists in the checklist", () => {

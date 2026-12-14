@@ -1,2 +1,2 @@
-export { HowToVideo, type HowToVideoProps } from "./HowToVideo"
+export { HowToPlayer, type HowToPlayerProps } from "./HowToPlayer"
 export * from "./videos"

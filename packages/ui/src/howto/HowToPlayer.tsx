@@ -1,6 +1,6 @@
 import { videoUrl, type HowToVideo as Video } from "./videos"
 
-export interface HowToVideoProps {
+export interface HowToPlayerProps {
   video: Video
   /** Origin serving /video/howto; "" for same-origin. */
   base: string
@@ -9,7 +9,7 @@ export interface HowToVideoProps {
   className?: string
 }
 
-export function HowToVideo({ video, base, autoPlay = false, className }: HowToVideoProps) {
+export function HowToPlayer({ video, base, autoPlay = false, className }: HowToPlayerProps) {
   return (
     <video
       controls

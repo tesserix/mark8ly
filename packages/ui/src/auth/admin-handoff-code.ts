@@ -34,6 +34,9 @@ export interface AdminHandoffClaims {
   target_host: string;
   /** Unix epoch seconds. */
   exp: number;
+  /** Registry row of the canonical session, so the custom-domain cookie
+   *  can be revoked with it. Absent on codes minted before it existed. */
+  session_id?: string;
 }
 
 export interface AdminHandoffInput {
@@ -42,6 +45,7 @@ export interface AdminHandoffInput {
   tenant_id: string;
   store_id?: string;
   target_host: string;
+  session_id?: string;
 }
 
 export class AdminHandoffError extends Error {
@@ -77,6 +81,7 @@ export function mintAdminHandoffCode(
     store_id: input.store_id,
     target_host: input.target_host,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+    session_id: input.session_id,
   };
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
   const sig = sign(payload, key);

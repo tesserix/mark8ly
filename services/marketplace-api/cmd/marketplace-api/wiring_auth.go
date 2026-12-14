@@ -300,6 +300,7 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		FGA:      d.authz,
 		Sessions: sessions,
 		Logger:   log,
+		Registry: registry,
 	})
 	login := signin.NewLoginHandler(signin.LoginConfig{
 		Auth:           d.password,

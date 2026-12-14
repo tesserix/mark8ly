@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -25,12 +24,20 @@ type SessionMinter interface {
 	MintWithDomain(w http.ResponseWriter, s session.Session, domainOverride string) error
 }
 
+// SessionRegistry reports whether a session row is still live.
+// *usersessions.Repository.
+type SessionRegistry interface {
+	IsActive(ctx context.Context, id, userID string) (bool, error)
+}
+
 // Config bundles the handler's dependencies.
 type Config struct {
 	HMACKey  string        // SESSION_ENCRYPT_KEY — same key the session manager uses
 	FGA      FGAChecker    // membership gate; required in prod
 	Sessions SessionMinter // Mint target
 	Logger   *slog.Logger  // optional
+	// Registry refuses handoffs from a revoked session. Optional.
+	Registry SessionRegistry
 }
 
 // Handler exposes POST /auth/mint-from-admin-handoff.
@@ -101,7 +108,7 @@ func (h *Handler) mint(c *gin.Context) {
 		return
 	}
 
-	if !isAdminCustomHost(claims.TargetHost) {
+	if !session.IsAdminCustomHost(claims.TargetHost) {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":   "invalid_target_host",
 			"message": "target_host must be an admin custom domain",
@@ -131,6 +138,21 @@ func (h *Handler) mint(c *gin.Context) {
 		}
 	}
 
+	if claims.SessionID != "" && h.cfg.Registry != nil {
+		active, rerr := h.cfg.Registry.IsActive(c.Request.Context(), claims.SessionID, claims.UID)
+		switch {
+		case rerr != nil:
+			// Fail open, as GET /auth/session does: sign-in availability
+			// must not hinge on this lookup.
+			if h.cfg.Logger != nil {
+				h.cfg.Logger.Error("adminhandoff: registry check failed", "err", rerr)
+			}
+		case !active:
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid_code", "message": "session has been revoked"})
+			return
+		}
+	}
+
 	now := time.Now()
 	s := session.Session{
 		UID:         claims.UID,
@@ -139,6 +161,7 @@ func (h *Handler) mint(c *gin.Context) {
 		StoreID:     claims.StoreID,
 		IssuedAt:    now,
 		AuthContext: claims.AuthContext,
+		SessionID:   claims.SessionID,
 		// Empty ExpiresAt → Manager applies its configured maxAge.
 	}
 	if err := h.cfg.Sessions.MintWithDomain(c.Writer, s, claims.TargetHost); err != nil {
@@ -161,28 +184,4 @@ func (h *Handler) mint(c *gin.Context) {
 			"target_host": claims.TargetHost,
 		},
 	})
-}
-
-// isAdminCustomHost is the structural check: target_host must be an
-// off-mark8ly admin host (`admin.<merchant-tld>` with ≥3 labels). This
-// rules out a code carrying e.g. `admin.mark8ly.com` (would write a
-// cookie back onto the canonical host) or a single-label string.
-func isAdminCustomHost(h string) bool {
-	host := strings.ToLower(strings.TrimSpace(h))
-	if !strings.HasPrefix(host, "admin.") {
-		return false
-	}
-	if strings.HasSuffix(host, ".mark8ly.com") || strings.HasSuffix(host, ".mark8ly.dev") {
-		return false
-	}
-	parts := strings.Split(host, ".")
-	if len(parts) < 3 {
-		return false
-	}
-	for _, p := range parts {
-		if p == "" {
-			return false
-		}
-	}
-	return true
 }

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -133,6 +135,9 @@ type sessionResponse struct {
 	Email    string `json:"email"`
 	TenantID string `json:"tenant_id"`
 	StoreID  string `json:"store_id,omitempty"`
+	// SessionID lets the admin carry the registry row across the
+	// custom-domain handoff, so that cookie stays revocable too.
+	SessionID string `json:"session_id,omitempty"`
 }
 
 // getSession reads the session cookie and returns its payload. The
@@ -167,7 +172,12 @@ func (h *Handler) getSession(c *gin.Context) {
 			}
 		case !active:
 			// Revoked from the session list (or by removing a passkey).
-			h.mgr.Clear(c.Writer)
+			// A custom admin host's cookie was minted on that host.
+			if host := requestHost(c); IsAdminCustomHost(host) {
+				h.mgr.ClearWithDomain(c.Writer, host)
+			} else {
+				h.mgr.Clear(c.Writer)
+			}
 			s = nil
 		}
 	}
@@ -183,12 +193,26 @@ func (h *Handler) getSession(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": sessionResponse{
-			UserID:   s.UID,
-			Email:    s.Email,
-			TenantID: s.TenantID,
-			StoreID:  s.StoreID,
+			UserID:    s.UID,
+			Email:     s.Email,
+			TenantID:  s.TenantID,
+			StoreID:   s.StoreID,
+			SessionID: s.SessionID,
 		},
 	})
+}
+
+// requestHost is the host the browser addressed, port stripped. Only used
+// to pick a cookie Domain to clear, so a spoofed value can do no harm.
+func requestHost(c *gin.Context) string {
+	host := c.GetHeader("X-Forwarded-Host")
+	if host == "" {
+		host = c.Request.Host
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.ToLower(host)
 }
 
 // mfaChallengeRequest is the body shape for POST /auth/mfa-challenge.

@@ -82,6 +82,37 @@ describe("PasskeyOffer", () => {
     expect(webauthn.startRegistration).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["begin", () => actions.beginPasskeyRegistration.mockRejectedValue(new Error("network"))],
+    [
+      "finish",
+      () => {
+        actions.beginPasskeyRegistration.mockResolvedValue(begin);
+        webauthn.startRegistration.mockResolvedValue({ id: "cred" });
+        actions.finishPasskeyRegistration.mockRejectedValue(new Error("network"));
+      },
+    ],
+  ])("a %s that throws shows a message and re-enables the buttons", async (_, arrange) => {
+    arrange();
+    render(<PasskeyOffer offered host={HOST} />);
+    await card();
+    await userEvent.click(screen.getByRole("button", { name: "Set up" }));
+    await screen.findByText("Something went wrong. Try again later.");
+    expect(screen.getByRole("button", { name: "Set up" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Not now" })).toBeEnabled();
+  });
+
+  it("a cancelled ceremony goes back to the offer without a message", async () => {
+    actions.beginPasskeyRegistration.mockResolvedValue(begin);
+    webauthn.startRegistration.mockRejectedValue(Object.assign(new Error("cancelled"), { name: "NotAllowedError" }));
+    render(<PasskeyOffer offered host={HOST} />);
+    await card();
+    await userEvent.click(screen.getByRole("button", { name: "Set up" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Set up" })).toBeEnabled());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Not now" })).toBeEnabled();
+  });
+
   it("not shown for an ineligible account", async () => {
     actions.listPasskeysAction.mockResolvedValue({ ok: true, data: { eligible: false, passkeys: [] } });
     render(<PasskeyOffer offered host={HOST} />);

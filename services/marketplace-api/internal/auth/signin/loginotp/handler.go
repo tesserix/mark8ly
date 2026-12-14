@@ -24,9 +24,9 @@ type CreateParams struct {
 	Fingerprint string
 }
 
-// SessionRegistry records active sessions. Optional.
+// SessionRegistry records active sessions and returns the row id. Optional.
 type SessionRegistry interface {
-	CreateSession(ctx context.Context, p CreateParams) error
+	CreateSession(ctx context.Context, p CreateParams) (string, error)
 }
 
 // Config holds Handler dependencies.
@@ -91,32 +91,38 @@ func (h *Handler) verify(c *gin.Context) {
 		return
 	}
 
-	if err := h.sessions.Mint(c.Writer, session.Session{
-		UID:      pending.UID,
-		Email:    pending.Email,
-		TenantID: pending.TenantID,
-	}); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "session_mint_failed"})
-		return
-	}
-	h.sessions.ClearPending(c.Writer)
-
-	// Best-effort: the cookie is already the source of truth, so a failed
+	// Best-effort: the cookie is the source of truth, so a failed
 	// registry write must not lock out a user who just verified. It does
-	// mean they get challenged again next time.
+	// mean they get challenged again next time, and that this session
+	// carries no row id, so it cannot be revoked from the session list.
+	// Written before the cookie so the cookie can carry the row id.
+	var sid string
 	if h.registry != nil {
-		if err := h.registry.CreateSession(c.Request.Context(), CreateParams{
+		id, err := h.registry.CreateSession(c.Request.Context(), CreateParams{
 			UserID:      pending.UID,
 			TenantID:    pending.TenantID,
 			Device:      pending.Device,
 			IPAddress:   pending.IPAddress,
 			UserAgent:   c.Request.UserAgent(),
 			Fingerprint: pending.Fingerprint,
-		}); err != nil && h.logger != nil {
+		})
+		if err != nil && h.logger != nil {
 			h.logger.Warn("loginotp: session registry write failed",
 				"err", err, "user_id", pending.UID)
 		}
+		sid = id
 	}
+
+	if err := h.sessions.Mint(c.Writer, session.Session{
+		UID:       pending.UID,
+		Email:     pending.Email,
+		TenantID:  pending.TenantID,
+		SessionID: sid,
+	}); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "session_mint_failed"})
+		return
+	}
+	h.sessions.ClearPending(c.Writer)
 
 	c.JSON(http.StatusOK, gin.H{
 		"authenticated": true,

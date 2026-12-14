@@ -396,8 +396,8 @@ func notifierOrNil(c *notify.Client) deviceguard.Notifier {
 // registryAdapter bridges the session registry onto loginotp's interface.
 type registryAdapter struct{ repo *usersessions.Repository }
 
-func (a registryAdapter) CreateSession(ctx context.Context, p loginotp.CreateParams) error {
-	_, err := a.repo.Create(ctx, usersessions.CreateParams{
+func (a registryAdapter) CreateSession(ctx context.Context, p loginotp.CreateParams) (string, error) {
+	id, err := a.repo.Create(ctx, usersessions.CreateParams{
 		UserID:      p.UserID,
 		TenantID:    p.TenantID,
 		Device:      p.Device,
@@ -406,9 +406,9 @@ func (a registryAdapter) CreateSession(ctx context.Context, p loginotp.CreatePar
 		Fingerprint: p.Fingerprint,
 	})
 	if err != nil {
-		return fmt.Errorf("auth: record session: %w", err)
+		return "", fmt.Errorf("auth: record session: %w", err)
 	}
-	return nil
+	return id, nil
 }
 
 // splitCSV turns a comma-separated value into its trimmed, non-empty parts.

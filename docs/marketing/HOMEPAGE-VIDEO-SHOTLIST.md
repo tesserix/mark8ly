@@ -5,16 +5,17 @@ Design: `docs/superpowers/specs/2026-12-13-homepage-clarity-design.md`.
 
 ## Where things stand
 
-A 32-second cut is in `apps/onboarding/public/video/tour.mp4`. It is built
-from stills with a slow zoom, silent, with captions on by default.
+A 32-second cut is in `apps/onboarding/public/video/tour.mp4`. It opens on a
+Flow clip, shows the real screens as stills with a slow zoom, and is silent,
+with captions on by default.
 
 | Seconds | Scene | Source |
 | --- | --- | --- |
-| 0–4 | Maker at her bench | Step photo, standing in for Flow shot 1 |
+| 0–4 | Seller sorting order slips | Flow clip `flow/1-hook-sorting-order-slips.mp4` |
 | 4–8 | Sign-up form | Fresh capture of mark8ly.com/onboarding (typed in, not submitted) |
 | 8–14 | New product form | Fresh capture of the dev admin (typed in, not saved) |
 | 14–18 | Product page | Fresh capture of the public demo shop |
-| 18–22 | Sending the link | Step photo, standing in for Flow shot 2 |
+| 18–22 | Seller clears the table and picks up the phone | Flow clip `flow/2-turn-clears-table-picks-phone.mp4`, sped up to 4s |
 | 22–28 | Checkout, then the orders list | Fresh captures; customer names and emails replaced on screen |
 | 28–32 | End card | From the previous film |
 
@@ -28,8 +29,21 @@ Two things were staged for the film and are not what the demo shop shows:
   page capture uses the step photo in its place.
 - The shop's name bar and demo banner are hidden in the shop captures.
 
-To finish it, generate the two Flow shots below and swap them in for scenes
-1 and 5.
+## Flow clips
+
+Four raw Flow clips are in `docs/marketing/assets/homepage-film/flow/`. Each is
+6 seconds, 1080×1920 portrait, at 24fps. The film crops a 16:9 band out of
+each one, so a clip framed for portrait loses its top and bottom.
+
+| File | Shot | In the film |
+| --- | --- | --- |
+| `1-hook-sorting-order-slips.mp4` | Hook: sorting paper order slips | 0–4s |
+| `2-turn-clears-table-picks-phone.mp4` | Turn: clears the table, picks up the phone | 18–22s |
+| `3-share-green-screen-phone.mp4` | Share: taps a phone with a green screen | Not yet |
+| `4-order-packing-shirt.mp4` | Order arriving: packs a shirt in a mailer | Not yet |
+
+Clips 3 and 4 show a green phone screen. They stay out of the film until a
+screen recording is composited onto the phone.
 
 ## What to hand over
 

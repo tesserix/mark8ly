@@ -337,7 +337,7 @@ func TestPasswordReset(t *testing.T) {
 		t.Fatalf("weak: %d %v", code, d)
 	}
 	r.pw.resetErr = nil
-	if code, _ := r.post(t, "/password/reset", map[string]string{"email": "a@b.c", "code": "1", "password": "Str0ng!Passw0rd"}); code != 200 {
+	if code, _ := r.post(t, "/password/reset", map[string]string{"email": "a@b.c", "code": "1", "password": "pw"}); code != 200 {
 		t.Fatalf("reset: %d", code)
 	}
 }
@@ -352,7 +352,7 @@ func TestVerifierRejectsWebCookie(t *testing.T) {
 
 func TestMobileResetRemovesPasskeys(t *testing.T) {
 	r := newRig(t)
-	body := map[string]string{"email": " Seller@Example.com ", "code": "1", "password": "Str0ng!Passw0rd"}
+	body := map[string]string{"email": " Seller@Example.com ", "code": "1", "password": "pw"}
 	if code, _ := r.post(t, "/password/reset", body); code != 200 || len(r.passkeys.emails) != 1 || r.passkeys.emails[0] != "seller@example.com" {
 		t.Fatalf("code %d, removed for %v", code, r.passkeys.emails)
 	}
@@ -371,7 +371,7 @@ func TestMobileResetRemovesPasskeysEvenWhenRequestCancelled(t *testing.T) {
 	r := newRig(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	b, _ := json.Marshal(map[string]string{"email": "seller@example.com", "code": "1", "password": "Str0ng!Passw0rd"})
+	b, _ := json.Marshal(map[string]string{"email": "seller@example.com", "code": "1", "password": "pw"})
 	req := httptest.NewRequest(http.MethodPost, "/auth/password/reset", bytes.NewReader(b)).WithContext(ctx)
 	req.Header.Set("Content-Type", "application/json")
 	r.engine.ServeHTTP(httptest.NewRecorder(), req)

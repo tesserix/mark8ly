@@ -3,11 +3,20 @@
 This branch (`aws`) targets AWS. Until cutover, `main` still runs on GKE under the
 OpenBao rules; those keep applying there.
 
-Use AWS SSM Parameter Store `SecureString` (KMS-encrypted) for application and
-tenant credentials. Paths:
+Use AWS SSM Parameter Store `SecureString` (KMS-encrypted) for application
+credentials, at `/mark8ly/<stage>/<name>`.
 
-- application: `/mark8ly/<stage>/<name>`
-- tenant-owned: `/mark8ly/<stage>/tenants/<tenant-id>/<name>`
+Seller-owned credentials (payment gateway, carrier and tax keys a seller enters)
+are stored encrypted in the database, in the `*_encrypted` columns, through
+marketplace-api's `internal/carriersecrets` (`SHIPPING_SECRET_STORE=inline`,
+AES). The key that encrypts them is an application credential:
+`/mark8ly/<stage>/marketplace-api/encryption-key` in SSM. Never store a
+seller credential in plain text, and never return one to a client in full.
+
+The exception is the Shippit test connection on development, which writes
+`/mark8ly/development/tenants/<tenant-id>/shipping/…` through its own
+provisioner role. Only that path pattern, enforced in code, uses SSM for a
+seller credential.
 
 Production and development live in separate AWS accounts, so stages are isolated
 by account as well as by path. Grant each function read access to only the paths

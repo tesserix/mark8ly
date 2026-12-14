@@ -41,9 +41,10 @@ for sellers to register in India". Stripe covers the other regions well.
 
 ## Anti-goals
 
-- A seller's secret key anywhere but SSM. Stripe sellers move to one-click
-  connection and their stored key is deleted; Razorpay keys stay in SSM
-  until Razorpay one-click exists. Nothing is stored in plain text anywhere.
+- A seller's secret key stored unencrypted, logged or shown again in full.
+  Stripe sellers move to one-click connection and their stored key is
+  deleted; Razorpay keys stay encrypted in the database until Razorpay
+  one-click exists.
 - A provider list so long that each one is half-tested. Every provider we
   list is tested end to end: checkout, webhook, refund, payout reporting.
 - Mark8ly taking a cut of sales. The pricing promise is "no platform fee on
@@ -96,7 +97,7 @@ bank account.
 - **Webhooks are set up for the seller** where Razorpay's API allows it;
   otherwise the guide shows the exact URL and secret to paste, with a
   "Check webhook" button.
-- Keys are stored in SSM under `/mark8ly/<stage>/tenants/<tenant-id>/…`
+- Keys are stored encrypted in the database, as payment keys are today
   (AGENTS.md), never shown again in full.
 - Payments land in the seller's own Razorpay account; Mark8ly takes no
   commission.
@@ -119,9 +120,10 @@ needs the owner to open a partner account.
 
 ## Constraints
 
-- Credentials: the platform-level Stripe Connect secret lives in SSM under `/mark8ly/<stage>/…`; per-seller tokens and Razorpay keys
-  go under `/mark8ly/<stage>/tenants/<tenant-id>/…`. Never in source, plain
-  environment variables, logs or CLI arguments (AGENTS.md).
+- Credentials: the platform-level Stripe Connect secret lives in SSM under
+  `/mark8ly/<stage>/…`; per-seller tokens and Razorpay keys are stored
+  encrypted in the database with the SSM-held encryption key. Never in
+  source, plain environment variables, logs or CLI arguments (AGENTS.md).
 - Webhooks for connected accounts are verified and routed to the right store.
 - Payments, shipping and the setup checklist's "Set up a payment gateway"
   step keep working for sellers mid-migration.

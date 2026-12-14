@@ -45,21 +45,21 @@ const SITE_URL = "https://mark8ly.com";
  * date is derived from the guides themselves below and cannot drift.
  */
 const LAST_MODIFIED: Readonly<Record<string, string>> = {
-  "/": "2026-12-14",
+  "/": "2026-12-15",
   "/about": "2026-10-20",
   "/contact": "2026-09-02",
-  "/help": "2026-12-14",
+  "/help": "2026-12-15",
   "/integrations": "2026-12-08",
 
   "/shopify-alternative": "2026-12-12",
   "/ecommerce-for-makers": "2026-12-12",
   "/sell-online-india": "2026-12-12",
   "/sell-online-australia": "2026-12-12",
-  "/etsy-alternative": "2026-12-14",
+  "/etsy-alternative": "2026-12-15",
 
   "/legal": "2026-12-07",
   "/privacy": "2026-12-08",
-  "/terms": "2026-12-14",
+  "/terms": "2026-12-15",
   "/acceptable-use": "2026-09-02",
   "/cookies": "2026-12-07",
   "/refunds": "2026-12-08",

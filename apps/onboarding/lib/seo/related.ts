@@ -82,10 +82,11 @@ const GUIDES_FOR_LANDING: Record<LandingPath, ReadonlyArray<string>> = {
 };
 
 const LANDING_FOR_GUIDE: Record<string, ReadonlyArray<LandingPath>> = {
+  // Not the country pages: this guide is read everywhere, and two countries read as "only these".
   "how-to-start-an-online-store": [
     "/shopify-alternative",
-    "/sell-online-india",
-    "/sell-online-australia",
+    "/etsy-alternative",
+    "/ecommerce-for-makers",
   ],
   "how-to-price-handmade-products": [
     "/ecommerce-for-makers",

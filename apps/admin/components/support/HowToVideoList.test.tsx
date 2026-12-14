@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { HOW_TO_VIDEOS } from "@repo/ui/howto";
 
 import { HowToVideoList } from "./HowToVideoList";
+import { HowToVideosSection } from "./HowToVideosSection";
 
 const videos = HOW_TO_VIDEOS.slice(0, 2).map((v) => ({ ...v, recorded: true }));
 
@@ -18,7 +19,7 @@ describe("HowToVideoList", () => {
     videos.forEach((v, i) => {
       expect(cards[i]).toHaveTextContent(v.title);
       expect(cards[i]).toHaveTextContent(v.summary);
-      expect(cards[i]).toHaveTextContent(/\d+ min|sec/);
+      expect(within(cards[i]!).getByTestId("length").textContent).toMatch(/^\d+ min$/);
     });
   });
 
@@ -39,5 +40,20 @@ describe("HowToVideoList", () => {
     const { container } = render(<HowToVideoList videos={[]} />);
     expect(container).toHaveTextContent("Videos are on their way.");
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+describe("HowToVideosSection", () => {
+  const five = HOW_TO_VIDEOS.slice(0, 5).map((v) => ({ ...v, recorded: true }));
+
+  it("renders nothing when empty", () => {
+    const { container } = render(<HowToVideosSection videos={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("shows three cards and links to all videos", () => {
+    render(<HowToVideosSection videos={five} />);
+    expect(screen.getAllByRole("button")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: /See all videos/ })).toHaveAttribute("href", "/support/help/videos");
   });
 });

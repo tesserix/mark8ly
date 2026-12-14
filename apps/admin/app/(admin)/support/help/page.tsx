@@ -5,7 +5,7 @@ import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getArticles } from "@/lib/help";
 import { HelpSearch } from "@/components/support/HelpSearch";
 import { recordedVideos } from "@repo/ui/howto";
-import { HowToVideoList } from "@/components/support/HowToVideoList";
+import { HowToVideosSection } from "@/components/support/HowToVideosSection";
 import { HelpCategoryGrid } from "@/components/support/HelpCategoryGrid";
 
 export default async function HelpCenterPage() {
@@ -68,19 +68,7 @@ export default async function HelpCenterPage() {
         <HelpSearch articles={articles} />
       </header>
 
-      {videos.length > 0 && (
-        <section>
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="font-serif text-2xl font-medium text-foreground">How-to videos</h2>
-            <Link href="/support/help/videos" className="text-sm text-[color:var(--moss-700)] hover:underline">
-              See all videos &rarr;
-            </Link>
-          </div>
-          <div className="mt-6">
-            <HowToVideoList videos={videos.slice(0, 3)} />
-          </div>
-        </section>
-      )}
+      <HowToVideosSection videos={videos} />
 
       {/* Categories */}
       <section>

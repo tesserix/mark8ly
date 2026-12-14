@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Dialog } from "@tesserix/web";
-import { minutesLabel, videoUrl, type HowToVideo } from "@repo/ui/howto";
+import { minutesOnly, videoUrl, type HowToVideo } from "@repo/ui/howto";
 
 import { HowToVideoDialog } from "./HowToVideoDialog";
 
@@ -36,7 +36,7 @@ export function HowToVideoList({ videos }: { videos: HowToVideo[] }) {
               <span className="block text-base font-medium text-foreground group-hover:text-[color:var(--moss-700)]">
                 {v.title}
               </span>
-              <span className="block text-xs text-foreground-tertiary">{minutesLabel(v.seconds)}</span>
+              <span data-testid="length" className="block text-xs text-foreground-tertiary">{minutesOnly(v.seconds)}</span>
               <span className="block text-sm text-foreground-secondary">{v.summary}</span>
             </button>
           </li>

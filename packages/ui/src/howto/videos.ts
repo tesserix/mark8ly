@@ -45,6 +45,10 @@ export function videoUrl(base: string, id: string, kind: "mp4" | "jpg" | "vtt"):
   return `${base.replace(/\/+$/, "")}/video/howto/${id}.${ext}`
 }
 
+export function minutesOnly(seconds: number): string {
+  return `${Math.max(1, Math.ceil(seconds / 60))} min`
+}
+
 export function minutesLabel(seconds: number): string {
-  return `Watch how · ${Math.max(1, Math.ceil(seconds / 60))} min`
+  return `Watch how · ${minutesOnly(seconds)}`
 }

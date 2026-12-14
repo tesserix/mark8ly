@@ -111,3 +111,16 @@ it('names no provider when a passkey account is disabled', async () => {
   await view.findByText('This account is disabled. Contact support.');
   expect(view.queryByText(/Google|Apple/)).toBeNull();
 });
+
+// With passkeys unusable in this build (Android with no signing key configured,
+// or an origin the server refuses), begin is refused: hide the button, say nothing.
+it.each(['invalid_request', 'origin_not_allowed'])('hides the passkey button when begin is refused (%s)', async (code) => {
+  mockPasskeySignIn.mockRejectedValue(new ZitadelAuthError(code, 'Something was missing from the request. Try again.'));
+
+  const view = render(<LoginScreen />);
+  fireEvent.press(view.getByLabelText('Sign in with a passkey'));
+
+  await waitFor(() => expect(view.queryByLabelText('Sign in with a passkey')).toBeNull());
+  expect(view.queryByText(/Something was missing/)).toBeNull();
+  expect(view.queryByText("Couldn't sign you in with that passkey. Try again or use your password.")).toBeNull();
+});

@@ -25,7 +25,8 @@ import { useToast } from "@/components/feedback/Toaster";
 interface StoresListProps {
   stores: Store[];
   currentStoreId: string;
-  canManage: boolean;
+  /** May edit settings AND the plan still has room for another store. */
+  canAddStore: boolean;
   countries: Country[];
   currencies: Currency[];
 }
@@ -63,7 +64,7 @@ type SlugAvailability =
 export function StoresList({
   stores,
   currentStoreId,
-  canManage,
+  canAddStore,
   countries,
   currencies,
 }: StoresListProps) {
@@ -108,7 +109,7 @@ export function StoresList({
           <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground-tertiary">
             Your stores
           </h2>
-          {canManage && !showAdd && (
+          {canAddStore && !showAdd && (
             <button
               type="button"
               onClick={() => setShowAdd(true)}
@@ -175,7 +176,7 @@ export function StoresList({
         )}
       </section>
 
-      {canManage && showAdd && (
+      {canAddStore && showAdd && (
         <AddStoreForm
           countries={countries}
           currencies={currencies}

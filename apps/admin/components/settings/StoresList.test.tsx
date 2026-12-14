@@ -18,7 +18,7 @@ describe("StoresList add-store slug", () => {
   // *admin.<base> routes to the admin app, so the storefront would be unreachable.
   it("refuses a store URL ending in admin without asking the server", async () => {
     const user = userEvent.setup();
-    render(<StoresList stores={[]} currentStoreId="" canManage countries={[]} currencies={[]} />);
+    render(<StoresList stores={[]} currentStoreId="" canAddStore countries={[]} currencies={[]} />);
     await user.click(screen.getByRole("button", { name: /add store/i }));
     const slug = document.getElementById("new-store-slug") as HTMLInputElement;
     await user.type(slug, "sysadmin");
@@ -31,9 +31,15 @@ describe("StoresList add-store slug", () => {
   it("still checks an ordinary store URL with the server", async () => {
     checkStoreSlug.mockResolvedValue({ ok: true, available: true });
     const user = userEvent.setup();
-    render(<StoresList stores={[]} currentStoreId="" canManage countries={[]} currencies={[]} />);
+    render(<StoresList stores={[]} currentStoreId="" canAddStore countries={[]} currencies={[]} />);
     await user.click(screen.getByRole("button", { name: /add store/i }));
     await user.type(document.getElementById("new-store-slug") as HTMLInputElement, "admin-shop");
     await waitFor(() => expect(checkStoreSlug).toHaveBeenCalledWith("admin-shop"));
+  });
+
+  // The plan's store limit is reached: offer nothing the server would refuse.
+  it("hides Add store when the plan allows no more stores", () => {
+    render(<StoresList stores={[]} currentStoreId="" canAddStore={false} countries={[]} currencies={[]} />);
+    expect(screen.queryByRole("button", { name: /add store/i })).toBeNull();
   });
 });

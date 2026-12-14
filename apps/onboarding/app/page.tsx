@@ -14,7 +14,6 @@ import {
 import { Header } from "@/components/marketing/Header";
 import { Footer } from "@/components/marketing/Footer";
 import { Pricing } from "@/components/marketing/Pricing";
-import { Comparison } from "@/components/marketing/Comparison";
 import { Testimonials } from "@/components/marketing/Testimonials";
 import { PRERENDER_CURRENCY } from "@/lib/geo/currency";
 import {
@@ -191,10 +190,6 @@ function buildHomeJsonLd(currency: Currency) {
         operatingSystem: "Web",
         url: SITE_URL,
         publisher: { "@id": `${SITE_URL}#organization` },
-        // The same three shots the Features section renders. Absolute
-        // URLs — schema.org image properties are not resolved against
-        // metadataBase the way Next's OG helpers are.
-        screenshot: FEATURES.map((feature) => `${SITE_URL}${feature.screen}`),
         offers: {
           "@type": "AggregateOffer",
           priceCurrency,
@@ -265,14 +260,14 @@ function buildHomeJsonLd(currency: Currency) {
       {
         "@type": "VideoObject",
         "@id": `${SITE_URL}#tour`,
-        name: "Mark8ly product tour",
+        name: "How Mark8ly works",
         description:
-          "One minute on the Mark8ly demo store: adding a product, the " +
-          "product page, cart, checkout, and the order in the admin.",
+          "Thirty-two seconds: start free, add a product, share your shop " +
+          "link, and receive a paid order.",
         thumbnailUrl: `${SITE_URL}/video/tour-poster.jpg`,
         contentUrl: `${SITE_URL}/video/tour.mp4`,
-        duration: "PT1M",
-        uploadDate: "2026-10-20T00:00:00+11:00",
+        duration: "PT32S",
+        uploadDate: "2026-12-13T00:00:00+11:00",
       },
       {
         "@type": "FAQPage",
@@ -300,8 +295,8 @@ function buildHomeJsonLd(currency: Currency) {
  * `searchParams` read here silently costs every visitor a
  * round-trip to a single pod in Sydney (#597).
  *
- * The client islands are the FAQ accordion, the Pricing section,
- * and the Comparison table. Everything else is static markup so
+ * The client islands are the testimonials, the Pricing section
+ * and the FAQ accordion. Everything else is static markup so
  * the JS bundle on the highest-traffic page stays close to zero.
  *
  * Layout philosophy: editorial, left-aligned, asymmetric. No
@@ -329,14 +324,10 @@ export default function HomePage() {
 
       <main id="main">
         <Hero />
-        <Testimonials />
-        <Tour />
         <HowItWorks />
-        <Features />
+        <Testimonials />
         <Pricing catalogue={SHARED_PRICING_CATALOGUE} />
         <Faq />
-        <Comparison />
-        <Manifesto />
         <FinalCta />
       </main>
 
@@ -349,15 +340,14 @@ export default function HomePage() {
    Hero
    ------------------------------------------------------------
    Says what the product is before anything about the brand: first-time
-   visitors could not tell what the site was for. The storefront shot
-   sits on the first screen at every width, so the page is never text
-   only above the fold.
+   visitors could not tell what the site was for. The product film sits
+   beside it, behind a poster that shows a product for sale.
    ============================================================ */
 
 function Hero() {
   return (
     <section className="relative overflow-hidden">
-      <div className="mx-auto grid max-w-6xl gap-10 px-6 pb-16 pt-8 sm:pt-16 lg:grid-cols-[1.3fr_1fr] lg:items-center lg:gap-12 lg:pb-24 lg:pt-20">
+      <div className="mx-auto grid max-w-6xl gap-10 px-6 pb-16 pt-8 sm:pt-16 lg:grid-cols-2 lg:items-center lg:gap-12 lg:pb-24 lg:pt-20">
         <div>
           <h1 className="font-serif text-4xl font-medium leading-[1.05] tracking-[-0.025em] text-foreground sm:text-5xl sm:leading-[1.02] lg:text-[3.5rem]">
             {HERO.title}
@@ -378,25 +368,38 @@ function Hero() {
             </Link>
             {DEMO_STORE_URL && (
               <Link href={DEMO_STORE_URL} className="btn-ghost">
-                See a demo shop
+                See an example shop
               </Link>
             )}
           </div>
 
-          <p className="mt-6 text-sm text-foreground-tertiary">{HERO.terms}</p>
+          <p className="mt-5 text-base text-foreground">{HERO.terms}</p>
         </div>
 
-        <figure className="relative aspect-[16/10] overflow-hidden rounded-lg bg-paper-100 ring-1 ring-border-subtle lg:aspect-[4/3]">
-          <Image
-            src="/screens/storefront-product.jpg"
-            alt="A product page on The Bondi Store, a Mark8ly demo store: a sandstone ceramic mug at A$45 with a personalisation field"
-            fill
-            priority
-            sizes="(min-width: 1024px) 560px, 100vw"
-            className="object-cover object-top"
-          />
-          <figcaption className="absolute left-3 top-3 rounded-full bg-ink-900/80 px-3 py-1 text-xs font-medium text-paper-50">
-            Demo store
+        <figure>
+          <div className="relative aspect-video overflow-hidden rounded-lg bg-paper-100 ring-1 ring-border-subtle">
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              poster="/video/tour-poster.jpg"
+              className="absolute inset-0 h-full w-full object-cover"
+              aria-label="How Mark8ly works: a maker signs up, adds a product, shares the shop link, and receives a paid order"
+            >
+              <source src="/video/tour.mp4" type="video/mp4" />
+              {/* The film is silent and carries no burned-in titles, so the
+                  captions are on unless the viewer turns them off. */}
+              <track
+                default
+                kind="captions"
+                src="/video/tour.en.vtt"
+                srcLang="en"
+                label="English"
+              />
+            </video>
+          </div>
+          <figcaption className="mt-3 text-sm text-foreground-secondary">
+            How it works · 32-second video
           </figcaption>
         </figure>
       </div>
@@ -407,266 +410,8 @@ function Hero() {
 }
 
 /* ============================================================
-   Tour — editorial product film. Asymmetric heading + body,
-   then a 16:9 video frame matching the FeaturePlate language
-   (rounded-lg, ring on paper). Poster shows first frame so
-   the moment reads as composed before play. Built from real demo-store
-   screens with added motion and burned-in captions, with a voiceover; sixty seconds.
-   ============================================================ */
-
-function Tour() {
-  return (
-    <section aria-labelledby="tour-heading" className="py-16 sm:py-24">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="mb-10 grid gap-8 lg:mb-14 lg:grid-cols-[1fr_2fr] lg:gap-16">
-          <div>
-            <p className="eyebrow mb-5">The product</p>
-            <h2
-              id="tour-heading"
-              className="font-serif text-4xl font-medium leading-[1.05] tracking-[-0.02em] text-foreground"
-            >
-              See it move.
-            </h2>
-          </div>
-          <p className="max-w-xl self-end text-base leading-relaxed text-foreground-secondary">
-            One minute on our demo store, from adding a product to the
-            first order: real Mark8ly screens, captioned, so it works with the
-            sound off.
-          </p>
-        </div>
-
-        <figure className="relative aspect-video overflow-hidden rounded-lg bg-paper-100 ring-1 ring-border-subtle">
-          <video
-            controls
-            playsInline
-            preload="metadata"
-            poster="/video/tour-poster.jpg"
-            className="absolute inset-0 h-full w-full object-cover"
-            aria-label="Mark8ly product tour on the demo store: adding a product, the product page, cart, checkout, then the order in the admin"
-          >
-            <source src="/video/tour.mp4" type="video/mp4" />
-            {/* The film burns in short scene titles; this track is the
-                full voiceover transcript, off by default. */}
-            <track
-              kind="captions"
-              src="/video/tour.en.vtt"
-              srcLang="en"
-              label="English"
-            />
-          </video>
-        </figure>
-      </div>
-
-      <div className="rule mx-auto mt-16 max-w-6xl sm:mt-24" />
-    </section>
-  );
-}
-
-/* ============================================================
-   Manifesto — three short editorial beats. Replaces the old
-   trust-badge row + hero metric strip. Left-aligned, asymmetric
-   widths, generous whitespace.
-   ============================================================ */
-
-function Manifesto() {
-  const beats = [
-    {
-      number: "i.",
-      title: "Quiet by design.",
-      body:
-        "No popups, no abandoned-cart guilt, no aggressive nudges in the admin. Your store should feel like a shop you walk into, not an inbox you can’t close.",
-    },
-    {
-      number: "ii.",
-      title: "Yours, fully.",
-      body:
-        "No transaction fees from us. No platform skim. Use your own domain, export your data anytime, leave whenever you want. The store is yours — we just keep it running.",
-    },
-    {
-      number: "iii.",
-      title: "Made well.",
-      body:
-        "We build fewer things, on purpose, so each one works properly.",
-    },
-  ];
-
-  return (
-    <section className="border-t border-border-subtle py-16 sm:py-24">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="grid gap-12 lg:grid-cols-[1fr_2fr] lg:gap-16">
-          <div className="lg:sticky lg:top-32 lg:self-start">
-            <p className="eyebrow mb-5">What we believe</p>
-            <h2 className="font-serif text-4xl font-medium leading-[1.05] tracking-[-0.02em] text-foreground">
-              Three things we&rsquo;ll never compromise on.
-            </h2>
-          </div>
-
-          <ol className="space-y-12">
-            {beats.map((beat) => (
-              <li key={beat.number} className="grid grid-cols-[auto_1fr] gap-8">
-                <span className="font-serif text-3xl font-medium text-moss-700">
-                  {beat.number}
-                </span>
-                <div>
-                  <h3 className="font-serif text-2xl text-foreground">
-                    {beat.title}
-                  </h3>
-                  <p className="mt-3 max-w-xl text-base leading-relaxed text-foreground-secondary">
-                    {beat.body}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ============================================================
-   Features — alternating editorial rows. NOT a 4-up icon-card
-   grid. Each feature gets a real moment.
-   ============================================================ */
-
-/**
- * Module-level so the JSON-LD `screenshot` list and the rendered rows
- * read from one array — a screenshot swapped here can't silently leave
- * the structured data pointing at an image the page no longer shows.
- */
-const FEATURES = [
-  {
-    kicker: "Storefront",
-    title: "A storefront that looks designed, out of the box.",
-    body:
-      "Clean typography, generous whitespace, real attention to product detail pages. The default storefront looks like something you would have hired a designer to build — because we did.",
-    screen: "/screens/storefront.png",
-    screenAlt: "Mark8ly storefront — coastal hero with editorial typography",
-  },
-  {
-    kicker: "Checkout",
-    title: "Payments that work everywhere customers do.",
-    body:
-      "Cards, UPI, wallets, and local methods, all behind a single checkout. No upcharges from us. Standard processor fees only.",
-    screen: "/screens/checkout.png",
-    screenAlt: "Mark8ly checkout — single page with order summary and progressive contact, address, shipping, payment steps",
-  },
-  {
-    kicker: "Admin",
-    title: "An admin you don’t have to learn.",
-    body:
-      "Products, orders, customers, inventory. Each screen does one thing, clearly. No dashboards full of metrics that don’t matter to you.",
-    // Customer names and emails masked to example.com placeholders at
-    // capture time; the demo store's real orders carry real addresses.
-    screen: "/screens/admin-orders.jpg",
-    screenAlt: "Mark8ly admin — the orders list with payment and fulfilment status for each order",
-  },
-];
-
-function Features() {
-  return (
-    <section
-      id="features"
-      className="border-t border-border-subtle py-16 sm:py-24"
-    >
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="mb-12 max-w-2xl">
-          <p className="eyebrow mb-5">What&rsquo;s included</p>
-          <h2 className="font-serif text-4xl font-medium leading-[1.05] tracking-[-0.02em] text-foreground">
-            Less software,{" "}
-            <br />
-            more shop.
-          </h2>
-          <p className="mt-6 text-lg leading-relaxed text-foreground-secondary">
-            Your storefront, checkout and payments, orders and admin, on
-            your own domain. Every plan.
-          </p>
-        </div>
-
-        <div className="space-y-14">
-          {FEATURES.map((f, i) => (
-            <article
-              key={f.title}
-              className={`grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:gap-12 ${
-                i % 2 === 1 ? "lg:[&>*:first-child]:order-2" : ""
-              }`}
-            >
-              <div className="lg:max-w-md lg:self-center">
-                <p className="eyebrow text-moss-700">{f.kicker}</p>
-                <h3
-                  className="mt-4 font-serif text-foreground"
-                  style={{
-                    fontSize: "var(--text-3xl)",
-                    lineHeight: 1.1,
-                    letterSpacing: "-0.015em",
-                  }}
-                >
-                  {f.title}
-                </h3>
-                <p className="mt-5 text-foreground-secondary leading-relaxed">
-                  {f.body}
-                </p>
-              </div>
-              <FeaturePlate
-                kicker={f.kicker}
-                index={i + 1}
-                src={f.screen}
-                alt={f.screenAlt}
-              />
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-interface FeaturePlateProps {
-  kicker: string;
-  index: number;
-  src: string;
-  alt: string;
-}
-
-function FeaturePlate({ kicker, index, src, alt }: FeaturePlateProps) {
-  return (
-    <figure className="relative aspect-[4/3] overflow-hidden rounded-lg bg-paper-100 ring-1 ring-border-subtle">
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        sizes="(min-width: 1024px) 50vw, 100vw"
-        className="object-cover object-top"
-      />
-      <figcaption className="absolute bottom-0 left-0 right-0 flex items-end justify-between bg-gradient-to-t from-ink-900/40 to-transparent px-6 pb-4 pt-12 text-paper-50">
-        <span className="eyebrow text-paper-50/80">{kicker}</span>
-        <span className="font-serif text-sm tracking-tight">
-          №{String(index).padStart(2, "0")}
-        </span>
-      </figcaption>
-    </figure>
-  );
-}
-
-/* ============================================================
-   Pricing — rendered by the client island at
-   components/marketing/Pricing.tsx. Source of truth for prices
-   is @repo/ui/subscription/pricing-data.ts (shared with admin
-   /pricing). Feature copy matches spec v2.3 §9 exactly.
-   ============================================================ */
-
-/* ============================================================
-   Comparison — rendered by the client island at
-   components/marketing/Comparison.tsx. It left this file when
-   `/` was made statically prerenderable (#597): its price cells
-   resolve the visitor's currency after mount rather than from a
-   server-side cookie read.
-   ============================================================ */
-
-/* ============================================================
    How it works — three steps, numbered, left-aligned, narrow
-   measure. Ends at the first order, not at "live": taking payments
-   needs a processor connection, so publishing alone isn't selling.
+   measure. One short line each; ends at the first order.
    ============================================================ */
 
 function HowItWorks() {
@@ -676,26 +421,29 @@ function HowItWorks() {
       title: "Add your products.",
       image: "/steps/add-products.jpg",
       imageAlt: "A seller photographing a ceramic mug on linen with a phone",
-      body: "Photos, prices and stock. Connect your payment provider so customers can pay.",
+      body: "Photos, prices and stock.",
     },
     {
       number: "02",
       title: "Share your store.",
       image: "/steps/share-store.jpg",
       imageAlt: "A woman at a cafe table sending a link from her phone",
-      body: "Send customers your store link, or use your own domain.",
+      body: "Send customers your shop link.",
     },
     {
       number: "03",
       title: "Receive and dispatch orders.",
       image: "/steps/dispatch-orders.jpg",
       imageAlt: "A seller packing a folded linen shirt into a mailer box",
-      body: "Customers pay on your store. Every order lands in your dashboard, ready to pack and ship.",
+      body: "Orders land in your dashboard, paid and ready to pack.",
     },
   ];
 
   return (
-    <section className="border-t border-border-subtle py-16 sm:py-24">
+    <section
+      id="how-it-works"
+      className="border-t border-border-subtle py-16 sm:py-24"
+    >
       <div className="mx-auto max-w-6xl px-6">
         <div className="max-w-2xl">
           <p className="eyebrow mb-5">How it works</p>
@@ -706,25 +454,29 @@ function HowItWorks() {
 
         <ol className="mt-12 grid gap-10 sm:grid-cols-3 sm:gap-8">
           {steps.map((step) => (
-            <li key={step.number}>
-              <div className="relative mb-6 aspect-[4/3] overflow-hidden rounded-lg bg-paper-100">
+            // On a phone each step is a row, small photo beside the text,
+            // so all three fit on one screen.
+            <li key={step.number} className="flex gap-5 sm:block">
+              <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-paper-100 sm:mb-6 sm:aspect-[4/3] sm:h-auto sm:w-auto">
                 <Image
                   src={step.image}
                   alt={step.imageAlt}
                   fill
-                  sizes="(min-width: 640px) 33vw, 100vw"
+                  sizes="(min-width: 640px) 33vw, 96px"
                   className="object-cover"
                 />
               </div>
-              <p className="font-serif text-3xl text-moss-700">
-                {step.number}
-              </p>
-              <h3 className="mt-4 font-serif text-xl leading-[1.2] text-foreground">
-                {step.title}
-              </h3>
-              <p className="mt-3 text-foreground-secondary leading-relaxed">
-                {step.body}
-              </p>
+              <div>
+                <p className="font-serif text-xl text-moss-700 sm:text-3xl">
+                  {step.number}
+                </p>
+                <h3 className="mt-1 font-serif text-xl leading-[1.2] text-foreground sm:mt-4">
+                  {step.title}
+                </h3>
+                <p className="mt-1 text-foreground-secondary leading-relaxed sm:mt-3">
+                  {step.body}
+                </p>
+              </div>
             </li>
           ))}
         </ol>

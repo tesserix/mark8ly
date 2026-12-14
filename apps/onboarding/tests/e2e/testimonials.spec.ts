@@ -79,7 +79,7 @@ test("testimonials rest on each review, then slide left to the next", async ({
   const followingSection = await section.evaluate(
     (el) => el.nextElementSibling?.querySelector("h2")?.textContent,
   );
-  expect(followingSection).toContain("See it move.");
+  expect(followingSection).toContain("One plan. Honestly priced.");
   await expect(slide(1)).toBeInViewport({ ratio: 0.9 });
   await expect(slide(4)).not.toBeInViewport();
   await page.clock.runFor(5_000);

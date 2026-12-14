@@ -39,10 +39,11 @@ func (f *fakePassword) ResetPassword(context.Context, string, string, string) er
 type fakeRemover struct {
 	emails []string
 	err    error
+	ctxErr error
 }
 
-func (f *fakeRemover) RemoveAllForEmail(_ context.Context, email string) (int, error) {
-	f.emails = append(f.emails, email)
+func (f *fakeRemover) RemoveAllForEmail(ctx context.Context, email string) (int, error) {
+	f.emails, f.ctxErr = append(f.emails, email), ctx.Err()
 	return 1, f.err
 }
 
@@ -337,5 +338,18 @@ func TestMobileResetRemovesPasskeys(t *testing.T) {
 	r.passkeys.emails, r.pw.resetErr = nil, idperr.ErrInvalidOobCode
 	if code, _ := r.post(t, "/password/reset", body); code != 400 || len(r.passkeys.emails) != 0 {
 		t.Fatalf("bad code: %d, removed %v", code, r.passkeys.emails)
+	}
+}
+
+func TestMobileResetRemovesPasskeysEvenWhenRequestCancelled(t *testing.T) {
+	r := newRig(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	b, _ := json.Marshal(map[string]string{"email": "seller@example.com", "code": "1", "password": "Str0ng!Passw0rd"})
+	req := httptest.NewRequest(http.MethodPost, "/auth/password/reset", bytes.NewReader(b)).WithContext(ctx)
+	req.Header.Set("Content-Type", "application/json")
+	r.engine.ServeHTTP(httptest.NewRecorder(), req)
+	if len(r.passkeys.emails) != 1 || r.passkeys.ctxErr != nil {
+		t.Fatalf("removed %v, remover ctx err %v", r.passkeys.emails, r.passkeys.ctxErr)
 	}
 }

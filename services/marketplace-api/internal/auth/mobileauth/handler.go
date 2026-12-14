@@ -496,7 +496,7 @@ func (h *Handler) resetPassword(c *gin.Context) {
 	case err == nil:
 		// The reset has succeeded; a failure here is logged, never returned.
 		if h.cfg.Passkeys != nil {
-			if _, rerr := h.cfg.Passkeys.RemoveAllForEmail(c.Request.Context(), strings.TrimSpace(strings.ToLower(req.Email))); rerr != nil {
+			if _, rerr := h.cfg.Passkeys.RemoveAllForEmail(context.WithoutCancel(c.Request.Context()), strings.TrimSpace(strings.ToLower(req.Email))); rerr != nil {
 				h.cfg.Logger.Error("mobile password reset: remove passkeys", "err", rerr)
 			}
 		}

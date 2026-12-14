@@ -96,7 +96,7 @@ func (s *Store) Add(ctx context.Context, c Credential) (string, error) {
 }
 
 func (s *Store) ListForUser(ctx context.Context, userID string) ([]Credential, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+cols+` FROM passkeys WHERE user_id = $1 ORDER BY created_at DESC, id`, userID)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+cols+` FROM public.passkeys WHERE user_id = $1 ORDER BY created_at DESC, id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ func (s *Store) Remove(ctx context.Context, userID, id string) error {
 }
 
 func (s *Store) RemoveAllForUser(ctx context.Context, userID string) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `DELETE FROM passkeys WHERE user_id = $1 RETURNING id`, userID)
+	rows, err := s.db.QueryContext(ctx, `DELETE FROM public.passkeys WHERE user_id = $1 RETURNING id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (s *Store) UserIDForEmail(ctx context.Context, email string) (string, error
 // with the same email is never matched.
 func (s *Store) UserIDForEmailInPool(ctx context.Context, pool, email string) (string, error) {
 	var id string
-	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM auth_identities WHERE pool = $1 AND lower(email) = lower($2)`, pool, email).Scan(&id)
+	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM public.auth_identities WHERE pool = $1 AND lower(email) = lower($2)`, pool, email).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound
 	}

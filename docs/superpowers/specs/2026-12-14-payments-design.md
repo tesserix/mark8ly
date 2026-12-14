@@ -1,7 +1,7 @@
 # Payments: one-click connection and more ways to pay — design
 
 Date: 2026-12-14
-Status: draft, awaiting owner approval (revised after owner feedback, 2026-12-14)
+Status: draft, awaiting owner approval (revised 2026-12-15: no Razorpay partner account for now)
 Decisions: the owner handed every decision to the builder ("u decide"), so
 everything below is the builder's call unless marked otherwise.
 Build order: after the how-to videos, the FAQ fix and the app submission.
@@ -26,9 +26,9 @@ for sellers to register in India". Stripe covers the other regions well.
    approving, with no keys typed or seen.
 2. Buyers see the ways they actually like to pay in each market, without the
    owner configuring each one.
-3. An Indian seller with no payment account can sign up for one from inside
-   Mark8ly in minutes, as an individual with just a PAN and a bank account, no
-   registered business or GST needed.
+3. An Indian seller with no payment account is walked through opening one on
+   Razorpay's own site, then connects it by pasting two keys that Mark8ly
+   checks on the spot, with a how-to video beside every step.
 
 ## Non-goals
 
@@ -41,9 +41,9 @@ for sellers to register in India". Stripe covers the other regions well.
 
 ## Anti-goals
 
-- Mark8ly ever holding a seller's secret key once one-click connection
-  exists. Keys already stored stay in SSM (AGENTS.md) until the seller
-  reconnects; nothing new is stored in plain text anywhere.
+- A seller's secret key anywhere but SSM. Stripe sellers move to one-click
+  connection and their stored key is deleted; Razorpay keys stay in SSM
+  until Razorpay one-click exists. Nothing is stored in plain text anywhere.
 - A provider list so long that each one is half-tested. Every provider we
   list is tested end to end: checkout, webhook, refund, payout reporting.
 - Mark8ly taking a cut of sales. The pricing promise is "no platform fee on
@@ -54,7 +54,7 @@ for sellers to register in India". Stripe covers the other regions well.
 | Market | Provider | How the seller gets set up | What buyers get |
 | --- | --- | --- | --- |
 | Everywhere except India | Stripe | One click (Stripe Connect): sign in to Stripe or create an account there, approve, return connected | Cards, Apple Pay, Google Pay, and local methods Stripe offers in that country, such as Afterpay in Australia |
-| India | Razorpay | Sign up for Razorpay from inside Mark8ly (as a Razorpay partner), or connect an existing Razorpay account in one click | Cards, UPI, netbanking, wallets |
+| India | Razorpay | Guided sign-up on Razorpay's site, then paste two keys that Mark8ly checks on the spot | Cards, UPI, netbanking, wallets |
 
 ### Stripe: one click, and more than cards
 
@@ -69,44 +69,49 @@ for sellers to register in India". Stripe covers the other regions well.
   "Switch to one-click connection" and, after they switch, Mark8ly deletes
   the stored key.
 
-### Razorpay: sign up from inside Mark8ly
+### Razorpay: guided sign-up, keys checked on the spot
 
-Why Razorpay and not Cashfree as the Indian gateway: Razorpay is already
-integrated in our checkout (cards, UPI, netbanking), and both offer the same
-kind of platform sign-up, so Razorpay is the smaller build. Cashfree's
-Embedded Payments is the fallback if Razorpay's partner application is
-refused or stalls.
+Owner decisions (2026-12-14/15): no Mark8ly Razorpay account for now ("as we
+are not taking a cut from sales we dont need the account"); Tesserix is
+registered in Australia, not India.
 
-- Mark8ly applies to Razorpay's partner programme now, because approval
-  gates everything below.
-- **A seller with no Razorpay account** taps "Set up payments", and signs up
-  for a Razorpay account linked to Mark8ly as an individual or a business.
-  Prefer the route where the seller completes KYC on Razorpay's own pages
-  (a partner sign-up link), so PAN, bank and identity documents never pass
-  through Mark8ly. Use Razorpay's onboarding APIs, where Mark8ly collects
-  those details and sends them on, only if that route doesn't exist; that
-  would put identity data on our servers and needs its own privacy review.
-- **A seller who already has Razorpay** connects it in one click, if the
-  partner programme gives us an account-connection flow; otherwise with
-  their API keys as today, through the rewritten form below.
-- Until approval: the key form stays, rewritten with a short "where to find
-  these" guide and a how-to video.
+Why Razorpay and not Stripe for India: Stripe in India is limited for new
+accounts, and an Australian Connect platform can reach Indian accounts only
+through cross-border payouts with separate charges and transfers, which
+puts Mark8ly in the flow of funds. Razorpay is already integrated (cards,
+UPI, netbanking) and lets an individual open an account with a PAN and a
+bank account.
+
+- **"Set up payments" for an Indian seller** opens a short guide: open a
+  Razorpay account on razorpay.com (link opens in a new tab), finish KYC
+  there, switch to Live mode, generate API keys. Each step has a screenshot
+  and the "Connect payments" how-to video. PAN, bank and identity documents
+  never pass through Mark8ly.
+- **Two clearly labelled fields**, Key ID and Key Secret, with the format
+  checked as they type (`rzp_live_…` / `rzp_test_…`; the publishable-key
+  mistake is caught before saving).
+- **Keys are checked on save** with a harmless read-only call to Razorpay.
+  A wrong or test key is explained in plain words; a working key shows
+  "Connected" with the account's name.
+- **Webhooks are set up for the seller** where Razorpay's API allows it;
+  otherwise the guide shows the exact URL and secret to paste, with a
+  "Check webhook" button.
+- Keys are stored in SSM under `/mark8ly/<stage>/tenants/<tenant-id>/…`
+  (AGENTS.md), never shown again in full.
 - Payments land in the seller's own Razorpay account; Mark8ly takes no
   commission.
-- **To check first:** which partner type fits a SaaS store builder, approval
-  time, whether individuals without GST can be activated through the partner
-  route, how long activation takes after KYC, and how webhooks reach us for
-  linked accounts. The builder confirms against Razorpay's current partner
-  documentation before designing screens.
+
+**Later, not now:** Razorpay's partner programme accepts partners based
+outside India and costs nothing, and would give one-click connection
+(OAuth) and sign-up links. Revisit when Indian sign-ups justify it; it
+needs the owner to open a partner account.
 
 ## Not now, and when to revisit
 
 - **Cashfree, or a second Indian gateway.** Razorpay already gives Indian
   buyers UPI, cards, netbanking and wallets, so a second gateway adds no new
   way to pay, and doubles the checkout, webhook, refund and reconciliation
-  code we must keep correct. Cashfree's Embedded Payments (a ready-made
-  sign-up link for sellers) becomes the plan if Razorpay's partner
-  application is refused or stalls.
+  code we must keep correct.
 - **Manual UPI or bank transfer.** Common among small Instagram sellers, but
   payment can't be confirmed automatically, so orders sit in limbo and buyers
   can be misled. Revisit only with a design for confirming payment.
@@ -114,9 +119,8 @@ refused or stalls.
 
 ## Constraints
 
-- Credentials: platform-level Stripe and Razorpay secrets (for Connect and
-  partner OAuth) live in SSM under `/mark8ly/<stage>/…`; per-seller tokens, if
-  any, under `/mark8ly/<stage>/tenants/<tenant-id>/…`. Never in source, plain
+- Credentials: the platform-level Stripe Connect secret lives in SSM under `/mark8ly/<stage>/…`; per-seller tokens and Razorpay keys
+  go under `/mark8ly/<stage>/tenants/<tenant-id>/…`. Never in source, plain
   environment variables, logs or CLI arguments (AGENTS.md).
 - Webhooks for connected accounts are verified and routed to the right store.
 - Payments, shipping and the setup checklist's "Set up a payment gateway"
@@ -128,8 +132,8 @@ refused or stalls.
 - Stripe Connect account type and onboarding flow details, within "the seller
   owns the account, no application fee".
 - How existing key-connected Stripe sellers are migrated.
-- Which Razorpay partner route, within "KYC on Razorpay's pages if at all possible".
+- Which read-only Razorpay call validates keys, and whether webhooks can be registered by API.
 
 ## Open questions
 
-None for the owner. Razorpay partner terms are checked by the builder first.
+None for the owner.

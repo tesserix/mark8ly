@@ -104,7 +104,7 @@ export default function EtsyAlternativePage() {
             "Offsite Ads add 15% of the order on any sale that follows an Etsy-placed ad. On the same $53 order that is a further $7.95, taking the total to $13.44 \u2014 just over a quarter of the order.",
             "The part worth reading carefully: opting out is only available while your shop is under $10,000 of sales in a rolling twelve months. Cross that line once and enrolment becomes permanent for the life of the shop, at a reduced 12% rate capped at $100 per order. It does not lapse if your sales later fall back below the threshold.",
             "None of this makes Etsy a bad place to sell. It has demand you would otherwise have to go and find, and for many makers that trade is worth it. But it is a marketplace fee, and it scales with your success rather than with anything it costs Etsy to serve you.",
-            "On Mark8ly there is no listing fee, no transaction fee, and no advertising levy. You pay your payment processor \u2014 on that same $53 order, around $1.84, essentially identical to Etsy’s own processing charge \u2014 and nothing else. The $3.65 difference per order is the whole of it. At forty orders a month that is roughly $146 you keep, against $15.17 a month for Starter billed yearly.",
+            "On Mark8ly there is no listing fee, no transaction fee, and no advertising levy. You pay your payment processor \u2014 on that same $53 order, around $1.84, essentially identical to Etsy’s own processing charge \u2014 and nothing else. The $3.65 difference per order is the whole of it. At forty orders a month that is roughly $146 you keep, against $15.17 a month for Studio billed yearly.",
           ],
         },
         {

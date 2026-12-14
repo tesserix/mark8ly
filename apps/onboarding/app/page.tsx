@@ -504,7 +504,7 @@ const faqItems = [
   {
     question: "What happens after the ninety-day free trial?",
     answer:
-      "There is one plan, Studio, at $15.17 a month billed yearly ($182 a year), or $19 a month billed monthly. No added transaction fees from Mark8ly, ever. You can cancel any time and take your data with you.",
+      "There is one plan, Studio, paid monthly or yearly. The Pricing section above shows it in your currency. No added transaction fees from Mark8ly, ever. You can cancel any time and take your data with you.",
   },
   {
     question: "What does Mark8ly take from each sale?",

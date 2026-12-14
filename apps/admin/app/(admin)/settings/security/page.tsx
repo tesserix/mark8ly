@@ -50,7 +50,8 @@ export default async function SecurityPage({
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const customAdminHost = classifyAdminHost(host).kind === "custom_admin";
   const passkeys = customAdminHost ? null : await listPasskeysAction();
-  const showPasskeys = customAdminHost || (passkeys?.ok && passkeys.data.eligible);
+  const loadFailed = passkeys !== null && !passkeys.ok;
+  const showPasskeys = customAdminHost || loadFailed || (passkeys?.ok && passkeys.data.eligible);
 
   return (
     <AdminPage
@@ -86,6 +87,8 @@ export default async function SecurityPage({
           <PasskeysClient
             initialPasskeys={passkeys?.ok ? passkeys.data.passkeys : []}
             customAdminHost={customAdminHost}
+            loadError={loadFailed}
+            host={host}
           />
         </PageSection>
       )}

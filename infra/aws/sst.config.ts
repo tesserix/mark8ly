@@ -278,6 +278,12 @@ export default $config({
         })
       : undefined;
     const shippingConfigDependencies = managedShippingConfig ? [managedShippingConfig] : [];
+    // Android signing-key fingerprints (~95 bytes each) are read from SSM on MarketplaceAdmin:
+    // inline, they push its environment past AWS's 4 KB. Not secret; SSM refuses an empty value.
+    const androidCertsParam = androidAdminCerts.length
+      ? new aws.ssm.Parameter("WebauthnAndroidCerts", { name: `${ssmPrefix}/webauthn/android-certs`, type: "String", value: androidAdminCerts.join(",") })
+      : undefined;
+    const adminRuntimeDependencies = [...shippingConfigDependencies, ...(androidCertsParam ? [androidCertsParam] : [])];
     const marketplaceSecrets: Record<string, string> = {
       ...(managedShipping.configuration
         ? { MANAGED_SHIPPING_CONNECTIONS: managedShipping.configuration.path }
@@ -642,7 +648,6 @@ export default $config({
       ...(mobileGoogleClientIds.length ? { MOBILE_GOOGLE_CLIENT_IDS: mobileGoogleClientIds.join(",") } : {}),
       MOBILE_APPLE_BUNDLE_IDS: "com.mark8ly.admin",
       WEBAUTHN_RP_ID: base,
-      WEBAUTHN_ANDROID_CERT_SHA256: androidAdminCerts.join(","),
       // The App Review account skips the new-device emailed code: the
       // reviewer can't read our mailbox. Exact address, nothing else.
       DEMO_LOGIN_EMAILS: "demo+appreview@mark8ly.com",
@@ -722,6 +727,8 @@ export default $config({
           image: marketplaceImage,
           environment: {
             ...marketplaceEnv,
+            // The task serves the admin API too; ECS has no 4 KB limit, so this stays inline.
+            WEBAUTHN_ANDROID_CERT_SHA256: androidAdminCerts.join(","),
             MODE: "admin",
             RUN_WORKERS: "true",
             // GKE ran tracking sync (2 min), refund sweep (5 min) and stock-hold sweep (hourly)
@@ -862,7 +869,7 @@ export default $config({
         },
         permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
         ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
-      }, { dependsOn: shippingConfigDependencies });
+      }, { dependsOn: adminRuntimeDependencies });
 
     // Dedicated control-plane function: API/site/worker roles never receive PutParameter.
  const shippitProvisioner = shippitManual.enabled ? new sst.aws.Function("ShippitProvisioner", {
@@ -903,7 +910,7 @@ export default $config({
       marketplaceBin,
       8087,
       { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...(shippitProvisioner ? {SHIPPIT_PROVISIONER_URL:shippitProvisioner.url} : {}), MODE: "admin" },
-      marketplaceSecrets,
+      { ...marketplaceSecrets, ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}) },
       { role: TESSERIX_CALLERS.marketplaceAdmin },
     );
     if (prod) {

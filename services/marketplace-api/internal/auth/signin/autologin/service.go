@@ -187,6 +187,9 @@ var (
 	ErrChallengeSendFail = errors.New("autologin: failed to send sign-in code")
 )
 
+// ProviderPasskey is the LoginContext.Provider of a passkey sign-in.
+const ProviderPasskey = "passkey"
+
 // Identity is the outcome of authenticating a user, independent of which
 // provider did it. Everything downstream of this type — membership, MFA,
 // device and OTP gating, session minting — is provider-agnostic.
@@ -283,7 +286,7 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 	// A passkey is already two factors (possession + user verification), so it
 	// skips TOTP and the email code; the device check below still runs so the
 	// new-device alert goes out.
-	skipStepUp := id.Provider == "passkey"
+	skipStepUp := id.Provider == ProviderPasskey && id.PasskeyID != ""
 
 	if s.mfa != nil && !skipStepUp {
 		enabled, err := s.mfa.IsEnabled(ctx, id.UID)

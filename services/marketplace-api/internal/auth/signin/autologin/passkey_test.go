@@ -14,7 +14,7 @@ import (
 
 func passkeyCtx() LoginContext {
 	lc := loginCtx()
-	lc.Provider = "passkey"
+	lc.Provider = ProviderPasskey
 	lc.PasskeyID = "pk-1"
 	return lc
 }
@@ -111,5 +111,22 @@ func TestPasswordLoginStillRequiresTOTP(t *testing.T) {
 	}
 	if !res.MFARequired {
 		t.Error("MFARequired = false, want true for password login")
+	}
+}
+
+func TestPasskeyProviderWithoutPasskeyIDStillRequiresTOTP(t *testing.T) {
+	sm, _ := session.NewManager(session.Config{CookieName: "m8_test", Domain: "localhost", EncryptKey: testKey})
+	fga := newFakeFGA()
+	fga.SetMembership("user-1", "tenant-uuid-1")
+	svc := NewService(Config{FGA: fga, Sessions: sm, Policy: fastPolicy, MFA: stubMFA{enabled: true}})
+	lc := passkeyCtx()
+	lc.PasskeyID = ""
+
+	res, err := svc.CompleteForProvider(context.Background(), httptest.NewRecorder(), lc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.MFARequired {
+		t.Error("MFARequired = false, want true when no passkey id is given")
 	}
 }

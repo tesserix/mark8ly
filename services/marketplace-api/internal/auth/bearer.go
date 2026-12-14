@@ -69,23 +69,14 @@ const ProxiedAuthorizationHeader = "X-Mobile-Authorization"
 // closed.
 func BearerAuth(verifier TokenVerifier) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		header := c.GetHeader("Authorization")
-		// On AWS the app reaches this API through a signing proxy
-		// (apps/storefront/app/api/v1/mobile): the function URL's IAM
-		// check needs Authorization for SigV4, so the proxy moves the
-		// app's bearer here. Only IAM-signed callers reach the function,
-		// so this header cannot be set by the public directly.
-		if moved := c.GetHeader(ProxiedAuthorizationHeader); moved != "" {
-			header = moved
-		}
-		if !strings.HasPrefix(header, "Bearer ") {
+		idToken, ok := BearerToken(c)
+		if !ok {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
 				"error":   "unauthorized",
 				"message": "bearer token required",
 			})
 			return
 		}
-		idToken := strings.TrimPrefix(header, "Bearer ")
 
 		claims, err := verifier.Verify(c.Request.Context(), idToken)
 		if err != nil {
@@ -99,4 +90,18 @@ func BearerAuth(verifier TokenVerifier) gin.HandlerFunc {
 		c.Set("user_id", claims.UserID)
 		c.Next()
 	}
+}
+
+// BearerToken is the request's bearer token, read as BearerAuth reads it.
+func BearerToken(c *gin.Context) (string, bool) {
+	header := c.GetHeader("Authorization")
+	// On AWS the app reaches this API through a signing proxy
+	// (apps/storefront/app/api/v1/mobile): the function URL's IAM
+	// check needs Authorization for SigV4, so the proxy moves the
+	// app's bearer here. Only IAM-signed callers reach the function,
+	// so this header cannot be set by the public directly.
+	if moved := c.GetHeader(ProxiedAuthorizationHeader); moved != "" {
+		header = moved
+	}
+	return strings.CutPrefix(header, "Bearer ")
 }

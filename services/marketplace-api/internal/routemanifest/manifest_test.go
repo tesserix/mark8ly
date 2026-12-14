@@ -397,6 +397,7 @@ var mountsOutsideManifest = map[string]string{
 	"customerAuth.Register":       "/auth/customer/* — server-to-server from apps/storefront with MARKETPLACE_INTERNAL_AUTH_SECRET (Cognito shoppers)",
 	"googleAuth.RegisterStart":    "/auth/google/start — server-to-server from apps/admin and apps/storefront with MARKETPLACE_INTERNAL_AUTH_SECRET (GOOGLE_CLIENT_ID set)",
 	"googleAuth.RegisterCallback": "/auth/google/callback — server-to-server from apps/admin with MARKETPLACE_INTERNAL_AUTH_SECRET (GOOGLE_CLIENT_ID set)",
+	"passkeys.Register":           "/auth/passkey/* and /auth/passkeys/* — server-to-server from apps/admin with MARKETPLACE_INTERNAL_AUTH_SECRET (WEBAUTHN_RP_ID set)",
 	"googleAuth.RegisterRedeem":   "/auth/google/redeem — server-to-server from apps/storefront with MARKETPLACE_INTERNAL_AUTH_SECRET (GOOGLE_CLIENT_ID set)",
 	"otpHandler.Register":         "/auth/otp/{verify,resend} — auth-bff contract, called by apps/admin via AUTH_BFF_URL",
 	"internalUsers.Register":      "/internal/users/:id — service-to-service with MARKETPLACE_INTERNAL_AUTH_SECRET",
@@ -1422,9 +1423,10 @@ func adminMobileDeps(t *testing.T) admin.MobileDeps {
 	// nil verifier makes RegisterAdminMobile return without registering
 	// anything at all.
 	deps.TokenVerifier = &auth.FakeVerifier{}
-	// The Cognito sign-in routes (login, refresh, Google, Apple, ...).
-	// Registration only takes method values, so an empty config is enough.
-	deps.CognitoAuth = mobileauth.New(mobileauth.Config{})
+	// The Cognito sign-in routes (login, refresh, Google, Apple, passkeys).
+	// Registration only takes method values; the RP ID is set because an
+	// empty one (passkeys off) leaves the passkey routes unmounted.
+	deps.CognitoAuth = mobileauth.New(mobileauth.Config{Passkey: mobileauth.PasskeyConfig{RPID: "mark8ly.com"}})
 	// TenantMembershipChecker/-Logger back auth.TenantFromRequest.
 	// Registration only takes method values, so a grant-less fake client is
 	// enough.

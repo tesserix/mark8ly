@@ -54,11 +54,16 @@ type ChallengeIssuer interface {
 	IssueChallenge(ctx context.Context, email, ip string) error
 }
 
+// SessionRegistry records the session a sign-in starts. *usersessions.Repository.
+type SessionRegistry interface {
+	Create(ctx context.Context, p usersessions.CreateParams) (string, error)
+}
+
 // Service is the autologin business logic.
 type Service struct {
 	fga      MembershipChecker
 	sessions *session.Manager
-	registry *usersessions.Repository
+	registry SessionRegistry
 	mfa      MFAStatusChecker
 	devices  DeviceEvaluator
 	emailOTP ChallengeIssuer
@@ -88,7 +93,7 @@ type Config struct {
 	// Registry is the side-table of active sessions. Optional — when
 	// nil, the login path still mints JWT cookies normally and the
 	// admin "Active sessions" UI just stays empty.
-	Registry *usersessions.Repository
+	Registry SessionRegistry
 	// MFA is the TOTP enrolment checker. Optional — when nil, every
 	// login skips the challenge step (pre-MFA behaviour). When wired,
 	// a login short-circuits to MintPending + MFARequired whenever
@@ -175,12 +180,19 @@ var (
 	ErrNotMember       = errors.New("autologin: user is not a member of the tenant")
 	ErrFGAUnreachable  = errors.New("autologin: openfga is unreachable")
 	ErrSessionMintFail = errors.New("autologin: failed to mint session")
+	// ErrSessionRecordFail: a passkey sign-in's registry row could not be
+	// written. Fatal for passkeys only: without the row, removing the
+	// passkey could never end the session.
+	ErrSessionRecordFail = errors.New("autologin: failed to record passkey session")
 	// ErrChallengeSendFail means the device was unrecognised but the code
 	// could not be delivered. Deliberately fatal to the login: falling
 	// through to a session would let anyone who can disrupt the mail path
 	// walk straight past the new-device gate.
 	ErrChallengeSendFail = errors.New("autologin: failed to send sign-in code")
 )
+
+// ProviderPasskey is the LoginContext.Provider of a passkey sign-in.
+const ProviderPasskey = "passkey"
 
 // Identity is the outcome of authenticating a user, independent of which
 // provider did it. Everything downstream of this type — membership, MFA,
@@ -194,6 +206,8 @@ type Identity struct {
 	// empty case only falls back to a default label so an audit event can
 	// never be written with no method at all.
 	Provider string
+	// PasskeyID is the passkey used, recorded on the registry row; empty otherwise.
+	PasskeyID string
 }
 
 // auditMethod returns the audit event's "method" label for id, defaulting to
@@ -218,6 +232,8 @@ type LoginContext struct {
 	Country   string
 	// Provider labels the audit event; empty is "cognito" (the password login).
 	Provider string
+	// PasskeyID is the passkey used when Provider is "passkey".
+	PasskeyID string
 }
 
 // CompleteForProvider is the exported entry point for an identity provider
@@ -236,10 +252,11 @@ func (s *Service) CompleteForProvider(ctx context.Context, w http.ResponseWriter
 		provider = "cognito"
 	}
 	return s.completeLogin(ctx, w, Identity{
-		UID:      lc.UID,
-		Email:    lc.Email,
-		TenantID: lc.TenantID,
-		Provider: provider,
+		UID:       lc.UID,
+		Email:     lc.Email,
+		TenantID:  lc.TenantID,
+		Provider:  provider,
+		PasskeyID: lc.PasskeyID,
 	}, Request{
 		WorkspaceTenant: lc.TenantID,
 		Device:          lc.Device,
@@ -270,7 +287,12 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 	// just enough context to finish the challenge without re-verifying
 	// the credential, and flag MFARequired on the result so the handler
 	// can respond with the right HTTP shape.
-	if s.mfa != nil {
+	// A passkey is already two factors (possession + user verification), so it
+	// skips TOTP and the email code; the device check below still runs so the
+	// new-device alert goes out.
+	skipStepUp := id.Provider == ProviderPasskey && id.PasskeyID != ""
+
+	if s.mfa != nil && !skipStepUp {
 		enabled, err := s.mfa.IsEnabled(ctx, id.UID)
 		if err != nil && s.logger != nil {
 			s.logger.Warn("autologin: mfa status check failed — treating as disabled",
@@ -308,7 +330,7 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 	// the attempt is what the account holder needs to hear about.
 	newDevice := false
 	switch {
-	case s.isDemoAccount(id.Email):
+	case s.IsDemoAccount(id.Email):
 		// A demo account is shared by design: every prospect arrives on an
 		// unrecognised device, so the step-up mails a code to an inbox they
 		// cannot read and the alert mails the owner about a stranger who is
@@ -347,7 +369,7 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 	// Step 2d: an unrecognised device must prove control of the account's
 	// email before it gets a session. This is what makes signing in on a
 	// second device safe rather than merely possible.
-	if newDevice && s.emailOTP != nil {
+	if newDevice && s.emailOTP != nil && !skipStepUp {
 		if err := s.emailOTP.IssueChallenge(ctx, id.Email, req.IPAddress); err != nil {
 			if s.logger != nil {
 				s.logger.Error("autologin: challenge send failed",
@@ -374,18 +396,12 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 		}, nil
 	}
 
-	// Step 3: mint the session cookie.
-	if err := s.sessions.Mint(w, session.Session{
-		UID:      id.UID,
-		Email:    id.Email,
-		TenantID: req.WorkspaceTenant,
-	}); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrSessionMintFail, err)
-	}
-
-	// Step 4 (best-effort): record the new session in the registry for
-	// the admin "Active sessions" UI. A DB failure here must not break
-	// login — the user is already authenticated and the cookie is set.
+	// Step 3 (best-effort): record the new session in the registry for
+	// the admin "Active sessions" UI. Written before the cookie so the
+	// cookie can carry the row id, which is what lets revoking the row end
+	// this web session. A DB failure here must not break login — the
+	// cookie is then minted without an id, as cookies were before — except
+	// for a passkey sign-in, which removing the passkey must be able to end.
 	var registryID string
 	if s.registry != nil {
 		rowID, err := s.registry.Create(ctx, usersessions.CreateParams{
@@ -395,11 +411,25 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 			IPAddress:   req.IPAddress,
 			UserAgent:   req.UserAgent,
 			Fingerprint: fingerprint,
+			PasskeyID:   id.PasskeyID,
 		})
+		if err != nil && id.PasskeyID != "" {
+			return nil, fmt.Errorf("%w: %w", ErrSessionRecordFail, err)
+		}
 		if err != nil && s.logger != nil {
 			s.logger.Warn("usersessions: create failed", "err", err, "user_id", id.UID)
 		}
 		registryID = rowID
+	}
+
+	// Step 4: mint the session cookie.
+	if err := s.sessions.Mint(w, session.Session{
+		UID:       id.UID,
+		Email:     id.Email,
+		TenantID:  req.WorkspaceTenant,
+		SessionID: registryID,
+	}); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrSessionMintFail, err)
 	}
 
 	// Step 5 (best-effort): emit cross-service audit event. Async, never
@@ -499,14 +529,14 @@ func normaliseDemoEmails(emails []string) map[string]struct{} {
 	return set
 }
 
-// isDemoAccount reports whether this address is one of the configured demo
+// IsDemoAccount reports whether this address is one of the configured demo
 // accounts. Exact match on the whole address, case-insensitive.
 //
 // No wildcard, prefix or domain matching, deliberately: the blast radius of
 // this function is every merchant's new-device protection, and a rule that
 // can match more than it was written for is how that gets widened by
 // accident.
-func (s *Service) isDemoAccount(email string) bool {
+func (s *Service) IsDemoAccount(email string) bool {
 	if len(s.demoEmails) == 0 {
 		return false
 	}

@@ -26,6 +26,16 @@ describe("admin-handoff-code", () => {
     expect(claims.tenant_id).toBe(baseInput.tenant_id);
   });
 
+  it("round-trips session_id so the custom-domain cookie stays revocable", () => {
+    const code = mintAdminHandoffCode({ ...baseInput, session_id: "sid-1" }, KEY, 30);
+    expect(verifyAdminHandoffCode(code, KEY).session_id).toBe("sid-1");
+  });
+
+  it("verifies a code minted without session_id", () => {
+    const code = mintAdminHandoffCode(baseInput, KEY, 30);
+    expect(verifyAdminHandoffCode(code, KEY).session_id).toBeUndefined();
+  });
+
   it("rejects a tampered payload", () => {
     const code = mintAdminHandoffCode(baseInput, KEY, 30);
     const tampered = code.replace(/\.[^.]+$/, ".bad-signature");

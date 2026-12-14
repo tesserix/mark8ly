@@ -10,6 +10,7 @@ import { trackEvent } from "@/lib/analytics";
 import { Dock } from "@/components/navigation/Dock";
 import { NavigationBar } from "@/components/navigation/NavigationBar";
 import { USES_MATERIAL_NAV } from "@/components/navigation/dock-metrics";
+import { PasskeyOfferSheet } from "@/components/auth/PasskeyOfferSheet";
 
 // Push payloads carry an in-app path to open. Only navigate when it targets a
 // known admin section — an unvalidated value straight from a notification must
@@ -105,6 +106,7 @@ export default function TabLayout() {
   return (
     <TenantGate>
       <TabsInner />
+      <PasskeyOfferSheet />
     </TenantGate>
   );
 }

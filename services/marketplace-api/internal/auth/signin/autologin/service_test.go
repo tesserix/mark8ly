@@ -12,6 +12,7 @@ import (
 
 	"github.com/mark8ly/marketplace-api/internal/auth/session"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/audit"
+	"github.com/mark8ly/marketplace-api/internal/auth/signin/usersessions"
 )
 
 const testKey = "0123456789abcdef0123456789abcdef" // 32 bytes for AES-256
@@ -301,5 +302,51 @@ func TestCompleteForProviderLabelsTheAuditEventAsCognito(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("timed out waiting for the audit event")
+	}
+}
+
+type stubRegistry struct {
+	created []usersessions.CreateParams
+	err     error
+}
+
+func (s *stubRegistry) Create(_ context.Context, p usersessions.CreateParams) (string, error) {
+	s.created = append(s.created, p)
+	if s.err != nil {
+		return "", s.err
+	}
+	return "sid-42", nil
+}
+
+// The web cookie must name its registry row, or revoking that row in the
+// session list cannot end it.
+func TestWebLoginCookieCarriesRegistrySessionID(t *testing.T) {
+	fgaFake := newFakeFGA()
+	fgaFake.SetMembership("user-1", "tenant-uuid-1")
+	sm, err := session.NewManager(session.Config{CookieName: "m8_test", Domain: "localhost", EncryptKey: testKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := &stubRegistry{}
+	svc := NewService(Config{FGA: fgaFake, Sessions: sm, Registry: reg, Policy: fastPolicy})
+	w := httptest.NewRecorder()
+
+	res, err := svc.CompleteForProvider(context.Background(), w, login("user-1", "tenant-uuid-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.RegistrySessionID != "sid-42" || len(reg.created) != 1 {
+		t.Fatalf("registry: result id %q, rows %d", res.RegistrySessionID, len(reg.created))
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, c := range w.Result().Cookies() {
+		req.AddCookie(c)
+	}
+	s, err := sm.Read(req)
+	if err != nil || s == nil {
+		t.Fatalf("Read: %v, %v", s, err)
+	}
+	if s.SessionID != "sid-42" {
+		t.Errorf("cookie SessionID = %q, want sid-42", s.SessionID)
 	}
 }

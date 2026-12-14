@@ -67,13 +67,21 @@ type CodeResetProvider interface {
 	ResetPassword(ctx context.Context, email, code, newPassword string) error
 }
 
+// PasskeyRemover removes every passkey of the account with this email, revoking
+// the sessions they started, and returns how many it removed.
+type PasskeyRemover interface {
+	RemoveAllForEmail(ctx context.Context, email string) (int, error)
+}
+
 // Config bundles the dependencies and tunables for Service.
 type Config struct {
 	// Exactly one of Admin (link flow, Zitadel) and Codes (code flow,
 	// Cognito) is set; Codes wins if both are.
-	Admin  PasswordResetProvider
-	Codes  CodeResetProvider
-	Sender notification.Sender
+	Admin PasswordResetProvider
+	Codes CodeResetProvider
+	// Passkeys is optional; a reset removes the account's passkeys through it.
+	Passkeys PasskeyRemover
+	Sender   notification.Sender
 	// Loader is the DB-backed template loader (embedded fallback). May
 	// be nil during boot races; nil falls through to embedded rendering.
 	Loader       *notification.Loader
@@ -160,23 +168,36 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string) error 
 // in the code flow, where email is required.
 // The service layer enforces only a minimal length check; the provider
 // does the real policy enforcement (length, strength, rate limits).
-func (s *Service) ConfirmPasswordReset(ctx context.Context, email, code, newPassword string) error {
+func (s *Service) ConfirmPasswordReset(ctx context.Context, email, code, newPassword string) (passkeysRemoved int, err error) {
 	code = strings.TrimSpace(code)
 	newPassword = strings.TrimSpace(newPassword)
 	if code == "" {
-		return fmt.Errorf("auth: oob_code is required")
+		return 0, fmt.Errorf("auth: oob_code is required")
 	}
 	if len(newPassword) < 8 {
-		return idperr.ErrWeakPassword
+		return 0, idperr.ErrWeakPassword
 	}
-	if s.cfg.Codes != nil {
-		email = strings.TrimSpace(strings.ToLower(email))
-		if email == "" {
-			return fmt.Errorf("auth: email is required")
-		}
-		return s.cfg.Codes.ResetPassword(ctx, email, code, newPassword)
+	if s.cfg.Codes == nil {
+		// The link flow carries no email, so there is no account to clear passkeys on.
+		return 0, s.cfg.Admin.ResetPassword(ctx, code, newPassword)
 	}
-	return s.cfg.Admin.ResetPassword(ctx, code, newPassword)
+	email = strings.TrimSpace(strings.ToLower(email))
+	if email == "" {
+		return 0, fmt.Errorf("auth: email is required")
+	}
+	if err := s.cfg.Codes.ResetPassword(ctx, email, code, newPassword); err != nil {
+		return 0, err
+	}
+	if s.cfg.Passkeys == nil {
+		return 0, nil
+	}
+	// The reset has succeeded; a failure here is logged, never returned.
+	// Detached: a caller hanging up after the reset must not leave passkeys behind.
+	n, err := s.cfg.Passkeys.RemoveAllForEmail(context.WithoutCancel(ctx), email)
+	if err != nil && s.cfg.Logger != nil {
+		s.cfg.Logger.Error("auth: remove passkeys after password reset", "err", err)
+	}
+	return n, nil
 }
 
 // buildResetURL assembles the reset URL the user lands on. Uses a

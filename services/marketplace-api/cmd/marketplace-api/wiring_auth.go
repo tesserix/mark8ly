@@ -18,6 +18,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/auth/customer"
 	"github.com/mark8ly/marketplace-api/internal/auth/google"
 	"github.com/mark8ly/marketplace-api/internal/auth/mobileauth"
+	"github.com/mark8ly/marketplace-api/internal/auth/passkey"
 	"github.com/mark8ly/marketplace-api/internal/auth/session"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/adminhandoff"
@@ -300,6 +301,7 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		FGA:      d.authz,
 		Sessions: sessions,
 		Logger:   log,
+		Registry: registry,
 	})
 	login := signin.NewLoginHandler(signin.LoginConfig{
 		Auth:           d.password,
@@ -327,6 +329,34 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		}
 	}
 
+	rpID := cfg.WebAuthnRPID
+	if rpID != "" && d.sellers == nil {
+		log.Warn("auth: passkeys off — WEBAUTHN_RP_ID is set but there is no seller account check")
+		rpID = ""
+	}
+	passkeyStore := passkey.NewStore(d.db, cfg.CognitoSellerPoolID)
+	ceremonies := passkey.NewCeremonies(passkeyStore, cfg.WebAuthnRPID, cfg.WebAuthnAndroidCertSHA256)
+	passkeys := passkey.NewHandler(passkey.HandlerConfig{
+		RPID:           rpID,
+		InternalSecret: cfg.InternalAuthSecret,
+		Sessions:       sessions,
+		Ceremonies:     ceremonies,
+		Store:          passkeyStore,
+		Registry:       registry,
+		Sellers:        d.sellers,
+		Tenants:        d.tenants,
+		Complete:       autologinSvc,
+		IsDemo:         autologinSvc.IsDemoAccount,
+		// A nil *notify.Client answers every send with an error, which the handler logs.
+		Notifier: notifier,
+		Audit:    auditClient,
+		Logger:   log,
+	})
+
+	resetPasskeys := &passkey.ResetRemover{
+		Store: passkeyStore, Sessions: registry, Pool: cfg.CognitoSellerPoolID, Tenants: d.tenants,
+		Emit: func(ev audit.Event) { auditClient.EmitAsync(ev) }, Logger: log,
+	}
 	if d.mobileOut != nil && d.mobilePassword != nil && d.mobileTenants != nil {
 		codec := mobileauth.NewCodec(sessions)
 		// The app asks Google for ID tokens addressed to the same web client
@@ -353,12 +383,22 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 			EmailOTP: otp,
 			MFA:      mfaSvc,
 			Registry: registry,
+			Passkeys: resetPasskeys,
 			Sessions: sessions,
 			Codec:    codec,
 			Logger:   log,
 			Sellers:  d.sellers,
 			Google:   mobileGoogle,
 			Apple:    mobileauth.NewAppleVerifier(context.Background(), cfg.MobileAppleBundleIDs),
+			Passkey: mobileauth.PasskeyConfig{
+				RPID:              rpID,
+				AndroidCertSHA256: cfg.WebAuthnAndroidCertSHA256,
+				Ceremonies:        ceremonies,
+				Store:             passkeyStore,
+				IsDemo:            autologinSvc.IsDemoAccount,
+				Notifier:          notifier,
+				Audit:             auditClient,
+			},
 		})
 		d.mobileOut.Verifier = mobileauth.NewVerifier(codec)
 	}
@@ -371,6 +411,7 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		if otpHandler != nil {
 			otpHandler.Register(a)
 		}
+		passkeys.Register(a)
 		if googleAuth != nil {
 			googleAuth.RegisterStart(a)
 			googleAuth.RegisterCallback(a)
@@ -396,8 +437,8 @@ func notifierOrNil(c *notify.Client) deviceguard.Notifier {
 // registryAdapter bridges the session registry onto loginotp's interface.
 type registryAdapter struct{ repo *usersessions.Repository }
 
-func (a registryAdapter) CreateSession(ctx context.Context, p loginotp.CreateParams) error {
-	_, err := a.repo.Create(ctx, usersessions.CreateParams{
+func (a registryAdapter) CreateSession(ctx context.Context, p loginotp.CreateParams) (string, error) {
+	id, err := a.repo.Create(ctx, usersessions.CreateParams{
 		UserID:      p.UserID,
 		TenantID:    p.TenantID,
 		Device:      p.Device,
@@ -406,9 +447,9 @@ func (a registryAdapter) CreateSession(ctx context.Context, p loginotp.CreatePar
 		Fingerprint: p.Fingerprint,
 	})
 	if err != nil {
-		return fmt.Errorf("auth: record session: %w", err)
+		return "", fmt.Errorf("auth: record session: %w", err)
 	}
-	return nil
+	return id, nil
 }
 
 // splitCSV turns a comma-separated value into its trimmed, non-empty parts.

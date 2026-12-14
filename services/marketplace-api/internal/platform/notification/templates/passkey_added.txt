@@ -1,0 +1,18 @@
+A passkey was added to your Mark8ly account
+==========================================
+
+A new passkey can now be used to sign in to your account.
+
+   Passkey   {{.Device}}
+   When      {{.At}}
+
+If this was you, nothing to do.
+
+If this wasn't you, remove it and reset your password:
+
+   {{.SecureURL}}
+
+---
+Questions? Reply to this email or reach {{.SupportEmail}}
+
+mark8ly

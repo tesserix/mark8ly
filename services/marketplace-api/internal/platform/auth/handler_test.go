@@ -27,7 +27,7 @@ func confirm(t *testing.T, svc *Service, body map[string]string) *httptest.Respo
 func TestConfirmHandler_LinkFlowStillTakesOobCode(t *testing.T) {
 	p := &fakeProvider{}
 	w := confirm(t, newTestService(p), map[string]string{"oob_code": "oob-xyz", "new_password": "correct horse battery staple"})
-	if w.Code != http.StatusNoContent || p.resetOob != "oob-xyz" {
+	if w.Code != http.StatusOK || p.resetOob != "oob-xyz" {
 		t.Fatalf("status %d, oob %q", w.Code, p.resetOob)
 	}
 }
@@ -36,8 +36,12 @@ func TestConfirmHandler_CodeFlow(t *testing.T) {
 	codes := &fakeCodes{}
 	svc := NewService(Config{Codes: codes, Logger: testLogger()})
 	w := confirm(t, svc, map[string]string{"email": "a@example.com", "code": "123456", "new_password": "correct horse battery staple"})
-	if w.Code != http.StatusNoContent || codes.resetCode != "123456" || codes.resetEmail != "a@example.com" {
+	if w.Code != http.StatusOK || codes.resetCode != "123456" || codes.resetEmail != "a@example.com" {
 		t.Fatalf("status %d, got %+v", w.Code, codes)
+	}
+
+	if w.Body.String() != `{"passkeys_removed":0}` {
+		t.Fatalf("body %s", w.Body)
 	}
 
 	codes.resetErr = idperr.ErrInvalidOobCode

@@ -9,7 +9,7 @@ import { confirmPasswordReset } from "@/lib/api/platform-api";
 import { validateNewPassword } from "@/lib/auth/password-policy";
 
 export type ResetPasswordResult =
-  | { ok: true }
+  | { ok: true; passkeysRemoved: number }
   | { ok: false; message: string; code?: string };
 
 // `email` is set only by the Cognito code-entry form: Cognito resets by
@@ -44,7 +44,7 @@ export async function confirmPasswordResetAction(
     ? await confirmPasswordReset(trimmedCode, trimmedPassword, trimmedEmail)
     : await confirmPasswordReset(trimmedCode, trimmedPassword);
   if (result.ok) {
-    return { ok: true };
+    return { ok: true, passkeysRemoved: result.passkeysRemoved };
   }
   return { ok: false, code: result.code, message: result.message };
 }

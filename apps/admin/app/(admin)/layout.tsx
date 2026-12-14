@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
+import { cookies, headers } from "next/headers";
+
+import { PasskeyOffer } from "@/components/auth/PasskeyOffer";
 
 import { AdminShell } from "@/components/shell/AdminShell";
 import { Toaster } from "@/components/feedback/Toaster";
 import { getInStorePermissions } from "@/lib/api/instore-api";
 import { getAccountProfile } from "@/lib/api/settings-tier2-api";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
+import { PASSKEY_OFFER_COOKIE } from "@/lib/auth/passkey-offer";
 
 /**
  * Admin route-group layout.
@@ -43,8 +47,14 @@ export default async function AdminLayout({
       : null,
   ]);
 
+  // Set by a fresh non-passkey sign-in; the card clears it (a layout cannot set cookies).
+  const offerPasskey = (await cookies()).has(PASSKEY_OFFER_COOKIE);
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+
   return (
     <Toaster>
+      <PasskeyOffer offered={offerPasskey} host={host} />
       <AdminShell
         tenantName={tenantName}
         userEmail={email}

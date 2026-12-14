@@ -42,9 +42,8 @@ test("golden path: landing → form → magic link → welcome", async ({
   await expect(hero).toContainText(
     "90 days free · No card needed · No platform fee on sales",
   );
-  // The product is on the first screen, labelled as a demo.
-  await expect(hero.getByRole("img")).toBeVisible();
-  await expect(hero).toContainText("Demo store");
+  // The film that explains the product is on the first screen.
+  await expect(hero.locator("video")).toBeVisible();
   const heroCta = hero.getByRole("link", { name: "Start free", exact: true });
   await expect(heroCta).toHaveAttribute("href", "/onboarding");
 

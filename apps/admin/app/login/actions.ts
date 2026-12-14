@@ -24,6 +24,7 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
 import { loginErrorMessage, type LoginOutcome } from "@/lib/auth/login-response";
+import { passkeyOfferCookie } from "@/lib/auth/passkey-offer";
 import { listMemberTenants, PlatformApiError } from "@/lib/api/platform-api";
 
 type Result<T> =
@@ -100,10 +101,21 @@ export async function signInWithPassword(
       password: input.password,
       ...deviceHeaders(h),
     });
-    return await mapCognitoLogin(outcome);
+    return await offerPasskeyOnSuccess(await mapCognitoLogin(outcome));
   } catch (err) {
     return fail(err);
   }
+}
+
+// offerPasskeyOnSuccess sets the "add a passkey" offer cookie once a
+// non-passkey sign-in is complete (a step-up sets it when its code is accepted).
+async function offerPasskeyOnSuccess<T extends Result<SignInSuccess>>(r: T): Promise<T> {
+  if (r.ok && !r.data.mfaRequired && !r.data.emailOtpRequired) await offerPasskey();
+  return r;
+}
+
+async function offerPasskey(): Promise<void> {
+  (await cookies()).set(passkeyOfferCookie(600));
 }
 
 // The browser's device headers, forwarded for the new-device guard exactly as signInWithPassword does.
@@ -225,7 +237,7 @@ export async function finishCognitoGoogleSignIn(input: {
       cfIpCountry: h.get("cf-ipcountry") ?? undefined,
     });
     if (result.kind === "shopper" || result.kind === "linked" || result.kind === "link_cancelled") return { ok: true, ...result };
-    const mapped = await mapCognitoLogin(result.login);
+    const mapped = await offerPasskeyOnSuccess(await mapCognitoLogin(result.login));
     if (!mapped.ok) return { ok: false, code: mapped.code };
     return { ok: true, kind: "seller", returnTo: result.returnTo, data: mapped.data };
   } catch (err) {
@@ -316,6 +328,7 @@ export async function confirmMFALogin(
         });
       }
     }
+    await offerPasskey();
     return { ok: true, data: { tenantId: result.tenant_id } };
   } catch (err) {
     return fail(err);
@@ -361,6 +374,7 @@ export async function confirmEmailOTPLogin(
         });
       }
     }
+    await offerPasskey();
     return { ok: true, data: { tenantId: result.tenant_id } };
   } catch (err) {
     return fail(err);

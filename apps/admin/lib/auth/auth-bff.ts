@@ -423,6 +423,28 @@ export async function passkeyLoginFinish(
   return { ...outcome, uid, setCookies: readAllSetCookies(res) };
 }
 
+/**
+ * passkeyManage calls one of marketplace-api's cookie-session /auth/passkeys
+ * routes (list, register begin/finish, rename, remove) as the signed-in user
+ * and answers the `data` payload, or null for a 204.
+ */
+export async function passkeyManage<T>(
+  cookieHeader: string,
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+): Promise<T | null> {
+  const res = await fetch(`${base}/auth/passkeys${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", ...internalAuthHeader(), Cookie: cookieHeader },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await googleError(res);
+  if (res.status === 204) return null;
+  return ((await res.json()) as { data?: T }).data ?? null;
+}
+
 // ---------------------------------------------------------------------------
 // Google sign-in on the Cognito stack: marketplace-api holds the Google
 // client, seals the OAuth state and does the code exchange. Errors are

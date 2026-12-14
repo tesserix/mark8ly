@@ -75,6 +75,17 @@ describe("finishPasskeySignIn", () => {
     expect(cookiesSetSpy).toHaveBeenCalledWith(expect.objectContaining({ name: "m8_session", value: "abc", httpOnly: true }));
   });
 
+  it("passkey sign-in does not set the offer cookie", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ data: { uid: "u1", email: "a@b.co", tenant_id: "t1" } }), {
+        status: 200,
+        headers: { "Set-Cookie": "m8_session=abc; Path=/; HttpOnly; Secure" },
+      }),
+    );
+    await finishPasskeySignIn({ challengeId: "ch", credential });
+    expect(cookiesSetSpy).not.toHaveBeenCalledWith(expect.objectContaining({ name: "m8_offer_passkey" }));
+  });
+
   it("a refused assertion reads as a passkey failure", async () => {
     fetchMock.mockResolvedValue(Response.json({ error: "invalid_credentials" }, { status: 401 }));
     expect(await finishPasskeySignIn({ challengeId: "ch", credential })).toEqual({

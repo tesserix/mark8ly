@@ -12,7 +12,7 @@
 // All paths land at /dashboard on success (or /pick-tenant when the user
 // belongs to multiple stores).
 
-import { useEffect, useEffectEvent, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import {
   browserSupportsWebAuthn,
   browserSupportsWebAuthnAutofill,
@@ -48,6 +48,9 @@ const MARKETING_URL =
   process.env.NEXT_PUBLIC_MARKETING_URL ?? "http://localhost:4201";
 
 const PASSKEY_FAILED = "That passkey didn't work. Try again or use your password.";
+
+// Under the server's 5-minute challenge TTL, with room for the pick and finish.
+const AUTOFILL_REFRESH_MS = 4 * 60 * 1000;
 
 // The user dismissed the prompt, or another ceremony replaced this one.
 function passkeyCancelled(err: unknown): boolean {
@@ -182,16 +185,28 @@ export function SignInForm({
     browserSupportsWebAuthn() &&
     classifyAdminHost(window.location.host).kind !== "custom_admin";
 
-  // `autofill` is the conditional request started on mount: it stays silent
-  // unless the user picked a passkey from the autofill list.
+  // The live autofill request, or null when none is open. `at` is when its
+  // challenge was requested; each run owns its object, so a replaced run
+  // settling late cannot clear its successor.
+  const autofillRun = useRef<{ at: number } | null>(null);
+
+  // `autofill` is the conditional request: it stays silent unless the user
+  // picked a passkey from the autofill list.
   async function signInWithPasskey(autofill: boolean) {
-    if (!autofill) {
+    const run = { at: Date.now() };
+    if (autofill) {
+      autofillRun.current = run;
+    } else {
       // One WebAuthn request at a time: the button replaces the autofill one.
       WebAuthnAbortService.cancelCeremony();
       setSubmitError(null);
     }
+    const settle = () => {
+      if (autofillRun.current === run) autofillRun.current = null;
+    };
     const begin = await beginPasskeySignIn();
     if (!begin.ok) {
+      settle();
       if (begin.code === "not_found") setPasskeysOff(true);
       else if (!autofill) setSubmitError(begin.message);
       return;
@@ -203,21 +218,37 @@ export function SignInForm({
         useBrowserAutofill: autofill,
       });
     } catch (err) {
+      settle();
+      // No immediate re-arm here: a setup error would loop. The next focus of the email field re-arms.
       if (!passkeyCancelled(err)) setSubmitError(PASSKEY_FAILED);
       return;
     }
+    settle();
     startTransition(async () => {
       const r = await finishPasskeySignIn({ challengeId: begin.data.challengeId, credential });
       if (r.ok) markPasskeyDone();
       await afterSignIn(r);
+      // The user picked a passkey and it was refused: offer the list again.
+      if (!r.ok && autofill) void armAutofill();
     });
   }
 
-  const startAutofill = useEffectEvent(async () => {
+  async function armAutofill() {
     if (await browserSupportsWebAuthnAutofill().catch(() => false)) {
       await signInWithPasskey(true);
     }
-  });
+  }
+
+  // Refresh on focus, never on a timer (that could abort a list the user has
+  // open): the challenge dies after 5 minutes on the server.
+  function onEmailFocus() {
+    const run = autofillRun.current;
+    if (passkeyOffered && !pending && (!run || Date.now() - run.at > AUTOFILL_REFRESH_MS)) {
+      void armAutofill();
+    }
+  }
+
+  const startAutofill = useEffectEvent(() => armAutofill());
 
   useEffect(() => {
     if (!passkeyOffered) return;
@@ -439,6 +470,7 @@ export function SignInForm({
             type="email"
             placeholder="founder@yourbusiness.com"
             autoComplete={passkeyOffered ? "username webauthn" : "email"}
+            onFocus={onEmailFocus}
             spellCheck={false}
             disabled={disabled}
             aria-invalid={errors.email ? true : undefined}

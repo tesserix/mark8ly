@@ -9,6 +9,7 @@ import { expect, test } from "@playwright/test";
 // mounting a component.
 import { GUIDES, getGuide } from "../../app/guides/guides";
 import { generateStaticParams } from "../../app/guides/[slug]/page";
+import { recordedVideos } from "../../../../packages/ui/src/howto/videos";
 
 const NEW_SLUGS = ["how-to-add-your-first-product", "how-to-connect-your-domain"];
 
@@ -70,4 +71,11 @@ test("only a country-specific guide links to a country page", async () => {
     if (g.slug === "accept-upi-payments-online") continue;
     expect(countryLinks.map((l) => l.path), g.slug).toEqual([]);
   }
+});
+
+test("every video a guide names is a recorded how-to video", () => {
+  const recorded = recordedVideos().map((v) => v.id);
+  const named = GUIDES.flatMap((g) => g.blocks.flatMap((b) => (b.type === "video" ? [b.id] : [])));
+  expect(named).toEqual(["logo-and-theme", "policies", "shipping", "share-link", "first-order"]);
+  for (const id of named) expect(recorded, id).toContain(id);
 });

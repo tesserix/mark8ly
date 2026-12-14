@@ -16,6 +16,8 @@ export type GuideBlock =
   | { type: "p"; text: string }
   | { type: "h2"; text: string }
   | { type: "ul"; items: ReadonlyArray<string> }
+  /** A recorded how-to video from @repo/ui/howto, by id; nothing renders until it is recorded. */
+  | { type: "video"; id: string }
   /**
    * Outbound citations, rendered as a "Sources" list and mirrored into
    * the article's JSON-LD `citation`.
@@ -66,7 +68,7 @@ export const GUIDES: ReadonlyArray<Guide> = [
     eyebrow: "Guide",
     heading: "How to start an online store",
     lede: "No hustle, no funnel jargon. Just the handful of decisions that actually matter, in the order they matter, so you can open a shop you're proud of by the end of the week.",
-    updated: "2026-07-01",
+    updated: "2026-12-15",
     readingMinutes: 6,
     blocks: [
       {
@@ -108,6 +110,9 @@ export const GUIDES: ReadonlyArray<Guide> = [
         type: "p",
         text: "A good rule: if a shopper can find a product, understand it, and buy it in under a minute, the store is done enough to open. Polish after you have real orders telling you what to polish.",
       },
+      { type: "video", id: "logo-and-theme" },
+      { type: "video", id: "policies" },
+      { type: "video", id: "shipping" },
       { type: "h2", text: "4. Get paid properly" },
       {
         type: "p",
@@ -118,6 +123,8 @@ export const GUIDES: ReadonlyArray<Guide> = [
         type: "p",
         text: "Your first sales come from people who already know you: message them directly, don't run ads yet. Once orders trickle in, the highest-leverage thing you can do is keep the customer — collect emails, follow up, make a second purchase easy. Repeat buyers, not new traffic, are what turn a shop into a business.",
       },
+      { type: "video", id: "share-link" },
+      { type: "video", id: "first-order" },
       { type: "h2", text: "The short version" },
       {
         type: "p",

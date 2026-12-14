@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { HowToPlayer, recordedVideos } from "@repo/ui/howto";
 
 import { MarketingPage, PageHero, Prose } from "@/components/marketing/primitives";
+import { helpVideoJsonLd } from "@/lib/help-videos";
 import { breadcrumbJsonLd, jsonLdString } from "@/lib/seo/breadcrumbs";
 import { landingForGuide } from "@/lib/seo/related";
 import { ORGANIZATION_ID, SITE_URL } from "@/lib/seo/site-json-ld";
@@ -68,6 +70,16 @@ function Block({ block }: { block: GuideBlock }) {
           </ul>
         </>
       );
+    case "video": {
+      const video = recordedVideos().find((v) => v.id === block.id);
+      if (!video) return null;
+      return (
+        <figure className="my-8">
+          <HowToPlayer video={video} base="" className="aspect-video w-full rounded-md border border-border-subtle bg-black" />
+          <figcaption className="mt-2 text-sm text-foreground-secondary">{video.title}</figcaption>
+        </figure>
+      );
+    }
     case "p":
     default:
       return <p>{block.text}</p>;
@@ -138,6 +150,8 @@ export default async function GuidePage({ params }: PageProps) {
 
   const otherGuides = GUIDES.filter((g) => g.slug !== guide.slug);
   const relatedPages = landingForGuide(guide.slug);
+  const videoIds = guide.blocks.flatMap((b) => (b.type === "video" ? [b.id] : []));
+  const videos = recordedVideos().filter((v) => videoIds.includes(v.id));
 
   return (
     <MarketingPage>
@@ -152,6 +166,13 @@ export default async function GuidePage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbs) }}
       />
+
+      {videos.length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdString(helpVideoJsonLd(videos)) }}
+        />
+      )}
 
       <PageHero eyebrow={guide.eyebrow} title={guide.heading} lede={guide.lede} />
 

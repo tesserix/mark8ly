@@ -57,6 +57,8 @@ export async function listPasskeysAction(): Promise<Result<{ eligible: boolean; 
       },
     };
   } catch (err) {
+    // The routes are unmounted when passkeys are off on this stage: hide the section, don't show an error.
+    if (err instanceof AuthBffError && err.status === 404) return { ok: true, data: { eligible: false, passkeys: [] } };
     return fail(err);
   }
 }

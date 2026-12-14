@@ -199,6 +199,8 @@ type Identity struct {
 	// empty case only falls back to a default label so an audit event can
 	// never be written with no method at all.
 	Provider string
+	// PasskeyID is the passkey used, recorded on the registry row; empty otherwise.
+	PasskeyID string
 }
 
 // auditMethod returns the audit event's "method" label for id, defaulting to
@@ -223,6 +225,8 @@ type LoginContext struct {
 	Country   string
 	// Provider labels the audit event; empty is "cognito" (the password login).
 	Provider string
+	// PasskeyID is the passkey used when Provider is "passkey".
+	PasskeyID string
 }
 
 // CompleteForProvider is the exported entry point for an identity provider
@@ -241,10 +245,11 @@ func (s *Service) CompleteForProvider(ctx context.Context, w http.ResponseWriter
 		provider = "cognito"
 	}
 	return s.completeLogin(ctx, w, Identity{
-		UID:      lc.UID,
-		Email:    lc.Email,
-		TenantID: lc.TenantID,
-		Provider: provider,
+		UID:       lc.UID,
+		Email:     lc.Email,
+		TenantID:  lc.TenantID,
+		Provider:  provider,
+		PasskeyID: lc.PasskeyID,
 	}, Request{
 		WorkspaceTenant: lc.TenantID,
 		Device:          lc.Device,
@@ -275,7 +280,12 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 	// just enough context to finish the challenge without re-verifying
 	// the credential, and flag MFARequired on the result so the handler
 	// can respond with the right HTTP shape.
-	if s.mfa != nil {
+	// A passkey is already two factors (possession + user verification), so it
+	// skips TOTP and the email code; the device check below still runs so the
+	// new-device alert goes out.
+	skipStepUp := id.Provider == "passkey"
+
+	if s.mfa != nil && !skipStepUp {
 		enabled, err := s.mfa.IsEnabled(ctx, id.UID)
 		if err != nil && s.logger != nil {
 			s.logger.Warn("autologin: mfa status check failed — treating as disabled",
@@ -352,7 +362,7 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 	// Step 2d: an unrecognised device must prove control of the account's
 	// email before it gets a session. This is what makes signing in on a
 	// second device safe rather than merely possible.
-	if newDevice && s.emailOTP != nil {
+	if newDevice && s.emailOTP != nil && !skipStepUp {
 		if err := s.emailOTP.IssueChallenge(ctx, id.Email, req.IPAddress); err != nil {
 			if s.logger != nil {
 				s.logger.Error("autologin: challenge send failed",
@@ -393,6 +403,7 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 			IPAddress:   req.IPAddress,
 			UserAgent:   req.UserAgent,
 			Fingerprint: fingerprint,
+			PasskeyID:   id.PasskeyID,
 		})
 		if err != nil && s.logger != nil {
 			s.logger.Warn("usersessions: create failed", "err", err, "user_id", id.UID)

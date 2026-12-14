@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -290,5 +291,14 @@ func TestMobilePasskeyNameRefusesControlCharacters(t *testing.T) {
 	code, d = r.bearer(t, tok, "/passkeys/register/finish", map[string]any{"challenge_id": "ch-2", "credential": map[string]any{"id": "x"}, "name": "Ноутбук 東京"})
 	if code != http.StatusOK || str(d, "name") != "Ноутбук 東京" {
 		t.Fatalf("multibyte: %d %v", code, d)
+	}
+}
+
+func TestMobilePasskeyLoginWithoutSessionRowIs502(t *testing.T) {
+	r := newRig(t)
+	r.complete.err = fmt.Errorf("%w: db down", autologin.ErrSessionRecordFail)
+	code, d := r.post(t, "/passkey/login/finish", map[string]any{"challenge_id": "ch-1", "credential": map[string]any{"id": "x"}})
+	if code != http.StatusBadGateway || str(d, "error") != "auth_unavailable" || d["access_token"] != nil {
+		t.Fatalf("%d %v", code, d)
 	}
 }

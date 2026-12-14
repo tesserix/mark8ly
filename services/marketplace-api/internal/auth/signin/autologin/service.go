@@ -180,6 +180,10 @@ var (
 	ErrNotMember       = errors.New("autologin: user is not a member of the tenant")
 	ErrFGAUnreachable  = errors.New("autologin: openfga is unreachable")
 	ErrSessionMintFail = errors.New("autologin: failed to mint session")
+	// ErrSessionRecordFail: a passkey sign-in's registry row could not be
+	// written. Fatal for passkeys only: without the row, removing the
+	// passkey could never end the session.
+	ErrSessionRecordFail = errors.New("autologin: failed to record passkey session")
 	// ErrChallengeSendFail means the device was unrecognised but the code
 	// could not be delivered. Deliberately fatal to the login: falling
 	// through to a session would let anyone who can disrupt the mail path
@@ -396,7 +400,8 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 	// the admin "Active sessions" UI. Written before the cookie so the
 	// cookie can carry the row id, which is what lets revoking the row end
 	// this web session. A DB failure here must not break login — the
-	// cookie is then minted without an id, as cookies were before.
+	// cookie is then minted without an id, as cookies were before — except
+	// for a passkey sign-in, which removing the passkey must be able to end.
 	var registryID string
 	if s.registry != nil {
 		rowID, err := s.registry.Create(ctx, usersessions.CreateParams{
@@ -408,6 +413,9 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 			Fingerprint: fingerprint,
 			PasskeyID:   id.PasskeyID,
 		})
+		if err != nil && id.PasskeyID != "" {
+			return nil, fmt.Errorf("%w: %w", ErrSessionRecordFail, err)
+		}
 		if err != nil && s.logger != nil {
 			s.logger.Warn("usersessions: create failed", "err", err, "user_id", id.UID)
 		}

@@ -3,6 +3,7 @@ package autologin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -128,5 +129,32 @@ func TestPasskeyProviderWithoutPasskeyIDStillRequiresTOTP(t *testing.T) {
 	}
 	if !res.MFARequired {
 		t.Error("MFARequired = false, want true when no passkey id is given")
+	}
+}
+
+// Removing a passkey ends its sessions through their registry rows, so a
+// passkey sign-in whose row could not be written must not mint a session.
+func TestPasskeyLoginFailsWithoutRegistryRow(t *testing.T) {
+	sm, _ := session.NewManager(session.Config{CookieName: "m8_test", Domain: "localhost", EncryptKey: testKey})
+	fga := newFakeFGA()
+	fga.SetMembership("user-1", "tenant-uuid-1")
+	reg := &stubRegistry{err: errors.New("db down")}
+	svc := NewService(Config{FGA: fga, Sessions: sm, Policy: fastPolicy, Registry: reg})
+
+	w := httptest.NewRecorder()
+	if _, err := svc.CompleteForProvider(context.Background(), w, passkeyCtx()); !errors.Is(err, ErrSessionRecordFail) {
+		t.Fatalf("err = %v, want ErrSessionRecordFail", err)
+	}
+	if len(w.Result().Cookies()) != 0 {
+		t.Error("a session cookie was minted with no registry row")
+	}
+
+	// Any other sign-in keeps the best-effort registry.
+	w = httptest.NewRecorder()
+	if _, err := svc.CompleteForProvider(context.Background(), w, loginCtx()); err != nil {
+		t.Fatalf("password login: %v", err)
+	}
+	if len(w.Result().Cookies()) == 0 {
+		t.Error("password login minted no cookie")
 	}
 }

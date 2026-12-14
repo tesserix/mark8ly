@@ -85,3 +85,23 @@ describe("Secrets Manager references", () => {
     await expect(loadSsmEnv("MANAGER_TEST_SECRET=arn:aws:secretsmanager:ap-south-1:737498657979:secret:test", f)).rejects.toThrow();
   });
 });
+
+describe("paths relative to SSM_PREFIX", () => {
+  afterEach(() => {
+    delete process.env.SSM_PREFIX;
+    delete process.env.A_SECRET;
+    delete process.env.B_SECRET;
+  });
+  it("joins relative entries to SSM_PREFIX and leaves absolute ones alone", async () => {
+    process.env.SSM_PREFIX = "/mark8ly/development";
+    const f = fakeFetch({ "/mark8ly/development/auth/key": "alpha", "/other/b": "beta" });
+    await loadSsmEnv("A_SECRET=auth/key,B_SECRET=/other/b", f);
+    expect(process.env.A_SECRET).toBe("alpha");
+    expect(process.env.B_SECRET).toBe("beta");
+  });
+  it("fails, naming SSM_PREFIX, when a relative entry has no prefix", async () => {
+    const f = fakeFetch({ "auth/key": "wrong" });
+    await expect(loadSsmEnv("A_SECRET=auth/key", f)).rejects.toThrow("SSM_PREFIX");
+    expect(f).not.toHaveBeenCalled();
+  });
+});

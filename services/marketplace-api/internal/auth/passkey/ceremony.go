@@ -57,8 +57,14 @@ func (c *Ceremonies) relyingParty(origin string) (*webauthn.WebAuthn, error) {
 	if !AllowedOrigin(c.rpID, origin, c.android) {
 		return nil, ErrOriginNotAllowed
 	}
+	origins := []string{origin}
+	if strings.HasPrefix(origin, androidOriginPrefix) {
+		// The app is signed with any configured key (Play's app-signing key,
+		// the upload key), so an Android ceremony accepts each of them.
+		origins = androidOrigins(c.android)
+	}
 	// An opaque android: origin in RPOrigins is matched by exact string comparison.
-	return webauthn.New(&webauthn.Config{RPID: c.rpID, RPDisplayName: "Mark8ly", RPOrigins: []string{origin}})
+	return webauthn.New(&webauthn.Config{RPID: c.rpID, RPDisplayName: "Mark8ly", RPOrigins: origins})
 }
 
 func (c *Ceremonies) put(ctx context.Context, kind, userID, origin string, sess *webauthn.SessionData, options any) (string, json.RawMessage, error) {

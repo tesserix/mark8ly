@@ -41,7 +41,20 @@ func androidOrigin(fp string) (string, bool) {
 	if err != nil || len(b) != sha256.Size {
 		return "", false
 	}
-	return "android:apk-key-hash:" + base64.RawURLEncoding.EncodeToString(b), true
+	return androidOriginPrefix + base64.RawURLEncoding.EncodeToString(b), true
+}
+
+const androidOriginPrefix = "android:apk-key-hash:"
+
+// androidOrigins is the origin of every usable configured certificate.
+func androidOrigins(certs []string) []string {
+	var out []string
+	for _, fp := range certs {
+		if o, ok := androidOrigin(fp); ok {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 // NativeOrigin is the origin the mobile admin app presents on platform
@@ -53,12 +66,10 @@ func NativeOrigin(rpID, platform string, androidCertSHA256 []string) (string, bo
 	case platform == "ios":
 		return "https://" + rpID, true
 	case platform == "android":
-		// shortcut: a ceremony is bound to one origin, so the first usable
-		// certificate wins; list one per stage, or send the origin from the app if a stage needs two.
-		for _, fp := range androidCertSHA256 {
-			if o, ok := androidOrigin(fp); ok {
-				return o, true
-			}
+		// The first usable certificate's origin marks the ceremony as Android;
+		// the ceremony then accepts every configured certificate.
+		if o := androidOrigins(androidCertSHA256); len(o) > 0 {
+			return o[0], true
 		}
 	}
 	return "", false

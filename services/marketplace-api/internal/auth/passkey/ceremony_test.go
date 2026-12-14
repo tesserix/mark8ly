@@ -320,3 +320,64 @@ func TestRegisterSameCredentialTwice(t *testing.T) {
 		t.Fatalf("err = %v, want ErrAlreadyRegistered", err)
 	}
 }
+
+// An Android ceremony accepts every configured signing key: Play-installed
+// builds carry Google's app-signing key, sideloaded ones the upload key.
+func TestAndroidCeremonyAcceptsEveryConfiguredKey(t *testing.T) {
+	ctx := context.Background()
+	fpA := "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C"
+	fpB := strings.Repeat("0B:", 31) + "0B"
+	fpC := strings.Repeat("0C:", 31) + "0C"
+	originOf := func(fp string) string {
+		var b []byte
+		for _, h := range strings.Split(fp, ":") {
+			var v byte
+			for _, ch := range h {
+				v = v<<4 | byte(strings.IndexRune("0123456789ABCDEF", ch))
+			}
+			b = append(b, v)
+		}
+		return "android:apk-key-hash:" + b64.EncodeToString(b)
+	}
+	first, ok := passkey.NativeOrigin(rpID, "android", []string{fpA, fpB})
+	if !ok || first != originOf(fpA) {
+		t.Fatalf("NativeOrigin = %q, %v", first, ok)
+	}
+	c := passkey.NewCeremonies(newStore(t), rpID, []string{fpA, fpB})
+	a := newAuthenticator(t)
+
+	// Registration begun at the stored (first) origin, completed by the B-signed build.
+	id, opts, err := c.BeginRegister(ctx, first, passkey.User{ID: "u-1", Email: "u@example.com"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := c.FinishRegister(ctx, id, "u-1", a.create(t, opts, originOf(fpB), flagUP|flagUV), "")
+	if err != nil {
+		t.Fatalf("register as B: %v", err)
+	}
+
+	id, opts, err = c.BeginLogin(ctx, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.FinishLogin(ctx, id, a.get(t, opts, originOf(fpB), flagUP|flagUV, "u-1"))
+	if err != nil || got.ID != reg.ID {
+		t.Fatalf("login as B: %+v, %v", got, err)
+	}
+
+	id, opts, err = c.BeginLogin(ctx, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.FinishLogin(ctx, id, a.get(t, opts, originOf(fpC), flagUP|flagUV, "u-1")); !errors.Is(err, passkey.ErrVerificationFailed) {
+		t.Fatalf("unconfigured key C: %v", err)
+	}
+	// A web ceremony still binds its single origin, never the Android keys.
+	id, opts, err = c.BeginLogin(ctx, origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.FinishLogin(ctx, id, a.get(t, opts, originOf(fpB), flagUP|flagUV, "u-1")); !errors.Is(err, passkey.ErrVerificationFailed) {
+		t.Fatalf("web ceremony took an Android origin: %v", err)
+	}
+}

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { startRegistration } from "@simplewebauthn/browser";
 import { AlertDialog } from "@tesserix/web";
 
+import { canonicalLoginOriginForHost } from "@/lib/auth/host-policy";
 import { markPasskeyDone } from "@/lib/auth/passkey-offer";
 import {
   beginPasskeyRegistration,
@@ -15,23 +16,40 @@ import {
 
 const MAX = 10;
 const GENERIC = "Something went wrong. Try again later.";
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+// Formatted after mount in the browser's locale and timezone; the server's would differ and mismatch hydration.
+function useDate() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return (iso: string) => (mounted ? new Date(iso).toLocaleDateString() : "");
+}
 const btn = "rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-50";
 
 export function PasskeysClient({
   initialPasskeys,
   customAdminHost,
+  loadError = false,
+  host = "",
 }: {
   initialPasskeys: PasskeySummary[];
   customAdminHost: boolean;
+  loadError?: boolean;
+  host?: string;
 }) {
+  const date = useDate();
   const [passkeys, setPasskeys] = useState(initialPasskeys);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reauth, setReauth] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<PasskeySummary | null>(null);
+
+  if (loadError) {
+    return (
+      <p role="alert" className="text-sm text-danger">
+        Couldn&apos;t load your passkeys. Try again later.
+      </p>
+    );
+  }
 
   if (customAdminHost) {
     return (
@@ -102,6 +120,12 @@ export function PasskeysClient({
       setRemoving(null);
     });
 
+  // Canonical /login 404s without a returnUrl, so go via the canonical origin and come back here.
+  const canonical = canonicalLoginOriginForHost(host);
+  const signInUrl = canonical
+    ? `${canonical}/login?returnUrl=${encodeURIComponent(`https://${host}/settings/security`)}`
+    : "/login";
+
   const full = passkeys.length >= MAX;
 
   return (
@@ -168,7 +192,7 @@ export function PasskeysClient({
       {reauth && (
         <p role="alert" className="text-sm text-danger">
           For your security, sign in again to add a passkey.{" "}
-          <a href="/login" className="underline">
+          <a href={signInUrl} className="underline">
             Sign in again
           </a>
         </p>

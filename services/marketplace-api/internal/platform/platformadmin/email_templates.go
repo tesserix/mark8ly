@@ -9,7 +9,7 @@ package platformadmin
 // email_templates.go, tesserix-home#588) — orderdoc_*, giftcard_delivery
 // and the twelve billing keys. This file serves the other half: welcome,
 // email_verification, invitation, password_reset, login_otp,
-// new_device_login — migration 0013's table, which marketplace-api's
+// new_device_login, passkey_added — migration 0013's table, which marketplace-api's
 // doc comment names as the gap this closes. Routes, request/response
 // shapes and the error envelope are copied from that file field for
 // field so the console can call both services' endpoints identically; see

@@ -294,6 +294,17 @@ func renderEmbedded(key, to, from, tenantID string, vars any) (Email, error) {
 		}
 		msg.TenantID = tenantID
 		return msg, nil
+	case "passkey_added":
+		v, ok := vars.(PasskeyAddedVars)
+		if !ok {
+			return Email{}, fmt.Errorf("notification: passkey_added render expected PasskeyAddedVars, got %T", vars)
+		}
+		msg, err := RenderPasskeyAdded(to, from, v)
+		if err != nil {
+			return Email{}, err
+		}
+		msg.TenantID = tenantID
+		return msg, nil
 	}
 	return Email{}, fmt.Errorf("notification: no embedded template for key %q", key)
 }
@@ -382,6 +393,13 @@ func embeddedSeed() []seedRow {
 			html:     read("templates/new_device_login.html"),
 			text:     read("templates/new_device_login.txt"),
 			varsJSON: `[{"name":"Device","type":"string","required":true},{"name":"CountryName","type":"string","required":true},{"name":"IPAddress","type":"string","required":false},{"name":"At","type":"string","required":true},{"name":"SecureURL","type":"string","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
+		},
+		{
+			key:      "passkey_added",
+			subject:  "A passkey was added to your Mark8ly account",
+			html:     read("templates/passkey_added.html"),
+			text:     read("templates/passkey_added.txt"),
+			varsJSON: `[{"name":"Device","type":"string","required":true},{"name":"At","type":"string","required":true},{"name":"SecureURL","type":"string","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
 		},
 	}
 }

@@ -145,7 +145,7 @@ func TestRenderEmbedded_SecurityKeys(t *testing.T) {
 // TestRenderEmbedded_SecurityKeysRejectWrongVars asserts the type switch
 // fails loudly rather than sending a half-rendered security email.
 func TestRenderEmbedded_SecurityKeysRejectWrongVars(t *testing.T) {
-	for _, key := range []string{"login_otp", "new_device_login"} {
+	for _, key := range []string{"login_otp", "new_device_login", "passkey_added"} {
 		t.Run(key, func(t *testing.T) {
 			if _, err := renderEmbedded(key, "u@example.com", "f@example.com", "", WelcomeVars{}); err == nil {
 				t.Fatal("expected an error for mismatched vars type")
@@ -162,7 +162,7 @@ func TestEmbeddedSeed_IncludesSecurityKeys(t *testing.T) {
 	for _, s := range embeddedSeed() {
 		seeded[s.key] = s
 	}
-	for _, key := range []string{"login_otp", "new_device_login"} {
+	for _, key := range []string{"login_otp", "new_device_login", "passkey_added"} {
 		s, ok := seeded[key]
 		if !ok {
 			t.Errorf("embeddedSeed() missing key %q", key)
@@ -171,5 +171,38 @@ func TestEmbeddedSeed_IncludesSecurityKeys(t *testing.T) {
 		if s.subject == "" || s.html == "" || s.text == "" {
 			t.Errorf("seed row %q has an empty field", key)
 		}
+	}
+}
+
+// TestPasskeyAddedTemplateRenders asserts the alert names the device and
+// time, links Settings → Security and tells the holder what to do if it
+// was not them.
+func TestPasskeyAddedTemplateRenders(t *testing.T) {
+	vars := PasskeyAddedVars{
+		Device:       "iCloud Keychain",
+		At:           "14 Dec 2026 at 09:30 UTC",
+		SecureURL:    "https://admin.mark8ly.com/settings/security",
+		SupportEmail: "help@mark8ly.com",
+	}
+	msg, err := RenderPasskeyAdded("user@example.com", "noreply@mark8ly.com", vars)
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	if msg.Subject != "A passkey was added to your Mark8ly account" {
+		t.Errorf("Subject = %q", msg.Subject)
+	}
+	for name, body := range map[string]string{"HTMLBody": msg.HTMLBody, "TextBody": msg.TextBody} {
+		for _, want := range []string{vars.Device, vars.At, vars.SecureURL, "remove it and reset your password"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s missing %q", name, want)
+			}
+		}
+	}
+	msg, err = renderEmbedded("passkey_added", "u@example.com", "noreply@mark8ly.com", "", vars)
+	if err != nil || !strings.Contains(msg.TextBody, vars.Device) {
+		t.Fatalf("renderEmbedded(passkey_added) = %v, %v", msg.TextBody, err)
+	}
+	if _, err := renderEmbedded("passkey_added", "u@example.com", "f@example.com", "", WelcomeVars{}); err == nil {
+		t.Fatal("expected an error for mismatched vars type")
 	}
 }

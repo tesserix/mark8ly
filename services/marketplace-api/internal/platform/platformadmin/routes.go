@@ -8,7 +8,7 @@
 // This package started small: a single conformance/health read route
 // proving the auth chain works end to end. Task 5 (mark8ly#720) adds the
 // email-template routes — welcome, email_verification, invitation,
-// password_reset, login_otp, new_device_login — mirroring the shape
+// password_reset, login_otp, new_device_login, passkey_added — mirroring the shape
 // marketplace-api's own platformadmin surface already serves for its half
 // of the same registry (orderdoc_*, giftcard_delivery, the billing keys).
 package platformadmin
@@ -58,7 +58,7 @@ type Deps struct {
 	// EmailTemplates, EmailTemplateRegistry and EmailTemplateTestSender
 	// together serve /admin/email-templates (mark8ly#720 Task 5) — the
 	// auth/onboarding half of the registry (welcome, email_verification,
-	// invitation, password_reset, login_otp, new_device_login).
+	// invitation, password_reset, login_otp, new_device_login, passkey_added).
 	//
 	// Both EmailTemplates and EmailTemplateRegistry must be non-nil for any
 	// route to mount, matching marketplace-api's pairing: the registry is

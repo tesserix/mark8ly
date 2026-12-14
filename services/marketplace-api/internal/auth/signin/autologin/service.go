@@ -326,7 +326,7 @@ func (s *Service) completeLogin(ctx context.Context, w http.ResponseWriter, id I
 	// the attempt is what the account holder needs to hear about.
 	newDevice := false
 	switch {
-	case s.isDemoAccount(id.Email):
+	case s.IsDemoAccount(id.Email):
 		// A demo account is shared by design: every prospect arrives on an
 		// unrecognised device, so the step-up mails a code to an inbox they
 		// cannot read and the alert mails the owner about a stranger who is
@@ -521,14 +521,14 @@ func normaliseDemoEmails(emails []string) map[string]struct{} {
 	return set
 }
 
-// isDemoAccount reports whether this address is one of the configured demo
+// IsDemoAccount reports whether this address is one of the configured demo
 // accounts. Exact match on the whole address, case-insensitive.
 //
 // No wildcard, prefix or domain matching, deliberately: the blast radius of
 // this function is every merchant's new-device protection, and a rule that
 // can match more than it was written for is how that gets widened by
 // accident.
-func (s *Service) isDemoAccount(email string) bool {
+func (s *Service) IsDemoAccount(email string) bool {
 	if len(s.demoEmails) == 0 {
 		return false
 	}

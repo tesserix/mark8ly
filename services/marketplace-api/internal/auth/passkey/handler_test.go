@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -32,10 +33,11 @@ var now = time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
 type fakes struct {
 	calls []string
 
-	loginCred Credential
-	loginErr  error
-	regErr    error
-	begun     []string // origins a ceremony began at
+	loginCred   Credential
+	loginErr    error
+	regErr      error
+	begun       []string // origins a ceremony began at
+	completeErr error
 
 	creds    []Credential
 	emails   map[string]string
@@ -147,6 +149,9 @@ func (f *fakes) ListMemberTenants(context.Context, string) ([]string, error) {
 }
 func (f *fakes) CompleteForProvider(_ context.Context, w http.ResponseWriter, lc autologin.LoginContext) (*autologin.Result, error) {
 	f.complete = append(f.complete, lc)
+	if f.completeErr != nil {
+		return nil, f.completeErr
+	}
 	http.SetCookie(w, &http.Cookie{Name: "m8_test", Value: "minted"})
 	return &autologin.Result{UID: lc.UID, Email: lc.Email, TenantID: lc.TenantID}, nil
 }
@@ -573,5 +578,17 @@ func TestWebBeginRefusesNativeOrigins(t *testing.T) {
 				t.Errorf("%s %s: %d %s", path, origin, w.Code, w.Body)
 			}
 		}
+	}
+}
+
+// No registry row means no way to end the session by removing the passkey:
+// the sign-in fails as an outage, with no cookie.
+func TestLoginFinishWithoutSessionRowIs503(t *testing.T) {
+	f := newFakes()
+	f.completeErr = fmt.Errorf("%w: db down", autologin.ErrSessionRecordFail)
+	r, sm := newRouter(t, f, "mark8ly.com")
+	w := do(t, r, sm, nil, http.MethodPost, "/auth/passkey/login/finish", finishBody)
+	if w.Code != http.StatusServiceUnavailable || errCode(w) != "unavailable" || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("got %d %s", w.Code, w.Body)
 	}
 }

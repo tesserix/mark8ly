@@ -277,6 +277,10 @@ func (h *Handler) loginFinish(c *gin.Context) {
 	case errors.Is(err, autologin.ErrNotMember):
 		fail(c, http.StatusForbidden, "forbidden")
 		return
+	case errors.Is(err, autologin.ErrSessionRecordFail):
+		h.cfg.Logger.Error("passkey: session not recorded", "err", err, "user_id", userID)
+		fail(c, http.StatusServiceUnavailable, "unavailable")
+		return
 	case err != nil:
 		h.cfg.Logger.Error("passkey: post-identity gauntlet failed", "err", err, "user_id", userID)
 		fail(c, http.StatusInternalServerError, "internal_error")

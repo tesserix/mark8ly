@@ -305,10 +305,16 @@ func TestCompleteForProviderLabelsTheAuditEventAsCognito(t *testing.T) {
 	}
 }
 
-type stubRegistry struct{ created []usersessions.CreateParams }
+type stubRegistry struct {
+	created []usersessions.CreateParams
+	err     error
+}
 
 func (s *stubRegistry) Create(_ context.Context, p usersessions.CreateParams) (string, error) {
 	s.created = append(s.created, p)
+	if s.err != nil {
+		return "", s.err
+	}
 	return "sid-42", nil
 }
 

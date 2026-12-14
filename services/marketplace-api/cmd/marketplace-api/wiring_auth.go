@@ -335,11 +335,12 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 		rpID = ""
 	}
 	passkeyStore := passkey.NewStore(d.db)
+	ceremonies := passkey.NewCeremonies(passkeyStore, cfg.WebAuthnRPID, cfg.WebAuthnAndroidCertSHA256)
 	passkeys := passkey.NewHandler(passkey.HandlerConfig{
 		RPID:           rpID,
 		InternalSecret: cfg.InternalAuthSecret,
 		Sessions:       sessions,
-		Ceremonies:     passkey.NewCeremonies(passkeyStore, cfg.WebAuthnRPID, cfg.WebAuthnAndroidCertSHA256),
+		Ceremonies:     ceremonies,
 		Store:          passkeyStore,
 		Registry:       registry,
 		Sellers:        d.sellers,
@@ -389,6 +390,15 @@ func buildAuthRoutes(d authRouteDeps) (func(*gin.Engine), error) {
 			Sellers:  d.sellers,
 			Google:   mobileGoogle,
 			Apple:    mobileauth.NewAppleVerifier(context.Background(), cfg.MobileAppleBundleIDs),
+			Passkey: mobileauth.PasskeyConfig{
+				RPID:              rpID,
+				AndroidCertSHA256: cfg.WebAuthnAndroidCertSHA256,
+				Ceremonies:        ceremonies,
+				Store:             passkeyStore,
+				IsDemo:            autologinSvc.IsDemoAccount,
+				Notifier:          notifier,
+				Audit:             auditClient,
+			},
 		})
 		d.mobileOut.Verifier = mobileauth.NewVerifier(codec)
 	}

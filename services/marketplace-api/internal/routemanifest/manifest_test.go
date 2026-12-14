@@ -1423,9 +1423,10 @@ func adminMobileDeps(t *testing.T) admin.MobileDeps {
 	// nil verifier makes RegisterAdminMobile return without registering
 	// anything at all.
 	deps.TokenVerifier = &auth.FakeVerifier{}
-	// The Cognito sign-in routes (login, refresh, Google, Apple, ...).
-	// Registration only takes method values, so an empty config is enough.
-	deps.CognitoAuth = mobileauth.New(mobileauth.Config{})
+	// The Cognito sign-in routes (login, refresh, Google, Apple, passkeys).
+	// Registration only takes method values; the RP ID is set because an
+	// empty one (passkeys off) leaves the passkey routes unmounted.
+	deps.CognitoAuth = mobileauth.New(mobileauth.Config{Passkey: mobileauth.PasskeyConfig{RPID: "mark8ly.com"}})
 	// TenantMembershipChecker/-Logger back auth.TenantFromRequest.
 	// Registration only takes method values, so a grant-less fake client is
 	// enough.

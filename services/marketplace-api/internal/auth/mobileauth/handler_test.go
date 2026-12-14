@@ -3,15 +3,19 @@ package mobileauth
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/mark8ly/marketplace-api/internal/auth"
+	"github.com/mark8ly/marketplace-api/internal/auth/passkey"
 	"github.com/mark8ly/marketplace-api/internal/auth/session"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/autologin"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/emailotp"
@@ -93,8 +97,16 @@ type fakeMFA struct{ err error }
 func (f *fakeMFA) Verify(context.Context, string, string) error { return f.err }
 
 type fakeRegistry struct {
-	revoked map[string]bool
-	created int
+	revoked   map[string]bool
+	created   int
+	createdAt map[string]time.Time
+}
+
+func (f *fakeRegistry) CreatedAt(_ context.Context, id, _ string) (time.Time, error) {
+	if at, ok := f.createdAt[id]; ok {
+		return at, nil
+	}
+	return time.Time{}, sql.ErrNoRows
 }
 
 func (f *fakeRegistry) Create(context.Context, usersessions.CreateParams) (string, error) {
@@ -123,9 +135,13 @@ type rig struct {
 	sellers  *fakeSellers
 	google   *fakeIDToken
 	apple    *fakeIDToken
+	pk       *fakePasskeys
+	demo     bool
 }
 
-func newRig(t *testing.T) *rig {
+func newRig(t *testing.T) *rig { t.Helper(); return newRigWith(t, testRPID) }
+
+func newRigWith(t *testing.T, rpID string) *rig {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	mgr, err := session.NewManager(session.Config{CookieName: "m8_test", EncryptKey: "0123456789abcdef0123456789abcdef"})
@@ -144,14 +160,24 @@ func newRig(t *testing.T) *rig {
 		sellers:  &fakeSellers{uid: "user-1", enabled: true},
 		google:   &fakeIDToken{claims: &SocialClaims{Subject: "google-owner", Email: "Seller@Example.com", EmailVerified: true}},
 		apple:    &fakeIDToken{claims: &SocialClaims{Subject: "apple-owner", Email: "seller@example.com", EmailVerified: true}},
+		pk: &fakePasskeys{
+			loginCred: passkey.Credential{ID: "pk-1", UserID: "user-1"},
+			emails:    map[string]string{"user-1": "seller@example.com"},
+		},
 	}
 	h := New(Config{
 		Password: r.pw, Complete: r.complete, Tenants: r.tenants, EmailOTP: r.otp,
 		MFA: r.mfa, Registry: r.reg, Sessions: mgr, Codec: r.codec,
 		Sellers: r.sellers, Google: r.google, Apple: r.apple, Passkeys: r.passkeys,
+		Passkey: PasskeyConfig{
+			RPID: rpID, AndroidCertSHA256: []string{testCert},
+			Ceremonies: r.pk, Store: r.pk, Notifier: r.pk, Audit: r.pk,
+			IsDemo: func(string) bool { return r.demo },
+		},
 	})
 	r.engine = gin.New()
 	h.Register(r.engine.Group("/auth"))
+	h.RegisterMe(r.engine.Group("/me", auth.BearerAuth(NewVerifier(r.codec))))
 	return r
 }
 

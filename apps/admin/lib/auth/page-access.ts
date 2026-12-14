@@ -125,6 +125,7 @@ export const PAGE_ACCESS: Record<string, PageAccess> = {
   "/support/tickets/new": { title: "New ticket", view: "staff", edit: "staff" },
   // Static help articles
   "/support/help": { title: "Help Center", view: "viewer" },
+  "/support/help/videos": { title: "How-to videos", view: "viewer" },
   // tesserix platform tickets: service-to-service, tenant-scoped, no role check
   "/support/platform": { title: "Platform support", view: "viewer", edit: "viewer" },
 };

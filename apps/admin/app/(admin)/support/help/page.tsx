@@ -4,6 +4,8 @@ import Link from "next/link";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getArticles } from "@/lib/help";
 import { HelpSearch } from "@/components/support/HelpSearch";
+import { recordedVideos } from "@repo/ui/howto";
+import { HowToVideosSection } from "@/components/support/HowToVideosSection";
 import { HelpCategoryGrid } from "@/components/support/HelpCategoryGrid";
 
 export default async function HelpCenterPage() {
@@ -50,6 +52,7 @@ export default async function HelpCenterPage() {
 
   // Featured: first 5 articles by order
   const featured = articles.slice(0, 5);
+  const videos = recordedVideos();
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-14">
@@ -64,6 +67,8 @@ export default async function HelpCenterPage() {
         </p>
         <HelpSearch articles={articles} />
       </header>
+
+      <HowToVideosSection videos={videos} />
 
       {/* Categories */}
       <section>

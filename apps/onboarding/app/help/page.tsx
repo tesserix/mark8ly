@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FaqAccordion, type FaqItem } from "@repo/ui/faq-accordion";
+import { HowToPlayer, minutesOnly, recordedVideos } from "@repo/ui/howto";
+
+import { helpVideoJsonLd } from "@/lib/help-videos";
 
 import { MarketingPage, PageHero } from "@/components/marketing/primitives";
 
@@ -195,6 +198,10 @@ const faqJsonLd = {
 };
 
 export default function HelpPage() {
+  // Read at build time: the page stays static, and the section is hidden
+  // until a video is recorded.
+  const videos = recordedVideos();
+
   return (
     <MarketingPage>
       <script
@@ -202,11 +209,53 @@ export default function HelpPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
 
+      {videos.length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(helpVideoJsonLd(videos)),
+          }}
+        />
+      )}
+
       <PageHero
         eyebrow="Help"
         title={<>Answers, plainly.</>}
         lede="The questions merchants actually ask, grouped by topic. If yours isn’t here, a real person reads every message we get."
       />
+
+      {videos.length > 0 && (
+        <section className="border-t border-border-subtle py-16 sm:py-20">
+          <div className="mx-auto grid max-w-6xl gap-8 px-6 lg:grid-cols-[1fr_2fr] lg:gap-16">
+            <div className="lg:sticky lg:top-32 lg:self-start">
+              <p className="eyebrow mb-5">Videos</p>
+              <h2 className="font-serif text-2xl font-medium leading-[1.1] tracking-[-0.015em] text-foreground">
+                Watch how it works
+              </h2>
+            </div>
+            <ul className="grid gap-10 sm:grid-cols-2">
+              {videos.map((video) => (
+                <li key={video.id}>
+                  <HowToPlayer
+                    video={video}
+                    base=""
+                    className="aspect-video w-full rounded-md border border-border-subtle bg-black"
+                  />
+                  <h3 className="mt-4 text-base font-medium text-foreground">
+                    {video.title}{" "}
+                    <span className="font-normal text-foreground-secondary">
+                      · {minutesOnly(video.seconds)}
+                    </span>
+                  </h3>
+                  <p className="mt-1 text-sm leading-[1.55] text-foreground-secondary">
+                    {video.summary}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {CATEGORIES.map((category) => (
         <section

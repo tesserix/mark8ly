@@ -3,7 +3,9 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
+    "predev": "node -e \"const f=require('fs');f.rmSync('public/video/howto',{recursive:true,force:true});f.cpSync('../onboarding/public/video/howto','public/video/howto',{recursive:true})\"",
     "dev": "next dev --port 4202",
+    "prebuild": "node -e \"const f=require('fs');f.rmSync('public/video/howto',{recursive:true,force:true});f.cpSync('../onboarding/public/video/howto','public/video/howto',{recursive:true})\"",
     "build": "next build",
     "start": "next start --port 4202",
     "lint": "npm run lint:hooks",

@@ -9,6 +9,7 @@ import type {
   SetupProgress,
 } from "@/lib/api/marketplace-api";
 import { useSetupProgress } from "@/lib/hooks/useSetupProgress";
+import { WatchHowLink } from "@/components/support/WatchHowLink";
 
 interface SetupChecklistProps {
   checklist: SetupChecklistData;
@@ -42,6 +43,8 @@ const items: ChecklistItem[] = [
   { key: "has_custom_domain", label: "Connect a custom domain", href: "/settings/domains", phase: "Go live" },
   { key: "has_first_order", label: "Make your first sale", href: "/orders", phase: "Go live" },
 ];
+
+export const setupStepKeys: readonly string[] = items.map((item) => item.key);
 
 const phases = ["Store foundation", "Go live"] as const;
 
@@ -233,6 +236,7 @@ export function SetupChecklist({ checklist, storeId }: SetupChecklistProps) {
                             {item.label}
                           </Link>
                         )}
+                        {!done && <WatchHowLink checklistKey={item.key} />}
                         {pulsing && (
                           <span className="text-xs font-medium text-[color:var(--moss-700)]">
                             Done!

@@ -127,3 +127,6 @@ graft/
 /SHA256SUMS
 /build.json
 /dynamodb-local-metadata.json
+
+# Copied from apps/onboarding/public/video/howto by the admin's prebuild/predev.
+apps/admin/public/video/howto/

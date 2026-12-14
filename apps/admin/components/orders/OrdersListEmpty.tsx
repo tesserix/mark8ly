@@ -7,6 +7,8 @@
 
 import Link from "next/link";
 
+import { WatchHowLink } from "@/components/support/WatchHowLink";
+
 export interface OrdersListEmptyProps {
   variant: "no-orders" | "no-matches";
   clearFiltersHref?: string;
@@ -26,6 +28,7 @@ export function OrdersListEmpty({
           When customers buy from your storefront, every order will land here
           with status, items, shipping, and refund controls.
         </p>
+        <WatchHowLink placement="empty-orders" />
       </div>
     );
   }

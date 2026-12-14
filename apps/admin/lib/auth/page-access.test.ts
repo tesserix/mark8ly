@@ -6,6 +6,12 @@ import { describe, expect, it } from "vitest";
 import { PAGE_ACCESS, accessFor, canEdit, canView } from "./page-access";
 
 describe("canView / canEdit", () => {
+  it("serves /support/help/videos to a viewer, read-only", () => {
+    expect(accessFor("/support/help/videos")?.title).toBe("How-to videos");
+    expect(canView("viewer", "/support/help/videos")).toBe(true);
+    expect(canEdit("viewer", "/support/help/videos")).toBe(false);
+  });
+
   it("ranks owner > admin > staff > viewer", () => {
     expect(canView("owner", "/settings/shipping")).toBe(true);
     expect(canView("admin", "/settings/shipping")).toBe(true);
@@ -127,6 +133,7 @@ describe("PAGE_ACCESS pin", () => {
       "/support/tickets": "viewer/staff",
       "/support/tickets/new": "staff/staff",
       "/support/help": "viewer/-",
+      "/support/help/videos": "viewer/-",
       "/support/platform": "viewer/viewer",
     });
   });

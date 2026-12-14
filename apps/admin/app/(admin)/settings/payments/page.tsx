@@ -10,6 +10,7 @@ import {
   listPaymentConfigs,
 } from "@/lib/api/settings-api";
 import { PaymentSettingsClient } from "@/components/settings/PaymentSettingsClient";
+import { WatchHowLink } from "@/components/support/WatchHowLink";
 
 /**
  * /settings/payments — payment gateway + tax configuration.
@@ -88,11 +89,14 @@ async function PaymentSettingsContent({
   }
 
   return (
-    <PaymentSettingsClient
-      supported={supported}
-      configs={configs}
-      editable={editable}
-      taxConfig={taxConfig}
-    />
+    <>
+      {!configs.some((c) => c.is_active) && <WatchHowLink placement="payments" />}
+      <PaymentSettingsClient
+        supported={supported}
+        configs={configs}
+        editable={editable}
+        taxConfig={taxConfig}
+      />
+    </>
   );
 }

@@ -34,7 +34,6 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/geoip"
 	"github.com/mark8ly/marketplace-api/internal/platform/idperr"
 	"github.com/mark8ly/marketplace-api/internal/platform/notification"
-	"github.com/mark8ly/marketplace-api/internal/ratelimit"
 )
 
 // RecentSignIn is how fresh the session's sign-in must be to add a passkey.
@@ -120,8 +119,9 @@ func (h *Handler) Register(r *gin.RouterGroup) {
 		return
 	}
 	g := r.Group("", h.requireInternal)
-	g.POST("/passkey/login/begin", ratelimit.PerIP(0.5, 10), h.loginBegin)
-	g.POST("/passkey/login/finish", ratelimit.PerIP(0.5, 10), h.loginFinish)
+	// No per-IP limit: the admin server calls these, so every seller would share its one address (the mobile routes, called by phones, keep theirs).
+	g.POST("/passkey/login/begin", h.loginBegin)
+	g.POST("/passkey/login/finish", h.loginFinish)
 	g.GET("/passkeys", h.list)
 	g.POST("/passkeys/register/begin", h.registerBegin)
 	g.POST("/passkeys/register/finish", h.registerFinish)

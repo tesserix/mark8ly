@@ -481,3 +481,17 @@ func TestPasskeysOffWithoutRPID(t *testing.T) {
 		}
 	}
 }
+
+// The admin server calls login server-to-server, so a per-IP limit would put
+// every seller in one bucket: rapid calls from one address must all pass.
+func TestLoginRoutesHaveNoPerIPLimit(t *testing.T) {
+	r, sm := newRouter(t, newFakes(), "mark8ly.com")
+	for i := range 20 {
+		if w := do(t, r, sm, nil, http.MethodPost, "/auth/passkey/login/begin", `{"origin":"https://admin.mark8ly.com"}`); w.Code != http.StatusOK {
+			t.Fatalf("begin %d: status %d", i, w.Code)
+		}
+		if w := do(t, r, sm, nil, http.MethodPost, "/auth/passkey/login/finish", finishBody); w.Code != http.StatusOK {
+			t.Fatalf("finish %d: status %d", i, w.Code)
+		}
+	}
+}

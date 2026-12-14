@@ -1,7 +1,7 @@
 /**
  * "Sign in with a passkey" on the login screen, and the offer it must not arm.
  */
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Passkey } from 'react-native-passkey';
 import LoginScreen from '../app/login';
 import { ZitadelAuthError } from '@repo/mobile-shared/auth/zitadel-client';
@@ -120,7 +120,9 @@ it.each(['invalid_request', 'origin_not_allowed'])('hides the passkey button whe
   const view = render(<LoginScreen />);
   fireEvent.press(view.getByLabelText('Sign in with a passkey'));
 
-  await waitFor(() => expect(view.queryByLabelText('Sign in with a passkey')).toBeNull());
+  await act(async () => {});
+  expect(mockPasskeySignIn).toHaveBeenCalled();
+  expect(view.queryByLabelText('Sign in with a passkey')).toBeNull();
   expect(view.queryByText(/Something was missing/)).toBeNull();
   expect(view.queryByText("Couldn't sign you in with that passkey. Try again or use your password.")).toBeNull();
 });

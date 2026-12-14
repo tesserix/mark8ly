@@ -44,9 +44,13 @@ type Challenge struct {
 	ExpiresAt                time.Time
 }
 
-type Store struct{ db *sql.DB }
+type Store struct {
+	db *sql.DB
+	// sellerPool is the seller Cognito pool id: passkeys are for sellers only.
+	sellerPool string
+}
 
-func NewStore(db *sql.DB) *Store { return &Store{db: db} }
+func NewStore(db *sql.DB, sellerPool string) *Store { return &Store{db: db, sellerPool: sellerPool} }
 
 const cols = `id, user_id, credential_id, public_key, sign_count, aaguid, transports, name, created_at, last_used_at, backup_eligible, backup_state`
 
@@ -150,17 +154,8 @@ func (s *Store) RemoveAllForUser(ctx context.Context, userID string) ([]string, 
 	return ids, rows.Err()
 }
 
-func (s *Store) UserIDForEmail(ctx context.Context, email string) (string, error) {
-	var id string
-	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM auth_identities WHERE lower(email) = lower($1) LIMIT 1`, email).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	return id, err
-}
-
-// UserIDForEmailInPool is UserIDForEmail within one Cognito pool, so a shopper
-// with the same email is never matched.
+// UserIDForEmailInPool is the user whose sign-in email is email within one
+// Cognito pool, so a shopper with the same email is never matched.
 func (s *Store) UserIDForEmailInPool(ctx context.Context, pool, email string) (string, error) {
 	var id string
 	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM public.auth_identities WHERE pool = $1 AND lower(email) = lower($2)`, pool, email).Scan(&id)
@@ -170,10 +165,11 @@ func (s *Store) UserIDForEmailInPool(ctx context.Context, pool, email string) (s
 	return id, err
 }
 
-// EmailForUser is the sign-in email auth_identities holds for userID.
+// EmailForUser is the sign-in email auth_identities holds for userID in the
+// seller pool.
 func (s *Store) EmailForUser(ctx context.Context, userID string) (string, error) {
 	var email string
-	err := s.db.QueryRowContext(ctx, `SELECT email FROM auth_identities WHERE user_id = $1 ORDER BY created_at LIMIT 1`, userID).Scan(&email)
+	err := s.db.QueryRowContext(ctx, `SELECT email FROM public.auth_identities WHERE pool = $1 AND user_id = $2 ORDER BY created_at LIMIT 1`, s.sellerPool, userID).Scan(&email)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound
 	}
@@ -198,15 +194,17 @@ func (s *Store) PutChallenge(ctx context.Context, ch Challenge) (string, error) 
 // TakeChallenge atomically consumes a live challenge; anything else is ErrNotFound.
 func (s *Store) TakeChallenge(ctx context.Context, id, kind string, now time.Time) (Challenge, error) {
 	// Client-supplied id: a malformed one is simply not found, never a database error.
-	if _, err := uuid.Parse(id); err != nil {
+	u, err := uuid.Parse(id)
+	if err != nil {
 		return Challenge{}, ErrNotFound
 	}
 	var ch Challenge
 	var uid sql.NullString
-	err := s.db.QueryRowContext(ctx,
+	// The canonical form: uuid.Parse also accepts urn:uuid: and braces, which Postgres refuses.
+	err = s.db.QueryRowContext(ctx,
 		`UPDATE passkey_challenges SET used_at = $3
 		 WHERE id = $1 AND kind = $2 AND used_at IS NULL AND expires_at > $3
-		 RETURNING id, kind, user_id, origin, session_data, expires_at`, id, kind, now).
+		 RETURNING id, kind, user_id, origin, session_data, expires_at`, u.String(), kind, now).
 		Scan(&ch.ID, &ch.Kind, &uid, &ch.Origin, &ch.SessionData, &ch.ExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Challenge{}, ErrNotFound

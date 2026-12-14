@@ -10,12 +10,12 @@ const fixtureFP = "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:B
 
 func TestAllowedWebOrigin(t *testing.T) {
 	for origin, want := range map[string]bool{
-		"https://admin.mark8ly.com":                 true,
-		"https://the-bondi-store-admin.mark8ly.com": true,
-		"https://mark8ly.com":                       false,
+		"https://admin.mark8ly.com":                                        true,
+		"https://the-bondi-store-admin.mark8ly.com":                        true,
+		"https://mark8ly.com":                                              false,
 		"android:apk-key-hash:-sYXRdwJA3hvue3mKpYrOZ9zSPC7b4mbgzJmdZEDO5w": false,
-		"https://evil.example":                      false,
-		"":                                          false,
+		"https://evil.example":                                             false,
+		"":                                                                 false,
 	} {
 		if got := AllowedWebOrigin("mark8ly.com", origin); got != want {
 			t.Errorf("AllowedWebOrigin(%q) = %v, want %v", origin, got, want)

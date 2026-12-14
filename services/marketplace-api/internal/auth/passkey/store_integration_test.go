@@ -21,7 +21,7 @@ func newStore(t *testing.T) *passkey.Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return passkey.NewStore(db)
+	return passkey.NewStore(db, "sellers")
 }
 
 func cred(user string, n int) passkey.Credential {
@@ -119,6 +119,10 @@ func TestExpiredChallengeRefused(t *testing.T) {
 	if _, err := s.TakeChallenge(ctx, id, "login", now); !errors.Is(err, passkey.ErrNotFound) {
 		t.Fatalf("wrong kind: %v, want ErrNotFound", err)
 	}
+	// uuid.Parse accepts this form; Postgres does not, which must not be a 500.
+	if _, err := s.TakeChallenge(ctx, "urn:uuid:6f1c2b0e-4a1d-4c35-9b0a-2d7c1e5f8a90", "register", now); !errors.Is(err, passkey.ErrNotFound) {
+		t.Fatalf("urn:uuid id: %v, want ErrNotFound", err)
+	}
 }
 
 // Writing a challenge clears the ones that expired over an hour ago.
@@ -152,23 +156,6 @@ func TestPutChallengePurgesOldChallenges(t *testing.T) {
 	}
 }
 
-func TestUserIDForEmailIsCaseInsensitive(t *testing.T) {
-	ctx := context.Background()
-	s := newStore(t)
-	gdb := testdb.NewDB(t)
-	db, _ := gdb.DB()
-	if _, err := db.ExecContext(ctx, `INSERT INTO auth_identities (cognito_sub, pool, user_id, email) VALUES ('sub-1','sellers','u-9','Seller@Example.com')`); err != nil {
-		t.Fatal(err)
-	}
-	got, err := s.UserIDForEmail(ctx, "SELLER@example.COM")
-	if err != nil || got != "u-9" {
-		t.Fatalf("got %q, %v", got, err)
-	}
-	if _, err := s.UserIDForEmail(ctx, "nobody@example.com"); !errors.Is(err, passkey.ErrNotFound) {
-		t.Fatalf("unknown: %v", err)
-	}
-}
-
 func TestUserIDForEmailInPoolIgnoresOtherPools(t *testing.T) {
 	ctx := context.Background()
 	s := newStore(t)
@@ -190,8 +177,12 @@ func TestEmailForUser(t *testing.T) {
 	s := newStore(t)
 	gdb := testdb.NewDB(t)
 	db, _ := gdb.DB()
-	if _, err := db.ExecContext(ctx, `INSERT INTO auth_identities (cognito_sub, pool, user_id, email) VALUES ('sub-2','sellers','u-8','seller@example.com')`); err != nil {
+	// u-7 is only a shopper: a seller passkey must never resolve to that address.
+	if _, err := db.ExecContext(ctx, `INSERT INTO auth_identities (cognito_sub, pool, user_id, email) VALUES ('sub-2','sellers','u-8','seller@example.com'), ('sub-3','shoppers','u-7','shopper@example.com')`); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := s.EmailForUser(ctx, "u-7"); !errors.Is(err, passkey.ErrNotFound) {
+		t.Fatalf("shopper-pool identity: %v, want ErrNotFound", err)
 	}
 	if got, err := s.EmailForUser(ctx, "u-8"); err != nil || got != "seller@example.com" {
 		t.Fatalf("got %q, %v", got, err)

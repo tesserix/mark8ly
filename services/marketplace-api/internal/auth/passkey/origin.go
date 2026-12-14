@@ -10,6 +10,25 @@ import (
 
 var slugRe = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`)
 
+// AllowedWebOrigin reports whether origin is an admin page: the canonical
+// admin host or a store's slug admin host. The web routes accept only these;
+// the native apps' origins (https://<rpID>, android:) come only through the
+// mobile routes, which derive them from the platform.
+func AllowedWebOrigin(rpID, origin string) bool {
+	if rpID == "" {
+		return false
+	}
+	if origin == "https://admin."+rpID {
+		return true
+	}
+	host, ok := strings.CutPrefix(origin, "https://")
+	if !ok {
+		return false
+	}
+	slug, ok := strings.CutSuffix(host, "-admin."+rpID)
+	return ok && slugRe.MatchString(slug)
+}
+
 // AllowedOrigin reports whether a ceremony may run at origin: the admin's
 // canonical host, a store's slug admin host, the bare RP ID (iOS native), or
 // the Android app signed with one of androidCertSHA256 (hex, colons allowed).
@@ -18,13 +37,8 @@ func AllowedOrigin(rpID, origin string, androidCertSHA256 []string) bool {
 	if rpID == "" {
 		return false
 	}
-	if origin == "https://"+rpID || origin == "https://admin."+rpID {
+	if origin == "https://"+rpID || AllowedWebOrigin(rpID, origin) {
 		return true
-	}
-	if host, ok := strings.CutPrefix(origin, "https://"); ok {
-		if slug, ok := strings.CutSuffix(host, "-admin."+rpID); ok && slugRe.MatchString(slug) {
-			return true
-		}
 	}
 	for _, fp := range androidCertSHA256 {
 		if o, ok := androidOrigin(fp); ok && origin == o {

@@ -76,6 +76,11 @@ Passkeys are registered to the relying party `mark8ly.com` (production) and
 On a custom admin domain, the browser would refuse a `mark8ly.com` passkey,
 so the passkey button and prompts are hidden there; people sign in as today.
 
+The web sign-in accepts only the admin addresses, never `mark8ly.com` itself
+or the Android app's origin. Even so, `mark8ly.com` must stay free of
+third-party or user-supplied script, because the iOS app's passkey origin is
+`https://mark8ly.com`.
+
 ### Signing in
 
 **Web.** The sign-in page gets a **Sign in with a passkey** button above the

@@ -78,6 +78,11 @@ export function ResetPasswordForm({ email = "" }: ResetPasswordFormProps) {
   const adminDomain = adminBaseDomain(host);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // Success screen on the canonical host with no returnUrl: the user types
+  // their store address (a pasted full URL works too) to get a sign-in link.
+  const [storeAddress, setStoreAddress] = useState("");
+  const typedSlug = storeAddress.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/-admin\..*$/, "");
+  const typedHref = typedSlug ? signInHref(`https://${typedSlug}-admin.${adminDomain}/dashboard`) : null;
   const [pending, startTransition] = useTransition();
 
   const {
@@ -146,7 +151,28 @@ export function ResetPasswordForm({ email = "" }: ResetPasswordFormProps) {
             Sign in
           </Link>
         ) : (
-          <p className="max-w-md text-xs leading-relaxed text-foreground-secondary">Sign in from your store&rsquo;s own admin address &mdash; the one ending in <span className="whitespace-nowrap">-admin.{adminDomain}</span>.</p>
+          <div className="max-w-md space-y-4">
+            <Field
+              id="store-address"
+              label="Your store's admin address"
+              hint={<>The one ending in <span className="whitespace-nowrap">-admin.{adminDomain}</span>.</>}
+            >
+              <Input
+                id="store-address"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder={`your-store-admin.${adminDomain}`}
+                value={storeAddress}
+                onChange={(e) => setStoreAddress(e.target.value)}
+              />
+            </Field>
+            {typedHref && (
+              <Link href={typedHref} className="inline-flex h-10 items-center rounded-md bg-[color:var(--ink-900)] px-5 text-sm font-medium text-white transition-colors hover:bg-[color:var(--ink-800)]">
+                Sign in
+              </Link>
+            )}
+          </div>
         )}
       </div>
     );

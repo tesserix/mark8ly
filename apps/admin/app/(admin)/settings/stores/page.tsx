@@ -11,6 +11,8 @@ import {
   listCurrencies,
   listTimezones,
 } from "@/lib/api/platform-api";
+import { getSubscription } from "@/lib/api/subscription/billing";
+import { featureLimit } from "@/lib/api/subscription/schemas/billing";
 
 /**
  * /settings/stores — multi-store index + current-store identity editor.
@@ -37,11 +39,18 @@ export default async function StoresIndexPage() {
   } = await getServerSessionContext();
   const canManage = canEditSettings(role);
 
-  const [countries, currencies, timezones] = await Promise.all([
+  const [countries, currencies, timezones, plan] = await Promise.all([
     listCountries(),
     listCurrencies(),
     listTimezones(),
+    currentStore ? getSubscription(currentStore.id).catch(() => null) : null,
   ]);
+  // Mirrors the server's checkStoreLimit (platform/store/service.go): archived
+  // stores don't count, a negative limit is no cap. An unreadable plan is
+  // treated as one store, which is what the server assumes too.
+  const storeLimit = plan ? featureLimit(plan, "stores") : 1;
+  const openStores = stores.filter((s) => s.status !== "archived").length;
+  const canAddStore = canManage && (storeLimit < 0 || openStores < storeLimit);
 
   return (
           <AdminPage
@@ -50,8 +59,12 @@ export default async function StoresIndexPage() {
         description={
           <>
             Every storefront under {tenantName}. Switch between stores to edit
-            their settings, or add a new one to run a second brand from the
-            same account.
+            their settings
+            {canAddStore
+              ? ", or add a new one to run a second brand from the same account."
+              : "."}
+            {canManage && !canAddStore &&
+              ` Your plan includes ${storeLimit === 1 ? "one store" : `${storeLimit} stores`}. Contact support if you need another.`}
           </>
         }
         readOnlyNotice={
@@ -61,7 +74,7 @@ export default async function StoresIndexPage() {
         <StoresList
           stores={stores}
           currentStoreId={currentStore?.id ?? ""}
-          canManage={canManage}
+          canAddStore={canAddStore}
           countries={countries}
           currencies={currencies}
         />

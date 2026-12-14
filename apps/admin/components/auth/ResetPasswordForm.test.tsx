@@ -58,6 +58,17 @@ describe("ResetPasswordForm success screen", () => {
     );
   });
 
+  // Canonical host, no returnUrl: there is no store to link to, so ask for it.
+  it("builds the sign-in link from the store address the user types", async () => {
+    onHost("admin.dev.mark8ly.com");
+    await resetPassword();
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    await userEvent.type(screen.getByLabelText(/your store's admin address/i), "https://Bondi-admin.dev.mark8ly.com/login");
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(
+      "/login?returnUrl=https%3A%2F%2Fbondi-admin.dev.mark8ly.com%2Fdashboard",
+    );
+  });
+
   it("names the current environment's admin domain, not prod's", async () => {
     onHost("admin.dev.mark8ly.com");
     await resetPassword();

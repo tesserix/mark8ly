@@ -8,6 +8,7 @@ import { useEnvironment } from "@repo/mobile-shared/config/env";
 import { AuthScreen } from "../components/ui/AuthScreen";
 import { CodeInput } from "../components/ui/CodeInput";
 import { Text } from "../components/ui/Text";
+import { armPasskeyOffer } from "@/lib/passkey-offer";
 
 /**
  * Seconds the Resend action stays disabled after the screen mounts and
@@ -109,6 +110,7 @@ export default function OtpScreen() {
         entered,
         setTenantId,
       );
+      armPasskeyOffer();
       router.replace("/(tabs)");
     } catch (e: unknown) {
       // Mapped from the server's stable code, never the status: 401 covers

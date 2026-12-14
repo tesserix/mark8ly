@@ -8,6 +8,7 @@ import { useEnvironment } from "@repo/mobile-shared/config/env";
 import { AuthScreen } from "../components/ui/AuthScreen";
 import { CodeInput } from "../components/ui/CodeInput";
 import { Text } from "../components/ui/Text";
+import { armPasskeyOffer } from "@/lib/passkey-offer";
 
 /**
  * Authenticator-app code screen (#686 item 2).
@@ -61,6 +62,7 @@ export default function TotpScreen() {
         entered,
         setTenantId,
       );
+      armPasskeyOffer();
       router.replace("/(tabs)");
     } catch (e: unknown) {
       // Mapped from the server's stable code, never the status: 401 covers

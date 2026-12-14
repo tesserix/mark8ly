@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { authErrorMessage } from '@repo/mobile-shared/auth/errors';
 import { useAuthNoticeStore, type AuthNotice } from '@repo/mobile-shared/stores/auth-notice';
 import { theme } from '@/lib/theme';
@@ -17,6 +17,8 @@ import { Text } from '../components/ui/Text';
 import { router } from 'expo-router';
 import { trackEvent } from '@/lib/analytics';
 import { appleIdentity, googleIdentity, googleSignInAvailable } from '@/lib/native-social';
+import { passkeyAssertion, passkeyPlatform, passkeySupported } from '@/lib/passkey';
+import { armPasskeyOffer, markPasskeyDone } from '@/lib/passkey-offer';
 import { useTenantStore } from '@repo/mobile-shared/stores/tenant-store';
 import { useEnvironment } from '@repo/mobile-shared/config/env';
 import { createZitadelSignIn, type SignInOutcome } from '@repo/mobile-shared/auth/zitadel-signin';
@@ -26,6 +28,7 @@ import { ZitadelAuthError, type IdpProvider } from '@repo/mobile-shared/auth/zit
 // never leaves the form silent. `authErrorMessage` returns null ONLY for a
 // user-cancelled sheet — that case stays silent by design.
 const GENERIC_AUTH_ERROR = 'Something went wrong. Please try again.';
+const PASSKEY_FAILED = "Couldn't sign you in with that passkey. Try again or use your password.";
 
 // Both stores require an in-app, reachable privacy policy for account-based
 // apps. These point at the live web pages served from mark8ly.com.
@@ -111,6 +114,16 @@ function AppleMark({ size = PROVIDER_MARK }: { size?: number }) {
   );
 }
 
+/** A key in Ink, inlined like the marks above (lucide's key-round geometry). */
+function PasskeyMark({ size = PROVIDER_MARK }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={theme.colors.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" testID="passkey-mark">
+      <Path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+      <Circle cx="16.5" cy="7.5" r=".5" fill={theme.colors.text} />
+    </Svg>
+  );
+}
+
 export default function LoginScreen() {
   const env = useEnvironment();
   const setTenantId = useTenantStore((s) => s.setTenantId);
@@ -138,6 +151,7 @@ export default function LoginScreen() {
       const out = await createZitadelSignIn(env.apiBaseUrl).signIn(email, password, setTenantId);
       trackEvent('sign_in_completed', { method: 'password', step_up: out.kind !== 'signed_in' });
       if (routeStepUp(out)) return;
+      armPasskeyOffer();
       router.replace('/(tabs)');
     } catch (e: unknown) {
       if (e instanceof ZitadelAuthError) {
@@ -245,6 +259,8 @@ export default function LoginScreen() {
         return `${providerName} sign-in isn't available yet. Use your email and password.`;
       case 'unsupported_provider':
         return "That sign-in method isn't available.";
+      case 'passkey_failed':
+        return PASSKEY_FAILED;
       case 'auth_unavailable':
       case 'network':
         return 'Sign-in is temporarily unavailable. Try again shortly.';
@@ -282,6 +298,7 @@ export default function LoginScreen() {
       );
       trackEvent('sign_in_completed', { method: 'google', step_up: out.kind !== 'signed_in' });
       if (routeStepUp(out)) return;
+      armPasskeyOffer();
       router.replace('/(tabs)');
     } catch (e: unknown) {
       if (e instanceof ZitadelAuthError) {
@@ -294,6 +311,27 @@ export default function LoginScreen() {
       // anything else always surfaces copy, falling back to generic wording so
       // an unmapped error never silently shows nothing.
       if (msg !== null) setError(msg || GENERIC_AUTH_ERROR);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handlePasskeySignIn() {
+    if (submitting) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      // Never a step-up: the passkey is both factors. No offer either, this
+      // device already has one.
+      await createZitadelSignIn(env.apiBaseUrl).passkeySignIn(passkeyPlatform(), passkeyAssertion, setTenantId);
+      trackEvent('sign_in_completed', { method: 'passkey', step_up: false });
+      void markPasskeyDone();
+      router.replace('/(tabs)');
+    } catch (e: unknown) {
+      if (!(e instanceof ZitadelAuthError)) return setError(GENERIC_AUTH_ERROR);
+      // A refused passkey must not read as a wrong email or password.
+      const msg = e.code === 'invalid_credentials' ? PASSKEY_FAILED : zitadelErrorMessage(e, null);
+      if (msg !== null) setError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -312,6 +350,7 @@ export default function LoginScreen() {
       );
       trackEvent('sign_in_completed', { method: 'apple', step_up: out.kind !== 'signed_in' });
       if (routeStepUp(out)) return;
+      armPasskeyOffer();
       router.replace('/(tabs)');
     } catch (e: unknown) {
       if (e instanceof ZitadelAuthError) {
@@ -445,6 +484,19 @@ export default function LoginScreen() {
             style={[styles.providerBox, styles.providerBoxOutline]}
           >
             <AppleMark />
+          </IconButton>
+        ) : null}
+
+        {passkeySupported() ? (
+          <IconButton
+            accessibilityLabel="Sign in with a passkey"
+            disabled={submitting}
+            onPress={handlePasskeySignIn}
+            testID="provider-passkey"
+            tone="ink"
+            style={[styles.providerBox, styles.providerBoxOutline]}
+          >
+            <PasskeyMark />
           </IconButton>
         ) : null}
       </View>

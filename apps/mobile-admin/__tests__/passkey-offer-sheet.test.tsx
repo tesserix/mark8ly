@@ -1,0 +1,103 @@
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { ZitadelAuthError } from '@repo/mobile-shared/auth/zitadel-client';
+import { PasskeyOfferSheet } from '@/components/auth/PasskeyOfferSheet';
+import { armPasskeyOffer } from '@/lib/passkey-offer';
+
+// The ui barrel pulls in lucide's ESM build, which jest does not transform.
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+
+const mockRegister = jest.fn();
+const mockPresent = jest.fn();
+const mockDismiss = jest.fn();
+
+// The shared mock renders children unconditionally; this one also records
+// present/dismiss so the offer's show and hide are observable.
+jest.mock('@gorhom/bottom-sheet', () => {
+  const React = jest.requireActual('react');
+  return {
+    BottomSheetBackdrop: () => null,
+    BottomSheetScrollView: ({ children }: { children: React.ReactNode }) => children,
+    BottomSheetModal: React.forwardRef(
+      ({ children }: { children: React.ReactNode }, ref: React.Ref<unknown>) => {
+        React.useImperativeHandle(ref, () => ({ present: mockPresent, dismiss: mockDismiss }));
+        return children;
+      },
+    ),
+  };
+});
+
+jest.mock('@repo/mobile-shared/auth/zitadel-signin', () => ({
+  createZitadelSignIn: () => ({ registerPasskey: mockRegister }),
+}));
+
+jest.mock('@repo/mobile-shared/config/env', () => ({
+  useEnvironment: () => ({ apiBaseUrl: 'https://api.mark8ly.test' }),
+}));
+
+jest.mock('expo-secure-store', () => {
+  const mem: Record<string, string> = {};
+  return {
+    __mem: mem,
+    getItemAsync: jest.fn(async (k: string) => mem[k] ?? null),
+    setItemAsync: jest.fn(async (k: string, v: string) => {
+      mem[k] = v;
+    }),
+  };
+});
+
+const mem = (jest.requireMock('expo-secure-store') as { __mem: Record<string, string> }).__mem;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  for (const k of Object.keys(mem)) delete mem[k];
+});
+
+it('presents after a sign-in arms it, and only then', async () => {
+  render(<PasskeyOfferSheet />);
+  expect(mockPresent).not.toHaveBeenCalled();
+  act(() => armPasskeyOffer());
+  await waitFor(() => expect(mockPresent).toHaveBeenCalled());
+});
+
+it('adds a passkey and says so', async () => {
+  mockRegister.mockResolvedValue(undefined);
+  const view = render(<PasskeyOfferSheet />);
+  fireEvent.press(view.getByLabelText('Set up'));
+  await view.findByText('Passkey added.');
+  expect(JSON.parse(mem.mark8ly_passkey_offer_v1!).done).toBe(true);
+});
+
+it('goes back to the offer, silently, when the sheet is cancelled', async () => {
+  mockRegister.mockRejectedValue(new ZitadelAuthError('cancelled', ''));
+  const view = render(<PasskeyOfferSheet />);
+  fireEvent.press(view.getByLabelText('Set up'));
+  await waitFor(() => expect(mockRegister).toHaveBeenCalled());
+  expect(view.getByText('Sign in faster next time')).toBeTruthy();
+  expect(view.queryByRole('alert')).toBeNull();
+});
+
+it('hides silently when the session is too old or passkeys are off', async () => {
+  for (const code of ['reauthentication_required', 'http_404']) {
+    mockDismiss.mockClear();
+    mockRegister.mockRejectedValue(new ZitadelAuthError(code, 'never shown'));
+    const view = render(<PasskeyOfferSheet />);
+    fireEvent.press(view.getByLabelText('Set up'));
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalled());
+    expect(view.queryByRole('alert')).toBeNull();
+    view.unmount();
+  }
+});
+
+it('says a passkey already exists on this device', async () => {
+  mockRegister.mockRejectedValue({ error: 'CredentialAlreadyExists', message: '' });
+  const view = render(<PasskeyOfferSheet />);
+  fireEvent.press(view.getByLabelText('Set up'));
+  await view.findByText('You already have a passkey on this device.');
+});
+
+it('shows the generic copy for an unexpected failure', async () => {
+  mockRegister.mockRejectedValue({ error: 'UnknownError', message: 'native detail' });
+  const view = render(<PasskeyOfferSheet />);
+  fireEvent.press(view.getByLabelText('Set up'));
+  await view.findByText('Something went wrong. Try again later.');
+});

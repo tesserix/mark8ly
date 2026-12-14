@@ -79,7 +79,13 @@ module.exports = {
           'Select product images from your library',
         ITSAppUsesNonExemptEncryption: false,
       },
-      associatedDomains: ['applinks:admin.mark8ly.com'],
+      // webcredentials: lets iOS offer this app's passkeys for the relying
+      // party the server names (mark8ly.com, or dev.mark8ly.com on development).
+      associatedDomains: [
+        'applinks:admin.mark8ly.com',
+        'webcredentials:mark8ly.com',
+        'webcredentials:dev.mark8ly.com',
+      ],
       usesAppleSignIn: true,
     },
     android: {

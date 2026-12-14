@@ -48,6 +48,16 @@ export function PasskeyOffer({ offered, host }: { offered: boolean; host: string
   async function setUp() {
     setPhase("busy");
     setError("");
+    try {
+      await register();
+    } catch {
+      // A server action that threw (network, deploy mid-session): never leave the card stuck busy.
+      setError("Something went wrong. Try again later.");
+      setPhase("offer");
+    }
+  }
+
+  async function register() {
     const begin = await beginPasskeyRegistration();
     if (!begin.ok) {
       if (begin.code === "reauthentication_required") return setPhase("hidden");

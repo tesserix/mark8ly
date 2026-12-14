@@ -430,6 +430,12 @@ type Config struct {
 	// is off while MOBILE_GOOGLE_CLIENT_IDS is empty.
 	MobileGoogleClientIDs []string `envconfig:"MOBILE_GOOGLE_CLIENT_IDS" default:""`
 	MobileAppleBundleIDs  []string `envconfig:"MOBILE_APPLE_BUNDLE_IDS" default:"com.mark8ly.admin"`
+	// Passkey sign-in (internal/auth/passkey): the WebAuthn relying party ID
+	// (the stage's base domain, e.g. mark8ly.com); empty turns passkeys off.
+	// The Android list holds the app's signing-cert SHA-256 fingerprints in
+	// hex, colon-separated as `eas credentials` prints them.
+	WebAuthnRPID              string   `envconfig:"WEBAUTHN_RP_ID" default:""`
+	WebAuthnAndroidCertSHA256 []string `envconfig:"WEBAUTHN_ANDROID_CERT_SHA256" default:""`
 }
 
 // Fail-closed boot errors. Each names a setting whose empty value disables a
@@ -567,6 +573,8 @@ func Load() (*Config, error) {
 	cfg.GoogleRedirectURL = strings.TrimSpace(cfg.GoogleRedirectURL)
 	cfg.MobileGoogleClientIDs = trimList(cfg.MobileGoogleClientIDs)
 	cfg.MobileAppleBundleIDs = trimList(cfg.MobileAppleBundleIDs)
+	cfg.WebAuthnRPID = strings.TrimSpace(cfg.WebAuthnRPID)
+	cfg.WebAuthnAndroidCertSHA256 = trimList(cfg.WebAuthnAndroidCertSHA256)
 
 	// Here rather than in Validate, where envconfig's required tag enforced the URL before
 	// AUTHZ_BACKEND existed: Validate also runs on hand-built Configs that never set it.

@@ -34,3 +34,18 @@ e8c0fd517eac9f81cfe1bd321c54c23719483a36:services/marketplace-api/internal/auth/
 e8c0fd517eac9f81cfe1bd321c54c23719483a36:services/marketplace-api/internal/auth/passkey/ceremony.go:generic-api-key:222
 e8c0fd517eac9f81cfe1bd321c54c23719483a36:services/marketplace-api/internal/auth/passkey/ceremony.go:generic-api-key:227
 e8c0fd517eac9f81cfe1bd321c54c23719483a36:services/marketplace-api/internal/auth/passkey/ceremony_test.go:generic-api-key:259
+
+# Same passkey false positives, at the squash-merge commit of #1308.
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:apps/admin/lib/auth/passkey-offer.test.ts:generic-api-key:5
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:apps/admin/lib/auth/passkey-offer.ts:generic-api-key:7
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:apps/mobile-admin/lib/passkey-offer.ts:generic-api-key:11
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:apps/mobile-admin/__tests__/passkey-offer.test.ts:generic-api-key:20
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:services/marketplace-api/internal/auth/passkey/ceremony_test.go:generic-api-key:267
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:services/marketplace-api/internal/auth/passkey/ceremony.go:generic-api-key:228
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:services/marketplace-api/internal/auth/passkey/ceremony.go:generic-api-key:229
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:services/marketplace-api/internal/auth/passkey/ceremony.go:generic-api-key:232
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:services/marketplace-api/internal/auth/passkey/origin_test.go:generic-api-key:16
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:services/marketplace-api/internal/auth/passkey/origin_test.go:generic-api-key:38
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:services/marketplace-api/internal/auth/passkey/origin_test.go:generic-api-key:81
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:services/marketplace-api/internal/auth/passkey/handler_test.go:generic-api-key:558
+809ff77b8bbaae58588b7ad4ca0e8b1b75b7c47c:services/marketplace-api/internal/auth/mobileauth/passkey_test.go:generic-api-key:24

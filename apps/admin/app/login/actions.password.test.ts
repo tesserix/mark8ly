@@ -22,7 +22,7 @@ vi.mock("@/lib/api/platform-api", async () => {
 });
 
 import { listMemberTenants } from "@/lib/api/platform-api";
-import { signInWithPassword } from "./actions";
+import { confirmEmailOTPLogin, confirmMFALogin, signInWithPassword } from "./actions";
 
 const listMemberTenantsMock = vi.mocked(listMemberTenants);
 const fetchMock = vi.fn();
@@ -86,6 +86,24 @@ describe("signInWithPassword", () => {
     expect(cookiesSetSpy).toHaveBeenCalledWith(expect.objectContaining({ name: "m8_session", value: "abc" }));
   });
 
+  it("password sign-in sets the offer cookie", async () => {
+    respond(200, { data: { uid: "u1", email: input.email, tenant_id: "tenant-1" } }, "m8_session=abc; Path=/; HttpOnly");
+
+    await signInWithPassword(input);
+
+    expect(cookiesSetSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "m8_offer_passkey", value: "1", maxAge: 600, path: "/", sameSite: "lax", secure: true, httpOnly: true }),
+    );
+  });
+
+  it("a step-up does not set the offer cookie yet", async () => {
+    respond(200, { data: { uid: "u1", email: input.email, tenant_id: "tenant-1", mfa_required: true, email_otp_required: false } });
+
+    await signInWithPassword(input);
+
+    expect(cookiesSetSpy).not.toHaveBeenCalledWith(expect.objectContaining({ name: "m8_offer_passkey" }));
+  });
+
   it("flags more than one tenant so the form lands on the picker", async () => {
     respond(200, { data: { uid: "u1", email: input.email, tenant_id: "tenant-1" } });
     listMemberTenantsMock.mockResolvedValue([
@@ -120,5 +138,18 @@ describe("signInWithPassword", () => {
     if (result.ok) return;
     expect(result.code).toBe(code);
     expect(result.message).toContain(message);
+  });
+});
+
+describe("the step-up confirmations", () => {
+  it.each([
+    ["TOTP", () => confirmMFALogin("123456")],
+    ["emailed code", () => confirmEmailOTPLogin("123456")],
+  ])("%s success sets the offer cookie", async (_, confirm) => {
+    respond(200, { data: { user_id: "u1", email: input.email, tenant_id: "tenant-1" } }, "m8_session=abc; Path=/; HttpOnly");
+
+    expect((await confirm()).ok).toBe(true);
+
+    expect(cookiesSetSpy).toHaveBeenCalledWith(expect.objectContaining({ name: "m8_offer_passkey", value: "1" }));
   });
 });

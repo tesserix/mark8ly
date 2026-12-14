@@ -118,6 +118,8 @@ describe("GET /auth/google/callback — seller", () => {
       domain: ".dev.mark8ly.com",
       httpOnly: true,
     });
+    // Shared with the store's admin host this callback redirects to.
+    expect(cookieNamed("m8_offer_passkey")[0]).toMatchObject({ value: "1", domain: ".dev.mark8ly.com", maxAge: 600 });
   });
 
   it("sends a multi-store account to /pick-tenant when return_to is the canonical host", async () => {
@@ -157,6 +159,7 @@ describe("GET /auth/google/callback — seller", () => {
     expect(loc.searchParams.has("authRequest")).toBe(false);
     expect(cookieNamed("m8_mfa_pending")).toHaveLength(1);
     expect(cookieNamed("m8_session")).toHaveLength(0);
+    expect(cookieNamed("m8_offer_passkey")).toHaveLength(0);
   });
 
   it("an email-OTP step-up opens the email code step", async () => {

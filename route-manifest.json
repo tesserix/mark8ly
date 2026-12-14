@@ -279,6 +279,7 @@
         "DELETE /api/v1/mobile/admin/stores/:storeId/push-tokens/:tokenId",
         "DELETE /api/v1/mobile/admin/stores/:storeId/segments/:id",
         "DELETE /api/v1/mobile/admin/stores/:storeId/team/invitations/:invId",
+        "GET /api/v1/mobile/admin/me/passkeys/eligibility",
         "GET /api/v1/mobile/admin/me/tenants",
         "GET /api/v1/mobile/admin/stores",
         "GET /api/v1/mobile/admin/stores/:storeId/audit-logs",

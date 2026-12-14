@@ -90,11 +90,24 @@ it('arms the offer after a password sign-in', async () => {
   expect(mockArm).toHaveBeenCalled();
 });
 
-it('says the passkey was refused, not that the password was wrong', async () => {
-  mockPasskeySignIn.mockRejectedValue(new ZitadelAuthError('invalid_credentials', ''));
+it.each(['invalid_credentials', 'challenge_expired', 'verification_failed'])(
+  'says the passkey failed, not that the password was wrong (%s)',
+  async (code) => {
+    mockPasskeySignIn.mockRejectedValue(new ZitadelAuthError(code, ''));
+
+    const view = render(<LoginScreen />);
+    fireEvent.press(view.getByLabelText('Sign in with a passkey'));
+
+    await view.findByText("Couldn't sign you in with that passkey. Try again or use your password.");
+  },
+);
+
+it('names no provider when a passkey account is disabled', async () => {
+  mockPasskeySignIn.mockRejectedValue(new ZitadelAuthError('account_disabled', ''));
 
   const view = render(<LoginScreen />);
   fireEvent.press(view.getByLabelText('Sign in with a passkey'));
 
-  await view.findByText("Couldn't sign you in with that passkey. Try again or use your password.");
+  await view.findByText('This account is disabled. Contact support.');
+  expect(view.queryByText(/Google|Apple/)).toBeNull();
 });

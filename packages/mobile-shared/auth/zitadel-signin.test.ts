@@ -79,3 +79,31 @@ describe("passkeySignIn", () => {
     expect(await zitadelSession.read()).toBeNull();
   });
 });
+
+describe("passkeyEligible", () => {
+  async function signedIn() {
+    await zitadelSession.save("AT", "RT", 3600);
+  }
+
+  it("is true only for a 200 saying eligible, sent with the stored bearer", async () => {
+    await signedIn();
+    fetchMock.mockResolvedValueOnce(json({ data: { eligible: true } }));
+    expect(await createZitadelSignIn(BASE).passkeyEligible()).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(BASE + "/api/v1/mobile/admin/me/passkeys/eligibility");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer AT");
+  });
+
+  it("is false for a demo account, passkeys off, an outage or no session", async () => {
+    await signedIn();
+    const flow = createZitadelSignIn(BASE);
+    fetchMock.mockResolvedValueOnce(json({ data: { eligible: false } }));
+    expect(await flow.passkeyEligible()).toBe(false);
+    fetchMock.mockResolvedValueOnce(json({}, 404));
+    expect(await flow.passkeyEligible()).toBe(false);
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    expect(await flow.passkeyEligible()).toBe(false);
+    await zitadelSession.clear();
+    expect(await flow.passkeyEligible()).toBe(false);
+  });
+});

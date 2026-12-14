@@ -214,6 +214,12 @@ export function createZitadelSignIn(baseUrl: string) {
      * ZitadelAuthError codes; the sheet's own errors (cancel, a passkey that
      * already exists) are left as thrown so the caller can tell them apart.
      */
+    /** Whether the signed-in merchant may add a passkey; false when signed out. */
+    async passkeyEligible(): Promise<boolean> {
+      const bearer = await zitadelSession.accessTokenIfFresh();
+      return bearer ? client.passkeyEligible(bearer) : false;
+    },
+
     async registerPasskey(platform: PasskeyPlatform, createCredential: PasskeyCeremony): Promise<void> {
       const bearer = await zitadelSession.accessTokenIfFresh();
       if (!bearer) throw new ZitadelAuthError("reauthentication_required", "");

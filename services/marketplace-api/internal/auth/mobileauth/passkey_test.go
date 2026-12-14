@@ -245,3 +245,33 @@ func TestMobilePasskeysOffWithoutRPID(t *testing.T) {
 		t.Fatalf("register begin: %d", code)
 	}
 }
+
+func TestMobilePasskeyEligibility(t *testing.T) {
+	get := func(r *rig, token string) (int, map[string]any) {
+		req := httptest.NewRequest(http.MethodGet, "/me/passkeys/eligibility", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		r.engine.ServeHTTP(w, req)
+		var out struct {
+			Data map[string]any `json:"data"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out.Data
+	}
+
+	r := newRig(t)
+	if code, d := get(r, r.access(t, "row-fresh")); code != http.StatusOK || d["eligible"] != true {
+		t.Fatalf("seller: %d %v", code, d)
+	}
+	r.demo = true
+	if code, d := get(r, r.access(t, "row-fresh")); code != http.StatusOK || d["eligible"] != false {
+		t.Fatalf("demo: %d %v", code, d)
+	}
+	if code, _ := get(r, "not-a-token"); code != http.StatusUnauthorized {
+		t.Fatalf("no bearer: %d", code)
+	}
+	off := newRigWith(t, "")
+	if code, _ := get(off, off.access(t, "row-fresh")); code != http.StatusNotFound {
+		t.Fatalf("passkeys off: %d", code)
+	}
+}

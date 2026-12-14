@@ -401,6 +401,11 @@ function Hero() {
           <figcaption className="mt-3 text-sm text-foreground-secondary">
             How it works · 32-second video
           </figcaption>
+          <p className="mt-2 text-sm">
+            <Link href="/guides/how-to-start-an-online-store" className="text-foreground underline underline-offset-4 hover:no-underline">
+              New to selling online? Read how to start an online store →
+            </Link>
+          </p>
         </figure>
       </div>
 

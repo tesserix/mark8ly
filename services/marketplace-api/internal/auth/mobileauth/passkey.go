@@ -14,9 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -42,10 +40,9 @@ type PasskeyConfig struct {
 
 const passkeyFailMsg = "Couldn't sign you in with that passkey. Try again or use your password."
 
-const maxPasskeyName = 60
-
 var passkeyMsgs = map[string]string{
 	"invalid_request":           "Something was missing from the request. Try again.",
+	"invalid_name":              "Use up to 60 letters, numbers or symbols for the name.",
 	"invalid_credentials":       passkeyFailMsg,
 	"account_disabled":          "This account is disabled.",
 	"not_allowed":               "Passkeys can't be added to this account.",
@@ -236,9 +233,14 @@ func (h *Handler) passkeyRegisterFinish(c *gin.Context) {
 	}
 	var req passkeyFinishRequest
 	_ = c.ShouldBindJSON(&req)
-	name := strings.TrimSpace(req.Name)
-	if req.ChallengeID == "" || len(req.Credential) == 0 || utf8.RuneCountInString(name) > maxPasskeyName {
+	if req.ChallengeID == "" || len(req.Credential) == 0 {
 		passkeyAbort(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	// No name is fine: the ceremony names the passkey after its provider.
+	name, ok := passkey.ValidName(req.Name)
+	if !ok && name != "" {
+		passkeyAbort(c, http.StatusBadRequest, "invalid_name")
 		return
 	}
 	cred, err := h.cfg.Passkey.Ceremonies.FinishRegister(c.Request.Context(), req.ChallengeID, s.UID, req.Credential, name)

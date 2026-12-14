@@ -275,3 +275,20 @@ func TestMobilePasskeyEligibility(t *testing.T) {
 		t.Fatalf("passkeys off: %d", code)
 	}
 }
+
+func TestMobilePasskeyNameRefusesControlCharacters(t *testing.T) {
+	r := newRig(t)
+	r.reg.createdAt = map[string]time.Time{"row-fresh": time.Now()}
+	tok := r.access(t, "row-fresh")
+	code, d := r.bearer(t, tok, "/passkeys/register/finish", map[string]any{"challenge_id": "ch-2", "credential": map[string]any{"id": "x"}, "name": "\nRoutine update"})
+	if code != http.StatusBadRequest || str(d, "error") != "invalid_name" || str(d, "message") == "" {
+		t.Fatalf("control: %d %v", code, d)
+	}
+	if len(r.pk.sentTo) != 0 {
+		t.Fatal("a refused name was emailed")
+	}
+	code, d = r.bearer(t, tok, "/passkeys/register/finish", map[string]any{"challenge_id": "ch-2", "credential": map[string]any{"id": "x"}, "name": "Ноутбук 東京"})
+	if code != http.StatusOK || str(d, "name") != "Ноутбук 東京" {
+		t.Fatalf("multibyte: %d %v", code, d)
+	}
+}

@@ -101,7 +101,7 @@ var bothDiscountOps = []string{opApply, opRemove}
 // The two routes are not one path distinguished by verb: apply is POST
 // .../discount and remove is POST .../discount/remove. Remove was a DELETE
 // carrying a body until it was found to be unreachable-and-fragile — see
-// Register in billing_tenant_discount.go for the body-hash HMAC and Istio
+// Register in billing_tenant_discount.go for the signed-body and Istio
 // waypoint reasoning. A table that varied only the method would address a
 // route that does not exist and would get gin's 404, not the handler.
 func discountRoute(op, tenantID string) (method, path string) {

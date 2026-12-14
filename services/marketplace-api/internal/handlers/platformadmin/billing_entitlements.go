@@ -94,7 +94,7 @@ func NewBillingEntitlementsHandler(catalogMode string, logger *slog.Logger) *Bil
 // surface already serves in production (/admin/audit-logs,
 // /admin/billing/subscriptions, /admin/billing/trials, /admin/health) is
 // absent from it and must stay absent. This is a read of the same kind, so it
-// declares nothing and behaves exactly as its siblings do: signature only.
+// declares nothing and behaves exactly as its siblings do: authentication only.
 func (h *BillingEntitlementsHandler) Register(g *gin.RouterGroup) {
 	g.GET("/admin/billing/entitlements", h.list)
 }

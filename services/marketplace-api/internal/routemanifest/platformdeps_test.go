@@ -226,9 +226,6 @@ func platformDeps(t *testing.T) platformadmin.Deps {
 		DB:     &gorm.DB{},
 		Repo:   audit.NewRepository(),
 		Logger: slog.Default(),
-		// Non-empty so RequirePlatformAuth does not short-circuit; the
-		// value is never verified because no request is served.
-		Secret: "route-manifest-not-a-real-secret",
 
 		TenantDirectory:  stubTenantDirectory{},
 		OnboardingFunnel: stubOnboardingFunnel{},

@@ -40,9 +40,8 @@ import (
 func allWriteRoutesDeps(t *testing.T) platformadmin.Deps {
 	return platformadmin.Deps{
 		Repo:            &stubRepo{},
-		Secret:          testSecret,
+		IAM:             testIAM,
 		DB:              &gorm.DB{},
-		NonceStore:      newMemNonces(),
 		TenantDirectory: &stubDirectory{detail: &tenantdirectory.TenantDetail{}},
 		Emitter:         mustEmitter(t, &recordingRepo{}),
 		TenantLifecycle: &stubLifecycle{},
@@ -208,7 +207,7 @@ func TestBreakGlassIsTheOnlyDeclaredReadCapability(t *testing.T) {
 				"break-glass route %s %s has no entry in RequiredReadCapabilities — "+
 					"an undeclared read is ungated by design (see the map's doc "+
 					"comment), so this would silently reopen the emergency-account "+
-					"inventory to any valid signature",
+					"inventory to any authenticated caller",
 				route.Method, route.Path)
 			require.Equal(t, "rotate-credentials", required,
 				"break-glass must require exactly the capability value the "+

@@ -4,9 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -18,16 +16,6 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/handlers/platformadmin"
 	"github.com/mark8ly/marketplace-api/internal/tenantdirectory"
 )
-
-// withCurrentTimestamp overrides the request timestamp to the real wall
-// clock. Register()'s RequirePlatformAuth has no injectable Now (unlike
-// the middleware-only tests in middleware_test.go, which build their own
-// router with a fixed clock), so a request that goes through the real
-// Register()-mounted router must be signed against the real time or it
-// falls outside the freshness window.
-func withCurrentTimestamp(in *platformadmin.SignatureInput) {
-	in.Timestamp = strconv.FormatInt(time.Now().Unix(), 10)
-}
 
 // mustEmitter builds an audit.Emitter for test-fixture Deps literals where
 // the Repo is always a hardcoded non-nil fake, so the only error
@@ -66,9 +54,8 @@ func mustEmitter(t *testing.T, repo audit.Repository) *audit.Emitter {
 func fullPurgeDeps(t *testing.T) platformadmin.Deps {
 	return platformadmin.Deps{
 		Repo:            &stubRepo{},
-		Secret:          testSecret,
+		IAM:             testIAM,
 		DB:              &gorm.DB{},
-		NonceStore:      newMemNonces(),
 		TenantTeardown:  &fakeTeardown{seq: &seq{}},
 		Purger:          &fakePurger{seq: &seq{}},
 		TenantDirectory: &stubDirectory{detail: &tenantdirectory.TenantDetail{}},
@@ -90,9 +77,8 @@ func fullPurgeDeps(t *testing.T) platformadmin.Deps {
 func purgeOnlyDeps(t *testing.T) platformadmin.Deps {
 	return platformadmin.Deps{
 		Repo:            &stubRepo{},
-		Secret:          testSecret,
+		IAM:             testIAM,
 		DB:              &gorm.DB{},
-		NonceStore:      newMemNonces(),
 		TenantTeardown:  &fakeTeardown{seq: &seq{}},
 		Purger:          &fakePurger{seq: &seq{}},
 		TenantDirectory: &stubDirectory{detail: &tenantdirectory.TenantDetail{}},
@@ -101,14 +87,14 @@ func purgeOnlyDeps(t *testing.T) platformadmin.Deps {
 }
 
 // TestRegister_MountsPurgeRoutesWhenWired: every dependency present ->
-// both routes resolve (not 404) for a validly-signed request.
+// both routes resolve (not 404) for an authenticated request.
 func TestRegister_MountsPurgeRoutesWhenWired(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), fullPurgeDeps(t))
 
-	req := signedRequest(t, http.MethodGet, "/api/v1/platform/admin/tenants/"+tenantID+"/purge/preview", nil, withCurrentTimestamp)
+	req := authedRequest(t, http.MethodGet, "/api/v1/platform/admin/tenants/"+tenantID+"/purge/preview", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 
@@ -116,9 +102,9 @@ func TestRegister_MountsPurgeRoutesWhenWired(t *testing.T) {
 }
 
 // TestRegister_PurgeRequiresOperatorAndCapability: a write with no operator
-// is 401 operator_required; with no capability, 401 capability_required.
-// Both cells, not one — they are different failures in the enforcement
-// matrix (middleware.go).
+// token is 401 unauthenticated (it is not a machine route); with no
+// capability, 401 capability_required. Both cells, not one — they are
+// different failures (iam.go, middleware.go).
 func TestRegister_PurgeRequiresOperatorAndCapability(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -128,33 +114,33 @@ func TestRegister_PurgeRequiresOperatorAndCapability(t *testing.T) {
 	target := "/api/v1/platform/admin/tenants/" + tenantID + "/purge"
 	body := []byte(`{"store_slugs":[],"reason_code":"merchant_request"}`)
 
-	reqNoOperator := signedRequest(t, http.MethodPost, target, body, withoutOperator, withCurrentTimestamp)
+	reqNoOperator := authedRequest(t, http.MethodPost, target, body, withoutOperator)
 	recNoOperator := httptest.NewRecorder()
 	r.ServeHTTP(recNoOperator, reqNoOperator)
 	require.Equal(t, http.StatusUnauthorized, recNoOperator.Code)
-	require.Equal(t, "operator_required", errorCode(t, recNoOperator))
+	require.Equal(t, "unauthenticated", errorCode(t, recNoOperator))
 
-	reqNoCapability := signedRequest(t, http.MethodPost, target, body, withoutCapability, withCurrentTimestamp)
+	reqNoCapability := authedRequest(t, http.MethodPost, target, body, withoutCapability)
 	recNoCapability := httptest.NewRecorder()
 	r.ServeHTTP(recNoCapability, reqNoCapability)
 	require.Equal(t, http.StatusUnauthorized, recNoCapability.Code)
 	require.Equal(t, "capability_required", errorCode(t, recNoCapability))
 }
 
-// TestRegister_PreviewDoesNotRequireOperator: the preview is a READ —
-// signature only, no operator, no capability required.
-func TestRegister_PreviewDoesNotRequireOperator(t *testing.T) {
+// TestRegister_PreviewDoesNotRequireCapability: the preview is a READ —
+// an authenticated operator, no capability required.
+func TestRegister_PreviewDoesNotRequireCapability(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), fullPurgeDeps(t))
 
 	target := "/api/v1/platform/admin/tenants/" + tenantID + "/purge/preview"
-	req := signedRequest(t, http.MethodGet, target, nil, withoutOperator, withoutCapability, withCurrentTimestamp)
+	req := authedRequest(t, http.MethodGet, target, nil, withoutCapability)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 
-	require.NotEqual(t, http.StatusUnauthorized, rec.Code, "preview must not require operator/capability: %s", rec.Body.String())
+	require.NotEqual(t, http.StatusUnauthorized, rec.Code, "preview must not require a capability: %s", rec.Body.String())
 }
 
 // TestRegister_DoesNotMountPurgeWithoutAnEmitter: a handler that cannot
@@ -169,7 +155,7 @@ func TestRegister_DoesNotMountPurgeWithoutAnEmitter(t *testing.T) {
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), deps)
 
-	req := signedRequest(t, http.MethodGet, "/api/v1/platform/admin/tenants/"+tenantID+"/purge/preview", nil, withCurrentTimestamp)
+	req := authedRequest(t, http.MethodGet, "/api/v1/platform/admin/tenants/"+tenantID+"/purge/preview", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 
@@ -195,13 +181,13 @@ func TestRegister_DoesNotMountPurgeWithoutTeardownOrPurger(t *testing.T) {
 			r := gin.New()
 			platformadmin.Register(r.Group("/api/v1/platform"), deps)
 
-			previewReq := signedRequest(t, http.MethodGet, "/api/v1/platform/admin/tenants/"+tenantID+"/purge/preview", nil, withCurrentTimestamp)
+			previewReq := authedRequest(t, http.MethodGet, "/api/v1/platform/admin/tenants/"+tenantID+"/purge/preview", nil)
 			previewRec := httptest.NewRecorder()
 			r.ServeHTTP(previewRec, previewReq)
 			require.Equal(t, http.StatusNotFound, previewRec.Code, "preview must not mount")
 
-			purgeReq := signedRequest(t, http.MethodPost, "/api/v1/platform/admin/tenants/"+tenantID+"/purge",
-				[]byte(`{"store_slugs":[],"reason_code":"merchant_request"}`), withCurrentTimestamp)
+			purgeReq := authedRequest(t, http.MethodPost, "/api/v1/platform/admin/tenants/"+tenantID+"/purge",
+				[]byte(`{"store_slugs":[],"reason_code":"merchant_request"}`))
 			purgeRec := httptest.NewRecorder()
 			r.ServeHTTP(purgeRec, purgeReq)
 			require.Equal(t, http.StatusNotFound, purgeRec.Code, "purge must not mount")
@@ -218,7 +204,7 @@ func TestRegister_BogusSiblingUnderTenantsStays404(t *testing.T) {
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), fullPurgeDeps(t))
 
-	req := signedRequest(t, http.MethodPost, "/api/v1/platform/admin/tenants/"+tenantID+"/incinerate", []byte(`{}`), withCurrentTimestamp)
+	req := authedRequest(t, http.MethodPost, "/api/v1/platform/admin/tenants/"+tenantID+"/incinerate", []byte(`{}`))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 

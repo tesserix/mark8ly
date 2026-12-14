@@ -9,7 +9,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
@@ -105,9 +104,7 @@ func purgeRouter(t *testing.T, td platformadmin.TenantTeardown, pg platformadmin
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(platformadmin.RequirePlatformAuth(platformadmin.AuthConfig{
-		Secret:     testSecret,
-		NonceStore: newMemNonces(),
-		Now:        func() time.Time { return fixedNow },
+		IAM: testIAM,
 	}))
 	h := platformadmin.NewTenantPurgeHandler(td, pg, dir, emit, inv, nil)
 	h.Register(r.Group(""))
@@ -125,7 +122,7 @@ func doPurgeTenant(t *testing.T, td platformadmin.TenantTeardown, pg platformadm
 	t.Helper()
 	r := purgeRouter(t, td, pg, &stubDirectory{}, emit, nil)
 	target := "/admin/tenants/" + id + "/purge"
-	req := signedRequest(t, http.MethodPost, target, []byte(body))
+	req := authedRequest(t, http.MethodPost, target, []byte(body))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	return rec
@@ -136,7 +133,7 @@ func doPreview(t *testing.T, dir platformadmin.TenantDirectory, pg platformadmin
 	t.Helper()
 	r := purgeRouter(t, &fakeTeardown{seq: &seq{}}, pg, dir, noopEmit, nil)
 	target := "/admin/tenants/" + tenantID + "/purge/preview"
-	req := signedRequest(t, http.MethodGet, target, nil)
+	req := authedRequest(t, http.MethodGet, target, nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	return rec
@@ -483,7 +480,7 @@ func TestPurge_GateIsInvalidatedAfterASuccessfulPurge(t *testing.T) {
 	inv := &fakeInvalidator{}
 	r := purgeRouter(t, td, pg, &stubDirectory{}, noopEmit, inv)
 	target := "/admin/tenants/" + tenantID + "/purge"
-	req := signedRequest(t, http.MethodPost, target, []byte(`{"store_slugs":[],"reason_code":"merchant_request"}`))
+	req := authedRequest(t, http.MethodPost, target, []byte(`{"store_slugs":[],"reason_code":"merchant_request"}`))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 
@@ -498,7 +495,7 @@ func TestPurge_GateIsNotInvalidatedOnMismatch(t *testing.T) {
 	inv := &fakeInvalidator{}
 	r := purgeRouter(t, td, pg, &stubDirectory{}, noopEmit, inv)
 	target := "/admin/tenants/" + tenantID + "/purge"
-	req := signedRequest(t, http.MethodPost, target, []byte(`{"store_slugs":["a"],"reason_code":"merchant_request"}`))
+	req := authedRequest(t, http.MethodPost, target, []byte(`{"store_slugs":["a"],"reason_code":"merchant_request"}`))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 

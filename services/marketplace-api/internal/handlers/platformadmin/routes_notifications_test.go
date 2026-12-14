@@ -22,7 +22,7 @@ func (s *routeNotificationLister) ListPlatform(_ context.Context, _ *gorm.DB, _ 
 }
 
 // Register must mount the route when Notifications is supplied. Asserted
-// as "not 404" with the secret set, matching TestRegisterTicketsMountsWhenDepPresent
+// as "not 404" with IAM set, matching TestRegisterTicketsMountsWhenDepPresent
 // — this catches a guard that always refuses just as readily as a missing one.
 func TestRegisterMountsNotificationsWhenSupplied(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -30,7 +30,7 @@ func TestRegisterMountsNotificationsWhenSupplied(t *testing.T) {
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
 		Repo:          &stubRepo{},
 		Notifications: &routeNotificationLister{},
-		Secret:        "test-secret",
+		IAM:           testIAM,
 	})
 
 	rec := httptest.NewRecorder()

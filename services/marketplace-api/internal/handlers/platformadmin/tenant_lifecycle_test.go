@@ -142,10 +142,10 @@ func newLifecycleDepsCapturingAudit(t *testing.T, client platformadmin.TenantLif
 	return h, emitted
 }
 
-// postLifecycle signs and sends a POST to /admin/tenants/{testTenant}/{action}
-// through RequirePlatformAuth, mirroring newRouter/signedRequest in
-// middleware_test.go. The request must carry a valid signature, an
-// operator, and a capability, or it is rejected before the handler runs.
+// postLifecycle sends an authenticated POST to
+// /admin/tenants/{testTenant}/{action} through RequirePlatformAuth. The
+// request must carry platform-api's IAM identity, an operator token and a
+// capability, or it is rejected before the handler runs.
 func postLifecycle(t *testing.T, h *platformadmin.TenantLifecycleHandler, action, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	return postLifecycleTenant(t, h, testTenant, action, body)
@@ -159,14 +159,12 @@ func postLifecycleTenant(t *testing.T, h *platformadmin.TenantLifecycleHandler, 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(platformadmin.RequirePlatformAuth(platformadmin.AuthConfig{
-		Secret:     testSecret,
-		NonceStore: newMemNonces(),
-		Now:        func() time.Time { return fixedNow },
+		IAM: testIAM,
 	}))
 	h.Register(r.Group(""))
 
 	target := "/admin/tenants/" + tenantID + "/" + action
-	req := signedRequest(t, http.MethodPost, target, []byte(body))
+	req := authedRequest(t, http.MethodPost, target, []byte(body))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	return rec

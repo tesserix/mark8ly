@@ -1,10 +1,9 @@
 // Package platformadmin mounts platform-api's half of the Tesserix
-// console's HMAC-signed contract surface (#720 Task 3). It consumes
-// github.com/mark8ly/platformauth for signature verification, replay
-// defence and the mount-prefix constant — the same module marketplace-api's
-// own platformadmin surface (services/marketplace-api/internal/handlers/
-// platformadmin) is built on — rather than reimplementing any of the
-// signing scheme here.
+// console's contract surface (#720 Task 3). It consumes
+// github.com/mark8ly/platformauth for authentication and the mount-prefix
+// constant — the same module marketplace-api's own platformadmin surface
+// (services/marketplace-api/internal/handlers/platformadmin) is built on —
+// rather than reimplementing any of it here.
 //
 // This package started small: a single conformance/health read route
 // proving the auth chain works end to end. Task 5 (mark8ly#720) adds the
@@ -37,19 +36,10 @@ type Deps struct {
 	DB     *gorm.DB
 	Logger *slog.Logger
 
-	// Secret is PLATFORM_API_PLATFORM_ADMIN_SECRET. Empty leaves the
-	// surface mounted but inert — every request answers 503
-	// not_configured, matching marketplace-api's platformadmin surface.
-	// That is what lets this binary ship before the secret exists.
-	Secret string
-
-	// NonceStore is optional; a Postgres-backed one is built from DB when
-	// nil, matching marketplace-api's pattern.
-	NonceStore platformauth.NonceStore
-
 	// IAM is platform-api's IAM caller identity (platformauth.IAMAuthFromEnv,
 	// PLATFORM_FEDERATION_ROLE_ARN). Nil, as everywhere off AWS, leaves the
-	// surface HMAC-only.
+	// surface mounted but inert — every request answers 503 not_configured,
+	// matching marketplace-api's platformadmin surface.
 	IAM *platformauth.IAMAuth
 
 	// Emitter is platform-api's existing fire-and-forget audit client
@@ -98,27 +88,19 @@ type Deps struct {
 // services/marketplace-api/internal/handlers/platformadmin/routes.go: an
 // Istio AuthorizationPolicy in istio-ingress (`require-customer-auth`)
 // denies any request without a valid JWT to a fixed list of prefixes that
-// includes /api/v1/admin/*. This surface authenticates by HMAC signature,
-// not JWT, so mounting it under /api/v1/admin/* gets every request
+// includes /api/v1/admin/*. This surface authenticates by IAM, not by
+// that JWT, so mounting it under /api/v1/admin/* gets every request
 // rejected with 403 "RBAC: access denied" at the mesh, before it ever
 // reaches this package. That is invisible locally and in CI since Istio
 // isn't part of either. Do not "tidy" this back onto /api/v1/admin.
 func Register(g *gin.RouterGroup, deps Deps) {
-	nonces := deps.NonceStore
-	if nonces == nil && deps.DB != nil {
-		nonces = platformauth.NewNonceStore(deps.DB)
-	}
-
 	group := g.Group("", platformauth.RequirePlatformAuth(platformauth.AuthConfig{
-		Secret:     deps.Secret,
-		NonceStore: nonces,
-		Logger:     deps.Logger,
-		IAM:        deps.IAM,
+		Logger: deps.Logger,
+		IAM:    deps.IAM,
 	}))
 
 	// Mounted unconditionally (no dependency to be nil-safe against): it
-	// needs only the DB handle already required to build NonceStore above,
-	// and a nil DB degrades its answer rather than failing to mount — see
+	// needs only the DB handle, and a nil DB degrades its answer rather than failing to mount — see
 	// health.go.
 	NewHealthHandler(deps.DB, deps.Logger).Register(group)
 

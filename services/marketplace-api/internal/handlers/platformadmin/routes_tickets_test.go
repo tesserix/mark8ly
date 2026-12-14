@@ -27,7 +27,7 @@ func TestRegisterTicketsIsNilSafe(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, rec.Code)
 }
 
-// The converse: with Tickets set (and a secret, so the route answers rather
+// The converse: with Tickets set (and IAM, so the route answers rather
 // than 503s), the route IS mounted. This catches a guard that always
 // refuses just as readily as it catches a missing guard.
 func TestRegisterTicketsMountsWhenDepPresent(t *testing.T) {
@@ -36,7 +36,7 @@ func TestRegisterTicketsMountsWhenDepPresent(t *testing.T) {
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
 		Repo:    &stubRepo{},
 		Tickets: &stubTicketLister{},
-		Secret:  "test-secret",
+		IAM:     testIAM,
 	})
 
 	rec := httptest.NewRecorder()

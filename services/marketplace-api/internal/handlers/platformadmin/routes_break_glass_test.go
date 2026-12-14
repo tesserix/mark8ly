@@ -19,15 +19,14 @@ import (
 // with exactly the dependencies GET /admin/break-glass needs to mount:
 // BreakGlass and TenantDirectory (routes.go's mount guard), alongside the
 // base auth wiring every route on this surface sits behind.
-func breakGlassMountedRouter(t *testing.T, nonces platformadmin.NonceStore) *gin.Engine {
+func breakGlassMountedRouter(t *testing.T) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
 		Repo:            &stubRepo{},
-		Secret:          testSecret,
-		NonceStore:      nonces,
+		IAM:             testIAM,
 		TenantDirectory: &stubBreakGlassDirectory{},
 		BreakGlass: platformadmin.BreakGlassListerFunc(
 			func(_ context.Context, _ *gorm.DB, _ breakglass.PlatformListFilter,
@@ -42,7 +41,7 @@ func breakGlassMountedRouter(t *testing.T, nonces platformadmin.NonceStore) *gin
 // that GET /api/v1/platform/admin/break-glass is mounted AND sits behind
 // RequiredReadCapabilities' declared "rotate-credentials" requirement — not
 // merely that the map has the right entry (routes_capability_coverage_test.go
-// covers that), but that a real signed request is actually admitted or
+// covers that), but that a real authenticated request is actually admitted or
 // refused by it.
 //
 // "platform" is asserted 403, not just "any wrong value", because it is the
@@ -51,17 +50,17 @@ func breakGlassMountedRouter(t *testing.T, nonces platformadmin.NonceStore) *gin
 // wave through with a lattice or prefix match, which this surface
 // deliberately does not implement (#275).
 func TestBreakGlassRouteHonoursTheReadCapabilityGate(t *testing.T) {
-	r := breakGlassMountedRouter(t, newMemNonces())
+	r := breakGlassMountedRouter(t)
 
 	okRec := httptest.NewRecorder()
-	r.ServeHTTP(okRec, signedRequest(t, http.MethodGet,
+	r.ServeHTTP(okRec, authedRequest(t, http.MethodGet,
 		"/api/v1/platform/admin/break-glass", nil,
-		withCapability("rotate-credentials"), withCurrentTimestamp))
+		withCapability("rotate-credentials")))
 	require.Equal(t, http.StatusOK, okRec.Code, okRec.Body.String())
 
 	forbiddenRec := httptest.NewRecorder()
-	r.ServeHTTP(forbiddenRec, signedRequest(t, http.MethodGet,
+	r.ServeHTTP(forbiddenRec, authedRequest(t, http.MethodGet,
 		"/api/v1/platform/admin/break-glass", nil,
-		withCapability("platform"), withCurrentTimestamp))
+		withCapability("platform")))
 	require.Equal(t, http.StatusForbidden, forbiddenRec.Code, forbiddenRec.Body.String())
 }

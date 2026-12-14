@@ -430,17 +430,15 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 	// is safe to install unconditionally.
 	r.Use(otelgin.Middleware(serviceName))
 
-	// The Tesserix console's HMAC-signed contract surface (#720 Task 3).
-	// Mounted under platformadmin.MountPrefix (/api/v1/platform), never
-	// /api/v1/admin — see the Register doc comment in
-	// internal/platformadmin/routes.go for why. An empty
-	// cfg.PlatformAdminSecret leaves this mounted but inert (503
-	// not_configured on every request), matching marketplace-api's
-	// platformadmin surface, so this binary ships before the secret exists.
+	// The Tesserix console's contract surface (#720 Task 3), authenticated
+	// by IAM (platformauth). Mounted under platformadmin.MountPrefix
+	// (/api/v1/platform), never /api/v1/admin — see the Register doc
+	// comment in internal/platformadmin/routes.go for why. A nil
+	// platformIAM leaves this mounted but inert (503 not_configured on
+	// every request), matching marketplace-api's platformadmin surface.
 	platformadmin.Register(r.Group(platformadmin.MountPrefix), platformadmin.Deps{
 		DB:      conn,
 		Logger:  log,
-		Secret:  cfg.PlatformAdminSecret,
 		IAM:     platformIAM,
 		Emitter: auditClient,
 		// mark8ly#720 Task 5: the auth/onboarding half of the email

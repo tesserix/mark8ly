@@ -5,6 +5,10 @@
 
 import { config } from "@/lib/config";
 import { parseLoginResponse, type LoginOutcome } from "./login-response";
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/browser";
 
 const base = config.authBffUrl;
 
@@ -371,10 +375,59 @@ export async function passwordLogin(
   return { ...outcome, uid, setCookies: readAllSetCookies(res) };
 }
 
+/**
+ * passkeyLoginBegin starts a discoverable passkey sign-in at marketplace-api's
+ * POST /auth/passkey/login/begin for the admin page's origin. A 404 means
+ * passkeys are off on this stage (the routes are not mounted).
+ */
+export async function passkeyLoginBegin(
+  req: { origin: string } & DeviceHeaders,
+): Promise<{ challengeId: string; options: PublicKeyCredentialRequestOptionsJSON }> {
+  const res = await fetch(`${base}/auth/passkey/login/begin`, {
+    method: "POST",
+    headers: deviceRequestHeaders(req),
+    body: JSON.stringify({ origin: req.origin }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await googleError(res);
+  const body = (await res.json()) as {
+    data?: { challenge_id?: unknown; options?: { publicKey?: PublicKeyCredentialRequestOptionsJSON } };
+  };
+  // go-webauthn wraps the request options as {publicKey: {...}}.
+  const challengeId = body.data?.challenge_id;
+  const options = body.data?.options?.publicKey;
+  if (typeof challengeId !== "string" || !challengeId || !options) {
+    throw new AuthBffError(res.status, "unrecognised_response_shape", "passkey begin: no challenge_id/options");
+  }
+  return { challengeId, options };
+}
+
+/**
+ * passkeyLoginFinish verifies the assertion at POST /auth/passkey/login/finish,
+ * which answers exactly like /auth/login: the same body and Set-Cookie headers.
+ * An empty `device` lets marketplace-api name the device from the User-Agent.
+ */
+export async function passkeyLoginFinish(
+  req: { challengeId: string; credential: AuthenticationResponseJSON; device: string } & DeviceHeaders,
+): Promise<LoginOutcome & { uid: string; setCookies: string[] }> {
+  const res = await fetch(`${base}/auth/passkey/login/finish`, {
+    method: "POST",
+    headers: deviceRequestHeaders(req),
+    body: JSON.stringify({ challenge_id: req.challengeId, credential: req.credential, device: req.device }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await googleError(res);
+  const body = (await res.json()) as { data?: { uid?: unknown } };
+  const outcome = parseLoginResponse(body);
+  const uid = typeof body.data?.uid === "string" ? body.data.uid : "";
+  return { ...outcome, uid, setCookies: readAllSetCookies(res) };
+}
+
 // ---------------------------------------------------------------------------
 // Google sign-in on the Cognito stack: marketplace-api holds the Google
 // client, seals the OAuth state and does the code exchange. Errors are
 // {"error":"<code>"} plus "store_slug" when a shopper's state named a store.
+// The passkey routes answer errors in the same {"error":"<code>"} shape.
 
 async function googleError(res: Response): Promise<AuthBffError> {
   let body: { error?: unknown; store_slug?: unknown; link_return_to?: unknown } = {};

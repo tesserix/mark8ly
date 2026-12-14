@@ -22,6 +22,7 @@
     "@react-pdf/renderer": "^4.3.1",
     "@repo/aws-runtime": "*",
     "@repo/ui": "*",
+    "@simplewebauthn/browser": "^14.2.0",
     "@tailwindcss/postcss": "^4.2.2",
     "@tailwindcss/typography": "^0.5.19",
     "@tanstack/react-query": "^5.99.1",

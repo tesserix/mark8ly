@@ -14,9 +14,15 @@ import {
   resendEmailOTP,
   completeMFAChallenge,
   passwordLogin,
+  passkeyLoginBegin,
+  passkeyLoginFinish,
   googleCallback,
   AuthBffError,
 } from "@/lib/auth/auth-bff";
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/browser";
 import { loginErrorMessage, type LoginOutcome } from "@/lib/auth/login-response";
 import { listMemberTenants, PlatformApiError } from "@/lib/api/platform-api";
 
@@ -92,15 +98,75 @@ export async function signInWithPassword(
     const outcome = await passwordLogin({
       email: input.email,
       password: input.password,
-      userAgent: h.get("user-agent") ?? undefined,
-      forwardedFor: process.env.ORIGIN_GUARD_REQUIRED === "true"
-        ? h.get("x-mark8ly-viewer-ip") ?? undefined
-        : h.get("x-forwarded-for") ?? undefined,
-      viewerCountry: h.get("cloudfront-viewer-country") ?? undefined,
-      cfIpCountry: h.get("cf-ipcountry") ?? undefined,
+      ...deviceHeaders(h),
     });
     return await mapCognitoLogin(outcome);
   } catch (err) {
+    return fail(err);
+  }
+}
+
+// The browser's device headers, forwarded for the new-device guard exactly as signInWithPassword does.
+function deviceHeaders(h: Awaited<ReturnType<typeof headers>>) {
+  return {
+    userAgent: h.get("user-agent") ?? undefined,
+    forwardedFor: process.env.ORIGIN_GUARD_REQUIRED === "true"
+      ? h.get("x-mark8ly-viewer-ip") ?? undefined
+      : h.get("x-forwarded-for") ?? undefined,
+    viewerCountry: h.get("cloudfront-viewer-country") ?? undefined,
+    cfIpCountry: h.get("cf-ipcountry") ?? undefined,
+  };
+}
+
+const PASSKEY_FAILED = "That passkey didn't work. Try again or use your password.";
+
+/**
+ * beginPasskeySignIn starts a passkey sign-in for this page's origin. Code
+ * "not_found" means passkeys are off on this stage; the form hides its button.
+ */
+export async function beginPasskeySignIn(): Promise<
+  Result<{ challengeId: string; options: PublicKeyCredentialRequestOptionsJSON }>
+> {
+  try {
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+    const origin = h.get("origin") ?? `https://${host}`;
+    return { ok: true, data: await passkeyLoginBegin({ origin, ...deviceHeaders(h) }) };
+  } catch (err) {
+    if (err instanceof AuthBffError && err.status === 404) {
+      return { ok: false, code: "not_found", message: "" };
+    }
+    if (err instanceof AuthBffError) return { ok: false, code: err.code, message: PASSKEY_FAILED };
+    return fail(err);
+  }
+}
+
+/**
+ * finishPasskeySignIn verifies the assertion and then goes through
+ * mapCognitoLogin exactly like signInWithPassword, so step-ups, the store
+ * picker and the form's returnUrl handling behave the same.
+ */
+export async function finishPasskeySignIn(input: {
+  challengeId: string;
+  credential: AuthenticationResponseJSON;
+}): Promise<Result<SignInSuccess>> {
+  try {
+    const h = await headers();
+    const outcome = await passkeyLoginFinish({
+      challengeId: input.challengeId,
+      credential: input.credential,
+      device: "",
+      ...deviceHeaders(h),
+    });
+    return await mapCognitoLogin(outcome);
+  } catch (err) {
+    // A refused or expired assertion is a passkey failure, not "Incorrect email or password."
+    if (
+      err instanceof AuthBffError &&
+      ["invalid_credentials", "challenge_expired", "verification_failed", "origin_not_allowed"].includes(err.code)
+    ) {
+      return { ok: false, code: err.code, message: PASSKEY_FAILED };
+    }
     return fail(err);
   }
 }

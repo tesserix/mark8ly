@@ -60,7 +60,8 @@ export default function RefundsPolicyPage() {
           agreed one with you, is billed annually and co-terminated with
           your plan renewal. Refunds on
           the add-on follow the same fourteen-day rule from the initial
-          purchase date. One-off purchases (e.g., premium themes when
+          purchase date, except the one-time setup fee, which is not
+          refundable once we have started building your app. One-off purchases (e.g., premium themes when
           available) are refundable within fourteen days of purchase unless
           they have already been downloaded or activated.
         </p>

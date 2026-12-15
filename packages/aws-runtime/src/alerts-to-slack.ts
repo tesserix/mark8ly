@@ -27,8 +27,11 @@ export function formatAlert(stage: string, message: string, subject?: string | n
   if (!alarm.AlarmName) return `[mark8ly ${stage}] ${subject ?? "notification"}: ${message}`;
   const icon = alarm.NewStateValue === "ALARM" ? ":red_circle:" : alarm.NewStateValue === "OK" ? ":large_green_circle:" : ":grey_question:";
   const lines = [`${icon} *[mark8ly ${stage}] ${alarm.AlarmName}* is ${alarm.NewStateValue}`];
-  if (alarm.AlarmDescription) lines.push(alarm.AlarmDescription);
-  if (alarm.NewStateReason) lines.push(`_${alarm.NewStateReason}_`);
+  // The description says what is wrong; on recovery it would read as a fresh failure.
+  if (alarm.NewStateValue !== "OK") {
+    if (alarm.AlarmDescription) lines.push(alarm.AlarmDescription);
+    if (alarm.NewStateReason) lines.push(`_${alarm.NewStateReason}_`);
+  }
   return lines.join("\n");
 }
 

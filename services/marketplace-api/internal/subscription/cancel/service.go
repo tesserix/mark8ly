@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/audit"
+	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 	"github.com/mark8ly/marketplace-api/internal/subscription/statemachine"
 )
@@ -55,6 +56,8 @@ type Service struct {
 	// carries a stripe_subscription_id and finds this nil is refused rather
 	// than cancelled locally; see requireStripe in stripe.go.
 	stripe StripeCanceller
+	// mailer sends the cancellation confirmation; nil sends nothing (WithMailer).
+	mailer email.Client
 	// clock is injectable so a test can put a subscription either side of
 	// its trial end without waiting ninety days. Nil means time.Now.
 	clock func() time.Time
@@ -218,10 +221,12 @@ func (s *Service) scheduleCancellation(ctx context.Context, in Input, sub *subsc
 		"billed_by_stripe", billed,
 		"reason", in.SurveyReason)
 
-	var cancelsAt string
+	var cancelsAt, endsOn string
 	if periodEnd != nil {
 		cancelsAt = periodEnd.UTC().Format("2006-01-02T15:04:05Z")
+		endsOn = periodEnd.UTC().Format("2 January 2006")
 	}
+	s.sendConfirmation(ctx, sub, endsOn)
 	return Output{
 		Status:    string(subscription.StatusCancelScheduled),
 		CancelsAt: cancelsAt,

@@ -11,11 +11,14 @@ afterEach(() => {
 });
 
 describe("captureSignupCompleted", () => {
-  it("identifies by tenant ID, then records signup_completed", () => {
+  it("identifies by tenant ID, then records signup_completed and the first store_created", () => {
     ph.__loaded = true;
     captureSignupCompleted("t-1");
     expect(ph.identify).toHaveBeenCalledExactlyOnceWith("t-1");
-    expect(ph.capture).toHaveBeenCalledExactlyOnceWith("signup_completed", { tenant_id: "t-1" });
+    expect(ph.capture.mock.calls).toEqual([
+      ["signup_completed", { tenant_id: "t-1" }],
+      ["store_created", { tenant_id: "t-1", source: "signup" }],
+    ]);
     expect(ph.identify.mock.invocationCallOrder[0]).toBeLessThan(
       ph.capture.mock.invocationCallOrder[0]!,
     );

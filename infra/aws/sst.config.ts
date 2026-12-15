@@ -600,6 +600,21 @@ export default $config({
     ];
     const sessionCookie = { SESSION_COOKIE_NAME: prod ? "m8_session" : "m8dev_session", SESSION_COOKIE_DOMAIN: `.${base}` };
 
+    // Product analytics (PostHog Cloud EU), one "mark8ly" project (same as GKE) for production
+    // and development. POSTHOG_ENVIRONMENT tags every event with the stage, and the project's
+    // internal/test filter hides environment=development from insights. The key is the public
+    // write-only browser key every visitor receives, so it is plain config, not a secret.
+    // The apps read it at runtime (/api/analytics-config) and run PostHog cookieless.
+    // Other stages (personal or PR stages) send nothing.
+    const analytics: Record<string, string> =
+      prod || stage === "development"
+        ? {
+            POSTHOG_KEY: "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g",
+            POSTHOG_HOST: "https://eu.i.posthog.com",
+            POSTHOG_ENVIRONMENT: stage,
+          }
+        : {};
+
     const marketplaceEnv = {
       ...(managedShippingConfig ? { SHIPPING_REV: managedShippingConfig.version.apply(String) } : {}),
       ...managedShipping.environment,
@@ -930,7 +945,8 @@ export default $config({
         invokedViaFunctionUrl: true,
       });
     }
-    const marketplaceStorefront = api("MarketplaceStorefront", marketplaceBin, 8087, { ...lambdaEnv, MODE: "storefront" }, marketplaceSecrets);
+    // Checkout runs here, so this function sends the server-side order_placed event.
+    const marketplaceStorefront = api("MarketplaceStorefront", marketplaceBin, 8087, { ...lambdaEnv, ...analytics, MODE: "storefront" }, marketplaceSecrets);
 
     // ─── Next.js apps ───────────────────────────────────────────────────
     // Their servers call the IAM-only API function URLs directly, signing with their own role
@@ -961,20 +977,6 @@ export default $config({
     ];
     // `where` is the site's own domain, its route on a Router, or nothing (CloudFront URL only).
     type Where = { domain?: { name: string; aliases?: string[]; redirects?: string[] }; router?: { instance: sst.aws.Router; domain: string } };
-    // Product analytics (PostHog Cloud EU), one "mark8ly" project (same as GKE) for production
-    // and development. POSTHOG_ENVIRONMENT tags every event with the stage, and the project's
-    // internal/test filter hides environment=development from insights. The key is the public
-    // write-only browser key every visitor receives, so it is plain config, not a secret.
-    // The apps read it at runtime (/api/analytics-config) and run PostHog cookieless.
-    // Other stages (personal or PR stages) send nothing.
-    const analytics: Record<string, string> =
-      prod || stage === "development"
-        ? {
-            POSTHOG_KEY: "phc_ws8aX9u9UR6ZkY5wuwtrsjtbGcLvzpt4bk2yLSTbsG6g",
-            POSTHOG_HOST: "https://eu.i.posthog.com",
-            POSTHOG_ENVIRONMENT: stage,
-          }
-        : {};
     const site = (
       name: string,
       app: string,

@@ -56,5 +56,16 @@ with open(os.environ['CALLS'],'a') as output: output.write(('edge-prepare' if '-
         self.assertEqual(calls, [])
 
 
+
+class MigrateFirstTests(unittest.TestCase):
+    # RDS rotates the admin password weekly. The migrator reads it from the
+    # MarketplaceMigratorUrl parameter, which a migrate-first deploy must
+    # rewrite before running migrations, or it uses the pre-rotation password.
+    def test_migrate_first_refreshes_the_migrator_database_url(self):
+        source = (ROOT / ".github/workflows/deploy-aws.yml").read_text()
+        line = next(l for l in source.splitlines() if l.strip().startswith("tasks=MarketplaceMigrate"))
+        self.assertIn("MarketplaceMigratorUrl", line.split("=", 1)[1].split(","))
+
+
 if __name__ == "__main__":
     unittest.main()

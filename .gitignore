@@ -130,3 +130,7 @@ graft/
 
 # Copied from apps/onboarding/public/video/howto by the admin's prebuild/predev.
 apps/admin/public/video/howto/
+
+# SST regenerates this on every run from the stage's deployed resources, so production
+# and development differ. Tracked, it made production deploys refuse a "dirty" tree.
+infra/aws/sst-env.d.ts

@@ -1235,6 +1235,16 @@ func main() {
 			// never has to touch the Stripe dashboard. Disabled when the
 			// public API base is unset, which leaves the manual flow.
 			WithStripeWebhookProvisioner(stripewebhook.New(), cfg.PublicAPIBaseURL)
+		// The OAuth redirect lands on the canonical admin host of this stage's
+		// base domain (WEBAUTHN_RP_ID is that base on every AWS stage).
+		if cfg.StripeConnectEnabled() && cfg.WebAuthnRPID != "" {
+			paymentSettingsHandler.WithStripeConnect(admin.StripeConnectConfig{
+				ClientID:    cfg.StripeConnectClientID,
+				PlatformKey: cfg.StripeConnectSecretKey,
+				StateKey:    admin.ConnectStateKey([]byte(cfg.SessionEncryptKey)),
+				RedirectURL: "https://admin." + cfg.WebAuthnRPID + "/payments/stripe/callback",
+			})
+		}
 		shippingSettingsHandler := admin.NewShippingSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
 			WithShippitSandbox(shippitSandbox).
 			WithShippitConnector(shippitConnector).

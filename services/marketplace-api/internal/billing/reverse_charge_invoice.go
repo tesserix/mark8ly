@@ -21,7 +21,8 @@ var ReverseChargeCountries = map[string]bool{
 	"IE": true, "DE": true, "FR": true, "IT": true, "ES": true, "NL": true,
 	"IN": true, "SG": true,
 	"MY": true, "TH": true, "PH": true, "ID": true, "VN": true,
-	"NZ": true,
+	// NZ is left out until its validator checks IRD: a format-only check is
+	// not a validation, so the clause would be unsupported (#1331).
 }
 
 // CustomField is the (name, value) pair pushed onto a Stripe invoice. Mirrors

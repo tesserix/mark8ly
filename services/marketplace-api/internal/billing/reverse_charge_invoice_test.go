@@ -70,8 +70,19 @@ func TestReverseCharge_USValidated_Skips(t *testing.T) {
 	require.Empty(t, upd.calls, "US has no federal VAT/sales-tax reverse charge")
 }
 
+// NZ's validator only checks the format (no IRD lookup yet), so a
+// "validated" NZ number is not a real validation and gets no note.
+func TestReverseCharge_NZValidated_Skips(t *testing.T) {
+	upd := &fakeInvoiceUpdater{}
+	annot := billing.NewReverseChargeAnnotator(upd)
+	require.NoError(t, annot.AnnotateIfNeeded(context.Background(), billing.AnnotateInput{
+		InvoiceID: "in_nz_1", Country: "NZ", TaxIDValidated: true,
+	}))
+	require.Empty(t, upd.calls)
+}
+
 func TestReverseCharge_AllReverseChargeCountriesAnnotated(t *testing.T) {
-	for _, country := range []string{"GB", "IE", "DE", "FR", "IT", "ES", "NL", "IN", "SG", "MY", "TH", "PH", "ID", "VN", "NZ"} {
+	for _, country := range []string{"GB", "IE", "DE", "FR", "IT", "ES", "NL", "IN", "SG", "MY", "TH", "PH", "ID", "VN"} {
 		upd := &fakeInvoiceUpdater{}
 		annot := billing.NewReverseChargeAnnotator(upd)
 		err := annot.AnnotateIfNeeded(context.Background(), billing.AnnotateInput{

@@ -26,6 +26,10 @@ func sampleVars() map[string]any {
 		"percent_off":        "20",
 		"duration_months":    6,
 		"hosted_invoice_url": "https://invoice.stripe.com/i/test",
+		"ends_on":            "14 January 2027",
+		"order_number":       "ORD-1042",
+		"order_total":        "AUD 48.00",
+		"order_url":          "https://acme-admin.mark8ly.com/orders/1",
 	}
 }
 
@@ -34,8 +38,8 @@ func TestRegisterFallbacks_EveryKeyRenders(t *testing.T) {
 	email.RegisterFallbacks(loader)
 
 	keys := email.BillingTemplateKeys()
-	if len(keys) != 15 {
-		t.Fatalf("BillingTemplateKeys() has %d keys, want 15", len(keys))
+	if len(keys) != 17 {
+		t.Fatalf("BillingTemplateKeys() has %d keys, want 17", len(keys))
 	}
 
 	for _, key := range keys {

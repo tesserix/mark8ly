@@ -31,6 +31,12 @@ var analyticsEvents = map[NotificationType]string{
 	TypeNewOrder: "order_placed",
 }
 
+// Mailer emails a merchant about a notification (merchantmail.NewOrderMailer).
+// Called only for notifications the merchant has enabled. Optional.
+type Mailer interface {
+	MailNotification(ctx context.Context, n *Notification)
+}
+
 // ServiceConfig groups dependencies for the notification service.
 type ServiceConfig struct {
 	DB     *gorm.DB
@@ -39,6 +45,8 @@ type ServiceConfig struct {
 	// Pusher, when set, receives every successfully-created merchant
 	// notification and fans it out to the store's admin devices. Nil-safe.
 	Pusher PushPublisher
+	// Mailer, when set, receives every enabled merchant notification. Nil-safe.
+	Mailer Mailer
 	// Tracker, when set, receives the funnel events in analyticsEvents. Nil-safe.
 	Tracker EventTracker
 }
@@ -50,6 +58,7 @@ type Service struct {
 	logger  *slog.Logger
 	pusher  PushPublisher
 	tracker EventTracker
+	mailer  Mailer
 }
 
 // NewService constructs a notification Service.
@@ -60,6 +69,7 @@ func NewService(cfg ServiceConfig) *Service {
 		logger:  cfg.Logger,
 		pusher:  cfg.Pusher,
 		tracker: cfg.Tracker,
+		mailer:  cfg.Mailer,
 	}
 }
 
@@ -131,6 +141,9 @@ func (s *Service) CreateIfEnabled(ctx context.Context, n *Notification) (bool, e
 		return false, err
 	}
 	s.emitPush(ctx, n)
+	if s.mailer != nil && n.RecipientUserID == nil {
+		s.mailer.MailNotification(ctx, n)
+	}
 	return true, nil
 }
 

@@ -104,6 +104,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/k8sprov"
 	"github.com/mark8ly/marketplace-api/internal/loyalty"
 	"github.com/mark8ly/marketplace-api/internal/media"
+	"github.com/mark8ly/marketplace-api/internal/merchantmail"
 	"github.com/mark8ly/marketplace-api/internal/metrics"
 	"github.com/mark8ly/marketplace-api/internal/mode"
 	"github.com/mark8ly/marketplace-api/internal/notification"
@@ -901,16 +902,6 @@ func main() {
 		pushPublisher = push.NewOutboxPublisher(conn, log)
 	}
 
-	notificationRepo := notification.NewRepository()
-	notificationSvc := notification.NewService(notification.ServiceConfig{
-		DB:     conn,
-		Repo:   notificationRepo,
-		Logger: log,
-		Pusher: pushPublisher,
-		// A nil *analytics.Client is a valid no-op tracker (Capture is nil-safe).
-		Tracker: analytics.New(cfg.PostHogKey, cfg.PostHogHost, cfg.PostHogEnvironment, log),
-	})
-
 	// Shared outbound email transport — every mailer below (ticket,
 	// orderdoc, shipping label, gift card, campaign) sends through this
 	// one Sender. EMAIL_PRIMARY_PROVIDER orders the provider chain; every
@@ -958,6 +949,18 @@ func main() {
 	// One instance shared by all three, so failover and attribution are
 	// identical wherever billing mail originates.
 	billingEmailClient := email.NewTemplateClient(templateLoader, emailSender, cfg.EmailFrom, log)
+
+	notificationRepo := notification.NewRepository()
+	notificationSvc := notification.NewService(notification.ServiceConfig{
+		DB:     conn,
+		Repo:   notificationRepo,
+		Logger: log,
+		Pusher: pushPublisher,
+		// A nil *analytics.Client is a valid no-op tracker (Capture is nil-safe).
+		Tracker: analytics.New(cfg.PostHogKey, cfg.PostHogHost, cfg.PostHogEnvironment, log),
+		// New orders are also emailed: many sellers never install the app.
+		Mailer: merchantmail.NewNewOrderMailer(conn, billingEmailClient, cfg.AdminBaseURLTemplate, log),
+	})
 
 	// Dashboard D2 — Tickets. Hoisted for the same reason as the
 	// notification service: the storefront /support/tickets endpoint
@@ -1620,7 +1623,7 @@ func main() {
 		// the billing. Attached only when Stripe is configured; a store
 		// whose row carries a stripe_subscription_id and finds none wired
 		// is refused rather than cancelled locally (cancel.requireStripe).
-		cancelSvc := cancel.NewService(conn, subscriptionRepo, auditEmitter, log).WithPromo(promoSvc)
+		cancelSvc := cancel.NewService(conn, subscriptionRepo, auditEmitter, log).WithPromo(promoSvc).WithMailer(billingEmailClient)
 		if billingStripeClient != nil {
 			cancelSvc = cancelSvc.WithStripe(&cancel.StripeAdapter{C: billingStripeClient})
 		}

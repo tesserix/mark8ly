@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 	"github.com/mark8ly/marketplace-api/internal/subscription/cancel"
 )
@@ -150,4 +151,26 @@ func stripeCancellerMethods() []string {
 		out = append(out, iface.Method(i).Name)
 	}
 	return out
+}
+
+type countingMailer struct{ calls int }
+
+func (m *countingMailer) Send(context.Context, email.TemplateID, string, map[string]any) error {
+	m.calls++
+	return nil
+}
+
+// TestCancel_NoConfirmationWhenStripeRefuses — nothing was cancelled, so
+// nothing may be confirmed.
+func TestCancel_NoConfirmationWhenStripeRefuses(t *testing.T) {
+	sub := billedSub(subscription.StatusActive)
+	addr := "owner@example.com"
+	sub.Email = &addr
+	mailer := &countingMailer{}
+	svc := cancel.NewService(nil, &stubRepo{sub: sub}, nil, slog.Default()).WithStripe(&failingCanceller{}).WithMailer(mailer)
+
+	_, err := svc.Cancel(context.Background(), inputFor(sub))
+
+	require.ErrorIs(t, err, cancel.ErrStripeUnavailable)
+	require.Zero(t, mailer.calls)
 }

@@ -4,6 +4,7 @@ import { locations } from "@/lib/api/platform-api";
 import { OnboardingForm } from "@/components/onboarding/OnboardingForm";
 import { SlimFooter } from "@/components/onboarding/SlimFooter";
 import { signupCopy } from "@/lib/copy/signup";
+import { isSupportedStoreCountry } from "@repo/ui/shipping-countries";
 
 // Rendered per request so middleware's CSP nonce reaches the script
 // tags; a prerendered page under that policy would have them blocked.
@@ -16,31 +17,7 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-// We only let merchants onboard in countries a tested shipping carrier can
-// fulfil. This allowlist mirrors the carriers' own SupportedCountries() in
-// services/marketplace-api/internal/shipping:
-//   - ShipEngine: AU, CA, DE, ES, FR, GB, IE, IT, NL, NZ, US
-//   - Delhivery:  IN
-// NinjaVan (ID, MY, PH, SG, TH, VN) is intentionally EXCLUDED: Southeast Asia
-// is no longer offered (8 Dec 2026) and the carrier was never tested end-to-end.
-// Countries with no carrier at all (e.g. BR, JP, SA, AE) are excluded by
-// virtue of not being listed.
-const SUPPORTED_SHIPPING_COUNTRY_CODES = new Set([
-  // ShipEngine
-  "AU",
-  "CA",
-  "DE",
-  "ES",
-  "FR",
-  "GB",
-  "IE",
-  "IT",
-  "NL",
-  "NZ",
-  "US",
-  // Delhivery
-  "IN",
-]);
+// Sign-up offers only countries a tested carrier can fulfil (@repo/ui/shipping-countries).
 
 const ROMAN = ["i.", "ii.", "iii.", "iv.", "v."] as const;
 
@@ -61,7 +38,7 @@ export default async function OnboardingPage() {
 
   // Only show markets a tested shipping carrier can fulfil.
   const countries = allCountries.filter((c) =>
-    SUPPORTED_SHIPPING_COUNTRY_CODES.has(c.code.toUpperCase()),
+    isSupportedStoreCountry(c.code),
   );
 
   return (

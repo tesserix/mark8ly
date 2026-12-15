@@ -53,6 +53,7 @@ export default defineConfig({
       "@repo/ui/status-dot": path.resolve(__dirname, "../../packages/ui/src/status-dot.tsx"),
       "@repo/ui/auth/linked-providers-panel": path.resolve(__dirname, "../../packages/ui/src/auth/linked-providers-panel.tsx"),
       "@repo/ui/auth/csrf": path.resolve(__dirname, "../../packages/ui/src/auth/csrf.ts"),
+      "@repo/ui/shipping-countries": path.resolve(__dirname, "../../packages/ui/src/shipping-countries.ts"),
       "@repo/ui/field": path.resolve(__dirname, "../../packages/ui/src/field.tsx"),
       "@repo/ui/image-crop-dialog": path.resolve(__dirname, "../../packages/ui/src/image-crop-dialog.tsx"),
       "@repo/ui/personalisation-fonts": path.resolve(__dirname, "../../packages/ui/src/personalisation-fonts.ts"),

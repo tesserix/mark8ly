@@ -21,9 +21,10 @@ No runbooks yet; file issues as alerts ship per plan.
 
 ### Database DR (P19)
 
-- [CNPG primary failover](cnpg-primary-failover.md) — `CNPGSyncStandbyMissing`,
-  `CNPGSyncStandbyLagHigh`, manual promotion flow. Covers RPO=0 / RTO≤2min
-  at the 100-merchant tier.
+- [Restoring the production database](database-restore.md) — point-in-time
+  restore on RDS, replacing the instance, and the quarterly restore drill.
+- [CNPG primary failover](cnpg-primary-failover.md) — **retired**: the GKE
+  database. Kept for history; nothing in it applies on AWS.
 
 ## Conventions
 

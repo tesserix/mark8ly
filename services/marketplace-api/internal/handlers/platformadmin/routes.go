@@ -344,6 +344,12 @@ func Register(g *gin.RouterGroup, deps Deps) {
 		NewTicketsHandler(deps.DB, deps.Tickets, deps.Logger).Register(group)
 	}
 
+	// Per-tenant usage for the console's cost view (#1339). Read-only SQL
+	// against this service's own database, so the DB is its only dependency.
+	if deps.DB != nil {
+		NewUsageHandler(deps.DB, deps.Logger).Register(group)
+	}
+
 	if deps.Notifications != nil {
 		NewNotificationsHandler(deps.DB, deps.Notifications, deps.Logger).Register(group)
 	}

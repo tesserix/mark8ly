@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -43,6 +44,17 @@ describe("renderWatermarked", () => {
     expect(m.hasAlpha).toBe(true);
     expect(m.width).toBe(1600);
   });
+
+  it("a photo-sized PNG goes out as WebP under the Lambda response limit, keeping alpha", async () => {
+    // Random noise is the worst case for PNG: 1600x1600 RGBA does not compress.
+    const noise = randomBytes(1600 * 1600 * 4);
+    const src = await sharp(noise, { raw: { width: 1600, height: 1600, channels: 4 } }).png().toBuffer();
+    expect(src.byteLength).toBeGreaterThan(r.MAX_PNG_BYTES);
+    const out = await r.renderWatermarked(src, { ...opts, width: 1600, mark: text });
+    expect(out.contentType).toBe("image/webp");
+    expect(Math.ceil(out.body.byteLength / 3) * 4).toBeLessThan(6_000_000);
+    expect((await sharp(out.body).metadata()).hasAlpha).toBe(true);
+  }, 30_000);
 
   it("JPEG capped and marked", async () => {
     const src = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: "#808080" } }).jpeg().toBuffer();

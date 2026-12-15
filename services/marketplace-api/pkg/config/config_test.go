@@ -143,6 +143,7 @@ func prodEnv(t *testing.T) {
 		// missing for months: it mounted the same secret as STOREFRONT_KEY,
 		// which envconfig does not read, so the gate no-opped on a live pod.
 		"MARKETPLACE_STOREFRONT_KEY": "storefront-secret",
+		"AUDIT_INGEST_SECRET":        "audit-secret",
 	} {
 		t.Setenv(k, v)
 	}
@@ -185,6 +186,23 @@ func TestLoad_ProdRequiresStorefrontKey(t *testing.T) {
 	t.Setenv("MARKETPLACE_STOREFRONT_KEY", "")
 	if _, err := Load(); !errors.Is(err, ErrStorefrontKeyRequired) {
 		t.Fatalf("Load() with empty MARKETPLACE_STOREFRONT_KEY in prod = %v, want ErrStorefrontKeyRequired", err)
+	}
+}
+
+func TestLoad_ProdRequiresAuditIngestSecretWhereAdminRuns(t *testing.T) {
+	for _, m := range []string{"", "both", "admin"} {
+		prodEnv(t)
+		t.Setenv("MODE", m)
+		t.Setenv("AUDIT_INGEST_SECRET", "")
+		if _, err := Load(); !errors.Is(err, ErrAuditIngestSecretRequired) {
+			t.Fatalf("MODE=%q, empty AUDIT_INGEST_SECRET in prod: Load() = %v, want ErrAuditIngestSecretRequired", m, err)
+		}
+	}
+	prodEnv(t)
+	t.Setenv("MODE", "storefront")
+	t.Setenv("AUDIT_INGEST_SECRET", "")
+	if _, err := Load(); errors.Is(err, ErrAuditIngestSecretRequired) {
+		t.Fatal("MODE=storefront does not mount audit ingest and must boot without its secret")
 	}
 }
 
@@ -568,6 +586,7 @@ func TestValidateRequiresStorefrontKeyOnlyWhereStorefrontRoutesRun(t *testing.T)
 			EncryptionMode:        "aes",
 			EncryptionKey:         "key",
 			ShippingSecretStore:   "inline",
+			AuditIngestSecret:     "audit",
 		}
 	}
 

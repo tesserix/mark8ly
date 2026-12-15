@@ -5,11 +5,13 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 )
@@ -68,5 +70,53 @@ func TestRazorpayVerifyWebhook_SetsProviderPaymentID(t *testing.T) {
 	}
 	if evt.ProviderPaymentID != "pay_123" {
 		t.Fatalf("ProviderPaymentID = %q, want %q", evt.ProviderPaymentID, "pay_123")
+	}
+}
+
+func TestRazorpayCheckKeys_OK(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, pass, _ := r.BasicAuth()
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/payments" || r.URL.Query().Get("count") != "1" ||
+			user != "rzp_test_aaaaaaaaaaaaaa" || pass != "ssssssssssssssssssssssss" {
+			t.Errorf("unexpected request %s %s user=%s", r.Method, r.URL, user)
+		}
+		w.Write([]byte(`{"entity":"collection","count":0,"items":[]}`))
+	}))
+	defer srv.Close()
+	g := NewRazorpayGateway("rzp_test_aaaaaaaaaaaaaa", "ssssssssssssssssssssssss", "test")
+	g.baseURL = srv.URL
+	if err := g.CheckKeys(context.Background()); err != nil {
+		t.Fatalf("CheckKeys = %v", err)
+	}
+}
+
+func TestRazorpayCheckKeys_Rejected(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	g := NewRazorpayGateway("rzp_test_aaaaaaaaaaaaaa", "wrong", "test")
+	g.baseURL = srv.URL
+	if err := g.CheckKeys(context.Background()); !errors.Is(err, ErrKeysRejected) {
+		t.Fatalf("CheckKeys = %v, want ErrKeysRejected", err)
+	}
+}
+
+func TestRazorpayCheckKeys_Unavailable(t *testing.T) {
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer down.Close()
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+	}))
+	defer slow.Close()
+	for _, url := range []string{down.URL, slow.URL} {
+		g := NewRazorpayGateway("rzp_test_aaaaaaaaaaaaaa", "ssssssssssssssssssssssss", "test")
+		g.baseURL = url
+		g.client.Timeout = 50 * time.Millisecond
+		if err := g.CheckKeys(context.Background()); !errors.Is(err, ErrProviderUnavailable) {
+			t.Fatalf("%s: CheckKeys = %v, want ErrProviderUnavailable", url, err)
+		}
 	}
 }

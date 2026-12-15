@@ -14,6 +14,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/crypto"
 	"github.com/mark8ly/marketplace-api/internal/orderrefund"
+	"github.com/mark8ly/marketplace-api/internal/payment"
 	"github.com/mark8ly/marketplace-api/pkg/testdb"
 )
 
@@ -363,5 +364,34 @@ func TestGatewayFor_WithoutSecretStoreFailsLoudly(t *testing.T) {
 	}
 	if gw != nil {
 		t.Errorf("GatewayFor returned a non-nil gateway on the unwired path, want nil")
+	}
+}
+
+// A seller who connected Stripe by OAuth refunds on their own account with
+// the platform key, including orders paid before they switched (the payment
+// lives on the same Stripe account either way).
+func TestGatewayFor_ConnectedStripeAccount(t *testing.T) {
+	db := testdb.NewDB(t, resolverTruncateTables...)
+	tenantID, storeID := uuid.New(), uuid.New()
+	seedStore(t, db, storeID, tenantID)
+	if err := db.Exec(
+		`INSERT INTO payment_gateway_configs (id, tenant_id, store_id, provider, api_key_encrypted, secret_key_encrypted, mode, is_active, stripe_account_id)
+		 VALUES (gen_random_uuid(), ?, ?, 'stripe', '', '', 'live', true, 'acct_refund1')`,
+		tenantID, storeID).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	r := orderrefund.NewResolver(db).WithEncryptor(crypto.NewNoopEncryptor()).WithStripePlatformKey("sk_live_platform")
+	gw, err := r.GatewayFor(context.Background(), storeID, "stripe")
+	if err != nil {
+		t.Fatalf("GatewayFor: %v", err)
+	}
+	sg, ok := gw.(*payment.StripeGateway)
+	if !ok || sg.AccountID() != "acct_refund1" {
+		t.Fatalf("gateway = %#v, want a Stripe gateway on acct_refund1", gw)
+	}
+
+	if _, err := orderrefund.NewResolver(db).WithEncryptor(crypto.NewNoopEncryptor()).GatewayFor(context.Background(), storeID, "stripe"); err == nil {
+		t.Fatal("a connected row without the platform key must not build a gateway")
 	}
 }

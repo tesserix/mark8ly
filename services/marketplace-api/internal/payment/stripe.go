@@ -59,6 +59,9 @@ func NewStripeConnectGateway(platformKey, accountID, mode string) *StripeGateway
 	return g
 }
 
+// AccountID is the seller's connected Stripe account, or "" for a key-connected seller.
+func (s *StripeGateway) AccountID() string { return s.accountID }
+
 // authorize adds the credentials (and, for a connected seller, the account) to a request.
 func (s *StripeGateway) authorize(req *http.Request) {
 	req.SetBasicAuth(s.apiKey, "")

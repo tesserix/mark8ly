@@ -59,7 +59,10 @@ type CheckoutExtHandler struct {
 	// shipping_rates: the store is preferred, the encryptor remains the
 	// fallback so unit tests and inline-mode deployments keep working.
 	secretStore carriersecrets.Store
-	logger      *slog.Logger
+	// stripePlatformKey is the platform's Stripe key, used on sellers'
+	// connected accounts. Empty: Connect rows cannot take payment.
+	stripePlatformKey string
+	logger            *slog.Logger
 	// warehouseRepo resolves a carrier config's warehouse_id to the
 	// store-level warehouses row, used by calculateTax to source the
 	// seller's region for India GST intra/inter-state determination
@@ -101,6 +104,12 @@ func (h *CheckoutExtHandler) WithAudit(e *audit.Emitter) *CheckoutExtHandler {
 // WithSecretStore wires a carriersecrets.Store so the extended checkout
 // resolves gsm:// references and lazily rewrites legacy noop:/aes: rows
 // to gsm://. Chainable.
+// WithStripePlatformKey sets the platform key for sellers' connected Stripe accounts.
+func (h *CheckoutExtHandler) WithStripePlatformKey(k string) *CheckoutExtHandler {
+	h.stripePlatformKey = k
+	return h
+}
+
 func (h *CheckoutExtHandler) WithSecretStore(s carriersecrets.Store) *CheckoutExtHandler {
 	h.secretStore = s
 	return h
@@ -1524,7 +1533,7 @@ func (h *CheckoutExtHandler) createPaymentIntent(
 	// Lazy migration: rewrite legacy inline refs to gsm://.
 	h.maybeRewrapPaymentRow(ctx, cfg.ID, cfg.TenantID, providerName, cfg, apiKey, secretKey)
 
-	gateway, err := payment.NewGateway(providerName, apiKey, secretKey, cfg.Mode)
+	gateway, err := payment.NewGatewayForConfig(providerName, apiKey, secretKey, cfg.Mode, cfg.StripeAccountID, h.stripePlatformKey)
 	if err != nil {
 		return "", "", fmt.Errorf("gateway init: %w", err)
 	}
@@ -1619,8 +1628,11 @@ type paymentGatewayConfigRow struct {
 	Provider  string `gorm:"column:provider"`
 	APIKey    string `gorm:"column:api_key_encrypted"`
 	SecretKey string `gorm:"column:secret_key_encrypted"`
-	Mode      string `gorm:"column:mode"`
-	IsActive  bool   `gorm:"column:is_active"`
+	// StripeAccountID: the seller's connected Stripe account (Connect); the
+	// row then has no keys of its own.
+	StripeAccountID string `gorm:"column:stripe_account_id"`
+	Mode            string `gorm:"column:mode"`
+	IsActive        bool   `gorm:"column:is_active"`
 }
 
 func (paymentGatewayConfigRow) TableName() string { return "payment_gateway_configs" }

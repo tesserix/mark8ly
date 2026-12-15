@@ -32,10 +32,14 @@ type paymentRow struct {
 // paymentRouter mounts the payment settings routes for an Indian store, the
 // way the store middleware does in production.
 func paymentRouter(t *testing.T, db *gorm.DB, h *admin.PaymentSettingsHandler) (*gin.Engine, string, string) {
+	return paymentRouterIn(t, db, h, "IN", "INR")
+}
+
+func paymentRouterIn(t *testing.T, db *gorm.DB, h *admin.PaymentSettingsHandler, country, currency string) (*gin.Engine, string, string) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	storeID, tid := seedStoreRow(t, db, "")
-	if err := db.Exec(`UPDATE stores SET country_code = 'IN', currency_code = 'INR' WHERE id = ?`, storeID).Error; err != nil {
+	if err := db.Exec(`UPDATE stores SET country_code = ?, currency_code = ? WHERE id = ?`, country, currency, storeID).Error; err != nil {
 		t.Fatal(err)
 	}
 	repo := stores.NewRepository(db)
@@ -52,6 +56,9 @@ func paymentRouter(t *testing.T, db *gorm.DB, h *admin.PaymentSettingsHandler) (
 	g.PUT("/settings/payments/:provider", h.Upsert)
 	g.DELETE("/settings/payments/:provider", h.Delete)
 	g.POST("/settings/payments/:provider/test", h.TestConnection)
+	g.POST("/settings/stripe-connect", h.StartStripeConnect)
+	g.POST("/settings/stripe-connect/complete", h.CompleteStripeConnect)
+	g.DELETE("/settings/stripe-connect", h.DisconnectStripe)
 	return e, storeID, tid
 }
 

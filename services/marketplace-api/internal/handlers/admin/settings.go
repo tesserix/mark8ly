@@ -139,10 +139,13 @@ type PaymentGatewayConfig struct {
 	APIKeyEncrypted        string    `gorm:"column:api_key_encrypted;type:text;not null"`
 	SecretKeyEncrypted     string    `gorm:"column:secret_key_encrypted;type:text"`
 	WebhookSecretEncrypted string    `gorm:"column:webhook_secret_encrypted;type:text"`
-	Mode                   string    `gorm:"column:mode;type:varchar(10);not null;default:test"`
-	IsActive               bool      `gorm:"column:is_active;type:boolean;not null;default:false"`
-	CreatedAt              time.Time `gorm:"column:created_at;not null;default:now()"`
-	UpdatedAt              time.Time `gorm:"column:updated_at;not null;default:now()"`
+	// StripeAccountID is the seller's connected Stripe account (Connect);
+	// such a row has no keys of its own.
+	StripeAccountID *string   `gorm:"column:stripe_account_id;type:varchar(64)"`
+	Mode            string    `gorm:"column:mode;type:varchar(10);not null;default:test"`
+	IsActive        bool      `gorm:"column:is_active;type:boolean;not null;default:false"`
+	CreatedAt       time.Time `gorm:"column:created_at;not null;default:now()"`
+	UpdatedAt       time.Time `gorm:"column:updated_at;not null;default:now()"`
 }
 
 func (PaymentGatewayConfig) TableName() string { return "payment_gateway_configs" }
@@ -172,6 +175,8 @@ type PaymentSettingsHandler struct {
 	publicAPIBase      string
 	// razorpayBaseURL overrides Razorpay's API host for the key check (tests).
 	razorpayBaseURL string
+	// connect configures Stripe Connect (stripe_connect.go); zero is off.
+	connect StripeConnectConfig
 }
 
 // WithRazorpayBaseURL points the Razorpay key check at another host (tests).
@@ -259,10 +264,14 @@ type paymentConfigResponse struct {
 	APIKey        string `json:"api_key"`
 	SecretKey     string `json:"secret_key"`
 	WebhookSecret string `json:"webhook_secret"` // masked; empty when not configured
-	Mode          string `json:"mode"`
-	IsActive      bool   `json:"is_active"`
-	CreatedAt     string `json:"created_at"`
-	UpdatedAt     string `json:"updated_at"`
+	// Connection is "connect" for a Stripe account connected by OAuth, else "keys".
+	Connection string `json:"connection"`
+	// StripeAccountID is the connected account (acct_…); not secret.
+	StripeAccountID string `json:"stripe_account_id,omitempty"`
+	Mode            string `json:"mode"`
+	IsActive        bool   `json:"is_active"`
+	CreatedAt       string `json:"created_at"`
+	UpdatedAt       string `json:"updated_at"`
 }
 
 // toPaymentResponse serializes a row for the wire. When the handler
@@ -271,15 +280,17 @@ type paymentConfigResponse struct {
 // fall back to the Encryptor-based masker.
 func (h *PaymentSettingsHandler) toPaymentResponse(ctx context.Context, cfg PaymentGatewayConfig) paymentConfigResponse {
 	return paymentConfigResponse{
-		ID:            cfg.ID.String(),
-		Provider:      cfg.Provider,
-		APIKey:        h.maskKeyField(ctx, cfg.APIKeyEncrypted),
-		SecretKey:     h.maskKeyField(ctx, cfg.SecretKeyEncrypted),
-		WebhookSecret: h.maskKeyField(ctx, cfg.WebhookSecretEncrypted),
-		Mode:          cfg.Mode,
-		IsActive:      cfg.IsActive,
-		CreatedAt:     cfg.CreatedAt.Format(time.RFC3339),
-		UpdatedAt:     cfg.UpdatedAt.Format(time.RFC3339),
+		ID:              cfg.ID.String(),
+		Provider:        cfg.Provider,
+		APIKey:          h.maskKeyField(ctx, cfg.APIKeyEncrypted),
+		SecretKey:       h.maskKeyField(ctx, cfg.SecretKeyEncrypted),
+		WebhookSecret:   h.maskKeyField(ctx, cfg.WebhookSecretEncrypted),
+		Connection:      connectionOf(cfg),
+		StripeAccountID: derefStringPtr(cfg.StripeAccountID),
+		Mode:            cfg.Mode,
+		IsActive:        cfg.IsActive,
+		CreatedAt:       cfg.CreatedAt.Format(time.RFC3339),
+		UpdatedAt:       cfg.UpdatedAt.Format(time.RFC3339),
 	}
 }
 
@@ -505,6 +516,10 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 		// A blank secret means "keep the stored one" (the form says so).
 		if req.SecretKey != "" {
 			updates["secret_key_encrypted"] = secretKeyEnc
+		}
+		// Saving keys switches a Stripe store from Connect back to keys.
+		if provider == "stripe" {
+			updates["stripe_account_id"] = nil
 		}
 		if webhookTouched {
 			// Only write when the caller explicitly sent the field;
@@ -1858,4 +1873,11 @@ func (h *PaymentSettingsHandler) testRazorpay(ctx context.Context, cfg PaymentGa
 		return testConnectionResponse{Error: "We couldn't reach Razorpay. Try again in a minute."}
 	}
 	return testConnectionResponse{Success: true}
+}
+
+func connectionOf(cfg PaymentGatewayConfig) string {
+	if cfg.StripeAccountID != nil && *cfg.StripeAccountID != "" {
+		return "connect"
+	}
+	return "keys"
 }

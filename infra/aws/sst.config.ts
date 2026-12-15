@@ -30,6 +30,10 @@ const TESSERIX_PLATFORM_API = {
 // Production alarms about the alert path itself (the Slack forwarder failing) email this
 // address. A shared operations mailbox, not a person's address: this repository is public.
 const ALERTS_FALLBACK_EMAIL = "";
+// Stripe Connect per stage: sellers connect their own Stripe account by OAuth.
+// Turn on only after /mark8ly/<stage>/stripe/connect-{secret-key,client-id,
+// webhook-secret} exist in that account's SSM, or the API cannot start.
+const STRIPE_CONNECT: Record<string, boolean> = { development: false, production: false };
 const TESSERIX_CALLERS = {
   adminServer: "mark8ly-production-admin-server",
   marketplaceAdmin: "mark8ly-production-marketplace-admin",
@@ -305,6 +309,13 @@ export default $config({
       // mark8ly's own subscription billing (test-mode key on development).
       STRIPE_BILLING_SECRET_KEY: "stripe/billing-secret-key",
       STRIPE_BILLING_WEBHOOK_SECRET: "stripe/billing-webhook-secret",
+      ...(STRIPE_CONNECT[stage]
+        ? {
+            STRIPE_CONNECT_SECRET_KEY: "stripe/connect-secret-key",
+            STRIPE_CONNECT_CLIENT_ID: "stripe/connect-client-id",
+            STRIPE_CONNECT_WEBHOOK_SECRET: "stripe/connect-webhook-secret",
+          }
+        : {}),
       // Copied unchanged from OpenBao (homechef/homechef-api/fe3dr-resend-api-key, shared).
       RESEND_API_KEY: sharedResendArn ?? "resend/api-key",
       // Signing secret of the Resend webhook pointed at admin.<base>/webhooks/resend.

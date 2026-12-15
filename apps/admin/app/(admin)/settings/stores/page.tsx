@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/platform-api";
 import { getSubscription } from "@/lib/api/subscription/billing";
 import { featureLimit } from "@/lib/api/subscription/schemas/billing";
+import { isSupportedStoreCountry } from "@repo/ui/shipping-countries";
 
 /**
  * /settings/stores — multi-store index + current-store identity editor.
@@ -40,7 +41,8 @@ export default async function StoresIndexPage() {
   const canManage = canEditSettings(role);
 
   const [countries, currencies, timezones, plan] = await Promise.all([
-    listCountries(),
+    // Same countries as sign-up: a store elsewhere would have no working carrier.
+    listCountries().then((all) => all.filter((c) => isSupportedStoreCountry(c.code))),
     listCurrencies(),
     listTimezones(),
     currentStore ? getSubscription(currentStore.id).catch(() => null) : null,

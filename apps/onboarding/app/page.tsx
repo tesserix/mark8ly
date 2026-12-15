@@ -262,12 +262,12 @@ function buildHomeJsonLd(currency: Currency) {
         "@id": `${SITE_URL}#tour`,
         name: "How Mark8ly works",
         description:
-          "Thirty-two seconds: start free, add a product, share your shop " +
-          "link, and receive a paid order.",
-        thumbnailUrl: `${SITE_URL}/video/tour-poster.jpg`,
-        contentUrl: `${SITE_URL}/video/tour.mp4`,
-        duration: "PT32S",
-        uploadDate: "2026-12-13T00:00:00+11:00",
+          "Online and in-store selling with Mark8ly, free guided onboarding, " +
+          "personal setup help, AI agents in development, and mobile apps coming soon.",
+        thumbnailUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v3.jpg`,
+        contentUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v3.mp4`,
+        duration: "PT57S",
+        uploadDate: "2026-12-16T00:00:00+11:00",
       },
       {
         "@type": "FAQPage",
@@ -341,7 +341,7 @@ export default function HomePage() {
    ------------------------------------------------------------
    Says what the product is before anything about the brand: first-time
    visitors could not tell what the site was for. The product film sits
-   beside it, behind a poster that shows a product for sale.
+   beside it, behind a poster from the guided onboarding explainer.
    ============================================================ */
 
 function Hero() {
@@ -382,24 +382,21 @@ function Hero() {
               controls
               playsInline
               preload="metadata"
-              poster="/video/tour-poster.jpg"
+              poster="/video/mark8ly-guided-onboarding-v3.jpg"
               className="absolute inset-0 h-full w-full object-cover"
-              aria-label="How Mark8ly works: a maker signs up, adds a product, shares the shop link, and receives a paid order"
+              aria-label="How Mark8ly works: online and in-store selling, free guided onboarding, AI agents in development, and mobile apps coming soon"
             >
-              <source src="/video/tour.mp4" type="video/mp4" />
-              {/* The film is silent and carries no burned-in titles, so the
-                  captions are on unless the viewer turns them off. */}
+              <source src="/video/mark8ly-guided-onboarding-v3.mp4" type="video/mp4" />
               <track
-                default
                 kind="captions"
-                src="/video/tour.en.vtt"
+                src="/video/mark8ly-guided-onboarding-v3.en.vtt"
                 srcLang="en"
                 label="English"
               />
             </video>
           </div>
           <figcaption className="mt-3 text-sm text-foreground-secondary">
-            How it works · 32-second video
+            How it works · 57-second video
           </figcaption>
           <p className="mt-2 text-sm">
             <Link href="/guides/how-to-start-an-online-store" className="text-foreground underline underline-offset-4 hover:no-underline">

@@ -14,6 +14,7 @@
     "./auth/admin-handoff-code": "./src/auth/admin-handoff-code.ts",
     "./auth/csrf": "./src/auth/csrf.ts",
     "./auth/linked-providers-panel": "./src/auth/linked-providers-panel.tsx",
+    "./shipping-countries": "./src/shipping-countries.ts",
     "./*": "./src/*.tsx"
   },
   "scripts": {

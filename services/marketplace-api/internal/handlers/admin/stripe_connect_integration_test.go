@@ -240,3 +240,29 @@ func TestIntegration_StripeConnect_KeySaveSwitchesBackToKeys(t *testing.T) {
 		t.Fatalf("stripe_account_id still %q after a key save", *acct)
 	}
 }
+
+// An account already connected to another store is refused, and Mark8ly
+// gives the access back to Stripe instead of keeping an unrecorded grant.
+func TestIntegration_StripeConnect_AccountInUseIsDeauthorized(t *testing.T) {
+	db := testdb.NewDB(t, "payment_gateway_configs", "stores")
+	oauth := newFakeStripeOAuth(t)
+	h := connectHandler(t, db, oauth)
+	first, firstStore, _ := paymentRouterIn(t, db, h, "AU", "AUD")
+	if w := doPaymentJSON(t, first, http.MethodPost, "/admin/stores/"+firstStore+"/settings/stripe-connect/complete",
+		`{"code":"ac_good","state":"`+startState(t, first, firstStore)+`"}`); w.Code != http.StatusOK {
+		t.Fatalf("first connect: %d %s", w.Code, w.Body)
+	}
+
+	second, secondStore, _ := paymentRouterIn(t, db, h, "AU", "AUD")
+	w := doPaymentJSON(t, second, http.MethodPost, "/admin/stores/"+secondStore+"/settings/stripe-connect/complete",
+		`{"code":"ac_good","state":"`+startState(t, second, secondStore)+`"}`)
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), `"error":"account_in_use"`) {
+		t.Fatalf("second connect: %d %s", w.Code, w.Body)
+	}
+	if len(oauth.deauthorized) != 1 || oauth.deauthorized[0] != "acct_conn1" {
+		t.Fatalf("deauthorized = %v, want the refused account", oauth.deauthorized)
+	}
+	if n := countPaymentRows(t, db, firstStore); n != 1 {
+		t.Fatal("the first store's connection was touched")
+	}
+}

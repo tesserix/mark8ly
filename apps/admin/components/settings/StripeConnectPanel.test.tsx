@@ -61,3 +61,12 @@ describe("StripeConnectPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Not yet.");
   });
 });
+
+describe("StripeConnectPanel — revoked", () => {
+  it("asks to reconnect when access was removed in Stripe", () => {
+    render(<StripeConnectPanel config={{ ...connected, is_active: false }} />);
+    expect(screen.getByText(/access was removed in Stripe/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reconnect Stripe" })).toBeInTheDocument();
+    expect(screen.queryByText(/Connected with Stripe/)).toBeNull();
+  });
+});

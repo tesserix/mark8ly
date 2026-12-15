@@ -136,7 +136,9 @@ export function PaymentSettingsClient({
                   {provider === "razorpay" && !cfg?.is_active && razorpayWebhookUrl && (
                     <RazorpayGuide webhookUrl={razorpayWebhookUrl} />
                   )}
-                  {provider === "stripe" && stripeConnectEnabled && <StripeConnectPanel config={cfg} />}
+                  {provider === "stripe" && (stripeConnectEnabled || cfg?.connection === "connect") && (
+                    <StripeConnectPanel config={cfg} />
+                  )}
                   {!(provider === "stripe" && cfg?.connection === "connect") && (
                   <PaymentConfigForm
                     provider={provider}

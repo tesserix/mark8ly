@@ -12,6 +12,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/mark8ly/marketplace-api/internal/audit"
 )
 
 // StripeConnectConfig turns on "Connect with Stripe" (Connect Standard over
@@ -104,6 +107,9 @@ func (h *PaymentSettingsHandler) CompleteStripeConnect(c *gin.Context) {
 	cfg, err := h.saveConnectedAccount(c.Request.Context(), store.ID, store.TenantID, accountID, mode)
 	switch {
 	case errors.Is(err, errAccountInUse):
+		// The exchange already granted access; hand it back rather than keep
+		// access to an account no store records.
+		h.deauthorize(c.Request.Context(), store.ID, accountID)
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "account_in_use", "message": "That Stripe account is already connected to another store."})
 		return
 	case err != nil:
@@ -111,6 +117,13 @@ func (h *PaymentSettingsHandler) CompleteStripeConnect(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "failed to save payment configuration"})
 		return
 	}
+	h.audit.Emit(c, audit.Event{
+		Action:       "payment_provider.updated",
+		ResourceType: "payment_provider",
+		ResourceID:   "stripe",
+		Severity:     audit.SeverityWarning,
+		Metadata:     map[string]any{"provider": "stripe", "connection": "connect", "account_id": accountID, "mode": mode},
+	})
 	c.JSON(http.StatusOK, gin.H{"data": h.toPaymentResponse(c.Request.Context(), cfg)})
 }
 
@@ -127,19 +140,32 @@ func (h *PaymentSettingsHandler) DisconnectStripe(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "not_found", "message": "Stripe is not connected."})
 		return
 	}
-	if h.connectEnabled() {
-		// Best effort: a seller who already revoked access in Stripe still disconnects here.
-		if err := h.stripeOAuthPost(c.Request.Context(), "/oauth/deauthorize", url.Values{
-			"client_id": {h.connect.ClientID}, "stripe_user_id": {*cfg.StripeAccountID},
-		}, nil); err != nil {
-			h.logger.Warn("stripe connect: deauthorize", "store_id", store.ID, "err", err)
-		}
-	}
+	// Best effort: a seller who already revoked access in Stripe still disconnects here.
+	h.deauthorize(c.Request.Context(), store.ID, *cfg.StripeAccountID)
 	if err := h.db.WithContext(c.Request.Context()).Delete(&PaymentGatewayConfig{}, "id = ?", cfg.ID).Error; err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "failed to disconnect Stripe"})
 		return
 	}
+	h.audit.Emit(c, audit.Event{
+		Action:       "payment_provider.removed",
+		ResourceType: "payment_provider",
+		ResourceID:   "stripe",
+		Severity:     audit.SeverityWarning,
+		Metadata:     map[string]any{"provider": "stripe", "connection": "connect", "account_id": *cfg.StripeAccountID},
+	})
 	c.Status(http.StatusNoContent)
+}
+
+// deauthorize revokes Mark8ly's access to a connected account. Best effort.
+func (h *PaymentSettingsHandler) deauthorize(ctx context.Context, storeID, accountID string) {
+	if !h.connectEnabled() {
+		return
+	}
+	if err := h.stripeOAuthPost(ctx, "/oauth/deauthorize", url.Values{
+		"client_id": {h.connect.ClientID}, "stripe_user_id": {accountID},
+	}, nil); err != nil {
+		h.logger.Warn("stripe connect: deauthorize", "store_id", storeID, "err", err)
+	}
 }
 
 func (h *PaymentSettingsHandler) stripeOffered(ctx context.Context, countryCode string) bool {
@@ -206,7 +232,7 @@ func (h *PaymentSettingsHandler) saveConnectedAccount(ctx context.Context, store
 			TenantID: uuid.MustParse(tenantID), StoreID: uuid.MustParse(storeID), Provider: "stripe",
 			StripeAccountID: &acct, Mode: mode, IsActive: true,
 		}
-		return cfg, h.db.WithContext(ctx).Create(&cfg).Error
+		return cfg, asAccountInUse(h.db.WithContext(ctx).Create(&cfg).Error)
 	}
 	// shortcut: a key seller's per-store Stripe webhook endpoint (registered
 	// with the old key) stays in their Stripe account after switching; Connect
@@ -218,7 +244,7 @@ func (h *PaymentSettingsHandler) saveConnectedAccount(ctx context.Context, store
 		"mode": mode, "is_active": true, "updated_at": time.Now(),
 	}).Error
 	if err != nil {
-		return PaymentGatewayConfig{}, err
+		return PaymentGatewayConfig{}, asAccountInUse(err)
 	}
 	if h.secretStore != nil {
 		for _, ref := range oldRefs {
@@ -232,4 +258,14 @@ func (h *PaymentSettingsHandler) saveConnectedAccount(ctx context.Context, store
 	}
 	var cfg PaymentGatewayConfig
 	return cfg, h.db.WithContext(ctx).First(&cfg, "id = ?", existing.ID).Error
+}
+
+// asAccountInUse maps a lost race on the unique stripe_account_id index to
+// errAccountInUse, so a concurrent connect gets the same answer as the check.
+func asAccountInUse(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "payment_gateway_configs_stripe_account_uniq" {
+		return errAccountInUse
+	}
+	return err
 }

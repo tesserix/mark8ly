@@ -420,6 +420,15 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 		return
 	}
 
+	// An event signed with this store's secret acts on this store's orders
+	// only: metadata.order_id is set by whoever created the payment.
+	if !h.orderBelongsToStore(ctx, evt.OrderID, cfg.StoreID) {
+		h.logError("webhook: order is not this store's; ignored",
+			"provider", provider, "store_id", cfg.StoreID.String(), "event_id", evt.ProviderEventID)
+		c.JSON(http.StatusOK, gin.H{"status": "ignored"})
+		return
+	}
+
 	// Idempotency check: INSERT ON CONFLICT DO NOTHING via unique index on
 	// (provider, provider_event_id).
 	insertResult := h.db.WithContext(ctx).Exec(
@@ -849,4 +858,21 @@ func (h *WebhookHandler) logError(msg string, args ...any) {
 	if h.logger != nil {
 		h.logger.Error(msg, args...)
 	}
+}
+
+// orderBelongsToStore reports whether orderID is one of storeID's orders. An
+// event without an order id (gift cards, some refunds) is not order-scoped.
+func (h *WebhookHandler) orderBelongsToStore(ctx context.Context, orderID string, storeID uuid.UUID) bool {
+	if orderID == "" {
+		return true
+	}
+	id, err := uuid.Parse(orderID)
+	if err != nil {
+		return false
+	}
+	var ok bool
+	if err := h.db.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM orders WHERE id = ? AND store_id = ?)`, id, storeID).Scan(&ok).Error; err != nil {
+		return false
+	}
+	return ok
 }

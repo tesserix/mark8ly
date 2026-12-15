@@ -1,7 +1,7 @@
 # Payments: one-click connection and more ways to pay — design
 
 Date: 2026-12-14
-Status: draft, awaiting owner approval (revised 2026-12-15: no Razorpay partner account for now)
+Status: approved by the owner on 2026-12-15 ("work on connect payment gateways"); revised the same day: no Razorpay partner account for now
 Decisions: the owner handed every decision to the builder ("u decide"), so
 everything below is the builder's call unless marked otherwise.
 Build order: after the how-to videos, the FAQ fix and the app submission.

@@ -106,6 +106,12 @@
         "appleTeamId": "2CRHRRYBPL",
         "ascAppId": "6791884754"
       }
+    },
+    "internal": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "completed"
+      }
     }
   }
 }

@@ -123,9 +123,19 @@ jobs:
           capture=$(mktemp)
           diagnostics=$(mktemp)
           comparison=$(mktemp)
-          trap 'rm -f "$capture" "$diagnostics" "$comparison"' EXIT
+          # On failure, keep SST's output privately: in the stage account's SST state bucket
+          # (private, encrypted, already writable by this role), never in the public job log (#1233).
+          keep_diagnostics() {
+            local bucket key
+            bucket=$(aws ssm get-parameter --name /sst/bootstrap --query Parameter.Value --output text | jq -r .state) || return 0
+            key="mark8ly/deploy-diagnostics/$STAGE/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            aws s3 cp --only-show-errors "$diagnostics" "s3://$bucket/$key/stderr.txt" || return 0
+            aws s3 cp --only-show-errors "$capture" "s3://$bucket/$key/stdout.txt" || return 0
+            echo "::notice::Diagnostics kept privately in the $STAGE account's SST state bucket under $key/"
+          }
+          trap 'status=$?; if [ "$status" -ne 0 ]; then keep_diagnostics; fi; rm -f "$capture" "$diagnostics" "$comparison"' EXIT
           if ! npx sst diff --stage "$STAGE" --json > "$capture" 2> "$diagnostics"; then
-            echo "::error::Shared database preview failed; private diagnostics were not published."
+            echo "::error::Shared database preview failed; diagnostics kept privately (see notice)."
             exit 1
           fi
           node scripts/postgres-diff-summary.mjs "$capture" "$STAGE"
@@ -166,7 +176,7 @@ jobs:
             # still named the Backend image (duplicate URN on 3d6858cd).
             tasks=MarketplaceMigrate,PlatformMigrate,PlatformSeed,LinkUser
             if ! npx sst deploy --stage "$STAGE" --target "$tasks" > "$capture" 2> "$diagnostics"; then
-              echo "::error::$STAGE one-off tasks ($tasks) could not be updated; private diagnostics were not published."
+              echo "::error::$STAGE one-off tasks ($tasks) could not be updated; diagnostics kept privately (see notice)."
               exit 1
             fi
             bash scripts/run-migrations.sh
@@ -200,12 +210,12 @@ jobs:
           fi
           if [ "$origin_guard" != true ]; then
             if ! MARK8LY_ORIGIN_GUARD_MODE=prepare npx sst deploy --stage "$STAGE" > "$capture" 2> "$diagnostics"; then
-              echo "::error::Origin proof preparation failed; private diagnostics were not published."
+              echo "::error::Origin proof preparation failed; diagnostics kept privately (see notice)."
               exit 1
             fi
           fi
           if ! npx sst deploy --stage "$STAGE" > "$capture" 2> "$diagnostics"; then
-            echo "::error::$STAGE deployment failed; private diagnostics were not published."
+            echo "::error::$STAGE deployment failed; diagnostics kept privately (see notice)."
             exit 1
           fi
           echo "$STAGE deployment completed with shared database ownership guarded."

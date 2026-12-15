@@ -62,7 +62,7 @@ const LAST_MODIFIED: Readonly<Record<string, string>> = {
   "/terms": "2026-12-15",
   "/acceptable-use": "2026-09-02",
   "/cookies": "2026-12-07",
-  "/refunds": "2026-12-08",
+  "/refunds": "2026-12-15",
   "/sub-processors": "2026-12-08",
   "/security": "2026-12-08",
 };

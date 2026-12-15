@@ -68,9 +68,11 @@ to everything listed in item 3. It deliberately excludes deleting the store,
 changing billing and managing domains, so the review account cannot destroy
 the demo environment mid-review.
 
-Sign-in options on the login screen: email and password, Sign in with Google,
-and Sign in with Apple. Any of the three reaches the same app. The demo
-account is configured for email and password.
+Sign-in options on the login screen: email and password, a passkey, Sign in
+with Google, and Sign in with Apple. Any of them reaches the same app. The
+demo account is configured for email and password. After a sign-in the app
+may offer to set up a passkey on that device; "Not now" dismisses it, and
+nothing in the review needs one.
 
 This account is exempt from the new-device verification code that ordinary
 merchant accounts receive, so no email inbox is needed to complete sign-in.
@@ -83,8 +85,8 @@ one. A signed-in user with no store is shown a "No store yet" screen telling
 them to ask the store owner for an invite. It has no link out to the web and
 no purchase path; there is no in-app sign-up to demonstrate.
 
-*Sign-in is in the app*, by email and password, Sign in with Google, or Sign
-in with Apple.
+*Sign-in is in the app*, by email and password, a passkey, Sign in with
+Google, or Sign in with Apple.
 
 *Account deletion is in the app*, under More → Account. It requires typing a
 confirmation word and then confirming a second dialog that states the account
@@ -99,17 +101,26 @@ store these credentials are for.
 
 **5. External services used to deliver core functionality**
 
-- **Zitadel** — identity and authentication (self-hosted). Handles email and
-  password sign-in, Sign in with Google, and Sign in with Apple.
-- **Mark8ly platform API** — all merchant data: orders, products, customers,
-  marketing. Operated by us.
+- **Mark8ly platform API on Amazon Web Services** — all merchant data
+  (orders, products, customers, marketing) and sign-in. Operated by us.
+  Accounts are held in Amazon Cognito behind our API; the app never talks to
+  Cognito directly. Handles email and password, passkeys, Sign in with Google
+  and Sign in with Apple.
+- **Amazon S3 and CloudFront** — product image storage and delivery.
 - **Resend** — transactional email (order notifications, campaign delivery).
-- **Google Cloud Storage, behind Cloudflare** — product image hosting.
+- **PostHog (EU)** — first-party product analytics: which screens and
+  features merchants use, keyed by an internal account id. No advertising
+  identifiers, and no tracking across other apps or websites.
 - **Stripe** — subscription billing for the merchant's own Mark8ly plan.
   Not reachable from this app; billing is handled on the web admin only.
 
+<!-- If the production build sets EXPO_PUBLIC_SENTRY_DSN, add:
+- **Sentry** — crash reports (stack traces and device model), so we can fix
+  crashes. No personal data is attached.
+and declare Diagnostics in App Privacy. -->
+
 No AI or machine-learning services are used. No third-party data providers.
-No advertising or analytics SDKs that track users across apps, and the app
+No advertising SDKs and nothing that tracks users across apps, so the app
 does not request App Tracking Transparency permission.
 
 **6. Regional differences**

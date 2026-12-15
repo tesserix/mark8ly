@@ -57,13 +57,14 @@ const LAST_MODIFIED: Readonly<Record<string, string>> = {
   "/sell-online-australia": "2026-12-12",
   "/etsy-alternative": "2026-12-15",
 
-  "/legal": "2026-12-07",
+  "/legal": "2026-12-15",
   "/privacy": "2026-12-08",
   "/terms": "2026-12-15",
   "/acceptable-use": "2026-09-02",
   "/cookies": "2026-12-07",
   "/refunds": "2026-12-15",
   "/sub-processors": "2026-12-08",
+  "/shopper-privacy": "2026-12-15",
   "/security": "2026-12-08",
 };
 
@@ -187,6 +188,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/refunds",
     "/sub-processors",
     "/security",
+    "/shopper-privacy",
   ];
   const legal: MetadataRoute.Sitemap = legalRoutes.map((path) => ({
     url: `${SITE_URL}${path}`,

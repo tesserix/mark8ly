@@ -259,6 +259,16 @@ export function Footer({ branding, storeName }: FooterProps) {
               Returns
             </a>
           )}
+          {/* Shown on every shop, white-label included: sellers are the controllers of
+              their shoppers' data and this platform notice is how shoppers learn the split. */}
+          <a
+            href="https://mark8ly.com/shopper-privacy"
+            target="_blank"
+            rel="noopener"
+            className="underline underline-offset-2 transition-colors hover:text-[color:var(--storefront-accent,var(--moss-700))]"
+          >
+            Shopper privacy
+          </a>
           {showPoweredBy && (
             <p>
               Powered by{" "}

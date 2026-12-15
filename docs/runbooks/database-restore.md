@@ -61,3 +61,4 @@ below each time.
 
 | Date | Restore point | Minutes to available | Result | By |
 |---|---|---|---|---|
+| 2026-12-15 | latest restorable time, about 01:15 UTC | 10 | stores, products, orders, customer profiles, subscriptions and tenants match production (7 / 241 / 14 / 5 / 7 / 7); newest order identical | first drill |

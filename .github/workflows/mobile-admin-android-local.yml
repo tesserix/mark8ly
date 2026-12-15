@@ -9,9 +9,10 @@
 #
 # dev-apk: an installable APK for test devices, with an EAS install link.
 # production: the signed .aab Google Play needs, kept as an artifact. With
-# submit, it goes to the Play production track as a DRAFT (eas.json), which
-# reaches nobody until someone rolls it out in Play Console. eas submit does
-# not use build credits.
+# submit, it goes to Play's INTERNAL TESTING track (eas.json submit.internal):
+# only testers listed in Play Console can install it, so the build is verified
+# on real phones first, then promoted to production in Play Console.
+# eas submit does not use build credits.
 name: Mobile Admin - Android (local build)
 
 on:
@@ -23,7 +24,7 @@ on:
         options: [dev-apk, production]
         default: dev-apk
       submit:
-        description: "production only: send the .aab to Play as a draft release"
+        description: "production only: send the .aab to Play internal testing"
         type: boolean
         default: false
 
@@ -87,11 +88,11 @@ jobs:
           path: ${{ steps.build.outputs.path }}
           retention-days: 14
 
-      - name: Submit to Play as a draft release
+      - name: Submit to Play internal testing
         if: inputs.profile == 'production' && inputs.submit
         working-directory: apps/mobile-admin
         run: |
-          eas submit --platform android --profile production \
+          eas submit --platform android --profile internal \
             --path "${{ steps.build.outputs.path }}" --non-interactive
 
       - name: Upload to EAS for an install link

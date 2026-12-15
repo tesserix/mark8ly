@@ -137,4 +137,6 @@ export function captureSignupCompleted(tenantId: string): void {
   if (!posthog.__loaded || !tenantId) return;
   posthog.identify(tenantId);
   posthog.capture("signup_completed", { tenant_id: tenantId });
+  // Sign-up creates the first store; admin sends the same event for later ones.
+  posthog.capture("store_created", { tenant_id: tenantId, source: "signup" });
 }

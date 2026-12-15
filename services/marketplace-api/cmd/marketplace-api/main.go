@@ -42,6 +42,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 	marketplaceapi "github.com/mark8ly/marketplace-api"
+	"github.com/mark8ly/marketplace-api/internal/analytics"
 	"github.com/mark8ly/marketplace-api/internal/apikeys"
 	"github.com/mark8ly/marketplace-api/internal/audit"
 	"github.com/mark8ly/marketplace-api/internal/auth"
@@ -906,6 +907,8 @@ func main() {
 		Repo:   notificationRepo,
 		Logger: log,
 		Pusher: pushPublisher,
+		// A nil *analytics.Client is a valid no-op tracker (Capture is nil-safe).
+		Tracker: analytics.New(cfg.PostHogKey, cfg.PostHogHost, cfg.PostHogEnvironment, log),
 	})
 
 	// Shared outbound email transport — every mailer below (ticket,

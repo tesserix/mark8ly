@@ -15,6 +15,7 @@ import {
 } from "@tesserix/web";
 
 import type { Country, Currency, Store } from "@/lib/api/platform-api";
+import { trackEvent } from "@/lib/analytics";
 import {
   checkStoreSlug,
   createNewStore,
@@ -313,6 +314,7 @@ function AddStoreForm({
         return;
       }
       toast.success("Store created", `Switching to ${res.store.name}`);
+      trackEvent("store_created", { store_id: res.store.id, country_code: values.countryCode, source: "admin" });
       const switchRes = await switchToStore(res.store.id);
       if (!switchRes.ok) {
         setSubmitError(switchRes.message);

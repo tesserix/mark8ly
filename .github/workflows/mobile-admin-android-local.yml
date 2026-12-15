@@ -7,18 +7,26 @@
 # which counts against build credits. The APK is also kept as a workflow
 # artifact in case the upload step fails.
 #
-# This is for test installs (internal distribution). Play releases still need
-# an .aab from the production profile.
-name: Mobile Admin - Android APK (local build)
+# dev-apk: an installable APK for test devices, with an EAS install link.
+# production: the signed .aab Google Play needs, kept as an artifact. With
+# submit, it goes to Play's INTERNAL TESTING track (eas.json submit.internal):
+# only testers listed in Play Console can install it, so the build is verified
+# on real phones first, then promoted to production in Play Console.
+# eas submit does not use build credits.
+name: Mobile Admin - Android (local build)
 
 on:
   workflow_dispatch:
     inputs:
       profile:
-        description: EAS build profile (must produce an APK)
+        description: EAS build profile
         type: choice
-        options: [dev-apk]
+        options: [dev-apk, production]
         default: dev-apk
+      submit:
+        description: "production only: send the .aab to Play internal testing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,7 +37,7 @@ concurrency:
 
 jobs:
   apk:
-    name: Local Android APK
+    name: Local Android build
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -55,25 +63,40 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build APK
+      - name: Build
+        id: build
         working-directory: apps/mobile-admin
         env:
           # The Sentry Gradle plugin uploads source maps during the release
           # bundle task and fails the build without a token.
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          PROFILE: ${{ inputs.profile }}
         run: |
+          ext=apk
+          [ "$PROFILE" = production ] && ext=aab
+          out="$RUNNER_TEMP/mark8ly-admin.$ext"
           eas build --local --platform android \
-            --profile "${{ inputs.profile }}" \
+            --profile "$PROFILE" \
             --non-interactive \
-            --output "$RUNNER_TEMP/mark8ly-admin.apk"
+            --output "$out"
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+          echo "ext=$ext" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: mark8ly-admin-${{ inputs.profile }}-apk
-          path: ${{ runner.temp }}/mark8ly-admin.apk
+          name: mark8ly-admin-${{ inputs.profile }}-${{ steps.build.outputs.ext }}
+          path: ${{ steps.build.outputs.path }}
           retention-days: 14
 
+      - name: Submit to Play internal testing
+        if: inputs.profile == 'production' && inputs.submit
+        working-directory: apps/mobile-admin
+        run: |
+          eas submit --platform android --profile internal \
+            --path "${{ steps.build.outputs.path }}" --non-interactive
+
       - name: Upload to EAS for an install link
+        if: inputs.profile == 'dev-apk'
         working-directory: apps/mobile-admin
         run: |
           eas upload --platform android \

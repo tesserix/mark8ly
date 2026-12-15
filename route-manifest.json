@@ -416,6 +416,7 @@
         "GET /api/v1/platform/admin/outbox",
         "GET /api/v1/platform/admin/tenants/:id/purge/preview",
         "GET /api/v1/platform/admin/tickets",
+        "GET /api/v1/platform/admin/usage",
         "POST /api/v1/platform/admin/billing/tenants/:tenantID/discount",
         "POST /api/v1/platform/admin/billing/tenants/:tenantID/discount/remove",
         "POST /api/v1/platform/admin/billing/trials/:storeID/extend",

@@ -1163,7 +1163,7 @@ func main() {
 		// (returns, paid cancels).
 		refundGatewayEnabled := os.Getenv("REFUND_GATEWAY_ENABLED") == "true"
 		paymentSvc := payment.NewService(payment.NewRepository(conn))
-		refundResolver := orderrefund.NewResolver(conn).WithSecretStore(carrierSecretStore).WithEncryptor(apiKeyEncryptor)
+		refundResolver := orderrefund.NewResolver(conn).WithSecretStore(carrierSecretStore).WithEncryptor(apiKeyEncryptor).WithStripePlatformKey(cfg.StripeConnectSecretKey)
 		refundCoordinator := orderrefund.NewCoordinator(conn, refundResolver, paymentSvc, orderSvc, orderRepo, refundGatewayEnabled).WithLogger(log)
 		log.Info("refund coordinator wired (admin)", "gateway_enabled", refundGatewayEnabled)
 		// Order document mailer — invoice on accept, receipt on delivery.
@@ -1235,6 +1235,16 @@ func main() {
 			// never has to touch the Stripe dashboard. Disabled when the
 			// public API base is unset, which leaves the manual flow.
 			WithStripeWebhookProvisioner(stripewebhook.New(), cfg.PublicAPIBaseURL)
+		// The OAuth redirect lands on the canonical admin host of this stage's
+		// base domain (WEBAUTHN_RP_ID is that base on every AWS stage).
+		if cfg.StripeConnectEnabled() && cfg.WebAuthnRPID != "" {
+			paymentSettingsHandler.WithStripeConnect(admin.StripeConnectConfig{
+				ClientID:    cfg.StripeConnectClientID,
+				PlatformKey: cfg.StripeConnectSecretKey,
+				StateKey:    admin.ConnectStateKey([]byte(cfg.SessionEncryptKey)),
+				RedirectURL: "https://admin." + cfg.WebAuthnRPID + "/payments/stripe/callback",
+			})
+		}
 		shippingSettingsHandler := admin.NewShippingSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
 			WithShippitSandbox(shippitSandbox).
 			WithShippitConnector(shippitConnector).
@@ -2101,7 +2111,7 @@ func main() {
 			Logger: log,
 		})
 		giftCardThemeLoaderSF := giftcard.NewStoreThemeLoader(conn, giftCardBrandingSvcSF, cfg.StorefrontBaseURLTemplate)
-		giftCardGatewayResolver := giftcard.NewDBGatewayResolver(conn).WithSecretStore(carrierSecretStore).WithEncryptor(apiKeyEncryptor)
+		giftCardGatewayResolver := giftcard.NewDBGatewayResolver(conn).WithSecretStore(carrierSecretStore).WithEncryptor(apiKeyEncryptor).WithStripePlatformKey(cfg.StripeConnectSecretKey)
 		giftCardSvcSF := giftcard.NewServiceWithMailer(conn, giftCardRepoSF, giftCardMailerSF, giftCardThemeLoaderSF, log).
 			WithGatewayResolver(giftCardGatewayResolver)
 		giftCardSFHandler := storefront.NewGiftCardStorefrontHandler(giftCardSvcSF, log)
@@ -2143,6 +2153,7 @@ func main() {
 
 		// P5b — extended checkout, payment methods, shipping rates, webhooks.
 		checkoutExtHandler := storefront.NewCheckoutExtHandler(conn, orderSvcSF, couponSvc, giftCardSvcSF, apiKeyEncryptor, log).
+			WithStripePlatformKey(cfg.StripeConnectSecretKey).
 			WithManagedShipping(managedShipping).
 			// #230 — this is the handler routes.go actually mounts when
 			// wired, so enforcement here is what stops the oversell.
@@ -2162,6 +2173,7 @@ func main() {
 			WithManagedShipping(managedShipping).
 			WithDelivery(delivery.NewService(conn).WithManualDelivery(cfg.ManualDelivery))
 		webhookHandler := storefront.NewWebhookHandler(conn, orderSvcSF, log).
+			WithStripeConnectWebhookSecret(cfg.StripeConnectWebhookSecret).
 			WithEncryptor(apiKeyEncryptor).
 			WithSecretStore(carrierSecretStore).
 			WithGiftCardService(giftCardSvcSF).
@@ -2201,7 +2213,7 @@ func main() {
 		// block and out of reach here in a mode.Storefront-only process.
 		refundGatewayEnabledSF := os.Getenv("REFUND_GATEWAY_ENABLED") == "true"
 		paymentSvcSF := payment.NewService(payment.NewRepository(conn))
-		refundResolverSF := orderrefund.NewResolver(conn).WithSecretStore(carrierSecretStore).WithEncryptor(apiKeyEncryptor)
+		refundResolverSF := orderrefund.NewResolver(conn).WithSecretStore(carrierSecretStore).WithEncryptor(apiKeyEncryptor).WithStripePlatformKey(cfg.StripeConnectSecretKey)
 		refundCoordinatorSF := orderrefund.NewCoordinator(conn, refundResolverSF, paymentSvcSF, orderSvcSF, orderRepoSF, refundGatewayEnabledSF).WithLogger(log)
 		log.Info("refund coordinator wired (storefront)", "gateway_enabled", refundGatewayEnabledSF)
 

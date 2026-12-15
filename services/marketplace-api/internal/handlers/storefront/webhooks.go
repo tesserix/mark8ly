@@ -60,20 +60,27 @@ type webhookGatewayConfigRow struct {
 	WebhookSecretEncrypted string    `gorm:"column:webhook_secret_encrypted"`
 	Mode                   string    `gorm:"column:mode"`
 	IsActive               bool      `gorm:"column:is_active"`
+	StripeAccountID        *string   `gorm:"column:stripe_account_id"`
+	// signingOverride, when set, verifies with this secret instead of the
+	// row's (Connect events are signed by the platform's Connect endpoint).
+	signingOverride string `gorm:"-"`
 }
 
 func (webhookGatewayConfigRow) TableName() string { return "payment_gateway_configs" }
 
 // WebhookHandler processes provider webhook callbacks.
 type WebhookHandler struct {
-	db          *gorm.DB
-	orderSvc    *order.Service
-	storeCache  *stores.SlugCache     // optional — enables the /webhooks/:storeSlug/:provider scoped route
-	giftCardSvc *giftcard.Service     // optional — when set, gift card checkout events activate cards
-	loyaltySvc  *loyalty.Service      // optional — when set, awards points after payment success
-	notify      *notification.Service // optional — nil-safe; emits payment_received on success
-	docMailer   *orderdoc.Service     // optional — when set, fires the invoice email after a payment succeeds (the "order placed" customer-facing receipt for the buyer)
-	encryptor   crypto.Encryptor      // optional — decrypts payment gateway secret_key_encrypted
+	db *gorm.DB
+	// connectWebhookSecret signs events from sellers' connected Stripe
+	// accounts (the platform Connect endpoint). Empty: Connect events ignored.
+	connectWebhookSecret string
+	orderSvc             *order.Service
+	storeCache           *stores.SlugCache     // optional — enables the /webhooks/:storeSlug/:provider scoped route
+	giftCardSvc          *giftcard.Service     // optional — when set, gift card checkout events activate cards
+	loyaltySvc           *loyalty.Service      // optional — when set, awards points after payment success
+	notify               *notification.Service // optional — nil-safe; emits payment_received on success
+	docMailer            *orderdoc.Service     // optional — when set, fires the invoice email after a payment succeeds (the "order placed" customer-facing receipt for the buyer)
+	encryptor            crypto.Encryptor      // optional — decrypts payment gateway secret_key_encrypted
 	// secretStore, when non-nil, resolves gsm:// references as well as
 	// legacy inline ciphertext. The Encryptor path stays as a fallback
 	// so inline-mode deployments and tests keep working.
@@ -390,6 +397,9 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 
 	// Lazy migration: rewrite legacy inline refs to gsm://.
 	h.maybeRewrapWebhookRow(ctx, cfg, apiKey, secretKey)
+	if cfg.signingOverride != "" {
+		signingSecret = cfg.signingOverride
+	}
 
 	// Instantiate the gateway for verification.
 	gateway, err := payment.NewGateway(provider, apiKey, signingSecret, cfg.Mode)
@@ -407,6 +417,15 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 		h.logError("webhook: signature verification failed",
 			"provider", provider, "err", err)
 		c.JSON(http.StatusOK, gin.H{"status": "rejected"})
+		return
+	}
+
+	// An event signed with this store's secret acts on this store's orders
+	// only: metadata.order_id is set by whoever created the payment.
+	if !h.orderBelongsToStore(ctx, evt.OrderID, cfg.StoreID) {
+		h.logError("webhook: order is not this store's; ignored",
+			"provider", provider, "store_id", cfg.StoreID.String(), "event_id", evt.ProviderEventID)
+		c.JSON(http.StatusOK, gin.H{"status": "ignored"})
 		return
 	}
 
@@ -839,4 +858,21 @@ func (h *WebhookHandler) logError(msg string, args ...any) {
 	if h.logger != nil {
 		h.logger.Error(msg, args...)
 	}
+}
+
+// orderBelongsToStore reports whether orderID is one of storeID's orders. An
+// event without an order id (gift cards, some refunds) is not order-scoped.
+func (h *WebhookHandler) orderBelongsToStore(ctx context.Context, orderID string, storeID uuid.UUID) bool {
+	if orderID == "" {
+		return true
+	}
+	id, err := uuid.Parse(orderID)
+	if err != nil {
+		return false
+	}
+	var ok bool
+	if err := h.db.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM orders WHERE id = ? AND store_id = ?)`, id, storeID).Scan(&ok).Error; err != nil {
+		return false
+	}
+	return ok
 }

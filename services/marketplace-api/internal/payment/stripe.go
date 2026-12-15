@@ -24,7 +24,12 @@ const (
 
 // StripeGateway implements Gateway for Stripe using the REST API.
 type StripeGateway struct {
-	apiKey    string
+	apiKey string
+	// accountID, when set, is a seller's connected Stripe account (Connect
+	// Standard): apiKey is then the platform key and every call acts on the
+	// seller's account through the Stripe-Account header. Direct charges, no
+	// application fee: the money is the seller's.
+	accountID string
 	secretKey string // webhook signing secret
 	mode      string
 	baseURL   string
@@ -46,6 +51,25 @@ func NewStripeGateway(apiKey, secretKey, mode string) *StripeGateway {
 	}
 }
 
+// NewStripeConnectGateway returns a gateway acting on a seller's connected
+// account with the platform's key.
+func NewStripeConnectGateway(platformKey, accountID, mode string) *StripeGateway {
+	g := NewStripeGateway(platformKey, "", mode)
+	g.accountID = accountID
+	return g
+}
+
+// AccountID is the seller's connected Stripe account, or "" for a key-connected seller.
+func (s *StripeGateway) AccountID() string { return s.accountID }
+
+// authorize adds the credentials (and, for a connected seller, the account) to a request.
+func (s *StripeGateway) authorize(req *http.Request) {
+	req.SetBasicAuth(s.apiKey, "")
+	if s.accountID != "" {
+		req.Header.Set("Stripe-Account", s.accountID)
+	}
+}
+
 func (s *StripeGateway) ProviderName() string { return "stripe" }
 
 func (s *StripeGateway) SupportedCountries() []string {
@@ -61,6 +85,7 @@ func (s *StripeGateway) CreateIntent(ctx context.Context, in CreateIntentInput) 
 	form.Set("currency", strings.ToLower(in.CurrencyCode))
 	form.Set("description", in.Description)
 	form.Set("receipt_email", in.CustomerEmail)
+	form.Set("automatic_payment_methods[enabled]", "true")
 	form.Set("metadata[order_id]", in.OrderID)
 	for k, v := range in.Metadata {
 		form.Set(fmt.Sprintf("metadata[%s]", k), v)
@@ -71,7 +96,7 @@ func (s *StripeGateway) CreateIntent(ctx context.Context, in CreateIntentInput) 
 		return nil, fmt.Errorf("stripe: create intent: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.SetBasicAuth(s.apiKey, "")
+	s.authorize(req)
 
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -147,7 +172,7 @@ func (s *StripeGateway) CreateCheckoutSession(ctx context.Context, in CreateChec
 		return nil, fmt.Errorf("stripe: create checkout session: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.SetBasicAuth(s.apiKey, "")
+	s.authorize(req)
 
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -181,7 +206,7 @@ func (s *StripeGateway) CapturePayment(ctx context.Context, captureID string) (*
 	if err != nil {
 		return nil, fmt.Errorf("stripe: capture payment: %w", err)
 	}
-	req.SetBasicAuth(s.apiKey, "")
+	s.authorize(req)
 
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -256,7 +281,7 @@ func (s *StripeGateway) RefundPayment(ctx context.Context, in RefundInput) (*Ref
 		return nil, fmt.Errorf("stripe: refund payment: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.SetBasicAuth(s.apiKey, "")
+	s.authorize(req)
 	if in.IdempotencyKey != "" {
 		req.Header.Set("Idempotency-Key", in.IdempotencyKey)
 	}

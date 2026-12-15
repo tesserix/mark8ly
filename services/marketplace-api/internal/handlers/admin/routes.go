@@ -532,6 +532,19 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.PaymentSettingsHandler.TestConnection)
 			}
+			// Stripe Connect: the seller signs in to their own Stripe account.
+			sc := storeRoute.Group("/settings/stripe-connect")
+			{
+				sc.POST("",
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.PaymentSettingsHandler.StartStripeConnect)
+				sc.POST("/complete",
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.PaymentSettingsHandler.CompleteStripeConnect)
+				sc.DELETE("",
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.PaymentSettingsHandler.DisconnectStripe)
+			}
 		}
 		if deps.ShippingSettingsHandler != nil {
 			ss := storeRoute.Group("/settings/shipping")

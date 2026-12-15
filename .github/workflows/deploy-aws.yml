@@ -131,9 +131,15 @@ jobs:
             key="mark8ly/deploy-diagnostics/$STAGE/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             aws s3 cp --only-show-errors "$diagnostics" "s3://$bucket/$key/stderr.txt" || return 0
             aws s3 cp --only-show-errors "$capture" "s3://$bucket/$key/stdout.txt" || return 0
+            # Paths only: production refuses a build whose tracked files changed after checkout.
+            git -C "$GITHUB_WORKSPACE" status --porcelain --untracked-files=no | aws s3 cp --only-show-errors - "s3://$bucket/$key/git-status.txt" || return 0
             echo "::notice::Diagnostics kept privately in the $STAGE account's SST state bucket under $key/"
           }
           trap 'status=$?; if [ "$status" -ne 0 ]; then keep_diagnostics; fi; rm -f "$capture" "$diagnostics" "$comparison"' EXIT
+          # Production builds refuse a modified tree (scripts/cli-release/version.mjs); say which
+          # tracked files the job changed before the first step that evaluates the config.
+          tree_changes() { git -C "$GITHUB_WORKSPACE" status --porcelain --untracked-files=no | sed "s/^/::warning::tracked file changed before $1: /"; }
+          tree_changes "sst diff"
           if ! npx sst diff --stage "$STAGE" --json > "$capture" 2> "$diagnostics"; then
             echo "::error::Shared database preview failed; diagnostics kept privately (see notice)."
             exit 1

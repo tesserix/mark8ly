@@ -29,6 +29,11 @@ func TestBillingTemplates_NoMissingVariables(t *testing.T) {
 		"percent_off":        "20",
 		"duration_months":    6,
 		"hosted_invoice_url": "https://invoice.stripe.com/i/test",
+		// Merchant mail: the keys notifyNewOrder and the cancel service send.
+		"ends_on":      "14 January 2027",
+		"order_number": "ORD-1042",
+		"order_total":  "AUD 48.00",
+		"order_url":    "https://acme-admin.mark8ly.com/orders/1",
 	}
 
 	for _, key := range billingTemplateKeys {

@@ -59,6 +59,9 @@ var billingSubjects = map[TemplateID]string{
 
 	TemplateMigrationFastPathApproved: `Your migration request for {{.store_name}} is approved`,
 	TemplateMigrationFastPathRejected: `We could not approve the migration request for {{.store_name}}`,
+
+	TemplateSubscriptionCancelled: `Your {{.store_name}} plan is cancelled{{if .ends_on}} from {{.ends_on}}{{end}}`,
+	TemplateNewOrder:              `New order {{.order_number}} on {{.store_name}}`,
 }
 
 // --- HTML fragments -------------------------------------------------
@@ -148,6 +151,15 @@ var billingHTMLFragments = map[TemplateID]string{
 <p>We reviewed the evidence you sent for <strong>{{.store_name}}</strong> and were not able to approve the migration request this time.</p>
 <p>Your store is unaffected — this changes nothing about your current plan, and you can submit a new request with different evidence.</p>
 <p>If you would like to know more about this decision, reply to this email and our team will go through it with you.</p>`,
+
+	TemplateSubscriptionCancelled: `<h1 ` + h1 + `>Your plan is cancelled</h1>
+<p>We have cancelled the plan for <strong>{{.store_name}}</strong>, as you asked.{{if .ends_on}} Your store stays open until <strong>{{.ends_on}}</strong>, and you will not be charged again.{{else}} You will not be charged again.{{end}}</p>
+<p>Changed your mind? Undo the cancellation in your Mark8ly billing settings before then and nothing changes.</p>`,
+
+	TemplateNewOrder: `<h1 ` + h1 + `>You have a new order</h1>
+<p><strong>{{.store_name}}</strong> received order <strong>{{.order_number}}</strong>{{if .order_total}} for <strong>{{.order_total}}</strong>{{end}}.</p>
+<p>Open it to pack and ship it.</p>
+{{if .order_url}}` + ctaOpen + `{{.order_url}}` + ctaMid + `View the order` + ctaClose + `{{end}}`,
 }
 
 // --- text fragments -------------------------------------------------
@@ -284,6 +296,24 @@ We reviewed the evidence you sent for {{.store_name}} and were not able to appro
 Your store is unaffected — this changes nothing about your current plan, and you can submit a new request with different evidence.
 
 If you would like to know more about this decision, reply to this email and our team will go through it with you.
+
+Mark8ly`,
+
+	TemplateSubscriptionCancelled: `Your plan is cancelled
+
+We have cancelled the plan for {{.store_name}}, as you asked.{{if .ends_on}} Your store stays open until {{.ends_on}}, and you will not be charged again.{{else}} You will not be charged again.{{end}}
+
+Changed your mind? Undo the cancellation in your Mark8ly billing settings before then and nothing changes.
+
+Mark8ly`,
+
+	TemplateNewOrder: `You have a new order
+
+{{.store_name}} received order {{.order_number}}{{if .order_total}} for {{.order_total}}{{end}}.
+
+Open it to pack and ship it.{{if .order_url}}
+
+View the order: {{.order_url}}{{end}}
 
 Mark8ly`,
 }

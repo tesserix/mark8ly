@@ -18,6 +18,7 @@ import (
 // invoke them.
 type fakeRepository struct {
 	getPreferencesFn func(ctx context.Context, db *gorm.DB, storeID uuid.UUID) (*NotificationPreferences, error)
+	created          []Notification
 }
 
 func (f *fakeRepository) ListByStore(ctx context.Context, db *gorm.DB, filter ListFilter) (ListResult, error) {
@@ -57,7 +58,8 @@ func (f *fakeRepository) MarkAllReadByCustomer(ctx context.Context, db *gorm.DB,
 }
 
 func (f *fakeRepository) Create(ctx context.Context, db *gorm.DB, n *Notification) error {
-	panic("not implemented")
+	f.created = append(f.created, *n)
+	return nil
 }
 
 func (f *fakeRepository) GetPreferences(ctx context.Context, db *gorm.DB, storeID uuid.UUID) (*NotificationPreferences, error) {
@@ -181,5 +183,35 @@ func TestEmit_TracksNewOrderRegardlessOfPreference(t *testing.T) {
 	want := "order_placed " + tenantID.String() + " " + storeID.String()
 	if len(tracker.events) != 1 || tracker.events[0] != want {
 		t.Fatalf("tracked %v, want [%s]", tracker.events, want)
+	}
+}
+
+type recordingMailer struct{ mailed []NotificationType }
+
+func (r *recordingMailer) MailNotification(_ context.Context, n *Notification) {
+	r.mailed = append(r.mailed, n.Type)
+}
+
+// The email follows the merchant's notification preference: an enabled new
+// order is mailed, a disabled one is neither stored nor mailed.
+func TestCreateIfEnabled_MailsOnlyEnabledMerchantNotifications(t *testing.T) {
+	for _, tc := range []struct {
+		prefs    string
+		wantMail int
+	}{
+		{`{"new_order":true}`, 1},
+		{`{"new_order":false}`, 0},
+	} {
+		repo := &fakeRepository{getPreferencesFn: func(ctx context.Context, db *gorm.DB, sID uuid.UUID) (*NotificationPreferences, error) {
+			return &NotificationPreferences{StoreID: sID, Preferences: json.RawMessage(tc.prefs)}, nil
+		}}
+		mailer := &recordingMailer{}
+		svc := NewService(ServiceConfig{Repo: repo, Mailer: mailer})
+		if _, err := svc.CreateIfEnabled(context.Background(), &Notification{StoreID: uuid.New(), Type: TypeNewOrder}); err != nil {
+			t.Fatal(err)
+		}
+		if len(mailer.mailed) != tc.wantMail {
+			t.Fatalf("prefs %s: mailed %d, want %d", tc.prefs, len(mailer.mailed), tc.wantMail)
+		}
 	}
 }

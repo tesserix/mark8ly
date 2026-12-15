@@ -64,8 +64,8 @@ test("every public asset the homepage names exists", () => {
 test("the hero carries the video and never the demo store", () => {
   const src = codeOnly(read(HOMEPAGE));
   const hero = src.slice(src.indexOf("function Hero()"), src.indexOf("function HowItWorks()"));
-  expect(hero).toContain('<source src="/video/tour.mp4" type="video/mp4" />');
-  expect(hero).toContain('poster="/video/tour-poster.jpg"');
+  expect(hero).toContain('<source src="/video/mark8ly-guided-onboarding-v3.mp4" type="video/mp4" />');
+  expect(hero).toContain('poster="/video/mark8ly-guided-onboarding-v3.jpg"');
   expect(hero).toContain('preload="metadata"');
   expect(hero).toMatch(/^\s*controls$/m);
   expect(hero).not.toMatch(/autoplay/i);
@@ -73,7 +73,7 @@ test("the hero carries the video and never the demo store", () => {
   expect(hero).not.toContain("<Image");
   expect(hero).toContain("See an example shop");
   expect(hero).toContain('<p className="mt-5 text-base text-foreground">{HERO.terms}</p>');
-  expect(hero).toContain("How it works · 32-second video");
+  expect(hero).toContain("How it works · 57-second video");
   expect(hero).not.toContain("▶");
 });
 
@@ -85,25 +85,31 @@ test("each how-it-works step is one short line", () => {
   expect(src).not.toContain("Connect your payment provider");
 });
 
-test("captions show without being turned on", () => {
+test("captions are available without covering the narrated film by default", () => {
   const src = codeOnly(read(HOMEPAGE));
   const track = src.slice(src.indexOf("<track"), src.indexOf("/>", src.indexOf("<track")));
-  expect(track).toContain('src="/video/tour.en.vtt"');
-  expect(track).toMatch(/\bdefault\b/);
+  expect(track).toContain('src="/video/mark8ly-guided-onboarding-v3.en.vtt"');
+  expect(track).not.toMatch(/\bdefault\b/);
 });
 
 test("the structured data describes the new film", () => {
   const src = codeOnly(read(HOMEPAGE));
   expect(src).toContain('name: "How Mark8ly works"');
-  expect(src).toContain('duration: "PT32S"');
+  expect(src).toContain('duration: "PT57S"');
   expect(src).not.toContain('duration: "PT1M"');
-  expect(src).toContain("How it works · 32-second video");
+  expect(src).toContain("How it works · 57-second video");
+  expect(src).toContain('contentUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v3.mp4`');
+  expect(src).toContain('thumbnailUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v3.jpg`');
 });
 
 test("the film stays small and the captions never name the demo store", () => {
   const dir = path.join(REPO_ROOT, "apps/onboarding/public/video");
-  expect(statSync(path.join(dir, "tour.mp4")).size).toBeLessThanOrEqual(6 * 1024 * 1024);
-  expect(readFileSync(path.join(dir, "tour.en.vtt"), "utf8")).not.toMatch(/bondi|demo/i);
+  expect(statSync(path.join(dir, "mark8ly-guided-onboarding-v3.mp4")).size).toBeLessThanOrEqual(6 * 1024 * 1024);
+  const captions = readFileSync(path.join(dir, "mark8ly-guided-onboarding-v3.en.vtt"), "utf8");
+  expect(captions).toMatch(/^WEBVTT\n/);
+  expect(captions).toContain("Just share your catalogue,");
+  expect(captions).toContain("at no additional onboarding cost.");
+  expect(captions).not.toMatch(/bondi|demo/i);
 });
 
 test("small grey print meets 4.5:1 contrast on the page background", () => {

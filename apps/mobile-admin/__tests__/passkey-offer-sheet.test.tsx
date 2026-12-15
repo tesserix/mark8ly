@@ -4,12 +4,17 @@ import { PasskeyOfferSheet } from '@/components/auth/PasskeyOfferSheet';
 import { armPasskeyOffer } from '@/lib/passkey-offer';
 
 // The ui barrel pulls in lucide's ESM build, which jest does not transform.
+jest.mock('react-native-safe-area-context', () => {
+  const mock = require('react-native-safe-area-context/jest/mock');
+  return { __esModule: true, ...mock.default };
+});
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 
 const mockRegister = jest.fn();
 const mockEligible = jest.fn();
 const mockPresent = jest.fn();
 const mockDismiss = jest.fn();
+const mockSnapPoints = jest.fn();
 
 // The shared mock renders children unconditionally; this one also records
 // present/dismiss so the offer's show and hide are observable.
@@ -19,7 +24,8 @@ jest.mock('@gorhom/bottom-sheet', () => {
     BottomSheetBackdrop: () => null,
     BottomSheetScrollView: ({ children }: { children: React.ReactNode }) => children,
     BottomSheetModal: React.forwardRef(
-      ({ children }: { children: React.ReactNode }, ref: React.Ref<unknown>) => {
+      ({ children, snapPoints }: { children: React.ReactNode; snapPoints: unknown }, ref: React.Ref<unknown>) => {
+        mockSnapPoints(snapPoints);
         React.useImperativeHandle(ref, () => ({ present: mockPresent, dismiss: mockDismiss }));
         return children;
       },
@@ -111,4 +117,15 @@ it('shows the generic copy for an unexpected failure', async () => {
   const view = render(<PasskeyOfferSheet />);
   fireEvent.press(view.getByLabelText('Set up'));
   await view.findByText('Something went wrong. Try again later.');
+});
+
+// A fixed "36%" left empty space under the buttons on tall iPhones; the sheet
+// is now exactly as tall as what it shows, plus the grabber.
+it('sizes the sheet to its measured content', async () => {
+  mockEligible.mockResolvedValue(true);
+  const { getByTestId } = render(<PasskeyOfferSheet />);
+  act(() => armPasskeyOffer());
+  await waitFor(() => expect(mockPresent).toHaveBeenCalled());
+  fireEvent(getByTestId('passkey-offer-content'), 'layout', { nativeEvent: { layout: { height: 220 } } });
+  expect(mockSnapPoints).toHaveBeenLastCalledWith([244]);
 });

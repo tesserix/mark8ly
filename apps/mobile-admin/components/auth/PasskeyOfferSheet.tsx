@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   BottomSheetBackdrop,
   BottomSheetModal,
@@ -31,6 +32,9 @@ const Backdrop = BottomSheetBackdrop as unknown as ComponentType<
     style?: StyleProp<ViewStyle>;
   }
 >;
+// gorhom's grabber area above the content (same value as ActionSheet).
+const HANDLE_HEIGHT = 24;
+
 const ScrollBody = BottomSheetScrollView as unknown as ComponentType<{
   contentContainerStyle?: StyleProp<ViewStyle>;
   children?: ReactNode;
@@ -110,18 +114,33 @@ export function PasskeyOfferSheet() {
   );
 
   const done = phase === "added" || phase === "already";
+  // Sized to what it shows: a fixed "36%" left empty space under the buttons
+  // on tall iPhones. Measured, not gorhom's enableDynamicSizing, which renders
+  // our sheets at zero height on device (see ActionSheet).
+  const [contentHeight, setContentHeight] = useState(0);
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const onContentLayout = useCallback((e: LayoutChangeEvent) => setContentHeight(e.nativeEvent.layout.height), []);
+  const snapPoints = contentHeight
+    ? [Math.min(contentHeight + HANDLE_HEIGHT, windowHeight - insets.top - theme.spacing.xxl)]
+    : ["36%"];
 
   return (
     <BottomSheetModal
       {...sheetChrome}
       ref={modalRef}
-      snapPoints={["36%"]}
+      snapPoints={snapPoints}
       enablePanDownToClose={!busy}
       enableDynamicSizing={false}
       onDismiss={onDismiss}
       backdropComponent={renderBackdrop}
     >
-      <ScrollBody contentContainerStyle={styles.root}>
+      <ScrollBody>
+        <View
+          testID="passkey-offer-content"
+          onLayout={onContentLayout}
+          style={[styles.root, { paddingBottom: Math.max(insets.bottom, theme.spacing.lg) }]}
+        >
         {done ? (
           <Text preset="body" color="text" accessibilityRole="alert">
             {phase === "added" ? "Passkey added." : "You already have a passkey on this device."}
@@ -151,12 +170,13 @@ export function PasskeyOfferSheet() {
             </>
           )}
         </SheetActions>
+        </View>
       </ScrollBody>
     </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { padding: theme.spacing.lg, gap: theme.spacing.md, paddingBottom: theme.spacing.xxl },
+  root: { padding: theme.spacing.lg, gap: theme.spacing.md },
   backdrop: { backgroundColor: theme.colors.overlay },
 });

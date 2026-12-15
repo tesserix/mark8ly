@@ -11,6 +11,7 @@ import {
 } from "@/lib/api/settings-api";
 import { PaymentSettingsClient } from "@/components/settings/PaymentSettingsClient";
 import { WatchHowLink } from "@/components/support/WatchHowLink";
+import { razorpayWebhookUrl } from "@/lib/settings/razorpay-keys";
 
 /**
  * /settings/payments — payment gateway + tax configuration.
@@ -51,6 +52,10 @@ export default async function PaymentSettingsPage() {
             userId={userId}
             tenantId={tenantId}
             editable={editable}
+            razorpayWebhookUrl={razorpayWebhookUrl(
+              process.env.NEXT_PUBLIC_MARKETING_URL || "https://mark8ly.com",
+              currentStore.slug,
+            )}
           />
         ) : (
           <p className="text-sm text-danger">
@@ -66,11 +71,13 @@ async function PaymentSettingsContent({
   userId,
   tenantId,
   editable,
+  razorpayWebhookUrl,
 }: {
   storeId: string;
   userId: string;
   tenantId: string;
   editable: boolean;
+  razorpayWebhookUrl: string;
 }) {
   const session = { userId, tenantId };
   const [supported, configs, taxConfig] = await Promise.all([
@@ -96,6 +103,7 @@ async function PaymentSettingsContent({
         configs={configs}
         editable={editable}
         taxConfig={taxConfig}
+        razorpayWebhookUrl={razorpayWebhookUrl}
       />
     </>
   );

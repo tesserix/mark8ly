@@ -2,6 +2,7 @@ package storefront
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -88,5 +89,29 @@ func TestDecryptAPIKey_EmptyReference(t *testing.T) {
 	}
 	if got != "" {
 		t.Errorf("plaintext = %q, want empty", got)
+	}
+}
+
+// A gateway row with no webhook secret and no API secret must not verify
+// anything: an empty HMAC key lets anyone compute a valid signature.
+func TestRazorpaySigningSecret_RefusesEmptySecret(t *testing.T) {
+	h := (&WebhookHandler{}).WithSecretStore(carriersecrets.NewFakeStore(crypto.NewNoopEncryptor()))
+	if _, err := h.razorpaySigningSecret(context.Background(), webhookGatewayConfigRow{}); !errors.Is(err, errNoSigningSecret) {
+		t.Fatalf("err = %v, want errNoSigningSecret", err)
+	}
+}
+
+func TestRazorpaySigningSecret_PrefersWebhookSecret(t *testing.T) {
+	enc := crypto.NewNoopEncryptor()
+	h := &WebhookHandler{encryptor: enc}
+	wh, _ := enc.Encrypt("webhook-secret")
+	sk, _ := enc.Encrypt("api-secret")
+	got, err := h.razorpaySigningSecret(context.Background(), webhookGatewayConfigRow{WebhookSecretEncrypted: wh, SecretKeyEncrypted: sk})
+	if err != nil || got != "webhook-secret" {
+		t.Fatalf("got %q %v", got, err)
+	}
+	got, err = h.razorpaySigningSecret(context.Background(), webhookGatewayConfigRow{SecretKeyEncrypted: sk})
+	if err != nil || got != "api-secret" {
+		t.Fatalf("fallback got %q %v", got, err)
 	}
 }

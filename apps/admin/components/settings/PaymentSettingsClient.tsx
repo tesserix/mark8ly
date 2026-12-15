@@ -17,6 +17,7 @@ import type {
 } from "@/lib/api/settings-api";
 import { ProviderCard } from "./ProviderCard";
 import { PaymentConfigForm } from "./PaymentConfigForm";
+import { RazorpayGuide } from "./RazorpayGuide";
 import { paymentReadinessFor } from "@/lib/settings/payments-readiness";
 import { TaxJarConfigForm } from "./TaxJarConfigForm";
 import {
@@ -28,6 +29,8 @@ interface PaymentSettingsClientProps {
   supported: SupportedProviders;
   configs: PaymentConfig[];
   editable: boolean;
+  /** The store's Razorpay webhook URL, shown in the setup guide. */
+  razorpayWebhookUrl?: string;
   taxConfig: TaxConfig | null;
 }
 
@@ -36,6 +39,7 @@ export function PaymentSettingsClient({
   configs,
   editable,
   taxConfig,
+  razorpayWebhookUrl,
 }: PaymentSettingsClientProps) {
   const router = useRouter();
 
@@ -124,12 +128,17 @@ export function PaymentSettingsClient({
                 }
               >
                 {editable ? (
+                  <>
+                  {provider === "razorpay" && !cfg?.is_active && razorpayWebhookUrl && (
+                    <RazorpayGuide webhookUrl={razorpayWebhookUrl} />
+                  )}
                   <PaymentConfigForm
                     provider={provider}
                     initialMode={cfg?.mode}
                     initialIsActive={cfg?.is_active ?? false}
                     hasWebhookSecret={Boolean(cfg?.webhook_secret)}
                   />
+                  </>
                 ) : (
                   <p className="text-sm text-foreground-tertiary">
                     You do not have permission to edit this configuration.

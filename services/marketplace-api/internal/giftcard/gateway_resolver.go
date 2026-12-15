@@ -17,11 +17,12 @@ import (
 // product checkout flow so gift card purchases hit the same credentials
 // the store already configured (admin → Settings → Payments).
 type paymentGatewayConfigRow struct {
-	Provider  string `gorm:"column:provider"`
-	APIKey    string `gorm:"column:api_key_encrypted"`
-	SecretKey string `gorm:"column:secret_key_encrypted"`
-	Mode      string `gorm:"column:mode"`
-	IsActive  bool   `gorm:"column:is_active"`
+	Provider        string `gorm:"column:provider"`
+	APIKey          string `gorm:"column:api_key_encrypted"`
+	SecretKey       string `gorm:"column:secret_key_encrypted"`
+	StripeAccountID string `gorm:"column:stripe_account_id"`
+	Mode            string `gorm:"column:mode"`
+	IsActive        bool   `gorm:"column:is_active"`
 }
 
 func (paymentGatewayConfigRow) TableName() string { return "payment_gateway_configs" }
@@ -35,6 +36,9 @@ type DBGatewayResolver struct {
 	// *_encrypted columns ("gsm://..." once rewrapped, legacy inline
 	// "aes:" before). They are never usable as credentials as-is.
 	secretStore carriersecrets.Store
+	// stripePlatformKey is the platform's Stripe key, used on sellers'
+	// connected accounts (Connect rows have no keys of their own).
+	stripePlatformKey string
 	// encryptor is the fallback for inline-mode deployments.
 	encryptor crypto.Encryptor
 }
@@ -42,6 +46,12 @@ type DBGatewayResolver struct {
 // WithSecretStore wires the credential resolver. Chainable.
 func (r *DBGatewayResolver) WithSecretStore(s carriersecrets.Store) *DBGatewayResolver {
 	r.secretStore = s
+	return r
+}
+
+// WithStripePlatformKey sets the platform key for connected Stripe accounts. Chainable.
+func (r *DBGatewayResolver) WithStripePlatformKey(k string) *DBGatewayResolver {
+	r.stripePlatformKey = k
 	return r
 }
 
@@ -100,7 +110,7 @@ func (r *DBGatewayResolver) ResolveCheckoutGateway(ctx context.Context, storeID 
 		return nil, fmt.Errorf("giftcard: resolve %s secret_key: %w", provider, err)
 	}
 
-	gw, err := payment.NewGateway(provider, apiKey, secretKey, cfg.Mode)
+	gw, err := payment.NewGatewayForConfig(provider, apiKey, secretKey, cfg.Mode, cfg.StripeAccountID, r.stripePlatformKey)
 	if err != nil {
 		return nil, fmt.Errorf("giftcard: gateway init: %w", err)
 	}

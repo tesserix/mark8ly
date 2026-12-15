@@ -83,7 +83,7 @@ export function TermsContent() {
         </p>
         <p>
           <strong>After the free period:</strong> one plan, Studio, at
-          $19 a month billed monthly, or $15 a month billed yearly
+          $19 a month billed monthly, or $15.17 a month billed yearly
           ($182 a year). Anything larger is arranged with us directly. No extra platform transaction fees from Mark8ly.
           Upgrades prorate; downgrades take effect at the end of your
           current period. Cancel any time.

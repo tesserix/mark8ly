@@ -26,7 +26,7 @@ read -r subnet_group sg pg < <(aws rds describe-db-instances --db-instance-ident
 
 tunnels=()
 cleanup() {
-  for t in "${tunnels[@]}"; do pkill -P "$t" 2>/dev/null; kill "$t" 2>/dev/null || true; done
+  for t in "${tunnels[@]}"; do pkill -P "$t" 2>/dev/null; kill "$t" 2>/dev/null || true; wait "$t" 2>/dev/null || true; done
   if aws rds describe-db-instances --db-instance-identifier "$scratch" >/dev/null 2>&1; then
     echo "deleting $scratch"
     aws rds delete-db-instance --db-instance-identifier "$scratch" --skip-final-snapshot --delete-automated-backups >/dev/null
@@ -35,6 +35,7 @@ cleanup() {
 trap cleanup EXIT
 
 start=$(date +%s)
+restore_time=$(aws rds describe-db-instances --db-instance-identifier "$src" --query 'DBInstances[0].LatestRestorableTime' --output text)
 echo "restoring $src (latest restorable time) into $scratch"
 aws rds restore-db-instance-to-point-in-time \
   --source-db-instance-identifier "$src" --target-db-instance-identifier "$scratch" \
@@ -42,7 +43,6 @@ aws rds restore-db-instance-to-point-in-time \
   --db-subnet-group-name "$subnet_group" --vpc-security-group-ids "$sg" --db-parameter-group-name "$pg" \
   --no-multi-az --no-publicly-accessible --no-deletion-protection --backup-retention-period 0 \
   --tags Key=purpose,Value=restore-drill Key=product,Value=mark8ly >/dev/null
-restore_time=$(aws rds describe-db-instances --db-instance-identifier "$scratch" --query 'DBInstances[0].InstanceCreateTime' --output text)
 aws rds wait db-instance-available --db-instance-identifier "$scratch"
 ready=$(date +%s)
 echo "available after $(( (ready - start) / 60 )) min"
@@ -79,7 +79,7 @@ live=$(run $live_port)
 restored=$(run $scratch_port)
 
 echo
-echo "restore point: $restore_time (instance creation; data is from the latest restorable time)"
+echo "restore point: $restore_time (latest restorable time when the drill started)"
 printf '%-20s %-28s %-28s\n' table live restored
 paste -d'|' <(echo "$live") <(echo "$restored" | cut -d'|' -f2) | while IFS='|' read -r t l r; do
   printf '%-20s %-28s %-28s\n' "$t" "$l" "$r"

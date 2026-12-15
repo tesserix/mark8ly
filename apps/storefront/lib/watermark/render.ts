@@ -32,6 +32,9 @@ export async function prepareLogo(bytes: Buffer): Promise<Buffer> {
   return sharp(bytes, { limitInputPixels: 16_000_000 }).resize(512, 512, { fit: "inside" }).png().toBuffer();
 }
 
+/** Largest PNG body sent as PNG: 6 MB response limit, base64 (x4/3), headroom for headers. */
+export const MAX_PNG_BYTES = 3_500_000;
+
 export async function renderWatermarked(
   src: Buffer,
   o: {
@@ -43,7 +46,7 @@ export async function renderWatermarked(
     direction?: WatermarkDirection;
     mark: { kind: "logo"; png: Buffer } | { kind: "text"; text: string };
   },
-): Promise<{ body: Buffer; contentType: "image/png" | "image/jpeg" }> {
+): Promise<{ body: Buffer; contentType: "image/png" | "image/jpeg" | "image/webp" }> {
   // No try/catch: any sharp error must propagate so the route fails closed.
   const input = () => sharp(src, { limitInputPixels: 50_000_000 });
   const { format } = await input().metadata();
@@ -67,7 +70,18 @@ export async function renderWatermarked(
         : o.mark,
   });
   const marked = sharp(data, { raw: info }).composite([{ input: Buffer.from(svg) }]);
-  return format === "png"
-    ? { body: await marked.png().toBuffer(), contentType: "image/png" }
-    : { body: await marked.flatten({ background: "#fff" }).jpeg({ quality: 82, mozjpeg: true }).toBuffer(), contentType: "image/jpeg" };
+  if (format !== "png") {
+    return { body: await marked.flatten({ background: "#fff" }).jpeg({ quality: 82, mozjpeg: true }).toBuffer(), contentType: "image/jpeg" };
+  }
+  const png = await marked.png({ compressionLevel: 9 }).toBuffer();
+  // A photo saved as PNG can encode to several MB at 1600 px. Lambda caps a response at 6 MB
+  // after base64, so anything near that goes out as WebP, which keeps transparency.
+  if (png.byteLength <= MAX_PNG_BYTES) return { body: png, contentType: "image/png" };
+  // Step quality down until it fits; the last step is returned whatever its size.
+  let webp = png;
+  for (const quality of [85, 70, 50]) {
+    webp = await marked.clone().webp({ quality, alphaQuality: 90 }).toBuffer();
+    if (webp.byteLength <= MAX_PNG_BYTES) break;
+  }
+  return { body: webp, contentType: "image/webp" };
 }

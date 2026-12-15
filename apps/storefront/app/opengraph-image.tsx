@@ -8,7 +8,8 @@ import {
   normalizeStorefrontTheme,
 } from "@repo/ui/storefront-theme";
 
-export const runtime = "edge";
+// Node runtime: the AWS (OpenNext) server bundle has no edge entry point, so `runtime = "edge"`
+// answered every preview with a 500 (Cannot find module .../app-edge-has-no-entrypoint).
 export const alt = "Mark8ly store";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";

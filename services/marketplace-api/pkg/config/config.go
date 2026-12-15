@@ -133,6 +133,14 @@ type Config struct {
 	PostHogEnvironment         string `envconfig:"POSTHOG_ENVIRONMENT" default:""`
 	StripeBillingWebhookSecret string `envconfig:"STRIPE_BILLING_WEBHOOK_SECRET" default:""`
 
+	// Stripe Connect (sellers connect their own Stripe account by OAuth).
+	// The platform secret key, the OAuth client id (ca_…) and the Connect
+	// webhook endpoint's signing secret, all from SSM. Connect is off until
+	// all three are set.
+	StripeConnectSecretKey     string `envconfig:"STRIPE_CONNECT_SECRET_KEY" default:""`
+	StripeConnectClientID      string `envconfig:"STRIPE_CONNECT_CLIENT_ID" default:""`
+	StripeConnectWebhookSecret string `envconfig:"STRIPE_CONNECT_WEBHOOK_SECRET" default:""`
+
 	// Plan-catalog read from Tesserix platform-api (#304). The console
 	// publishes the catalog and platform-api serves it; these configure the
 	// parallel run that compares it against the one compiled into
@@ -944,4 +952,9 @@ func trimList(in []string) []string {
 		}
 	}
 	return out
+}
+
+// StripeConnectEnabled reports whether sellers can connect Stripe by OAuth.
+func (c Config) StripeConnectEnabled() bool {
+	return c.StripeConnectSecretKey != "" && c.StripeConnectClientID != "" && c.StripeConnectWebhookSecret != ""
 }

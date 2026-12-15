@@ -33,6 +33,25 @@ func NewGateway(provider, apiKey, secretKey, mode string) (Gateway, error) {
 	}
 }
 
+// NewGatewayForConfig builds the gateway for a stored config row. A Stripe row
+// with a connected account uses the platform key on that account; every
+// other row uses its own keys.
+func NewGatewayForConfig(provider, apiKey, secretKey, mode, stripeAccountID, platformKey string) (Gateway, error) {
+	if strings.EqualFold(provider, "stripe") && stripeAccountID != "" {
+		if platformKey == "" {
+			return nil, fmt.Errorf("payment: stripe account %s connected but the platform key is not configured", stripeAccountID)
+		}
+		g, err := NewGateway(provider, platformKey, secretKey, mode)
+		if err != nil {
+			return nil, err
+		}
+		sg := g.(*StripeGateway)
+		sg.accountID = stripeAccountID
+		return sg, nil
+	}
+	return NewGateway(provider, apiKey, secretKey, mode)
+}
+
 // ResolveForCountry filters the provided gateways to those that support
 // the given ISO 3166-1 alpha-2 country code. The order of the input
 // slice is preserved so callers can express preference via ordering.

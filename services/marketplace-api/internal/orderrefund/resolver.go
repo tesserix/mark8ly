@@ -39,6 +39,9 @@ type Resolver struct {
 	// an opaque reference — "gsm://..." once rewrapped, legacy inline
 	// "aes:" ciphertext before that — so they are NEVER usable as-is.
 	secretStore carriersecrets.Store
+	// stripePlatformKey is the platform's Stripe key, used on sellers'
+	// connected accounts (Connect rows have no keys of their own).
+	stripePlatformKey string
 	// encryptor is the fallback for inline-mode deployments with no Store.
 	encryptor crypto.Encryptor
 }
@@ -53,6 +56,12 @@ func NewResolver(db *gorm.DB) *Resolver { return &Resolver{db: db} }
 // WithSecretStore wires the credential resolver. Chainable.
 func (r *Resolver) WithSecretStore(s carriersecrets.Store) *Resolver {
 	r.secretStore = s
+	return r
+}
+
+// WithStripePlatformKey sets the platform key for connected Stripe accounts. Chainable.
+func (r *Resolver) WithStripePlatformKey(k string) *Resolver {
+	r.stripePlatformKey = k
 	return r
 }
 
@@ -133,10 +142,11 @@ func (r *Resolver) PaymentContextForOrder(ctx context.Context, orderID uuid.UUID
 // gatewayConfigRow is a read-only projection of payment_gateway_configs
 // used to instantiate the correct payment.Gateway for a store+provider.
 type gatewayConfigRow struct {
-	Provider  string `gorm:"column:provider"`
-	APIKey    string `gorm:"column:api_key_encrypted"`
-	SecretKey string `gorm:"column:secret_key_encrypted"`
-	Mode      string `gorm:"column:mode"`
+	Provider        string `gorm:"column:provider"`
+	APIKey          string `gorm:"column:api_key_encrypted"`
+	SecretKey       string `gorm:"column:secret_key_encrypted"`
+	StripeAccountID string `gorm:"column:stripe_account_id"`
+	Mode            string `gorm:"column:mode"`
 }
 
 func (gatewayConfigRow) TableName() string { return "payment_gateway_configs" }
@@ -165,5 +175,5 @@ func (r *Resolver) GatewayFor(ctx context.Context, storeID uuid.UUID, provider s
 	if err != nil {
 		return nil, fmt.Errorf("orderrefund: resolve %s secret_key: %w", provider, err)
 	}
-	return payment.NewGateway(provider, apiKey, secretKey, cfg.Mode)
+	return payment.NewGatewayForConfig(provider, apiKey, secretKey, cfg.Mode, cfg.StripeAccountID, r.stripePlatformKey)
 }

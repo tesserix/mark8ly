@@ -99,9 +99,8 @@ func (h *PaymentMethodsHandler) maybeRewrapRow(ctx context.Context, cfg paymentG
 type paymentMethodResponse struct {
 	Provider string   `json:"provider"`
 	Methods  []string `json:"methods"`
-	// PublicKey is the provider's publishable key (Razorpay key_id /
-	// Stripe publishable key) — needed by client-side checkout widgets.
-	// Razorpay treats key_id as fully public; safe to expose.
+	// PublicKey is the key a client-side checkout widget needs: only
+	// Razorpay's Key ID, which Razorpay treats as public. See publicKeyFor.
 	PublicKey string `json:"public_key,omitempty"`
 	Mode      string `json:"mode,omitempty"`
 }
@@ -173,7 +172,7 @@ func (h *PaymentMethodsHandler) ListPaymentMethods(c *gin.Context) {
 		result = append(result, paymentMethodResponse{
 			Provider:  cfg.Provider,
 			Methods:   methodsForProvider(cfg.Provider),
-			PublicKey: pubKey,
+			PublicKey: publicKeyFor(cfg.Provider, pubKey),
 			Mode:      cfg.Mode,
 		})
 	}
@@ -214,6 +213,16 @@ func sortByPreference(methods []paymentMethodResponse, preference []string) {
 }
 
 // methodsForProvider returns the payment methods available for a provider.
+// publicKeyFor returns the stored key only when it is meant to be public.
+// For Stripe the stored api_key is the seller's SECRET key, so it is never
+// sent to the browser: Stripe checkout is a hosted redirect that needs none.
+func publicKeyFor(provider, storedKey string) string {
+	if provider == "razorpay" {
+		return storedKey
+	}
+	return ""
+}
+
 func methodsForProvider(provider string) []string {
 	switch provider {
 	case "stripe":

@@ -198,7 +198,7 @@ export const GUIDES: ReadonlyArray<Guide> = [
     eyebrow: "Guide",
     heading: "How to accept UPI payments online",
     lede: "In India, the sale is won or lost on the payment screen. Here's how UPI actually works for an online store, what it costs, and how to make sure a customer who wants to pay by UPI can — in one tap.",
-    updated: "2026-07-01",
+    updated: "2026-12-15",
     readingMinutes: 5,
     blocks: [
       {
@@ -248,6 +248,10 @@ export const GUIDES: ReadonlyArray<Guide> = [
       {
         type: "p",
         text: "You don't need to be technical to accept UPI online. On Mark8ly, UPI, wallets, and cards are built into the checkout from the start — nothing region-locked to work around — and there's no platform fee on the sale. If you're selling to customers in India, that combination is the difference between a payment screen that converts and one that leaks.",
+      },
+      {
+        type: "p",
+        text: "Setting up takes one Razorpay account in your own name. In Mark8ly, open Settings → Payments: the Razorpay card walks you through opening the account, finishing KYC, generating your Key ID and Key Secret, and adding the webhook. When you save the keys, Mark8ly checks them with Razorpay straight away, so a wrong or test key shows up before your first customer, not after.",
       },
       {
         type: "p",

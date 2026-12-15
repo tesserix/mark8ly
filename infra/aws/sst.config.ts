@@ -1165,6 +1165,8 @@ export default $config({
             ...(tesserixUrl ? { TESSERIX_PLATFORM_API_URL: tesserixUrl } : {}),
             NEXT_PUBLIC_ADMIN_URL: `https://admin.${base}`,
             NEXT_PUBLIC_MARKETING_URL: `https://${base}`,
+            // Shows "Connect with Stripe" in Settings → Payments (read at request time).
+            STRIPE_CONNECT_ENABLED: STRIPE_CONNECT[stage] ? "true" : "false",
             ...sessionCookie,
           },
           {

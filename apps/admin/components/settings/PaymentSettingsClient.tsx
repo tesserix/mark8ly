@@ -18,6 +18,7 @@ import type {
 import { ProviderCard } from "./ProviderCard";
 import { PaymentConfigForm } from "./PaymentConfigForm";
 import { RazorpayGuide } from "./RazorpayGuide";
+import { StripeConnectPanel } from "./StripeConnectPanel";
 import { paymentReadinessFor } from "@/lib/settings/payments-readiness";
 import { TaxJarConfigForm } from "./TaxJarConfigForm";
 import {
@@ -31,6 +32,8 @@ interface PaymentSettingsClientProps {
   editable: boolean;
   /** The store's Razorpay webhook URL, shown in the setup guide. */
   razorpayWebhookUrl?: string;
+  /** Stripe Connect is on for this stage (sellers connect by signing in). */
+  stripeConnectEnabled?: boolean;
   taxConfig: TaxConfig | null;
 }
 
@@ -40,6 +43,7 @@ export function PaymentSettingsClient({
   editable,
   taxConfig,
   razorpayWebhookUrl,
+  stripeConnectEnabled = false,
 }: PaymentSettingsClientProps) {
   const router = useRouter();
 
@@ -132,12 +136,15 @@ export function PaymentSettingsClient({
                   {provider === "razorpay" && !cfg?.is_active && razorpayWebhookUrl && (
                     <RazorpayGuide webhookUrl={razorpayWebhookUrl} />
                   )}
+                  {provider === "stripe" && stripeConnectEnabled && <StripeConnectPanel config={cfg} />}
+                  {!(provider === "stripe" && cfg?.connection === "connect") && (
                   <PaymentConfigForm
                     provider={provider}
                     initialMode={cfg?.mode}
                     initialIsActive={cfg?.is_active ?? false}
                     hasWebhookSecret={Boolean(cfg?.webhook_secret)}
                   />
+                  )}
                   </>
                 ) : (
                   <p className="text-sm text-foreground-tertiary">

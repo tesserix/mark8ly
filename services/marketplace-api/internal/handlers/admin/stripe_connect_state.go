@@ -19,7 +19,10 @@ type connectState struct {
 	StoreID  string `json:"s"`
 	TenantID string `json:"t"`
 	UserID   string `json:"u"`
-	Expires  int64  `json:"e"`
+	// Slug lets the admin callback (on the canonical host) send the seller
+	// back to {slug}-admin; it is routing only, and is signed like the rest.
+	Slug    string `json:"g"`
+	Expires int64  `json:"e"`
 }
 
 var errInvalidConnectState = errors.New("stripe connect: invalid or expired state")

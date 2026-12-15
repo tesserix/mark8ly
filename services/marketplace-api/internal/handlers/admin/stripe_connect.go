@@ -57,7 +57,7 @@ func (h *PaymentSettingsHandler) StartStripeConnect(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "validation_failed", "message": "Stripe is not offered for stores in " + store.CountryCode + "."})
 		return
 	}
-	state := signConnectState(h.connect.StateKey, connectState{StoreID: store.ID, TenantID: store.TenantID, UserID: c.GetString("user_id")}, time.Now())
+	state := signConnectState(h.connect.StateKey, connectState{StoreID: store.ID, TenantID: store.TenantID, UserID: c.GetString("user_id"), Slug: store.Slug}, time.Now())
 	q := url.Values{
 		"response_type": {"code"},
 		"client_id":     {h.connect.ClientID},

@@ -449,6 +449,8 @@ var (
 		"marketplace config: ENCRYPTION_MODE must be \"aes\" when ENV != \"dev\" (noop stores merchant provider secrets as base64)")
 	ErrEncryptionKeyRequired = errors.New(
 		"marketplace config: ENCRYPTION_KEY must be set when ENCRYPTION_MODE=aes")
+	ErrAuditIngestSecretRequired = errors.New(
+		"marketplace config: AUDIT_INGEST_SECRET must be set when ENV != \"dev\" and MODE serves admin routes (it gates /internal audit ingest and the tenant purge)")
 	ErrStorefrontKeyRequired = errors.New(
 		"marketplace config: MARKETPLACE_STOREFRONT_KEY must be set when ENV != \"dev\" and MODE serves storefront routes (RequireStorefrontKey gates the whole /storefront/stores/* surface)")
 
@@ -653,6 +655,11 @@ func (c *Config) Validate() error {
 	// class of mistake into a crash-loop on the first deploy.
 	if parsedMode, err := mode.Parse(c.Mode); err == nil && parsedMode.RunsStorefront() && c.StorefrontKey == "" {
 		return ErrStorefrontKeyRequired
+	}
+	// The admin engine mounts audit ingest and the tenant purge on this secret, and their
+	// middleware passes everything when it is empty.
+	if parsedMode, err := mode.Parse(c.Mode); err == nil && parsedMode.RunsAdmin() && c.AuditIngestSecret == "" {
+		return ErrAuditIngestSecretRequired
 	}
 	return nil
 }

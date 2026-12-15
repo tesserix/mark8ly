@@ -27,6 +27,9 @@ const TESSERIX_PLATFORM_API = {
   // lookup keys (or the reverse) fails closed, but only once a merchant tries to pay. It is live.
   catalogMode: "live" as "test" | "live",
 };
+// Production alarms about the alert path itself (the Slack forwarder failing) email this
+// address. A shared operations mailbox, not a person's address: this repository is public.
+const ALERTS_FALLBACK_EMAIL = "";
 const TESSERIX_CALLERS = {
   adminServer: "mark8ly-production-admin-server",
   marketplaceAdmin: "mark8ly-production-marketplace-admin",
@@ -1194,7 +1197,7 @@ export default $config({
     // AWS Chatbot is denied by the org SCP in member accounts, so a small function posts to the
     // Slack incoming webhook kept in SSM (slack/alerts-webhook, entered by hand).
     const alerts = new sst.aws.SnsTopic("Alerts");
-    alerts.subscribe("AlertsToSlack", {
+    const alertsToSlack = alerts.subscribe("AlertsToSlack", {
       handler: "functions/alerts-to-slack.handler",
       architecture: "arm64",
       layers: [ssmLayer],
@@ -1271,6 +1274,57 @@ export default $config({
     // Production only. Development's Backend sleeps at zero tasks (dev-sleep.yml), and its
     // database is shared with other products, so its alarms belong to aws-foundation.
     if (prod) {
+      // The Slack path itself. A failing forwarder drops every alert silently (it did on
+      // 2026-12-09, before its webhook parameter existed), so its errors go to a separate topic
+      // with an email subscription. ALERTS_FALLBACK_EMAIL empty: the alarm still records state.
+      const fallback = new sst.aws.SnsTopic("AlertsFallback");
+      if (ALERTS_FALLBACK_EMAIL) fallback.subscribe("AlertsFallbackEmail", ALERTS_FALLBACK_EMAIL);
+      new aws.cloudwatch.MetricAlarm("AlertsForwarderFailing", {
+        name: `mark8ly-${stage}-AlertsForwarderFailing`,
+        alarmDescription: "The function that posts alarms to Slack is failing: alerts are not reaching Slack",
+        alarmActions: [fallback.arn],
+        okActions: [fallback.arn],
+        namespace: "AWS/Lambda",
+        metricName: "Errors",
+        dimensions: { FunctionName: alertsToSlack.apply((sub) => sub.nodes.function.name) },
+        statistic: "Sum",
+        comparisonOperator: "GreaterThanOrEqualToThreshold",
+        threshold: 1,
+        treatMissingData: "notBreaching",
+        ...fiveMin,
+      });
+
+      // Outside-in uptime: every 5 minutes, from this region. The shop probe renders a real
+      // storefront page, so it covers the web server, the storefront API and the database.
+      // Missing data counts as down, so a checker that stops running alerts too.
+      const uptimeTargets: Record<string, string> = {
+        Marketing: `https://${base}/`,
+        Admin: `https://admin.${base}/api/health`,
+        Shop: `https://the-bondi-store.${base}/`,
+      };
+      new sst.aws.CronV2("UptimeCheck", {
+        schedule: "rate(5 minutes)",
+        function: {
+          handler: "functions/uptime-check.handler",
+          architecture: "arm64",
+          timeout: "30 seconds",
+          environment: { STAGE: stage, UPTIME_TARGETS: Object.entries(uptimeTargets).map(([k, v]) => `${k}=${v}`).join(",") },
+        },
+      });
+      for (const target of Object.keys(uptimeTargets)) {
+        alarm(`Uptime${target}`, `${uptimeTargets[target]} is not answering (two failed checks in a row)`, {
+          namespace: "mark8ly/Uptime",
+          metricName: "Up",
+          dimensions: { Stage: stage, Target: target },
+          statistic: "Minimum",
+          comparisonOperator: "LessThanThreshold",
+          threshold: 1,
+          treatMissingData: "breaching",
+          period: 300,
+          evaluationPeriods: 2,
+        });
+      }
+
       // No CPU datapoints means no running task: the workers and crons are down.
       alarm("BackendDown", "Backend (workers and crons) has no running task", {
         namespace: "AWS/ECS",

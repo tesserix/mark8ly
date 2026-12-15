@@ -42,8 +42,9 @@ func (h *WebhookHandler) HandleStripeConnectWebhook(c *gin.Context) {
 		return
 	}
 	var head struct {
-		Type    string `json:"type"`
-		Account string `json:"account"`
+		Type     string `json:"type"`
+		Account  string `json:"account"`
+		Livemode bool   `json:"livemode"`
 	}
 	if err := json.Unmarshal(body, &head); err != nil || head.Account == "" {
 		c.JSON(http.StatusOK, gin.H{"status": "ignored"})
@@ -64,6 +65,12 @@ func (h *WebhookHandler) HandleStripeConnectWebhook(c *gin.Context) {
 		return
 	}
 	if !cfg.IsActive {
+		c.JSON(http.StatusOK, gin.H{"status": "ignored"})
+		return
+	}
+	// The live Connect endpoint also receives test-mode events; a test card
+	// costs nothing, so a test event must never act on a live connection.
+	if head.Livemode != (cfg.Mode == "live") {
 		c.JSON(http.StatusOK, gin.H{"status": "ignored"})
 		return
 	}

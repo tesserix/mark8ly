@@ -57,7 +57,18 @@ func postConnect(t *testing.T, h *WebhookHandler, body, sig string) string {
 }
 
 func event(id, typ, account string) string {
-	return fmt.Sprintf(`{"id":%q,"type":%q,"account":%q,"data":{"object":{"id":"pi_x","amount":1000,"currency":"aud","metadata":{}}}}`, id, typ, account)
+	return eventFor(id, typ, account, true, "")
+}
+
+func eventFor(id, typ, account string, live bool, orderID string) string {
+	return fmt.Sprintf(`{"id":%q,"type":%q,"account":%q,"livemode":%t,"data":{"object":{"id":"pi_x","amount":1000,"currency":"aud","metadata":{"order_id":%q}}}}`, id, typ, account, live, orderID)
+}
+
+func storedEvents(t *testing.T, db *gorm.DB, id string) int64 {
+	t.Helper()
+	var n int64
+	db.Raw(`SELECT count(*) FROM webhook_events WHERE provider_event_id = ?`, id).Scan(&n)
+	return n
 }
 
 func TestConnectWebhook_RejectsBadSignature(t *testing.T) {
@@ -109,5 +120,36 @@ func TestConnectWebhook_DeauthorizedDeactivates(t *testing.T) {
 	db.Raw(`SELECT is_active FROM payment_gateway_configs WHERE store_id = ?`, storeID).Scan(&active)
 	if active {
 		t.Fatal("still active after deauthorization")
+	}
+}
+
+// A test-mode event (free test cards) must never act on a live connection.
+func TestConnectWebhook_TestModeEventIgnoredForLiveRow(t *testing.T) {
+	db := testdb.NewDB(t, "webhook_events", "payment_gateway_configs", "stores")
+	seedConnectRow(t, db, "acct_w4")
+	h := (&WebhookHandler{db: db}).WithStripeConnectWebhookSecret(connectWebhookSecret)
+	body := eventFor("evt_testmode", "payment_intent.succeeded", "acct_w4", false, "")
+	if got := postConnect(t, h, body, signConnect([]byte(body), connectWebhookSecret)); !strings.Contains(got, "ignored") {
+		t.Fatalf("got %s", got)
+	}
+	if storedEvents(t, db, "evt_testmode") != 0 {
+		t.Fatal("test-mode event processed for a live connection")
+	}
+}
+
+// An event signed for one store must not touch another store's order.
+func TestConnectWebhook_OtherStoresOrderIgnored(t *testing.T) {
+	db := testdb.NewDB(t, "webhook_events", "payment_gateway_configs", "orders", "stores")
+	seedConnectRow(t, db, "acct_w5")
+	victimStore, victimTenant, victimOrder := uuid.New(), uuid.New(), uuid.New()
+	seedCaptureTestStore(t, db, victimStore, victimTenant)
+	seedCaptureTestOrder(t, db, victimOrder, victimStore, victimTenant)
+	h := (&WebhookHandler{db: db}).WithStripeConnectWebhookSecret(connectWebhookSecret)
+	body := eventFor("evt_cross", "payment_intent.succeeded", "acct_w5", true, victimOrder.String())
+	if got := postConnect(t, h, body, signConnect([]byte(body), connectWebhookSecret)); !strings.Contains(got, "ignored") {
+		t.Fatalf("got %s", got)
+	}
+	if storedEvents(t, db, "evt_cross") != 0 {
+		t.Fatal("event for another store's order was processed")
 	}
 }

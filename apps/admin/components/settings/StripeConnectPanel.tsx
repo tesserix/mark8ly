@@ -20,7 +20,9 @@ export function StripeConnectPanel({ config }: { config?: PaymentConfig }) {
   const outcome = useSearchParams().get("stripe");
   const [error, setError] = useState<string | null>(outcome === "failed" ? FAILED : null);
   const [pending, startTransition] = useTransition();
-  const connected = config?.connection === "connect";
+  const connected = config?.connection === "connect" && config.is_active;
+  // The seller removed Mark8ly in their Stripe dashboard (the row stays, inactive).
+  const revoked = config?.connection === "connect" && !config.is_active;
 
   const connect = () =>
     startTransition(async () => {
@@ -61,8 +63,9 @@ export function StripeConnectPanel({ config }: { config?: PaymentConfig }) {
       ) : (
         <>
           <p className="text-sm text-foreground-secondary">
-            Sign in to Stripe, or create an account there, and approve. No keys to copy. Payments go
-            straight to your own Stripe account and Mark8ly takes no fee.
+            {revoked
+              ? "Mark8ly's access was removed in Stripe, so checkout no longer offers Stripe. Reconnect to take payments again."
+              : "Sign in to Stripe, or create an account there, and approve. No keys to copy. Payments go straight to your own Stripe account and Mark8ly takes no fee."}
           </p>
           <button
             type="button"
@@ -70,7 +73,13 @@ export function StripeConnectPanel({ config }: { config?: PaymentConfig }) {
             disabled={pending}
             className="rounded-md bg-[color:var(--ink-900)] px-5 py-2 text-sm font-medium text-white hover:bg-[color:var(--moss-700)] disabled:opacity-50"
           >
-            {pending ? "Opening Stripe..." : config ? "Switch to one-click connection" : "Connect with Stripe"}
+            {pending
+              ? "Opening Stripe..."
+              : revoked
+                ? "Reconnect Stripe"
+                : config
+                  ? "Switch to one-click connection"
+                  : "Connect with Stripe"}
           </button>
         </>
       )}

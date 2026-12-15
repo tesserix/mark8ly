@@ -18,7 +18,7 @@
 - OAuth: `https://connect.stripe.com/oauth/authorize?response_type=code&client_id=…&scope=read_write&state=…&redirect_uri=…`; token exchange `POST https://connect.stripe.com/oauth/token` (`grant_type=authorization_code`, `code`, basic auth platform secret key); disconnect `POST https://connect.stripe.com/oauth/deauthorize` (`client_id`, `stripe_user_id`).
 - Redirect URI (must be registered in Stripe exactly): `https://admin.<base>/payments/stripe/callback` (`dev.mark8ly.com` and `mark8ly.com`).
 - State: base64url JSON `{store_id, tenant_id, user_id, exp}` + HMAC-SHA256, key = HMAC-SHA256(`SESSION_ENCRYPT_KEY`, `"stripe-connect-state"`); valid 15 minutes; single tenant check on completion.
-- Connect webhook public URL: `https://api.<base>/api/v1/webhooks/stripe-connect`; events: `checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `account.application.deauthorized`.
+- Connect webhook public URL: `https://api.<base>/api/v1/connect-webhooks/stripe`; events: `checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `account.application.deauthorized`.
 - Existing key-connected Stripe sellers keep working unchanged until they switch (spec).
 
 ## Owner prerequisites (Task 0 — a person, not code; blocks Tasks 6-7 going live, not their build)

@@ -496,6 +496,7 @@
         "PATCH /api/v1/storefront/stores/:storeSlug/account/notifications/:id/read",
         "PATCH /api/v1/storefront/stores/:storeSlug/account/notifications/read-all",
         "PATCH /api/v1/storefront/stores/:storeSlug/personalisation/uploads/:uploadId/crop",
+        "POST /api/v1/connect-webhooks/stripe",
         "POST /api/v1/legacy-webhooks/:provider",
         "POST /api/v1/storefront/stores/:storeSlug/account/addresses",
         "POST /api/v1/storefront/stores/:storeSlug/account/join",

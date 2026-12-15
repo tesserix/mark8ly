@@ -61,6 +61,12 @@ const (
 	// grow a discount claim by accident.
 	TemplateWinBack        TemplateID = "win_back_day30"
 	TemplateWinBackNoOffer TemplateID = "win_back_day30_no_offer"
+	// Merchant mail outside billing. TemplateNewOrder tells the seller an
+	// order arrived (many never install the app, so push alone misses them).
+	// TemplateSubscriptionCancelled confirms a scheduled cancellation and the
+	// date access ends.
+	TemplateNewOrder              TemplateID = "merchant_new_order"
+	TemplateSubscriptionCancelled TemplateID = "subscription_cancelled"
 )
 
 // Client is the narrow interface every caller uses.

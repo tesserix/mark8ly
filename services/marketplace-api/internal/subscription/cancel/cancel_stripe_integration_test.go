@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 	"github.com/mark8ly/marketplace-api/internal/subscription/cancel"
 	"github.com/mark8ly/marketplace-api/internal/subscription/lifecycle"
@@ -312,4 +313,39 @@ func TestCancel_FromAnUncancellableStatus_Is409NotA500(t *testing.T) {
 	require.ErrorIs(t, err, cancel.ErrNotCancellable)
 	assert.Empty(t, stripe.cancelled,
 		"a state the machine will refuse must not be cancelled at Stripe first")
+}
+
+type recordingMailer struct {
+	template email.TemplateID
+	to       string
+	data     map[string]any
+	calls    int
+}
+
+func (m *recordingMailer) Send(_ context.Context, template email.TemplateID, to string, data map[string]any) error {
+	m.calls++
+	m.template, m.to, m.data = template, to, data
+	return nil
+}
+
+// TestCancel_MailsTheConfirmationWithTheEndDate: after a scheduled
+// cancellation the merchant gets one email naming the date access ends.
+func TestCancel_MailsTheConfirmationWithTheEndDate(t *testing.T) {
+	db := testdb.NewDB(t, "store_subscriptions", "stores")
+
+	row := seedCancellableSub(t, db, subscription.StatusActive, stringPtr("sub_live_mail"))
+	addr := "owner@example.com"
+	require.NoError(t, db.Model(&subscription.StoreSubscription{}).Where("id = ?", row.ID).Update("email", addr).Error)
+	periodEnd := time.Date(2027, 1, 14, 0, 0, 0, 0, time.UTC)
+	mailer := &recordingMailer{}
+
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default()).
+		WithStripe(&recordingCanceller{periodEnd: periodEnd}).WithMailer(mailer)
+	_, err := svc.Cancel(context.Background(), cancel.Input{TenantID: row.TenantID, StoreID: row.StoreID, Actor: "user:" + uuid.NewString()})
+	require.NoError(t, err)
+
+	require.Equal(t, 1, mailer.calls)
+	assert.Equal(t, email.TemplateSubscriptionCancelled, mailer.template)
+	assert.Equal(t, addr, mailer.to)
+	assert.Equal(t, "14 January 2027", mailer.data["ends_on"])
 }

@@ -240,6 +240,9 @@ type Config struct {
 	// emails. {slug} is substituted with the store slug. Empty disables
 	// the "Shop storefront" CTA in gift card emails.
 	StorefrontBaseURLTemplate string `envconfig:"STOREFRONT_BASE_URL_TEMPLATE" default:"https://{slug}.mark8ly.com"`
+	// AdminBaseURLTemplate links merchant emails to the store's admin ({slug} substituted).
+	// Empty omits the link.
+	AdminBaseURLTemplate string `envconfig:"ADMIN_BASE_URL_TEMPLATE" default:""`
 
 	// P7 — tax-ID validation (§19). NZTaxValidationEnabled gates the IRD
 	// validator until counsel sign-off (§20.3); leave false in production

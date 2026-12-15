@@ -3691,7 +3691,7 @@
     ]
   },
   "paymentUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:277",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:329",
     "fields": [
       {
         "name": "api_key",
@@ -3748,7 +3748,7 @@
     ]
   },
   "shippingUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:941",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1043",
     "fields": [
       {
         "name": "api_key",
@@ -3948,7 +3948,7 @@
     ]
   },
   "taxJarUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1618",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1720",
     "fields": [
       {
         "name": "api_key",

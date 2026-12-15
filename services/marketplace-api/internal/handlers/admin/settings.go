@@ -21,6 +21,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/country"
 	"github.com/mark8ly/marketplace-api/internal/crypto"
+	"github.com/mark8ly/marketplace-api/internal/payment"
 	"github.com/mark8ly/marketplace-api/internal/payment/stripewebhook"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"github.com/mark8ly/marketplace-api/internal/shippingconnect"
@@ -169,6 +170,57 @@ type PaymentSettingsHandler struct {
 	// still useful without one.
 	webhookProvisioner *stripewebhook.Provisioner
 	publicAPIBase      string
+	// razorpayBaseURL overrides Razorpay's API host for the key check (tests).
+	razorpayBaseURL string
+}
+
+// WithRazorpayBaseURL points the Razorpay key check at another host (tests).
+func (h *PaymentSettingsHandler) WithRazorpayBaseURL(u string) *PaymentSettingsHandler {
+	h.razorpayBaseURL = u
+	return h
+}
+
+// Seller-facing copy for the Razorpay key check.
+const (
+	msgRazorpayRejected    = "Razorpay rejected these keys. Generate new keys in Razorpay and save them here."
+	msgRazorpayUnavailable = "We couldn't reach Razorpay to check your keys. Nothing was saved. Try again in a minute."
+)
+
+// checkRazorpayKeys asks Razorpay whether the key pair works.
+func (h *PaymentSettingsHandler) checkRazorpayKeys(ctx context.Context, keyID, keySecret, mode string) error {
+	g := payment.NewRazorpayGateway(keyID, keySecret, mode)
+	if h.razorpayBaseURL != "" {
+		g = g.WithBaseURL(h.razorpayBaseURL)
+	}
+	return g.CheckKeys(ctx)
+}
+
+// storedRazorpayKeys returns the store's saved Razorpay Key ID and secret;
+// found is false when Razorpay was never saved.
+func (h *PaymentSettingsHandler) storedRazorpayKeys(ctx context.Context, storeID string) (keyID, secret string, found bool, err error) {
+	var cfg PaymentGatewayConfig
+	res := h.db.WithContext(ctx).Where("store_id = ? AND provider = ?", storeID, "razorpay").Limit(1).Find(&cfg)
+	if res.Error != nil || res.RowsAffected == 0 {
+		return "", "", false, res.Error
+	}
+	if keyID, err = h.resolveCredential(ctx, cfg.APIKeyEncrypted); err != nil {
+		return "", "", true, err
+	}
+	if secret, err = h.resolveCredential(ctx, cfg.SecretKeyEncrypted); err != nil {
+		return "", "", true, err
+	}
+	return keyID, secret, true, nil
+}
+
+// resolveCredential reads a stored key back from its reference.
+func (h *PaymentSettingsHandler) resolveCredential(ctx context.Context, ref string) (string, error) {
+	if ref == "" {
+		return "", nil
+	}
+	if h.secretStore != nil {
+		return h.secretStore.Get(ctx, ref)
+	}
+	return h.encryptor.Decrypt(ref)
 }
 
 // WithStripeWebhookProvisioner enables automatic webhook registration.
@@ -325,6 +377,47 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 		return
 	}
 
+	// Razorpay keys are checked before anything is stored. The Key ID and its
+	// mode always; the secret only when one was sent (blank keeps the stored one).
+	if provider == "razorpay" {
+		id, secret, err := payment.ValidateRazorpayKeys(req.APIKey, req.SecretKey, req.Mode)
+		var ke *payment.KeyError
+		if errors.As(err, &ke) {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid_key", "field": ke.Field, "message": ke.Message})
+			return
+		}
+		req.APIKey, req.SecretKey = id, secret
+		// A blank secret keeps the stored one. The pair to prove is then the
+		// sent Key ID with the stored secret, unless the Key ID is unchanged.
+		checkSecret := req.SecretKey
+		if checkSecret == "" {
+			storedID, storedSecret, found, err := h.storedRazorpayKeys(c.Request.Context(), store.ID)
+			if err != nil {
+				h.logger.Error("read stored razorpay keys", "store_id", store.ID, "err", err)
+				c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "failed to save payment configuration"})
+				return
+			}
+			if !found || storedSecret == "" {
+				c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid_key", "field": "secret_key", "message": "Paste the Key Secret from Razorpay."})
+				return
+			}
+			if storedID != req.APIKey {
+				checkSecret = storedSecret
+			}
+		}
+		// New keys are proved with Razorpay before they are stored.
+		if checkSecret != "" {
+			switch err := h.checkRazorpayKeys(c.Request.Context(), req.APIKey, checkSecret, req.Mode); {
+			case errors.Is(err, payment.ErrKeysRejected):
+				c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "keys_rejected", "message": msgRazorpayRejected})
+				return
+			case err != nil:
+				c.AbortWithStatusJSON(http.StatusBadGateway, gin.H{"error": "provider_unavailable", "message": msgRazorpayUnavailable})
+				return
+			}
+		}
+	}
+
 	storeUUID, _ := uuid.Parse(store.ID)
 	tenantUUID, _ := uuid.Parse(store.TenantID)
 
@@ -404,11 +497,14 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 		return
 	} else {
 		updates := map[string]any{
-			"api_key_encrypted":    apiKeyEnc,
-			"secret_key_encrypted": secretKeyEnc,
-			"mode":                 req.Mode,
-			"is_active":            req.IsActive,
-			"updated_at":           time.Now(),
+			"api_key_encrypted": apiKeyEnc,
+			"mode":              req.Mode,
+			"is_active":         req.IsActive,
+			"updated_at":        time.Now(),
+		}
+		// A blank secret means "keep the stored one" (the form says so).
+		if req.SecretKey != "" {
+			updates["secret_key_encrypted"] = secretKeyEnc
 		}
 		if webhookTouched {
 			// Only write when the caller explicitly sent the field;
@@ -613,6 +709,9 @@ func (h *PaymentSettingsHandler) Delete(c *gin.Context) {
 		if err := h.secretStore.Destroy(c.Request.Context(), existing.SecretKeyEncrypted); err != nil {
 			h.logger.Warn("destroy payment secret_key secret", "store_id", store.ID, "provider", provider, "err", err)
 		}
+		if err := h.secretStore.Destroy(c.Request.Context(), existing.WebhookSecretEncrypted); err != nil {
+			h.logger.Warn("destroy payment webhook_secret secret", "store_id", store.ID, "provider", provider, "err", err)
+		}
 	}
 
 	h.audit.Emit(c, audit.Event{
@@ -668,9 +767,12 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 		return
 	}
 
-	// Validate credentials by provider. This is a placeholder — each provider
-	// would make a real API call (e.g. Stripe PaymentIntent zero-value auth,
-	// Razorpay order create). For now we verify the key is non-empty.
+	if provider == "razorpay" {
+		c.JSON(http.StatusOK, gin.H{"data": h.testRazorpay(c.Request.Context(), cfg)})
+		return
+	}
+
+	// Other providers: only checks a key is stored.
 	resp := testConnectionResponse{Success: true}
 	if cfg.APIKeyEncrypted == "" {
 		resp = testConnectionResponse{
@@ -1736,4 +1838,24 @@ func (h *TaxSettingsHandler) UpsertTaxJar(c *gin.Context) {
 func (h *ShippingSettingsHandler) WithManagedShipping(catalog *shipping.ManagedCatalog) *ShippingSettingsHandler {
 	h.managed = catalog
 	return h
+}
+
+// testRazorpay checks the stored Razorpay keys with Razorpay.
+func (h *PaymentSettingsHandler) testRazorpay(ctx context.Context, cfg PaymentGatewayConfig) testConnectionResponse {
+	keyID, err := h.resolveCredential(ctx, cfg.APIKeyEncrypted)
+	if err != nil {
+		h.logger.Warn("resolve razorpay key id for test", "store_id", cfg.StoreID, "err", err)
+		return testConnectionResponse{Error: "We couldn't read your saved keys. Paste them again and save."}
+	}
+	secret, err := h.resolveCredential(ctx, cfg.SecretKeyEncrypted)
+	if err != nil || secret == "" {
+		return testConnectionResponse{Error: "We couldn't read your saved keys. Paste them again and save."}
+	}
+	switch err := h.checkRazorpayKeys(ctx, keyID, secret, cfg.Mode); {
+	case errors.Is(err, payment.ErrKeysRejected):
+		return testConnectionResponse{Error: msgRazorpayRejected}
+	case err != nil:
+		return testConnectionResponse{Error: "We couldn't reach Razorpay. Try again in a minute."}
+	}
+	return testConnectionResponse{Success: true}
 }

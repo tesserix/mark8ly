@@ -15,6 +15,7 @@ import {
 
 import { savePaymentConfig } from "@/app/(admin)/settings/payments/actions";
 import { trackEvent } from "@/lib/analytics";
+import { checkRazorpayKeyId, checkRazorpayKeySecret } from "@/lib/settings/razorpay-keys";
 
 interface PaymentConfigFormProps {
   provider: string;
@@ -48,6 +49,11 @@ export function PaymentConfigForm({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
+
+  const isRazorpay = provider.toLowerCase() === "razorpay";
+  // Shown as the seller types; the server re-checks and also asks Razorpay.
+  const keyIdProblem = isRazorpay && apiKey.trim() ? checkRazorpayKeyId(apiKey, mode) : null;
+  const keySecretProblem = isRazorpay ? checkRazorpayKeySecret(secretKey) : null;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -107,7 +113,7 @@ export function PaymentConfigForm({
         </FieldGroup>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2">
-          <FieldGroup label="API key" htmlFor={`${provider}-api-key`}>
+          <FieldGroup label={isRazorpay ? "Key ID" : "API key"} htmlFor={`${provider}-api-key`}>
             <input
               id={`${provider}-api-key`}
               type="password"
@@ -117,11 +123,18 @@ export function PaymentConfigForm({
               placeholder={apiKeyPlaceholder(provider)}
               required
               disabled={pending}
+              aria-invalid={keyIdProblem ? true : undefined}
+              aria-describedby={keyIdProblem ? `${provider}-api-key-problem` : undefined}
               className="w-full rounded-md border border-[color:var(--ink-900)]/10 bg-[color:var(--paper-200)] px-3 py-2 text-sm text-[color:var(--ink-900)] placeholder:text-[color:var(--ink-900)]/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:opacity-50"
             />
+            {keyIdProblem && (
+              <p id={`${provider}-api-key-problem`} aria-live="polite" className="mt-1 text-xs text-[color:var(--signal)]">
+                {keyIdProblem}
+              </p>
+            )}
           </FieldGroup>
 
-          <FieldGroup label="Secret key" htmlFor={`${provider}-secret-key`}>
+          <FieldGroup label={isRazorpay ? "Key Secret" : "Secret key"} htmlFor={`${provider}-secret-key`}>
             <input
               id={`${provider}-secret-key`}
               type="password"
@@ -130,8 +143,15 @@ export function PaymentConfigForm({
               onChange={(e) => { setSecretKey(e.target.value); setSuccess(false); }}
               placeholder={secretKeyPlaceholder(provider)}
               disabled={pending}
+              aria-invalid={keySecretProblem ? true : undefined}
+              aria-describedby={keySecretProblem ? `${provider}-secret-key-problem` : undefined}
               className="w-full rounded-md border border-[color:var(--ink-900)]/10 bg-[color:var(--paper-200)] px-3 py-2 text-sm text-[color:var(--ink-900)] placeholder:text-[color:var(--ink-900)]/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:opacity-50"
             />
+            {keySecretProblem && (
+              <p id={`${provider}-secret-key-problem`} aria-live="polite" className="mt-1 text-xs text-[color:var(--signal)]">
+                {keySecretProblem}
+              </p>
+            )}
             <p className="text-xs text-[color:var(--ink-900)]/40 mt-1">
               Leave blank to keep the existing secret key.
             </p>
@@ -214,7 +234,7 @@ export function PaymentConfigForm({
       <div className="flex justify-end">
         <button
           type="submit"
-          disabled={pending || !apiKey.trim()}
+          disabled={pending || !apiKey.trim() || Boolean(keyIdProblem || keySecretProblem)}
           className="rounded-md bg-[color:var(--ink-900)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
         >
           {pending ? "Saving..." : "Save configuration"}
@@ -249,7 +269,7 @@ function FieldGroup({
 function apiKeyPlaceholder(provider: string): string {
   switch (provider.toLowerCase()) {
     case "razorpay":
-      return "rzp_test_… or rzp_live_…";
+      return "rzp_live_…";
     case "paypal":
       return "PayPal client ID";
     default:
@@ -260,7 +280,7 @@ function apiKeyPlaceholder(provider: string): string {
 function secretKeyPlaceholder(provider: string): string {
   switch (provider.toLowerCase()) {
     case "razorpay":
-      return "Razorpay key secret";
+      return "24 letters and numbers";
     case "paypal":
       return "PayPal client secret";
     default:
@@ -290,7 +310,7 @@ function webhookSecretHelpText(
     return "Leave blank to keep the existing webhook secret. Enter a new value to rotate it, or clear it to fall back to the API secret.";
   }
   if (p === "razorpay") {
-    return "Optional. Configure a dedicated webhook secret in your Razorpay dashboard so rotating the API secret doesn't invalidate webhooks. Leave blank to use the API secret (legacy behaviour).";
+    return "Paste the secret you chose when you added the webhook in Razorpay (step 5 above).";
   }
   if (p === "stripe") {
     return "Optional. Paste the signing secret from your Stripe webhook endpoint (starts with whsec_). Leave blank to use the API secret.";

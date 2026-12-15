@@ -15,9 +15,11 @@
 package storefront
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -92,13 +94,9 @@ func (h *WebhookHandler) HandleVerifyPayment(c *gin.Context) {
 	// been rewrapped its column holds a "gsm://" reference, and Decrypt only
 	// understands the legacy inline "aes:" envelope — it answers "not an
 	// AES-encrypted value" and every payment 503s. The Store handles both.
-	signingCipher := cfg.WebhookSecretEncrypted
-	if signingCipher == "" {
-		signingCipher = cfg.SecretKeyEncrypted
-	}
-	secretKey, err := h.decryptAPIKey(ctx, signingCipher)
+	secretKey, err := h.razorpaySigningSecret(ctx, cfg)
 	if err != nil {
-		h.logError("verify-payment: decrypt signing secret failed", "err", err)
+		h.logError("verify-payment: no usable signing secret", "store_id", storeID.String(), "err", err)
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "gateway not configured"})
 		return
 	}
@@ -128,4 +126,26 @@ func (h *WebhookHandler) HandleVerifyPayment(c *gin.Context) {
 	h.handlePaymentSucceeded(ctx, provider, evt)
 
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
+// errNoSigningSecret: the row has neither a webhook secret nor an API secret.
+var errNoSigningSecret = errors.New("razorpay: no signing secret configured")
+
+// razorpaySigningSecret resolves the secret that signs Razorpay checkout
+// results: the dedicated webhook secret, else the API secret. An empty result
+// is an error, never a key: HMAC with an empty key lets anyone forge a
+// signature and mark an order paid.
+func (h *WebhookHandler) razorpaySigningSecret(ctx context.Context, cfg webhookGatewayConfigRow) (string, error) {
+	ref := cfg.WebhookSecretEncrypted
+	if ref == "" {
+		ref = cfg.SecretKeyEncrypted
+	}
+	secret, err := h.decryptAPIKey(ctx, ref)
+	if err != nil {
+		return "", err
+	}
+	if secret == "" {
+		return "", errNoSigningSecret
+	}
+	return secret, nil
 }

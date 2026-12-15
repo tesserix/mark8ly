@@ -68,7 +68,7 @@ func computeSetupChecklist(db *gorm.DB, storeID, tenantID uuid.UUID) SetupCheckl
 		WHERE store_id = ? AND tenant_id = ?
 		AND logo_url IS NOT NULL AND logo_url != '')`,
 		storeID, tenantID).Scan(&checklist.HasBrandAssets)
-	db.Raw(`SELECT EXISTS(SELECT 1 FROM payment_gateway_configs WHERE store_id = ? AND tenant_id = ?)`,
+	db.Raw(`SELECT EXISTS(SELECT 1 FROM payment_gateway_configs WHERE store_id = ? AND tenant_id = ? AND is_active)`,
 		storeID, tenantID).Scan(&checklist.HasPaymentProvider)
 	db.Raw(`SELECT EXISTS(SELECT 1 FROM shipping_carrier_configs WHERE store_id = ? AND tenant_id = ?)`,
 		storeID, tenantID).Scan(&checklist.HasShippingCarrier)

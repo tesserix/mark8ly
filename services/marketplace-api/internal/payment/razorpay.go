@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -328,5 +329,48 @@ func normalizeRazorpayEvent(event string) string {
 		return "refund.succeeded"
 	default:
 		return event
+	}
+}
+
+// WithBaseURL points the gateway at another Razorpay host (tests).
+func (g *RazorpayGateway) WithBaseURL(u string) *RazorpayGateway {
+	g.baseURL = u
+	return g
+}
+
+// ErrKeysRejected means Razorpay refused the keys (401).
+var ErrKeysRejected = errors.New("payment: provider rejected the keys")
+
+// ErrProviderUnavailable means the provider could not be reached, timed out
+// or answered with something other than success or 401.
+var ErrProviderUnavailable = errors.New("payment: provider unavailable")
+
+// checkKeysTimeout bounds the key check so a slow Razorpay cannot hold a
+// settings save open.
+const checkKeysTimeout = 5 * time.Second
+
+// CheckKeys makes Razorpay's cheapest read-only call (list one payment) to
+// prove the key pair works. It changes nothing in the seller's account.
+func (g *RazorpayGateway) CheckKeys(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, checkKeysTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, g.baseURL+"/v1/payments?count=1", nil)
+	if err != nil {
+		return ErrProviderUnavailable
+	}
+	req.SetBasicAuth(g.apiKey, g.secretKey)
+	resp, err := g.client.Do(req)
+	if err != nil {
+		return ErrProviderUnavailable
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, resp.Body)
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized:
+		return ErrKeysRejected
+	case resp.StatusCode >= 200 && resp.StatusCode < 300:
+		return nil
+	default:
+		return ErrProviderUnavailable
 	}
 }

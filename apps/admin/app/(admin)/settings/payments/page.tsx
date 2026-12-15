@@ -56,6 +56,7 @@ export default async function PaymentSettingsPage() {
               process.env.NEXT_PUBLIC_MARKETING_URL || "https://mark8ly.com",
               currentStore.slug,
             )}
+            stripeConnectEnabled={process.env.STRIPE_CONNECT_ENABLED === "true"}
           />
         ) : (
           <p className="text-sm text-danger">
@@ -72,12 +73,14 @@ async function PaymentSettingsContent({
   tenantId,
   editable,
   razorpayWebhookUrl,
+  stripeConnectEnabled,
 }: {
   storeId: string;
   userId: string;
   tenantId: string;
   editable: boolean;
   razorpayWebhookUrl: string;
+  stripeConnectEnabled: boolean;
 }) {
   const session = { userId, tenantId };
   const [supported, configs, taxConfig] = await Promise.all([
@@ -104,6 +107,7 @@ async function PaymentSettingsContent({
         editable={editable}
         taxConfig={taxConfig}
         razorpayWebhookUrl={razorpayWebhookUrl}
+        stripeConnectEnabled={stripeConnectEnabled}
       />
     </>
   );

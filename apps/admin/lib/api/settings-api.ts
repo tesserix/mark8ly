@@ -31,6 +31,10 @@ export interface PaymentConfig {
   api_key: string; // masked
   secret_key: string; // masked
   webhook_secret: string; // masked; empty when not configured
+  /** "connect" when the seller connected Stripe by signing in; else "keys". */
+  connection?: "connect" | "keys";
+  /** The connected Stripe account (acct_…), when connection is "connect". */
+  stripe_account_id?: string;
   mode: "test" | "live";
   is_active: boolean;
   created_at: string;
@@ -435,4 +439,54 @@ export async function upsertTaxJarConfig(
     return { ok: false, error: await parseMutationError(res) };
   }
   return { ok: true, data: true };
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Stripe Connect — the seller signs in to their own Stripe account.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** Returns the Stripe URL to send the seller to. */
+export async function startStripeConnect(
+  storeId: string,
+  session: SessionHeaders,
+): Promise<MutationResult<string>> {
+  const res = await fetch(settingsUrl(storeId, "stripe-connect"), {
+    method: "POST",
+    cache: "no-store",
+    headers: commonHeaders(session),
+  });
+  if (!res.ok) return { ok: false, error: await parseMutationError(res) };
+  const body = (await res.json()) as { url: string };
+  return { ok: true, data: body.url };
+}
+
+/** Finishes the connection with the code and state Stripe returned. */
+export async function completeStripeConnect(
+  storeId: string,
+  code: string,
+  state: string,
+  session: SessionHeaders,
+): Promise<MutationResult<PaymentConfig>> {
+  const res = await fetch(settingsUrl(storeId, "stripe-connect/complete"), {
+    method: "POST",
+    cache: "no-store",
+    headers: commonHeaders(session),
+    body: JSON.stringify({ code, state }),
+  });
+  if (!res.ok) return { ok: false, error: await parseMutationError(res) };
+  const body = (await res.json()) as { data: PaymentConfig };
+  return { ok: true, data: body.data };
+}
+
+export async function disconnectStripe(
+  storeId: string,
+  session: SessionHeaders,
+): Promise<MutationResult<true>> {
+  const res = await fetch(settingsUrl(storeId, "stripe-connect"), {
+    method: "DELETE",
+    cache: "no-store",
+    headers: commonHeaders(session),
+  });
+  if (res.status === 204 || res.ok) return { ok: true, data: true };
+  return { ok: false, error: await parseMutationError(res) };
 }

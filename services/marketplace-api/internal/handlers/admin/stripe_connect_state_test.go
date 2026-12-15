@@ -9,9 +9,9 @@ import (
 func TestConnectState_RoundTrip(t *testing.T) {
 	key := []byte("0123456789abcdef0123456789abcdef")
 	now := time.Unix(1_800_000_000, 0)
-	tok := signConnectState(key, connectState{StoreID: "s1", TenantID: "t1", UserID: "u1"}, now)
+	tok := signConnectState(key, connectState{StoreID: "s1", TenantID: "t1", UserID: "u1", Slug: "bondi"}, now)
 	got, err := verifyConnectState(key, tok, now.Add(14*time.Minute))
-	if err != nil || got.StoreID != "s1" || got.TenantID != "t1" || got.UserID != "u1" {
+	if err != nil || got.StoreID != "s1" || got.TenantID != "t1" || got.UserID != "u1" || got.Slug != "bondi" {
 		t.Fatalf("got %+v %v", got, err)
 	}
 }

@@ -125,7 +125,12 @@ type Config struct {
 	// — adding a REQUIRED env var would make the deploy order matter.
 	MobileIDPReturnURL string `envconfig:"MOBILE_IDP_RETURN_URL" default:"https://admin.mark8ly.com/auth/idp/mobile"`
 	// S3 — Stripe Billing keys + webhook / orphan cron config.
-	StripeBillingSecretKey     string `envconfig:"STRIPE_BILLING_SECRET_KEY" default:""`
+	StripeBillingSecretKey string `envconfig:"STRIPE_BILLING_SECRET_KEY" default:""`
+	// Product analytics (PostHog). The public write-only project key, as the web apps use;
+	// empty sends nothing.
+	PostHogKey                 string `envconfig:"POSTHOG_KEY" default:""`
+	PostHogHost                string `envconfig:"POSTHOG_HOST" default:""`
+	PostHogEnvironment         string `envconfig:"POSTHOG_ENVIRONMENT" default:""`
 	StripeBillingWebhookSecret string `envconfig:"STRIPE_BILLING_WEBHOOK_SECRET" default:""`
 
 	// Plan-catalog read from Tesserix platform-api (#304). The console

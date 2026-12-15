@@ -20,6 +20,17 @@ type PushPublisher interface {
 	PublishPush(ctx context.Context, storeID uuid.UUID, notifType, title, body, deepLink string)
 }
 
+// EventTracker records product-analytics events (analytics.Client). Optional.
+type EventTracker interface {
+	Capture(event, tenantID, storeID string, props map[string]any)
+}
+
+// analyticsEvents names the merchant notifications that are also funnel
+// events. Tracked whether or not the merchant turned the notification off.
+var analyticsEvents = map[NotificationType]string{
+	TypeNewOrder: "order_placed",
+}
+
 // ServiceConfig groups dependencies for the notification service.
 type ServiceConfig struct {
 	DB     *gorm.DB
@@ -28,23 +39,27 @@ type ServiceConfig struct {
 	// Pusher, when set, receives every successfully-created merchant
 	// notification and fans it out to the store's admin devices. Nil-safe.
 	Pusher PushPublisher
+	// Tracker, when set, receives the funnel events in analyticsEvents. Nil-safe.
+	Tracker EventTracker
 }
 
 // Service implements notification CRUD and preference management.
 type Service struct {
-	db     *gorm.DB
-	repo   Repository
-	logger *slog.Logger
-	pusher PushPublisher
+	db      *gorm.DB
+	repo    Repository
+	logger  *slog.Logger
+	pusher  PushPublisher
+	tracker EventTracker
 }
 
 // NewService constructs a notification Service.
 func NewService(cfg ServiceConfig) *Service {
 	return &Service{
-		db:     cfg.DB,
-		repo:   cfg.Repo,
-		logger: cfg.Logger,
-		pusher: cfg.Pusher,
+		db:      cfg.DB,
+		repo:    cfg.Repo,
+		logger:  cfg.Logger,
+		pusher:  cfg.Pusher,
+		tracker: cfg.Tracker,
 	}
 }
 
@@ -182,6 +197,9 @@ func defaultPreferences(storeID uuid.UUID) *NotificationPreferences {
 func Emit(ctx context.Context, svc *Service, logger *slog.Logger, n Notification) {
 	if svc == nil {
 		return
+	}
+	if event, ok := analyticsEvents[n.Type]; ok && svc.tracker != nil {
+		svc.tracker.Capture(event, n.TenantID.String(), n.StoreID.String(), nil)
 	}
 	if _, err := svc.CreateIfEnabled(ctx, &n); err != nil && logger != nil {
 		logger.Warn("notification emit failed",

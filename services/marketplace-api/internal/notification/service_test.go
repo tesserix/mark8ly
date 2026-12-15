@@ -156,3 +156,30 @@ func TestService_GetPreferences_OtherErrorPropagated(t *testing.T) {
 		t.Errorf("expected the original db error to propagate, got %v", err)
 	}
 }
+
+type recordingTracker struct{ events []string }
+
+func (r *recordingTracker) Capture(event, tenantID, storeID string, _ map[string]any) {
+	r.events = append(r.events, event+" "+tenantID+" "+storeID)
+}
+
+// A new order is a funnel event even when the merchant has turned the
+// in-app notification off; other notification types are not tracked.
+func TestEmit_TracksNewOrderRegardlessOfPreference(t *testing.T) {
+	tenantID, storeID := uuid.New(), uuid.New()
+	repo := &fakeRepository{
+		getPreferencesFn: func(ctx context.Context, db *gorm.DB, sID uuid.UUID) (*NotificationPreferences, error) {
+			return &NotificationPreferences{StoreID: sID, Preferences: json.RawMessage(`{"new_order":false,"low_stock":false}`)}, nil
+		},
+	}
+	tracker := &recordingTracker{}
+	svc := NewService(ServiceConfig{Repo: repo, Tracker: tracker})
+
+	Emit(context.Background(), svc, nil, Notification{TenantID: tenantID, StoreID: storeID, Type: TypeNewOrder, Title: "New order received"})
+	Emit(context.Background(), svc, nil, Notification{TenantID: tenantID, StoreID: storeID, Type: TypeLowStock, Title: "Low stock"})
+
+	want := "order_placed " + tenantID.String() + " " + storeID.String()
+	if len(tracker.events) != 1 || tracker.events[0] != want {
+		t.Fatalf("tracked %v, want [%s]", tracker.events, want)
+	}
+}

@@ -7,6 +7,7 @@ import posthog from "posthog-js";
 // views alone can't: a deleted tenant's rows are purged, so the only record of
 // what they did is here). Names are snake_case and never carry personal data.
 export type AdminEvent =
+  | "store_created"
   | "product_create_submitted"
   | "product_create_failed"
   | "storefront_theme_saved"

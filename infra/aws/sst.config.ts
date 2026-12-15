@@ -1358,6 +1358,17 @@ export default $config({
         threshold: 2 * 1024 ** 3,
         ...fiveMin,
       });
+      // db.t4g.small allows about 225 connections (2 GiB / 9.5 MB); daily peaks are 21-25.
+      alarm("DbConnections", "Postgres above 150 connections for 15 minutes (limit about 225)", {
+        namespace: "AWS/RDS",
+        metricName: "DatabaseConnections",
+        dimensions: dbDims,
+        statistic: "Maximum",
+        comparisonOperator: "GreaterThanThreshold",
+        threshold: 150,
+        period: 300,
+        evaluationPeriods: 3,
+      });
       alarm("DbMemory", "Postgres freeable memory below 100 MB", {
         namespace: "AWS/RDS",
         metricName: "FreeableMemory",

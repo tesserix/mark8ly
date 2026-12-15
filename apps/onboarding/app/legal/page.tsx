@@ -26,6 +26,11 @@ const LEGAL_DOCS: ReadonlyArray<LegalDoc> = [
     blurb: "What we collect, why, and your rights — under the APPs, GDPR, UK GDPR, CCPA/CPRA, and DPDP.",
   },
   {
+    href: "/shopper-privacy",
+    title: "Privacy for shoppers",
+    blurb: "For people buying from a shop built on Mark8ly: who is responsible for your data and how to use your rights.",
+  },
+  {
     href: "/terms",
     title: "Terms of service",
     blurb: "The agreement that governs your use of Mark8ly. Governed by New South Wales, Australia.",

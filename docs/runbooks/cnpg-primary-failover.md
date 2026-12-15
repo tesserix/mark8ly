@@ -1,3 +1,5 @@
+> **Retired.** This describes the GKE (CNPG) database, which production no longer uses. See [database-restore.md](database-restore.md) for AWS.
+
 # Runbook — CNPG primary failover (mark8ly-postgres)
 
 **Scope:** `mark8ly-postgres` CNPG cluster (namespace `mark8ly`). Hosts

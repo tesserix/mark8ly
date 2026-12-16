@@ -30,6 +30,8 @@ type fakeStripeOAuth struct {
 	accountID    string
 	livemode     bool
 	deauthorized []string
+	// accountStatus is what GET /v1/account answers (0 = 200).
+	accountStatus int
 }
 
 func newFakeStripeOAuth(t *testing.T) *fakeStripeOAuth {
@@ -57,6 +59,15 @@ func newFakeStripeOAuth(t *testing.T) *fakeStripeOAuth {
 		case "/oauth/deauthorize":
 			f.deauthorized = append(f.deauthorized, form.Get("stripe_user_id"))
 			_ = json.NewEncoder(w).Encode(map[string]any{"stripe_user_id": form.Get("stripe_user_id")})
+		case "/v1/account":
+			if got := r.Header.Get("Stripe-Account"); got != f.accountID {
+				t.Errorf("account check for %q, want %q", got, f.accountID)
+			}
+			if f.accountStatus != 0 {
+				w.WriteHeader(f.accountStatus)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": f.accountID})
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
@@ -73,6 +84,7 @@ func connectHandler(t *testing.T, db *gorm.DB, oauth *fakeStripeOAuth) *admin.Pa
 			StateKey:    []byte("0123456789abcdef0123456789abcdef"),
 			RedirectURL: "https://admin.dev.mark8ly.com/payments/stripe/callback",
 			OAuthBase:   oauth.srv.URL,
+			APIBase:     oauth.srv.URL,
 		})
 }
 
@@ -264,5 +276,28 @@ func TestIntegration_StripeConnect_AccountInUseIsDeauthorized(t *testing.T) {
 	}
 	if n := countPaymentRows(t, db, firstStore); n != 1 {
 		t.Fatal("the first store's connection was touched")
+	}
+}
+
+// "Test connection" on a one-click store asks Stripe whether Mark8ly can
+// still act on that account; there is no pasted key to check.
+func TestIntegration_StripeConnect_TestConnection(t *testing.T) {
+	db := testdb.NewDB(t, "payment_gateway_configs", "stores")
+	oauth := newFakeStripeOAuth(t)
+	e, storeID, _ := paymentRouterIn(t, db, connectHandler(t, db, oauth), "AU", "AUD")
+	if w := doPaymentJSON(t, e, http.MethodPost, "/admin/stores/"+storeID+"/settings/stripe-connect/complete",
+		`{"code":"ac_good","state":"`+startState(t, e, storeID)+`"}`); w.Code != http.StatusOK {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	test := "/admin/stores/" + storeID + "/settings/payments/stripe/test"
+	if w := doPaymentJSON(t, e, http.MethodPost, test, ``); !strings.Contains(w.Body.String(), `"success":true`) {
+		t.Fatalf("connected account: %s", w.Body)
+	}
+	oauth.mu.Lock()
+	oauth.accountStatus = http.StatusForbidden
+	oauth.mu.Unlock()
+	if w := doPaymentJSON(t, e, http.MethodPost, test, ``); !strings.Contains(w.Body.String(), `"success":false`) ||
+		!strings.Contains(w.Body.String(), "Reconnect") {
+		t.Fatalf("revoked account: %s", w.Body)
 	}
 }

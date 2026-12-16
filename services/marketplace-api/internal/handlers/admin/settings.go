@@ -787,6 +787,11 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 		return
 	}
 
+	if provider == "stripe" && connectionOf(cfg) == "connect" {
+		c.JSON(http.StatusOK, gin.H{"data": h.testStripeConnect(c.Request.Context(), *cfg.StripeAccountID)})
+		return
+	}
+
 	// Other providers: only checks a key is stored.
 	resp := testConnectionResponse{Success: true}
 	if cfg.APIKeyEncrypted == "" {

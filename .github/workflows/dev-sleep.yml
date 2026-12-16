@@ -78,4 +78,5 @@ jobs:
       - name: Change this product's development runtime
         env:
           ACTION: ${{ github.event_name == 'schedule' && 'stop' || inputs.action }}
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
         run: node infra/aws/scripts/dev-runtime.mjs "$ACTION"

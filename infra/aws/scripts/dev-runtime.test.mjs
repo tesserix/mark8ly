@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { control } from './dev-runtime.mjs';
+import { control, scheduledStopAllowed } from './dev-runtime.mjs';
 
 const config = {
   product: 'mark8ly', account: '737498657979', region: 'ap-south-1',
@@ -167,4 +167,14 @@ test('start skips functions deleted by a later deploy and restores remaining fun
   assert.equal(result.deletedFunctionsSkipped, 1);
   assert.equal(f.functions.get('mark8ly-development-ApiReserved'), 2);
   assert.equal(f.snapshot.phase, 'running');
+});
+
+// GitHub fires schedules hours late; a late "1 AM" stop once landed at 6 PM
+// Sydney and switched development off mid-day. Only stop overnight.
+test('a scheduled stop runs only overnight in Sydney', () => {
+  assert.equal(scheduledStopAllowed(new Date('2026-12-15T15:05:00Z')), true);  // 02:05 AEDT
+  assert.equal(scheduledStopAllowed(new Date('2026-12-15T19:30:00Z')), true);  // 06:30 AEDT
+  assert.equal(scheduledStopAllowed(new Date('2026-12-15T20:00:00Z')), false); // 07:00 AEDT
+  assert.equal(scheduledStopAllowed(new Date('2026-12-16T07:19:00Z')), false); // 18:19 AEDT
+  assert.equal(scheduledStopAllowed(new Date('2026-12-15T11:54:00Z')), false); // 22:54 AEDT
 });

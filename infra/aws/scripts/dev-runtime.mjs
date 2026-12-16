@@ -130,6 +130,13 @@ async function throttle(aws, config, functions, action) {
   return deleted;
 }
 
+// GitHub runs schedules hours late. A scheduled stop acts only between
+// midnight and 7 AM Sydney time; later, it is skipped until the next night.
+export function scheduledStopAllowed(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', hourCycle: 'h23' }).format(now));
+  return hour < 7;
+}
+
 export async function control({ action, config, aws }) {
   assert.ok(['start', 'stop', 'status'].includes(action), 'Invalid action');
   validateConfig(config);
@@ -209,6 +216,10 @@ export function awsCli(config) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const config = JSON.parse(await readFile(new URL('../dev-runtime.json', import.meta.url), 'utf8'));
+    if (process.argv[2] === 'stop' && process.env.SCHEDULED === 'true' && !scheduledStopAllowed()) {
+      process.stdout.write('Scheduled stop skipped: outside overnight hours in Sydney.\n');
+      process.exit(0);
+    }
     const result = await control({ action: process.argv[2], config, aws: awsCli(config) });
     const summary = `${JSON.stringify(result, null, 2)}\n`;
     process.stdout.write(summary);

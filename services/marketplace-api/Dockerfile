@@ -14,7 +14,7 @@
 # services/marketplace-api-scoped context.
 
 # ─── builder ────────────────────────────────────────────────────────────
-FROM ghcr.io/tesserix/base-go-builder:20261128@sha256:3383059c332857daa28e2b44db3db1d05c95c58bf8b936fdfaa14bf912e4bdd9 AS builder
+FROM ghcr.io/tesserix/base-go-builder:20261212@sha256:3464c3b2a4816475c2028a7824cf08f67a43f582a82d3947ba779e88d04e6e5f AS builder
 USER 0:0
 WORKDIR /src
 
@@ -61,7 +61,7 @@ RUN go build -trimpath -ldflags="-s -w" \
 
 # ─── migrate ────────────────────────────────────────────────────────────
 # Standalone image used by the K8s Job pattern.
-FROM ghcr.io/tesserix/base-distroless-static:20261128@sha256:c7ba23ce02ba48bdcf081d45369099502e84ce588b25b523cd4e1a70d24028c4 AS migrate
+FROM ghcr.io/tesserix/base-distroless-static:20261212@sha256:308fa161cde3a18490e9e74d7072f87c72c059684b88174d4393d33da3746b16 AS migrate
 COPY --from=builder --chown=10001:10001 /out/migrate /usr/local/bin/migrate
 CMD ["/usr/local/bin/migrate"]
 
@@ -77,7 +77,7 @@ CMD ["/usr/local/bin/migrate"]
 # webhook-delivery-prune-cron prunes webhook_deliveries (OUTBOUND merchant
 # webhooks). It is NOT internal/webhookprune, which prunes webhook_events
 # (the inbound provider log) in-process inside marketplace-api.
-FROM ghcr.io/tesserix/base-distroless-static:20261128@sha256:c7ba23ce02ba48bdcf081d45369099502e84ce588b25b523cd4e1a70d24028c4 AS runtime
+FROM ghcr.io/tesserix/base-distroless-static:20261212@sha256:308fa161cde3a18490e9e74d7072f87c72c059684b88174d4393d33da3746b16 AS runtime
 COPY --from=builder --chown=10001:10001 /out/marketplace-api /usr/local/bin/marketplace-api
 COPY --from=builder --chown=10001:10001 /out/migrate /usr/local/bin/migrate
 # platform-migrate: the former platform-api's migrations, into the "platform" schema.

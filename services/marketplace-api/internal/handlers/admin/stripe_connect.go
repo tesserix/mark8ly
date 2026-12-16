@@ -27,15 +27,22 @@ type StripeConnectConfig struct {
 	StateKey    []byte // signs the OAuth state (connectStateKey(session key))
 	RedirectURL string // https://admin.<base>/payments/stripe/callback
 	OAuthBase   string // https://connect.stripe.com; tests point it elsewhere
+	APIBase     string // https://api.stripe.com; tests point it elsewhere
 }
 
-const stripeOAuthBase = "https://connect.stripe.com"
+const (
+	stripeOAuthBase = "https://connect.stripe.com"
+	stripeAPIBase   = "https://api.stripe.com"
+)
 
 // WithStripeConnect enables Stripe Connect. Empty ClientID or PlatformKey
 // leaves it off (the routes answer connect_unavailable).
 func (h *PaymentSettingsHandler) WithStripeConnect(c StripeConnectConfig) *PaymentSettingsHandler {
 	if c.OAuthBase == "" {
 		c.OAuthBase = stripeOAuthBase
+	}
+	if c.APIBase == "" {
+		c.APIBase = stripeAPIBase
 	}
 	h.connect = c
 	return h
@@ -268,4 +275,33 @@ func asAccountInUse(err error) error {
 		return errAccountInUse
 	}
 	return err
+}
+
+// testStripeConnect asks Stripe whether Mark8ly can still act on the store's
+// connected account (GET /v1/account as that account).
+func (h *PaymentSettingsHandler) testStripeConnect(ctx context.Context, accountID string) testConnectionResponse {
+	if !h.connectEnabled() {
+		return testConnectionResponse{Error: "One-click Stripe isn't available right now. Try again later."}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, h.connect.APIBase+"/v1/account", nil)
+	if err != nil {
+		return testConnectionResponse{Error: "Couldn't reach Stripe. Try again in a minute."}
+	}
+	req.SetBasicAuth(h.connect.PlatformKey, "")
+	req.Header.Set("Stripe-Account", accountID)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return testConnectionResponse{Error: "Couldn't reach Stripe. Try again in a minute."}
+	}
+	defer resp.Body.Close()
+	switch {
+	case resp.StatusCode/100 == 2:
+		return testConnectionResponse{Success: true}
+	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+		return testConnectionResponse{Error: "Mark8ly no longer has access to this Stripe account. Reconnect Stripe."}
+	default:
+		return testConnectionResponse{Error: "Couldn't reach Stripe. Try again in a minute."}
+	}
 }

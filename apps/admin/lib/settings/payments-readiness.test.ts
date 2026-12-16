@@ -22,6 +22,12 @@ describe("paymentReadinessFor", () => {
     expect(codes(undefined)).toEqual(["no_gateway"]);
   });
 
+  // One-click Stripe uses the platform's Connect webhook; the store has no
+  // signing secret of its own, and that is correct.
+  it("does not ask a one-click Stripe store for a webhook secret", () => {
+    expect(codes({ ...healthy, webhook_secret: "", connection: "connect" })).toEqual([]);
+  });
+
   it("reports an inactive gateway", () => {
     expect(codes({ ...healthy, is_active: false })).toEqual(["inactive"]);
   });

@@ -56,7 +56,8 @@ export function paymentReadinessFor(
     });
   }
 
-  if (!cfg.webhook_secret?.trim()) {
+  // One-click Stripe is notified through the platform's Connect webhook.
+  if (cfg.connection !== "connect" && !cfg.webhook_secret?.trim()) {
     blockers.push({
       code: "no_webhook_secret",
       message:

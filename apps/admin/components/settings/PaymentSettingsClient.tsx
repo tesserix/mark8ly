@@ -22,6 +22,7 @@ import { StripeConnectPanel } from "./StripeConnectPanel";
 import { paymentReadinessFor } from "@/lib/settings/payments-readiness";
 import { TaxJarConfigForm } from "./TaxJarConfigForm";
 import {
+  disconnectStripeAction,
   removePaymentConfig,
   testPayment,
 } from "@/app/(admin)/settings/payments/actions";
@@ -83,7 +84,11 @@ export function PaymentSettingsClient({
                         if (!editable) return;
                         // Surface the failure rather than refreshing over it:
                         // this DELETE was 401 for months and looked like a no-op.
-                        const result = await removePaymentConfig(provider);
+                        // One-click Stripe: disconnect, which also revokes Mark8ly's access in Stripe.
+                        const result =
+                          cfg?.connection === "connect"
+                            ? await disconnectStripeAction()
+                            : await removePaymentConfig(provider);
                         if (!result.ok) {
                           return { ok: false, message: result.message };
                         }

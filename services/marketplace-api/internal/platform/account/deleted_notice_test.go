@@ -29,7 +29,7 @@ func ownerDeleteFixture(t *testing.T) (*fakeTenantRepo, *fakeOutbox, *Service) {
 	signedUp := time.Date(2026, 11, 2, 0, 25, 0, 0, time.UTC)
 	repo := &fakeTenantRepo{
 		stores: map[string][]string{"t1": {"s1"}},
-		snap: &tenant.TeardownSnapshot{TenantID: "t1", Name: "CreatedBy.E", OwnerEmail: "seller@example.com",
+		snap: &tenant.TeardownSnapshot{Status: "suspended", TenantID: "t1", Name: "CreatedBy.E", OwnerEmail: "seller@example.com",
 			CreatedAt: signedUp, Stores: []tenant.StoreRef{{ID: "s1", Slug: "createdbye"}}},
 	}
 	ob := &fakeOutbox{}

@@ -44,13 +44,19 @@ func realService(t *testing.T, db *gorm.DB) *Service {
 // seed; stores FKs to all three.
 func seedTenantWithStores(t *testing.T, db *gorm.DB, name, slug string) string {
 	t.Helper()
+	return seedTenantWithStoresStatus(t, db, name, slug, "suspended")
+}
+
+// seedTenantWithStoresStatus is seedTenantWithStores with the tenant's status.
+func seedTenantWithStoresStatus(t *testing.T, db *gorm.DB, name, slug, status string) string {
+	t.Helper()
 
 	var tenantID string
 	require.NoError(t, db.Raw(
 		`INSERT INTO tenants (name, owner_user_id, owner_email, status)
-		 VALUES (?, ?, ?, 'active')
+		 VALUES (?, ?, ?, ?)
 		 RETURNING id`,
-		name, "owner-uid-"+slug, slug+"@example.com",
+		name, "owner-uid-"+slug, slug+"@example.com", status,
 	).Scan(&tenantID).Error)
 
 	require.NoError(t, db.Exec(
@@ -137,4 +143,25 @@ func TestPurgeTenant_Integration_ConcurrentPurgesHaveExactlyOneWinner(t *testing
 	require.NoError(t, db.Raw(
 		`SELECT count(*) FROM outbox_events WHERE payload->>'tenant_id' = ?`, tenantID).Scan(&outboxRows).Error)
 	require.EqualValues(t, 1, outboxRows, "the loser must not enqueue a second purge event")
+}
+
+// Only a suspended tenant may be purged. The check sits under the teardown's
+// FOR UPDATE, so an unsuspend that lands after the console's preview still
+// stops the purge (#1365).
+func TestPurgeTenant_Integration_ActiveTenantRefused(t *testing.T) {
+	db := testDB(t)
+	svc := realService(t, db)
+
+	tenantID := seedTenantWithStoresStatus(t, db, "The Bondi Store", "the-bondi-store", "active")
+
+	_, err := svc.PurgeTenant(t.Context(), tenantID, []string{"the-bondi-store"})
+	var ns *NotSuspendedError
+	require.ErrorAs(t, err, &ns)
+
+	var tenants, outboxRows int64
+	require.NoError(t, db.Raw(`SELECT count(*) FROM tenants WHERE id = ?`, tenantID).Scan(&tenants).Error)
+	require.NoError(t, db.Raw(
+		`SELECT count(*) FROM outbox_events WHERE payload->>'tenant_id' = ?`, tenantID).Scan(&outboxRows).Error)
+	require.EqualValues(t, 1, tenants, "an active tenant must not be deleted")
+	require.EqualValues(t, 0, outboxRows, "a refused purge must enqueue nothing")
 }

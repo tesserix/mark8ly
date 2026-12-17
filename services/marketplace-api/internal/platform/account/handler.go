@@ -120,6 +120,14 @@ func (h *Handler) teardown(c *gin.Context) {
 			})
 			return
 		}
+		var ns *NotSuspendedError
+		if errors.As(err, &ns) {
+			c.JSON(http.StatusConflict, gin.H{
+				"error":   "not_suspended",
+				"message": "only a suspended store can be deleted",
+			})
+			return
+		}
 		respondError(c, err)
 		return
 	}

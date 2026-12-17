@@ -16,7 +16,7 @@ export default function SecurityPage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Last updated · December 2026"
+        eyebrow="Last updated · 17 December 2026"
         title={<>Security.</>}
         lede="How we protect your store, your customers&rsquo; data, and ourselves. Concrete, not buzzwords."
       />
@@ -41,7 +41,7 @@ export default function SecurityPage() {
           <li>Multi-factor authentication required for every staff account with production access</li>
           <li>Changes to our AWS accounts are recorded by AWS CloudTrail</li>
           <li>Roles and permissions inside the product are checked on the server for every request</li>
-          <li>End-user authentication is handled by Amazon Cognito — passwords are stored and checked by Cognito, not by Mark8ly. Sign in with Google is also offered.</li>
+          <li>End-user authentication is handled by Amazon Cognito — passwords are stored and checked by Cognito, not by Mark8ly. Sign in with Google, Sign in with Apple (in the iOS Mark8ly Admin app) and passkeys are also offered; Mark8ly keeps only a passkey&rsquo;s public key, never a private key.</li>
         </ul>
 
         <h2>3. Infrastructure</h2>
@@ -50,20 +50,23 @@ export default function SecurityPage() {
           <li>Amazon RDS for PostgreSQL for relational data, encrypted at rest</li>
           <li>Amazon S3 for media and files, encrypted at rest (AES-256)</li>
           <li>Amazon CloudFront for content delivery, serving cached public pages and images from edge locations worldwide</li>
-          <li>Cloudflare in front of the stack for DDoS protection, bot management, and edge caching</li>
+          <li>AWS WAF in front of Amazon CloudFront and the Amazon Cognito sign-in pages, with AWS Shield Standard DDoS protection</li>
+          <li>Cloudflare provides DNS for mark8ly.com only; web traffic does not pass through it</li>
           <li>Primary processing region: <strong>ap-south-1 (Mumbai)</strong></li>
         </ul>
 
         <h2>4. Secure development lifecycle</h2>
         <ul>
-          <li>Mandatory code review on every change; no direct pushes to main branches</li>
+          <li>Every change lands through a pull request that must pass the required CI checks; no direct pushes to the main branch</li>
           <li>Dependency and vulnerability scanning in CI</li>
           <li>No long-lived cloud keys — deploys run from GitHub Actions using short-lived AWS credentials obtained through OpenID Connect</li>
         </ul>
 
         <h2>5. Logging and monitoring</h2>
         <p>
-          Application logs are centralised in Amazon CloudWatch.
+          Application logs are centralised in Amazon CloudWatch. Crash
+          reports from the Mark8ly Admin mobile app go to Sentry (EU), without
+          names, emails, request headers or cookies.
         </p>
 
         <h2>6. Incident response</h2>
@@ -103,7 +106,8 @@ export default function SecurityPage() {
           copies of public pages and images are served from Amazon
           CloudFront edge locations worldwide. Some
           third-party sub-processors — for payments, email delivery, source
-          control, and push notifications — are hosted elsewhere. See{" "}
+          control, push notifications, analytics, and crash reporting — are
+          hosted elsewhere. See{" "}
           <a href="/sub-processors">/sub-processors</a> for the full list and
           transfer mechanisms.
         </p>

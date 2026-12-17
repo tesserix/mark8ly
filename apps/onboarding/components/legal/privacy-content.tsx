@@ -11,7 +11,7 @@ export function PrivacyContent() {
   return (
     <>
       <PageHero
-        eyebrow="Last updated · December 2026"
+        eyebrow="Last updated · 17 December 2026"
         title={<>Privacy policy.</>}
         lede="Your data is yours. We only collect what we need to run the service and we&rsquo;re direct about how we use it."
       />
@@ -113,7 +113,8 @@ export function PrivacyContent() {
           <li>
             <strong>Sub-processors:</strong> vendors that run parts of the
             service on our behalf — hosting, payment processing, email
-            delivery, source control. See the full list at{" "}
+            delivery, push notifications, product analytics, crash
+            reporting, source control. See the full list at{" "}
             <a href="/sub-processors">/sub-processors</a>.
           </li>
           <li>

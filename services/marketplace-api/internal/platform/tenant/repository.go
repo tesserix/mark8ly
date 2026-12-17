@@ -125,7 +125,9 @@ type TeardownSnapshot struct {
 	OwnerUserID string
 	OwnerEmail  string
 	CreatedAt   time.Time
-	Stores      []StoreRef
+	// Status as read under the teardown's FOR UPDATE lock.
+	Status string
+	Stores []StoreRef
 }
 
 // gormRepository is the GORM-backed implementation.
@@ -245,9 +247,10 @@ func (r *gormRepository) SnapshotForTeardown(ctx context.Context, tx *gorm.DB, t
 		OwnerUserID string
 		OwnerEmail  string
 		CreatedAt   time.Time
+		Status      string
 	}
 	res := db.WithContext(ctx).
-		Raw(`SELECT id, name, owner_user_id, owner_email, created_at FROM tenants WHERE id = ? FOR UPDATE`, tenantID).
+		Raw(`SELECT id, name, owner_user_id, owner_email, created_at, status FROM tenants WHERE id = ? FOR UPDATE`, tenantID).
 		Scan(&row)
 	if res.Error != nil {
 		return nil, fmt.Errorf("tenant: snapshot for teardown: %w", res.Error)
@@ -270,6 +273,7 @@ func (r *gormRepository) SnapshotForTeardown(ctx context.Context, tx *gorm.DB, t
 		OwnerUserID: row.OwnerUserID,
 		OwnerEmail:  row.OwnerEmail,
 		CreatedAt:   row.CreatedAt,
+		Status:      row.Status,
 		Stores:      stores,
 	}, nil
 }

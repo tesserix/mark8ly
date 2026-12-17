@@ -123,6 +123,13 @@ func (s *Service) PurgeTenant(ctx context.Context, tenantID string, suppliedSlug
 			return err
 		}
 
+		// Only a suspended tenant may be purged. Checked here, under the
+		// snapshot's FOR UPDATE, so an unsuspend after the console's preview
+		// still stops it (#1365).
+		if snap.Status != "suspended" {
+			return &NotSuspendedError{Status: snap.Status}
+		}
+
 		actual := slugsOf(snap.Stores)
 		if !sameSet(suppliedSlugs, actual) {
 			return &MismatchError{Expected: actual}
@@ -224,4 +231,11 @@ func sameSet(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// NotSuspendedError: the tenant is not suspended, so it may not be purged.
+type NotSuspendedError struct{ Status string }
+
+func (e *NotSuspendedError) Error() string {
+	return "account: tenant is " + e.Status + ", not suspended; only a suspended tenant can be purged"
 }

@@ -247,6 +247,18 @@ func TestPurge_MismatchIs409WithExpected(t *testing.T) {
 	require.Zero(t, pg.at, "the purger must never be called on a refusal")
 }
 
+func TestPurge_NotSuspendedIs409AndPurgesNothing(t *testing.T) {
+	sq := &seq{}
+	td := &fakeTeardown{seq: sq, err: tenantlifecycle.ErrNotSuspended}
+	pg := &fakePurger{seq: sq}
+
+	rec := doPurge(t, td, pg, noopEmit, `{"store_slugs":["a"],"reason_code":"merchant_request"}`)
+
+	require.Equal(t, http.StatusConflict, rec.Code)
+	require.Contains(t, rec.Body.String(), `"error":"not_suspended"`)
+	require.Zero(t, pg.at, "the purger must never be called on a refusal")
+}
+
 func TestPurge_NotFoundIs404AndPurgesNothing(t *testing.T) {
 	sq := &seq{}
 	td := &fakeTeardown{seq: sq, err: tenantlifecycle.ErrNotFound}

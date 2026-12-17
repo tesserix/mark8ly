@@ -50,7 +50,7 @@ func snapshotWith(slugs ...string) *tenant.TeardownSnapshot {
 	for i, s := range slugs {
 		refs = append(refs, tenant.StoreRef{ID: "store-" + string(rune('a'+i)), Slug: s})
 	}
-	return &tenant.TeardownSnapshot{
+	return &tenant.TeardownSnapshot{Status: "suspended",
 		TenantID: "t-1", Name: "The Bondi Store", OwnerUserID: "uid-1", Stores: refs,
 	}
 }

@@ -45,7 +45,7 @@ func (r *stubTeardownRepo) SnapshotForTeardown(_ context.Context, _ *gorm.DB, te
 // in newAccountService instead of via the guarded interface variable and
 // this test panics.
 func TestNewAccountService_OperatorPurgeSurvivesAbsentProviderAndFGA(t *testing.T) {
-	repo := &stubTeardownRepo{snap: &tenant.TeardownSnapshot{
+	repo := &stubTeardownRepo{snap: &tenant.TeardownSnapshot{Status: "suspended",
 		TenantID:    "11111111-1111-1111-1111-111111111111",
 		Name:        "Tenant A",
 		OwnerUserID: "uid_owner",

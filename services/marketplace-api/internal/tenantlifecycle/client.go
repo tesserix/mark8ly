@@ -31,6 +31,10 @@ var ErrNotFound = errors.New("tenantlifecycle: tenant not found")
 // transition (e.g. suspending an archived tenant).
 var ErrConflict = errors.New("tenantlifecycle: invalid status transition")
 
+// ErrNotSuspended: platform-api refused a teardown because the tenant is not
+// suspended (#1365). Nothing was deleted.
+var ErrNotSuspended = errors.New("tenantlifecycle: tenant is not suspended")
+
 // ErrUpstreamRouteMissing signals a 404 that did NOT come from the handler:
 // its body is not this surface's JSON error envelope, so nothing upstream
 // looked up a tenant and decided it was absent. Gin answers a bare
@@ -207,10 +211,14 @@ func (c *Client) Teardown(ctx context.Context, tenantID string, storeSlugs []str
 		return nil, ErrNotFound
 	case http.StatusConflict:
 		var mismatch struct {
+			Error    string   `json:"error"`
 			Expected []string `json:"expected"`
 		}
 		if readErr == nil {
 			_ = json.Unmarshal(body, &mismatch)
+		}
+		if mismatch.Error == "not_suspended" {
+			return nil, ErrNotSuspended
 		}
 		if mismatch.Expected == nil {
 			mismatch.Expected = []string{}

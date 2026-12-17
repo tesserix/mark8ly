@@ -430,6 +430,10 @@ func (h *TenantPurgeHandler) respondTeardownErr(c *gin.Context, err error) {
 			"message":  "store_slugs did not match the tenant's current stores",
 			"expected": mismatch.Expected,
 		})
+	case errors.Is(err, tenantlifecycle.ErrNotSuspended):
+		c.JSON(http.StatusConflict, gin.H{
+			"error": "not_suspended", "message": "only a suspended store can be deleted",
+		})
 	case errors.Is(err, tenantlifecycle.ErrNotFound):
 		c.JSON(http.StatusNotFound, gin.H{
 			"error": "tenant_not_found", "message": "tenant not found",

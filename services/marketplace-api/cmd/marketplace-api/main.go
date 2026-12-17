@@ -910,21 +910,22 @@ func main() {
 	// local/dev still exercises the full dispatch path without a provider
 	// account. New providers plug in here: add the key to this map after
 	// registering the adapter in internal/email/providers.go.
+	keys := map[string]string{
+		email.ProviderSendGrid: cfg.SendGridAPIKey,
+		email.ProviderResend:   cfg.ResendAPIKey,
+	}
 	var emailSender email.Sender
 	if cfg.EmailPrimaryProvider == email.ProviderSES {
-		// AWS: the task or function role sends through SES; no fallback chain.
+		// AWS: the task or function role sends through SES; every keyed
+		// provider (Resend) is its per-message fallback.
 		sesSender, err := newSESEmail(context.Background())
 		if err != nil {
 			log.Error("email: ses client", "err", err)
 			os.Exit(1)
 		}
-		log.Info("email: sending through SES")
-		emailSender = sesSender
+		emailSender = email.NewFromConfig(keys, "", log, sesSender)
 	} else {
-		emailSender = email.NewFromConfig(map[string]string{
-			email.ProviderSendGrid: cfg.SendGridAPIKey,
-			email.ProviderResend:   cfg.ResendAPIKey,
-		}, cfg.EmailPrimaryProvider, log)
+		emailSender = email.NewFromConfig(keys, cfg.EmailPrimaryProvider, log)
 	}
 
 	// Development: only allowlisted recipients (it carries a copy of prod data).

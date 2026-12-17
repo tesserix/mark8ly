@@ -55,6 +55,8 @@ type tenantRow struct {
 	OwnerEmail string `json:"owner_email"`
 	Status     string `json:"status"`
 	CreatedAt  string `json:"created_at"`
+	// Countries is always present; [] for a tenant with no stores.
+	Countries []string `json:"countries"`
 }
 
 type tenantListResponse struct {
@@ -130,6 +132,7 @@ func toTenantRow(t tenantdirectory.Tenant) tenantRow {
 		OwnerEmail: t.OwnerEmail,
 		Status:     t.Status,
 		CreatedAt:  t.CreatedAt.UTC().Format(time.RFC3339),
+		Countries:  append([]string{}, t.Countries...),
 	}
 }
 

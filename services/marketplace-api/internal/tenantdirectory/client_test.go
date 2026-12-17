@@ -17,7 +17,7 @@ func TestListSendsAuthAndParsesEnvelope(t *testing.T) {
 		gotAuth = r.Header.Get("X-Internal-Auth")
 		gotQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"data":[{"id":"t1","name":"Acme","owner_email":"a@example.com","status":"active","created_at":"2026-08-22T10:00:00Z"}],"pagination":{"page":1,"limit":50,"total":1}}`))
+		_, _ = w.Write([]byte(`{"data":[{"id":"t1","name":"Acme","owner_email":"a@example.com","status":"active","created_at":"2026-08-22T10:00:00Z","countries":["GB","US"]}],"pagination":{"page":1,"limit":50,"total":1}}`))
 	}))
 	defer srv.Close()
 
@@ -30,6 +30,7 @@ func TestListSendsAuthAndParsesEnvelope(t *testing.T) {
 	require.Equal(t, int64(1), got.Total)
 	require.Len(t, got.Tenants, 1)
 	require.Equal(t, "Acme", got.Tenants[0].Name)
+	require.Equal(t, []string{"GB", "US"}, got.Tenants[0].Countries)
 }
 
 // An empty upstream page must arrive as an allocated slice, so the handler

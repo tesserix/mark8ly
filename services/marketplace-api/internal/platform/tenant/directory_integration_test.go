@@ -87,6 +87,37 @@ func TestListDirectory_DeduplicatesAcrossStores(t *testing.T) {
 	require.Len(t, got.Tenants, 1)
 }
 
+// Countries roll up per tenant in one query: distinct, sorted, [] when the
+// tenant has no stores.
+func TestListDirectory_Countries(t *testing.T) {
+	db := testdb.NewTx(t)
+	repo := NewRepository(db)
+
+	multi := seedTenantWithStore(t, db, "Countries Co", "c1@example.com", StatusActive, "cty-one") // GB
+	for _, cc := range []string{"US", "GB", "AU"} {
+		require.NoError(t, db.Exec(
+			`INSERT INTO stores (id, tenant_id, slug, name, country_code, currency_code, timezone, status)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			uuid.NewString(), multi, "cty-"+uuid.NewString()[:8], "S", cc, "USD", "UTC", "active",
+		).Error)
+	}
+	none := seedTenantWithStore(t, db, "Countries Co Empty", "c2@example.com", StatusActive, "")
+
+	got, err := repo.ListDirectory(context.Background(), DirectoryFilter{Q: "Countries Co", Limit: 50})
+	require.NoError(t, err)
+	by := map[string][]string{}
+	for _, tn := range got.Tenants {
+		require.NotNil(t, tn.Countries)
+		by[tn.ID] = tn.Countries
+	}
+	require.Equal(t, []string{"AU", "GB", "US"}, by[multi])
+	require.Equal(t, []string{}, by[none])
+
+	detail, err := repo.GetWithStores(context.Background(), multi)
+	require.NoError(t, err)
+	require.Equal(t, []string{"AU", "GB", "US"}, detail.Countries)
+}
+
 func TestListDirectory_FiltersByStatusAndCreatedRange(t *testing.T) {
 	db := testdb.NewTx(t)
 	repo := NewRepository(db)

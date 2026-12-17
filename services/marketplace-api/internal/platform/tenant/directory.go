@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 
 	apperrors "github.com/mark8ly/marketplace-api/internal/platform/pkg/errors"
@@ -46,6 +48,8 @@ type StoreSummary struct {
 	Slug   string `json:"slug"`
 	Name   string `json:"name"`
 	Status string `json:"status"`
+	// Country is the store's country_code; feeds the tenant's Countries.
+	Country string `gorm:"column:country_code" json:"country_code"`
 }
 
 // TenantWithStores is a tenant plus its store rollup.
@@ -121,6 +125,35 @@ func (r *gormRepository) ListDirectory(ctx context.Context, f DirectoryFilter) (
 		Find(&result.Tenants).Error; err != nil {
 		return result, fmt.Errorf("tenant directory list: %w", err)
 	}
+
+	// One rollup query for the whole page, not one per tenant.
+	ids := make([]string, len(result.Tenants))
+	byID := make(map[string]*Tenant, len(result.Tenants))
+	for i := range result.Tenants {
+		t := &result.Tenants[i]
+		t.Countries = []string{}
+		ids[i], byID[t.ID] = t.ID, t
+	}
+	if len(ids) == 0 {
+		return result, nil
+	}
+	var rows []struct {
+		TenantID  string
+		Countries pq.StringArray `gorm:"type:text[]"`
+	}
+	if err := r.db.WithContext(ctx).
+		Table("stores").
+		Select("tenant_id, array_agg(DISTINCT country_code::text ORDER BY country_code::text) AS countries").
+		Where("tenant_id IN ?", ids).
+		Group("tenant_id").
+		Scan(&rows).Error; err != nil {
+		return result, fmt.Errorf("tenant directory countries: %w", err)
+	}
+	for _, row := range rows {
+		if t := byID[row.TenantID]; t != nil {
+			t.Countries = row.Countries
+		}
+	}
 	return result, nil
 }
 
@@ -136,12 +169,18 @@ func (r *gormRepository) GetWithStores(ctx context.Context, id string) (*TenantW
 	// detail "without a round trip per store".
 	if err := r.db.WithContext(ctx).
 		Table("stores").
-		Select("id, slug, name, status").
+		Select("id, slug, name, status, country_code").
 		Where("tenant_id = ?", id).
 		Order("slug ASC").
 		Scan(&out.Stores).Error; err != nil {
 		return nil, fmt.Errorf("tenant store rollup: %w", err)
 	}
+	out.Countries = []string{}
+	for _, s := range out.Stores {
+		out.Countries = append(out.Countries, s.Country)
+	}
+	slices.Sort(out.Countries)
+	out.Countries = slices.Compact(out.Countries)
 	return out, nil
 }
 

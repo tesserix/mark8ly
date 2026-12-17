@@ -39,6 +39,9 @@ type Tenant struct {
 	// upstream in internal/onboarding; NULL for tenants that predate it or
 	// arrived untagged. `default:null` keeps a nil value out of the INSERT.
 	Acquisition json.RawMessage `gorm:"column:acquisition;type:jsonb;default:null" json:"acquisition,omitempty"`
+	// Countries is the sorted distinct country_code of the tenant's stores,
+	// filled by the directory reads. Never nil there; [] when no stores.
+	Countries []string `gorm:"-" json:"countries"`
 }
 
 // TableName overrides GORM's default pluralization.

@@ -17,6 +17,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/notify"
 	platformserver "github.com/mark8ly/marketplace-api/internal/platform/server"
@@ -2431,6 +2432,20 @@ func main() {
 			sendWorker.Run(workerCtx)
 		}()
 		log.Info("campaign: send worker started")
+	}
+
+	// SES bounces and complaints (SES → SNS → SQS) update email_sends through
+	// the same Applier as the Resend webhook.
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers && cfg.MailEventsQueueURL != "" && conn != nil {
+		awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
+		if err != nil {
+			log.Error("emailevents: aws config; SES events consumer not started", "err", err)
+		} else {
+			w := emailevents.NewQueueWorker(sqs.NewFromConfig(awsCfg), cfg.MailEventsQueueURL,
+				emailevents.NewApplier(conn, log).Apply, log)
+			go w.Run(workerCtx)
+			log.Info("emailevents: SES events consumer started")
+		}
 	}
 
 	// Outbox publisher — runs in admin and both modes because admin owns

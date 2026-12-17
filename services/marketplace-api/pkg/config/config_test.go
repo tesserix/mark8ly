@@ -815,3 +815,29 @@ func TestConfig_AuthRoutes(t *testing.T) {
 		}
 	})
 }
+
+// The billing key and the console catalog must be the same Stripe mode: a test
+// key resolving live price IDs (or the reverse) fails only once a merchant pays.
+func TestValidateStripeBillingKeyMatchesCatalogMode(t *testing.T) {
+	for _, tc := range []struct {
+		name, key, url, mode string
+		wantErr              bool
+	}{
+		{name: "live restricted key with live catalog", key: "rk_live_x", url: "https://c", mode: "live"},
+		{name: "test key with test catalog", key: "sk_test_x", url: "https://c", mode: "test"},
+		{name: "test key with live catalog refuses", key: "sk_test_x", url: "https://c", mode: "live", wantErr: true},
+		{name: "live key with test catalog refuses", key: "sk_live_x", url: "https://c", mode: "test", wantErr: true},
+		{name: "unrecognised key with a catalog refuses", key: "whsec_x", url: "https://c", mode: "live", wantErr: true},
+		// No console catalog: prices come from the compiled catalog (development).
+		{name: "no catalog URL is not checked", key: "sk_test_x", mode: "live"},
+		{name: "no billing key is not checked", url: "https://c", mode: "live"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := Config{StripeBillingSecretKey: tc.key, ConsoleCatalogURL: tc.url, ConsoleCatalogMode: tc.mode}
+			err := cfg.ValidateStripeBillingMode()
+			if tc.wantErr != errors.Is(err, ErrStripeBillingModeMismatch) {
+				t.Fatalf("got %v, wantErr %v", err, tc.wantErr)
+			}
+		})
+	}
+}

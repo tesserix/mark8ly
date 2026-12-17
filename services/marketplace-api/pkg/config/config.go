@@ -467,6 +467,8 @@ var (
 		"marketplace config: ENCRYPTION_KEY must be set when ENCRYPTION_MODE=aes")
 	ErrAuditIngestSecretRequired = errors.New(
 		"marketplace config: AUDIT_INGEST_SECRET must be set when ENV != \"dev\" and MODE serves admin routes (it gates /internal audit ingest and the tenant purge)")
+	ErrStripeBillingModeMismatch = errors.New(
+		"marketplace config: STRIPE_BILLING_SECRET_KEY's mode (test/live) must match CONSOLE_CATALOG_MODE when CONSOLE_CATALOG_URL is set (a mismatch fails only when a merchant pays)")
 	ErrStorefrontKeyRequired = errors.New(
 		"marketplace config: MARKETPLACE_STOREFRONT_KEY must be set when ENV != \"dev\" and MODE serves storefront routes (RequireStorefrontKey gates the whole /storefront/stores/* surface)")
 
@@ -637,6 +639,9 @@ func (c *Config) Validate() error {
 	// Every environment: a sign-in surface missing its key or its secret
 	// is a misconfiguration, not a dev relaxation.
 	if err := c.ValidateAuthRoutes(); err != nil {
+		return err
+	}
+	if err := c.ValidateStripeBillingMode(); err != nil {
 		return err
 	}
 	if c.Env == "dev" {
@@ -957,4 +962,24 @@ func trimList(in []string) []string {
 // StripeConnectEnabled reports whether sellers can connect Stripe by OAuth.
 func (c Config) StripeConnectEnabled() bool {
 	return c.StripeConnectSecretKey != "" && c.StripeConnectClientID != "" && c.StripeConnectWebhookSecret != ""
+}
+
+// ValidateStripeBillingMode refuses a billing key whose Stripe mode differs
+// from the console catalog's. Checked only when both are configured; without
+// a catalog URL, prices come from the compiled catalog.
+func (c *Config) ValidateStripeBillingMode() error {
+	if c.StripeBillingSecretKey == "" || c.ConsoleCatalogURL == "" {
+		return nil
+	}
+	var keyMode string
+	switch {
+	case strings.HasPrefix(c.StripeBillingSecretKey, "sk_live_"), strings.HasPrefix(c.StripeBillingSecretKey, "rk_live_"):
+		keyMode = "live"
+	case strings.HasPrefix(c.StripeBillingSecretKey, "sk_test_"), strings.HasPrefix(c.StripeBillingSecretKey, "rk_test_"):
+		keyMode = "test"
+	}
+	if keyMode == "" || keyMode != c.ConsoleCatalogMode {
+		return ErrStripeBillingModeMismatch
+	}
+	return nil
 }

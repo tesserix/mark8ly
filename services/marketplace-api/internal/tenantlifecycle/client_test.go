@@ -139,6 +139,20 @@ func TestTeardown_409CarriesTheExpectedSet(t *testing.T) {
 	require.Equal(t, []string{"a", "b"}, me.Expected)
 }
 
+func TestTeardown_409NotSuspendedIsItsOwnError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"error":"not_suspended","message":"only a suspended store can be deleted"}`))
+	}))
+	defer srv.Close()
+
+	_, err := tenantlifecycle.NewClient(srv.URL, "", nil).Teardown(context.Background(), "t-1", []string{"a"})
+
+	require.ErrorIs(t, err, tenantlifecycle.ErrNotSuspended)
+	var me *tenantlifecycle.ConfirmationMismatchError
+	require.False(t, errors.As(err, &me), "not_suspended is not a slug mismatch")
+}
+
 func TestTeardown_404IsNotFound_500IsUnavailable(t *testing.T) {
 	for _, tc := range []struct {
 		status int

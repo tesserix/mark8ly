@@ -216,7 +216,7 @@ func TestPurgeTenant_ListTenantMembersFailure_LogsAndContinues(t *testing.T) {
 	require.NoError(t, fga.WriteStoreParent(ctx, "store-a", "t-1"))
 	failing := &failingListMembersFGA{Client: fga, err: errors.New("fga read unavailable")}
 	gip := &fakeGIP{}
-	repo := &fakePurgeTenantRepo{snap: &tenant.TeardownSnapshot{
+	repo := &fakePurgeTenantRepo{snap: &tenant.TeardownSnapshot{Status: "suspended",
 		TenantID: "t-1", Name: "The Bondi Store", OwnerUserID: "uid-1",
 		Stores: []tenant.StoreRef{{ID: "store-a", Slug: "the-bondi-store"}},
 	}}

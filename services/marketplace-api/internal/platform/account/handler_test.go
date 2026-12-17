@@ -216,6 +216,17 @@ func TestTeardown_MismatchIs409WithExpectedSet(t *testing.T) {
 	require.JSONEq(t, `{"error":"confirmation_mismatch","message":"supplied store_slugs do not match the tenant's current stores","expected":["a","b"]}`, rec.Body.String())
 }
 
+func TestTeardown_NotSuspendedIs409(t *testing.T) {
+	f := &fakePurger{err: &NotSuspendedError{Status: "active"}}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/internal/tenants/"+teardownTenantID+"/teardown",
+		strings.NewReader(`{"store_slugs":["a"]}`))
+	teardownRouter(f).ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusConflict, rec.Code)
+	require.JSONEq(t, `{"error":"not_suspended","message":"only a suspended store can be deleted"}`, rec.Body.String())
+}
+
 func TestTeardown_NotFoundIs404(t *testing.T) {
 	f := &fakePurger{err: apperrors.NotFound("tenant_not_found", "nope")}
 	rec := httptest.NewRecorder()

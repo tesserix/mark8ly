@@ -90,7 +90,7 @@ RUN --mount=type=secret,id=APPLICATION_BUILD_SECRET \
 # base-node-runtime-24: libc6-compat, tini PID 1, USER 10001 (nextjs).
 FROM ghcr.io/tesserix/base-node-runtime-24:20261202@sha256:236ede3bc55c2ddf3a109c03bbe6658989019093812c24ad048c24ac7da4eebd AS runtime
 USER 0:0
-RUN apk add --no-cache 'zlib>=1.3.2-r1' \
+RUN apk add --no-cache 'zlib>=1.3.2-r1' 'busybox>=1.37.0-r33' \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 USER 10001:10001
 WORKDIR /app

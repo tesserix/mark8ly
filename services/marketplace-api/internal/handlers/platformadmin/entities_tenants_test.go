@@ -71,6 +71,7 @@ func TestEntitiesTenantsMatchesContract(t *testing.T) {
 				ID: "3f2504e0-4f89-11d3-9a0c-0305e82c3301", Name: "Acme Trading",
 				OwnerEmail: "founder@acme.example", Status: "active",
 				CreatedAt: time.Date(2026, 8, 22, 10, 0, 0, 0, time.UTC),
+				Countries: []string{"GB", "US"},
 			},
 			{
 				ID: "3f2504e0-4f89-11d3-9a0c-0305e82c3302", Name: "Beta Goods",
@@ -232,4 +233,24 @@ func TestEntitiesTenantsRowsSatisfyContract89(t *testing.T) {
 
 	require.Equal(t, "Acme Trading", body.Data[0]["label"])
 	require.NotEmpty(t, body.Data[1]["label"], "an unnamed tenant still needs a label")
+}
+
+// countries is always on the row: sorted codes pass through, and a tenant
+// with none serialises [] rather than null or absent.
+func TestEntitiesTenantsCountriesAlwaysPresent(t *testing.T) {
+	dir := &stubDirectory{list: &tenantdirectory.ListResult{Tenants: []tenantdirectory.Tenant{
+		{ID: "a", Name: "A", Countries: []string{"AU", "GB"}},
+		{ID: "b", Name: "B"}, // nil upstream
+	}}}
+	rec := httptest.NewRecorder()
+	tenantsRouter(t, dir).ServeHTTP(rec, httptest.NewRequest(
+		http.MethodGet, "/admin/entities/tenants", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var body struct {
+		Data []map[string]json.RawMessage `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	require.JSONEq(t, `["AU","GB"]`, string(body.Data[0]["countries"]))
+	require.JSONEq(t, `[]`, string(body.Data[1]["countries"]))
 }

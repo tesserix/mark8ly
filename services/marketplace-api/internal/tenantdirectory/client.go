@@ -38,6 +38,8 @@ type Tenant struct {
 	OwnerEmail string    `json:"owner_email"`
 	Status     string    `json:"status"`
 	CreatedAt  time.Time `json:"created_at"`
+	// Countries is the sorted distinct country codes of the tenant's stores.
+	Countries []string `json:"countries"`
 }
 
 // StoreSummary is one entry in a tenant's store rollup.

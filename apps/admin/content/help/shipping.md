@@ -4,7 +4,7 @@ category: "Store Setup"
 order: 4
 ---
 
-Shipping in Mark8ly is built around **zones** (geographic regions) and **rates** (what you charge customers in each zone). Configure both under **Settings → Shipping**.
+Use **Settings → Shipping** to choose where you deliver, what shoppers pay and how you book a courier. This guide also covers a test purchase, ShipStation export and delivery checks.
 
 ## Shipping zones
 
@@ -29,22 +29,37 @@ A common combination: **free shipping over $50** plus a **flat rate for smaller 
 
 ## Product weights
 
-For weight-based shipping to work, each variant needs a `weight` value. Enter weights in **grams**.
+Enter packed weights in grams and check parcel dimensions before quoting. Check the carrier's default parcel weight for products with no saved weight. A missing or incorrect weight can change the price and available services.
 
-> If a product has no weight, Mark8ly excludes it from the weight calculation — which can mean undercharging customers. Audit your catalog for missing weights before enabling weight-based rates.
+## Choose how to charge for delivery
 
-Accurate weights also help during fulfillment: the expected weight is a quick sanity check that the right items are in the box.
+With **manual delivery**, you set the customer price. You can buy postage separately. With **live rates**, a connected carrier quotes for the parcel and destination. Customers choose a delivery option such as Express. Your team is responsible for choosing a service that meets the promise.
 
-## Fulfillment workflow
+In **Settings → Shipping**, check the pickup warehouse, currency, delivery options, handling fee and free shipping threshold. For ShipEngine, open **Edit → Check ShipStation account**. Confirm the ship-from address matches a real pickup and return location and that a carrier can quote. Only then select **Active** and save. Keep sample addresses out of live warehouse settings.
 
-When an order is placed, it starts with a fulfillment status of **unfulfilled**. As you pack and ship, update the order to reflect progress.
+## Validate a test order
 
-1. Pack the items.
-2. Click **Fulfill** on the order detail page.
-3. Add a tracking number and select the carrier.
-4. Mark8ly emails the customer a tracking link automatically.
+1. Use a test store, a test payment gateway and an inbox you control. Check the shipping connection separately. Stripe sandbox payments can still export to a live ShipStation account.
+2. As a shopper, add one physical item below the free shipping threshold. Enter a supported address and phone number. Choose delivery and wait for tax and total to finish updating. Record the option, promised window and amounts before paying once.
+3. Open the confirmation page and **Orders → All Orders** in admin. Match the order number, payment status, quantity, item price, delivery option, shipping, tax and total. Check the customer's inbox and the store's new-order notifications separately.
+4. For a paid manual order, search ShipStation's **Awaiting Shipment** by order number first. If absent and you intend to create a ShipStation record, use **Send paid order to ShipStation** when available. This shares the order and recipient details. It does not buy postage. If the result is unclear, search again before retrying.
+5. Confirm there is one matching order. Compare the SKU, quantity, destination, weight and **Total Paid**. Check **Requested** too. If it says **Not Specified**, use the delivery promise recorded in Mark8ly when selecting the service.
 
-Mark8ly supports **partial fulfillment** for orders where some items ship before others — useful for backordered SKUs or split-warehouse shipping.
+For example, a mug priced at A$24.00 plus A$14.95 express delivery costs A$38.95 before tax. With A$3.90 tax, the shopper pays **A$42.85**. ShipStation may show A$38.95 under **Total** and A$42.85 under **Total Paid**. The A$14.95 is the shipping charge collected from the shopper. Compare the actual postage separately in **Cost Review**.
+
+## Validate fulfillment and tracking
+
+1. In **Browse Rates**, check the origin, destination, packed weight, package and dimensions. For a 1–2 business day promise, use the lowest-cost service that meets the window, allowing for pickup cutoffs. If none qualifies, review the promise with the customer before shipping.
+2. Stop before purchasing a live label unless you intend to pay and ship. Use simulation for a practice run where available. For a real shipment, buy the label once and arrange pickup or drop-off. A label alone does not mean the courier collected the parcel.
+3. For manual delivery or postage bought outside Mark8ly, check whether tracking is present in Mark8ly. If missing, use **Mark as shipped** at dispatch and record the courier and tracking number. Update manual delivery after confirming receipt. Exporting an order alone does not enable tracking updates.
+4. For a connected shipment with tracking enabled, compare courier scans with the admin timeline and the customer's order page. Check the dispatch email links to the right parcel. At delivery, check the receipt, the merchant notification and the order's fulfillment status separately. For split orders, check every parcel.
+5. If a scan is missing, refresh tracking where available. A first scan of **Delivered** can skip the in-transit email. If the shipment says **Delivered** but the order still says **Unfulfilled**, check warehouse allocations and any remaining items. Contact support before creating another shipment.
+
+## When ShipStation blocks rates
+
+If **Rate Browser** requests wallet activation, complete setup in ShipStation with the account owner. If verification returns **403**, stop repeated attempts. Sign in through a fresh browser session, open **Settings → Shipping → Carriers** and retry once. If it persists, contact ShipStation support with the time, time zone, step and redacted error. Never share a password, MFA code, API key or card details.
+
+See [ShipStation carrier activation](https://docs.shipstation.com/using-shipstation-carriers) and [sandbox eligibility](https://docs.shipstation.com/sandbox). A ShipStation web account does not automatically include an API sandbox.
 
 ## International shipping
 

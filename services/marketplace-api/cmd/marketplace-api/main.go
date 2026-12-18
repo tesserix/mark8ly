@@ -1248,8 +1248,7 @@ func main() {
 		paymentSettingsHandler := admin.NewPaymentSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
 			WithSecretStore(carrierSecretStore).
 			// Registers the store's Stripe webhook on save so a merchant
-			// never has to touch the Stripe dashboard. Disabled when the
-			// public API base is unset, which leaves the manual flow.
+			// can receive payment updates before accepting checkout.
 			WithStripeWebhookProvisioner(stripewebhook.New(), cfg.PublicAPIBaseURL)
 		// The OAuth redirect lands on the canonical admin host of this stage's
 		// base domain (WEBAUTHN_RP_ID is that base on every AWS stage).
@@ -1545,7 +1544,8 @@ func main() {
 		couponHandler.WithAudit(auditEmitter)
 		giftCardHandler.WithAudit(auditEmitter)
 		subscriptionHandler.WithAudit(auditEmitter)
-		paymentSettingsHandler.WithAudit(auditEmitter)
+		paymentSettingsHandler.WithAudit(auditEmitter).WithSetupNotifications(notificationSvc)
+		shippingSettingsHandler.WithSetupNotifications(notificationSvc)
 
 		// Dashboard D1 wiring.
 		dashboardHandler := admin.NewDashboardHandler(conn, log)

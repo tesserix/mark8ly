@@ -21,3 +21,17 @@ test("development uses a compact reader flag within the Lambda budget", () => {
   assert.deepEqual(environment, { SHIPSTATION_DEV: "true" });
   assert.ok(Buffer.byteLength(JSON.stringify(environment)) <= 32);
 });
+
+test("Stripe sandbox roles are isolated from shipping and live payment keys", () => {
+  const config = stationAccess("development", { region: "ap-south-1", account: "737498657979" });
+  const stripe = config.stripe;
+  assert.notEqual(stripe.readerRole, config.readerRole);
+  assert.notEqual(stripe.writerRole, config.writerRole);
+  assert.deepEqual(stripe.reader.Statement[0].Action, ["ssm:GetParameter"]);
+  assert.deepEqual(stripe.writer.Statement[0].Action, ["ssm:PutParameter"]);
+  assert.equal(stripe.writer.Statement[0].Condition.Bool["ssm:Overwrite"], "false");
+  for (const policy of [stripe.reader, stripe.writer]) {
+    assert.deepEqual(policy.Statement[0].Resource, ["api_key", "webhook_secret"].map(field =>
+      "arn:aws:ssm:ap-south-1:737498657979:parameter/mark8ly/development/tenants/*/payment/*/stripe/test/*/" + field));
+  }
+});

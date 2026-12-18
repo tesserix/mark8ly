@@ -28,7 +28,7 @@ func main() {
 		if os.Getenv("STAGE") != "development" || cfg.Region != "ap-south-1" || os.Getenv("WRITER_ROLE") != "arn:aws:iam::737498657979:role/mark8ly-development-shipstation-writer" {
 			log.Fatal("invalid ShipStation provisioner environment")
 		}
-		serve(shippingconnect.StationWriter{API: shippingconnect.ScopedWriter{API: sts.NewFromConfig(cfg), Role: os.Getenv("WRITER_ROLE"), Region: cfg.Region, Account: "737498657979", Stage: "development"}})
+		serve(shippingconnect.StationWriter{Stripe: shippingconnect.ScopedWriter{API: sts.NewFromConfig(cfg), Role: "arn:aws:iam::737498657979:role/mark8ly-development-stripe-test-writer", Region: cfg.Region, Account: "737498657979", Stage: "development"}, API: shippingconnect.ScopedWriter{API: sts.NewFromConfig(cfg), Role: os.Getenv("WRITER_ROLE"), Region: cfg.Region, Account: "737498657979", Stage: "development"}})
 		return
 	}
 	api := ssm.NewFromConfig(cfg)

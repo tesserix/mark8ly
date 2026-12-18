@@ -28,10 +28,11 @@ type Grant struct {
 func (Grant) TableName() string { return "shipping_connection_grants" }
 
 type Input struct {
-	TenantID string `json:"tenant_id,omitempty"`
-	StoreID  string `json:"store_id,omitempty"`
-	GrantID  string `json:"grant_id"`
-	APIKey   string `json:"api_key"`
+	StripeField string `json:"stripe_field,omitempty"`
+	TenantID    string `json:"tenant_id,omitempty"`
+	StoreID     string `json:"store_id,omitempty"`
+	GrantID     string `json:"grant_id"`
+	APIKey      string `json:"api_key"`
 }
 type Output struct {
 	Status string `json:"status,omitempty"`
@@ -54,7 +55,7 @@ func NewProvisioner(db *gorm.DB, api ParameterWriter, stage string, fulfilment b
 
 // Connect accepts only a short-lived grant, never a caller-selected path or tenant.
 func (p *Provisioner) Connect(ctx context.Context, in Input) Output {
-	if _, err := uuid.Parse(in.GrantID); err != nil || in.TenantID != "" || in.StoreID != "" || !ValidKey(in.APIKey) {
+	if _, err := uuid.Parse(in.GrantID); err != nil || in.StripeField != "" || in.TenantID != "" || in.StoreID != "" || !ValidKey(in.APIKey) {
 		return Output{Error: "invalid_request"}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)

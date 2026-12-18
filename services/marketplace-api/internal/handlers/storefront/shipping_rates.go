@@ -108,7 +108,7 @@ type shippingRateAddressRequest struct {
 
 // shippingRatesRequest is the wire body for POST .../shipping-rates.
 type shippingRatesRequest struct {
-	Items  []shippingRateItemRequest  `json:"items"   binding:"required,min=1"`
+	Items  []shippingRateItemRequest  `json:"items"   binding:"required,min=1,dive"`
 	ShipTo shippingRateAddressRequest `json:"ship_to" binding:"required"`
 }
 

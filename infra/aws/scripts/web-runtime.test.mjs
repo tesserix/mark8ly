@@ -23,3 +23,9 @@ test("web CI, AWS deployment and the web servers run on the selected Node LTS", 
   assert.ok(read("../../../.github/workflows/deploy-aws.yml").includes('node-version: "' + major + '"'));
   assert.ok(read("../sst.config.ts").includes('runtime: "nodejs' + major + '.x", architecture: "arm64", layers: [ssmLayer]'));
 });
+
+test("SST pins an AWS provider validated for the Node 26 Lambda runtime", () => {
+  const version = read("../sst.config.ts").match(/providers:\s*\{[^{}]*aws:\s*\{\s*version:\s*"(\d+)\.(\d+)\.(\d+)"/);
+  assert.ok(version, "SST's default AWS 7.20.0 rejects nodejs26.x");
+  assert.ok(Number(version[1]) > 7 || (Number(version[1]) === 7 && Number(version[2]) >= 58));
+});

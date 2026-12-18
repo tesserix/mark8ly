@@ -10,7 +10,7 @@ import (
 
 func TestRealShippingCheckout(t *testing.T) {
 	tenant, store := uuid.New(), uuid.New()
-	path, _ := carriersecrets.StationParameter(tenant.String(), store.String(), uuid.NewString())
+	path, _ := carriersecrets.Development.StationParameter(tenant.String(), store.String(), uuid.NewString())
 	cfg := shipping.CarrierConfig{TenantID: tenant, StoreID: store, Provider: "shipengine", Mode: "live", APIKey: "ssm://" + path}
 	require.True(t, realStation(cfg))
 	cfg.Mode = "test"

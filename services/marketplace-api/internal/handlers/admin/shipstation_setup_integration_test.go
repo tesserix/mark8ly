@@ -8,8 +8,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/mark8ly/marketplace-api/internal/authz"
+	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/country"
 	"github.com/mark8ly/marketplace-api/internal/crypto"
+	"github.com/mark8ly/marketplace-api/internal/notification"
+	"github.com/mark8ly/marketplace-api/internal/push"
 	"github.com/mark8ly/marketplace-api/internal/shippingconnect"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/internal/warehouse"
@@ -29,7 +32,7 @@ func (b *stationBroker) Connect(ctx context.Context, in shippingconnect.Input) s
 	return shippingconnect.Output{Status: "ready"}
 }
 func TestStationOwnerCheckAndSave(t *testing.T) {
-	db := testdb.NewDB(t, perWarehouseTables...)
+	db := testdb.NewDB(t, append([]string{"merchant_push_outbox", "notifications"}, perWarehouseTables...)...)
 	storeID, tenantID := seedPerWarehouseStore(t, db)
 	store := &stores.Store{ID: storeID.String(), TenantID: tenantID.String(), CountryCode: "AU"}
 	require.NoError(t, db.Exec("UPDATE stores SET country_code='AU' WHERE id=?", storeID).Error)
@@ -37,7 +40,7 @@ func TestStationOwnerCheckAndSave(t *testing.T) {
 	require.NoError(t, err)
 	broker := &stationBroker{}
 	account := &stationFixture{count: 1}
-	handler := NewShippingSettingsHandler(db, country.NewRepository(db), crypto.NewNoopEncryptor(), slog.Default()).WithStationConnector(broker)
+	handler := NewShippingSettingsHandler(db, country.NewRepository(db), crypto.NewNoopEncryptor(), slog.Default()).WithStationConnector(broker, carriersecrets.Development).WithSetupNotifications(notification.NewService(notification.ServiceConfig{DB: db, Repo: notification.NewRepository(), Pusher: push.NewOutboxPublisher(db, nil)}))
 	handler.stationSetup = account
 	router := gin.New()
 	fga := authz.NewFakeClient()
@@ -70,6 +73,9 @@ func TestStationOwnerCheckAndSave(t *testing.T) {
 	require.Equal(t, 1, broker.calls)
 	var row ShippingCarrierConfigRow
 	require.NoError(t, db.Where("store_id=? AND provider='shipengine'", storeID).First(&row).Error)
+	count = 0
+	require.NoError(t, db.Raw("SELECT count(*) FROM merchant_push_outbox p JOIN notifications n ON n.id=p.id AND n.store_id=p.store_id WHERE p.store_id=? AND p.body LIKE '%paused%'", store.ID).Scan(&count).Error)
+	require.EqualValues(t, 1, count)
 	require.False(t, row.IsActive)
 	require.True(t, strings.HasPrefix(row.APIKeyEncrypted, "ssm:///mark8ly/development/tenants/"+store.TenantID+"/shipping/"+store.ID+"/shipstation/"))
 }

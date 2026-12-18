@@ -51,10 +51,26 @@ var (
 	errNotShippable   = errors.New("order_not_shippable")
 )
 
+// Payment and order status are independent. A confirmed order may still
+// have an outstanding balance, and an authorisation is not a capture.
+func canCreateShipment(o order.Order) bool {
+	if o.Status == string(order.OrderStatusCancelled) {
+		return false
+	}
+	switch order.PaymentStatus(o.PaymentStatus) {
+	case order.PaymentStatusPaid, order.PaymentStatusPartiallyRefunded:
+		return true
+	case order.PaymentStatusPending:
+		return o.GrandTotal.IsZero()
+	default:
+		return false
+	}
+}
+
 func respondConflict(c *gin.Context, err error) {
 	msg := "This order already has an active shipment. Edit its tracking instead."
 	if errors.Is(err, errNotShippable) {
-		msg = "A cancelled or refunded order cannot be marked as shipped."
+		msg = "Check that the order is paid and has not been cancelled or fully refunded."
 	}
 	if errors.Is(err, errNotOwnDelivery) {
 		msg = "This order was paid with a carrier rate; create a shipping label instead."
@@ -126,7 +142,7 @@ func (h *ShipmentsHandler) CreateManual(c *gin.Context) {
 		if !h.manualDelivery && (o.ShippingCarrier == nil || *o.ShippingCarrier != ownCarrier) {
 			return errNotOwnDelivery
 		}
-		if o.Status == string(order.OrderStatusCancelled) || o.PaymentStatus == string(order.PaymentStatusRefunded) {
+		if !canCreateShipment(o) {
 			return errNotShippable
 		}
 		var active int64

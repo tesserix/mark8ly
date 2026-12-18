@@ -305,6 +305,8 @@ func TestManualShipment_RefusedForCancelledOrRefunded(t *testing.T) {
 	for name, set := range map[string]string{
 		"cancelled": `status = 'cancelled', cancelled_at = now()`,
 		"refunded":  `payment_status = 'refunded'`,
+		"unpaid":    `payment_status = 'pending'`,
+		"failed":    `payment_status = 'failed'`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := setupManualEnv(t, "own")

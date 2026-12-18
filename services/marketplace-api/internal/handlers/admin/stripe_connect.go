@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"gorm.io/gorm"
 	"net/http"
 	"net/url"
 	"strings"
@@ -124,7 +125,7 @@ func (h *PaymentSettingsHandler) CompleteStripeConnect(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "failed to save payment configuration"})
 		return
 	}
-	h.notices.saved(c.Request.Context(), cfg.TenantID, cfg.StoreID, "Stripe", cfg.IsActive, true)
+
 	h.audit.Emit(c, audit.Event{
 		Action:       "payment_provider.updated",
 		ResourceType: "payment_provider",
@@ -240,17 +241,36 @@ func (h *PaymentSettingsHandler) saveConnectedAccount(ctx context.Context, store
 			TenantID: uuid.MustParse(tenantID), StoreID: uuid.MustParse(storeID), Provider: "stripe",
 			StripeAccountID: &acct, Mode: mode, IsActive: true,
 		}
-		return cfg, asAccountInUse(h.db.WithContext(ctx).Create(&cfg).Error)
+		err := h.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Create(&cfg).Error; err != nil {
+				return err
+			}
+			return h.notices.write(ctx, tx, cfg.TenantID, cfg.StoreID, "Stripe", true, true)
+		})
+		return cfg, asAccountInUse(err)
 	}
 	// shortcut: a key seller's per-store Stripe webhook endpoint (registered
 	// with the old key) stays in their Stripe account after switching; Connect
 	// events reach the platform endpoint instead. Delete it with the old key
 	// here if sellers report duplicate events.
 	oldRefs := []string{existing.APIKeyEncrypted, existing.SecretKeyEncrypted, existing.WebhookSecretEncrypted}
-	err := h.db.WithContext(ctx).Model(&PaymentGatewayConfig{}).Where("id = ?", existing.ID).Updates(map[string]any{
-		"stripe_account_id": acct, "api_key_encrypted": "", "secret_key_encrypted": "", "webhook_secret_encrypted": "",
-		"mode": mode, "is_active": true, "updated_at": time.Now(),
-	}).Error
+	var cfg PaymentGatewayConfig
+	err := h.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		updated := tx.Model(&PaymentGatewayConfig{}).Where("id = ? AND updated_at = ?", existing.ID, existing.UpdatedAt).Updates(map[string]any{
+			"stripe_account_id": acct, "api_key_encrypted": "", "secret_key_encrypted": "", "webhook_secret_encrypted": "",
+			"mode": mode, "is_active": true, "updated_at": time.Now(),
+		})
+		if updated.Error != nil {
+			return updated.Error
+		}
+		if updated.RowsAffected != 1 {
+			return gorm.ErrRecordNotFound
+		}
+		if err := tx.First(&cfg, "id=?", existing.ID).Error; err != nil {
+			return err
+		}
+		return h.notices.write(ctx, tx, cfg.TenantID, cfg.StoreID, "Stripe", true, true)
+	})
 	if err != nil {
 		return PaymentGatewayConfig{}, asAccountInUse(err)
 	}
@@ -264,8 +284,7 @@ func (h *PaymentSettingsHandler) saveConnectedAccount(ctx context.Context, store
 			}
 		}
 	}
-	var cfg PaymentGatewayConfig
-	return cfg, h.db.WithContext(ctx).First(&cfg, "id = ?", existing.ID).Error
+	return cfg, nil
 }
 
 // asAccountInUse maps a lost race on the unique stripe_account_id index to

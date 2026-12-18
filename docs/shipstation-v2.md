@@ -1,6 +1,6 @@
-# ShipStation V2 in development
+# ShipStation V2 setup
 
-Manual delivery remains available. Mark8ly simulated shipping lets a store test checkout without buying postage. To use your own account, sign in as the store owner.
+Manual delivery remains available. On development, simulated shipping lets a store test checkout without buying postage. Production accepts only live ShipStation accounts. A paused live connection does not supply rates. To use your own account, sign in as the store owner.
 
 1. Create a warehouse in Mark8ly with a complete address and phone number. Select it in shipping settings.
 2. In ShipStation, open **Settings → Account → API Settings**, select **V2** and generate a key. Use **Live** for a ShipStation web account, even when Mark8ly is running in development. Only a sandbox key starting with `TEST_` uses **Test**. V1 key and secret pairs cannot be used.

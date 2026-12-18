@@ -6,21 +6,28 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
+	"strings"
 )
 
 // StationWriter is only served behind an IAM-authenticated function URL.
 // The admin API derives the store and tenant from its authenticated session.
-type StationWriter struct{ API, Stripe ParameterWriter }
+type StationWriter struct {
+	API, Stripe ParameterWriter
+	Target      carriersecrets.CredentialTarget
+}
 
 func (s StationWriter) Connect(ctx context.Context, in Input) Output {
-	name, err := carriersecrets.StationParameter(in.TenantID, in.StoreID, in.GrantID)
+	name, err := s.Target.StationParameter(in.TenantID, in.StoreID, in.GrantID)
 	writer := s.API
 	if in.StripeField != "" {
-		if !ValidSandboxValue(in.StripeField, in.APIKey) {
+		if !ValidStripeValue(s.Target, in.StripeField, in.APIKey) {
 			return Output{Error: "invalid_request"}
 		}
-		name, err = carriersecrets.SandboxParameter(in.TenantID, in.StoreID, in.GrantID, in.StripeField)
+		name, err = s.Target.StripeParameter(in.TenantID, in.StoreID, in.GrantID, in.StripeField)
 		writer = s.Stripe
+	}
+	if s.Target == carriersecrets.Production && in.StripeField == "" && strings.HasPrefix(strings.ToUpper(in.APIKey), "TEST_") {
+		return Output{Error: "invalid_request"}
 	}
 	if writer == nil || err != nil || !ValidKey(in.APIKey) {
 		return Output{Error: "invalid_request"}

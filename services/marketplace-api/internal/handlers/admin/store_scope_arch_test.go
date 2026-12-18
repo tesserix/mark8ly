@@ -60,6 +60,7 @@ var scopeMarkers = []string{
 	// for this tenant; every caller then filters its query by that store's
 	// id, which is the same proof the require*InStore helpers give.
 	`storeFromCtx`,
+	`credentialStore`, // Also checks session tenant and route before accessing credentials.
 	`MustGet("store")`,
 	`Get("store")`,
 	"StoreID",

@@ -5,27 +5,15 @@ const path = require('path');
 // Apple sign-in plugins: the demo backend never uses them.
 const USE_DEMO_AUTH = process.env.EXPO_PUBLIC_AUTH_BACKEND === 'demo';
 
-// The Google Sign-In config plugin needs the iOS URL scheme at CONFIG time
-// (during prebuild), before any EXPO_PUBLIC_* runtime env exists. Deriving it
-// from the committed GoogleService-Info.plist (REVERSED_CLIENT_ID) keeps
-// `expo config` / EAS cloud builds working WITHOUT relying on a gitignored
-// .env.local — which the cloud never has. Falls back to the env override.
-function iosUrlSchemeFromPlist() {
-  try {
-    const plist = fs.readFileSync(
-      path.join(__dirname, 'GoogleService-Info.plist'),
-      'utf8',
-    );
-    const m = plist.match(
-      /<key>REVERSED_CLIENT_ID<\/key>\s*<string>([^<]+)<\/string>/,
-    );
-    return m ? m[1] : '';
-  } catch {
-    return '';
-  }
-}
+// Only the public callback scheme is needed on iOS. EAS profiles supply it.
 const IOS_GOOGLE_URL_SCHEME =
-  process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME || iosUrlSchemeFromPlist();
+  process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME ||
+  require('./eas.json').build.production.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
+
+// The CI file is created only while EAS packages a trusted Android build.
+const androidConfig = fs.existsSync(path.join(__dirname, '.eas-android-input.json'))
+  ? './.eas-android-input.json'
+  : './google-services.json';
 
 const PRODUCTION = {
   name: 'Mark8ly Admin',
@@ -101,7 +89,7 @@ module.exports = {
         ? {}
         : {
             googleServicesFile:
-              process.env.GOOGLE_SERVICES_JSON || './google-services.json',
+              process.env.GOOGLE_SERVICES_JSON || androidConfig,
           }),
       intentFilters: [
         {

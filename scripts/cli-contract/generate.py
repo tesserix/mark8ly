@@ -52,6 +52,7 @@ inputs = {
     ('PATCH', 'products/:id/media/:mediaId'): 'UpdateMediaWireRequest', ('PUT', 'branding'): 'UpdateBrandingRequest',
     ('POST', 'pages'): 'CreatePageRequest', ('PATCH', 'pages/:id'): 'UpdatePageRequest',
     ('POST', 'warehouses'): 'WarehouseWriteRequest', ('PATCH', 'warehouses/:id'): 'WarehouseWriteRequest',
+    ('POST', 'settings/shipping/shipstation/check'): 'shippingUpsertRequest',
     ('PUT', 'settings/payments/:provider'): 'paymentUpsertRequest', ('PUT', 'settings/shipping/:provider'): 'shippingUpsertRequest',
 }
 registry_path = root / 'cli/internal/command/operations.json'
@@ -120,7 +121,7 @@ coverage = [
     'Signed upload URL rows are exercised by the product/branding upload integration tests; raw `request` refuses to print signed URLs. The WebSocket row deliberately returns a command hint: `stream` uses bounded authenticated snapshot polling, including on buffered Lambda gateways. The gateway separately verifies stream and download byte forwarding.', '',
     'Parameter discovery follows direct handlers and shared local query parsers. Run `mark8ly schema RESOURCE` for nested types, required fields and validation tags; use `--json` for scripts. Bodies are JSON objects supplied through `--file FILE` or stdin, so API fields do not require hand-maintained command flags. Parameter pass-through does not establish that every value combination satisfies backend business rules.', '',
     '## Live development evidence and limits', '',
-    'See [the development walkthrough](end-to-end-development.md) for executed store configuration, product creation/updates, multiple image uploads/replacement, variants, pages, delivery, dummy payment/shipping settings, CSV import/export/error download and an unpaid idempotent order. Configuration is persisted and read back through the CLI.', '',
+    'See [the development walkthrough](end-to-end-development.md) for executed store configuration, product creation/updates, multiple image uploads/replacement, variants, pages, delivery, dummy payment settings and simulated shipping, CSV import/export/error download and an unpaid idempotent order. Configuration is persisted and read back through the CLI.', '',
     'Real payment capture/refunds, carrier bookings, messages, DNS ownership, platform billing and destructive state transitions require their own provider/owned-state fixtures. They are not claimed as live-tested by the contract matrix. The live provider credentials remain dummy test data. Account identity/MFA, platform/workspace administration and unimplemented backend routes are outside the store grant. This document does not claim every admin-screen action or every business workflow has passed live.', '',
     '## Operation matrix', '',
     'Each row has a public CLI and gateway matrix case. `configure` means the default write consent; backend roles, plans and current membership still apply.', '',

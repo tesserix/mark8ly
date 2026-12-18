@@ -33,7 +33,7 @@ func ParameterSession(ctx context.Context, api RoleAssumer, role, region, accoun
 	if action == "ssm:PutParameter" {
 		kmsAction = "kms:Encrypt"
 	}
-	if stage != "development" || region != "ap-south-1" || account != "737498657979" || !tenantParameter.MatchString(name) || strings.Contains(name, "..") || api == nil {
+	if stage != "development" || region != "ap-south-1" || account != "737498657979" || (!tenantParameter.MatchString(name) && !stationPath(name)) || strings.Contains(name, "..") || api == nil {
 		return aws.Config{}, errors.New("carriersecrets: invalid tenant parameter")
 	}
 	arn := "arn:aws:ssm:" + region + ":" + account + ":parameter" + name
@@ -41,7 +41,7 @@ func ParameterSession(ctx context.Context, api RoleAssumer, role, region, accoun
 		map[string]any{"Effect": "Allow", "Action": []string{action}, "Resource": []string{arn}},
 		map[string]any{"Effect": "Allow", "Action": []string{kmsAction}, "Resource": "*", "Condition": map[string]any{"StringEquals": map[string]string{"kms:ViaService": "ssm." + region + ".amazonaws.com", "kms:EncryptionContext:PARAMETER_ARN": arn}}},
 	}})
-	out, err := api.AssumeRole(ctx, &sts.AssumeRoleInput{RoleArn: aws.String(role), RoleSessionName: aws.String("shippit-credential-session"), DurationSeconds: aws.Int32(900), Policy: aws.String(string(policy))})
+	out, err := api.AssumeRole(ctx, &sts.AssumeRoleInput{RoleArn: aws.String(role), RoleSessionName: aws.String("shipping-credential-session"), DurationSeconds: aws.Int32(900), Policy: aws.String(string(policy))})
 	if err != nil || out == nil || out.Credentials == nil || aws.ToString(out.Credentials.AccessKeyId) == "" || aws.ToString(out.Credentials.SecretAccessKey) == "" || aws.ToString(out.Credentials.SessionToken) == "" {
 		return aws.Config{}, errors.New("carriersecrets: credential session unavailable")
 	}
@@ -69,6 +69,9 @@ func (s *tenantParameterStore) Get(ctx context.Context, ref string) (string, err
 	if strings.HasSuffix(ref, "/shippit/test/api-key") {
 		return s.Store.Get(ctx, ref)
 	}
+	return s.readParameter(ctx, ref)
+}
+func (s *tenantParameterStore) readParameter(ctx context.Context, ref string) (string, error) {
 	cfg, err := TenantParameterConfig(ctx, s.api, s.role, s.region, s.account, s.stage, strings.TrimPrefix(ref, "ssm://"))
 	if err != nil {
 		return "", err

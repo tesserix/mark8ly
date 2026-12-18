@@ -20,6 +20,8 @@ import (
 // internal/mode. Default is "both" for local dev. Knative Services in
 // the infra repo set this explicitly per service.
 type Config struct {
+	StationProvisionerURL string `envconfig:"SHIPSTATION_PROVISIONER_URL"`
+	StationReaderRole     string `envconfig:"SHIPSTATION_READER_ROLE"`
 	ManualDelivery        bool   `envconfig:"MANUAL_DELIVERY" default:"true"`
 	ShippitProvisionerURL string `envconfig:"SHIPPIT_PROVISIONER_URL"`
 	ShippitReaderRole     string `envconfig:"SHIPPIT_READER_ROLE"`

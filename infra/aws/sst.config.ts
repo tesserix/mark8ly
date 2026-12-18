@@ -125,7 +125,10 @@ export default $config({
     const managedShipping = shippingDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shipping-connections.json`, "utf8")), {region, account});
     const { shippitSandboxDeployment } = await import("./scripts/shippit-sandbox.mjs");
     const shippitSandbox = shippitSandboxDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-sandbox.json`, "utf8")), {region, account});
- const { shippitManualDeployment } = await import("./scripts/shippit-manual.mjs");
+ const { stationAccess } = await import("./scripts/shipstation.mjs");
+    const station = stationAccess(stage, {region, account});
+    const stationRead = station ? [{ actions: ["sts:AssumeRole"], resources: [station.readerRole] }] : [];
+    const { shippitManualDeployment } = await import("./scripts/shippit-manual.mjs");
  const shippitManual = shippitManualDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-manual.json`, "utf8")), {region, account});
 
     const { wafPolicy, quotaPermissions, originViewerInjection, sellerIdentityPermissions } = await import("./scripts/security-policy.mjs");
@@ -640,6 +643,7 @@ export default $config({
       ...(managedShippingConfig ? { SHIPPING_REV: managedShippingConfig.version.apply(String) } : {}),
       ...managedShipping.environment,
  ...shippitManual.environment,
+      ...(station ? { SHIPSTATION_READER_ROLE: station.readerRole } : {}),
       RATE_LIMIT_TABLE: quotaTable.name,
       RATE_LIMIT_REQUIRE_SHARED: "true",
       ENV: "prod",
@@ -738,7 +742,7 @@ export default $config({
       cluster,
       // The workers container runs in admin mode: domain SSL checks and the white-label cron.
       permissions: [
-        ...managedShipping.permissions, ...shippitManual.readerPermissions, quotaAccess, mediaObjects, ...authPermissions, ...domainPermissions, ...tesserixInvoke,
+        ...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, quotaAccess, mediaObjects, ...authPermissions, ...domainPermissions, ...tesserixInvoke,
         { actions: ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], resources: [mailEventsQueue.arn] },
       ],
       architecture: "arm64",
@@ -912,7 +916,7 @@ export default $config({
           AWS_LWA_READINESS_CHECK_PATH: "/health",
           ...asLambdaSsm(secrets),
         },
-        permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
+        permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
         ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
       }, { dependsOn: adminRuntimeDependencies });
 
@@ -929,6 +933,18 @@ export default $config({
  if(shippitProvisioner){
   new aws.iam.Role("ShippitCredentialWriter",{name:`mark8ly-${stage}-shippit-writer`,assumeRolePolicy:$jsonStringify({Version:"2012-10-17",Statement:[{Effect:"Allow",Action:"sts:AssumeRole",Principal:{AWS:shippitProvisioner.nodes.role.arn}}]}),inlinePolicies:[{name:"immutable-tenant-credentials",policy:JSON.stringify(shippitManual.writerPolicy)}]});
  }
+
+    const stationWriter = station ? new sst.aws.Function("ShipStationProvisioner", {
+      runtime: "provided.al2023", architecture: "arm64", handler: "bootstrap",
+      bundle: goBundle("shipstation-provisioner", "../../services/marketplace-api", "./cmd/shipping-provisioner"),
+      memory: "256 MB", timeout: "30 seconds", concurrency: { reserved: 2 },
+      layers: [lwaLayer], url: { authorization: "iam", cors: false },
+      environment: {
+        STAGE: stage, PROVIDER: "shipstation", WRITER_ROLE: station.writerRole,
+        AWS_LWA_PORT: "8091", AWS_LWA_READINESS_CHECK_PATH: "/health",
+      },
+      permissions: [{ actions: ["sts:AssumeRole"], resources: [station.writerRole] }],
+    }) : undefined;
 
     const marketplaceBin = goBundle("marketplace-api", "../../services/marketplace-api", "./cmd/marketplace-api");
     const lambdaEnv = {
@@ -954,7 +970,7 @@ export default $config({
       "MarketplaceAdmin",
       marketplaceBin,
       8087,
-      { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...(shippitProvisioner ? {SHIPPIT_PROVISIONER_URL:shippitProvisioner.url} : {}), ...billingWritesEnv, MODE: "admin" },
+      { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...(stationWriter ? { SHIPSTATION_PROVISIONER_URL: stationWriter.url } : {}), ...(shippitProvisioner ? {SHIPPIT_PROVISIONER_URL:shippitProvisioner.url} : {}), ...billingWritesEnv, MODE: "admin" },
       { ...marketplaceSecrets, ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}) },
       { role: TESSERIX_CALLERS.marketplaceAdmin },
     );
@@ -988,6 +1004,28 @@ export default $config({
   ]})});
   new aws.iam.Role("ShippitCredentialReader",{name:`mark8ly-${stage}-shippit-reader`,assumeRolePolicy:$jsonStringify({Version:"2012-10-17",Statement:[{Effect:"Allow",Action:"sts:AssumeRole",Principal:{AWS:[marketplaceAdmin.nodes.role.arn,marketplaceStorefront.nodes.role.arn,backend.nodes.taskRole.arn]}}]}),inlinePolicies:[{name:"tenant-shippit-read",policy:JSON.stringify(shippitManual.readerPolicy)}]});
  }
+
+    if (station && stationWriter) {
+      new aws.iam.RolePolicy("ShipStationWriterInvoke", {
+        role: marketplaceAdmin.nodes.role.name,
+        policy: $jsonStringify({ Version: "2012-10-17", Statement: [
+          { Effect: "Allow", Action: "lambda:InvokeFunctionUrl", Resource: stationWriter.arn, Condition: { StringEquals: { "lambda:FunctionUrlAuthType": "AWS_IAM" } } },
+          { Effect: "Allow", Action: "lambda:InvokeFunction", Resource: stationWriter.arn, Condition: { Bool: { "lambda:InvokedViaFunctionUrl": "true" } } },
+        ] }),
+      });
+      for (const [id, name, principals, policy] of [
+        ["ShipStationCredentialWriter", "writer", [stationWriter.nodes.role.arn], station.writer],
+        ["ShipStationCredentialReader", "reader", [marketplaceAdmin.nodes.role.arn, marketplaceStorefront.nodes.role.arn, backend.nodes.taskRole.arn], station.reader],
+      ] as const) {
+        new aws.iam.Role(id, {
+          name: `mark8ly-${stage}-shipstation-${name}`,
+          assumeRolePolicy: $jsonStringify({ Version: "2012-10-17", Statement: [
+            { Effect: "Allow", Action: "sts:AssumeRole", Principal: { AWS: principals } },
+          ] }),
+          inlinePolicies: [{ name: "tenant-shipstation", policy: JSON.stringify(policy) }],
+        });
+      }
+    }
 
     const fnHost = (u: $util.Output<string>) => u.apply((v) => new URL(v).hostname);
     const noSlash = (u: $util.Output<string>) => u.apply((v) => v.replace(/\/$/, ""));

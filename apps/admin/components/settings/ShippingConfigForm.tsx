@@ -23,7 +23,7 @@ import {
 } from "@tesserix/web";
 
 import { saveShippingConfig } from "@/app/(admin)/settings/shipping/actions";
-import type { ShippingConfig } from "@/lib/api/settings-api";
+import type { ShippingConfig, StationReadiness } from "@/lib/api/settings-api";
 import {
   defaultAutoSchedulePickup,
   supportsPickupAutomation,
@@ -86,8 +86,12 @@ export function ShippingConfigForm({
   const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  const station = provider === "shipengine";
+  const [publish, setPublish] = useState(false);
+  const [readiness, setReadiness] = useState<StationReadiness>();
+
+  function submit(checkOnly: boolean) {
+    setReadiness(undefined);
     setError(null);
     setSuccess(false);
 
@@ -102,6 +106,10 @@ export function ShippingConfigForm({
 
     startTransition(async () => {
       const result = await saveShippingConfig(provider, {
+        ...(station && {
+          check_shipstation: checkOnly,
+          publish_warehouse: !checkOnly && publish,
+        }),
         api_key: apiKey,
         secret_key: secretKey || undefined,
         mode,
@@ -125,6 +133,9 @@ export function ShippingConfigForm({
         setError(result.message);
         return;
       }
+      setReadiness(result.shipstation);
+      if (checkOnly) return;
+      setPublish(false);
       setSuccess(true);
       setApiKey("");
       setSecretKey("");
@@ -136,7 +147,7 @@ export function ShippingConfigForm({
     "w-full rounded-md border border-[color:var(--ink-900)]/10 bg-[color:var(--paper-200)] px-3 py-2 text-sm text-[color:var(--ink-900)] placeholder:text-[color:var(--ink-900)]/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:opacity-50";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={(e) => { e.preventDefault(); submit(false); }} className="space-y-6">
       {/* Credentials */}
       <fieldset className="space-y-4">
         <legend className="text-sm font-semibold uppercase tracking-[0.12em] text-[color:var(--ink-900)]/50 mb-2">
@@ -149,7 +160,7 @@ export function ShippingConfigForm({
               type="password"
               autoComplete="off"
               value={apiKey}
-              onChange={(e) => { setApiKey(e.target.value); setSuccess(false); }}
+              onChange={(e) => { setReadiness(undefined); setApiKey(e.target.value); setSuccess(false); }}
               placeholder={existing ? "Enter new key to replace" : "API key"}
               required={!existing}
               disabled={pending}
@@ -183,7 +194,7 @@ export function ShippingConfigForm({
               </p>
             )}
           </Field>
-          <Field label="Secret key" htmlFor={`${provider}-secret-key`}>
+          {!station && <Field label="Secret key" htmlFor={`${provider}-secret-key`}>
             <input
               id={`${provider}-secret-key`}
               type="password"
@@ -194,7 +205,7 @@ export function ShippingConfigForm({
               disabled={pending}
               className={inputClass}
             />
-          </Field>
+          </Field>}
         </div>
 
         <div className="flex items-center gap-6">
@@ -202,6 +213,7 @@ export function ShippingConfigForm({
             <Select
               value={mode}
               onValueChange={(value) => {
+                setReadiness(undefined);
                 setMode(value as "test" | "live");
                 setSuccess(false);
               }}
@@ -291,7 +303,7 @@ export function ShippingConfigForm({
             <Select
               value={warehouseId}
               onValueChange={(value) => {
-                setWarehouseId(value);
+                setReadiness(undefined); setPublish(false); setWarehouseId(value);
                 setSuccess(false);
               }}
               disabled={pending}
@@ -320,6 +332,37 @@ export function ShippingConfigForm({
           </Field>
         )}
       </fieldset>
+
+      {station && (
+        <section aria-label="ShipStation setup" className="space-y-3 rounded-lg border border-border-subtle p-4 text-sm">
+          <h4 className="font-medium">ShipStation account</h4>
+          <p>Check your key, connected carriers and warehouse before saving. Checking does not purchase postage or change your account.</p>
+          <button type="button" disabled={pending || !warehouseId || (!apiKey.trim() && !existing)}
+            onClick={() => submit(true)} className="underline underline-offset-4 disabled:opacity-50">
+            Check ShipStation account
+          </button>
+          {readiness && (
+            <div role="status" className="space-y-1">
+              <p>{readiness.carriers === 0
+                ? "No carriers available. Activate a carrier in ShipStation or untick Active to save a paused connection."
+                : `${readiness.carriers} carrier(s) available for rates.`}</p>
+              <p>{({
+                missing: "No matching warehouse found.",
+                matched: "Your warehouse address is already in ShipStation.",
+                created: "Warehouse created in ShipStation.",
+                conflict: "This warehouse name has another address in ShipStation. Review it before publishing.",
+              })[readiness.warehouse]}</p>
+            </div>
+          )}
+          <label className="flex items-start gap-2">
+            <input type="checkbox" checked={publish} disabled={pending || !warehouseId}
+              onChange={(e) => setPublish(e.target.checked)} />
+            Create this warehouse in ShipStation when I save. Share the selected location and contact details as the shipping and return address.
+          </label>
+          {mode === "live" && <p>Live mode writes to your real ShipStation account. Buying a label uses your postage balance.</p>}
+          <a href="https://docs.shipstation.com/using-shipstation-carriers" target="_blank" rel="noopener noreferrer" className="underline">How to activate carriers in ShipStation</a>
+        </section>
+      )}
 
       {/* Pickup automation — only rendered for carriers that implement
           SchedulePickup. Showing it elsewhere advertised a Delhivery
@@ -438,7 +481,7 @@ export function ShippingConfigForm({
       <div className="flex justify-end">
         <button
           type="submit"
-          disabled={pending || (!apiKey.trim() && !existing)}
+          disabled={pending || (station && warehouses.length === 0) || (!apiKey.trim() && !existing)}
           className="rounded-md bg-[color:var(--ink-900)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
         >
           {pending ? "Saving..." : "Save configuration"}

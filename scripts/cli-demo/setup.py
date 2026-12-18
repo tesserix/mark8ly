@@ -91,9 +91,7 @@ if providers['currency_code'] != 'AUD':
 payments = read('settings/payments')['data']
 if not any(c['provider'] == 'stripe' for c in payments):
     write('PUT', 'settings/payments/stripe', dict(api_key='dummy-test-' + secrets.token_hex(16), mode='test', is_active=True))
-shipping = read('settings/shipping')['data']
-if not any(c['provider'] == 'shipengine' for c in shipping):
-    write('PUT', 'settings/shipping/shipengine', dict(api_key='dummy-test-' + secrets.token_hex(16), mode='test', is_active=True, handling_fee=0, free_shipping_min=100, default_parcel_weight_grams=500, warehouse_id=warehouse['id']))
+# The dev catalog provides simulated shipping without a merchant key.
 
 categories = read('categories')['data']
 category_ids = []
@@ -156,5 +154,5 @@ assert branding['footer_sections'] == storefront['footer_sections'], 'Storefront
 assert branding['seo_og_image_url'] == storefront['seo_og_image_url'], 'Storefront social image did not persist'
 assert len(read('settings/delivery')['options']) == 2, 'Delivery options did not persist'
 assert any(c['mode'] == 'test' for c in read('settings/payments')['data']), 'Payment test configuration did not persist'
-assert any(c['mode'] == 'test' for c in read('settings/shipping')['data']), 'Carrier test configuration did not persist'
-print(json.dumps(dict(verified=True, store=status['store']['slug'], products=product_ids, categories=category_ids, pages=page_ids, providers='dummy credentials in test mode; external payment/carrier transactions are not verified', checklist=read('dashboard/setup-progress'))), flush=True)
+assert any(c.get('simulation') and c['provider'] == 'mark8ly_mock_shipengine' for c in read('settings/shipping')['data']), 'Managed shipping simulation unavailable'
+print(json.dumps(dict(verified=True, store=status['store']['slug'], products=product_ids, categories=category_ids, pages=page_ids, providers='simulated shipping; external payment/carrier transactions are not verified', checklist=read('dashboard/setup-progress'))), flush=True)

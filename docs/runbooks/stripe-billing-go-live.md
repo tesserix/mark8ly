@@ -1,5 +1,29 @@
 # Stripe billing go-live checklist
 
+> ## Current state on AWS (2026-12-18, #1318)
+>
+> Production runs on AWS. The GKE, `tesserix-k8s` and Kubernetes-secret references below are
+> history, kept for the record.
+>
+> | | |
+> |---|---|
+> | Billing key | SSM `/mark8ly/production/stripe/billing-secret-key` (`rk_live_`); startup refuses a key whose mode differs from `CONSOLE_CATALOG_MODE` (#1373) |
+> | Webhook | live endpoint `we_1UDb7R…` → `https://admin.mark8ly.com/webhooks/stripe-billing` (moved from `api.` on 2026-12-18); secret in SSM `stripe/billing-webhook-secret` |
+> | Catalog | console catalog, mode `live` (`TESSERIX_PLATFORM_API.catalogMode` in `infra/aws/sst.config.ts`) |
+> | Write gate | `BILLING_WRITES_ENABLED=true` on production's MarketplaceAdmin Lambda and Backend (`billingWritesEnv` in `sst.config.ts`); development stays off |
+> | Cancellation | reaches Stripe; period dates are saved at subscribe time; trial cancel and un-cancel are supported |
+>
+> **Live end-to-end run** (owner, with a real card on a test store), before announcing paid plans:
+>
+> 1. Add a card during the trial (`POST /billing/subscription`); check the Stripe customer and subscription exist and `store_subscriptions` has the Stripe ids and period dates.
+> 2. Cancel, then un-cancel; check Stripe's `cancel_at_period_end` follows each step.
+> 3. Read the trial, cancel and payment-failed emails end to end (console → Email templates).
+> 4. Clean up: cancel the test subscription in Stripe; refund anything charged.
+>
+> **Rollback:** set `billingWritesEnv` back to `{}` and promote. Subscribe and cancel then answer
+> 503 `billing_writes_disabled`; nothing already in Stripe changes.
+
+
 **Issue:** #366 (the record), #371 (the execution).
 
 > ## ⚠ STATUS CORRECTED 2026-09-21 — THE SWAP ALREADY HAPPENED

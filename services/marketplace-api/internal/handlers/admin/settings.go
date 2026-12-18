@@ -109,6 +109,23 @@ func storeFromCtx(c *gin.Context) *stores.Store {
 	return s
 }
 
+// credentialStore checks the authenticated store again at the credential boundary.
+// Never take tenant or store ownership from a settings payload.
+func credentialStore(c *gin.Context) *stores.Store {
+	store := storeFromCtx(c)
+	if store == nil {
+		return nil
+	}
+	tenantID, tenantErr := uuid.Parse(store.TenantID)
+	storeID, storeErr := uuid.Parse(store.ID)
+	if tenantErr != nil || storeErr != nil || tenantID == uuid.Nil || storeID == uuid.Nil ||
+		c.GetString("tenant_id") != store.TenantID || c.Param("storeId") != store.ID {
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "invalid_store_scope", "message": "Select your store and sign in again."})
+		return nil
+	}
+	return store
+}
+
 // containsProvider returns true if haystack contains needle (case-insensitive).
 func containsProvider(haystack []string, needle string) bool {
 	lower := strings.ToLower(needle)
@@ -200,9 +217,9 @@ func (h *PaymentSettingsHandler) checkRazorpayKeys(ctx context.Context, keyID, k
 
 // storedRazorpayKeys returns the store's saved Razorpay Key ID and secret;
 // found is false when Razorpay was never saved.
-func (h *PaymentSettingsHandler) storedRazorpayKeys(ctx context.Context, storeID string) (keyID, secret string, found bool, err error) {
+func (h *PaymentSettingsHandler) storedRazorpayKeys(ctx context.Context, tenantID, storeID string) (keyID, secret string, found bool, err error) {
 	var cfg PaymentGatewayConfig
-	res := h.db.WithContext(ctx).Where("store_id = ? AND provider = ?", storeID, "razorpay").Limit(1).Find(&cfg)
+	res := h.db.WithContext(ctx).Where("tenant_id = ? AND store_id = ? AND provider = ?", tenantID, storeID, "razorpay").Limit(1).Find(&cfg)
 	if res.Error != nil || res.RowsAffected == 0 {
 		return "", "", false, res.Error
 	}
@@ -307,14 +324,14 @@ func (h *PaymentSettingsHandler) maskKeyField(ctx context.Context, ref string) s
 
 // List handles GET /settings/payments — returns all payment configs for the store.
 func (h *PaymentSettingsHandler) List(c *gin.Context) {
-	store := storeFromCtx(c)
+	store := credentialStore(c)
 	if store == nil {
 		return
 	}
 
 	var configs []PaymentGatewayConfig
 	err := h.db.WithContext(c.Request.Context()).
-		Where("store_id = ?", store.ID).
+		Where("tenant_id = ? AND store_id = ?", store.TenantID, store.ID).
 		Order("provider ASC").
 		Find(&configs).Error
 	if err != nil {
@@ -349,7 +366,7 @@ type paymentUpsertRequest struct {
 // Upsert handles PUT /settings/payments/:provider — create or update a payment
 // gateway config. Validates the provider is supported for the store's country.
 func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
-	store := storeFromCtx(c)
+	store := credentialStore(c)
 	if store == nil {
 		return
 	}
@@ -418,7 +435,7 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 		// sent Key ID with the stored secret, unless the Key ID is unchanged.
 		checkSecret := req.SecretKey
 		if checkSecret == "" {
-			storedID, storedSecret, found, err := h.storedRazorpayKeys(c.Request.Context(), store.ID)
+			storedID, storedSecret, found, err := h.storedRazorpayKeys(c.Request.Context(), store.TenantID, store.ID)
 			if err != nil {
 				h.logger.Error("read stored razorpay keys", "store_id", store.ID, "err", err)
 				c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "failed to save payment configuration"})
@@ -509,7 +526,7 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 
 	var previous PaymentGatewayConfig
 	result := h.db.WithContext(c.Request.Context()).
-		Where("store_id = ? AND provider = ?", storeUUID, provider).
+		Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, provider).
 		First(&previous)
 
 	// Commit both references together. Never activate an incomplete connection
@@ -573,14 +590,14 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 			}
 			// Another save may have completed during external provisioning.
 			// Never pair its signing secret with a stale set of keys.
-			changed := tx.Model(&PaymentGatewayConfig{}).Where("id=? AND store_id=? AND updated_at=?", previous.ID, storeUUID, previous.UpdatedAt).Updates(updates)
+			changed := tx.Model(&PaymentGatewayConfig{}).Where("id=? AND tenant_id=? AND store_id=? AND provider=? AND updated_at=?", previous.ID, tenantUUID, storeUUID, provider, previous.UpdatedAt).Updates(updates)
 			if changed.Error != nil {
 				return changed.Error
 			}
 			if changed.RowsAffected != 1 {
 				return gorm.ErrRecordNotFound
 			}
-			if err := tx.First(&cfg, "id=?", previous.ID).Error; err != nil {
+			if err := tx.First(&cfg, "id=? AND tenant_id=? AND store_id=? AND provider=?", previous.ID, tenantUUID, storeUUID, provider).Error; err != nil {
 				return err
 			}
 		}
@@ -657,7 +674,7 @@ func (h *PaymentSettingsHandler) putCredential(ctx context.Context, tenantID, pr
 
 // Delete handles DELETE /settings/payments/:provider — removes the config row.
 func (h *PaymentSettingsHandler) Delete(c *gin.Context) {
-	store := storeFromCtx(c)
+	store := credentialStore(c)
 	if store == nil {
 		return
 	}
@@ -676,10 +693,10 @@ func (h *PaymentSettingsHandler) Delete(c *gin.Context) {
 	// through to the Delete below — the 404 path is still correct.
 	var existing PaymentGatewayConfig
 	_ = h.db.WithContext(c.Request.Context()).
-		Where("store_id = ? AND provider = ?", storeUUID, provider).
+		Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, provider).
 		First(&existing).Error
 	res := h.db.WithContext(c.Request.Context()).
-		Where("store_id = ? AND provider = ?", storeUUID, provider).
+		Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, provider).
 		Delete(&PaymentGatewayConfig{})
 	if res.Error != nil {
 		h.logger.Error("delete payment config", "store_id", store.ID, "provider", provider, "err", res.Error)
@@ -731,7 +748,7 @@ type testConnectionResponse struct {
 // TestConnection handles POST /settings/payments/:provider/test — verifies
 // stored credentials by attempting a zero-value auth call.
 func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
-	store := storeFromCtx(c)
+	store := credentialStore(c)
 	if store == nil {
 		return
 	}
@@ -747,7 +764,7 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 	storeUUID, _ := uuid.Parse(store.ID)
 	var cfg PaymentGatewayConfig
 	err := h.db.WithContext(c.Request.Context()).
-		Where("store_id = ? AND provider = ?", storeUUID, provider).
+		Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, provider).
 		First(&cfg).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{
@@ -1016,14 +1033,14 @@ func (h *ShippingSettingsHandler) List(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"data": []shippingConfigResponse{}})
 		return
 	}
-	store := storeFromCtx(c)
+	store := credentialStore(c)
 	if store == nil {
 		return
 	}
 
 	var configs []ShippingCarrierConfigRow
 	err := h.db.WithContext(c.Request.Context()).
-		Where("store_id = ?", store.ID).
+		Where("tenant_id = ? AND store_id = ?", store.TenantID, store.ID).
 		Order("provider ASC").
 		Find(&configs).Error
 	if err != nil {
@@ -1135,7 +1152,7 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 	if automatedDeliveryDisabled(c, h.manualDelivery) {
 		return
 	}
-	store := storeFromCtx(c)
+	store := credentialStore(c)
 	if store == nil {
 		return
 	}
@@ -1211,7 +1228,7 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 	// path) or "missing required credential" (create path).
 	var existing ShippingCarrierConfigRow
 	lookup := h.db.WithContext(c.Request.Context()).
-		Where("store_id = ? AND provider = ?", storeUUID, provider).
+		Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, provider).
 		First(&existing)
 	isCreate := errors.Is(lookup.Error, gorm.ErrRecordNotFound)
 	if lookup.Error != nil && !isCreate {
@@ -1423,11 +1440,11 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 		// warehouse_id, so nothing is orphaned by it.
 		updates["warehouse_id"] = cfg.WarehouseID
 		if err := tx.Model(&ShippingCarrierConfigRow{}).
-			Where("store_id = ? AND provider = ?", storeUUID, provider).
+			Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, provider).
 			Updates(updates).Error; err != nil {
 			return err
 		}
-		return tx.Where("store_id = ? AND provider = ?", storeUUID, provider).First(&cfg).Error
+		return tx.Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, provider).First(&cfg).Error
 	})
 	if txErr != nil {
 		// A warehouse_id naming nothing this store can ship from is the
@@ -1585,7 +1602,7 @@ func (h *ShippingSettingsHandler) Delete(c *gin.Context) {
 	if automatedDeliveryDisabled(c, h.manualDelivery) {
 		return
 	}
-	store := storeFromCtx(c)
+	store := credentialStore(c)
 	if store == nil {
 		return
 	}
@@ -1611,10 +1628,10 @@ func (h *ShippingSettingsHandler) Delete(c *gin.Context) {
 	storeUUID, _ := uuid.Parse(store.ID)
 	var existing ShippingCarrierConfigRow
 	_ = h.db.WithContext(c.Request.Context()).
-		Where("store_id = ? AND provider = ?", storeUUID, provider).
+		Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, provider).
 		First(&existing).Error
 	res := h.db.WithContext(c.Request.Context()).
-		Where("store_id = ? AND provider = ?", storeUUID, provider).
+		Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, provider).
 		Delete(&ShippingCarrierConfigRow{})
 	if res.Error != nil {
 		h.logger.Error("delete shipping config", "store_id", store.ID, "provider", provider, "err", res.Error)
@@ -1729,7 +1746,7 @@ type indiaGSTInfo struct {
 // based on the store's country: strategy, rate (flat), TaxJar status (US),
 // or GST info (IN).
 func (h *TaxSettingsHandler) Get(c *gin.Context) {
-	store := storeFromCtx(c)
+	store := credentialStore(c)
 	if store == nil {
 		return
 	}
@@ -1754,7 +1771,7 @@ func (h *TaxSettingsHandler) Get(c *gin.Context) {
 		storeUUID, _ := uuid.Parse(store.ID)
 		var cfg TaxProviderConfigRow
 		lookupErr := h.db.WithContext(c.Request.Context()).
-			Where("store_id = ? AND provider = ?", storeUUID, "taxjar").
+			Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, "taxjar").
 			First(&cfg).Error
 
 		tj := &taxJarStatus{Configured: false, IsActive: false}
@@ -1788,7 +1805,7 @@ type taxJarUpsertRequest struct {
 // UpsertTaxJar handles PUT /settings/tax/taxjar — create or update the TaxJar
 // API configuration. Only allowed for US stores (tax_strategy = "taxjar").
 func (h *TaxSettingsHandler) UpsertTaxJar(c *gin.Context) {
-	store := storeFromCtx(c)
+	store := credentialStore(c)
 	if store == nil {
 		return
 	}
@@ -1845,7 +1862,7 @@ func (h *TaxSettingsHandler) UpsertTaxJar(c *gin.Context) {
 	}
 
 	result := h.db.WithContext(c.Request.Context()).
-		Where("store_id = ? AND provider = ?", storeUUID, "taxjar").
+		Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, "taxjar").
 		First(&TaxProviderConfigRow{})
 
 	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
@@ -1874,7 +1891,7 @@ func (h *TaxSettingsHandler) UpsertTaxJar(c *gin.Context) {
 		}
 		if err := h.db.WithContext(c.Request.Context()).
 			Model(&TaxProviderConfigRow{}).
-			Where("store_id = ? AND provider = ?", storeUUID, "taxjar").
+			Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, "taxjar").
 			Updates(updates).Error; err != nil {
 			h.logger.Error("update taxjar config", "store_id", store.ID, "err", err)
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
@@ -1884,7 +1901,7 @@ func (h *TaxSettingsHandler) UpsertTaxJar(c *gin.Context) {
 			return
 		}
 		h.db.WithContext(c.Request.Context()).
-			Where("store_id = ? AND provider = ?", storeUUID, "taxjar").
+			Where("tenant_id = ? AND store_id = ? AND provider = ?", store.TenantID, storeUUID, "taxjar").
 			First(&cfg)
 	}
 

@@ -19,16 +19,18 @@ func TestMerchantCannotMutateManagedShipping(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			handler := &ShippingSettingsHandler{}
 			router := gin.New()
+			storeID, tenantID := uuid.NewString(), uuid.NewString()
 			router.Use(func(c *gin.Context) {
-				c.Set("store", &stores.Store{ID: uuid.NewString(), TenantID: uuid.NewString(), CountryCode: "AU"})
+				c.Set("tenant_id", tenantID)
+				c.Set("store", &stores.Store{ID: storeID, TenantID: tenantID, CountryCode: "AU"})
 			})
 			if method == http.MethodPut {
-				router.PUT("/:provider", handler.Upsert)
+				router.PUT("/:storeId/:provider", handler.Upsert)
 			} else {
-				router.DELETE("/:provider", handler.Delete)
+				router.DELETE("/:storeId/:provider", handler.Delete)
 			}
 			response := httptest.NewRecorder()
-			request := httptest.NewRequest(method, "/mark8ly_shipengine", strings.NewReader(`{"api_key":"synthetic-attempt","is_active":false}`))
+			request := httptest.NewRequest(method, "/"+storeID+"/mark8ly_shipengine", strings.NewReader(`{"api_key":"synthetic-attempt","is_active":false}`))
 			request.Header.Set("Content-Type", "application/json")
 			router.ServeHTTP(response, request)
 			require.Equal(t, http.StatusForbidden, response.Code)

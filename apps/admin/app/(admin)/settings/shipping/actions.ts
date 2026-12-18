@@ -9,13 +9,13 @@ import {
   upsertShippingConfig,
   deleteShippingConfig,
 } from "@/lib/api/settings-api";
-import type { ShippingConfigUpsertInput } from "@/lib/api/settings-api";
+import type { ShippingConfigUpsertInput, StationReadiness } from "@/lib/api/settings-api";
 import { resolveStoreId } from "@/lib/auth/serverSession";
 import { canEdit } from "@/lib/auth/page-access";
 import type { TenantRole } from "@/lib/api/platform-api";
 
 export type ActionResult =
-  | { ok: true }
+  | { ok: true; shipstation?: StationReadiness }
   | { ok: false; code: string; message: string };
 
 async function getSession() {
@@ -50,8 +50,8 @@ export async function saveShippingConfig(
     return { ok: false, code: result.error.code, message: result.error.message };
   }
 
-  revalidatePath("/settings/shipping");
-  return { ok: true };
+  if (!input.check_shipstation) revalidatePath("/settings/shipping");
+  return { ok: true, shipstation: result.data.shipstation };
 }
 
 export async function removeShippingConfig(

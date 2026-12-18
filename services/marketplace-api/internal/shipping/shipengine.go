@@ -134,6 +134,8 @@ type seRateRequest struct {
 }
 
 type seRateOptions struct {
+	// Quick quotes do not create draft shipments for abandoned carts.
+	RateType string `json:"rate_type"`
 	// CarrierIDs is REQUIRED by ShipStation V2 /v2/rates — without it the
 	// server responds 400 (`carrier_ids is required`). We auto-fetch
 	// from /v2/carriers (the merchant's connected carriers) so the
@@ -268,7 +270,7 @@ func (c *ShipStationV2Carrier) GetRates(ctx context.Context, in RateRequest) ([]
 	}
 
 	body := seRateRequest{
-		RateOptions: seRateOptions{CarrierIDs: carrierIDs},
+		RateOptions: seRateOptions{CarrierIDs: carrierIDs, RateType: "quick"},
 		Shipment: seShipment{
 			ShipFrom: toSEAddress(in.FromAddress),
 			ShipTo:   toSEAddress(in.ToAddress),

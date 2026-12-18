@@ -24,6 +24,13 @@ func main() {
 	if err != nil {
 		log.Fatal("provisioner initialization failed")
 	}
+	if os.Getenv("PROVIDER") == "shipstation" {
+		if os.Getenv("STAGE") != "development" || cfg.Region != "ap-south-1" || os.Getenv("WRITER_ROLE") != "arn:aws:iam::737498657979:role/mark8ly-development-shipstation-writer" {
+			log.Fatal("invalid ShipStation provisioner environment")
+		}
+		serve(shippingconnect.StationWriter{API: shippingconnect.ScopedWriter{API: sts.NewFromConfig(cfg), Role: os.Getenv("WRITER_ROLE"), Region: cfg.Region, Account: "737498657979", Stage: "development"}})
+		return
+	}
 	api := ssm.NewFromConfig(cfg)
 	// Read the DSN directly into memory; it is never written into the process environment.
 	name := os.Getenv("DATABASE_PARAMETER")
@@ -47,8 +54,11 @@ func main() {
 	provisioner := shippingconnect.NewProvisioner(db, shippingconnect.ScopedWriter{API: sts.NewFromConfig(cfg), Role: os.Getenv("WRITER_ROLE"), Region: "ap-south-1", Account: "737498657979", Stage: "development"}, "development", os.Getenv("FULFILMENT_ENABLED") == "true", func(key, mode string) (shippingconnect.OriginVerifier, error) {
 		return shipping.NewShippitCarrier(key, mode, nil)
 	})
+	serve(provisioner)
+}
+func serve(provisioner shippingconnect.Connector) {
 	server := &http.Server{Addr: ":8091", Handler: shippingconnect.Handler(provisioner), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 25 * time.Second, IdleTimeout: 30 * time.Second, ErrorLog: log.New(os.Stderr, "provisioner HTTP failure ", 0)}
-	if err = server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal("provisioner stopped")
 	}
 }

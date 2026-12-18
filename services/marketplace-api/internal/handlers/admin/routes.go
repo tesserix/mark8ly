@@ -549,6 +549,7 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 		if deps.ShippingSettingsHandler != nil {
 			ss := storeRoute.Group("/settings/shipping")
 			{
+				ss.POST("/shipstation/check", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.CheckShipStation)
 				ss.POST("/shippit/connect", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.ConnectShippit)
 				ss.POST("/shippit/verify",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),

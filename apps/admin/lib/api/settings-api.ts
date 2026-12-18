@@ -58,7 +58,13 @@ export interface TestConnectionResult {
   error?: string;
 }
 
+export interface StationReadiness {
+  carriers: number;
+  warehouse: "missing" | "matched" | "created" | "conflict";
+}
+
 export interface ShippingConfig {
+  shipstation?: StationReadiness;
   ownership?: "platform" | "merchant";
   simulation?: boolean;
   id: string;
@@ -102,6 +108,8 @@ export interface ShippingConfig {
 }
 
 export interface ShippingConfigUpsertInput {
+  check_shipstation?: boolean;
+  publish_warehouse?: boolean;
   api_key: string;
   secret_key?: string;
   mode: "test" | "live";
@@ -361,20 +369,23 @@ export async function upsertShippingConfig(
   provider: string,
   body: ShippingConfigUpsertInput,
   session: SessionHeaders,
-): Promise<MutationResult<ShippingConfig>> {
+): Promise<MutationResult<Pick<ShippingConfig, "shipstation">>> {
+  const { check_shipstation: checkOnly, ...payload } = body;
+  const path = checkOnly ? "shipping/shipstation/check" : `shipping/${encodeURIComponent(provider)}`;
   const res = await fetch(
-    settingsUrl(storeId, `shipping/${encodeURIComponent(provider)}`),
+    settingsUrl(storeId, path),
     {
-      method: "PUT",
+      method: checkOnly ? "POST" : "PUT",
+      redirect: "error",
       cache: "no-store",
       headers: commonHeaders(session),
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
     },
   );
   if (!res.ok) {
     return { ok: false, error: await parseMutationError(res) };
   }
-  const data = (await res.json()) as { data: ShippingConfig };
+  const data = (await res.json()) as { data: Pick<ShippingConfig, "shipstation"> };
   return { ok: true, data: data.data };
 }
 

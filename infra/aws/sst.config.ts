@@ -63,6 +63,7 @@ export default $config({
       providers: {
         random: "4.21.6",
         aws: {
+          version: "7.58.0", // SST defaults to 7.20.0, which rejects nodejs26.x.
           region: "ap-south-1",
           // Refuses to run against the wrong account, whatever credentials are loaded.
           allowedAccountIds: [ACCOUNTS[stage]],

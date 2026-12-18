@@ -826,6 +826,7 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 // It delegates to the shipping.Repository for actual DB ops since that repo
 // already has full carrier-config CRUD.
 type ShippingSettingsHandler struct {
+	verifyShiprocket func(context.Context, string, string, shipping.Address) error
 	stationTarget    carriersecrets.CredentialTarget
 	notices          setupNotifications
 	stationSetup     stationAccount
@@ -1054,6 +1055,12 @@ func (h *ShippingSettingsHandler) List(c *gin.Context) {
 
 	resp := make([]shippingConfigResponse, 0, len(configs))
 	for _, cfg := range configs {
+		if cfg.Provider == "shiprocket" {
+			if h.managed.ShiprocketPilotEnabled() && store.CountryCode == "IN" && store.CurrencyCode == "INR" {
+				resp = append(resp, shippingConfigResponse{ID: cfg.ID.String(), Provider: cfg.Provider, Ownership: "merchant", Mode: cfg.Mode, APIKey: "Stored securely", SecretKey: "Stored securely"})
+			}
+			continue
+		}
 		resp = append(resp, h.toShippingResponse(c.Request.Context(), cfg))
 	}
 
@@ -1157,6 +1164,10 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 		return
 	}
 
+	if provider == "shiprocket" {
+		c.AbortWithStatus(403)
+		return
+	}
 	if provider == "shippit" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "use_shippit_connect", "message": "Use the Shippit connection flow to verify and securely store this account."})
 		return
@@ -1607,6 +1618,10 @@ func (h *ShippingSettingsHandler) Delete(c *gin.Context) {
 		return
 	}
 	provider := strings.ToLower(c.Param("provider"))
+	if provider == "shiprocket" {
+		c.AbortWithStatus(403)
+		return
+	}
 	if provider == "shippit" {
 		c.JSON(http.StatusConflict, gin.H{"error": "shippit_disconnect_requires_review", "message": "Contact support to disconnect Shippit while preserving existing shipments and tracking."})
 		return

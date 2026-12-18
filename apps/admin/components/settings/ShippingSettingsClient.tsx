@@ -77,11 +77,15 @@ export function ShippingSettingsClient({
     supported.shippit_manual_setup === true && storeCountry.toUpperCase() === "AU";
   // The guided setup is the only entry point, even with stale carrier metadata.
   const carriers = supported.shipping_carriers.filter(
-    (carrier) => carrier !== "shippit",
+    (carrier) => carrier !== "shippit" && carrier !== "shiprocket",
   );
   const managed = configs.filter(
-    (config) =>
-      config.ownership === "platform" || config.provider.startsWith("mark8ly_"),
+    (config) => {
+      if (config.provider === "mark8ly_mock_shiprocket") {
+        return storeCountry.toUpperCase() === "IN" && config.mode === "test" && config.simulation === true;
+      }
+      return config.ownership === "platform" || config.provider.startsWith("mark8ly_");
+    },
   );
   const showManaged =
     managed.length > 0 || ["AU", "IN"].includes(storeCountry.toUpperCase());
@@ -116,7 +120,19 @@ export function ShippingSettingsClient({
               const blockers = readinessFor(config, warehouses.length);
               return (
                 <div key={config.provider} className="space-y-1 text-sm">
-                  {config.simulation && (
+                  {config.provider === "mark8ly_mock_shiprocket" ? (
+                    <details>
+                      <summary className="cursor-pointer font-medium">
+                        Shiprocket · India domestic simulation
+                      </summary>
+                      <ol className="mt-2 list-decimal space-y-1 pl-5">
+                        <li>Check the Indian pickup warehouse and its six-digit PIN under Ships from.</li>
+                        <li>Choose connected couriers under Your delivery options. At checkout, use a weighted product, an Indian address and INR. Select a simulated Shiprocket rate.</li>
+                        <li>Open the test order in Orders, generate a watermarked label and refresh tracking. No real pickup or postage is booked.</li>
+                      </ol>
+                      <p className="mt-2">Live access is off. Keep your API user credentials in Shiprocket.</p>
+                    </details>
+                  ) : config.simulation && (
                     <p>
                       No carrier is contacted. Labels, rates and tracking events
                       are simulated for development testing.

@@ -13,10 +13,13 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 type Transport struct {
+	mu                 sync.Mutex
+	cancelled          string
 	Provider, Scenario string
 	Now                func() time.Time
 }
@@ -30,7 +33,7 @@ func ValidScenario(s string) bool {
 }
 
 func New(provider, scenario string) (*Transport, error) {
-	if provider != "shipengine" && provider != "delhivery" {
+	if provider != "shipengine" && provider != "delhivery" && provider != "shiprocket" {
 		return nil, errors.New("simulation: unsupported provider")
 	}
 	if !ValidScenario(scenario) {
@@ -59,6 +62,11 @@ func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	if t.Scenario == "provider-error" {
 		return t.failure(r, 503, "service_unavailable", "Simulation: carrier temporarily unavailable"), nil
+	}
+	if t.Provider == "shiprocket" {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		return t.shiprocket(r), nil
 	}
 	auth := r.Header.Get("API-Key")
 	if t.Provider == "delhivery" {

@@ -1,4 +1,5 @@
 export function shippingConnectionName(provider: string): string {
+  if (provider === "mark8ly_mock_shiprocket") return "Shiprocket · Simulation";
   if (provider.startsWith("mark8ly_mock_"))
     return "Mark8ly shipping · Simulation";
   if (provider.startsWith("mark8ly_")) return "Mark8ly shipping";

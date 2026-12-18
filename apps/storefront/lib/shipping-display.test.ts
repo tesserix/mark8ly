@@ -88,3 +88,7 @@ it("identifies the quote source without mislabelling manual or simulated service
 it("identifies Shippit staging even when the courier supplies a name", () => {
   expect(rateLabel({provider:"shippit",service:"encoded",name:"Express"})).toBe("Shippit staging · Express");
 });
+
+it("identifies Shiprocket test quotes unambiguously", () => {
+  expect(rateLabel({ provider: "mark8ly_mock_shiprocket", simulation: true, service: "standard" })).toBe("Simulation · Shiprocket · Standard Shipping");
+});

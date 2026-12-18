@@ -22,7 +22,7 @@ import (
 )
 
 func TestSimulatedLabelAndTrackingPersistThroughRealHandlers(t *testing.T) {
-	for _, tc := range []struct{ provider, country, currency, postal string }{{"shipengine", "AU", "AUD", "3000"}, {"delhivery", "IN", "INR", "110042"}} {
+	for _, tc := range []struct{ provider, country, currency, postal string }{{"shipengine", "AU", "AUD", "3000"}, {"delhivery", "IN", "INR", "110042"}, {"shiprocket", "IN", "INR", "110042"}} {
 		t.Run(tc.provider, func(t *testing.T) {
 			db := testdb.NewDB(t, perWarehouseTables...)
 			storeID, tenantID := seedPerWarehouseStore(t, db)
@@ -46,7 +46,7 @@ func TestSimulatedLabelAndTrackingPersistThroughRealHandlers(t *testing.T) {
 			orderID := seedPerWarehouseOrder(t, db, storeID, tenantID)
 			seedPerWarehouseItem(t, db, orderID, "SIMULATION", 1)
 			require.NoError(t, db.Exec("UPDATE orders SET currency_code=?,shipping_carrier=?,shipping_service=? WHERE id=?", tc.currency, provider, selection, orderID).Error)
-			require.NoError(t, db.Exec("UPDATE order_addresses SET country_code=?,postal_code=?,region=? WHERE order_id=?", tc.country, tc.postal, "Test Region", orderID).Error)
+			require.NoError(t, db.Exec("UPDATE order_addresses SET country_code=?,postal_code=?,region=?,phone='+919999999999' WHERE order_id=?", tc.country, tc.postal, "Test Region", orderID).Error)
 			invoke := func(method string, body any, shipmentID string, fn gin.HandlerFunc) *httptest.ResponseRecorder {
 				data, _ := json.Marshal(body)
 				response := httptest.NewRecorder()

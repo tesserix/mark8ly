@@ -16,6 +16,7 @@ import { test, expect, type Page } from "@playwright/test";
 const ADMIN_URL = process.env.ADMIN_BASE_URL ?? "";
 const STOREFRONT_URL = process.env.STOREFRONT_BASE_URL ?? "";
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "";
+const DELHIVERY_API_KEY = process.env.DELHIVERY_API_KEY ?? "";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "";
 const TENANT_NAME = process.env.TENANT_NAME ?? "";
 const CUSTOMER_EMAIL = process.env.CUSTOMER_EMAIL ?? "";
@@ -48,6 +49,7 @@ const state: {
 } = {};
 
 test("0. admin: ensure Delhivery warehouse origin is configured (Bengaluru 560100)", async ({ browser }) => {
+  test.skip(!DELHIVERY_API_KEY, "DELHIVERY_API_KEY is required for this operator action");
   test.setTimeout(60_000);
   const ctx = await browser.newContext({ baseURL: ADMIN_URL, viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
@@ -62,7 +64,7 @@ test("0. admin: ensure Delhivery warehouse origin is configured (Bengaluru 56010
 
   // Re-enter API key — the form disables save if the key is blank and
   // sometimes the value isn't rehydrated into the react-hook-form state.
-  await page.locator("#delhivery-api-key").fill("b8e0aedff3aa94e217cb7484ffd70747bf9833b9");
+  await page.locator("#delhivery-api-key").fill(DELHIVERY_API_KEY);
 
   // Fill warehouse origin — Delhivery uses postal codes to price every rate.
   await page.locator("#delhivery-wh-name").fill("Playwrite Test Warehouse");

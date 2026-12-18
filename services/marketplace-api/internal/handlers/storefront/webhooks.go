@@ -20,6 +20,7 @@ package storefront
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -429,13 +430,21 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 		return
 	}
 
+	// Keep the verified event envelope and local correlation only. Raw
+	// bodies may contain cardholder details, client secrets and free text.
+	summary := map[string]string{"store_id": cfg.StoreID.String()}
+	if id, err := uuid.Parse(evt.OrderID); err == nil && id != uuid.Nil {
+		summary["order_id"] = id.String()
+	}
+	history, _ := json.Marshal(summary)
+
 	// Idempotency check: INSERT ON CONFLICT DO NOTHING via unique index on
 	// (provider, provider_event_id).
 	insertResult := h.db.WithContext(ctx).Exec(
 		`INSERT INTO webhook_events (id, provider, provider_event_id, event_type, payload, status, created_at)
 		 VALUES (gen_random_uuid(), ?, ?, ?, ?::jsonb, 'received', now())
 		 ON CONFLICT (provider, provider_event_id) DO NOTHING`,
-		provider, evt.ProviderEventID, evt.EventType, string(evt.RawPayload),
+		provider, evt.ProviderEventID, evt.EventType, string(history),
 	)
 	if insertResult.Error != nil {
 		h.logError("webhook: failed to insert event record",

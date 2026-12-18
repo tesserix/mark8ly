@@ -35,11 +35,11 @@ Payment status is tracked separately from order status, because an order can be 
 
 - **pending** — waiting for a charge.
 - **authorized** — funds reserved, not yet captured.
-- **paid** — funds captured and settled.
+- **paid** — payment received, with bank payout tracked separately.
 - **failed** — gateway declined.
 - **refunded** / **partially refunded** — money returned to the customer.
 
-For Stripe and Razorpay, the flow is fully automatic: the gateway authorizes during checkout and captures when the order is confirmed. Failed payments produce an order that needs your attention — either a retry from the customer or a manual cancellation.
+Stripe reports successful checkout payments through a webhook. If Stripe shows a successful payment but Mark8ly still shows pending, [check the payment setup](/support/help/payments) before attempting another charge.
 
 ## Refunds and cancellations
 

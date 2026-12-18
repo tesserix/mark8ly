@@ -19,7 +19,7 @@ Download the [latest tested production CLI release](https://github.com/tesserix/
 
 **Availability:** downloads become available with the first approved production CLI release. Until then, no production CLI artifact is published. These links never select a development build or prerelease.
 
-[Install, authenticate and use the CLI](cli/README.md) · [Development-store walkthrough](docs/cli/end-to-end-development.md) · [Release/channel policy](docs/cli/aws-release.md)
+[Install, authenticate and use the CLI](cli/README.md) · [Stripe onboarding for web and CLI](docs/cli/stripe-onboarding.md) · [Development-store walkthrough](docs/cli/end-to-end-development.md) · [Release/channel policy](docs/cli/aws-release.md)
 
 Each archive includes source-pinned documentation; `build.json` records its channel, version and source, and `SHA256SUMS` verifies the assets. PR packages are workflow artifacts. Packages are standalone; Go and Node are not needed to run them. Native Windows authentication is not yet supported; use WSL with the matching Linux architecture.
 

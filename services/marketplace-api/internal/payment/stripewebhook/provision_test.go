@@ -30,6 +30,17 @@ type stripeStub struct {
 
 func (s *stripeStub) server(t *testing.T) *httptest.Server {
 	t.Helper()
+	endpoints := func(rows []map[string]string) []map[string]any {
+		out := make([]map[string]any, 0, len(rows))
+		for _, row := range rows {
+			status := row["status"]
+			if status == "" {
+				status = "enabled"
+			}
+			out = append(out, map[string]any{"id": row["id"], "url": row["url"], "status": status, "enabled_events": DefaultEvents})
+		}
+		return out
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		s.calls = append(s.calls, call{r.Method, r.URL.Path + "?" + r.URL.RawQuery, string(raw)})
@@ -40,12 +51,12 @@ func (s *stripeStub) server(t *testing.T) *httptest.Server {
 				page := s.pages[0]
 				s.pages = s.pages[1:]
 				_ = json.NewEncoder(w).Encode(map[string]any{
-					"data": page, "has_more": len(s.pages) > 0,
+					"data": endpoints(page), "has_more": len(s.pages) > 0,
 				})
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"data": s.existing, "has_more": false,
+				"data": endpoints(s.existing), "has_more": false,
 			})
 		case r.Method == http.MethodDelete:
 			_ = json.NewEncoder(w).Encode(map[string]any{"deleted": true})
@@ -127,23 +138,12 @@ func TestEnsureIsIdempotentWhenSecretAlreadyHeld(t *testing.T) {
 	}
 }
 
-// An endpoint exists but we hold no secret: unrecoverable by reading,
-// because Stripe returns `secret` only at creation. Replace it.
-func TestEnsureReplacesEndpointWhenSecretMissing(t *testing.T) {
+func TestEnsurePreservesEndpointWhenSecretMissing(t *testing.T) {
 	s := &stripeStub{existing: []map[string]string{{"id": "we_1", "url": ourURL}}}
-	res, err := provisioner(t, s).Ensure(context.Background(), "sk_test_x", ourURL, false, nil)
-	if err != nil {
-		t.Fatalf("Ensure: %v", err)
-	}
-	if res.Action != ActionReplaced {
-		t.Errorf("action = %q, want replaced", res.Action)
-	}
-	if res.Secret == "" {
-		t.Error("secret is empty, want the recreated endpoint's secret")
-	}
-	_, _, deletes := s.counts()
-	if deletes != 1 {
-		t.Errorf("deletes = %d, want exactly 1", deletes)
+	_, err := provisioner(t, s).Ensure(context.Background(), "sk_test_x", ourURL, false, nil)
+	_, posts, deletes := s.counts()
+	if err == nil || posts != 0 || deletes != 0 {
+		t.Fatal("must request the existing signing secret without changing Stripe")
 	}
 }
 
@@ -249,5 +249,19 @@ func TestEnsureValidatesInputs(t *testing.T) {
 	}
 	if _, err := p.Ensure(context.Background(), "sk_test_x", "", false, nil); err == nil {
 		t.Error("want an error for an empty endpoint url")
+	}
+}
+
+func TestVerifyDestinationIsReadOnly(t *testing.T) {
+	for _, status := range []string{"enabled", "disabled", "missing"} {
+		s := &stripeStub{}
+		if status != "missing" {
+			s.existing = []map[string]string{{"id": "we_example", "url": ourURL, "status": status}}
+		}
+		err := provisioner(t, s).Verify(context.Background(), "rk_test_fixture", ourURL)
+		_, writes, deletes := s.counts()
+		if (err == nil) != (status == "enabled") || writes+deletes != 0 {
+			t.Fatalf("unexpected result verifying %s", status)
+		}
 	}
 }

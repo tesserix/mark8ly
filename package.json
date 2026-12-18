@@ -20,8 +20,8 @@
     "deepmerge": "file:./vendor/deepmerge",
     "image-size": "file:./vendor/image-size",
     "react-native": "0.85.3",
-    "react": "19.2.7",
-    "react-dom": "19.2.7",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "decode-uri-component": "file:./vendor/decode-uri-component"
   },
   "engines": {

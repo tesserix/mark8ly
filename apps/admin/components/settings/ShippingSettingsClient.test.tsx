@@ -218,3 +218,23 @@ describe("Shippit visibility", () => {
     expect(Boolean(screen.queryByText(/No shipping carriers/))).toBe(!visible);
   });
 });
+
+describe("Shiprocket development pilot", () => {
+  it.each([
+    ["IN", true, true],
+    ["IN", false, false],
+    ["AU", true, false],
+  ] as const)("country %s and catalog entry %s", (country, enabled, visible) => {
+    render(
+      <ShippingSettingsClient
+        supported={{country_code: country, country_name: country, shipping_carriers: ["shiprocket"]} as never}
+        configs={enabled ? [{ provider: "mark8ly_mock_shiprocket", mode: "test", enabled: true, simulation: true } as never] : []}
+        warehouses={[]}
+        editable
+        storeCountry={country}
+      />,
+    );
+    expect(Boolean(screen.queryByText(/Shiprocket · India domestic simulation/))).toBe(visible);
+    expect(screen.queryByText(/^shiprocket$/i)).toBeNull();
+  });
+});

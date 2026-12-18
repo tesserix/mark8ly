@@ -38,6 +38,7 @@ These are product recommendations. No commercial terms, plan eligibility, certif
 
 ## Follow-on provider references and controls
 
+- [India development pilot and adapter guide](shiprocket-india.md)
 - [Shiprocket API collection](https://apidocs.shiprocket.in/) documents Settings → API → Add New API User, login, domestic serviceability and international routes. Store dedicated API credentials in the tenant secret store. Refresh tokens with a single in-flight login per account. Do not replay chargeable mutations on auth errors. Verify testing arrangements before creating shipments.
 - [Shiprocket](https://www.shiprocket.in/) currently markets cross-border shipping as **ShipX**. The API collection includes international serviceability, order creation, AWB, manifests, tracking and KYC. Confirm the merchant's ShiprocketX entitlement and mapping to ShipX. Require invoice, currency, HS codes, origin, restricted-goods checks and duty responsibility. Keep identity and banking collection on provider-hosted surfaces.
 - [Transdirect v5](https://developer-center.transdirect.com.au/api-reference/introduction/), [authentication](https://developer-center.transdirect.com.au/api-reference/authentication/) and [demo mode](https://developer-center.transdirect.com.au/concepts/demo-mode/) use the same host and key for demo and live. Demo bookings require the demo courier and demo payment. Refuse any other combination in development. Confirmed demo bookings require cancellation via the members area.

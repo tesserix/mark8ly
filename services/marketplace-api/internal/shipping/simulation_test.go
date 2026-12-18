@@ -13,6 +13,7 @@ func TestSimulationsExerciseRealAdaptersWithoutCarrierAccounts(t *testing.T) {
 		{"shipengine", "IN", "INR", "110042"},
 		{"shipengine", "IE", "EUR", "D02"},
 		{"delhivery", "IN", "INR", "110042"},
+		{"shiprocket", "IN", "INR", "110042"},
 	} {
 		t.Run(tc.provider+"/"+tc.country, func(t *testing.T) {
 			provider := "mark8ly_mock_" + tc.provider
@@ -21,6 +22,8 @@ func TestSimulationsExerciseRealAdaptersWithoutCarrierAccounts(t *testing.T) {
 			var transport *simulator.Transport
 			switch c := carrier.(type) {
 			case *simulatedShipEngine:
+				transport = c.client.Transport.(*simulator.Transport)
+			case *ShiprocketCarrier:
 				transport = c.client.Transport.(*simulator.Transport)
 			case *DelhiveryCarrier:
 				transport = c.client.Transport.(*simulator.Transport)
@@ -44,13 +47,25 @@ func TestSimulationsExerciseRealAdaptersWithoutCarrierAccounts(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, "application/pdf", contentType)
 			require.Contains(t, string(pdf), "NOT VALID FOR SHIPPING")
+			if tc.provider == "shiprocket" {
+				cancellable, e := carrier.CreateShipment(t.Context(), ShipmentRequest{OrderID: "CANCEL", FromAddress: address, ToAddress: address, Items: items, Service: EncodeSelection(provider, rates[0].CarrierID, rates[0].Service), CurrencyCode: tc.currency})
+				require.NoError(t, e)
+				pickup, err := carrier.(*ShiprocketCarrier).RequestPickup(t.Context(), shipment.TrackingNumber)
+				require.NoError(t, err)
+				require.Equal(t, "SIMULATION", pickup.ProviderPickupID)
+				require.NoError(t, carrier.CancelShipment(t.Context(), cancellable.TrackingNumber))
+			}
 			for _, status := range []string{"pending", "in_transit", "out_for_delivery", "delivered"} {
 				tracking, trackErr := carrier.GetTracking(t.Context(), shipment.TrackingNumber)
 				require.NoError(t, trackErr)
 				require.Equal(t, status, tracking.Status)
 				now = now.Add(time.Minute)
 			}
-			require.NoError(t, carrier.CancelShipment(t.Context(), shipment.TrackingNumber))
+			if tc.provider == "shiprocket" {
+				require.Error(t, carrier.CancelShipment(t.Context(), shipment.TrackingNumber))
+			} else {
+				require.NoError(t, carrier.CancelShipment(t.Context(), shipment.TrackingNumber))
+			}
 		})
 	}
 }

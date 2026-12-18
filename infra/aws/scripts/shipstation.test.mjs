@@ -45,3 +45,15 @@ test("production grants live store credentials only to separate roles", () => {
   assert.equal(access.stripe.writer.Statement[0].Condition.Bool["ssm:Overwrite"], "false");
   assert.throws(() => stationAccess("production", {account:"838547582458",region:"us-west-2"}));
 });
+
+test("partial deployments never read a not-yet-created provisioner URL", async () => {
+  const { provisionerEnvironment } = await import("./shipstation.mjs");
+  const missing = { get url() { throw new Error("Function URL is not enabled"); } };
+  assert.deepEqual(provisionerEnvironment("partial", missing, missing), {});
+  assert.throws(() => provisionerEnvironment(undefined, missing), /Function URL/);
+  assert.deepEqual(provisionerEnvironment(undefined, { url: "station" }, { url: "shippit" }), {
+    SHIPSTATION_PROVISIONER_URL: "station",
+    SHIPPIT_PROVISIONER_URL: "shippit",
+  });
+  assert.deepEqual(provisionerEnvironment(undefined), {});
+});

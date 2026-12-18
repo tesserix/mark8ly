@@ -760,3 +760,17 @@ func TestCreateShipment_UnallocatedItemShipsOnlyOnceAcrossRetry(t *testing.T) {
 	shipments := shipmentsForOrder(t, db, orderID.String())
 	require.Len(t, shipments, 2, "one shipment per allocation group, across both calls")
 }
+
+func TestCreateShipmentRequiresPaymentBeforeCarrierCall(t *testing.T) {
+	db := testdb.NewDB(t, perWarehouseTables...)
+	storeID, tenantID := seedPerWarehouseStore(t, db)
+	orderID := seedPerWarehouseOrder(t, db, storeID, tenantID)
+	h := newPerWarehouseHandler(db, &stubCarrier{})
+	for _, status := range []string{"pending", "failed", "authorized", "refunded"} {
+		require.NoError(t, db.Exec("UPDATE orders SET payment_status=? WHERE id=?", status, orderID).Error)
+		w := createShipmentViaHandler(t, h, storeID, orderID, tenantID)
+		require.Equal(t, http.StatusConflict, w.Code, status)
+		require.Contains(t, w.Body.String(), "order_not_shippable")
+		require.Empty(t, shipmentsForOrder(t, db, orderID.String()))
+	}
+}

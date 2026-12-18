@@ -21,6 +21,10 @@ export function shippingDeployment(stage, manifest, { region, account }) {
       throw new Error("Shipping configuration must contain only connection metadata");
     if (stage === "development" && connection.mode !== "test")
       throw new Error("Development shipping must use test mode");
+    if (connection.provider === "shiprocket" &&
+        (stage !== "development" || !connection.simulate ||
+         connection.countries?.length !== 1 || connection.countries[0] !== "IN"))
+      throw new Error("Shiprocket requires the India development simulation");
     if (connection.simulate) {
       if (
         stage === "production" ||

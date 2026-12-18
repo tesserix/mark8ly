@@ -73,7 +73,14 @@ func NewManagedCatalog(raw, prefix string, testOnly bool) (*ManagedCatalog, erro
 		if entry.Mode == "test" {
 			validationKey = "TEST_configuration-validation"
 		}
-		carrier, err := NewCarrier(entry.Provider, validationKey, "configuration-validation", entry.Mode, "SG")
+		provider := entry.Provider
+		if provider == "shiprocket" {
+			if !entry.Simulate || !testOnly || prefix != "/mark8ly/development" || !slices.Equal(entry.Countries, []string{"IN"}) {
+				return nil, errors.New("shipping: Shiprocket requires the India development simulation")
+			}
+			provider, validationKey = "mark8ly_mock_shiprocket", "TEST_simulation:happy"
+		}
+		carrier, err := NewCarrier(provider, validationKey, "configuration-validation", entry.Mode, "SG")
 		if err != nil || IsManagedProvider(entry.Provider) || len(entry.Countries) == 0 || (testOnly && entry.Mode != "test") {
 			return nil, errors.New("shipping: invalid managed provider, countries or mode")
 		}
@@ -90,7 +97,7 @@ func NewManagedCatalog(raw, prefix string, testOnly bool) (*ManagedCatalog, erro
 			if !testOnly || entry.Mode != "test" || entry.APIKeyParameter != "" || entry.SecretKeyParameter != "" {
 				return nil, errors.New("shipping: simulations are development-only and cannot use credentials")
 			}
-			if entry.Provider != "shipengine" && entry.Provider != "delhivery" {
+			if entry.Provider != "shipengine" && entry.Provider != "delhivery" && entry.Provider != "shiprocket" {
 				return nil, errors.New("shipping: no simulator for this provider")
 			}
 			if entry.Scenario == "" {

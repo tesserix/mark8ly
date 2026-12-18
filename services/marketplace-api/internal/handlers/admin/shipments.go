@@ -628,6 +628,10 @@ func (h *ShipmentsHandler) Create(c *gin.Context) {
 
 	// Load carrier config for credentials + warehouse address.
 	provider := strings.ToLower(req.Provider)
+	if shipping.AdapterProvider(provider) == "shiprocket" && (o.PaymentStatus != "paid" || o.CurrencyCode != "INR" || shippingAddr.CountryCode != "IN") {
+		RespondErr(c, apperrors.ValidationFailed("order", "Shiprocket requires a paid domestic INR order."), h.logger)
+		return
+	}
 	selectedConnection, _, _, selectionErr := shipping.DecodeSelection(req.Service)
 	if selectionErr != nil || (selectedConnection != "" && selectedConnection != provider) {
 		RespondErr(c, apperrors.ValidationFailed("service", "The service belongs to a different shipping connection."), h.logger)
@@ -823,6 +827,11 @@ func (h *ShipmentsHandler) createSingleShipment(
 	}
 
 	fromAddress, toAddress, parcelItems := h.shipmentDetails(ctx, pickup, o, shippingAddr, items)
+	if shipping.AdapterProvider(provider) == "shiprocket" {
+		for i := range parcelItems {
+			parcelItems[i].DeclaredUnitPrice = items[i].UnitPrice.StringFixed(2)
+		}
+	}
 	// Call the carrier to create shipment.
 	shipment, err := h.svc.CreateShipment(
 		ctx,
@@ -1295,6 +1304,9 @@ func (h *ShipmentsHandler) createShipmentsPerWarehouse(
 						p.HeightCM = f
 					}
 				}
+			}
+			if shipping.AdapterProvider(provider) == "shiprocket" {
+				p.DeclaredUnitPrice = it.UnitPrice.StringFixed(2)
 			}
 			parcelItems = append(parcelItems, p)
 		}

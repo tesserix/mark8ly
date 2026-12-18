@@ -58,6 +58,7 @@ type shippingOptionResponse struct {
 // Kept in sync by hand because there's no central registry yet.
 var serviceLevelsByCarrier = map[string][]string{
 	"delhivery":  {"standard", "express"},
+	"shiprocket": {"surface", "express"},
 	"shipengine": {"standard", "express"},
 	"ninjavan":   {"standard", "express"},
 }
@@ -67,6 +68,7 @@ var serviceLevelsByCarrier = map[string][]string{
 // coverage is verified.
 var carrierSupportedCountries = map[string][]string{
 	"delhivery":  {"IN"},
+	"shiprocket": {"IN"},
 	"shipengine": {"US", "CA", "GB", "AU"},
 	"ninjavan":   {"SG", "MY", "TH", "ID", "VN", "PH"},
 }

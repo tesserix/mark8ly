@@ -167,13 +167,14 @@ type Address struct {
 // single envelope by taking the max along each axis (good enough until
 // real packing-cube logic lands).
 type ParcelItem struct {
-	Title       string
-	SKU         string
-	Quantity    int
-	WeightGrams int
-	LengthCM    float64
-	WidthCM     float64
-	HeightCM    float64
+	DeclaredUnitPrice string `json:",omitempty"`
+	Title             string
+	SKU               string
+	Quantity          int
+	WeightGrams       int
+	LengthCM          float64
+	WidthCM           float64
+	HeightCM          float64
 }
 
 // RateRequest is sent to the carrier to get available shipping rates.

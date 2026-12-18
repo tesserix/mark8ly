@@ -24,3 +24,7 @@ describe("shipping connection display", () => {
     );
   });
 });
+
+it("distinguishes Shiprocket from other simulated connections", () => {
+  expect(shippingConnectionName("mark8ly_mock_shiprocket")).toBe("Shiprocket · Simulation");
+});

@@ -35,7 +35,7 @@ func loadCarrierConnections(ctx context.Context, db *gorm.DB, catalog *shipping.
 // The development catalog supplies simulated origins independently of
 // merchant carrier support. Real connections still require country approval.
 func eligibleShippingConnection(provider string, carriers []string) bool {
-	return provider == "mark8ly_mock_shipengine" || slices.Contains(carriers, shipping.AdapterProvider(provider))
+	return provider == "mark8ly_mock_shipengine" || provider == "mark8ly_mock_shiprocket" || slices.Contains(carriers, shipping.AdapterProvider(provider))
 }
 
 // A paused real account must not silently offer simulated rates.

@@ -76,26 +76,48 @@ export function ModeSwitch({
   }
 
   return (
-    <fieldset className="space-y-2" disabled={!editable || pending}>
-      <legend className="mb-1 text-sm font-medium text-[color:var(--ink-900)]">
+    <fieldset className="space-y-3" disabled={!editable || pending}>
+      <legend className="mb-1 font-serif text-lg text-[color:var(--ink-900)]">
         How do you ship?
       </legend>
-      {(
-        [
-          ["carrier", hasShipEngine ? "ShipEngine and connected couriers" : "Mark8ly couriers"],
-          ["own", hasShipEngine ? "Manual delivery and ShipEngine" : "Own delivery"],
-        ] as const
-      ).map(([value, label]) => (
-        <label key={value} className="flex items-center gap-2 text-sm text-[color:var(--ink-900)]">
-          <input
-            type="radio"
-            name="shipping-mode"
-            checked={mode === value}
-            onChange={() => choose(value)}
-          />
-          {label}
-        </label>
-      ))}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {(
+          [
+            [
+              "carrier",
+              hasShipEngine ? "ShipEngine and connected couriers" : "Mark8ly couriers",
+              "Live rates, shipping labels and tracking from Mark8ly and any carrier account you connect.",
+            ],
+            [
+              "own",
+              hasShipEngine ? "Manual delivery and ShipEngine" : "Own delivery",
+              "You set the prices, choose your couriers and add tracking on each order.",
+            ],
+          ] as const
+        ).map(([value, label, description]) => (
+          <div
+            key={value}
+            className="rounded-lg border border-[color:var(--ink-900)]/10 p-4 has-[:checked]:border-[color:var(--ink-900)] has-[:checked]:bg-[color:var(--paper-200)]"
+          >
+            <label className="flex items-center gap-2 text-sm font-medium text-[color:var(--ink-900)]">
+              <input
+                type="radio"
+                name="shipping-mode"
+                checked={mode === value}
+                aria-describedby={`shipping-mode-${value}-d`}
+                onChange={() => choose(value)}
+              />
+              {label}
+            </label>
+            <p
+              id={`shipping-mode-${value}-d`}
+              className="mt-1 pl-6 text-sm text-[color:var(--ink-900)]/60"
+            >
+              {description}
+            </p>
+          </div>
+        ))}
+      </div>
       <p className="text-xs text-[color:var(--ink-900)]/50">
         Switching keeps both setups — nothing you&rsquo;ve configured is deleted.
       </p>

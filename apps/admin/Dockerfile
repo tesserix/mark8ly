@@ -8,7 +8,7 @@
 # differ.
 
 # ─── deps ──────────────────────────────────────────────────────────────
-FROM ghcr.io/tesserix/base-node-builder-24:20261218@sha256:c59cc3f024a67e88ccf42cc9a79beeec8032200f4ebabb809a41d85137023ef4 AS deps
+FROM ghcr.io/tesserix/base-node-builder-26:20261218@sha256:57fad13353778950e28fdc81d8c5ced91dcf15faf0a99cb3b4c33d1023fc3e0f AS deps
 USER 0:0
 WORKDIR /src
 
@@ -28,7 +28,7 @@ COPY packages/ui/package.json ./packages/ui/
 RUN npm ci --no-audit --no-fund
 
 # ─── builder ───────────────────────────────────────────────────────────
-FROM ghcr.io/tesserix/base-node-builder-24:20261218@sha256:c59cc3f024a67e88ccf42cc9a79beeec8032200f4ebabb809a41d85137023ef4 AS builder
+FROM ghcr.io/tesserix/base-node-builder-26:20261218@sha256:57fad13353778950e28fdc81d8c5ced91dcf15faf0a99cb3b4c33d1023fc3e0f AS builder
 USER 0:0
 WORKDIR /src
 COPY --from=deps /src/node_modules ./node_modules
@@ -87,8 +87,8 @@ RUN --mount=type=secret,id=APPLICATION_BUILD_SECRET \
     npm run build --workspace=@mark8ly/admin
 
 # ─── runtime ───────────────────────────────────────────────────────────
-# base-node-runtime-24: libc6-compat, tini PID 1, USER 10001 (nextjs).
-FROM ghcr.io/tesserix/base-node-runtime-24:20261218@sha256:72a52560cac20c1f04f4a75d1b02e9596f2778368e8932a60f1cdf39058d4c56 AS runtime
+# base-node-runtime-26: libc6-compat, tini PID 1, USER 10001 (nextjs).
+FROM ghcr.io/tesserix/base-node-runtime-26:20261218@sha256:cf60444f242dfc7097b8c189303ec4aec4230a2fa10ca131fa96277106aaa3b7 AS runtime
 USER 0:0
 RUN apk add --no-cache 'zlib>=1.3.2-r1' 'busybox>=1.37.0-r33' \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
@@ -102,5 +102,5 @@ COPY --from=builder --chown=10001:10001 /src/apps/admin/.next/static ./apps/admi
 COPY --from=builder --chown=10001:10001 /src/apps/admin/public ./apps/admin/public
 
 EXPOSE 4202
-# base-node-runtime-24's ENTRYPOINT is already `tini --`.
+# base-node-runtime-26's ENTRYPOINT is already `tini --`.
 CMD ["node", "apps/admin/server.js"]

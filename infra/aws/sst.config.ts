@@ -1070,7 +1070,9 @@ export default $config({
                 "rsync -a --ignore-existing $T/node_modules/ .open-next/server-functions/default/node_modules/ && rm -rf $T",
             }
           : {}),
-        server: { runtime: "nodejs24.x", architecture: "arm64", layers: [ssmLayer] },
+        // SST 4.17.2 passes Lambda runtimes through, but its type union ends at Node 24.
+        // @ts-expect-error Remove once SsrSiteArgs includes nodejs26.x.
+        server: { runtime: "nodejs26.x", architecture: "arm64", layers: [ssmLayer] },
         ...("router" in where ? {} : { edge: { viewerRequest: { injection: originInjection } } }),
         environment: {
           ...env,

@@ -6,7 +6,7 @@ order: 1
 
 Answers to the issues customers most often raise on a mark8ly storefront.
 
-Each entry follows the same shape:
+Use these prompts when investigating a customer report.
 
 - **Issue** — what the customer literally says.
 - **Cause** — most likely root cause, derived from the code.
@@ -118,10 +118,15 @@ Each entry follows the same shape:
 - **Escalate**: Order is clearly not shipped but cancel is greyed.
 
 ### No shipping rates available
-- **Issue**: "Unable to calculate shipping rates."
-- **Cause**: PIN/postal code outside the store's service area, missing phone (India), or invalid address.
-- **Solution**: Confirm PIN format. Fill phone for India. Check the store's shipping FAQ.
-- **Escalate**: A known-good PIN suddenly returns no rates.
+
+Confirm the country, suburb, postal code and any required phone number. Check whether the store serves the address. If only fixed options appear, ask the merchant to check carrier activation and the ship-from location. Shoppers do not need a ShipStation login.
+
+### How can I check my order?
+
+1. Compare the order number, items, delivery option, shipping charge, tax and amount paid on your confirmation page and receipt.
+2. Open your order page or the tracking link in your dispatch email. If there are several parcels, check each one. A created label can appear before the first courier scan.
+3. If you paid but cannot find the order, check spam and contact the store before paying again. Share the order number if available, purchase time and amount. Keep card details and passwords private.
+4. If the courier shows delivery but a parcel is missing, check the delivery photo, safe place and reception, then contact the store promptly. Include the affected items and last tracking update.
 
 ### Late delivery
 - **Issue**: "My order is late, where is it?"

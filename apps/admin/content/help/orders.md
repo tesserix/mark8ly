@@ -12,10 +12,10 @@ Every order in Mark8ly has its own detail page where you'll handle payment, fulf
 | --- | --- |
 | **pending** | Checkout completed, waiting for payment confirmation. |
 | **confirmed** | Payment captured (or accepted manually). Ready to fulfill. |
-| **fulfilled** | All items shipped. Tracking has been added. |
+| **fulfilled** | All items are fulfilled. Check tracking separately. |
 | **cancelled** | Order voided. Inventory optionally restored. |
 
-Most orders progress automatically from **pending** → **confirmed** as soon as the gateway captures the payment. Fulfillment is always manual — you control when items leave your warehouse.
+Check **payment**, **fulfillment** and **shipment** separately. A paid order can still be waiting for a label. An order can also remain confirmed after fulfillment. Verify delivery against the courier's tracking history.
 
 ## Viewing orders
 
@@ -56,16 +56,12 @@ Refunds process through the original gateway and typically appear on the custome
 
 ## Partial fulfillment
 
-For orders shipping in multiple packages — for example, when one item is on backorder — use **partial fulfillment**. Each fulfillment gets its own tracking number and triggers a separate shipping email so customers know exactly what's on the way.
+For split shipments, check the items, warehouse and tracking number on each parcel. One delivery event does not establish that the customer received the entire order. Check for existing labels before retrying a shipment.
 
 ## Notifications
 
-Mark8ly sends automatic emails at key points in the lifecycle:
+Check the order confirmation and merchant new-order alert after payment. For tracked shipments, an **In transit** update can trigger a shipping email with tracking. A **Delivered** update can trigger a customer receipt and a merchant in-app notification. A receipt does not prove that a separate dispatch email was sent.
 
-- Order confirmation
-- Shipping confirmation (with tracking)
-- Refund confirmation
+If an email is missing, check the recipient, spam folder and notification preferences. Compare the carrier's scans with the order timeline. Record the order number, missing event and time for support. Avoid rebooking postage to trigger an email.
 
-These emails use your store's branding and can be previewed under notification settings.
-
-> If there's a delay in fulfillment, reach out proactively rather than waiting for the customer to ask. Transparent communication is the cheapest customer-retention tool you have.
+Follow [Configuring Shipping](/support/help/shipping) for the checkout, ShipStation and delivery checks.

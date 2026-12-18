@@ -3765,7 +3765,7 @@
     ]
   },
   "shippingUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1065",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1066",
     "fields": [
       {
         "name": "publish_warehouse",
@@ -3902,7 +3902,7 @@
     ]
   },
   "shippitConnectRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shippit_connect.go:21",
+    "source": "services/marketplace-api/internal/handlers/admin/shippit_connect.go:22",
     "fields": [
       {
         "name": "api_key",
@@ -3971,7 +3971,7 @@
     ]
   },
   "taxJarUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1782",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1783",
     "fields": [
       {
         "name": "api_key",

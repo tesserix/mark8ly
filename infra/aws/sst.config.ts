@@ -723,6 +723,9 @@ export default $config({
     const tesserixUrl = prod ? TESSERIX_PLATFORM_API.url : "";
     // marketplace-api reads both catalogs when CONSOLE_CATALOG_URL is set; unset, prices come from
     // the compiled catalog (its supported fallback).
+    // Subscribe and cancel (#1318). Production only: cancellation reaches Stripe and the period
+    // dates are saved at subscribe time; off, both answer 503 billing_writes_disabled.
+    const billingWritesEnv: Record<string, string> = prod ? { BILLING_WRITES_ENABLED: "true" } : {};
     const catalogEnv: Record<string, string> = tesserixUrl
       ? {
           CONSOLE_CATALOG_URL: `${tesserixUrl}/v1/plan-catalog`,
@@ -769,6 +772,7 @@ export default $config({
             ...marketplaceEnv,
             // The task serves the admin API too; ECS has no 4 KB limit, so this stays inline.
             WEBAUTHN_ANDROID_CERT_SHA256: androidAdminCerts.join(","),
+            ...billingWritesEnv,
             MODE: "admin",
             RUN_WORKERS: "true",
             MAIL_EVENTS_QUEUE_URL: mailEventsQueue.url,
@@ -950,7 +954,7 @@ export default $config({
       "MarketplaceAdmin",
       marketplaceBin,
       8087,
-      { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...(shippitProvisioner ? {SHIPPIT_PROVISIONER_URL:shippitProvisioner.url} : {}), MODE: "admin" },
+      { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...(shippitProvisioner ? {SHIPPIT_PROVISIONER_URL:shippitProvisioner.url} : {}), ...billingWritesEnv, MODE: "admin" },
       { ...marketplaceSecrets, ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}) },
       { role: TESSERIX_CALLERS.marketplaceAdmin },
     );

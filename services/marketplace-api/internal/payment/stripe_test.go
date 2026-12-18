@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -32,5 +33,18 @@ func TestStripeRefund_SendsIdempotencyKey(t *testing.T) {
 	}
 	if gotKey != "refund:order-123:cancel" {
 		t.Fatalf("Idempotency-Key = %q, want %q", gotKey, "refund:order-123:cancel")
+	}
+}
+
+func TestStripeCheckoutErrorsRedactProviderPayload(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "sensitive-fixture", 401)
+	}))
+	defer srv.Close()
+	g := NewStripeGateway("rk_test_synthetic", "", "test")
+	g.baseURL = srv.URL
+	_, err := g.CreateCheckoutSession(t.Context(), CreateCheckoutSessionInput{Amount: decimal.NewFromInt(12), CurrencyCode: "AUD"})
+	if err == nil || strings.Contains(err.Error(), "sensitive-fixture") || !strings.Contains(err.Error(), "401") {
+		t.Fatal("expected only the status in checkout error")
 	}
 }

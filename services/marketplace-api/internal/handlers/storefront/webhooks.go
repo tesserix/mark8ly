@@ -363,7 +363,7 @@ func (h *WebhookHandler) HandleScopedWebhook(c *gin.Context) {
 // WebhookSecretEncrypted over SecretKeyEncrypted (spec §2.6); legacy
 // merchants without a dedicated webhook secret keep working.
 func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, provider string, body []byte, cfg webhookGatewayConfigRow) {
-	apiKey, err := h.decryptAPIKey(ctx, cfg.APIKey)
+	apiKey, err := h.decryptAPIKey(carriersecrets.ForStripe(ctx, provider, cfg.TenantID, cfg.StoreID.String(), cfg.Mode, "api_key"), cfg.APIKey)
 	if err != nil {
 		h.logError("webhook: api_key decrypt failed",
 			"provider", provider, "err", err)
@@ -378,7 +378,7 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 		signingCipher = cfg.SecretKeyEncrypted
 		signingField = "secret_key"
 	}
-	signingSecret, err := h.decryptAPIKey(ctx, signingCipher)
+	signingSecret, err := h.decryptAPIKey(carriersecrets.ForStripe(ctx, provider, cfg.TenantID, cfg.StoreID.String(), cfg.Mode, signingField), signingCipher)
 	if err != nil {
 		h.logError("webhook: signing_secret decrypt failed",
 			"provider", provider, "field", signingField, "err", err)

@@ -33,7 +33,7 @@ func ParameterSession(ctx context.Context, api RoleAssumer, role, region, accoun
 	if action == "ssm:PutParameter" {
 		kmsAction = "kms:Encrypt"
 	}
-	if stage != "development" || region != "ap-south-1" || account != "737498657979" || (!tenantParameter.MatchString(name) && !stationPath(name)) || strings.Contains(name, "..") || api == nil {
+	if stage != "development" || region != "ap-south-1" || account != "737498657979" || (!tenantParameter.MatchString(name) && !stationPath(name) && !sandboxPath(name)) || strings.Contains(name, "..") || api == nil {
 		return aws.Config{}, errors.New("carriersecrets: invalid tenant parameter")
 	}
 	arn := "arn:aws:ssm:" + region + ":" + account + ":parameter" + name

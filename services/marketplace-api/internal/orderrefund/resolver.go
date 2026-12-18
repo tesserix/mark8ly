@@ -142,6 +142,7 @@ func (r *Resolver) PaymentContextForOrder(ctx context.Context, orderID uuid.UUID
 // gatewayConfigRow is a read-only projection of payment_gateway_configs
 // used to instantiate the correct payment.Gateway for a store+provider.
 type gatewayConfigRow struct {
+	TenantID        string `gorm:"column:tenant_id"`
 	Provider        string `gorm:"column:provider"`
 	APIKey          string `gorm:"column:api_key_encrypted"`
 	SecretKey       string `gorm:"column:secret_key_encrypted"`
@@ -167,7 +168,7 @@ func (r *Resolver) GatewayFor(ctx context.Context, storeID uuid.UUID, provider s
 	// credentials. Passing them straight to payment.NewGateway sent
 	// Razorpay the literal "gsm://projects/..." string as its API key and
 	// every refund came back 401 Authentication failed.
-	apiKey, err := r.resolveCred(ctx, cfg.APIKey)
+	apiKey, err := r.resolveCred(carriersecrets.ForStripe(ctx, provider, cfg.TenantID, storeID.String(), cfg.Mode, "api_key"), cfg.APIKey)
 	if err != nil {
 		return nil, fmt.Errorf("orderrefund: resolve %s api_key: %w", provider, err)
 	}

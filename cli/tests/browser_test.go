@@ -84,7 +84,7 @@ func TestLocalBrowserLoginReceivesWebCryptoTokenAutomatically(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := map[string]string{"callback": parsed.Query().Get("callback"), "state": parsed.Query().Get("state"), "key": parsed.Query().Get("key"), "admin": parsed.Query().Get("admin"), "loginOrigin": api.URL}
+	request := map[string]string{"callback": "http://127.0.0.1:" + parsed.Query().Get("callback") + "/callback", "state": parsed.Query().Get("state"), "key": parsed.Query().Get("key"), "admin": parsed.Query().Get("admin"), "loginOrigin": api.URL}
 	data, err := json.Marshal(request)
 	if err != nil {
 		t.Fatal(err)

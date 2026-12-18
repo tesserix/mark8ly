@@ -23,18 +23,11 @@ export function parseCLIBrowserRequest(
       "Invalid CLI connection request. Start login again from your terminal.",
     );
   }
-  const target = new URL(callback);
-  if (
-    target.protocol !== "http:" ||
-    target.hostname !== "127.0.0.1" ||
-    !target.port ||
-    Number(target.port) < 1 ||
-    target.username ||
-    target.password ||
-    target.pathname !== "/callback" ||
-    target.search ||
-    target.hash
-  ) {
+  // Older clients supplied a full loopback URL. Normalize it before
+  // sending the request through OAuth redirects or server actions.
+  const port = /^(?:http:\/\/127\.0\.0\.1:([1-9]\d{3,4})\/callback|([1-9]\d{3,4}))$/.exec(callback);
+  const listener = port?.[1] ?? port?.[2];
+  if (!listener || Number(listener) < 1024 || Number(listener) > 65535) {
     throw new Error(
       "The CLI callback must use its temporary loopback listener.",
     );
@@ -51,7 +44,7 @@ export function parseCLIBrowserRequest(
   ) {
     throw new Error("Invalid store admin site.");
   }
-  return { callback: target.href, state, key, admin: site.origin };
+  return { callback: listener, state, key, admin: site.origin };
 }
 
 export function submitCLIResponse(
@@ -60,7 +53,8 @@ export function submitCLIResponse(
 ) {
   const form = document.createElement("form");
   form.method = "POST";
-  form.action = request.callback;
+  const { callback } = parseCLIBrowserRequest(request);
+  form.action = `http://127.0.0.1:${callback}/callback`;
   for (const [name, value] of Object.entries({
     state: request.state,
     ...fields,

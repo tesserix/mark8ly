@@ -647,18 +647,18 @@ func main() {
 
 	carrierSecretStore = carriersecrets.NewSimulationReader(carrierSecretStore, managedShipping.SimulationReferences())
 	var shippitConnector, stationConnector shippingconnect.Connector
-	if cfg.ShippitReaderRole != "" || cfg.ShippitProvisionerURL != "" || cfg.StationReaderRole != "" || cfg.StationProvisionerURL != "" {
+	if cfg.ShippitReaderRole != "" || cfg.ShippitProvisionerURL != "" || cfg.StationDevelopment || cfg.StationProvisionerURL != "" {
 		awsCfg, awsErr := awsconfig.LoadDefaultConfig(context.Background())
 		if awsErr != nil {
 			log.Error("Shipping AWS initialization failed")
 			os.Exit(1)
 		}
-		if cfg.StationReaderRole != "" {
-			carrierSecretStore = carriersecrets.NewStationReader(carrierSecretStore, sts.NewFromConfig(awsCfg), cfg.StationReaderRole)
+		if cfg.StationDevelopment {
+			carrierSecretStore = carriersecrets.NewStationReader(carrierSecretStore, sts.NewFromConfig(awsCfg))
 		}
 		if cfg.StationProvisionerURL != "" {
 			remote, remoteErr := shippingconnect.NewRemote(cfg.StationProvisionerURL, awssign.NewTransport(nil, awsCfg.Credentials, "ap-south-1"))
-			if remoteErr != nil || cfg.StationReaderRole == "" {
+			if remoteErr != nil || !cfg.StationDevelopment {
 				log.Error("invalid ShipStation provisioning configuration")
 				os.Exit(1)
 			}

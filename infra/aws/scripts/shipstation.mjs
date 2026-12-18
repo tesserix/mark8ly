@@ -10,6 +10,7 @@ export function stationAccess(stage, { account, region }) {
     Statement: [{ Effect: "Allow", Action: [action], Resource: resource, ...condition }],
   });
   return {
+    environment: { SHIPSTATION_DEV: "true" },
     readerRole: role + "reader",
     writerRole: role + "writer",
     resource,

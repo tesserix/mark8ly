@@ -37,9 +37,9 @@ const SUB_PROCESSORS: ReadonlyArray<SubProcessor> = [
   },
   {
     vendor: "Cloudflare",
-    purpose: "DNS, CDN, DDoS protection, Cloudflare Tunnel",
-    data: "Request metadata, IP addresses, routing headers",
-    location: "Global edge network; traffic terminated at the nearest edge",
+    purpose: "DNS for mark8ly.com (DNS only: web traffic goes straight to Amazon CloudFront and does not pass through Cloudflare)",
+    data: "DNS lookups for mark8ly.com host names",
+    location: "Global edge network",
     transfer: "Standard Contractual Clauses via Cloudflare DPA",
   },
   {
@@ -64,11 +64,25 @@ const SUB_PROCESSORS: ReadonlyArray<SubProcessor> = [
     transfer: "Standard Contractual Clauses via Resend DPA",
   },
   {
+    vendor: "Expo (650 Industries, Inc.)",
+    purpose: "Push notification relay for the Mark8ly Admin mobile app: Mark8ly sends each notification to Expo, which passes it to Apple or Google for delivery",
+    data: "Device push tokens and notification content (for example “New order received” with the order number)",
+    location: "United States",
+    transfer: "Standard Contractual Clauses via Expo DPA",
+  },
+  {
     vendor: "Firebase Cloud Messaging",
-    purpose: "Push notifications to Mark8ly mobile apps (admin, storefront)",
+    purpose: "Push notification delivery to the Mark8ly Admin app on Android",
     data: "Device tokens, notification payloads (not typically Personal Data)",
     location: "Global (Google infrastructure)",
     transfer: "Standard Contractual Clauses via Google DPA",
+  },
+  {
+    vendor: "Apple",
+    purpose: "Push notification delivery to the Mark8ly Admin app on iOS (Apple Push Notification service); optional Sign in with Apple in that app",
+    data: "Device tokens, notification payloads; for Sign in with Apple, Apple returns the user's verified email address and, the first time, their name",
+    location: "Global (Apple infrastructure)",
+    transfer: "Standard Contractual Clauses via Apple terms",
   },
   {
     vendor: "GitHub",
@@ -79,10 +93,17 @@ const SUB_PROCESSORS: ReadonlyArray<SubProcessor> = [
   },
   {
     vendor: "PostHog",
-    purpose: "Product analytics for mark8ly.com, merchant admin and storefronts: page views, sign-up and setup steps, campaign (UTM) attribution",
-    data: "Page path and campaign tags (other URL parameters removed before sending), referrer, browser and device type, merchant account ID for signed-in merchants. Cookieless: nothing is stored in the visitor's browser; the IP address is used only for a daily-rotating anonymous hash and is not stored. No names, emails, order or payment data.",
+    purpose: "Product analytics for mark8ly.com, merchant admin, storefronts and the Mark8ly Admin mobile app: page views, sign-up and setup steps, campaign (UTM) attribution, page-speed measurements and uncaught website errors",
+    data: "Page path and campaign tags (other URL parameters removed before sending), referrer, browser and device type, merchant account ID for signed-in merchants, store ID on storefronts. On the websites it is cookieless: nothing is stored in the visitor's browser; the IP address is used only for a daily-rotating anonymous hash and is not stored. The mobile app keeps an anonymous analytics ID on the device. No names, emails, order or payment data.",
     location: "European Union (AWS eu-central-1, Frankfurt)",
     transfer: "Processed in the EU; Standard Contractual Clauses via PostHog DPA",
+  },
+  {
+    vendor: "Sentry (Functional Software, Inc.)",
+    purpose: "Crash reporting for the Mark8ly Admin mobile app",
+    data: "Crash and error reports: error message and stack trace, app version, device model and operating system. The app does not attach names, emails, request headers or cookies (sendDefaultPii is off).",
+    location: "European Union (Germany)",
+    transfer: "Processed in the EU; Standard Contractual Clauses via Sentry DPA",
   },
 ];
 
@@ -90,7 +111,7 @@ export default function SubProcessorsPage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Last updated · December 2026"
+        eyebrow="Last updated · 17 December 2026"
         title={<>Sub-processors.</>}
         lede="The vendors we use to run Mark8ly, what they do, and where your data sits."
       />
@@ -151,8 +172,8 @@ export default function SubProcessorsPage() {
           Mark8ly runs on Amazon Web Services in{" "}
           <strong>ap-south-1 (Mumbai)</strong>. Customer data at rest —
           databases and object storage — lives in Mumbai by default. Some sub-processors above (payment
-          providers, email delivery, push notifications, source control) are
-          hosted elsewhere; their entries above name the region.
+          providers, email delivery, push notifications, source control,
+          analytics, crash reporting) are hosted elsewhere; their entries above name the region.
         </p>
 
         <h2>3. Transfer mechanisms</h2>

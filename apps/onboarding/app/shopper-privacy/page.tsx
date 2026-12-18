@@ -16,7 +16,7 @@ export default function ShopperPrivacyPage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Last updated · December 2026"
+        eyebrow="Last updated · 17 December 2026"
         title={<>Privacy for shoppers.</>}
         lede="You bought from, or are browsing, a shop built on Mark8ly. Here is who looks after your information and what happens to it."
       />
@@ -83,8 +83,12 @@ export default function ShopperPrivacyPage() {
           recordings.
         </p>
         <p>
-          The shop sets only the cookies it needs to work: one to remember
-          your cart and, if you sign in, one for your session.
+          The shop keeps your cart in your browser&rsquo;s local storage and
+          sets only the cookies it needs to work: one that identifies your
+          cart while you check out, one for your session if you sign in, a
+          short-lived one while you sign in with Google, and, if you
+          arrived through a referral link, one that remembers the referral
+          code for 30 days. See our <a href="/cookies">Cookie policy</a>.
         </p>
 
         <h2>5. Who it is shared with</h2>

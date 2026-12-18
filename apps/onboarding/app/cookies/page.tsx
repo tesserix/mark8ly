@@ -16,7 +16,7 @@ export default function CookiePolicyPage() {
   return (
     <MarketingPage>
       <PageHero
-        eyebrow="Last updated · December 2026"
+        eyebrow="Last updated · 17 December 2026"
         title={<>Cookies.</>}
         lede="The small text files we use, why, and how to turn them off."
       />
@@ -35,15 +35,14 @@ export default function CookiePolicyPage() {
         <h3>Strictly necessary</h3>
         <p>
           These cookies are required for Mark8ly to work. They keep you
-          signed in, protect against cross-site request forgery, and balance
-          load across our servers. They cannot be disabled without breaking
-          the service.
+          signed in, protect sign-in, and hold your cart while you check
+          out. They cannot be disabled without breaking the service.
         </p>
         <ul>
           <li><strong>Session</strong> — identifies your signed-in session: a Mark8ly session cookie for sellers, and a store session cookie for shoppers. Both are first-party cookies set by Mark8ly.</li>
           <li><strong>Google sign-in</strong> — a short-lived cookie (about 10 minutes) that protects the round trip to Google when you choose Sign in with Google</li>
-          <li><strong>CSRF token</strong> — prevents cross-site request forgery</li>
-          <li><strong>Tenant context</strong> — routes you to the right store backend</li>
+          <li><strong>Sign-in check</strong> — a short-lived cookie (about 5 minutes) that carries a seller through the second sign-in step, such as an authenticator code</li>
+          <li><strong>Cart</strong> — on a store, an identifier for your cart (up to 72 hours) that holds stock and any personalisation uploads while you check out. The cart&rsquo;s contents are kept in your browser&rsquo;s local storage.</li>
         </ul>
 
         <h3>Functional</h3>
@@ -55,14 +54,15 @@ export default function CookiePolicyPage() {
         <ul>
           <li><strong>Preferences</strong> — language, region, currency</li>
           <li><strong>UI state</strong> — remembered dashboard layout and dismissed prompts</li>
+          <li><strong>Referral</strong> — on a store, if you arrive through a referral link, the referral code is remembered for 30 days so the referral can be credited when you create an account</li>
         </ul>
 
         <h3>Analytics</h3>
         <p>
           We do not use analytics cookies. Our product analytics
-          (PostHog, hosted in the EU) and Cloudflare Web Analytics run in
-          cookieless mode: they store nothing in your browser and count
-          visits with an anonymous identifier that changes every day.
+          (PostHog, hosted in the EU) runs in cookieless mode on our
+          websites and on stores: it stores nothing in your browser and
+          counts visits with an anonymous identifier that changes every day.
           Because nothing is stored on your device, there is no analytics
           cookie to consent to.
         </p>
@@ -83,7 +83,6 @@ export default function CookiePolicyPage() {
           this list short and review it when a new vendor is added.
         </p>
         <ul>
-          <li><strong>Cloudflare</strong> — DDoS protection and routing; a short-lived anti-bot cookie may be set on some requests</li>
           <li><strong>Stripe</strong> — when you reach a checkout page powered by Stripe, Stripe sets its own cookies for fraud detection. Stripe&rsquo;s cookie policy applies in that context.</li>
         </ul>
 

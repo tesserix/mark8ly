@@ -1,0 +1,21 @@
+import { expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { exportStationOrder } from "@/app/(admin)/orders/[id]/actions";
+import { ShipStationExport } from "./ShipStationExport";
+
+vi.mock("@/app/(admin)/orders/[id]/actions", () => ({ exportStationOrder: vi.fn() }));
+
+it("exports only on request and shows the remote order and status", async () => {
+  vi.mocked(exportStationOrder).mockResolvedValueOnce(null).mockResolvedValueOnce({
+    shipment_id: "se-123", shipment_number: "M-001", shipment_status: "pending",
+  });
+  render(<ShipStationExport storeId="store" orderId="order" />);
+  expect(exportStationOrder).not.toHaveBeenCalled();
+  const button = screen.getByRole("button", { name: "Send paid order to ShipStation" });
+  await userEvent.click(button);
+  expect(await screen.findByRole("alert")).toBeVisible();
+  await userEvent.click(button);
+  expect(exportStationOrder).toHaveBeenCalledWith("store", "order");
+  expect(await screen.findByRole("status")).toHaveTextContent("M-001 · se-123 · pending");
+});

@@ -58,7 +58,7 @@ jobs:
       # and left two Node-24-only failures green (#857).
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: "26"
           cache: npm
 
       # Root install: the mobile app is an npm workspace and its dependencies

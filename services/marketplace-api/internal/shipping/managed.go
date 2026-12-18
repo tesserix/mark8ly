@@ -290,3 +290,8 @@ func (c *ManagedCatalog) SimulationReferences() map[string]string {
 	}
 	return refs
 }
+
+// ShiprocketPilotEnabled relies on the development-only IN validation at startup.
+func (c *ManagedCatalog) ShiprocketPilotEnabled() bool {
+	return c != nil && slices.ContainsFunc(c.connections, func(m ManagedConnection) bool { return m.Provider == "shiprocket" && m.Simulate && m.Mode == "test" })
+}

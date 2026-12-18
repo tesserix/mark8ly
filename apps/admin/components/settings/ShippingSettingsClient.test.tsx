@@ -231,9 +231,11 @@ describe("Shiprocket development pilot", () => {
         configs={enabled ? [{ provider: "mark8ly_mock_shiprocket", mode: "test", enabled: true, simulation: true } as never] : []}
         warehouses={[]}
         editable
+        owner
         storeCountry={country}
       />,
     );
+    expect(Boolean(screen.queryByText(/Verify a real Shiprocket account/))).toBe(visible);
     expect(Boolean(screen.queryByText(/Shiprocket · India domestic simulation/))).toBe(visible);
     expect(screen.queryByText(/^shiprocket$/i)).toBeNull();
   });

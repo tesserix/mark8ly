@@ -12,6 +12,7 @@ import type {
   SupportedProviders,
 } from "@/lib/api/settings-api";
 import type { Warehouse } from "@/lib/api/warehouses-api";
+import { ShiprocketConnection } from "./ShiprocketConnection";
 import { ShippitConnection } from "./ShippitConnection";
 import { ProviderCard } from "./ProviderCard";
 import { ShippingConfigForm } from "./ShippingConfigForm";
@@ -26,6 +27,7 @@ interface ShippingSettingsClientProps {
   /** The store's live warehouses — the carrier picker's options (#177 PR 5d). */
   warehouses: Warehouse[];
   editable: boolean;
+  owner?: boolean;
   /**
    * ISO 3166 alpha-2 country code from the active store's session
    * context. Used to pre-select the warehouse country dropdown. We
@@ -42,6 +44,7 @@ export function ShippingSettingsClient({
   configs,
   warehouses,
   editable,
+  owner = false,
   storeCountry,
   delivery = null,
 }: ShippingSettingsClientProps) {
@@ -130,7 +133,12 @@ export function ShippingSettingsClient({
                         <li>Choose connected couriers under Your delivery options. At checkout, use a weighted product, an Indian address and INR. Select a simulated Shiprocket rate.</li>
                         <li>Open the test order in Orders, generate a watermarked label and refresh tracking. No real pickup or postage is booked.</li>
                       </ol>
-                      <p className="mt-2">Live access is off. Keep your API user credentials in Shiprocket.</p>
+                      {owner && editable && (
+                        <ShiprocketConnection
+                          warehouses={warehouses}
+                          saved={configByCarrier.has("shiprocket")}
+                        />
+                      )}
                     </details>
                   ) : config.simulation && (
                     <p>

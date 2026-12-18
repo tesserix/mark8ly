@@ -92,7 +92,7 @@ func TestMiddleware_MissingBearer_Returns401(t *testing.T) {
 
 func TestMiddleware_WrongPrefix_Returns401(t *testing.T) {
 	env := newMwEnv(t)
-	rec, _ := runWith(t, env.mw, "sk_live_aaaaaaaabbbbbbbb1234")
+	rec, _ := runWith(t, env.mw, "invalid-provider-zzzzzzzzzzz")
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
 }
 

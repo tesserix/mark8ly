@@ -17,7 +17,7 @@ func TestNoopEncryptor_RoundTrip(t *testing.T) {
 	}{
 		{"empty", ""},
 		{"simple", "sk_test_1234567890"},
-		{"stripe_key", "REMOVED-SECRET"},
+		{"provider_token", "invalid-provider-zzzzzzzzzzzzzzzzzz"},
 		{"razorpay_key", "rzp_test_ABCDEFghij1234567890"},
 		{"with_special", "key!@#$%^&*()_+{}|:<>?[]\\;',./"},
 		{"unicode", "密钥_κλειδί_مفتاح"},
@@ -85,7 +85,7 @@ func TestAESEncryptor_RoundTrip(t *testing.T) {
 	}{
 		{"empty", ""},
 		{"simple", "sk_test_1234567890"},
-		{"stripe_key", "REMOVED-SECRET"},
+		{"provider_token", "invalid-provider-zzzzzzzzzzzzzzzzzz"},
 		{"razorpay_key", "rzp_test_ABCDEFghij1234567890"},
 		{"taxjar_key", "tj_test_abc123xyz789"},
 		{"with_special", "key!@#$%^&*()_+{}|:<>?[]\\;',./"},

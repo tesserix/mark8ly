@@ -57,6 +57,7 @@ export default async function ShippingSettingsPage() {
           storeId={currentStore.id}
           userId={userId}
           tenantId={tenantId}
+          owner={role === "owner"}
           editable={editable}
           storeCountry={(currentStore.country_code ?? "").toUpperCase()}
         />
@@ -74,12 +75,14 @@ async function ShippingSettingsContent({
   userId,
   tenantId,
   editable,
+  owner,
   storeCountry,
 }: {
   storeId: string;
   userId: string;
   tenantId: string;
   editable: boolean;
+  owner: boolean;
   storeCountry: string;
 }) {
   const session = { userId, tenantId };
@@ -130,6 +133,7 @@ async function ShippingSettingsContent({
           warehouses={warehouses}
           editable={editable}
           storeCountry={storeCountry}
+          owner={owner}
           delivery={delivery}
         />
       </section>

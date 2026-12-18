@@ -8,27 +8,33 @@ import (
 	"github.com/google/uuid"
 )
 
-const stationPrefix = "/mark8ly/development/tenants/"
-
-func StationParameter(tenant, store, generation string) (string, error) {
+func (t CredentialTarget) StationParameter(tenant, store, generation string) (string, error) {
+	if t.Account() == "" {
+		return "", errors.New("invalid credential stage")
+	}
 	for _, id := range []string{tenant, store, generation} {
 		parsed, err := uuid.Parse(id)
 		if err != nil || parsed == uuid.Nil || parsed.String() != id {
 			return "", errors.New("invalid ShipStation credential scope")
 		}
 	}
-	return stationPrefix + tenant + "/shipping/" + store + "/shipstation/" + generation + "/api-key", nil
+	return t.prefix() + tenant + "/shipping/" + store + "/shipstation/" + generation + "/api-key", nil
 }
-func stationPath(name string) bool {
-	parts := strings.Split(strings.TrimPrefix(name, stationPrefix), "/")
+func (t CredentialTarget) stationPath(name string) bool {
+	parts := strings.Split(strings.TrimPrefix(name, t.prefix()), "/")
 	if len(parts) != 6 {
 		return false
 	}
-	expected, err := StationParameter(parts[0], parts[2], parts[4])
+	expected, err := t.StationParameter(parts[0], parts[2], parts[4])
 	return err == nil && expected == name
 }
 func StationReferenceMatches(ref, tenant, store string) bool {
-	return strings.HasPrefix(ref, "ssm://"+stationPrefix+tenant+"/shipping/"+store+"/shipstation/") && stationPath(strings.TrimPrefix(ref, "ssm://"))
+	for _, t := range []CredentialTarget{Development, Production} {
+		if strings.HasPrefix(ref, "ssm://"+t.prefix()+tenant+"/shipping/"+store+"/shipstation/") && t.stationPath(strings.TrimPrefix(ref, "ssm://")) {
+			return true
+		}
+	}
+	return false
 }
 
 type stationScope struct{}
@@ -40,14 +46,14 @@ func ForShippingAccount(ctx context.Context, provider, tenant, store string) con
 	return context.WithValue(ctx, stationScope{}, [2]string{tenant, store})
 }
 
-func NewStationReader(fallback Store, api RoleAssumer) Store {
-	return &stationReader{tenantParameterStore{fallback, api, "arn:aws:iam::737498657979:role/mark8ly-development-shipstation-reader", "ap-south-1", "737498657979", "development"}}
+func NewStationReader(fallback Store, api RoleAssumer, t CredentialTarget) Store {
+	return &stationReader{tenantParameterStore{fallback, api, t.Role("shipstation", "reader"), "ap-south-1", t.Account(), string(t)}}
 }
 
 type stationReader struct{ tenantParameterStore }
 
 func (s *stationReader) Get(ctx context.Context, ref string) (string, error) {
-	if !strings.HasPrefix(ref, "ssm://"+stationPrefix) || !strings.Contains(ref, "/shipstation/") {
+	if !strings.HasPrefix(ref, "ssm://") || !strings.Contains(ref, "/shipstation/") {
 		return s.Store.Get(ctx, ref)
 	}
 	scope, ok := ctx.Value(stationScope{}).([2]string)

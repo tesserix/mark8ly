@@ -603,6 +603,11 @@ func (h *ShipmentsHandler) Create(c *gin.Context) {
 		return
 	}
 
+	if !canCreateShipment(o) {
+		respondConflict(c, errNotShippable)
+		return
+	}
+
 	// Load shipping address.
 	var shippingAddr order.OrderAddress
 	if err := h.db.WithContext(ctx).

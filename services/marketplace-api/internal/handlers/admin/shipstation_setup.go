@@ -36,7 +36,8 @@ func checkStation(ctx context.Context, account stationAccount, req shippingUpser
 	return info, nil
 }
 
-func (h *ShippingSettingsHandler) WithStationConnector(s shippingconnect.Connector) *ShippingSettingsHandler {
+func (h *ShippingSettingsHandler) WithStationConnector(s shippingconnect.Connector, target carriersecrets.CredentialTarget) *ShippingSettingsHandler {
+	h.stationTarget = target
 	h.stationConnector = s
 	return h
 }
@@ -70,6 +71,9 @@ func (h *ShippingSettingsHandler) prepareStation(c *gin.Context, store *stores.S
 	} else if !req.CheckStation && h.stationConnector == nil {
 		return fail(503, "Secure ShipStation setup is unavailable. Your saved settings have not changed.")
 	}
+	if h.stationTarget == carriersecrets.Production && req.Mode != "live" {
+		return fail(400, "Use a live ShipStation account in production.")
+	}
 	if !shippingconnect.ValidKey(key) {
 		return fail(400, "Enter a valid ShipStation API V2 key.")
 	}
@@ -96,7 +100,7 @@ func (h *ShippingSettingsHandler) prepareStation(c *gin.Context, store *stores.S
 	}
 	if strings.TrimSpace(req.APIKey) != "" {
 		generation := uuid.NewString()
-		parameter, err := carriersecrets.StationParameter(store.TenantID, store.ID, generation)
+		parameter, err := h.stationTarget.StationParameter(store.TenantID, store.ID, generation)
 		if err != nil {
 			return fail(400, "Invalid store identity.")
 		}

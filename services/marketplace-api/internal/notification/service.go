@@ -115,6 +115,27 @@ func (s *Service) MarkAllReadForCustomer(ctx context.Context, storeID uuid.UUID,
 	return s.repo.MarkAllReadByCustomer(ctx, s.db, storeID, recipientUserID)
 }
 
+// TransactionalPush queues a device alert without making a network call.
+// Only publishers backed by the same PostgreSQL database implement this.
+type TransactionalPush interface {
+	EnqueuePush(context.Context, *gorm.DB, uuid.UUID, uuid.UUID, string, string, string, string) error
+}
+
+// CreateSystemAlertTx stores the staff inbox entry and its optional device
+// delivery in the caller's transaction. No delivery can precede commit.
+func (s *Service) CreateSystemAlertTx(ctx context.Context, tx *gorm.DB, n *Notification) error {
+	if n.Type != TypeSystemAlert || n.RecipientUserID != nil || n.Message == nil {
+		return errors.New("invalid staff alert")
+	}
+	if err := s.repo.Create(ctx, tx, n); err != nil {
+		return err
+	}
+	if queue, ok := s.pusher.(TransactionalPush); ok {
+		return queue.EnqueuePush(ctx, tx, n.ID, n.StoreID, string(n.Type), n.Title, *n.Message, pushDeepLink(n))
+	}
+	return nil
+}
+
 // Create inserts a new notification, bypassing preference checks. Reserved
 // for non-toggleable types like system_alert. Feature code should prefer
 // CreateIfEnabled so merchant preferences are honored.

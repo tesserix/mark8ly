@@ -42,6 +42,8 @@ The CLI can configure checkout for an existing sandbox or check what you set up 
 
 ## Before taking live payments
 
+On a production store the key form is locked to **Live mode**. Use **Add credentials** with a dedicated restricted live key (`rk_live_`) and the same permissions as above. Use the live destination's signing secret only if that destination already exists. Verify the connection before enabling **Active**. Live checkout charges real money.
+
 Keep test credentials in your test store. Complete any outstanding Stripe requirements and confirm the intended production account, live mode, payment capabilities and notification setup separately. Sandbox keys and webhook secrets cannot be reused for live payments.
 
 ## Connecting Razorpay

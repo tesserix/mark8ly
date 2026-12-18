@@ -15,3 +15,9 @@ test("only the development control plane can create immutable ShipStation creden
   assert.equal(config.writer.Statement[0].Resource, config.resource);
   assert.notEqual(config.writerRole,config.readerRole);
 });
+
+test("development uses a compact reader flag within the Lambda budget", () => {
+  const { environment } = stationAccess("development", { region: "ap-south-1", account: "737498657979" });
+  assert.deepEqual(environment, { SHIPSTATION_DEV: "true" });
+  assert.ok(Buffer.byteLength(JSON.stringify(environment)) <= 32);
+});

@@ -22,6 +22,8 @@ func newSimulatedCarrier(provider, key, mode string) (Carrier, error) {
 	}
 	client := &http.Client{Transport: transport}
 	switch adapter {
+	case "shiprocket":
+		return newShiprocketCarrier("simulation@example.invalid", key, client, true), nil
 	case "shipengine":
 		carrier := newShipStationV2Carrier(key)
 		carrier.baseURL = "https://simulation.shipengine.invalid"

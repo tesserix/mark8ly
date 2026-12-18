@@ -13,6 +13,13 @@
       "mode": "test",
       "simulate": true,
       "scenario": "happy"
+    },
+    {
+      "provider": "shiprocket",
+      "countries": ["IN"],
+      "mode": "test",
+      "simulate": true,
+      "scenario": "happy"
     }
   ],
   "production": []

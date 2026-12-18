@@ -49,6 +49,9 @@ func (h *ShipmentsHandler) ShippingConnections(c *gin.Context) {
 		if shipping.IsManagedProvider(cfg.Provider) {
 			name = "Mark8ly shipping"
 			ownership = "platform"
+			if cfg.Provider == "mark8ly_mock_shiprocket" {
+				name = "Shiprocket · Simulation"
+			}
 		}
 		out = append(out, gin.H{"provider": cfg.Provider, "name": name, "ownership": ownership, "mode": cfg.Mode, "simulation": shipping.IsSimulatedProvider(cfg.Provider)})
 	}

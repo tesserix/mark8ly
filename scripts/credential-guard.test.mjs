@@ -46,3 +46,10 @@ test("Android builds get only their own temporary config and clean up on failure
     rmSync(cwd, {recursive:true, force:true});
   }
 });
+
+test("Go tests avoid provider-shaped payment secrets", () => {
+  for (const path of tracked.filter(p => p.endsWith("_test.go"))) {
+    assert.ok(!/\b[rs]k_(?:live|test)_[A-Za-z0-9]{20,}/.test(readFileSync(path, "utf8")),
+      "Use a synthetic provider-neutral fixture in " + path);
+  }
+});

@@ -85,3 +85,9 @@ describe("readinessFor", () => {
     ).toEqual(["inactive", "no_warehouse_phone"]);
   });
 });
+
+it("explains the carrier prerequisite before enabling a paused ShipEngine connection", () => {
+  const [blocker] = readinessFor({ ...ready, mode: "live", enabled: false }, 1);
+  expect(blocker.message).toContain("Check ShipStation account");
+  expect(blocker.message).toContain("at least one carrier");
+});

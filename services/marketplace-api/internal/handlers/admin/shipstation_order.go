@@ -99,7 +99,9 @@ func (h *ShipmentsHandler) ExportStationOrder(c *gin.Context) {
 		if !ok {
 			return errors.New("invalid carrier")
 		}
-		result, err = station.ExportOrder(ctx, shipping.PaidOrder{ShipmentRequest: shipping.ShipmentRequest{OrderID: id.String(), FromAddress: from, ToAddress: to, Items: parcels, CurrencyCode: o.CurrencyCode}, Number: o.OrderNumber, AmountPaid: o.GrandTotal, UnitPrices: prices})
+		result, err = station.ExportOrder(ctx, shipping.PaidOrder{ShipmentRequest: shipping.ShipmentRequest{OrderID: id.String(), FromAddress: from, ToAddress: to, Items: parcels, CurrencyCode: o.CurrencyCode}, Number: o.OrderNumber, AmountPaid: o.GrandTotal,
+			ShippingPaid: o.ShippingTotal, TaxPaid: o.TaxTotal, UnitPrices: prices,
+		})
 		if err != nil {
 			code = 502
 		}

@@ -453,3 +453,16 @@ export async function getShippingConnections(
   const body = (await response.json()) as { data: ShippingConnection[] };
   return body.data;
 }
+
+export interface StationOrder {
+  shipment_id: string;
+  shipment_number: string;
+  shipment_status: string;
+}
+
+export async function sendStationOrder(storeId: string, orderId: string, session: SessionHeaders): Promise<StationOrder | null> {
+  const url = `${MARKETPLACE_API_URL}/api/v1/admin/stores/${storeId}/orders/${orderId}/shipstation`;
+  const res = await fetch(url, { method: "POST", cache: "no-store", headers: commonHeaders(session) });
+  if (!res.ok) return null;
+  return (await res.json()).data;
+}

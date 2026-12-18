@@ -21,3 +21,16 @@ func TestIrelandIsASupportedCountry(t *testing.T) {
 		t.Fatalf("IE row = %+v", sc)
 	}
 }
+
+// Sign-up offers New Zealand (ShipEngine ships there) and tax labels it GST;
+// without its row an NZ store had no currency, tax rate or payment providers.
+func TestNewZealandIsASupportedCountry(t *testing.T) {
+	db := testdb.NewDB(t)
+	var sc country.SupportedCountry
+	if err := db.Where("country_code = ?", "NZ").First(&sc).Error; err != nil {
+		t.Fatalf("no NZ row: %v", err)
+	}
+	if !sc.IsActive || sc.CurrencyCode != "NZD" || sc.TaxRate == nil || *sc.TaxRate != 15 {
+		t.Fatalf("NZ row = %+v", sc)
+	}
+}

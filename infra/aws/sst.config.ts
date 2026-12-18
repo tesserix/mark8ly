@@ -915,7 +915,7 @@ export default $config({
           TRUSTED_PROXY_CIDRS: "127.0.0.1/32,::1/128",
           TRUSTED_VIEWER_IP_HEADER: "true",
           AWS_LWA_READINESS_CHECK_PATH: "/health",
-          ...asLambdaSsm(secrets),
+          ...lambdaSsm(ssmPrefix, secrets, shippitManual.enabled),
         },
         permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
         ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),

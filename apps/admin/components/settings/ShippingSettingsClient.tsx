@@ -1,10 +1,10 @@
 "use client";
 
-// ShippingSettingsClient — renders one configuration card per shipping
-// carrier the store's country supports (read from supported_countries via
-// the supported-providers API). Unconfigured carriers expose "Add
-// credentials"; configured carriers expose Edit and Remove.
+// ShippingSettingsClient — pick how the store ships, then follow the numbered
+// setup steps. Carrier cards come from supported_countries via the
+// supported-providers API.
 
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import type {
@@ -18,6 +18,7 @@ import { ProviderCard } from "./ProviderCard";
 import { ShippingConfigForm } from "./ShippingConfigForm";
 import type { DeliverySettings } from "@/lib/api/delivery-api";
 import { ModeSwitch, OwnDeliverySettings } from "./OwnDeliverySettings";
+import { SetupStep, firstOpenStep, type StepStatus } from "./SetupStep";
 import { readinessFor } from "@/lib/settings/shipping-readiness";
 import { removeShippingConfig } from "@/app/(admin)/settings/shipping/actions";
 
@@ -93,21 +94,44 @@ export function ShippingSettingsClient({
   const showManaged =
     managed.length > 0 || ["AU", "IN"].includes(storeCountry.toUpperCase());
 
-  return (
-    <div className="space-y-8">
-      {showManaged && (
-        <section
-          aria-label="Mark8ly shipping"
-          className="rounded-lg border border-border-subtle bg-background-secondary p-5 space-y-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-serif text-xl text-foreground">
-              Mark8ly shipping
-            </h3>
-            <span className="text-xs text-foreground-secondary">
-              Included · Managed by Mark8ly
-            </span>
-          </div>
+  const enabledOptions = delivery?.options.filter((o) => o.enabled).length ?? 0;
+  const managedBlocked = managed.some(
+    (config) => readinessFor(config, warehouses.length).length > 0,
+  );
+  const ownCarrierConfigured =
+    configs.some((c) => !managed.includes(c)) || configByCarrier.has("shippit");
+
+  const steps: StepDef[] = [
+    {
+      key: "ships-from",
+      title: "Ships from",
+      summary:
+        warehouses.length > 0
+          ? `Orders ship from ${warehouses.map((w) => w.name).join(", ")}.`
+          : "Add the pickup location your orders leave from.",
+      status: warehouses.length > 0 ? "done" : "todo",
+      body: (
+        <p className="text-sm text-foreground-secondary">
+          A carrier cannot quote rates without an origin.{" "}
+          <a href="#warehouses" className="underline">
+            {warehouses.length > 0 ? "Review your warehouses" : "Add a warehouse"}
+          </a>{" "}
+          in the Ships from section above.
+        </p>
+      ),
+    },
+  ];
+  if (showManaged) {
+    steps.push({
+      key: "mark8ly",
+      title: "Mark8ly shipping",
+      summary:
+        managed.length === 0
+          ? "Included with your store; not available yet."
+          : "Included with your store. No API key needed.",
+      status: managed.length === 0 ? "optional" : managedBlocked ? "attention" : "done",
+      body: (
+        <section aria-label="Mark8ly shipping" className="space-y-3">
           <p className="text-sm text-foreground-secondary">
             Rates, shipping labels and tracking updates stay in Mark8ly. You do
             not need an API key. This connection stays with your store when you
@@ -172,11 +196,16 @@ export function ShippingSettingsClient({
             })
           )}
         </section>
-      )}
-      <section aria-label="Your delivery partners" className="space-y-3">
-        <h3 className="font-serif text-xl text-foreground">
-          Your delivery partners
-        </h3>
+      ),
+    });
+  }
+  steps.push({
+    key: "partners",
+    title: "Your delivery partners",
+    summary: "Connect your own carrier account to use your own rates.",
+    status: ownCarrierConfigured ? "done" : "optional",
+    body: (
+      <div className="space-y-3">
         <p className="text-sm text-foreground-secondary">
           Connect a supported carrier account to use your own rates. For other
           couriers, add a name and tracking link under your own delivery
@@ -200,9 +229,8 @@ export function ShippingSettingsClient({
         {carriers.map((carrier) => {
           const cfg = configByCarrier.get(carrier);
           const configured = Boolean(cfg);
-          // Everything standing between this carrier and a live rate. Only
-          // shown once credentials exist — "no carrier" is already obvious
-          // from the card's own Add-credentials state.
+          // Only shown once credentials exist; an unconfigured card already
+          // says so through its own Add-credentials state.
           const blockers = configured
             ? readinessFor(cfg, warehouses.length)
             : [];
@@ -265,21 +293,61 @@ export function ShippingSettingsClient({
             </ProviderCard>
           );
         })}
-      </section>
+      </div>
+    ),
+  });
+  if (delivery?.mode === "own") {
+    steps.push({
+      key: "own",
+      title: "Your delivery options",
+      summary:
+        enabledOptions > 0
+          ? "Prices and couriers buyers and your team see."
+          : "Buyers can't check out until at least one option is on.",
+      status: enabledOptions > 0 ? "done" : "todo",
+      body: <OwnDeliverySettings settings={delivery} editable={editable} />,
+    });
+  }
+  const openIndex = firstOpenStep(steps.map((s) => s.status));
+
+  return (
+    <div className="space-y-8">
       {delivery && (
-        <section aria-label="Your delivery options" className="space-y-5">
-          <ModeSwitch
-            mode={delivery.mode}
-            editable={editable}
-            hasShipEngine={managed.some(({ provider }) =>
-              ["mark8ly_shipengine", "mark8ly_mock_shipengine"].includes(provider),
-            )}
-          />
-          {delivery.mode === "own" && (
-            <OwnDeliverySettings settings={delivery} editable={editable} />
+        <ModeSwitch
+          mode={delivery.mode}
+          editable={editable}
+          hasShipEngine={managed.some(({ provider }) =>
+            ["mark8ly_shipengine", "mark8ly_mock_shipengine"].includes(provider),
           )}
-        </section>
+        />
       )}
+      <div className="space-y-3">
+        <h3 className="font-serif text-lg text-foreground">
+          Set up, step by step
+        </h3>
+        <ol aria-label="Delivery setup steps" className="space-y-3">
+          {steps.map((step, i) => (
+            <SetupStep
+              key={step.key}
+              number={i + 1}
+              title={step.title}
+              summary={step.summary}
+              status={step.status}
+              defaultOpen={i === openIndex}
+            >
+              {step.body}
+            </SetupStep>
+          ))}
+        </ol>
+      </div>
     </div>
   );
 }
+
+type StepDef = {
+  key: string;
+  title: string;
+  summary: string;
+  status: StepStatus;
+  body: ReactNode;
+};

@@ -82,9 +82,7 @@ describe("built-in Mark8ly shipping", () => {
       expect(
         screen.getByText(/Mark8ly is finishing setup/),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("heading", { name: "Your delivery partners" }),
-      ).toBeInTheDocument();
+      expect(screen.getByText("Your delivery partners")).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Add courier" }),
       ).toBeInTheDocument();
@@ -238,5 +236,95 @@ describe("Shiprocket development pilot", () => {
     expect(Boolean(screen.queryByText(/Verify a real Shiprocket account/))).toBe(visible);
     expect(Boolean(screen.queryByText(/Shiprocket · India domestic simulation/))).toBe(visible);
     expect(screen.queryByText(/^shiprocket$/i)).toBeNull();
+  });
+});
+
+describe("step-by-step delivery setup", () => {
+  const supported = {
+    country_code: "ZZ",
+    country_name: "Nowhere",
+    shipping_carriers: [],
+  } as never;
+  const wh = (name: string) => ({ id: name, name }) as never;
+  const stepFor = (title: string) =>
+    screen.getByText(title).closest("details") as HTMLDetailsElement;
+
+  it("opens the first unfinished step and marks it as needing setup", () => {
+    render(
+      <ShippingSettingsClient
+        supported={supported}
+        configs={[]}
+        warehouses={[]}
+        editable
+        storeCountry="ZZ"
+        delivery={{ mode: "carrier", free_shipping_min: null, options: [], couriers: [] }}
+      />,
+    );
+    const shipsFrom = stepFor("Ships from");
+    expect(shipsFrom.open).toBe(true);
+    expect(shipsFrom).toHaveTextContent("Needs setup");
+    expect(stepFor("Your delivery partners").open).toBe(false);
+    expect(stepFor("Your delivery partners")).toHaveTextContent("Optional");
+  });
+
+  it("marks Ships from done and names the warehouse once one exists", () => {
+    render(
+      <ShippingSettingsClient
+        supported={supported}
+        configs={[]}
+        warehouses={[wh("Sydney depot")]}
+        editable
+        storeCountry="ZZ"
+        delivery={{ mode: "carrier", free_shipping_min: null, options: [], couriers: [] }}
+      />,
+    );
+    const shipsFrom = stepFor("Ships from");
+    expect(shipsFrom).toHaveTextContent("Done");
+    expect(shipsFrom).toHaveTextContent("Sydney depot");
+    expect(shipsFrom.open).toBe(false);
+  });
+
+  it("shows the own-delivery step only in own mode and opens it when no option is on", () => {
+    const { rerender } = render(
+      <ShippingSettingsClient
+        supported={supported}
+        configs={[]}
+        warehouses={[wh("Depot")]}
+        editable
+        storeCountry="ZZ"
+        delivery={{ mode: "carrier", free_shipping_min: null, options: [], couriers: [] }}
+      />,
+    );
+    expect(screen.queryByText("Your delivery options")).not.toBeInTheDocument();
+    rerender(
+      <ShippingSettingsClient
+        supported={supported}
+        configs={[]}
+        warehouses={[wh("Depot")]}
+        editable
+        storeCountry="ZZ"
+        delivery={{ mode: "own", free_shipping_min: null, options: [], couriers: [] }}
+      />,
+    );
+    const own = stepFor("Your delivery options");
+    expect(own.open).toBe(true);
+    expect(own).toHaveTextContent("Needs setup");
+  });
+
+  it("explains each way of shipping next to its choice", () => {
+    render(
+      <ShippingSettingsClient
+        supported={supported}
+        configs={[]}
+        warehouses={[]}
+        editable
+        storeCountry="ZZ"
+        delivery={{ mode: "carrier", free_shipping_min: null, options: [], couriers: [] }}
+      />,
+    );
+    expect(screen.getByRole("radio", { name: "Own delivery" })).toHaveAccessibleDescription(
+      /choose your couriers/,
+    );
+    expect(screen.getByRole("radio", { name: "Mark8ly couriers" })).toBeChecked();
   });
 });

@@ -1518,7 +1518,7 @@ func (h *CheckoutExtHandler) createPaymentIntent(
 
 	// Resolve API keys before passing to gateway. Same Store-first /
 	// Encryptor-fallback pattern as shipping.
-	apiKey, err := h.resolveCred(ctx, cfg.APIKey)
+	apiKey, err := h.resolveCred(carriersecrets.ForStripe(ctx, providerName, store.TenantID, store.ID, cfg.Mode, "api_key"), cfg.APIKey)
 	if err != nil {
 		return "", "", fmt.Errorf("resolve payment api_key: %w", err)
 	}

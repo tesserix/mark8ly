@@ -160,6 +160,10 @@ func (h *PaymentMethodsHandler) ListPaymentMethods(c *gin.Context) {
 		// Resolve the public key before exposing to the client. Routes
 		// through the carriersecrets.Store when wired (handles gsm:// +
 		// legacy inline), otherwise falls back to the Encryptor path.
+		if cfg.Provider == "stripe" {
+			result = append(result, paymentMethodResponse{Provider: cfg.Provider, Methods: methodsForProvider(cfg.Provider), Mode: cfg.Mode})
+			continue
+		}
 		pubKey, err := h.resolveCred(ctx, cfg.APIKey)
 		if err != nil {
 			if h.logger != nil {

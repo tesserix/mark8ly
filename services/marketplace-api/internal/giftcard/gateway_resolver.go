@@ -17,6 +17,7 @@ import (
 // product checkout flow so gift card purchases hit the same credentials
 // the store already configured (admin → Settings → Payments).
 type paymentGatewayConfigRow struct {
+	TenantID        string `gorm:"column:tenant_id"`
 	Provider        string `gorm:"column:provider"`
 	APIKey          string `gorm:"column:api_key_encrypted"`
 	SecretKey       string `gorm:"column:secret_key_encrypted"`
@@ -101,7 +102,7 @@ func (r *DBGatewayResolver) ResolveCheckoutGateway(ctx context.Context, storeID 
 
 	// The *_encrypted columns hold references, not credentials — passing
 	// them through verbatim is what made refunds 401 (see orderrefund).
-	apiKey, err := r.resolveCred(ctx, cfg.APIKey)
+	apiKey, err := r.resolveCred(carriersecrets.ForStripe(ctx, provider, cfg.TenantID, storeID.String(), cfg.Mode, "api_key"), cfg.APIKey)
 	if err != nil {
 		return nil, fmt.Errorf("giftcard: resolve %s api_key: %w", provider, err)
 	}

@@ -7,7 +7,7 @@
 # apps/admin and apps/onboarding — only workspace name + port differ.
 
 # ─── deps ──────────────────────────────────────────────────────────────
-FROM ghcr.io/tesserix/base-node-builder-24:20261202@sha256:06cf29df1f17687a20de75edea5f6447aeb49384f8192e98e489254f2415339f AS deps
+FROM ghcr.io/tesserix/base-node-builder-24:20261218@sha256:c59cc3f024a67e88ccf42cc9a79beeec8032200f4ebabb809a41d85137023ef4 AS deps
 USER 0:0
 WORKDIR /src
 
@@ -28,7 +28,7 @@ COPY packages/aws-runtime/package.json ./packages/aws-runtime/
 RUN npm ci --no-audit --no-fund
 
 # ─── builder ───────────────────────────────────────────────────────────
-FROM ghcr.io/tesserix/base-node-builder-24:20261202@sha256:06cf29df1f17687a20de75edea5f6447aeb49384f8192e98e489254f2415339f AS builder
+FROM ghcr.io/tesserix/base-node-builder-24:20261218@sha256:c59cc3f024a67e88ccf42cc9a79beeec8032200f4ebabb809a41d85137023ef4 AS builder
 USER 0:0
 WORKDIR /src
 COPY --from=deps /src/node_modules ./node_modules
@@ -75,7 +75,7 @@ RUN --mount=type=secret,id=APPLICATION_BUILD_SECRET \
 
 # ─── runtime ───────────────────────────────────────────────────────────
 # base-node-runtime-24: libc6-compat, tini PID 1, USER 10001 (nextjs).
-FROM ghcr.io/tesserix/base-node-runtime-24:20261202@sha256:236ede3bc55c2ddf3a109c03bbe6658989019093812c24ad048c24ac7da4eebd AS runtime
+FROM ghcr.io/tesserix/base-node-runtime-24:20261218@sha256:72a52560cac20c1f04f4a75d1b02e9596f2778368e8932a60f1cdf39058d4c56 AS runtime
 USER 0:0
 RUN apk add --no-cache 'zlib>=1.3.2-r1' 'busybox>=1.37.0-r33' \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx

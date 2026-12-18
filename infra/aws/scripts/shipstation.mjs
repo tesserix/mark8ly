@@ -30,3 +30,14 @@ export function stationAccess(stage, { account, region }) {
     writer: policy("ssm:PutParameter", { Condition: { Bool: { "ssm:Overwrite": "false" } } }),
   };
 }
+
+// Targeted migration and origin-proof passes leave MarketplaceAdmin untouched.
+// SST's URL getter throws for resources outside the target that have no prior
+// state. The full rollout must still resolve every configured IAM-only URL.
+export function provisionerEnvironment(pass, station, shippit) {
+  if (pass === "partial") return {};
+  return {
+    ...(station ? { SHIPSTATION_PROVISIONER_URL: station.url } : {}),
+    ...(shippit ? { SHIPPIT_PROVISIONER_URL: shippit.url } : {}),
+  };
+}

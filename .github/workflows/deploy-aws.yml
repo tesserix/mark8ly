@@ -183,7 +183,7 @@ jobs:
             # MarketplaceMigratorUrl too: it embeds the RDS admin password, which rotates weekly,
             # and the tasks read it at start; without it they use the last deploy's password.
             tasks=MarketplaceMigrate,PlatformMigrate,PlatformSeed,LinkUser,MarketplaceMigratorUrl
-            if ! npx sst deploy --stage "$STAGE" --target "$tasks" > "$capture" 2> "$diagnostics"; then
+            if ! MARK8LY_DEPLOY_PASS=partial npx sst deploy --stage "$STAGE" --target "$tasks" > "$capture" 2> "$diagnostics"; then
               echo "::error::$STAGE one-off tasks ($tasks) could not be updated; diagnostics kept privately (see notice)."
               exit 1
             fi
@@ -210,7 +210,7 @@ jobs:
               # Attach the runtime proof before removing the legacy viewer proof.
               # Non-targeted viewer functions keep their current code during this step.
               targets=OriginProofRole,OriginProofPolicy,OriginProof,WebCdnDistribution,OnboardingCdnDistribution,CustomDomains
-              if ! npx sst deploy --stage "$STAGE" --target "$targets" > "$capture" 2> "$diagnostics"; then
+              if ! MARK8LY_DEPLOY_PASS=partial npx sst deploy --stage "$STAGE" --target "$targets" > "$capture" 2> "$diagnostics"; then
                 echo "::error::Runtime proof preparation failed; existing enforcement was retained."
                 exit 1
               fi

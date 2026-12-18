@@ -125,7 +125,7 @@ export default $config({
     const managedShipping = shippingDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shipping-connections.json`, "utf8")), {region, account});
     const { shippitSandboxDeployment } = await import("./scripts/shippit-sandbox.mjs");
     const shippitSandbox = shippitSandboxDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-sandbox.json`, "utf8")), {region, account});
- const { stationAccess } = await import("./scripts/shipstation.mjs");
+    const { stationAccess, provisionerEnvironment } = await import("./scripts/shipstation.mjs");
     const station = stationAccess(stage, {region, account});
     const stationRead = station ? [{ actions: ["sts:AssumeRole"], resources: [station.readerRole, station.stripe.readerRole] }] : [];
     const { shippitManualDeployment } = await import("./scripts/shippit-manual.mjs");
@@ -970,7 +970,7 @@ export default $config({
       "MarketplaceAdmin",
       marketplaceBin,
       8087,
-      { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...(stationWriter ? { SHIPSTATION_PROVISIONER_URL: stationWriter.url } : {}), ...(shippitProvisioner ? {SHIPPIT_PROVISIONER_URL:shippitProvisioner.url} : {}), ...billingWritesEnv, MODE: "admin" },
+      { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...provisionerEnvironment(process.env.MARK8LY_DEPLOY_PASS, stationWriter, shippitProvisioner), ...billingWritesEnv, MODE: "admin" },
       { ...marketplaceSecrets, ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}) },
       { role: TESSERIX_CALLERS.marketplaceAdmin },
     );

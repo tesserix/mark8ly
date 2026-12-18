@@ -554,6 +554,7 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 			{
 				ss.POST("/shipstation/check", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.CheckShipStation)
 				ss.POST("/shippit/connect", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.ConnectShippit)
+				ss.POST("/shippit/webhook", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.EnableShippitWebhook)
 				ss.POST("/shippit/verify",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
 					deps.ShippingSettingsHandler.VerifyShippitSandbox)

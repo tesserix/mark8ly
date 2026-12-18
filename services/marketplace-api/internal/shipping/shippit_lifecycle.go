@@ -62,7 +62,7 @@ func shippitStatus(status string) string {
 		return "delivered"
 	case "cancelled", "canceled":
 		return "cancelled"
-	case "delivery_attempted", "delivery_failed", "delivery_exception", "exception", "returned_to_sender", "return_to_sender":
+	case "lost", "damaged", "delivery_attempted", "delivery_failed", "delivery_exception", "exception", "returned_to_sender", "return_to_sender":
 		return "exception"
 	default:
 		return ""

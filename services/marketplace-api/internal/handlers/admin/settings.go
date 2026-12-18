@@ -450,7 +450,9 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 
 	if provider == "stripe" {
 		defer func() {
-			h.notices.saved(c.Request.Context(), tenantUUID, storeUUID, "Stripe", req.IsActive, c.Writer.Status() == http.StatusOK)
+			if c.Writer.Status() >= 400 {
+				h.notices.failed(c.Request.Context(), h.db, tenantUUID, storeUUID, "Stripe")
+			}
 		}()
 	}
 	credentialContext := func(field string) context.Context {
@@ -540,58 +542,61 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 		}
 		webhookStatus = string(res.Action)
 	}
-	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
-		cfg.ID = uuid.New()
-		if err := h.db.WithContext(c.Request.Context()).Create(&cfg).Error; err != nil {
-			h.logger.Error("create payment config", "store_id", store.ID, "provider", provider, "err", err)
-			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-				"error":   "internal",
-				"message": "failed to save payment configuration",
-			})
-			return
+	ctx := c.Request.Context()
+	err = h.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+			cfg.ID = uuid.New()
+			if err := tx.Create(&cfg).Error; err != nil {
+				return err
+			}
+		} else if result.Error != nil {
+			return result.Error
+		} else {
+			updates := map[string]any{
+				"api_key_encrypted": apiKeyEnc,
+				"mode":              req.Mode,
+				"is_active":         req.IsActive,
+				"updated_at":        time.Now(),
+			}
+			// A blank secret means "keep the stored one" (the form says so).
+			if req.SecretKey != "" {
+				updates["secret_key_encrypted"] = secretKeyEnc
+			}
+			// Saving keys switches a Stripe store from Connect back to keys.
+			if provider == "stripe" {
+				updates["stripe_account_id"] = nil
+			}
+			if webhookTouched {
+				// Only write when the caller explicitly sent the field;
+				// omitted → preserve existing encrypted value.
+				updates["webhook_secret_encrypted"] = webhookSecretEnc
+			}
+			// Another save may have completed during external provisioning.
+			// Never pair its signing secret with a stale set of keys.
+			changed := tx.Model(&PaymentGatewayConfig{}).Where("id=? AND store_id=? AND updated_at=?", previous.ID, storeUUID, previous.UpdatedAt).Updates(updates)
+			if changed.Error != nil {
+				return changed.Error
+			}
+			if changed.RowsAffected != 1 {
+				return gorm.ErrRecordNotFound
+			}
+			if err := tx.First(&cfg, "id=?", previous.ID).Error; err != nil {
+				return err
+			}
 		}
-	} else if result.Error != nil {
-		h.logger.Error("lookup payment config", "store_id", store.ID, "provider", provider, "err", result.Error)
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-			"error":   "internal",
-			"message": "failed to save payment configuration",
-		})
-		return
-	} else {
-		updates := map[string]any{
-			"api_key_encrypted": apiKeyEnc,
-			"mode":              req.Mode,
-			"is_active":         req.IsActive,
-			"updated_at":        time.Now(),
-		}
-		// A blank secret means "keep the stored one" (the form says so).
-		if req.SecretKey != "" {
-			updates["secret_key_encrypted"] = secretKeyEnc
-		}
-		// Saving keys switches a Stripe store from Connect back to keys.
 		if provider == "stripe" {
-			updates["stripe_account_id"] = nil
+			return h.notices.write(ctx, tx, tenantUUID, storeUUID, "Stripe", cfg.IsActive, true)
 		}
-		if webhookTouched {
-			// Only write when the caller explicitly sent the field;
-			// omitted → preserve existing encrypted value.
-			updates["webhook_secret_encrypted"] = webhookSecretEnc
-		}
-		if err := h.db.WithContext(c.Request.Context()).
-			Model(&PaymentGatewayConfig{}).
-			Where("store_id = ? AND provider = ?", storeUUID, provider).
-			Updates(updates).Error; err != nil {
-			h.logger.Error("update payment config", "store_id", store.ID, "provider", provider, "err", err)
-			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-				"error":   "internal",
-				"message": "failed to save payment configuration",
-			})
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "configuration_changed", "message": "Payment settings changed. Refresh before saving again."})
 			return
 		}
-		// Re-read to return updated timestamps.
-		h.db.WithContext(c.Request.Context()).
-			Where("store_id = ? AND provider = ?", storeUUID, provider).
-			First(&cfg)
+		h.logger.Error("save payment configuration failed", "store_id", store.ID, "provider", provider)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "Failed to save payment configuration."})
+		return
 	}
 
 	h.audit.Emit(c, audit.Event{
@@ -1232,7 +1237,9 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 	if provider == "shipengine" {
 		if !checkOnly && !req.CheckStation {
 			defer func() {
-				h.notices.saved(c.Request.Context(), tenantUUID, storeUUID, "ShipStation", req.IsActive, c.Writer.Status() == http.StatusOK)
+				if c.Writer.Status() >= 400 {
+					h.notices.failed(c.Request.Context(), h.db, tenantUUID, storeUUID, "ShipStation")
+				}
 			}()
 		}
 		var proceed bool
@@ -1310,6 +1317,11 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 	// be a row nothing references, and warehouse.Repository.Upsert takes a
 	// *gorm.DB precisely so it can join a caller's transaction like this one.
 	txErr := h.db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+		if provider == "shipengine" {
+			if err := h.notices.write(c.Request.Context(), tx, tenantUUID, storeUUID, "ShipStation", req.IsActive, true); err != nil {
+				return err
+			}
+		}
 		// A blank name was never a usable warehouse — the migration's own
 		// backfill skips those rows too, and Delhivery keys on the name.
 		// Leave warehouse_id untouched (nil on create, whatever it already

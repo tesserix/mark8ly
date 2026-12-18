@@ -3617,7 +3617,7 @@
     ]
   },
   "completeConnectRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/stripe_connect.go:81",
+    "source": "services/marketplace-api/internal/handlers/admin/stripe_connect.go:82",
     "fields": [
       {
         "name": "code",
@@ -3765,7 +3765,7 @@
     ]
   },
   "shippingUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1060",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1065",
     "fields": [
       {
         "name": "publish_warehouse",
@@ -3971,7 +3971,7 @@
     ]
   },
   "taxJarUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1770",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1782",
     "fields": [
       {
         "name": "api_key",

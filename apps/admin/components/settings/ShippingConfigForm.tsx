@@ -344,8 +344,13 @@ export function ShippingConfigForm({
           {readiness && (
             <div role="status" className="space-y-1">
               <p>{readiness.carriers === 0
-                ? "No carriers available. Activate a carrier in ShipStation or untick Active to save a paused connection."
+                ? "No carriers available for checkout. In ShipStation, open Settings → Shipping Carriers and activate a service. Check again here before turning on Active. You can save with Active off."
                 : `${readiness.carriers} carrier(s) available for rates.`}</p>
+              {readiness.carriers === 0 && mode === "live" && (
+                <a href="https://ship4.shipstation.com/settings" target="_blank" rel="noopener noreferrer" className="underline">
+                  Open ShipStation settings
+                </a>
+              )}
               <p>{({
                 missing: "No matching warehouse found.",
                 matched: "Your warehouse address is already in ShipStation.",

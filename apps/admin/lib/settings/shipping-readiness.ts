@@ -68,7 +68,9 @@ export function readinessFor(
     blockers.push({
       code: "inactive",
       message:
-        "This carrier is inactive, so it is never quoted at checkout. Tick “Active” to enable it.",
+        cfg.provider === "shipengine"
+          ? "ShipEngine is paused. Open Edit and select “Check ShipStation account”. Once at least one carrier can quote rates, tick “Active” and save to show ShipEngine at checkout."
+          : "This carrier is inactive, so it is never quoted at checkout. Tick “Active” to enable it.",
     });
   }
 

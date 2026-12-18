@@ -40,8 +40,7 @@ export default async function PaymentSettingsPage() {
           <>
             Configure payment gateways for your store
             {country ? ` (${country})` : ""}. Providers are determined by your
-            store&apos;s country. Each one needs API credentials and must be
-            activated before customers can check out.
+            store&apos;s country. Set up and activate a provider to accept payments at checkout.
           </>
         }
         readOnlyNotice={!editable && role ? <ReadOnlyNotice role={role} /> : undefined}

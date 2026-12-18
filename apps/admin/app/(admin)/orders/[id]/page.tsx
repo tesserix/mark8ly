@@ -70,6 +70,10 @@ export default async function OrderDetailPage({ params }: PageProps) {
   });
   const manualDelivery = delivery?.manual_delivery ?? true;
   const ownDelivery = manualDelivery || order.shipping_carrier === "own";
+  const canShip = order.status !== "cancelled" && (
+    order.payment_status === "paid" || order.payment_status === "partially_refunded" ||
+    (order.payment_status === "pending" && Number(order.grand_total) === 0)
+  );
   const canExport = role === "owner" && !manualDelivery && !shipment &&
     order.shipping_carrier === "own" && order.status === "confirmed" && order.payment_status === "paid" &&
     (await listShippingConfigs(currentStore.id, { userId, tenantId }).catch(() => []))
@@ -140,7 +144,13 @@ export default async function OrderDetailPage({ params }: PageProps) {
           </WriteControls>
           {showsShipping(order) ? (
             <div className="border-t border-border-subtle pt-8">
-              {ownDelivery ? (
+              {!canShip && (!shipment || shipment.status === "cancelled") ? (
+                <p role="status" className="text-sm">
+                  {order.status === "cancelled" || order.payment_status === "refunded"
+                    ? "Shipping is unavailable for cancelled or fully refunded orders."
+                    : "Wait for payment confirmation before creating a shipment or buying a label."}
+                </p>
+              ) : ownDelivery ? (
                 delivery ? (
                   <WriteControls route="/orders/[id]">
                     {canExport && <ShipStationExport key={order.id} storeId={currentStore.id} orderId={order.id} />}

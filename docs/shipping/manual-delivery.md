@@ -2,10 +2,11 @@
 
 `manual_delivery` is exposed in delivery settings and supported-provider metadata.
 Its deployment setting is `MANUAL_DELIVERY`; the application fallback is `true`.
-AWS explicitly sets it to `false` in development so manual and automated delivery
-features are available for testing, and `true` in production so only manual
-delivery is available by default. Automated providers still require valid
-store credentials and configuration. Production is not deployed by this change.
+AWS sets the flag to `false` for deployments with the merchant credential
+service. Manual delivery remains available. Automated rates require an active
+store connection and a carrier that can quote the shipment. Development and
+production use separate AWS accounts. Production changes take effect only
+after promotion.
 
 When enabled:
 

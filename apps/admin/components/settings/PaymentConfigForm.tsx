@@ -20,6 +20,7 @@ import { checkRazorpayKeyId, checkRazorpayKeySecret } from "@/lib/settings/razor
 interface PaymentConfigFormProps {
   provider: string;
   initialApiKey?: string;
+  fixedMode?: "test" | "live";
   initialMode?: "test" | "live";
   initialIsActive?: boolean;
   // True when the server already has a dedicated webhook secret stored
@@ -31,6 +32,7 @@ interface PaymentConfigFormProps {
 export function PaymentConfigForm({
   provider,
   initialApiKey = "",
+  fixedMode,
   initialMode = "test",
   initialIsActive = false,
   hasWebhookSecret = false,
@@ -44,7 +46,7 @@ export function PaymentConfigForm({
   //   touched, empty              → clear the column (backend falls back to API secret)
   const [webhookSecret, setWebhookSecret] = useState("");
   const [webhookSecretTouched, setWebhookSecretTouched] = useState(false);
-  const [mode, setMode] = useState<"test" | "live">(initialMode);
+  const [mode, setMode] = useState<"test" | "live">(fixedMode ?? initialMode);
   const [isActive, setIsActive] = useState(initialIsActive);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -100,12 +102,13 @@ export function PaymentConfigForm({
             autoComplete="off"
             value={apiKey}
             onChange={(e) => { setApiKey(e.target.value); setSuccess(false); }}
-            placeholder="rk_test_… or sk_test_… for test mode"
+            placeholder={mode === "live" ? "rk_live_… or sk_live_…" : "rk_test_… or sk_test_…"}
             required
             disabled={pending}
             className="w-full rounded-md border border-[color:var(--ink-900)]/10 bg-[color:var(--paper-200)] px-3 py-2 text-sm text-[color:var(--ink-900)] placeholder:text-[color:var(--ink-900)]/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:opacity-50"
           />
           <p className="text-xs text-[color:var(--ink-900)]/50 mt-1">
+            {mode === "live" ? "Live mode processes real payments. " : "Use the Stripe sandbox for this store. "}
             Use a restricted key (<code>rk_</code>) with Checkout Sessions and webhook write access,
             or a secret key (<code>sk_</code>) for the selected mode. Publishable keys (<code>pk_</code>) cannot create a checkout.
           </p>
@@ -189,7 +192,7 @@ export function PaymentConfigForm({
               setMode(value as "test" | "live");
               setSuccess(false);
             }}
-            disabled={pending}
+            disabled={pending || Boolean(fixedMode)}
           >
             <SelectTrigger id={`${provider}-mode`} className="w-40">
               <SelectValue />

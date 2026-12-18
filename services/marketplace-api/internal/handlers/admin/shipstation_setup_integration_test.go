@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/mark8ly/marketplace-api/internal/authz"
+	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/country"
 	"github.com/mark8ly/marketplace-api/internal/crypto"
 	"github.com/mark8ly/marketplace-api/internal/shippingconnect"
@@ -37,7 +38,7 @@ func TestStationOwnerCheckAndSave(t *testing.T) {
 	require.NoError(t, err)
 	broker := &stationBroker{}
 	account := &stationFixture{count: 1}
-	handler := NewShippingSettingsHandler(db, country.NewRepository(db), crypto.NewNoopEncryptor(), slog.Default()).WithStationConnector(broker)
+	handler := NewShippingSettingsHandler(db, country.NewRepository(db), crypto.NewNoopEncryptor(), slog.Default()).WithStationConnector(broker, carriersecrets.Development)
 	handler.stationSetup = account
 	router := gin.New()
 	fga := authz.NewFakeClient()

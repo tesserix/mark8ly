@@ -389,6 +389,21 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 		return
 	}
 
+	if store, ok := h.secretStore.(interface {
+		StripeTarget() carriersecrets.CredentialTarget
+	}); provider == "stripe" && ok {
+		target := store.StripeTarget()
+		req.APIKey = strings.TrimSpace(req.APIKey)
+		if req.Mode != target.Mode() || !shippingconnect.ValidStripeValue(target, "api_key", req.APIKey) || req.SecretKey != "" {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid_key", "field": "api_key", "message": "Use a restricted or secret Stripe " + target.Mode() + " key in " + target.Mode() + " mode. Leave the separate secret key empty."})
+			return
+		}
+		if req.WebhookSecret != nil && *req.WebhookSecret != "" && !shippingconnect.ValidStripeValue(target, "webhook_secret", *req.WebhookSecret) {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid_key", "field": "webhook_secret", "message": "Enter the destination signing secret beginning with whsec_."})
+			return
+		}
+	}
+
 	// Razorpay keys are checked before anything is stored. The Key ID and its
 	// mode always; the secret only when one was sent (blank keeps the stored one).
 	if provider == "razorpay" {
@@ -789,6 +804,7 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 // It delegates to the shipping.Repository for actual DB ops since that repo
 // already has full carrier-config CRUD.
 type ShippingSettingsHandler struct {
+	stationTarget    carriersecrets.CredentialTarget
 	notices          setupNotifications
 	stationSetup     stationAccount
 	stationConnector shippingconnect.Connector

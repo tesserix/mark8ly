@@ -117,9 +117,15 @@ Look for `provider=stripe`, `connection=keys`, `mode=test`, `is_active=true` and
 4. Confirm **Paid** in the storefront and **Orders** in Mark8ly. In **Stripe → Transactions**, find **Succeeded** and match the order number, currency and total including tax and delivery. A saved key or a successful **Test connection** alone cannot prove payment processing.
 5. When finished with the CLI, use `mark8ly logout` to remove the local session. This leaves the store connection in place.
 
+## Production owner setup
+
+After production promotion, sign in to the intended production store. Open **Settings → Payments → Stripe → Add credentials**. Use a dedicated restricted **live** key with the permissions above. Save with **Active** off first. Confirm the live destination at `https://api.mark8ly.com/api/v1/webhooks/<store-slug>/stripe` and use **Test connection**. Reopen **Edit**, re-enter the key, leave the stored signing secret untouched and enable **Active** only when ready to charge real customers.
+
+For CLI setup, log in to the production admin URL and verify the store and API origin with `mark8ly status`. Use the same stdin request shape with `mode` set to `live`, a dedicated live key and `is_active` initially set to `false`. The sandbox script intentionally refuses production. Use the web form to verify and activate. Never use a test card in live mode.
+
 ## What Mark8ly stores
 
-On AWS development, the web form and CLI use the same store settings API. A dedicated provisioning service saves the key and webhook signing secret as encrypted tenant and store specific SSM parameters. The database stores references, connection type, mode, active status and timestamps. A failure before the database save keeps the previous configuration. A Stripe destination or an unused encrypted parameter can still exist after a failed save. Check before retrying.
+On AWS, the web form and CLI use the same store settings API. A dedicated provisioning service saves the key and webhook signing secret as encrypted tenant and store specific SSM parameters. The database stores references, connection type, mode, active status and timestamps. A failure before the database save keeps the previous configuration. A Stripe destination or an unused encrypted parameter can still exist after a failed save. Check before retrying.
 
 Staff notifications report saved, paused or failed setup. For key connections, **Test connection** checks access to the saved credentials and verifies that the Stripe destination is enabled and subscribed to the required events. Only a signed delivery and matching paid order verify the full flow.
 

@@ -649,7 +649,7 @@ export default $config({
       ENV: "prod",
       ...(prod ? {} : { DATABASE_ENDPOINT_REVISION: db.host, DB_MAX_OPEN_CONNS: "2" }),
       ENCRYPTION_MODE: "aes",
-      MANUAL_DELIVERY: String(prod),
+      MANUAL_DELIVERY: String(!station),
  SHIPPING_SECRET_STORE: "inline", // seller credentials: AES-encrypted in the database (AGENTS.md)
       // Stripe webhooks are registered against this host; unset, dev would claim prod's endpoint.
       // The storefront serves /api/v1/webhooks/* on it (api.<base> rides the *.<base> Router).
@@ -1014,8 +1014,8 @@ export default $config({
         ] }),
       });
       for (const [id, name, principals, policy] of [
-        ["StripeSandboxCredentialWriter", "stripe-test-writer", [stationWriter.nodes.role.arn], station.stripe.writer],
-        ["StripeSandboxCredentialReader", "stripe-test-reader", [marketplaceAdmin.nodes.role.arn, marketplaceStorefront.nodes.role.arn, backend.nodes.taskRole.arn], station.stripe.reader],
+        ["StripeSandboxCredentialWriter", `stripe-${station.stripe.mode}-writer`, [stationWriter.nodes.role.arn], station.stripe.writer],
+        ["StripeSandboxCredentialReader", `stripe-${station.stripe.mode}-reader`, [marketplaceAdmin.nodes.role.arn, marketplaceStorefront.nodes.role.arn, backend.nodes.taskRole.arn], station.stripe.reader],
         ["ShipStationCredentialWriter", "shipstation-writer", [stationWriter.nodes.role.arn], station.writer],
         ["ShipStationCredentialReader", "shipstation-reader", [marketplaceAdmin.nodes.role.arn, marketplaceStorefront.nodes.role.arn, backend.nodes.taskRole.arn], station.reader],
       ] as const) {
@@ -1222,6 +1222,7 @@ export default $config({
             NEXT_PUBLIC_ADMIN_URL: `https://admin.${base}`,
             NEXT_PUBLIC_MARKETING_URL: `https://${base}`,
             // Shows "Connect with Stripe" in Settings → Payments (read at request time).
+            ...(station ? { STRIPE_KEY_MODE: station.stripe.mode } : {}),
             STRIPE_CONNECT_ENABLED: STRIPE_CONNECT[stage] ? "true" : "false",
             ...sessionCookie,
           },

@@ -106,6 +106,7 @@ async function PaymentSettingsContent({
         editable={editable}
         taxConfig={taxConfig}
         razorpayWebhookUrl={razorpayWebhookUrl}
+        stripeKeyMode={process.env.STRIPE_KEY_MODE === "live" ? "live" : process.env.STRIPE_KEY_MODE === "test" ? "test" : undefined}
         stripeConnectEnabled={stripeConnectEnabled}
       />
     </>

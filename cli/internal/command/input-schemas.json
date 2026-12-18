@@ -3765,7 +3765,7 @@
     ]
   },
   "shippingUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1044",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1060",
     "fields": [
       {
         "name": "publish_warehouse",
@@ -3971,7 +3971,7 @@
     ]
   },
   "taxJarUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1754",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1770",
     "fields": [
       {
         "name": "api_key",

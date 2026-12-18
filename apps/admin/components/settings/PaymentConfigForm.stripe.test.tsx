@@ -11,3 +11,10 @@ it.each([true, false])("explains Stripe signing secrets with stored secret %s", 
   expect(screen.queryByText(/fall back to the API secret|leave blank to use the API secret/i)).toBeNull();
   expect(screen.getByText(stored ? /keep the saved signing secret/i : /register the webhook/i)).toBeVisible();
 });
+
+it("locks live store credentials to live mode", () => {
+  render(<PaymentConfigForm provider="stripe" fixedMode="live" />);
+  expect(screen.getByLabelText("Secret API key")).toHaveAttribute("placeholder", expect.stringContaining("rk_live_"));
+  expect(screen.getByRole("combobox")).toBeDisabled();
+  expect(screen.getByText(/real payments/i)).toBeVisible();
+});

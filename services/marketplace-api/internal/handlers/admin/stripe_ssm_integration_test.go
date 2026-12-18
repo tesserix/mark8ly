@@ -4,6 +4,7 @@ package admin_test
 
 import (
 	"context"
+	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -26,7 +27,7 @@ func (b *stationBroker) Connect(context.Context, shippingconnect.Input) shipping
 func TestStripeSandboxSaveReferencesOnly(t *testing.T) {
 	db := testdb.NewDB(t, "payment_gateway_configs", "stores")
 	broker := &stationBroker{}
-	h := connectHandler(t, db, newFakeStripeOAuth(t)).WithSecretStore(shippingconnect.NewSandboxStore(nil, nil, broker))
+	h := connectHandler(t, db, newFakeStripeOAuth(t)).WithSecretStore(shippingconnect.NewStripeStore(nil, nil, broker, carriersecrets.Development))
 	e, storeID, _ := paymentRouterIn(t, db, h, "AU", "AUD")
 	w := doPaymentJSON(t, e, http.MethodPut, "/admin/stores/"+storeID+"/settings/payments/stripe", `{"api_key":"rk_test_synthetic","mode":"test","is_active":true,"webhook_secret":"whsec_synthetic"}`)
 	require.Equal(t, 200, w.Code)
@@ -59,7 +60,7 @@ func TestStripeAutoProvisionBeforeActivation(t *testing.T) {
 	}))
 	defer server.Close()
 	provisioner := stripewebhook.New().WithAPIBase(server.URL)
-	h := connectHandler(t, db, newFakeStripeOAuth(t)).WithSecretStore(shippingconnect.NewSandboxStore(nil, nil, broker)).WithStripeWebhookProvisioner(provisioner, "https://api.example.test")
+	h := connectHandler(t, db, newFakeStripeOAuth(t)).WithSecretStore(shippingconnect.NewStripeStore(nil, nil, broker, carriersecrets.Development)).WithStripeWebhookProvisioner(provisioner, "https://api.example.test")
 	h.WithSetupNotifications(notification.NewService(notification.ServiceConfig{DB: db, Repo: notification.NewRepository()}))
 	e, storeID, _ := paymentRouterIn(t, db, h, "AU", "AUD")
 	save := func() *httptest.ResponseRecorder {
@@ -92,5 +93,22 @@ func TestStripeAutoProvisionBeforeActivation(t *testing.T) {
 		require.Nil(t, notice.RecipientUserID)
 		require.NotContains(t, *notice.Message, "synthetic")
 		require.NotContains(t, *notice.Message, "ssm://")
+	}
+}
+
+func TestStripeWrongModeRejectedBeforeProvisioning(t *testing.T) {
+	db := testdb.NewDB(t, "payment_gateway_configs", "stores")
+	broker := &stationBroker{}
+	h := connectHandler(t, db, newFakeStripeOAuth(t)).WithSecretStore(shippingconnect.NewStripeStore(nil, nil, broker, carriersecrets.Production))
+	e, storeID, _ := paymentRouterIn(t, db, h, "AU", "AUD")
+	for _, body := range []string{
+		`{"api_key":"rk_test_fixture","mode":"test","is_active":true}`,
+		`{"api_key":"pk_live_fixture","mode":"live","is_active":true}`,
+		`{"api_key":"sk_live_fixture","mode":"live","is_active":true,"webhook_secret":"wrong"}`,
+	} {
+		w := doPaymentJSON(t, e, http.MethodPut, "/admin/stores/"+storeID+"/settings/payments/stripe", body)
+		require.Equal(t, 400, w.Code)
+		require.NotContains(t, w.Body.String(), "fixture")
+		require.Zero(t, broker.calls)
 	}
 }

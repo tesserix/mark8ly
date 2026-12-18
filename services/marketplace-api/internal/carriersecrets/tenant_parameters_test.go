@@ -43,3 +43,23 @@ func TestTenantCredentialReferenceCannotBeUsedByAnotherStoreOrWarehouse(t *testi
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "synthetic-private-key")
 }
+
+func TestProductionCredentialSessionsBoundToStageAndRole(t *testing.T) {
+	api := &tenantSTS{}
+	name := "/mark8ly/production/tenants/11111111-1111-4111-8111-111111111111/payment/22222222-2222-4222-8222-222222222222/stripe/live/33333333-3333-4333-8333-333333333333/api_key"
+	role := "arn:aws:iam::838547582458:role/mark8ly-production-stripe-live-reader"
+	_, err := TenantParameterConfig(t.Context(), api, role, "ap-south-1", "838547582458", "production", name)
+	require.NoError(t, err)
+	require.Contains(t, aws.ToString(api.in.Policy), "parameter"+name)
+	for _, bad := range []string{strings.Replace(name, "live", "test", 1), strings.Replace(name, "production", "development", 1), name + "/extra"} {
+		api.in = nil
+		_, err = TenantParameterConfig(t.Context(), api, role, "ap-south-1", "838547582458", "production", bad)
+		require.Error(t, err)
+		require.Nil(t, api.in)
+	}
+	for _, bad := range []string{strings.Replace(role, "reader", "writer", 1), strings.Replace(role, "stripe-live", "shipstation", 1)} {
+		_, err = TenantParameterConfig(t.Context(), api, bad, "ap-south-1", "838547582458", "production", name)
+		require.Error(t, err)
+		require.Nil(t, api.in)
+	}
+}

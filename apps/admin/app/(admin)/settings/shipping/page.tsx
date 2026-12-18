@@ -124,7 +124,7 @@ async function ShippingSettingsContent({
         <div className="space-y-1.5">
           <h2 className="font-serif text-xl text-foreground">Delivery</h2>
           <p className="max-w-2xl text-sm text-foreground-secondary">
-            Your delivery prices, couriers and tracking links.
+            Choose how you deliver, then follow the steps below.
           </p>
         </div>
         <ShippingSettingsClient

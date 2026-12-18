@@ -13,6 +13,8 @@ import { AlertDialog } from "@tesserix/web";
 // ─────────────────────────────────────────────────────────────────────────
 
 interface ProviderCardProps {
+  initiallyExpanded?: boolean;
+  setupLabel?: string;
   providerName: string;
   isActive: boolean;
   maskedKey: string;
@@ -52,6 +54,8 @@ interface ProviderCardProps {
 // ─────────────────────────────────────────────────────────────────────────
 
 export function ProviderCard({
+  initiallyExpanded = false,
+  setupLabel,
   providerName,
   isActive,
   maskedKey,
@@ -63,7 +67,7 @@ export function ProviderCard({
   children,
   banner,
 }: ProviderCardProps) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initiallyExpanded);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [removing, startRemoveTransition] = useTransition();
@@ -112,7 +116,7 @@ export function ProviderCard({
     ? "Close"
     : configured
       ? "Edit"
-      : "Add credentials";
+      : setupLabel ?? "Add credentials";
 
   return (
     <article className="border-b border-border-subtle last:border-b-0">

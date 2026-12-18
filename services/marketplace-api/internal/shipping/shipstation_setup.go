@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+var ErrStationPlan = errors.New("shipstation: endpoint requires a different billing plan or additional features")
+
 var ErrShipStationWarehouseConflict = errors.New("a ShipStation warehouse already uses this name with a different address")
 
 type SetupOptions struct {

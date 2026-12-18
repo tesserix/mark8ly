@@ -150,6 +150,7 @@ func (h *ShippingRatesHandler) cartReachesFreeShipping(ctx context.Context, stor
 
 // shippingRateResponse is a single rate option in the response.
 type shippingRateResponse struct {
+	Provider      string `json:"provider,omitempty"`
 	Simulation    bool   `json:"simulation,omitempty"`
 	ServiceName   string `json:"service_name,omitempty"`
 	Service       string `json:"service"`
@@ -484,6 +485,7 @@ func (h *ShippingRatesHandler) quoteConnection(ctx context.Context, store *store
 			result = append(result, shippingRateResponse{
 				Service:       shipping.EncodeSelection(cfg.Provider, r.CarrierID, r.Service),
 				ServiceName:   strings.ReplaceAll(r.Service, "_", " "),
+				Provider:      cfg.Provider,
 				Simulation:    shipping.IsSimulatedProvider(cfg.Provider),
 				Carrier:       r.Carrier,
 				Price:         carrierRatePrice(r.Price, cfg.HandlingFee, free).StringFixed(2),
@@ -545,6 +547,7 @@ func (h *ShippingRatesHandler) quoteConnection(ctx context.Context, store *store
 		result = append(result, shippingRateResponse{
 			Service:       shipping.EncodeSelection(cfg.Provider, r.CarrierID, r.Service),
 			ServiceName:   strings.ReplaceAll(r.Service, "_", " "),
+			Provider:      cfg.Provider,
 			Simulation:    shipping.IsSimulatedProvider(cfg.Provider),
 			Carrier:       r.Carrier,
 			Price:         carrierRatePrice(r.Price, cfg.HandlingFee, free).StringFixed(2),

@@ -6,19 +6,21 @@ import type { StationOrder } from "@/lib/api/shipping-api";
 
 export function ShipStationExport({ storeId, orderId }: { storeId: string; orderId: string }) {
   const [result, setResult] = useState<StationOrder | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const unconfirmed = "Couldn’t confirm the export. Check ShipStation for this order number before retrying.";
   const [pending, start] = useTransition();
 
   function send() {
     start(async () => {
-      setFailed(false);
+      setError(null);
       setResult(null);
       try {
         const order = await exportStationOrder(storeId, orderId);
-        setResult(order);
-        setFailed(!order);
+        if (!order) setError(unconfirmed);
+        else if ("restricted" in order) setError("Your ShipStation plan does not include order export. Check API access in ShipStation.");
+        else setResult(order);
       } catch {
-        setFailed(true);
+        setError(unconfirmed);
       }
     });
   }
@@ -30,7 +32,7 @@ export function ShipStationExport({ storeId, orderId }: { storeId: string; order
         className="rounded-md border border-border-subtle px-4 py-2 font-medium disabled:opacity-50">
         {pending ? "Checking ShipStation…" : result ? "Check or resend order" : "Send paid order to ShipStation"}
       </button>
-      {failed && <p role="alert">Couldn’t confirm the export. Check ShipStation for this order number before retrying.</p>}
+      {error && <p role="alert">{error}</p>}
       {result && <p role="status">{result.shipment_number} · {result.shipment_id} · {result.shipment_status}</p>}
     </section>
   );

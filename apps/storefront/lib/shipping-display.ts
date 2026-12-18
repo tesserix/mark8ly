@@ -23,8 +23,11 @@ export function rateLabel(rate: {
   name?: string;
   service_name?: string;
   simulation?: boolean;
+  provider?: string;
 }): string {
   const label = rate.name || humanizeService(rate.service_name || rate.service);
+  if (rate.provider === "mark8ly_mock_shipengine") return `Simulation · ShipEngine · ${label}`;
+  if (rate.provider === "shipengine" && !rate.simulation) return `${label} via ShipEngine`;
   return rate.simulation ? `Simulation · ${label}` : label;
 }
 
@@ -64,6 +67,7 @@ export function isOwnDelivery(
 // to the display name the carrier uses in its own marketing. Falls
 // back to a capitalized version for unknown providers.
 export function prettyCarrier(slug: string): string {
+  if (slug === "mark8ly_mock_shipengine") return "ShipEngine (simulation)";
   if (slug.startsWith("mark8ly_")) return "Mark8ly shipping";
   const map: Record<string, string> = {
     shipengine: "ShipEngine",

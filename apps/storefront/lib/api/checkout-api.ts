@@ -83,6 +83,7 @@ export interface ShippingRatesBody {
 }
 
 export interface ShippingRate {
+  provider?: string;
   simulation?: boolean;
   service_name?: string;
   service: string;

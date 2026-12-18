@@ -56,3 +56,16 @@ func TestShipStationSetup(t *testing.T) {
 	require.ErrorIs(t, err, ErrShipStationWarehouseConflict)
 	require.Equal(t, 1, creates)
 }
+
+func TestStationPlanRestriction(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(401)
+		json.NewEncoder(w).Encode(map[string]any{"errors": []any{map[string]string{"message": "You must upgrade your billing plan or add required features to access this endpoint."}}})
+	}))
+	defer server.Close()
+	c := newShipStationV2Carrier("test")
+	c.baseURL = server.URL
+	_, err := c.doJSON(t.Context(), "POST", "/v2/warehouses", nil)
+	require.ErrorContains(t, err, "billing plan")
+	require.NotErrorIs(t, err, ErrCarrierAuthentication)
+}

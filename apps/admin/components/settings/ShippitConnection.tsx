@@ -159,7 +159,8 @@ export function ShippitConnection({
               <h5 className="font-medium">Check your connection</h5>
               <ol className="list-decimal pl-5 space-y-1">
                 <li>
-                  Choose carrier rates in your delivery settings. Keep your
+                  Under Your delivery options, select ShipEngine and connected
+                  couriers or Mark8ly couriers, whichever appears. Keep your
                   other delivery options configured.
                 </li>
                 <li>
@@ -183,6 +184,11 @@ export function ShippitConnection({
                     Shippit staging
                   </a>
                   .
+                </li>
+                <li>
+                  Compare the next tracking update in both dashboards. If the
+                  status has not changed, refresh tracking in Orders and ask
+                  Shippit support for a staging scan.
                 </li>
               </ol>
               <p>
@@ -232,24 +238,30 @@ export function ShippitConnection({
               </p>
               {step === 1 && (
                 <>
-                  <p>
-                    <a
-                      className="underline"
-                      href="https://app.staging.shippit.com/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Open Shippit staging
-                    </a>{" "}
-                    and sign in. Complete account activation and enable a
-                    domestic carrier. Each store needs its own account. Use one
-                    Shippit account and key per pickup location.
-                  </p>
-                  <p>
-                    If Shippit asks for payment details before issuing a key,
-                    contact Shippit support for staging access. Keep live
-                    billing details out of this test.
-                  </p>
+                  <ol className="list-decimal space-y-2 pl-5">
+                    <li>
+                      <a
+                        className="underline"
+                        href="https://app.staging.shippit.com/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open Shippit staging
+                      </a>{" "}
+                      and sign in to this store’s own merchant account. Use one
+                      Shippit account and key per pickup location.
+                    </li>
+                    <li>
+                      Activate the account, confirm the pickup address and
+                      enable an Australian domestic carrier.
+                    </li>
+                    <li>
+                      Check Settings → Integrations → API keys. If you see
+                      Billing Settings, ask Shippit support for staging access
+                      or approved test payment details. Keep live card details
+                      out of staging. Return to API keys after verification.
+                    </li>
+                  </ol>
                   <p>
                     <a
                       className="underline"
@@ -342,8 +354,14 @@ export function ShippitConnection({
                     >
                       Shippit staging
                     </a>
-                    , open Settings → Integrations and copy the API key for{" "}
-                    {selected?.name}.
+                    , open Settings → Integrations → API keys. Copy the staging
+                    key for {selected?.name} into the field below and select
+                    Verify and connect.
+                  </p>
+                  <p>
+                    Skip App integrations. The Klaviyo field is for marketing
+                    events. Mark8ly connects directly to the Shippit API and
+                    does not need a Shippit Connect app or CSV import.
                   </p>
                   <p>
                     Mark8ly will verify your pickup address and enable staging

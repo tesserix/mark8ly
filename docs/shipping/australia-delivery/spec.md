@@ -105,7 +105,7 @@ The customer-facing journey must therefore disclose the actual connection method
    directs them to Shippit-hosted setup. They complete their own account, origin,
    provider terms and provider-required billing/carrier activation. Mark8ly does
    not collect their provider password or payment-card details.
-3. They obtain that location's API key from Shippit Settings → Integrations and
+3. They obtain that location's API key from Shippit Settings → Integrations → API keys and
    submit it once through Mark8ly's protected connection API. This step is manual
    unless an approved delegated connection flow is subsequently verified.
 4. Mark8ly validates access and verifies the account's pickup location against the

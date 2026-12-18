@@ -73,6 +73,12 @@ export function ShippingSettingsClient({
       </div>
     );
   }
+  const showShippit =
+    supported.shippit_manual_setup === true && storeCountry.toUpperCase() === "AU";
+  // The guided setup is the only entry point, even with stale carrier metadata.
+  const carriers = supported.shipping_carriers.filter(
+    (carrier) => carrier !== "shippit",
+  );
   const managed = configs.filter(
     (config) =>
       config.ownership === "platform" || config.provider.startsWith("mark8ly_"),
@@ -152,14 +158,22 @@ export function ShippingSettingsClient({
           couriers, add a name and tracking link under your own delivery
           options.
         </p>
-        {supported.shipping_carriers.length === 0 && (
+        {!showShippit && carriers.length === 0 && (
           <p className="text-sm text-foreground-tertiary">
             No shipping carriers are currently available for{" "}
             {supported.country_name} ({supported.country_code}).
           </p>
         )}
-        {storeCountry.toUpperCase() === "AU" && <ShippitConnection key={warehouses.map(wh=>wh.id).join(",")} warehouses={warehouses} editable={editable} available={supported.shippit_manual_setup === true} existing={configByCarrier.get("shippit")} />}
- {supported.shipping_carriers.filter(carrier => carrier !== "shippit").map((carrier) => {
+        {showShippit && (
+          <ShippitConnection
+            key={warehouses.map((wh) => wh.id).join(",")}
+            warehouses={warehouses}
+            editable={editable}
+            available
+            existing={configByCarrier.get("shippit")}
+          />
+        )}
+        {carriers.map((carrier) => {
           const cfg = configByCarrier.get(carrier);
           const configured = Boolean(cfg);
           // Everything standing between this carrier and a live rate. Only

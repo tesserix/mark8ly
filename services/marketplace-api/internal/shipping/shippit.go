@@ -185,38 +185,9 @@ func (c *ShippitCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rate, 
 }
 
 func (c *ShippitCarrier) request(ctx context.Context, method, path string, payload, target any) error {
-	var reader io.Reader
-	if payload != nil {
-		data, err := json.Marshal(payload)
-		if err != nil {
-			return errors.New("shippit: invalid request")
-		}
-		reader = bytes.NewReader(data)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
+	data, err := c.rawRequest(ctx, method, path, payload)
 	if err != nil {
-		return errors.New("shippit: invalid request")
-	}
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Mark8ly shipping staging")
-	req.Header.Set("X-Shippit-Platform", "Mark8ly")
-	resp, err := c.client.Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return errors.New("shippit: provider request failed")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return &ShippitHTTPError{Status: resp.StatusCode}
-	}
-	const limit = 1024 * 1024
-	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil || len(data) > limit {
-		return errors.New("shippit: invalid provider response")
+		return err
 	}
 	var envelope struct {
 		Response json.RawMessage `json:"response"`
@@ -231,4 +202,41 @@ func (c *ShippitCarrier) request(ctx context.Context, method, path string, paylo
 		return errors.New("shippit: invalid provider response")
 	}
 	return nil
+}
+
+func (c *ShippitCarrier) rawRequest(ctx context.Context, method, path string, payload any) ([]byte, error) {
+	var reader io.Reader
+	if payload != nil {
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return nil, errors.New("shippit: invalid request")
+		}
+		reader = bytes.NewReader(data)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
+	if err != nil {
+		return nil, errors.New("shippit: invalid request")
+	}
+	req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "Mark8ly shipping staging")
+	req.Header.Set("X-Shippit-Platform", "Mark8ly")
+	resp, err := c.client.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, errors.New("shippit: provider request failed")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, &ShippitHTTPError{Status: resp.StatusCode}
+	}
+	const limit = 1024 * 1024
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil || len(data) > limit {
+		return nil, errors.New("shippit: invalid provider response")
+	}
+	return data, nil
 }

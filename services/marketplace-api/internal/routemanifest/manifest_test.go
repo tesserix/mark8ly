@@ -416,8 +416,9 @@ var mountsOutsideManifest = map[string]string{
 // are already in the manifest, and checking them here is what proves the
 // split-mode engines agree with it rather than assuming they do.
 var directRoutesOutsideManifest = map[string]string{
-	"POST /pubsub/merchant-push":    "Pub/Sub push delivery, OIDC-verified in-handler. The caller is Google, not a browser",
-	"POST /webhooks/stripe-billing": "Stripe billing webhook, verified by signature over the raw body",
+	"POST /webhooks/shippit/:connection": "Shippit staging callback, verified by connection header and canonical tracking lookup",
+	"POST /pubsub/merchant-push":         "Pub/Sub push delivery, OIDC-verified in-handler. The caller is Google, not a browser",
+	"POST /webhooks/stripe-billing":      "Stripe billing webhook, verified by signature over the raw body",
 }
 
 // nonRouteRegisterCalls are calls in package main whose name matches the

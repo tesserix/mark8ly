@@ -501,3 +501,17 @@ export async function disconnectStripe(
   if (res.status === 204 || res.ok) return { ok: true, data: true };
   return { ok: false, error: await parseMutationError(res) };
 }
+
+export async function configureShippitTracking(
+  storeId: string,
+  session: SessionHeaders,
+): Promise<boolean> {
+  const response = await fetch(settingsUrl(storeId, "shipping/shippit/webhook"), {
+    method: "POST",
+    headers: commonHeaders(session),
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(24000),
+  });
+  return response.ok && (await response.json()).data?.configured === true;
+}

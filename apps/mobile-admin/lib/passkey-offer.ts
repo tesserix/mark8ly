@@ -54,8 +54,16 @@ export function markPasskeyDone(): Promise<void> {
  * Set by a completed non-passkey sign-in, taken by PasskeyOfferSheet once the
  * app is showing. In memory on purpose: the offer follows a sign-in, not a launch.
  */
-export const usePasskeyOfferArmed = create<{ armed: boolean }>(() => ({ armed: false }));
+export const usePasskeyOfferArmed = create<{ armed: boolean; requested: boolean }>(() => ({
+  armed: false,
+  requested: false,
+}));
 
 export function armPasskeyOffer(): void {
   usePasskeyOfferArmed.setState({ armed: true });
+}
+
+/** Opens the set-up sheet on the seller's request, whatever the offer's history. */
+export function openPasskeySetup(): void {
+  usePasskeyOfferArmed.setState({ armed: true, requested: true });
 }

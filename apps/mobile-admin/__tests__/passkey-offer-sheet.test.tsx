@@ -1,7 +1,8 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { ZitadelAuthError } from '@repo/mobile-shared/auth/zitadel-client';
 import { PasskeyOfferSheet } from '@/components/auth/PasskeyOfferSheet';
-import { armPasskeyOffer } from '@/lib/passkey-offer';
+import { armPasskeyOffer, openPasskeySetup, recordDismissal } from '@/lib/passkey-offer';
 
 // The ui barrel pulls in lucide's ESM build, which jest does not transform.
 jest.mock('react-native-safe-area-context', () => {
@@ -128,4 +129,25 @@ it('sizes the sheet to its measured content', async () => {
   await waitFor(() => expect(mockPresent).toHaveBeenCalled());
   fireEvent(getByTestId('passkey-offer-content'), 'layout', { nativeEvent: { layout: { height: 220 } } });
   expect(mockSnapPoints).toHaveBeenLastCalledWith([244]);
+});
+
+// After "Not now" the offer stays away on its own, but the seller can still
+// open it from Account, any time.
+it('opens on request even after the offer was dismissed', async () => {
+  mockEligible.mockResolvedValue(true);
+  await recordDismissal(new Date());
+  await recordDismissal(new Date());
+  render(<PasskeyOfferSheet />);
+  act(() => openPasskeySetup());
+  await waitFor(() => expect(mockPresent).toHaveBeenCalled());
+});
+
+it('says so when a passkey cannot be added to this account', async () => {
+  mockEligible.mockResolvedValue(false);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  render(<PasskeyOfferSheet />);
+  act(() => openPasskeySetup());
+  await waitFor(() => expect(alert).toHaveBeenCalled());
+  expect(mockPresent).not.toHaveBeenCalled();
+  alert.mockRestore();
 });

@@ -192,3 +192,29 @@ it("offers managed ShipEngine and manual delivery without changing the saved mod
     screen.getByText(/Simulation · No real shipments/),
   ).toBeInTheDocument();
 });
+
+describe("Shippit visibility", () => {
+  it.each([
+    ["AU", true, true],
+    ["AU", false, false],
+    ["AU", undefined, false],
+    ["IN", true, false],
+  ] as const)("country %s with setup %s shows Shippit only when eligible", (country, enabled, visible) => {
+    render(
+      <ShippingSettingsClient
+        supported={{
+          country_code: country,
+          country_name: country,
+          shipping_carriers: ["shippit"],
+          shippit_manual_setup: enabled,
+        } as never}
+        configs={[]}
+        warehouses={[]}
+        editable
+        storeCountry={country}
+      />,
+    );
+    expect(Boolean(screen.queryByText("Shippit"))).toBe(visible);
+    expect(Boolean(screen.queryByText(/No shipping carriers/))).toBe(!visible);
+  });
+});

@@ -106,6 +106,10 @@ func (h *ShipmentsHandler) ExportStationOrder(c *gin.Context) {
 		return err
 	})
 	if err != nil {
+		if errors.Is(err, shipping.ErrStationPlan) {
+			c.JSON(422, gin.H{"error": "shipstation_plan_restricted"})
+			return
+		}
 		c.JSON(code, gin.H{"error": "ShipStation export could not be confirmed."})
 		return
 	}

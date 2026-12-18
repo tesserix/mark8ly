@@ -19,3 +19,10 @@ it("exports only on request and shows the remote order and status", async () => 
   expect(exportStationOrder).toHaveBeenCalledWith("store", "order");
   expect(await screen.findByRole("status")).toHaveTextContent("M-001 · se-123 · pending");
 });
+
+it("distinguishes a plan restriction from an unconfirmed export", async () => {
+  vi.mocked(exportStationOrder).mockResolvedValueOnce({ restricted: true });
+  render(<ShipStationExport storeId="store" orderId="order" />);
+  await userEvent.click(screen.getByRole("button"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("ShipStation plan");
+});

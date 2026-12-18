@@ -607,7 +607,20 @@ func (c *ShipStationV2Carrier) doJSON(ctx context.Context, method, path string, 
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		resp.Body.Close()
+		defer resp.Body.Close()
+		// V2 also uses 401 for account entitlements. Never forward the raw response.
+		var denied struct {
+			Errors []struct {
+				Message string `json:"message"`
+			} `json:"errors"`
+		}
+		if json.NewDecoder(io.LimitReader(resp.Body, 32<<10)).Decode(&denied) == nil {
+			for _, detail := range denied.Errors {
+				if strings.Contains(strings.ToLower(detail.Message), "upgrade your billing plan") {
+					return nil, ErrStationPlan
+				}
+			}
+		}
 		return nil, ErrCarrierAuthentication
 	}
 	return resp, nil

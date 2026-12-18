@@ -36,3 +36,19 @@ describe("secure Shippit key submission", () => {
     expect(options.cache).toBe("no-store");
   });
 });
+
+it("explains the separate store requirement without echoing ownership details", async () => {
+  vi.stubEnv("MARKETPLACE_API_URL", "https://api.dev.mark8ly.com");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(new Response("private details", { status: 409 })),
+  );
+  const result = await submitShippitConnection(
+    "store",
+    { warehouse_id: "warehouse", api_key: "synthetic" },
+    { userId: "owner", tenantId: "tenant" },
+  );
+  expect(result.ok).toBe(false);
+  if (!result.ok) expect(result.message).toContain("dedicated Shippit account");
+  expect(JSON.stringify(result)).not.toContain("private details");
+});

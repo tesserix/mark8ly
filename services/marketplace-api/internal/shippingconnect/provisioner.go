@@ -2,6 +2,7 @@ package shippingconnect
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"time"
 
@@ -100,6 +101,34 @@ func (p *Provisioner) Connect(ctx context.Context, in Input) Output {
 	}
 	if count != 0 {
 		return failure("already_connected")
+	}
+	// Reserve a verified key before the external write. The unique index
+	// arbitrates concurrent claims, including across separate tenants. Keep
+	// the reservation if the outcome of a write is unclear.
+	fingerprint := sha256.Sum256([]byte("mark8ly/shippit/key/v1\x00" + in.APIKey))
+	err = p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Older connections must be reconciled before adding a second store.
+		var legacy bool
+		if e := tx.Raw(`SELECT EXISTS (SELECT 1 FROM shipping_carrier_configs c
+			WHERE c.provider='shippit' AND c.mode=? AND NOT EXISTS (
+				SELECT 1 FROM shipping_connection_grants g WHERE g.id=c.id AND g.tenant_id=c.tenant_id
+				AND g.store_id=c.store_id AND g.key_fingerprint IS NOT NULL))`, grant.Mode).Scan(&legacy).Error; e != nil {
+			return e
+		}
+		if legacy {
+			return errors.New("existing connection needs review")
+		}
+		result := tx.Model(&Grant{}).Where("id=? AND tenant_id=? AND store_id=? AND status='verifying' AND key_fingerprint IS NULL", grant.ID, grant.TenantID, grant.StoreID).UpdateColumn("key_fingerprint", fingerprint[:])
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return errors.New("credential claim unavailable")
+		}
+		return nil
+	})
+	if err != nil {
+		return failure("credential_unavailable")
 	}
 	// This generation is immutable. A DB failure after SSM success is retained for reconciliation.
 	ref, err := WriteKey(ctx, p.api, p.stage, scope, in.APIKey)

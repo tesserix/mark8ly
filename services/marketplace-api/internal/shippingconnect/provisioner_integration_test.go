@@ -5,6 +5,7 @@ package shippingconnect
 import (
 	"context"
 	"github.com/google/uuid"
+	marketplaceapi "github.com/mark8ly/marketplace-api"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"github.com/mark8ly/marketplace-api/internal/warehouse"
 	"github.com/mark8ly/marketplace-api/pkg/testdb"
@@ -32,6 +33,9 @@ func TestProvisionerConsumesScopedGrantAndNeverStoresPlaintextInDatabase(t *test
 			db := shippitTestTx(t)
 			require.NoError(t, db.AutoMigrate(&Grant{}, &warehouse.Warehouse{}, &shipping.CarrierConfig{}))
 			require.NoError(t, db.Exec(`CREATE TABLE IF NOT EXISTS tenant_members (tenant_id uuid,user_id uuid,role text)`).Error)
+			migration, err := marketplaceapi.MigrationsFS.ReadFile("migrations/000207_shippit_key_ownership.up.sql")
+			require.NoError(t, err)
+			require.NoError(t, db.Exec(string(migration)).Error)
 			wh := warehouse.Warehouse{ID: uuid.NewString(), TenantID: uuid.NewString(), StoreID: uuid.NewString(), Name: "Synthetic pickup", CountryCode: "AU", Line1: "1 Example Street", City: "Melbourne", Region: "VIC", PostalCode: "3000"}
 			require.NoError(t, db.Create(&wh).Error)
 			require.NoError(t, db.Exec(`CREATE TABLE stores(id uuid PRIMARY KEY,tenant_id uuid NOT NULL,country_code char(2) NOT NULL)`).Error)
@@ -101,4 +105,39 @@ func shippitTestTx(t *testing.T) *gorm.DB {
 	require.NoError(t, db.Exec("CREATE SCHEMA "+name).Error)
 	require.NoError(t, db.Exec("SET LOCAL search_path TO "+name).Error)
 	return db
+}
+
+func TestShippitCredentialCannotBeReusedAcrossStoresOrTenants(t *testing.T) {
+	db := shippitTestTx(t)
+	require.NoError(t, db.AutoMigrate(&Grant{}, &warehouse.Warehouse{}, &shipping.CarrierConfig{}))
+	require.NoError(t, db.Exec("CREATE TABLE stores(id uuid PRIMARY KEY,tenant_id uuid NOT NULL,country_code char(2) NOT NULL); CREATE TABLE tenant_members(tenant_id uuid,user_id text,role text)").Error)
+	migration, err := marketplaceapi.MigrationsFS.ReadFile("migrations/000207_shippit_key_ownership.up.sql")
+	require.NoError(t, err)
+	require.NoError(t, db.Exec(string(migration)).Error)
+	owner := uuid.NewString()
+	api := &parameterAPI{}
+	p := NewProvisioner(db, api, "development", true, func(string, string) (OriginVerifier, error) { return &originCheck{}, nil })
+	connect := func(tenant, key string) Output {
+		wh := warehouse.Warehouse{ID: uuid.NewString(), TenantID: tenant, StoreID: uuid.NewString(), Name: "Synthetic", CountryCode: "AU", Line1: "1 Example Street", City: "Melbourne", Region: "VIC", PostalCode: "3000"}
+		require.NoError(t, db.Create(&wh).Error)
+		require.NoError(t, db.Exec("INSERT INTO stores VALUES (?,?,'AU')", wh.StoreID, tenant).Error)
+		require.NoError(t, db.Exec("INSERT INTO tenant_members VALUES (?,?,'owner')", tenant, owner).Error)
+		grant := Grant{ID: uuid.NewString(), TenantID: tenant, StoreID: wh.StoreID, WarehouseID: wh.ID, ActorID: owner, Mode: "test", Status: "pending", ExpiresAt: time.Now().Add(time.Minute)}
+		require.NoError(t, db.Create(&grant).Error)
+		api.input = nil
+		return p.Connect(t.Context(), Input{GrantID: grant.ID, APIKey: key})
+	}
+	tenant := uuid.NewString()
+	require.Equal(t, "ready", connect(tenant, "synthetic-one").Status)
+	for _, id := range []string{tenant, uuid.NewString()} {
+		require.Equal(t, "credential_unavailable", connect(id, "synthetic-one").Error)
+		require.Nil(t, api.input)
+	}
+	require.Equal(t, "ready", connect(uuid.NewString(), "synthetic-two").Status)
+	var n int64
+	require.NoError(t, db.Model(&Grant{}).Where("octet_length(key_fingerprint)=32").Count(&n).Error)
+	require.EqualValues(t, 2, n)
+	down, err := marketplaceapi.MigrationsFS.ReadFile("migrations/000207_shippit_key_ownership.down.sql")
+	require.NoError(t, err)
+	require.NoError(t, db.Exec(string(down)).Error)
 }

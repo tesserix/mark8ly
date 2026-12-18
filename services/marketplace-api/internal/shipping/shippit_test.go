@@ -181,3 +181,31 @@ func shippitRateRequest() RateRequest {
 		Items:        []ParcelItem{{Quantity: 2, WeightGrams: 500, LengthCM: 30, WidthCM: 20, HeightCM: 10}},
 	}
 }
+
+func TestShippitQuotesRespectReturnedServiceLevel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/merchant" {
+			_, _ = w.Write([]byte(`{"response":{"address_1":"1 Example Street","suburb":"Melbourne","state":"VIC","postcode":"3000","country_code":"AU"}}`))
+			return
+		}
+		// The documented return_all_quotes response identifies the service on the group.
+		_, _ = w.Write([]byte(`{"response":[
+			{"courier_type":"CouriersPlease","service_level":"standard","success":true,"quotes":[{"price":27}]},
+			{"courier_type":"eParcelExpress","service_level":"express","success":true,"quotes":[{"price":30.40}]},
+			{"courier_type":"Priority","service_level":"priority","success":true,"quotes":[{"price":45}]}
+		]}`))
+	}))
+	t.Cleanup(server.Close)
+	carrier, err := NewShippitCarrier("synthetic-key", "test", nil)
+	require.NoError(t, err)
+	carrier.baseURL = server.URL
+	rates, err := carrier.GetRates(t.Context(), shippitRateRequest())
+	require.NoError(t, err)
+	require.Len(t, rates, 2)
+	require.Equal(t, "standard", rates[0].Service)
+	require.Equal(t, "CouriersPlease", rates[0].CarrierID)
+	require.Equal(t, "27.00", rates[0].Price.StringFixed(2))
+	require.Equal(t, "express", rates[1].Service)
+	require.Equal(t, "eParcelExpress", rates[1].CarrierID)
+	require.Equal(t, "30.40", rates[1].Price.StringFixed(2))
+}

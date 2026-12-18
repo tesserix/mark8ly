@@ -64,9 +64,10 @@ type shippitQuoteRequest struct {
 }
 
 type shippitQuoteGroup struct {
-	Courier string `json:"courier_type"`
-	Success bool   `json:"success"`
-	Quotes  []struct {
+	ServiceLevel string `json:"service_level"`
+	Courier      string `json:"courier_type"`
+	Success      bool   `json:"success"`
+	Quotes       []struct {
 		Courier string          `json:"courier_type"`
 		Price   json.RawMessage `json:"price"`
 	} `json:"quotes"`
@@ -155,7 +156,7 @@ func (c *ShippitCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rate, 
 			return nil, err
 		}
 		for _, group := range groups {
-			if !group.Success {
+			if !group.Success || (group.ServiceLevel != "" && group.ServiceLevel != service) {
 				continue
 			}
 			if (group.Courier == "standard" || group.Courier == "express") && group.Courier != service {

@@ -8,55 +8,44 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
 )
 
-const (
-	shipEngineLiveURL    = "https://api.shipengine.com"
-	shipEngineSandboxURL = "https://api.shipengine.com" // ShipEngine uses same host; sandbox mode is per-key
-)
-
-// ShipEngineCarrier implements Carrier for the ShipEngine REST API v1.
-type ShipEngineCarrier struct {
+// ShipStationV2Carrier keeps the shipengine provider ID so existing credentials,
+// checkout selections and shipment records continue to resolve.
+type ShipStationV2Carrier struct {
 	apiKey  string
-	mode    string
 	baseURL string
 	client  *http.Client
 }
 
-// NewShipEngineCarrier constructs a ShipEngine carrier instance.
-func NewShipEngineCarrier(apiKey, mode string) *ShipEngineCarrier {
-	base := shipEngineLiveURL
-	if mode == "test" {
-		base = shipEngineSandboxURL
-	}
-	return &ShipEngineCarrier{
+func newShipStationV2Carrier(apiKey string) *ShipStationV2Carrier {
+	return &ShipStationV2Carrier{
 		apiKey:  apiKey,
-		mode:    mode,
-		baseURL: base,
-		client:  &http.Client{Timeout: 30 * time.Second},
+		baseURL: "https://api.shipstation.com",
+		client: &http.Client{
+			Timeout: 30 * time.Second,
+			// Never forward API-Key to a redirect target.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 	}
 }
 
-func (c *ShipEngineCarrier) ProviderName() string { return "shipengine" }
+func (c *ShipStationV2Carrier) ProviderName() string { return "shipengine" }
 
-// SupportedCountries lists the ISO 3166-1 alpha-2 country codes routed through
-// ShipEngine. IE + NZ added per P18 (§4.1). NZ addresses lack a state/province
-// field — ShipEngine accepts the empty state_province on NZ requests, and our
-// code has no pre-send state validation to relax.
-//
-// TODO(v2): Aramex AE integration — deferred per spec §2 last row and §25
-// effort table ("AE / Aramex (deferred v2) — 1 week"). Do not add "AE" here.
-func (c *ShipEngineCarrier) SupportedCountries() []string {
+// SupportedCountries lists the origins enabled for real ShipStation accounts.
+func (c *ShipStationV2Carrier) SupportedCountries() []string {
 	return []string{"AU", "CA", "DE", "ES", "FR", "GB", "IE", "IT", "NL", "NZ", "US"}
 }
 
-// --- request / response types (private, match ShipEngine JSON schema) ---
+// --- request / response types (private, match ShipStation V2 JSON schema) ---
 
 type seAddress struct {
+	Residential   string `json:"address_residential_indicator"`
 	Name          string `json:"name"`
 	AddressLine1  string `json:"address_line1"`
 	AddressLine2  string `json:"address_line2,omitempty"`
@@ -66,7 +55,7 @@ type seAddress struct {
 	CountryCode   string `json:"country_code"`
 	Phone         string `json:"phone,omitempty"`
 	// Email — required by CouriersPlease (and parts of Aramex). Empty
-	// string is fine for carriers that don't validate it; ShipEngine
+	// string is fine for carriers that don't validate it; ShipStation V2
 	// drops it from the wire when the field is omitted via omitempty.
 	Email string `json:"email,omitempty"`
 }
@@ -81,7 +70,7 @@ type seWeight struct {
 	Unit  string  `json:"unit"`
 }
 
-// seDimensions is required by most carriers ShipEngine fronts —
+// seDimensions is required by most carriers ShipStation V2 fronts —
 // Australia Post returns 400 / VAL_DIMENSION_MAX without it. We
 // default to a reasonable parcel envelope (30 × 20 × 10 cm) until
 // per-variant dimensions land on the product model. The defaults
@@ -145,38 +134,40 @@ type seRateRequest struct {
 }
 
 type seRateOptions struct {
-	// CarrierIDs is REQUIRED by ShipEngine /v1/rates — without it the
+	// CarrierIDs is REQUIRED by ShipStation V2 /v2/rates — without it the
 	// server responds 400 (`carrier_ids is required`). We auto-fetch
-	// from /v1/carriers (the merchant's connected carriers) so the
+	// from /v2/carriers (the merchant's connected carriers) so the
 	// admin form doesn't need a per-carrier picker.
 	CarrierIDs []string `json:"carrier_ids"`
 }
 
 type seCarriersResponse struct {
 	Carriers []struct {
-		CarrierID   string `json:"carrier_id"`
-		CarrierCode string `json:"carrier_code"`
-		Disabled    bool   `json:"disabled_by_billing_plan"`
+		CarrierID        string `json:"carrier_id"`
+		CarrierCode      string `json:"carrier_code"`
+		ConnectionStatus string `json:"connection_status"`
+		SendRates        *bool  `json:"send_rates"`
+		Disabled         bool   `json:"disabled_by_billing_plan"`
 	} `json:"carriers"`
 }
 
 type seShipment struct {
 	ExternalID string `json:"external_shipment_id,omitempty"`
 	CarrierID  string `json:"carrier_id,omitempty"`
-	// ServiceCode is REQUIRED on POST /v1/labels and lives INSIDE the
+	// ServiceCode is REQUIRED on POST /v2/labels and lives INSIDE the
 	// shipment object, not at the root of the body. Putting it at the
-	// root caused ShipEngine to fail validation with
+	// root caused ShipStation V2 to fail validation with
 	// `field_value_required: 'service_code' must not be empty.` even
 	// though we did pass a valid code in the request — they just looked
 	// for it in the wrong place. Empty on rate-quote bodies (where it
-	// is omitted by `omitempty`) so /v1/rates still works.
+	// is omitted by `omitempty`) so /v2/rates still works.
 	ServiceCode string `json:"service_code,omitempty"`
 	// ShipDate is the preferred pickup date in YYYY-MM-DD form. Aramex AU
 	// (and most non-postal carriers) reject same-day pickup outside their
-	// service window — without an explicit date ShipEngine sends "today"
+	// service window — without an explicit date ShipStation V2 sends "today"
 	// and the carrier replies "preferred pickup date is not available".
 	// We always send the next business day to dodge weekends + after-hours.
-	// Empty on rate-quote bodies (omitempty) so /v1/rates is unchanged.
+	// Empty on rate-quote bodies (omitempty) so /v2/rates is unchanged.
 	ShipDate string      `json:"ship_date,omitempty"`
 	ShipFrom seAddress   `json:"ship_from"`
 	ShipTo   seAddress   `json:"ship_to"`
@@ -185,37 +176,55 @@ type seShipment struct {
 
 type seRateResponse struct {
 	RateResponse struct {
-		Rates        []seRate    `json:"rates"`
-		InvalidRates []seRate    `json:"invalid_rates"`
-		Errors       []seRateErr `json:"errors"`
-		Status       string      `json:"status"`
+		Rates []seRate `json:"rates"`
 	} `json:"rate_response"`
 }
 
-type seRateErr struct {
-	ErrorSource string `json:"error_source"`
-	ErrorType   string `json:"error_type"`
-	ErrorCode   string `json:"error_code"`
-	Message     string `json:"message"`
-	CarrierID   string `json:"carrier_id,omitempty"`
+type seMoney struct {
+	Currency string           `json:"currency"`
+	Amount   *decimal.Decimal `json:"amount"`
 }
 
 type seRate struct {
-	CarrierID      string `json:"carrier_id"`
-	ServiceCode    string `json:"service_code"`
-	CarrierCode    string `json:"carrier_code"`
-	ShippingAmount struct {
-		Currency string  `json:"currency"`
-		Amount   float64 `json:"amount"`
-	} `json:"shipping_amount"`
-	DeliveryDays int `json:"delivery_days"`
+	CarrierID          string   `json:"carrier_id"`
+	ServiceCode        string   `json:"service_code"`
+	CarrierCode        string   `json:"carrier_code"`
+	ValidationStatus   string   `json:"validation_status"`
+	ShippingAmount     seMoney  `json:"shipping_amount"`
+	InsuranceAmount    *seMoney `json:"insurance_amount"`
+	ConfirmationAmount *seMoney `json:"confirmation_amount"`
+	OtherAmount        *seMoney `json:"other_amount"`
+	DeliveryDays       int      `json:"delivery_days"`
+}
+
+// V2 quotes separate the base postage from fees. rate_details itemizes
+// the same charges and must never be added a second time.
+func (r seRate) total() (decimal.Decimal, bool) {
+	base := r.ShippingAmount
+	if base.Amount == nil || base.Amount.IsNegative() || len(base.Currency) != 3 {
+		return decimal.Zero, false
+	}
+	total := *base.Amount
+	for _, fee := range []*seMoney{r.InsuranceAmount, r.ConfirmationAmount, r.OtherAmount} {
+		if fee == nil {
+			continue
+		}
+		if fee.Amount == nil || fee.Amount.IsNegative() || !strings.EqualFold(fee.Currency, base.Currency) {
+			return decimal.Zero, false
+		}
+		total = total.Add(*fee.Amount)
+	}
+	return total, true
 }
 
 type seLabelRequest struct {
-	Shipment seShipment `json:"shipment"`
+	LabelFormat       string     `json:"label_format"`
+	LabelDownloadType string     `json:"label_download_type"`
+	Shipment          seShipment `json:"shipment"`
 }
 
 type seLabelResponse struct {
+	Status         string `json:"status"`
 	LabelID        string `json:"label_id"`
 	TrackingNumber string `json:"tracking_number"`
 	LabelDownload  struct {
@@ -242,7 +251,7 @@ type seEvent struct {
 
 // --- Carrier interface methods ---
 
-func (c *ShipEngineCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rate, error) {
+func (c *ShipStationV2Carrier) GetRates(ctx context.Context, in RateRequest) ([]Rate, error) {
 	totalWeightGrams := 0
 	for _, item := range in.Items {
 		totalWeightGrams += item.WeightGrams * item.Quantity
@@ -250,11 +259,11 @@ func (c *ShipEngineCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rat
 
 	carrierIDs, err := c.fetchCarrierIDs(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("shipengine: get rates: %w", err)
+		return nil, fmt.Errorf("shipstation: get rates: %w", err)
 	}
 	if len(carrierIDs) == 0 {
 		return nil, fmt.Errorf(
-			"shipengine: get rates: ShipEngine account has no enabled carriers — connect at least one carrier (UPS / USPS / FedEx / sandbox carriers) in the ShipEngine dashboard before quoting rates",
+			"shipstation: get rates: connect a carrier that offers rates in ShipStation before quoting shipping",
 		)
 	}
 
@@ -272,92 +281,60 @@ func (c *ShipEngineCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rat
 		},
 	}
 
-	resp, err := c.doJSON(ctx, http.MethodPost, "/v1/rates", body)
+	resp, err := c.doJSON(ctx, http.MethodPost, "/v2/rates", body)
 	if err != nil {
-		return nil, fmt.Errorf("shipengine: get rates: %w", err)
+		return nil, fmt.Errorf("shipstation: get rates: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf(
-			"shipengine: get rates: unexpected status %d: %s",
-			resp.StatusCode, readBodyTrimmed(resp.Body),
-		)
+		return nil, fmt.Errorf("shipstation: rate request rejected (HTTP %d)", resp.StatusCode)
 	}
 
 	var rr seRateResponse
 	if err := json.NewDecoder(resp.Body).Decode(&rr); err != nil {
-		return nil, fmt.Errorf("shipengine: get rates: decode: %w", err)
-	}
-
-	// ShipEngine returns 200 with `rate_response.errors` when individual
-	// carriers reject the route (origin not serviced, weight out of
-	// range, address invalid, etc.). Surface those as a real error
-	// when there are zero usable rates so the storefront can render a
-	// clear "carrier doesn't ship this route" instead of the generic
-	// "couldn't get a live rate".
-	if len(rr.RateResponse.Rates) == 0 {
-		if len(rr.RateResponse.Errors) > 0 {
-			msgs := make([]string, 0, len(rr.RateResponse.Errors))
-			for _, e := range rr.RateResponse.Errors {
-				m := strings.TrimSpace(e.Message)
-				if m == "" {
-					m = e.ErrorCode
-				}
-				if m != "" {
-					msgs = append(msgs, m)
-				}
-			}
-			return nil, fmt.Errorf(
-				"shipengine: get rates: no rates returned (status=%s, %d carrier(s) tried): %s",
-				rr.RateResponse.Status, len(carrierIDs), strings.Join(msgs, "; "),
-			)
-		}
-		return nil, fmt.Errorf(
-			"shipengine: get rates: no rates returned and no errors reported — "+
-				"likely the connected carriers do not service this origin/destination "+
-				"(origin=%s, dest=%s, %d carrier(s) tried, status=%s)",
-			in.FromAddress.CountryCode, in.ToAddress.CountryCode,
-			len(carrierIDs), rr.RateResponse.Status,
-		)
+		return nil, fmt.Errorf("shipstation: get rates: decode: %w", err)
 	}
 
 	rates := make([]Rate, 0, len(rr.RateResponse.Rates))
 	for _, r := range rr.RateResponse.Rates {
+		if r.ValidationStatus == "invalid" || r.ServiceCode == "" || !slices.Contains(carrierIDs, r.CarrierID) {
+			continue
+		}
+		price, ok := r.total()
+		if !ok {
+			continue
+		}
 		rates = append(rates, Rate{
 			Service:       r.ServiceCode,
 			CarrierID:     r.CarrierID,
 			Carrier:       r.CarrierCode,
-			Price:         decimal.NewFromFloat(r.ShippingAmount.Amount),
+			Price:         price,
 			CurrencyCode:  strings.ToUpper(r.ShippingAmount.Currency),
 			EstimatedDays: r.DeliveryDays,
 		})
 	}
+	if len(rates) == 0 {
+		return nil, fmt.Errorf("shipstation: no usable rates for this route")
+	}
 	return rates, nil
 }
 
-func (c *ShipEngineCarrier) CreateShipment(ctx context.Context, in ShipmentRequest) (*Shipment, error) {
+func (c *ShipStationV2Carrier) CreateShipment(ctx context.Context, in ShipmentRequest) (*Shipment, error) {
 	connection, carrierID, service, err := DecodeSelection(in.Service)
 	if err != nil {
 		return nil, err
 	}
 	if connection != "" {
 		if AdapterProvider(connection) != "shipengine" || carrierID == "" {
-			return nil, fmt.Errorf("shipengine: invalid selected connection")
+			return nil, fmt.Errorf("shipstation: invalid selected connection")
 		}
 		ids, readErr := c.fetchCarrierIDs(ctx)
 		if readErr != nil {
-			return nil, fmt.Errorf("shipengine: selected carrier unavailable")
+			return nil, fmt.Errorf("shipstation: selected carrier unavailable: %w", readErr)
 		}
-		found := false
-		for _, id := range ids {
-			if id == carrierID {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return nil, fmt.Errorf("shipengine: selected carrier not connected")
+		if !slices.Contains(ids, carrierID) {
+			return nil, fmt.Errorf("shipstation: selected carrier not connected")
 		}
 	}
 	in.Service = service
@@ -367,7 +344,7 @@ func (c *ShipEngineCarrier) CreateShipment(ctx context.Context, in ShipmentReque
 		totalWeightGrams += item.WeightGrams * item.Quantity
 	}
 
-	body := seLabelRequest{
+	body := seLabelRequest{LabelFormat: "pdf", LabelDownloadType: "url",
 		Shipment: seShipment{
 			ExternalID:  in.OrderID,
 			CarrierID:   carrierID,
@@ -384,24 +361,24 @@ func (c *ShipEngineCarrier) CreateShipment(ctx context.Context, in ShipmentReque
 		},
 	}
 
-	resp, err := c.doJSON(ctx, http.MethodPost, "/v1/labels", body)
+	resp, err := c.doJSON(ctx, http.MethodPost, "/v2/labels", body)
 	if err != nil {
-		return nil, fmt.Errorf("shipengine: create shipment: %w", err)
+		return nil, fmt.Errorf("shipstation: create shipment: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-			return nil, ErrCarrierAuthentication
-		}
-		return nil, fmt.Errorf("shipengine: label request rejected (HTTP %d)", resp.StatusCode)
+		return nil, fmt.Errorf("shipstation: label request rejected (HTTP %d)", resp.StatusCode)
 	}
 
 	var lr seLabelResponse
 	if err := json.NewDecoder(resp.Body).Decode(&lr); err != nil {
-		return nil, fmt.Errorf("shipengine: create shipment: decode: %w", err)
+		return nil, fmt.Errorf("shipstation: create shipment: decode: %w", err)
 	}
 
+	if err := lr.validate(); err != nil {
+		return nil, err
+	}
 	return &Shipment{
 		ProviderShipmentID: lr.LabelID,
 		TrackingNumber:     lr.TrackingNumber,
@@ -411,26 +388,26 @@ func (c *ShipEngineCarrier) CreateShipment(ctx context.Context, in ShipmentReque
 	}, nil
 }
 
-func (c *ShipEngineCarrier) GetTracking(ctx context.Context, trackingNumber string) (*Tracking, error) {
+func (c *ShipStationV2Carrier) GetTracking(ctx context.Context, trackingNumber string) (*Tracking, error) {
 	labelID, err := c.labelIDForTracking(ctx, trackingNumber)
 	if err != nil {
-		return nil, fmt.Errorf("shipengine: get tracking: %w", err)
+		return nil, fmt.Errorf("shipstation: get tracking: %w", err)
 	}
-	path := "/v1/labels/" + url.PathEscape(labelID) + "/track"
+	path := "/v2/labels/" + url.PathEscape(labelID) + "/track"
 
 	resp, err := c.doJSON(ctx, http.MethodGet, path, nil)
 	if err != nil {
-		return nil, fmt.Errorf("shipengine: get tracking: %w", err)
+		return nil, fmt.Errorf("shipstation: get tracking: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("shipengine: get tracking: unexpected status %d", resp.StatusCode)
+		return nil, fmt.Errorf("shipstation: get tracking: unexpected status %d", resp.StatusCode)
 	}
 
 	var tr seTrackingResponse
 	if err := json.NewDecoder(resp.Body).Decode(&tr); err != nil {
-		return nil, fmt.Errorf("shipengine: get tracking: decode: %w", err)
+		return nil, fmt.Errorf("shipstation: get tracking: decode: %w", err)
 	}
 
 	events := make([]TrackingEvent, 0, len(tr.Events))
@@ -454,95 +431,88 @@ func (c *ShipEngineCarrier) GetTracking(ctx context.Context, trackingNumber stri
 	}, nil
 }
 
-// CancelShipment voids the ShipEngine label for a shipment. Two ShipEngine
-// specifics this pins:
-//
-//  1. Void takes ShipEngine's label_id, NOT the tracking number we persist on
-//     the shipment row (the label_id is returned at creation but not stored).
-//     So we first resolve the label_id via the List Labels query.
-//  2. The void endpoint returns HTTP 200 even when the void is REFUSED (label
-//     already used / shipped); the real outcome is in the `approved` flag. An
-//     earlier version checked only the status code and voided by the tracking
-//     number, so every cancel hit the wrong endpoint and a refused void would
-//     have read as success (same class of bug as Delhivery's 200-on-failure).
-func (c *ShipEngineCarrier) CancelShipment(ctx context.Context, trackingNumber string) error {
+// CancelShipment checks the approval flag because a refused void also returns HTTP 200.
+func (c *ShipStationV2Carrier) CancelShipment(ctx context.Context, trackingNumber string) error {
 	if strings.TrimSpace(trackingNumber) == "" {
-		return fmt.Errorf("shipengine: cancel shipment: tracking number is required")
+		return fmt.Errorf("shipstation: cancel shipment: tracking number is required")
 	}
 	labelID, err := c.labelIDForTracking(ctx, trackingNumber)
 	if err != nil {
 		return err
 	}
 
-	path := fmt.Sprintf("/v1/labels/%s/void", labelID)
+	path := fmt.Sprintf("/v2/labels/%s/void", url.PathEscape(labelID))
 	resp, err := c.doJSON(ctx, http.MethodPut, path, nil)
 	if err != nil {
-		return fmt.Errorf("shipengine: cancel shipment: %w", err)
+		return fmt.Errorf("shipstation: cancel shipment: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("shipengine: cancel shipment: %s", shipEngineErrorMessage(body, resp.StatusCode))
+		return fmt.Errorf("shipstation: void rejected (HTTP %d)", resp.StatusCode)
 	}
 
 	var vr struct {
 		Approved bool   `json:"approved"`
 		Message  string `json:"message"`
 	}
-	if err := json.Unmarshal(body, &vr); err != nil {
-		return fmt.Errorf("shipengine: cancel shipment: decode void response: %w", err)
+	if err := json.NewDecoder(resp.Body).Decode(&vr); err != nil {
+		return fmt.Errorf("shipstation: cancel shipment: decode void response: %w", err)
 	}
 	if !vr.Approved {
 		msg := strings.TrimSpace(vr.Message)
 		if msg == "" {
 			msg = "the carrier refused the void"
 		}
-		return fmt.Errorf("shipengine: cancel shipment: %s", msg)
+		return fmt.Errorf("shipstation: cancel shipment: %s", msg)
 	}
 	return nil
 }
 
-// labelIDForTracking resolves ShipEngine's label_id for a tracking number via
-// the List Labels query. Needed because void takes the label_id, which we do
-// not persist on the shipment row.
-func (c *ShipEngineCarrier) labelIDForTracking(ctx context.Context, trackingNumber string) (string, error) {
-	path := "/v1/labels?tracking_number=" + url.QueryEscape(trackingNumber)
+// The Carrier interface supplies a tracking number. Require one exact match
+// before using a label ID for tracking, returns or voids.
+func (c *ShipStationV2Carrier) labelIDForTracking(ctx context.Context, trackingNumber string) (string, error) {
+	if strings.TrimSpace(trackingNumber) == "" {
+		return "", fmt.Errorf("shipstation: tracking number required")
+	}
+	path := "/v2/labels?tracking_number=" + url.QueryEscape(trackingNumber)
 	resp, err := c.doJSON(ctx, http.MethodGet, path, nil)
 	if err != nil {
-		return "", fmt.Errorf("shipengine: cancel shipment: resolve label: %w", err)
+		return "", fmt.Errorf("shipstation: resolve label: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("shipengine: cancel shipment: resolve label: unexpected status %d: %s",
-			resp.StatusCode, readBodyTrimmed(resp.Body))
+		return "", fmt.Errorf("shipstation: label lookup rejected (HTTP %d)", resp.StatusCode)
 	}
-	var lr struct {
-		Labels []struct {
-			LabelID string `json:"label_id"`
-		} `json:"labels"`
+	var result struct {
+		Total  int               `json:"total"`
+		Labels []seLabelResponse `json:"labels"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&lr); err != nil {
-		return "", fmt.Errorf("shipengine: cancel shipment: resolve label: decode: %w", err)
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return "", fmt.Errorf("shipstation: decode label lookup: %w", err)
 	}
-	if len(lr.Labels) == 0 || lr.Labels[0].LabelID == "" {
-		return "", fmt.Errorf("shipengine: cancel shipment: no label found for tracking number %s", trackingNumber)
+	if len(result.Labels) != 1 || result.Total > 1 || result.Labels[0].TrackingNumber != trackingNumber {
+		return "", fmt.Errorf("shipstation: no unique label matches this tracking number")
 	}
-	return lr.Labels[0].LabelID, nil
+	id := result.Labels[0].LabelID
+	if !strings.HasPrefix(id, "se-") || len(id) <= 3 || strings.ContainsAny(id, "/\\?#") {
+		return "", fmt.Errorf("shipstation: invalid label ID")
+	}
+	return id, nil
 }
 
-// CreateReverseShipment creates a ShipEngine return label for a delivered
+// CreateReverseShipment creates a ShipStation V2 return label for a delivered
 // shipment, using the return-from-label endpoint
-// (POST /v1/labels/{label_id}/return). ShipEngine reverses the ship_from /
+// (POST /v2/labels/{label_id}/return). ShipStation V2 reverses the ship_from /
 // ship_to addresses and reuses the original carrier + service automatically, so
 // we only need the original label — resolved from the forward tracking number.
 //
-// NOTE: ShipEngine returns are DOMESTIC ONLY and not every carrier/service
+// NOTE: ShipStation V2 returns are DOMESTIC ONLY and not every carrier/service
 // supports them; an unsupported route surfaces as a clean error the executor
 // records as `failed` (a manual notice). Gated behind REVERSE_PICKUP_ENABLED at
 // the executor.
-func (c *ShipEngineCarrier) CreateReverseShipment(ctx context.Context, in ReverseShipmentRequest) (*Shipment, error) {
+func (c *ShipStationV2Carrier) CreateReverseShipment(ctx context.Context, in ReverseShipmentRequest) (*Shipment, error) {
 	if strings.TrimSpace(in.OriginalTrackingNumber) == "" {
-		return nil, fmt.Errorf("shipengine: reverse shipment: original tracking number is required")
+		return nil, fmt.Errorf("shipstation: reverse shipment: original tracking number is required")
 	}
 	labelID, err := c.labelIDForTracking(ctx, in.OriginalTrackingNumber)
 	if err != nil {
@@ -552,23 +522,22 @@ func (c *ShipEngineCarrier) CreateReverseShipment(ctx context.Context, in Revers
 	// charge_event carrier_default defers to the carrier's standard billing
 	// behaviour, matching how the forward label is charged.
 	body := map[string]string{"charge_event": "carrier_default"}
-	path := fmt.Sprintf("/v1/labels/%s/return", labelID)
+	path := fmt.Sprintf("/v2/labels/%s/return", url.PathEscape(labelID))
 	resp, err := c.doJSON(ctx, http.MethodPost, path, body)
 	if err != nil {
-		return nil, fmt.Errorf("shipengine: reverse shipment: %w", err)
+		return nil, fmt.Errorf("shipstation: reverse shipment: %w", err)
 	}
 	defer resp.Body.Close()
-	respBody, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("shipengine: reverse shipment: %s", shipEngineErrorMessage(respBody, resp.StatusCode))
+		return nil, fmt.Errorf("shipstation: return label rejected (HTTP %d)", resp.StatusCode)
 	}
 
 	var lr seLabelResponse
-	if err := json.Unmarshal(respBody, &lr); err != nil {
-		return nil, fmt.Errorf("shipengine: reverse shipment: decode: %w", err)
+	if err := json.NewDecoder(resp.Body).Decode(&lr); err != nil {
+		return nil, fmt.Errorf("shipstation: reverse shipment: decode: %w", err)
 	}
-	if lr.TrackingNumber == "" {
-		return nil, fmt.Errorf("shipengine: reverse shipment: no tracking number in return response")
+	if err := lr.validate(); err != nil {
+		return nil, err
 	}
 	return &Shipment{
 		ProviderShipmentID: lr.LabelID,
@@ -579,41 +548,26 @@ func (c *ShipEngineCarrier) CreateReverseShipment(ctx context.Context, in Revers
 	}, nil
 }
 
-// shipEngineErrorMessage pulls ShipEngine's short error text out of an error
-// response body ({"errors":[{"message":...}]}) for a clean merchant-facing
-// message, falling back to the status code.
-func shipEngineErrorMessage(body []byte, status int) string {
-	var e struct {
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
+func (lr seLabelResponse) validate() error {
+	if lr.Status != "completed" || lr.LabelID == "" || strings.TrimSpace(lr.TrackingNumber) == "" {
+		return fmt.Errorf("shipstation: label completion unconfirmed, check ShipStation before retrying")
 	}
-	if json.Unmarshal(body, &e) == nil && len(e.Errors) > 0 && strings.TrimSpace(e.Errors[0].Message) != "" {
-		return e.Errors[0].Message
-	}
-	return fmt.Sprintf("unexpected status %d", status)
+	return nil
 }
 
 // --- helpers ---
 
-// fetchCarrierIDs lists the carriers connected to the merchant's
-// ShipEngine account. ShipEngine /v1/rates rejects requests without
-// carrier_ids, so we have to ask the API which carriers to quote.
-// Filters out carriers disabled by billing plan.
-func (c *ShipEngineCarrier) fetchCarrierIDs(ctx context.Context) ([]string, error) {
-	resp, err := c.doJSON(ctx, http.MethodGet, "/v1/carriers", nil)
+// Rates require the connected carrier IDs that can quote this shipment.
+func (c *ShipStationV2Carrier) fetchCarrierIDs(ctx context.Context) ([]string, error) {
+	resp, err := c.doJSON(ctx, http.MethodGet, "/v2/carriers", nil)
 	if err != nil {
 		return nil, fmt.Errorf("list carriers: %w", err)
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf(
-			"list carriers: unexpected status %d: %s",
-			resp.StatusCode, readBodyTrimmed(resp.Body),
-		)
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusMultiStatus {
+		return nil, fmt.Errorf("list carriers: request rejected (HTTP %d)", resp.StatusCode)
 	}
-
 	var body seCarriersResponse
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return nil, fmt.Errorf("list carriers: decode: %w", err)
@@ -621,7 +575,7 @@ func (c *ShipEngineCarrier) fetchCarrierIDs(ctx context.Context) ([]string, erro
 
 	ids := make([]string, 0, len(body.Carriers))
 	for _, ca := range body.Carriers {
-		if ca.Disabled || ca.CarrierID == "" {
+		if ca.Disabled || ca.CarrierID == "" || ca.ConnectionStatus == "pending_approval" || (ca.SendRates != nil && !*ca.SendRates) {
 			continue
 		}
 		ids = append(ids, ca.CarrierID)
@@ -629,20 +583,7 @@ func (c *ShipEngineCarrier) fetchCarrierIDs(ctx context.Context) ([]string, erro
 	return ids, nil
 }
 
-// readBodyTrimmed reads up to 1 KiB of the response body and returns
-// it as a string. Used in error messages so an unexpected ShipEngine
-// status code surfaces ShipEngine's own error explanation instead of a
-// bare "unexpected status 400".
-func readBodyTrimmed(r io.Reader) string {
-	const cap = 1024
-	b, err := io.ReadAll(io.LimitReader(r, cap))
-	if err != nil {
-		return ""
-	}
-	return string(bytes.TrimSpace(b))
-}
-
-func (c *ShipEngineCarrier) doJSON(ctx context.Context, method, path string, payload any) (*http.Response, error) {
+func (c *ShipStationV2Carrier) doJSON(ctx context.Context, method, path string, payload any) (*http.Response, error) {
 	var bodyReader io.Reader
 	if payload != nil {
 		data, err := json.Marshal(payload)
@@ -659,7 +600,15 @@ func (c *ShipEngineCarrier) doJSON(ctx context.Context, method, path string, pay
 	req.Header.Set("API-Key", c.apiKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	return c.client.Do(req)
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		resp.Body.Close()
+		return nil, ErrCarrierAuthentication
+	}
+	return resp, nil
 }
 
 // nextBusinessDay returns the next Mon–Fri date strictly *after or
@@ -683,7 +632,7 @@ func toSEAddress(a Address) seAddress {
 	city := a.City
 	region := a.Region
 	country := strings.ToUpper(strings.TrimSpace(a.CountryCode))
-	// Australia Post (and a few other ShipEngine carriers) match the
+	// Australia Post (and a few other ShipStation V2 carriers) match the
 	// city against an internal suburb table that's case-sensitive on
 	// AU addresses — "Sydney" returns PSC_PC_NF, "SYDNEY" works.
 	// Cheap-but-correct normalisation: uppercase the city for AU.
@@ -691,7 +640,7 @@ func toSEAddress(a Address) seAddress {
 		city = strings.ToUpper(strings.TrimSpace(city))
 		region = strings.ToUpper(strings.TrimSpace(region))
 	}
-	return seAddress{
+	return seAddress{Residential: "unknown",
 		Name:          ensureFirstLastName(a.Name),
 		AddressLine1:  a.Line1,
 		AddressLine2:  a.Line2,
@@ -706,7 +655,7 @@ func toSEAddress(a Address) seAddress {
 
 // ensureFirstLastName guarantees the name string has at least two
 // whitespace-separated tokens. CouriersPlease (and a few other
-// ShipEngine carriers) require a separate "last name" and reject the
+// ShipStation V2 carriers) require a separate "last name" and reject the
 // label with "Please enter value contact/pickup/destination last name"
 // when only one token is present. We duplicate the single token so the
 // printed label still reads the original name, just twice — better
@@ -727,7 +676,7 @@ func ensureFirstLastName(name string) string {
 }
 
 func mapSETrackingStatus(tr seTrackingResponse) string {
-	if tr.StatusCode == "NY" || tr.StatusCode == "AC" {
+	if tr.StatusCode == "NY" || tr.StatusCode == "AC" || tr.StatusCode == "UN" {
 		return "pending"
 	}
 	if tr.StatusCode == "IT" {
@@ -745,7 +694,7 @@ func mapSEStatus(code string) string {
 	switch code {
 	case "DE":
 		return "delivered"
-	case "EX":
+	case "EX", "AT":
 		return "exception"
 	default:
 		return "in_transit"

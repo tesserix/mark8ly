@@ -28,7 +28,7 @@ func NewCarrier(provider, apiKey, secretKey, mode string, countryCode ...string)
 		if (mode == "test") != strings.HasPrefix(apiKey, "TEST_") {
 			return nil, fmt.Errorf("shipping: ShipEngine credential does not match the selected mode")
 		}
-		return NewShipEngineCarrier(apiKey, mode), nil
+		return newShipStationV2Carrier(apiKey), nil
 	case "delhivery":
 		carrier := NewDelhiveryCarrier(apiKey, mode)
 		carrier.managed = IsManagedProvider(provider)

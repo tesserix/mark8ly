@@ -1084,6 +1084,9 @@ func (h *CheckoutExtHandler) calculateShipping(
 	}
 	optionID, isOwn := cutOwnService(req.ShippingService)
 	unavailable := apperrors.ValidationFailed("shipping_service", "this delivery option is not available")
+	if settings.ManualDelivery && !isOwn {
+		return decimal.Zero, shippingChoice{}, unavailable
+	}
 	if settings.Mode != ownMode || (strings.HasPrefix(req.ShippingService, "ship:v1:") && !isOwn) {
 		if isOwn {
 			return decimal.Zero, shippingChoice{}, unavailable
@@ -1120,7 +1123,7 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	sc *country.SupportedCountry,
 	req CheckoutExtRequest,
 ) (decimal.Decimal, string, error) {
-	if len(sc.ShippingCarriers) == 0 {
+	if len(sc.ShippingCarriers) == 0 && !h.managed.Supports(store.CountryCode) {
 		return decimal.Zero, "", nil
 	}
 
@@ -1136,11 +1139,8 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	found := false
 	eligible := []carrierConfigRow{}
 	for _, candidate := range configs {
-		for _, provider := range sc.ShippingCarriers {
-			if provider == shipping.AdapterProvider(candidate.Provider) {
-				eligible = append(eligible, candidate)
-				break
-			}
+		if eligibleShippingConnection(candidate.Provider, sc.ShippingCarriers) {
+			eligible = append(eligible, candidate)
 		}
 	}
 	for _, candidate := range eligible {

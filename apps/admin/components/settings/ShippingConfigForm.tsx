@@ -153,9 +153,21 @@ export function ShippingConfigForm({
               placeholder={existing ? "Enter new key to replace" : "API key"}
               required={!existing}
               disabled={pending}
-              aria-describedby={existing ? `${provider}-api-key-hint` : undefined}
+              aria-describedby={
+                [
+                  provider === "shipengine" && "shipstation-key-help",
+                  existing?.api_key && `${provider}-api-key-hint`,
+                ].filter(Boolean).join(" ") || undefined
+              }
               className={inputClass}
             />
+            {provider === "shipengine" && (
+              <p id="shipstation-key-help" className="text-xs text-foreground-secondary">
+                Use a ShipStation API V2 key. Test mode requires a sandbox key
+                starting with TEST_ from the ShipStation API dashboard. Live
+                labels can incur postage charges.
+              </p>
+            )}
             {/* Only send a key when the merchant types one — a blank field
                 keeps the stored credential (see the shipping upsert action).
                 Show the masked key so they can tell one is set and aren't

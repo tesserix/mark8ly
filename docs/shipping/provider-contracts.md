@@ -1,20 +1,19 @@
 # Provider contracts and development simulations
 
-Reviewed 2026-12-13. These simulations exercise Mark8ly's existing HTTP adapters;
+Reviewed 2026-12-18. These simulations exercise Mark8ly's existing HTTP adapters;
 they are not provider sandboxes, carrier certifications or production acceptance.
 
 ## Sources read
 
-ShipStation API (formerly ShipEngine), using `api.shipengine.com/v1`, remains a
-different API product from the ShipStation Simple application and its v1/v2 APIs.
+The ShipEngine connection uses [ShipStation API V2](https://docs.shipstation.com/getting-started)
+at `https://api.shipstation.com/v2` for every shipping operation.
 
-- [Authentication and TEST_ keys](https://docs.shipstation.com/apis/shipengine/docs/guides/auth)
-- [Sandbox limits](https://docs.shipstation.com/apis/shipengine/docs/getting-started/sandbox)
-- [Create labels](https://docs.shipstation.com/apis/shipengine/docs/labels/create-a-label)
-- [Rates](https://docs.shipstation.com/apis/shipengine/docs/rates/get-shipment-rates)
-- [Tracking statuses](https://docs.shipstation.com/apis/shipengine/docs/tracking/tracking)
-- [Track by label ID](https://docs.shipstation.com/apis/shipengine/docs/tracking/track-by-label-id)
-- [Void approval and refusal](https://docs.shipstation.com/apis/shipengine/docs/labels/voiding)
+- [OpenAPI specification](https://docs.shipstation.com/_bundle/apis/@shipstation-v2/openapi.yaml)
+- [Authentication](https://docs.shipstation.com/authentication) and [sandbox limits](https://docs.shipstation.com/sandbox)
+- [List carriers](https://docs.shipstation.com/list-carriers) and [rate shopping](https://docs.shipstation.com/rate-shopping)
+- [Create labels](https://docs.shipstation.com/create-labels) and [download PDFs](https://docs.shipstation.com/download-labels)
+- [List labels](https://docs.shipstation.com/list-labels) and [tracking](https://docs.shipstation.com/tracking)
+- [Returns](https://docs.shipstation.com/return-labels) and [voids](https://docs.shipstation.com/void-labels)
 
 Delhivery's official public developer portal publishes the request field tables
 and examples on these routes. The legacy ReadMe host returned 403; the current
@@ -39,13 +38,13 @@ field, international customs, COD collection, freight, or production latency.
 | Operation        | ShipEngine                                                             | Delhivery                                                            |
 | ---------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | Authentication   | API-Key header, TEST_ for sandbox                                      | Authorization: Token header                                          |
-| Quote            | POST /v1/rates, carrier_ids, native shipment JSON                      | GET /api/kinko/v1/invoice/charges/.json, md/ss/cgm/o_pin/d_pin/pt    |
-| Create           | POST /v1/labels, carrier_id and service_code                           | POST /api/cmu/create.json, format=json and form-encoded data         |
+| Quote            | POST /v2/rates, carrier_ids, native shipment JSON                      | GET /api/kinko/v1/invoice/charges/.json, md/ss/cgm/o_pin/d_pin/pt    |
+| Create           | POST /v2/labels, carrier_id and service_code                           | POST /api/cmu/create.json, format=json and form-encoded data         |
 | Payment spelling | Not applicable                                                         | Manifest: Prepaid; quote query: Pre-paid                             |
-| Tracking         | Resolve label, then GET /v1/labels/{id}/track                          | GET /api/v1/packages/json/?waybill=...                               |
+| Tracking         | Resolve label, then GET /v2/labels/{id}/track                          | GET /api/v1/packages/json/?waybill=...                               |
 | Status           | NY/IT/DE/EX plus description for out-for-delivery                      | UD/Manifested, UD/In Transit, UD/Dispatched, DL/Delivered            |
 | Label            | Native label-download shape, authenticated Mark8ly proxy in simulation | Packing-slip JSON points to PDF download                             |
-| Cancel           | PUT /v1/labels/{id}/void; approved=false is failure despite HTTP 200   | POST /api/p/edit; inspect XML Success/Failure despite HTTP 200       |
+| Cancel           | PUT /v2/labels/{id}/void; approved=false is failure despite HTTP 200   | POST /api/p/edit; inspect XML Success/Failure despite HTTP 200       |
 | Pickup           | No pickup capability advertised by current adapter                     | POST /fm/request/new/, warehouse/date/time/count, duplicate response |
 
 Delhivery UD is the normal undelivered forward journey, not an exception by
@@ -60,20 +59,40 @@ and US, and Delhivery for India domestic. This is our origin-country routing;
 actual routes require the account's connected carriers, services and currency.
 It does not mean either provider can originate every shipment in every country.
 
-ShipEngine's actual sandbox supports UPS, FedEx and USPS regardless of the account
+The ShipStation API sandbox supports UPS, FedEx and USPS regardless of the account
 country. It does not simulate tracking or provide sandbox webhooks. The AU fixture
 therefore demonstrates an Australia Post-shaped contract, not verified Australia
 Post sandbox support. The India fixture demonstrates Delhivery's documented API
 contract without claiming staging-account acceptance.
 
+## ShipStation V2 compatibility
+
+Mark8ly keeps the `shipengine` provider ID, managed account names and existing
+`ship:v1:` selection encoding. The latter versions Mark8ly’s checkout data.
+The resolver sends every request to V2, including lookups for older orders.
+Existing standalone ShipEngine API keys work on V2. Test mode requires a
+`TEST_` key. ShipStation web app accounts alone have no sandbox.
+
+Discovery uses GET /v2/carriers. Quotes add shipping, insurance, confirmation
+and other charges once. Invalid rates, disabled carriers and mixed-currency
+charges are excluded. A completed purchase must identify the label and tracking
+number. If completion is uncertain, check the ShipStation account before
+retrying to avoid duplicate postage. Tracking, voids and returns require a
+unique match from GET /v2/labels by tracking number. Return labels use
+POST /v2/labels/{id}/return with the carrier’s default billing policy.
+
 ## Simulation behaviour
 
 The deployment manifest is `infra/aws/shipping-connections.json`. Development uses
-`mark8ly_mock_shipengine` for AU/US and `mark8ly_mock_delhivery` for IN. Production
+`mark8ly_mock_shipengine` for every active store country and `mark8ly_mock_delhivery` for IN. Production
 has no configured platform accounts, and both boot and deployment validation
 refuse production simulations. Platform connections cannot be modified/deleted
 by merchant API calls. They coexist with merchant account connections and manual
-delivery options.
+delivery options. The carrier mode shows connected couriers. Own delivery
+adds the merchant's configured prices alongside managed rates. Existing store
+preferences are preserved. A default warehouse is required for carrier quotes.
+Outside AU and US the ShipEngine simulator uses a fictional domestic service
+in the origin currency. This does not expand real carrier eligibility.
 
 No API credentials are needed or minted. The fixture selector in a simulation
 reference grants no API access. A dedicated HTTP RoundTripper refuses every host
@@ -96,7 +115,7 @@ wait for the existing 2-minute worker poller.
 
 ## Dev acceptance checklist
 
-- New AU/IN stores see permanent, clearly labelled simulation shipping.
+- New and existing stores in active markets see permanent, clearly labelled simulation shipping.
 - Add a pickup warehouse and a weighted product, then place a synthetic order.
 - Verify checkout reprices the selected account/carrier/service, and cannot
   substitute another account or service when the choice disappears.

@@ -153,3 +153,42 @@ it("manual_delivery hides provider credentials and the automated mode switch", (
   expect(screen.queryByLabelText("Mark8ly couriers")).not.toBeInTheDocument();
   expect(screen.getByText("Manual delivery")).toBeInTheDocument();
 });
+
+it("offers managed ShipEngine and manual delivery without changing the saved mode", () => {
+  render(
+    <ShippingSettingsClient
+      supported={
+        {
+          country_code: "IN",
+          country_name: "India",
+          shipping_carriers: ["delhivery"],
+        } as never
+      }
+      configs={[
+        {
+          provider: "mark8ly_mock_shipengine",
+          ownership: "platform",
+          enabled: true,
+          simulation: true,
+          mode: "test",
+        } as never,
+      ]}
+      warehouses={[]}
+      editable
+      storeCountry="IN"
+      delivery={
+        {
+          mode: "own",
+          free_shipping_min: null,
+          options: [],
+          couriers: [],
+        } as never
+      }
+    />,
+  );
+  expect(screen.getByRole("radio", { name: /^ShipEngine/ })).not.toBeChecked();
+  expect(screen.getByRole("radio", { name: /Manual delivery/ })).toBeChecked();
+  expect(
+    screen.getByText(/Simulation · No real shipments/),
+  ).toBeInTheDocument();
+});

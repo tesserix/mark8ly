@@ -8,8 +8,8 @@ or delete its credentials. Missing platform configuration or warehouse informati
 must appear as setup pending, never as a promise that shipping is ready.
 
 Merchants can additionally connect supported carrier accounts and arrange manual
-courier delivery. Country eligibility applies to both sources. Australia initially
-uses the existing ShipEngine adapter; India uses the existing Delhivery adapter.
+courier delivery. Country eligibility applies to both sources. Development offers simulated ShipStation V2 through the ShipEngine connection
+in all supported markets. India also has simulated Delhivery.
 Direct Australia Post and DHL adapters require their official API contracts and
 sandbox accounts; adding a name or URL must never advertise API support.
 

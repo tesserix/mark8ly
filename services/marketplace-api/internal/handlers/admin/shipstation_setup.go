@@ -22,6 +22,8 @@ type stationAccount interface {
 func checkStation(ctx context.Context, account stationAccount, req shippingUpsertRequest, name string, origin shipping.Address) (shipping.ShipStationSetup, error) {
 	info, err := account.Setup(ctx, name, origin, shipping.SetupOptions{PublishWarehouse: req.PublishWarehouse && !req.CheckStation, RequireCarrier: req.IsActive})
 	switch {
+	case errors.Is(err, shipping.ErrStationPlan):
+		return info, errors.New("Your ShipStation plan does not include this API operation. Check your API features in ShipStation or save a paused connection without publishing the warehouse.")
 	case errors.Is(err, shipping.ErrCarrierAuthentication):
 		return info, errors.New("ShipStation rejected the key. Check V2 access and key expiry.")
 	case errors.Is(err, shipping.ErrShipStationWarehouseConflict):

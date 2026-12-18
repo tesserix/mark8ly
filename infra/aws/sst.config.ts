@@ -1347,7 +1347,14 @@ export default $config({
       // 2026-12-09, before its webhook parameter existed), so its errors go to a separate topic
       // with an email subscription. ALERTS_FALLBACK_EMAIL empty: the alarm still records state.
       const fallback = new sst.aws.SnsTopic("AlertsFallback");
-      if (ALERTS_FALLBACK_EMAIL) fallback.subscribe("AlertsFallbackEmail", ALERTS_FALLBACK_EMAIL);
+      // An email subscription, not topic.subscribe(): that takes a Lambda handler and would try
+      // to build a function from the address (the failed production deploy of b5f6ffaf).
+      if (ALERTS_FALLBACK_EMAIL)
+        new aws.sns.TopicSubscription("AlertsFallbackEmail", {
+          topic: fallback.arn,
+          protocol: "email",
+          endpoint: ALERTS_FALLBACK_EMAIL,
+        });
       new aws.cloudwatch.MetricAlarm("AlertsForwarderFailing", {
         name: `mark8ly-${stage}-AlertsForwarderFailing`,
         alarmDescription: "The function that posts alarms to Slack is failing: alerts are not reaching Slack",

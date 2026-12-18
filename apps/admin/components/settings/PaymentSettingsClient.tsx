@@ -8,7 +8,7 @@
 // Tax configuration is folded in as a section below the providers — it's
 // country-driven, so it lives next to the other country-driven settings.
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import type {
   PaymentConfig,
@@ -47,6 +47,7 @@ export function PaymentSettingsClient({
   stripeConnectEnabled = false,
 }: PaymentSettingsClientProps) {
   const router = useRouter();
+  const outcome = useSearchParams().get("stripe");
 
   // Index existing configs by provider so each supported provider card
   // can look up its own state in O(1).
@@ -65,6 +66,16 @@ export function PaymentSettingsClient({
           supported.payment_providers.map((provider) => {
             const cfg = configByProvider.get(provider);
             const configured = Boolean(cfg);
+            const guided = provider === "stripe" && (stripeConnectEnabled || cfg?.connection === "connect");
+            const form = (
+              <PaymentConfigForm
+                provider={provider}
+                initialMode={cfg?.mode}
+                initialIsActive={cfg?.is_active ?? false}
+                hasWebhookSecret={Boolean(cfg?.webhook_secret)}
+              />
+            );
+            const returned = guided && editable && (outcome === "connected" || outcome === "failed");
             // Everything between this gateway and a recorded payment. Only
             // shown once credentials exist — "no gateway" is already plain
             // from the card's own Add-credentials state.
@@ -72,7 +83,9 @@ export function PaymentSettingsClient({
 
             return (
               <ProviderCard
-                key={provider}
+                key={returned ? provider + outcome : provider}
+                initiallyExpanded={returned}
+                setupLabel={guided && editable ? "Set up Stripe" : undefined}
                 providerName={provider}
                 isActive={cfg?.is_active ?? false}
                 maskedKey={cfg?.api_key ?? ""}
@@ -141,16 +154,12 @@ export function PaymentSettingsClient({
                   {provider === "razorpay" && !cfg?.is_active && razorpayWebhookUrl && (
                     <RazorpayGuide webhookUrl={razorpayWebhookUrl} />
                   )}
-                  {provider === "stripe" && (stripeConnectEnabled || cfg?.connection === "connect") && (
-                    <StripeConnectPanel config={cfg} />
-                  )}
-                  {!(provider === "stripe" && cfg?.connection === "connect") && (
-                  <PaymentConfigForm
-                    provider={provider}
-                    initialMode={cfg?.mode}
-                    initialIsActive={cfg?.is_active ?? false}
-                    hasWebhookSecret={Boolean(cfg?.webhook_secret)}
-                  />
+                  {guided && <StripeConnectPanel key={cfg?.stripe_account_id} config={cfg} />}
+                  {!guided ? form : cfg?.connection !== "connect" && (
+                    <details>
+                      <summary className="mb-3 cursor-pointer text-sm font-medium">Advanced · Configure API keys</summary>
+                      {form}
+                    </details>
                   )}
                   </>
                 ) : (

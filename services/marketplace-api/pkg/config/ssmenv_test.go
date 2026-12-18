@@ -114,3 +114,18 @@ func TestLoadSSMEnvRelativePaths(t *testing.T) {
 		t.Errorf("read a bare relative path: %q", names)
 	}
 }
+
+func TestCompactParameterMapping(t *testing.T) {
+	t.Setenv("EXAMPLE", "existing")
+	t.Setenv("SSM_ENV", "zlib:eJxzjXD0DfBxtdVPy6woKS1K1S9ILMkAAEsAB1w=")
+	if err := loadSSMEnv(); err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("SSM_ENV") != "EXAMPLE=/fixture/path" {
+		t.Fatal("platform config needs the expanded mapping")
+	}
+	t.Setenv("SSM_ENV", "zlib:broken")
+	if err := loadSSMEnv(); err == nil || strings.Contains(err.Error(), "broken") {
+		t.Fatal("malformed spec should fail without leaking input")
+	}
+}

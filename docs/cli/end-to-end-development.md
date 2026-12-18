@@ -1,6 +1,6 @@
 # End-to-end development store with the Mark8ly CLI
 
-This walkthrough targets **New Demo Store**, `https://new-demo-store-admin.dev.mark8ly.com/`, in AWS development account `737498657979`, region `ap-south-1`. Its public storefront is `https://new-demo-store.dev.mark8ly.com/`. All sample records and provider values are dummy development data. No production store is changed.
+This walkthrough targets **New Demo Store**, `https://new-demo-store-admin.dev.mark8ly.com/`, in AWS development account `737498657979`, region `ap-south-1`. Its public storefront is `https://new-demo-store.dev.mark8ly.com/`. Products and buyer details are synthetic. The store uses a working Stripe sandbox and can connect to real carrier APIs. No production store is changed.
 
 ## 1. Install, discover and verify versions
 
@@ -15,7 +15,7 @@ mark8ly schema products
 mark8ly schema settings/delivery/options
 ```
 
-The supported store API declarations and 119 request/query/nested parameter types are generated from `RegisterAdmin` and its Go request/query DTOs. Each operation has `method`, `path`, optional `input`/`query`, `scope`, `transport`, examples and a source reference. `types` contains the requested operation's fields and nested types. `required`/`validation` reflect wire binding rules; the domain service also validates legal values, relationships and plan limits.
+The supported store API declarations and request/query/nested parameter types are generated from `RegisterAdmin` and its Go request/query DTOs. Each operation has `method`, `path`, optional `input`/`query`, `scope`, `transport`, examples and a source reference. `types` contains the requested operation's fields and nested types. `required`/`validation` reflect wire binding rules; the domain service also validates legal values, relationships and plan limits.
 
 Useful focused queries:
 
@@ -46,6 +46,8 @@ The CLI checks login-page protocol support before opening the browser. `version 
 
 ## 3. Replay the complete dummy setup
 
+The replay leaves payment and carrier credentials alone. [Configure Stripe separately](stripe-onboarding.md). The replay reports whether Stripe is configured. Verify a payment through the storefront.
+
 The replay script downloads public sample images and performs **every store mutation through the compiled CLI**. It refuses a different store/environment and does not replace an existing payment/carrier credential.
 
 ```sh
@@ -53,9 +55,9 @@ python3 scripts/cli-demo/setup.py
 python3 scripts/cli-demo/setup.py --apply
 ```
 
-Without `--apply` it displays the plan. With `--apply` it configures the theme/branding, uploads logo/favicon/hero, sets a default warehouse and own-delivery options, creates dummy test-provider settings, two categories, three products with multiple images, six published pages and footer links. It reads the persisted records back. Existing demo handles/slugs/names are reused; failed or unknown outcomes stop the run for inspection.
+Without `--apply` it displays the plan. With `--apply` it configures the theme/branding, uploads logo/favicon/hero, sets a default warehouse and own-delivery options, creates two categories, three products with multiple images, six published pages and footer links. It reads the persisted records back. Existing demo handles/slugs/names are reused; failed or unknown outcomes stop the run for inspection.
 
-The checked-in JSON fixtures are under `cli/examples/new-demo-store/`. Dummy payment credentials are generated in memory and passed through stdin. Sample image source URLs are in `images.json`; photos come from Unsplash and the dummy monogram from placehold.co. They are demonstration assets, not merchant photography.
+The checked-in JSON fixtures are under `cli/examples/new-demo-store/`. Sample image source URLs are in `images.json`; photos come from Unsplash and the dummy monogram from placehold.co. They are demonstration assets, not merchant photography.
 
 ## 4. Store identity, theme, branding and pages
 
@@ -169,19 +171,20 @@ The demo uses own delivery: standard AUD 7.95, express AUD 14.95, free shipping 
 
 Warehouse contact and courier tracking-template updates were applied after creation and read back. No shipping labels, real pickups or customer emails were sent.
 
-## 7. Payment and carrier test configuration
+## 7. Verify payments and shipping
+
+Follow [Stripe onboarding for web and CLI](stripe-onboarding.md) for setup, the hidden key prompt, webhook verification and checkout troubleshooting. Do not overwrite New Demo Store’s working Stripe sandbox to repeat the test.
 
 ```sh
 mark8ly get settings/supported-providers
 mark8ly schema settings/payments
-mark8ly schema settings/shipping
-# Pass private JSON through stdin or a private file; never put a key in an argument.
-mark8ly request PUT settings/payments/stripe --file -
 mark8ly get settings/payments
 mark8ly get settings/shipping
 ```
 
-The AU demo uses a dummy Stripe test credential and Mark8ly’s managed shipping simulation. Replay leaves merchant carrier credentials untouched. The simulator never purchases postage. Existing stores may still have an older dummy carrier configuration. See [ShipStation V2 setup](../shipstation-v2.md) to connect a merchant account.
+Use the [storefront](https://new-demo-store.dev.mark8ly.com/) for purchases and the [admin order list](https://new-demo-store-admin.dev.mark8ly.com/orders) for fulfillment. The sandbox checkout for order `M-NEW-261218-00101` matched Stripe’s A$35.15 transaction, including A$7.95 manual delivery and A$3.20 tax. The order was exported to ShipStation separately. This test did not purchase postage or validate live carrier quotes.
+
+Manual delivery is available while the demo ShipStation connection is paused. See [ShipStation V2 setup](../shipstation-v2.md) for activation. A shipping simulation never purchases postage.
 
 ## 8. Pending order and replay safety
 
@@ -231,7 +234,7 @@ Recorded on 2026-12-12 against the named development store:
 - Single active-session replacement; no previous-store fallback; foreign/revoked context and forged identity denial tests.
 - Product/category/page creation and subsequent updates; two images per product, image ordering/alt updates, variant stock and price persistence.
 - Theme, branding, S3 logo/favicon/hero, footer/pages, default warehouse, courier and own-delivery settings.
-- Dummy Stripe/ShipEngine test configurations persisted; external payment/carrier transactions remain unverified.
+- The original replay used placeholders. Section 7 covers the separate Stripe sandbox payment and manual delivery verification.
 - Private CSV export and a fresh draft import completed with `success_count:1,error_count:0`; persisted title, price, SKU and stock were read back. Existing-handle import refusals and private error CSV download were also exercised. Live setup progress watching returned the authoritative 90% snapshot.
 - Desktop/mobile storefront rendering, product detail/Add to cart availability, image loading and published pages. Lazy images must be scrolled into view before asserting decoded dimensions.
 - Compiled CLI help/version/schema/invalid-input smoke tests; race/vet/build/lint; generated-contract drift check; browser password/Google and none/TOTP/email challenge journeys.

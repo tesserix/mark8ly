@@ -54,7 +54,7 @@ Customers can't check out until you've connected a payment gateway. Open **Setti
 | Stripe | Most countries | Cards, Apple Pay, Google Pay |
 | Razorpay | India | UPI, netbanking, wallets, cards |
 
-Use **test mode** keys during setup so you can place a fake order before going live.
+Follow [Setting Up Payments](/support/help/payments) to connect Stripe in the browser or configure an existing sandbox with the CLI. Confirm test mode before placing a test order.
 
 ## 6. Configure shipping
 

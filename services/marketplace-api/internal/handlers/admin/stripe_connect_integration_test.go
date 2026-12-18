@@ -31,7 +31,8 @@ type fakeStripeOAuth struct {
 	livemode     bool
 	deauthorized []string
 	// accountStatus is what GET /v1/account answers (0 = 200).
-	accountStatus int
+	accountStatus   int
+	paymentsBlocked bool
 }
 
 func newFakeStripeOAuth(t *testing.T) *fakeStripeOAuth {
@@ -67,7 +68,7 @@ func newFakeStripeOAuth(t *testing.T) *fakeStripeOAuth {
 				w.WriteHeader(f.accountStatus)
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"id": f.accountID})
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": f.accountID, "charges_enabled": !f.paymentsBlocked, "payouts_enabled": true})
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
@@ -292,6 +293,12 @@ func TestIntegration_StripeConnect_TestConnection(t *testing.T) {
 	test := "/admin/stores/" + storeID + "/settings/payments/stripe/test"
 	if w := doPaymentJSON(t, e, http.MethodPost, test, ``); !strings.Contains(w.Body.String(), `"success":true`) {
 		t.Fatalf("connected account: %s", w.Body)
+	}
+	oauth.mu.Lock()
+	oauth.paymentsBlocked = true
+	oauth.mu.Unlock()
+	if w := doPaymentJSON(t, e, http.MethodPost, test, ""); !strings.Contains(w.Body.String(), `"success":false`) {
+		t.Fatal("disabled charges must not pass verification")
 	}
 	oauth.mu.Lock()
 	oauth.accountStatus = http.StatusForbidden

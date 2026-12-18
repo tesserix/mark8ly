@@ -1,24 +1,14 @@
-// Package stripewebhook provisions a store's Stripe webhook endpoint
-// automatically, so a merchant never has to open the Stripe dashboard.
-//
-// Why this exists: mark8ly uses the direct-key model — each store pastes
-// its own Stripe secret key. Payment then succeeds at Stripe while the
-// order stays Pending forever unless someone ALSO registers a webhook
-// endpoint pointing back at us and copies the signing secret across.
-// Nothing surfaced when they hadn't: the webhook handler answers 200 even
-// when it rejects an unverifiable event (so Stripe stops retrying), so
-// Stripe's dashboard reports delivery as successful while nothing is
-// processed. A store could take money and never mark a single order paid.
-//
-// The key the merchant already gave us can create the endpoint itself.
+// Package stripewebhook registers store destinations without deleting existing endpoints.
 package stripewebhook
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -41,11 +31,6 @@ const (
 	// ActionCreated — no endpoint existed for this URL; one was created
 	// and its signing secret captured.
 	ActionCreated Action = "created"
-	// ActionReplaced — an endpoint for this URL existed but we had no
-	// signing secret for it. Stripe only returns the secret at creation
-	// time and never on read, so the only way to obtain one is to delete
-	// and recreate. See Ensure for why that is safe here.
-	ActionReplaced Action = "replaced"
 	// ActionUnchanged — an endpoint exists and we already hold its
 	// secret. Nothing to do.
 	ActionUnchanged Action = "unchanged"
@@ -90,15 +75,7 @@ func (p *Provisioner) WithAPIBase(base string) *Provisioner {
 // Ensure makes the store's webhook endpoint exist and returns its signing
 // secret when one had to be obtained.
 //
-// haveSecret says whether we already hold a usable signing secret for this
-// store. It is what keeps the operation idempotent: without it, every save
-// of the payment settings would delete and recreate the endpoint, churning
-// the signing secret and dropping any event in flight.
-//
-// The delete-and-recreate path only ever touches an endpoint whose URL is
-// byte-identical to the one we construct for this store, which no other
-// system would have reason to register. We never touch a merchant's other
-// endpoints.
+// An existing destination belongs to the merchant. Never delete it to recover a secret.
 func (p *Provisioner) Ensure(
 	ctx context.Context,
 	secretKey, endpointURL string,
@@ -124,28 +101,39 @@ func (p *Provisioner) Ensure(
 		return Result{Action: ActionUnchanged, EndpointID: existing}, nil
 	}
 
-	action := ActionCreated
 	if existing != "" {
-		// Stripe returns `secret` only from the create call, so an
-		// endpoint we cannot verify against is worse than no endpoint:
-		// every event would be rejected while Stripe reports success.
-		if err := p.deleteEndpoint(ctx, secretKey, existing); err != nil {
-			return Result{}, err
-		}
-		action = ActionReplaced
+		return Result{}, ErrMissingSigningSecret
 	}
-
 	id, secret, err := p.createEndpoint(ctx, secretKey, endpointURL, events)
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Action: action, Secret: secret, EndpointID: id}, nil
+	return Result{Action: ActionCreated, Secret: secret, EndpointID: id}, nil
 }
+
+// Verify checks the saved API key and destination without changing Stripe.
+func (p *Provisioner) Verify(ctx context.Context, key, endpoint string) error {
+	if key == "" || endpoint == "" {
+		return errors.New("missing Stripe configuration")
+	}
+	id, err := p.findByURL(ctx, key, endpoint)
+	if err != nil {
+		return err
+	}
+	if id == "" {
+		return errors.New("missing Stripe destination")
+	}
+	return nil
+}
+
+var ErrMissingSigningSecret = errors.New("existing endpoint needs its signing secret")
 
 type endpointListResponse struct {
 	Data []struct {
-		ID  string `json:"id"`
-		URL string `json:"url"`
+		ID     string   `json:"id"`
+		URL    string   `json:"url"`
+		Status string   `json:"status"`
+		Events []string `json:"enabled_events"`
 	} `json:"data"`
 	HasMore bool `json:"has_more"`
 }
@@ -168,6 +156,16 @@ func (p *Provisioner) findByURL(ctx context.Context, secretKey, endpointURL stri
 		}
 		for _, e := range out.Data {
 			if e.URL == endpointURL {
+				if e.ID == "" || e.Status != "enabled" {
+					return "", errors.New("invalid or disabled Stripe destination")
+				}
+				if !slices.Contains(e.Events, "*") {
+					for _, event := range DefaultEvents {
+						if !slices.Contains(e.Events, event) {
+							return "", errors.New("missing Stripe webhook event")
+						}
+					}
+				}
 				return e.ID, nil
 			}
 		}
@@ -176,13 +174,6 @@ func (p *Provisioner) findByURL(ctx context.Context, secretKey, endpointURL stri
 		}
 		startingAfter = out.Data[len(out.Data)-1].ID
 	}
-}
-
-func (p *Provisioner) deleteEndpoint(ctx context.Context, secretKey, id string) error {
-	if err := p.do(ctx, http.MethodDelete, "/v1/webhook_endpoints/"+url.PathEscape(id), secretKey, nil, nil); err != nil {
-		return fmt.Errorf("stripewebhook: delete endpoint %s: %w", id, err)
-	}
-	return nil
 }
 
 func (p *Provisioner) createEndpoint(

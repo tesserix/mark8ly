@@ -1,5 +1,7 @@
 # Stripe billing webhook — the three lists
 
+This page covers Mark8ly subscription billing. For merchant checkout use [Stripe onboarding for web and CLI](../cli/stripe-onboarding.md). Keep billing, Connect and individual store endpoint secrets separate.
+
 An event only does work if it appears in **all three** of these. Two live in
 this repo and are kept in step by `TestAllowlistMatchesHandlers`
 (`internal/billing/dispatch/allowlist_parity_test.go`). The third is a

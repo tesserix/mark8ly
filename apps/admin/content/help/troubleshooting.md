@@ -12,11 +12,9 @@ Most issues fall into a few familiar categories: payment errors, storefront disp
 
 **Symptom:** customers report that checkout is failing.
 
-What to check, in order:
-
-1. **API credentials.** Open **Settings → Payments** and confirm your keys haven't been rotated or expired. This is by far the most common cause.
-2. **Test mode.** Run a test charge using your gateway's test credentials to isolate whether the problem is in Mark8ly or in the gateway.
-3. **Gateway dashboard.** Open Stripe or Razorpay's dashboard and look at the failed payment for error details.
+1. Open [Settings → Payments](/settings/payments) and check the provider, mode and active status. For Stripe Connect, verify account access. For keys, confirm the secret key belongs to the right sandbox or live account.
+2. Check the payment in the provider dashboard. If Stripe succeeded but the order is pending, check the webhook before retrying a charge.
+3. Follow [Setting Up Payments](/support/help/payments) to verify the connection and test checkout safely.
 
 Common gateway errors:
 

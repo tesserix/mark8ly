@@ -124,12 +124,13 @@ func (h *PaymentSettingsHandler) CompleteStripeConnect(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "failed to save payment configuration"})
 		return
 	}
+	h.notices.saved(c.Request.Context(), cfg.TenantID, cfg.StoreID, "Stripe", cfg.IsActive, true)
 	h.audit.Emit(c, audit.Event{
 		Action:       "payment_provider.updated",
 		ResourceType: "payment_provider",
 		ResourceID:   "stripe",
 		Severity:     audit.SeverityWarning,
-		Metadata:     map[string]any{"provider": "stripe", "connection": "connect", "account_id": accountID, "mode": mode},
+		Metadata:     map[string]any{"provider": "stripe", "connection": "connect", "mode": mode},
 	})
 	c.JSON(http.StatusOK, gin.H{"data": h.toPaymentResponse(c.Request.Context(), cfg)})
 }
@@ -158,7 +159,7 @@ func (h *PaymentSettingsHandler) DisconnectStripe(c *gin.Context) {
 		ResourceType: "payment_provider",
 		ResourceID:   "stripe",
 		Severity:     audit.SeverityWarning,
-		Metadata:     map[string]any{"provider": "stripe", "connection": "connect", "account_id": *cfg.StripeAccountID},
+		Metadata:     map[string]any{"provider": "stripe", "connection": "connect"},
 	})
 	c.Status(http.StatusNoContent)
 }
@@ -298,6 +299,17 @@ func (h *PaymentSettingsHandler) testStripeConnect(ctx context.Context, accountI
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode/100 == 2:
+		var account struct {
+			ID      string `json:"id"`
+			Charges bool   `json:"charges_enabled"`
+			Payouts bool   `json:"payouts_enabled"`
+		}
+		if json.NewDecoder(resp.Body).Decode(&account) != nil || account.ID != accountID {
+			return testConnectionResponse{Error: "Stripe did not confirm this account. Check the connected business."}
+		}
+		if !account.Charges || !account.Payouts {
+			return testConnectionResponse{Error: "Stripe has not enabled both payments and payouts. Complete the outstanding requirements in your Stripe Dashboard."}
+		}
 		return testConnectionResponse{Success: true}
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return testConnectionResponse{Error: "Mark8ly no longer has access to this Stripe account. Reconnect Stripe."}

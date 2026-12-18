@@ -201,6 +201,7 @@
         "POST /api/v1/admin/stores/:storeId/settings/shipping/shippit/connect",
         "POST /api/v1/admin/stores/:storeId/settings/shipping/shippit/verify",
         "POST /api/v1/admin/stores/:storeId/settings/shipping/shippit/webhook",
+        "POST /api/v1/admin/stores/:storeId/settings/shipping/shiprocket/connect",
         "POST /api/v1/admin/stores/:storeId/settings/shipping/shipstation/check",
         "POST /api/v1/admin/stores/:storeId/settings/stripe-connect",
         "POST /api/v1/admin/stores/:storeId/settings/stripe-connect/complete",

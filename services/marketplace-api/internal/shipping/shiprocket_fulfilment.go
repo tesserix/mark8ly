@@ -266,3 +266,12 @@ func (c *ShiprocketCarrier) RequestPickup(ctx context.Context, awb string) (*Pic
 	}
 	return &Pickup{ProviderPickupID: result.Response.Reference, ScheduledFor: when}, nil
 }
+
+// VerifyPickup checks the merchant login and existing pickup without booking.
+func (c *ShiprocketCarrier) VerifyPickup(ctx context.Context, a Address) error {
+	if a.CountryCode != "IN" || !indiaPIN.MatchString(a.PostalCode) {
+		return errors.New("invalid pickup")
+	}
+	_, err := c.pickup(ctx, a)
+	return err
+}

@@ -1166,7 +1166,7 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	// Resolve API keys before passing to carrier. Routes through the
 	// carriersecrets.Store when wired (handles gsm:// + legacy inline),
 	// otherwise falls back to the Encryptor-only path.
-	apiKey, err := h.resolveCred(ctx, cfg.APIKey)
+	apiKey, err := h.resolveCred(carriersecrets.ForShippingAccount(ctx, cfg.Provider, store.TenantID, store.ID), cfg.APIKey)
 	if err != nil {
 		return decimal.Zero, "", fmt.Errorf("resolve carrier api_key: %w", err)
 	}

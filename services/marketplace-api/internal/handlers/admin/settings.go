@@ -812,6 +812,8 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 // It delegates to the shipping.Repository for actual DB ops since that repo
 // already has full carrier-config CRUD.
 type ShippingSettingsHandler struct {
+	stationSetup     stationAccount
+	stationConnector shippingconnect.Connector
 	manualDelivery   bool
 	shippitConnector shippingconnect.Connector
 	shippitSandbox   *shipping.ShippitSandboxCatalog
@@ -869,16 +871,17 @@ func (h *ShippingSettingsHandler) maskKeyField(ctx context.Context, ref string) 
 
 // shippingConfigResponse is the safe wire DTO for carrier configs.
 type shippingConfigResponse struct {
-	Simulation            bool   `json:"simulation"`
-	Ownership             string `json:"ownership"`
-	ID                    string `json:"id"`
-	Provider              string `json:"provider"`
-	APIKey                string `json:"api_key"`
-	SecretKey             string `json:"secret_key"`
-	Mode                  string `json:"mode"`
-	Enabled               bool   `json:"enabled"`
-	HandlingFee           string `json:"handling_fee"`
-	FreeShippingThreshold string `json:"free_shipping_threshold"`
+	Station               *shipping.ShipStationSetup `json:"shipstation,omitempty"`
+	Simulation            bool                       `json:"simulation"`
+	Ownership             string                     `json:"ownership"`
+	ID                    string                     `json:"id"`
+	Provider              string                     `json:"provider"`
+	APIKey                string                     `json:"api_key"`
+	SecretKey             string                     `json:"secret_key"`
+	Mode                  string                     `json:"mode"`
+	Enabled               bool                       `json:"enabled"`
+	HandlingFee           string                     `json:"handling_fee"`
+	FreeShippingThreshold string                     `json:"free_shipping_threshold"`
 	// Fallback weight for products that carry none. 500 unless the
 	// merchant changes it — see migration 000120.
 	DefaultParcelWeightGrams int `json:"default_parcel_weight_grams"`
@@ -974,7 +977,7 @@ func (h *ShippingSettingsHandler) toShippingResponse(ctx context.Context, cfg Sh
 		ID:         cfg.ID.String(),
 		Provider:   cfg.Provider,
 		APIKey: func() string {
-			if cfg.Provider == "shippit" {
+			if cfg.Provider == "shippit" || cfg.Provider == "shipengine" {
 				return "Stored securely"
 			}
 			return h.maskKeyField(ctx, cfg.APIKeyEncrypted)
@@ -1061,12 +1064,14 @@ func (h *ShippingSettingsHandler) List(c *gin.Context) {
 // keeps the previously-encrypted value. A blank submit on a new row (no
 // existing row) still fails — validated after the lookup below.
 type shippingUpsertRequest struct {
-	APIKey          string  `json:"api_key"`
-	SecretKey       string  `json:"secret_key"`
-	Mode            string  `json:"mode"       binding:"required,oneof=test live"`
-	IsActive        bool    `json:"is_active"`
-	HandlingFee     float64 `json:"handling_fee"`
-	FreeShippingMin float64 `json:"free_shipping_min"`
+	CheckStation     bool    `json:"-"`
+	PublishWarehouse bool    `json:"publish_warehouse"`
+	APIKey           string  `json:"api_key"`
+	SecretKey        string  `json:"secret_key"`
+	Mode             string  `json:"mode"       binding:"required,oneof=test live"`
+	IsActive         bool    `json:"is_active"`
+	HandlingFee      float64 `json:"handling_fee"`
+	FreeShippingMin  float64 `json:"free_shipping_min"`
 	// Optional: 0 or absent keeps whatever the row already has, so an
 	// older client cannot silently reset a merchant's chosen weight.
 	DefaultParcelWeightGrams int `json:"default_parcel_weight_grams"`
@@ -1115,6 +1120,18 @@ func blankPreservesExistingWarehouseField(submitted, existing string) string {
 // Upsert handles PUT /settings/shipping/:provider — create or update a shipping
 // carrier config. Validates the carrier is supported for the store's country.
 func (h *ShippingSettingsHandler) Upsert(c *gin.Context) {
+	h.configure(c, false)
+}
+
+func (h *ShippingSettingsHandler) CheckShipStation(c *gin.Context) {
+	h.configure(c, true)
+}
+
+func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
+	provider := "shipengine"
+	if !checkOnly {
+		provider = strings.ToLower(c.Param("provider"))
+	}
 	if automatedDeliveryDisabled(c, h.manualDelivery) {
 		return
 	}
@@ -1122,7 +1139,7 @@ func (h *ShippingSettingsHandler) Upsert(c *gin.Context) {
 	if store == nil {
 		return
 	}
-	provider := strings.ToLower(c.Param("provider"))
+
 	if provider == "shippit" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "use_shippit_connect", "message": "Use the Shippit connection flow to verify and securely store this account."})
 		return
@@ -1141,6 +1158,9 @@ func (h *ShippingSettingsHandler) Upsert(c *gin.Context) {
 		return
 	}
 
+	if provider == "shipengine" {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16384)
+	}
 	var req shippingUpsertRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{
@@ -1150,6 +1170,7 @@ func (h *ShippingSettingsHandler) Upsert(c *gin.Context) {
 		return
 	}
 
+	req.CheckStation = checkOnly
 	// warehouse_contact_person is a free-text name — no format validation.
 	// warehouse_email only gets checked when non-blank; a blank submit
 	// means "leave it unchanged" (see blankPreservesExistingWarehouseField
@@ -1213,7 +1234,14 @@ func (h *ShippingSettingsHandler) Upsert(c *gin.Context) {
 	// preserve what's already stored. Route through the Store when
 	// wired so the DB column holds a gsm:// reference in production.
 	apiKeyEnc := existing.APIKeyEncrypted
-	if strings.TrimSpace(req.APIKey) != "" {
+	var setup *shipping.ShipStationSetup
+	if provider == "shipengine" {
+		var proceed bool
+		apiKeyEnc, setup, proceed = h.prepareStation(c, store, req, existing)
+		if !proceed {
+			return
+		}
+	} else if strings.TrimSpace(req.APIKey) != "" {
 		apiKeyEnc, err = h.putCredential(c.Request.Context(), store.TenantID, provider, "api_key", strings.TrimSpace(req.APIKey))
 		if err != nil {
 			h.logger.Error("persist shipping api_key", "store_id", store.ID, "provider", provider, "err", err)
@@ -1417,9 +1445,12 @@ func (h *ShippingSettingsHandler) Upsert(c *gin.Context) {
 	// Detached from the request context: Delhivery's clientwarehouse
 	// endpoints can be slow or transiently unavailable, and we don't want
 	// that to fail the admin save — the DB row is already committed.
-	h.syncWarehouseAsync(provider, cfg.Mode, apiKeyEnc, secretKeyEnc, cfg)
-
-	c.JSON(http.StatusOK, gin.H{"data": h.toShippingResponse(c.Request.Context(), cfg)})
+	if provider != "shipengine" {
+		h.syncWarehouseAsync(provider, cfg.Mode, apiKeyEnc, secretKeyEnc, cfg)
+	}
+	response := h.toShippingResponse(c.Request.Context(), cfg)
+	response.Station = setup
+	c.JSON(http.StatusOK, gin.H{"data": response})
 }
 
 // syncWarehouseAsync pushes the admin's warehouse address to the carrier

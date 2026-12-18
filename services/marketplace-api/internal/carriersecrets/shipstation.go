@@ -40,8 +40,8 @@ func ForShippingAccount(ctx context.Context, provider, tenant, store string) con
 	return context.WithValue(ctx, stationScope{}, [2]string{tenant, store})
 }
 
-func NewStationReader(fallback Store, api RoleAssumer, role string) Store {
-	return &stationReader{tenantParameterStore{fallback, api, role, "ap-south-1", "737498657979", "development"}}
+func NewStationReader(fallback Store, api RoleAssumer) Store {
+	return &stationReader{tenantParameterStore{fallback, api, "arn:aws:iam::737498657979:role/mark8ly-development-shipstation-reader", "ap-south-1", "737498657979", "development"}}
 }
 
 type stationReader struct{ tenantParameterStore }

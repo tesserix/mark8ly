@@ -643,7 +643,7 @@ export default $config({
       ...(managedShippingConfig ? { SHIPPING_REV: managedShippingConfig.version.apply(String) } : {}),
       ...managedShipping.environment,
  ...shippitManual.environment,
-      ...(station ? { SHIPSTATION_READER_ROLE: station.readerRole } : {}),
+      ...station?.environment,
       RATE_LIMIT_TABLE: quotaTable.name,
       RATE_LIMIT_REQUIRE_SHARED: "true",
       ENV: "prod",

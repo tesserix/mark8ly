@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { stationAccess } from "./shipstation.mjs";
 
-test("only the development control plane can create immutable ShipStation credentials", () => {
+test("the development control plane can create immutable ShipStation credentials", () => {
   const target = { region: "ap-south-1", account: "737498657979" };
-  assert.equal(stationAccess("production", target), undefined);
+  assert.throws(() => stationAccess("production", target));
   assert.throws(() => stationAccess("development", { ...target, account: "wrong" }));
   const config = stationAccess("development", target);
   assert.match(config.resource, /parameter\/mark8ly\/development\/tenants\/\*\/shipping\/\*\/shipstation\/\*\/api-key$/);
@@ -18,7 +18,7 @@ test("only the development control plane can create immutable ShipStation creden
 
 test("development uses a compact reader flag within the Lambda budget", () => {
   const { environment } = stationAccess("development", { region: "ap-south-1", account: "737498657979" });
-  assert.deepEqual(environment, { SHIPSTATION_DEV: "true" });
+  assert.deepEqual(environment, { SHIP_STAGE: "development" });
   assert.ok(Buffer.byteLength(JSON.stringify(environment)) <= 32);
 });
 
@@ -34,4 +34,14 @@ test("Stripe sandbox roles are isolated from shipping and live payment keys", ()
     assert.deepEqual(policy.Statement[0].Resource, ["api_key", "webhook_secret"].map(field =>
       "arn:aws:ssm:ap-south-1:737498657979:parameter/mark8ly/development/tenants/*/payment/*/stripe/test/*/" + field));
   }
+});
+
+test("production grants live store credentials only to separate roles", () => {
+  const access = stationAccess("production", {account: "838547582458", region: "ap-south-1"});
+  assert.equal(access.environment.SHIP_STAGE, "production");
+  assert.equal(access.stripe.readerRole, "arn:aws:iam::838547582458:role/mark8ly-production-stripe-live-reader");
+  assert.match(access.resource, /838547582458:parameter\/mark8ly\/production\/tenants\//);
+  for (const path of access.stripe.writer.Statement[0].Resource) assert.match(path, /\/stripe\/live\//);
+  assert.equal(access.stripe.writer.Statement[0].Condition.Bool["ssm:Overwrite"], "false");
+  assert.throws(() => stationAccess("production", {account:"838547582458",region:"us-west-2"}));
 });

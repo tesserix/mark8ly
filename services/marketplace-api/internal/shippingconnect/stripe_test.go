@@ -2,6 +2,7 @@ package shippingconnect
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -13,7 +14,7 @@ import (
 func TestStripeSandboxCredentials(t *testing.T) {
 	tenant, store := uuid.NewString(), uuid.NewString()
 	api := &parameterAPI{}
-	s := NewSandboxStore(nil, nil, StationWriter{Stripe: api})
+	s := NewStripeStore(nil, nil, StationWriter{Target: carriersecrets.Development, Stripe: api}, carriersecrets.Development)
 	scope := carriersecrets.Scope{Provider: "stripe", Domain: "payment", TenantID: tenant, Field: "api_key"}
 	ctx := carriersecrets.ForStripe(t.Context(), "stripe", tenant, store, "test", "api_key")
 	for _, bad := range []string{"pk_test_dummy", "sk_live_dummy", "whsec_dummy", "rk_test_\ninvalid"} {
@@ -35,4 +36,29 @@ func TestStripeSandboxCredentials(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, hook, ref)
 	require.Error(t, s.Destroy(ctx, ref))
+}
+
+func TestProductionProvisionerRejectsSandboxKeys(t *testing.T) {
+	api := &parameterAPI{}
+	writer := StationWriter{Target: carriersecrets.Production, Stripe: api, API: api}
+	in := Input{TenantID: uuid.NewString(), StoreID: uuid.NewString(), GrantID: uuid.NewString(), APIKey: "TEST_fixture"}
+	require.Equal(t, "invalid_request", writer.Connect(t.Context(), in).Error)
+	in.StripeField = "api_key"
+	in.APIKey = "rk_test_fixture"
+	require.Equal(t, "invalid_request", writer.Connect(t.Context(), in).Error)
+	require.Nil(t, api.input)
+	scope := carriersecrets.Scope{Domain: "payment", Provider: "stripe", TenantID: in.TenantID, Field: "api_key"}
+	store := NewStripeStore(nil, nil, writer, carriersecrets.Production)
+	testCtx := carriersecrets.ForStripe(t.Context(), "stripe", in.TenantID, in.StoreID, "test", "api_key")
+	liveCtx := carriersecrets.ForStripe(t.Context(), "stripe", in.TenantID, in.StoreID, "live", "api_key")
+	_, err := store.Put(testCtx, scope, "rk_live_fixture")
+	require.Error(t, err)
+	ref, err := store.Put(liveCtx, scope, "rk_live_fixture")
+	require.NoError(t, err)
+	require.Equal(t, "ssm://"+aws.ToString(api.input.Name), ref)
+	require.Contains(t, ref, "/mark8ly/production/tenants/"+in.TenantID+"/payment/"+in.StoreID+"/stripe/live/")
+	_, err = store.Get(testCtx, ref)
+	require.Error(t, err)
+	_, err = store.Get(liveCtx, strings.Replace(ref, "production", "development", 1))
+	require.Error(t, err)
 }

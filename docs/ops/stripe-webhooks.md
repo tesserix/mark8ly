@@ -65,3 +65,13 @@ This is how two defects survived: `invoice.finalized` had a handler but was
 missing from list (2), and `radar.early_fraud_warning` sat in lists (2) and
 (3) under a name Stripe does not emit. Both were answered `200` and recorded
 as processed. Neither had ever run.
+
+## Store onboarding release checks
+
+For Connect, register the redirect `https://admin.<base>/payments/stripe/callback` and a destination for **connected accounts** at `https://api.<base>/api/v1/connect-webhooks/stripe`. Use `dev.mark8ly.com` for the development base and `mark8ly.com` for production. Subscribe to the four checkout events in the [owner guide](../cli/stripe-onboarding.md#verify-checkout) plus `account.application.deauthorized`. Verify the account and mode in Stripe before enabling access.
+
+Platform operators must provision separate encrypted SSM parameters under `/mark8ly/<stage>/stripe/` named `connect-client-id`, `connect-secret-key` and `connect-webhook-secret`. Check names and types without displaying values. Production Connect remains disabled until the live platform and destination are ready. The direct-key flow uses the merchant's store-specific endpoint and requires none of these three platform credentials.
+
+For a failed setup, compare the store configuration timestamp and status with the staff notification. Confirm whether Stripe created the destination. Never delete a destination to recover its secret. An unreferenced encrypted parameter can remain after a failed save or a change of connection. Reconcile references by tenant, store, mode and generation before requesting approval for retirement. Application roles cannot delete parameters.
+
+The storefront payment history now keeps an event envelope and local correlation IDs. This does not rewrite earlier webhook payloads or change the separate billing event store. Existing historical data is subject to its retention policy. Verify retention jobs independently before claiming any historical cleanup.

@@ -10,7 +10,7 @@ import (
 
 func TestShipStationProvisioner(t *testing.T) {
 	api := &parameterAPI{}
-	p := StationWriter{API: api}
+	p := StationWriter{Target: carriersecrets.Development, API: api}
 	in := Input{TenantID: "11111111-1111-4111-8111-111111111111", StoreID: "22222222-2222-4222-8222-222222222222", GrantID: "33333333-3333-4333-8333-333333333333", APIKey: "TEST_synthetic"}
 	require.Equal(t, "ready", p.Connect(t.Context(), in).Status)
 	require.Equal(t, types.ParameterTypeSecureString, api.input.Type)

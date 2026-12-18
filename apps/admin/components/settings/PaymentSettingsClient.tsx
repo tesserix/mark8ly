@@ -35,6 +35,7 @@ interface PaymentSettingsClientProps {
   razorpayWebhookUrl?: string;
   /** Stripe Connect is on for this stage (sellers connect by signing in). */
   stripeConnectEnabled?: boolean;
+  stripeKeyMode?: "test" | "live";
   taxConfig: TaxConfig | null;
 }
 
@@ -45,6 +46,7 @@ export function PaymentSettingsClient({
   taxConfig,
   razorpayWebhookUrl,
   stripeConnectEnabled = false,
+  stripeKeyMode,
 }: PaymentSettingsClientProps) {
   const router = useRouter();
   const outcome = useSearchParams().get("stripe");
@@ -70,6 +72,7 @@ export function PaymentSettingsClient({
             const form = (
               <PaymentConfigForm
                 provider={provider}
+                fixedMode={provider === "stripe" ? stripeKeyMode : undefined}
                 initialMode={cfg?.mode}
                 initialIsActive={cfg?.is_active ?? false}
                 hasWebhookSecret={Boolean(cfg?.webhook_secret)}

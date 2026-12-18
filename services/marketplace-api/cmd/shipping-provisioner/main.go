@@ -7,6 +7,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
+	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"github.com/mark8ly/marketplace-api/internal/shippingconnect"
 	"gorm.io/driver/postgres"
@@ -25,10 +26,15 @@ func main() {
 		log.Fatal("provisioner initialization failed")
 	}
 	if os.Getenv("PROVIDER") == "shipstation" {
-		if os.Getenv("STAGE") != "development" || cfg.Region != "ap-south-1" || os.Getenv("WRITER_ROLE") != "arn:aws:iam::737498657979:role/mark8ly-development-shipstation-writer" {
+		target := carriersecrets.CredentialTarget(os.Getenv("STAGE"))
+		if target.Account() == "" || cfg.Region != "ap-south-1" || os.Getenv("WRITER_ROLE") != target.Role("shipstation", "writer") {
 			log.Fatal("invalid ShipStation provisioner environment")
 		}
-		serve(shippingconnect.StationWriter{Stripe: shippingconnect.ScopedWriter{API: sts.NewFromConfig(cfg), Role: "arn:aws:iam::737498657979:role/mark8ly-development-stripe-test-writer", Region: cfg.Region, Account: "737498657979", Stage: "development"}, API: shippingconnect.ScopedWriter{API: sts.NewFromConfig(cfg), Role: os.Getenv("WRITER_ROLE"), Region: cfg.Region, Account: "737498657979", Stage: "development"}})
+		api := sts.NewFromConfig(cfg)
+		writer := func(provider string) shippingconnect.ScopedWriter {
+			return shippingconnect.ScopedWriter{API: api, Role: target.Role(provider, "writer"), Region: cfg.Region, Account: target.Account(), Stage: string(target)}
+		}
+		serve(shippingconnect.StationWriter{Target: target, Stripe: writer("stripe-" + target.Mode()), API: writer("shipstation")})
 		return
 	}
 	api := ssm.NewFromConfig(cfg)

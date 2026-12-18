@@ -647,28 +647,33 @@ func main() {
 
 	carrierSecretStore = carriersecrets.NewSimulationReader(carrierSecretStore, managedShipping.SimulationReferences())
 	var shippitConnector, stationConnector shippingconnect.Connector
-	if cfg.ShippitReaderRole != "" || cfg.ShippitProvisionerURL != "" || cfg.StationDevelopment || cfg.StationProvisionerURL != "" {
+	target := carriersecrets.CredentialTarget(cfg.StationStage)
+	if target != "" && target.Account() == "" {
+		log.Error("unknown merchant credential stage")
+		os.Exit(1)
+	}
+	if cfg.ShippitReaderRole != "" || cfg.ShippitProvisionerURL != "" || target != "" || cfg.StationProvisionerURL != "" {
 		awsCfg, awsErr := awsconfig.LoadDefaultConfig(context.Background())
 		if awsErr != nil {
 			log.Error("Shipping AWS initialization failed")
 			os.Exit(1)
 		}
-		if cfg.StationDevelopment {
-			carrierSecretStore = carriersecrets.NewStationReader(carrierSecretStore, sts.NewFromConfig(awsCfg))
+		if target != "" {
+			carrierSecretStore = carriersecrets.NewStationReader(carrierSecretStore, sts.NewFromConfig(awsCfg), target)
 		}
 		if cfg.StationProvisionerURL != "" {
 			remote, remoteErr := shippingconnect.NewRemote(cfg.StationProvisionerURL, awssign.NewTransport(nil, awsCfg.Credentials, "ap-south-1"))
-			if remoteErr != nil || !cfg.StationDevelopment {
+			if remoteErr != nil || target == "" {
 				log.Error("invalid ShipStation provisioning configuration")
 				os.Exit(1)
 			}
 			stationConnector = remote
 		}
-		if cfg.StationDevelopment {
-			carrierSecretStore = shippingconnect.NewSandboxStore(carrierSecretStore, sts.NewFromConfig(awsCfg), stationConnector)
-		}
 		if cfg.ShippitReaderRole != "" {
 			carrierSecretStore = carriersecrets.NewTenantParameterReader(carrierSecretStore, sts.NewFromConfig(awsCfg), cfg.ShippitReaderRole, "ap-south-1", "737498657979", "development")
+		}
+		if target != "" {
+			carrierSecretStore = shippingconnect.NewStripeStore(carrierSecretStore, sts.NewFromConfig(awsCfg), stationConnector, target)
 		}
 		if cfg.ShippitProvisionerURL != "" {
 			remote, remoteErr := shippingconnect.NewRemote(cfg.ShippitProvisionerURL, awssign.NewTransport(nil, awsCfg.Credentials, "ap-south-1"))
@@ -1263,7 +1268,7 @@ func main() {
 		shippingSettingsHandler := admin.NewShippingSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
 			WithShippitSandbox(shippitSandbox).
 			WithShippitConnector(shippitConnector).
-			WithStationConnector(stationConnector).
+			WithStationConnector(stationConnector, target).
 			WithManagedShipping(managedShipping).
 			WithManualDelivery(cfg.ManualDelivery).
 			WithSecretStore(carrierSecretStore)

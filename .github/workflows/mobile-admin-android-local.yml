@@ -71,11 +71,12 @@ jobs:
           # bundle task and fails the build without a token.
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           PROFILE: ${{ inputs.profile }}
+          MOBILE_ADMIN_GOOGLE_SERVICES_JSON: ${{ secrets.MOBILE_ADMIN_GOOGLE_SERVICES_JSON }}
         run: |
           ext=apk
           [ "$PROFILE" = production ] && ext=aab
           out="$RUNNER_TEMP/mark8ly-admin.$ext"
-          eas build --local --platform android \
+          bash ../../scripts/with-android-config.sh eas build --local --platform android \
             --profile "$PROFILE" \
             --non-interactive \
             --output "$out"

@@ -77,7 +77,7 @@ claims yourself (one earlier finding was a false positive).
 - **Metro:** real mode on :8081 (`npx expo start --dev-client --port 8081`, NO demo flag — a stale
   demo metro silently serves the demo bundle). May have died; restart from `apps/mobile-admin`.
 - **Test creds** (tenant `MP-Internal-e986p`, Bondi store): `demo@mark8ly.com` / `Admin@123`.
-  The `mahesh.sangawar@gmail.com/Admin@1234` in `e2e_test_state.md` is **STALE**.
+  The old test login in the handoff notes is **STALE**.
 - **Mint a token** (API key is public-by-design, in the gitignored plist):
   ```bash
   cd apps/mobile-admin

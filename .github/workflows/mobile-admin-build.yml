@@ -43,22 +43,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: EAS build (mobile-admin)
+  ios:
+    if: github.event_name == 'workflow_dispatch' && inputs.platform == 'ios'
     uses: tesserix/tesserix-workflows/.github/workflows/expo-eas-build.yml@v2.2.1
     with:
       working_directory: apps/mobile-admin
       install_directory: .
       lockfile_path: package-lock.json
       node_version: "26"
-      # A tag push builds ANDROID only: mobile-admin-ios-release.yml answers
-      # the same tag with a local iOS build, and leaving this at 'all' would
-      # build and submit iOS twice — once here on EAS quota, once there for
-      # free — racing each other to TestFlight with the same build number.
-      platform: ${{ inputs.platform || 'android' }}
-      profile: ${{ inputs.profile || 'production' }}
+      platform: ios
+      profile: ${{ inputs.profile }}
       no_wait: true
-      auto_submit: ${{ github.event_name == 'push' || inputs.submit }}
+      auto_submit: ${{ inputs.submit }}
     secrets:
       expo_token: ${{ secrets.EXPO_TOKEN }}
       package_read_token: ${{ secrets.GHCR_PAT }}
+
+  android:
+    if: github.event_name == 'push' || inputs.platform != 'ios'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GHCR_PAT }}
+      - uses: expo/expo-github-action@eab7a230208c952974db8c3245cfd78402c7b385 # v9
+        with:
+          eas-version: 22.2.0
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Queue Android or combined cloud build
+        working-directory: apps/mobile-admin
+        env:
+          MOBILE_ADMIN_GOOGLE_SERVICES_JSON: ${{ secrets.MOBILE_ADMIN_GOOGLE_SERVICES_JSON }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PLATFORM: ${{ inputs.platform || 'android' }}
+          PROFILE: ${{ inputs.profile || 'production' }}
+          AUTO_SUBMIT: ${{ github.event_name == 'push' || inputs.submit }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$AUTO_SUBMIT" == true ]]; then args+=(--auto-submit); fi
+          bash ../../scripts/with-android-config.sh eas build \
+            --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait "${args[@]}"

@@ -52,14 +52,9 @@ jobs:
       # single root lockfile, and the app resolves @repo/* through it.
       install_directory: .
       lockfile_path: package-lock.json
-      # Node 24 is REQUIRED and is not a style choice. On Node 22 the Expo
-      # config plugins die with `SyntaxError: Unexpected token 'typeof'`, and
-      # NativeWind's Tailwind fork can hang Metro forever at 0% CPU with no
-      # output (it resolves only on `message`, with no error/exit handler).
-      # The sibling cloud workflow passes "22" harmlessly because prebuild and
-      # Metro run on EAS's servers there; in a LOCAL build they run HERE.
-      # Root package.json pins `engines: { node: ">=24" }`.
-      node_version: "24"
+      # Keep the local Expo build on the same LTS as the web gates.
+      # Node 22 failed to load Expo config plugins and could hang Metro.
+      node_version: "26"
       profile: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'production' }}
       # The callee only submits the profile named here. Name the chosen
       # store profile so a dev-testflight build reaches TestFlight too; for

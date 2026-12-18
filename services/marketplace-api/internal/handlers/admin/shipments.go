@@ -2458,11 +2458,20 @@ func (h *ShipmentsHandler) AdvanceShipmentFromTracking(
 	if newStatus == "delivered" {
 		fields["delivered_at"] = now
 	}
-	if err := h.db.WithContext(ctx).
-		Table("shipments").
-		Where("id = ?", rec.ID).
-		Updates(fields).Error; err != nil {
-		return false, fmt.Errorf("shipments: update status: %w", err)
+	update := h.db.WithContext(ctx).Table("shipments").Where("id = ?", rec.ID)
+	if rec.Carrier == "shippit" {
+		if rec.Status == "delivered" || rec.Status == "cancelled" {
+			return false, nil
+		}
+		// A poll and a webhook may have read the same old status concurrently.
+		update = update.Where("tenant_id=? AND store_id=? AND order_id=? AND carrier='shippit' AND status=?", rec.TenantID, rec.StoreID, rec.OrderID, rec.Status)
+	}
+	result := update.Updates(fields)
+	if result.Error != nil {
+		return false, fmt.Errorf("shipments: update status: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return false, nil
 	}
 	rec.Status = newStatus
 

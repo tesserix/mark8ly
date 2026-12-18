@@ -8,6 +8,7 @@ const { connect, refresh } = vi.hoisted(() => ({
 }));
 vi.mock("@/app/(admin)/settings/shipping/shippit-actions", () => ({
   connectShippit: connect,
+  enableShippitTracking: vi.fn().mockResolvedValue(false),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 import { ShippitConnection } from "./ShippitConnection";
@@ -142,4 +143,32 @@ it("keeps the key field unavailable without an Australian pickup warehouse", asy
     screen.getByRole("link", { name: "Add an Australian warehouse" }),
   ).toHaveAttribute("href", "#warehouses");
   expect(screen.queryByLabelText("Shippit staging API key")).toBeNull();
+});
+
+it("allows only an owner to set up tracking for a ready connection", async () => {
+  const { rerender } = render(
+    <ShippitConnection
+      warehouses={warehouses}
+      editable={false}
+      available
+      existing={{ enabled: true } as never}
+    />,
+  );
+  expect(
+    screen.queryByRole("button", { name: "Set up tracking updates" }),
+  ).toBeNull();
+  rerender(
+    <ShippitConnection
+      warehouses={warehouses}
+      editable
+      available
+      existing={{ enabled: true } as never}
+    />,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Set up tracking updates" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /could not confirm/i,
+  );
 });

@@ -822,6 +822,7 @@ func main() {
 	// route when it's still nil, so Storefront-only builds don't mount
 	// the webhook.
 	var delhiveryWebhookHandler *public.DelhiveryWebhookHandler
+	var shippitWebhook gin.HandlerFunc
 	// taxService is declared at outer scope so the revalidation cron (which
 	// runs in both modes) can reference it. Constructed inside the admin
 	// branch when the registry + handler dependencies are wired.
@@ -1315,6 +1316,9 @@ func main() {
 		refundCoordinator = refundCoordinator.WithShipmentCanceller(cancelShipmentsAsync)
 		if !cfg.ManualDelivery {
 			trackingSync = shipmentsHandler.RunTrackingSync
+			if cfg.ShippitStoreID != "" && shippitConnector != nil {
+				shippitWebhook = shippingSettingsHandler.ShippitWebhook(shipmentsHandler)
+			}
 		}
 		// enabled=true like cmd/refund-sweep-cron: the sweep is the recovery path
 		// for the REFUND_GATEWAY_ENABLED kill switch.
@@ -3376,6 +3380,9 @@ func main() {
 			return err
 		}).Register(r.Group("/internal"), cfg.InternalAuthSecret)
 		internalsvc.NewTenantCountHandler(tenantCounts(conn)).Register(r.Group("/internal"), cfg.InternalAuthSecret)
+		if shippitWebhook != nil {
+			r.POST("/webhooks/shippit/:connection", shippitWebhook)
+		}
 		if stripeBillingWebhookHandler != nil {
 			r.POST("/webhooks/stripe-billing", stripeBillingWebhookHandler)
 		}
@@ -3555,6 +3562,9 @@ func main() {
 			// storefront engine had it, so admin → admin-flavor calls
 			// 404'd and the custom-domain admin URL was unreachable.
 			engine.GET("/api/v1/storefront/resolve-domain", domainsHandler.ResolveDomain)
+			if shippitWebhook != nil {
+				engine.POST("/webhooks/shippit/:connection", shippitWebhook)
+			}
 			if stripeBillingWebhookHandler != nil {
 				engine.POST("/webhooks/stripe-billing", stripeBillingWebhookHandler)
 			}

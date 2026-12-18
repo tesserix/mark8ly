@@ -1,5 +1,6 @@
 "use server";
 
+import { configureShippitTracking } from "@/lib/api/settings-api";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -41,4 +42,14 @@ export async function connectShippit(
   });
   if (result.ok) revalidatePath("/settings/shipping");
   return result;
+}
+
+export async function enableShippitTracking(): Promise<boolean> {
+  const h = await headers();
+  const storeId = await resolveStoreId();
+  const userId = h.get("x-session-user-id");
+  const tenantId = h.get("x-session-tenant-id");
+  if (!storeId || !tenantId || !userId || h.get("x-session-role") !== "owner")
+    return false;
+  return configureShippitTracking(storeId, { tenantId, userId });
 }

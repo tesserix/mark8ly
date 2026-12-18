@@ -102,3 +102,9 @@ func TestShippitLabelRedirectDoesNotReachAnotherHost(t *testing.T) {
 	require.Equal(t, 3, calls)
 	require.NotContains(t, err.Error(), "synthetic-private-key")
 }
+
+func TestShippitDamageAndLossAreExceptions(t *testing.T) {
+	for _, status := range []string{"lost", "damaged"} {
+		require.Equal(t, "exception", shippitStatus(status))
+	}
+}

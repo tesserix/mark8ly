@@ -4,7 +4,10 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Warehouse } from "@/lib/api/warehouses-api";
 import type { ShippingConfig } from "@/lib/api/settings-api";
-import { connectShippit } from "@/app/(admin)/settings/shipping/shippit-actions";
+import {
+  connectShippit,
+  enableShippitTracking,
+} from "@/app/(admin)/settings/shipping/shippit-actions";
 
 type Props = {
   warehouses: Warehouse[];
@@ -18,6 +21,9 @@ export function ShippitConnection({
   available,
   existing,
 }: Props) {
+  const [tracking, setTracking] = useState<"idle" | "configured" | "error">(
+    "idle",
+  );
   const [secure, setSecure] = useState(false);
   useEffect(() => setSecure(window.location.protocol === "https:"), []);
   const router = useRouter();
@@ -104,6 +110,52 @@ export function ShippitConnection({
           )}
           {enabled ? (
             <>
+              {editable && available && (
+                <div className="space-y-2">
+                  <p>
+                    Receive tracking updates from Shippit. This adds one webhook
+                    for this store and asks Shippit to omit delivery addresses
+                    and receiver details. Existing webhooks are preserved.
+                  </p>
+                  {tracking === "configured" ? (
+                    <p role="status">
+                      Tracking webhook configured. Check a shipment in Orders to
+                      confirm delivery of updates.
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+                      disabled={pending}
+                      onClick={() =>
+                        startTransition(async () => {
+                          setTracking("idle");
+                          try {
+                            setTracking(
+                              (await enableShippitTracking())
+                                ? "configured"
+                                : "error",
+                            );
+                          } catch {
+                            setTracking("error");
+                          }
+                        })
+                      }
+                    >
+                      {pending
+                        ? "Checking tracking…"
+                        : "Set up tracking updates"}
+                    </button>
+                  )}
+                  {tracking === "error" && (
+                    <p role="alert">
+                      Could not confirm the webhook. Check Shippit permissions
+                      and the six-webhook limit. You can still refresh tracking
+                      from Orders.
+                    </p>
+                  )}
+                </div>
+              )}
               <h5 className="font-medium">Check your connection</h5>
               <ol className="list-decimal pl-5 space-y-1">
                 <li>

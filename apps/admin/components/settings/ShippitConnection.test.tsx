@@ -115,6 +115,7 @@ it("guides owners through staging, matching a pickup location and checking check
   expect(
     screen.getByRole("link", { name: "Open Shippit staging" }),
   ).toHaveAttribute("href", "https://app.staging.shippit.com/");
+  expect(screen.getByText(/Billing Settings/)).toBeInTheDocument();
   expect(screen.queryByLabelText("Shippit staging API key")).toBeNull();
   await userEvent.click(
     screen.getByRole("button", { name: "Choose pickup location" }),
@@ -123,6 +124,10 @@ it("guides owners through staging, matching a pickup location and checking check
   await userEvent.click(
     screen.getByRole("button", { name: "Continue to API key" }),
   );
+  expect(
+    screen.getByText(/Settings → Integrations → API keys/),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/Klaviyo/)).toBeInTheDocument();
   await userEvent.type(
     screen.getByLabelText("Shippit staging API key"),
     "synthetic-only",

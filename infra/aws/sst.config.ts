@@ -1070,10 +1070,7 @@ export default $config({
                 "rsync -a --ignore-existing $T/node_modules/ .open-next/server-functions/default/node_modules/ && rm -rf $T",
             }
           : {}),
-        // Lambda supports Node 26. SST 4.17.2 passes this value through
-        // to Lambda but its server runtime union still ends at Node 24.
-        // @ts-expect-error Remove once SST includes nodejs26.x in SsrSiteArgs.
-        server: { runtime: "nodejs26.x", architecture: "arm64", layers: [ssmLayer] },
+        server: { runtime: "nodejs24.x", architecture: "arm64", layers: [ssmLayer] },
         ...("router" in where ? {} : { edge: { viewerRequest: { injection: originInjection } } }),
         environment: {
           ...env,

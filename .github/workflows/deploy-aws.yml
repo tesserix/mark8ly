@@ -101,7 +101,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         if: steps.infra.outputs.present == 'true'
         with:
-          node-version: "26"
+          node-version: "24"
           cache: npm
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         if: steps.infra.outputs.present == 'true'

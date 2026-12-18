@@ -70,3 +70,25 @@ func TestFallbackChain_OrderAndRecovery(t *testing.T) {
 		}
 	}
 }
+
+func TestNewFromConfig_LeadSenderGoesFirst(t *testing.T) {
+	log := slog.Default()
+	ses := &recordingSender{}
+
+	// SES alone (no keys) is the bare lead, not a LogSender.
+	if got := NewFromConfig(nil, "", log, ses); got != Sender(ses) {
+		t.Fatalf("lead with no keys: got %T, want the lead sender", got)
+	}
+
+	// SES first, the keyed provider as per-message fallback.
+	chain, ok := NewFromConfig(map[string]string{ProviderResend: "re"}, "", log, ses).(*FallbackSender)
+	if !ok {
+		t.Fatal("lead + resend key: want *FallbackSender")
+	}
+	if len(chain.providers) != 2 || chain.providers[0] != Sender(ses) {
+		t.Fatalf("chain = %v, want [lead, resend]", chain.providers)
+	}
+	if _, ok := chain.providers[1].(*ResendSender); !ok {
+		t.Fatalf("fallback = %T, want *ResendSender", chain.providers[1])
+	}
+}

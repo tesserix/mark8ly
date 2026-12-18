@@ -60,13 +60,20 @@ func nameOf(s Sender) string {
 //   - 1 provider configured   → that provider alone (warn: no fallback)
 //   - none configured         → LogSender (dev / CI — no emails sent)
 //
+// lead senders (SES on AWS, which needs no key) go before every keyed
+// provider, so the keyed ones become their per-message fallback.
+//
 // Every mailer renders before this layer, so emails are identical on all
 // providers and reordering is purely a config change.
-func NewFromConfig(keys map[string]string, order string, log *slog.Logger) Sender {
+func NewFromConfig(keys map[string]string, order string, log *slog.Logger, lead ...Sender) Sender {
 	var (
 		chain []Sender
 		names []string
 	)
+	for _, s := range lead {
+		chain = append(chain, s)
+		names = append(names, nameOf(s))
+	}
 	for _, name := range resolveOrder(order, log) {
 		if keys[name] == "" {
 			continue

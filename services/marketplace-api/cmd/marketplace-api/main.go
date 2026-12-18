@@ -17,6 +17,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/notify"
 	platformserver "github.com/mark8ly/marketplace-api/internal/platform/server"
@@ -910,21 +911,22 @@ func main() {
 	// local/dev still exercises the full dispatch path without a provider
 	// account. New providers plug in here: add the key to this map after
 	// registering the adapter in internal/email/providers.go.
+	keys := map[string]string{
+		email.ProviderSendGrid: cfg.SendGridAPIKey,
+		email.ProviderResend:   cfg.ResendAPIKey,
+	}
 	var emailSender email.Sender
 	if cfg.EmailPrimaryProvider == email.ProviderSES {
-		// AWS: the task or function role sends through SES; no fallback chain.
+		// AWS: the task or function role sends through SES; every keyed
+		// provider (Resend) is its per-message fallback.
 		sesSender, err := newSESEmail(context.Background())
 		if err != nil {
 			log.Error("email: ses client", "err", err)
 			os.Exit(1)
 		}
-		log.Info("email: sending through SES")
-		emailSender = sesSender
+		emailSender = email.NewFromConfig(keys, "", log, sesSender)
 	} else {
-		emailSender = email.NewFromConfig(map[string]string{
-			email.ProviderSendGrid: cfg.SendGridAPIKey,
-			email.ProviderResend:   cfg.ResendAPIKey,
-		}, cfg.EmailPrimaryProvider, log)
+		emailSender = email.NewFromConfig(keys, cfg.EmailPrimaryProvider, log)
 	}
 
 	// Development: only allowlisted recipients (it carries a copy of prod data).
@@ -2430,6 +2432,20 @@ func main() {
 			sendWorker.Run(workerCtx)
 		}()
 		log.Info("campaign: send worker started")
+	}
+
+	// SES bounces and complaints (SES → SNS → SQS) update email_sends through
+	// the same Applier as the Resend webhook.
+	if (m == mode.Admin || m == mode.Both) && cfg.RunWorkers && cfg.MailEventsQueueURL != "" && conn != nil {
+		awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
+		if err != nil {
+			log.Error("emailevents: aws config; SES events consumer not started", "err", err)
+		} else {
+			w := emailevents.NewQueueWorker(sqs.NewFromConfig(awsCfg), cfg.MailEventsQueueURL,
+				emailevents.NewApplier(conn, log).Apply, log)
+			go w.Run(workerCtx)
+			log.Info("emailevents: SES events consumer started")
+		}
 	}
 
 	// Outbox publisher — runs in admin and both modes because admin owns

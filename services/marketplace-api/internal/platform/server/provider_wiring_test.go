@@ -185,6 +185,12 @@ func TestSelectEmailSender(t *testing.T) {
 	} else if _, ok := s.(*notification.SESSender); !ok {
 		t.Errorf("ses gave %T, want *notification.SESSender", s)
 	}
+	// SES first, the Resend key as its per-message fallback.
+	if s, err := selectEmailSender(&config.Config{EmailProvider: "ses", ResendAPIKey: "re"}, log); err != nil {
+		t.Fatalf("ses+resend: %v", err)
+	} else if _, ok := s.(*notification.FallbackSender); !ok {
+		t.Errorf("ses with a resend key gave %T, want *notification.FallbackSender", s)
+	}
 	// Empty keeps the keyed chain; with no keys that is the log sender (GKE dev).
 	if s, err := selectEmailSender(&config.Config{}, log); err != nil {
 		t.Fatalf("default: %v", err)

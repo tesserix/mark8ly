@@ -23,6 +23,7 @@ type Config struct {
 	StationProvisionerURL string `envconfig:"SHIPSTATION_PROVISIONER_URL"`
 	StationStage          string `envconfig:"SHIP_STAGE"`
 	ManualDelivery        bool   `envconfig:"MANUAL_DELIVERY" default:"true"`
+	ShippitStoreID        string `envconfig:"SHIPPIT_STORE_ID"`
 	ShippitProvisionerURL string `envconfig:"SHIPPIT_PROVISIONER_URL"`
 	ShippitReaderRole     string `envconfig:"SHIPPIT_READER_ROLE"`
 	Env                   string `envconfig:"ENV" default:"dev"`

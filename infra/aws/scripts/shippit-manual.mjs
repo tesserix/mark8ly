@@ -18,8 +18,10 @@ export function shippitManualDeployment(stage, manifest, { region, account }) {
     throw new Error(
       "Shippit manual setup is development-only pending provider acceptance",
     );
+  if (config.enabled && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(config.store_id))
+    throw new Error("A single development pilot store is required");
   const prefix = `/mark8ly/${stage}`;
-  const credentialARN = `arn:aws:ssm:${region}:${account}:parameter${prefix}/tenants/*/shipping/*/*/shippit/test/*/api-key`;
+  const credentialARN = `arn:aws:ssm:${region}:${account}:parameter${prefix}/tenants/*/shipping/${config.store_id}/*/shippit/test/*/api-key`;
   const readerRole = `arn:aws:iam::${account}:role/mark8ly-${stage}-shippit-reader`;
   const writerRole = `arn:aws:iam::${account}:role/mark8ly-${stage}-shippit-writer`;
   return {
@@ -28,7 +30,7 @@ export function shippitManualDeployment(stage, manifest, { region, account }) {
     readerRole,
     writerRole,
     credentialARN,
-    environment: config.enabled ? { SHIPPIT_READER_ROLE: readerRole } : {},
+    environment: config.enabled ? { SHIPPIT_READER_ROLE: readerRole, SHIPPIT_STORE_ID: config.store_id } : {},
     readerPermissions: config.enabled
       ? [{ actions: ["sts:AssumeRole"], resources: [readerRole] }]
       : [],

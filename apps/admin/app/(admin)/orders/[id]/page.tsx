@@ -14,6 +14,8 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout";
 import { OrderActionsBar } from "@/components/orders/OrderActionsBar";
 import { OrderArtworkPanel } from "@/components/orders/OrderArtworkPanel";
+import { ShipStationExport } from "@/components/orders/ShipStationExport";
+import { listShippingConfigs } from "@/lib/api/settings-api";
 import { MarkShippedPanel } from "@/components/orders/MarkShippedPanel";
 import { ShippingLabelPanel } from "@/components/orders/ShippingLabelPanel";
 import { OrderAddressCard } from "@/components/orders/OrderAddressCard";
@@ -68,6 +70,10 @@ export default async function OrderDetailPage({ params }: PageProps) {
   });
   const manualDelivery = delivery?.manual_delivery ?? true;
   const ownDelivery = manualDelivery || order.shipping_carrier === "own";
+  const canExport = role === "owner" && !manualDelivery && !shipment &&
+    order.shipping_carrier === "own" && order.status === "confirmed" && order.payment_status === "paid" &&
+    (await listShippingConfigs(currentStore.id, { userId, tenantId }).catch(() => []))
+      .some(cfg => cfg.provider === "shipengine" && cfg.mode === "live" && !cfg.simulation);
   const couriers = delivery?.couriers ?? [];
 
   return (
@@ -137,6 +143,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
               {ownDelivery ? (
                 delivery ? (
                   <WriteControls route="/orders/[id]">
+                    {canExport && <ShipStationExport key={order.id} storeId={currentStore.id} orderId={order.id} />}
                     <MarkShippedPanel
                       key={`${currentStore.id}:${order.id}`}
                       storeId={currentStore.id}

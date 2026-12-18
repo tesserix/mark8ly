@@ -341,6 +341,9 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 				// handler so a deployment without shipping wired stays
 				// route-clean. Handler/service/DTO shared with web.
 				if deps.ShipmentsHandler != nil {
+					orders.POST("/:id/shipstation",
+						deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+						deps.ShipmentsHandler.ExportStationOrder)
 					orders.POST("/:id/shipments",
 						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
 						deps.ShipmentsHandler.Create)

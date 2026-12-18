@@ -2,6 +2,7 @@ package storefront
 
 import (
 	"context"
+	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"slices"
 
 	"github.com/mark8ly/marketplace-api/internal/shipping"
@@ -15,8 +16,9 @@ func loadCarrierConnections(ctx context.Context, db *gorm.DB, catalog *shipping.
 		return nil, err
 	}
 	out := make([]carrierConfigRow, 0, len(configs))
+	hasStation := slices.ContainsFunc(configs, realStation)
 	for _, cfg := range configs {
-		if !cfg.Enabled {
+		if !cfg.Enabled || (hasStation && shipping.IsSimulatedProvider(cfg.Provider)) {
 			continue
 		}
 		row := carrierConfigRow{ID: cfg.ID.String(), TenantID: cfg.TenantID.String(), Provider: cfg.Provider, APIKey: cfg.APIKey, SecretKey: cfg.SecretKey,
@@ -34,4 +36,9 @@ func loadCarrierConnections(ctx context.Context, db *gorm.DB, catalog *shipping.
 // merchant carrier support. Real connections still require country approval.
 func eligibleShippingConnection(provider string, carriers []string) bool {
 	return provider == "mark8ly_mock_shipengine" || slices.Contains(carriers, shipping.AdapterProvider(provider))
+}
+
+// A paused real account must not silently offer simulated rates.
+func realStation(cfg shipping.CarrierConfig) bool {
+	return cfg.Provider == "shipengine" && cfg.Mode == "live" && carriersecrets.StationReferenceMatches(cfg.APIKey, cfg.TenantID.String(), cfg.StoreID.String())
 }

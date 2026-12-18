@@ -136,7 +136,7 @@ const CATEGORIES: ReadonlyArray<FaqCategory> = [
       {
         question: "Which payment processors do you support?",
         answer:
-          "Stripe for cards internationally, and Razorpay for merchants selling in India — which covers UPI, wallets, and local cards, not just international cards. You connect one from Settings → Payments; customers never leave your storefront to pay.",
+          "Stripe for cards internationally, and Razorpay for merchants selling in India — which covers UPI, wallets, and local cards, not just international cards. Open Settings → Payments and choose a provider. For Stripe, follow the setup steps and verify your account. Customers pay on Stripe Checkout and return to your store.",
       },
       {
         question: "Can I accept UPI payments if I’m selling in India?",

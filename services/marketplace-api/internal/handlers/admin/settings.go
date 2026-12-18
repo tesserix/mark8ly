@@ -156,6 +156,7 @@ func (PaymentGatewayConfig) TableName() string { return "payment_gateway_configs
 
 // PaymentSettingsHandler provides CRUD for per-store payment gateway configs.
 type PaymentSettingsHandler struct {
+	notices     setupNotifications
 	db          *gorm.DB
 	countryRepo country.Repository
 	audit       *audit.Emitter // optional — nil-safe
@@ -167,10 +168,7 @@ type PaymentSettingsHandler struct {
 	// deployments remain buildable.
 	secretStore carriersecrets.Store
 	logger      *slog.Logger
-	// webhookProvisioner + publicAPIBase auto-register the store's Stripe
-	// webhook endpoint on save. Nil/empty disables it, leaving the manual
-	// dashboard flow — never a hard failure, because a saved API key is
-	// still useful without one.
+	// When wired, require the destination and its signing secret before saving.
 	webhookProvisioner *stripewebhook.Provisioner
 	publicAPIBase      string
 	// razorpayBaseURL overrides Razorpay's API host for the key check (tests).
@@ -435,10 +433,11 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 	storeUUID, _ := uuid.Parse(store.ID)
 	tenantUUID, _ := uuid.Parse(store.TenantID)
 
-	// Route credentials through the carriersecrets.Store when wired
-	// (production: GCP SM via HybridStore; dev/CI fallback: inline
-	// ciphertext via InlineStore). Without a store, the legacy
-	// Encryptor path keeps old deployments building.
+	if provider == "stripe" {
+		defer func() {
+			h.notices.saved(c.Request.Context(), tenantUUID, storeUUID, "Stripe", req.IsActive, c.Writer.Status() == http.StatusOK)
+		}()
+	}
 	credentialContext := func(field string) context.Context {
 		return carriersecrets.ForStripe(c.Request.Context(), provider, store.TenantID, store.ID, req.Mode, field)
 	}
@@ -491,10 +490,41 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 		IsActive:               req.IsActive,
 	}
 
+	var previous PaymentGatewayConfig
 	result := h.db.WithContext(c.Request.Context()).
 		Where("store_id = ? AND provider = ?", storeUUID, provider).
-		First(&PaymentGatewayConfig{})
+		First(&previous)
 
+	// Commit both references together. Never activate an incomplete connection
+	// or displace a working one when Stripe or secure storage fails.
+	webhookStatus := ""
+	if provider == "stripe" && h.webhookProvisioner != nil && (result.Error == nil || errors.Is(result.Error, gorm.ErrRecordNotFound)) {
+		if h.publicAPIBase == "" {
+			c.AbortWithStatusJSON(503, gin.H{"error": "webhook_unavailable", "message": "Stripe webhook setup is unavailable. Contact support."})
+			return
+		}
+		haveSecret := webhookSecretEnc != "" || (!webhookTouched && previous.Mode == req.Mode && previous.WebhookSecretEncrypted != "")
+		endpoint := stripewebhook.EndpointURL(h.publicAPIBase, store.Slug)
+		res, err := h.webhookProvisioner.Ensure(c.Request.Context(), provisioningSecretFor(provider, req), endpoint, haveSecret, nil)
+		if errors.Is(err, stripewebhook.ErrMissingSigningSecret) {
+			c.AbortWithStatusJSON(409, gin.H{"error": "webhook_secret_required", "message": "This Stripe destination already exists. Enter its webhook signing secret and save again."})
+			return
+		}
+		if err != nil {
+			c.AbortWithStatusJSON(502, gin.H{"error": "webhook_setup_failed", "message": "Stripe setup was not saved. Check the API key, webhook permissions and destination events."})
+			return
+		}
+		if res.Secret != "" {
+			webhookSecretEnc, err = h.putCredential(credentialContext("webhook_secret"), store.TenantID, provider, "webhook_secret", res.Secret)
+			if err != nil {
+				c.AbortWithStatusJSON(502, gin.H{"error": "webhook_storage_failed", "message": "Stripe created a destination but Mark8ly could not secure the signing secret. Use the existing destination’s signing secret when retrying."})
+				return
+			}
+			cfg.WebhookSecretEncrypted = webhookSecretEnc
+			webhookTouched = true
+		}
+		webhookStatus = string(res.Action)
+	}
 	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
 		cfg.ID = uuid.New()
 		if err := h.db.WithContext(c.Request.Context()).Create(&cfg).Error; err != nil {
@@ -549,25 +579,17 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 			First(&cfg)
 	}
 
-	// Auto-provision the Stripe webhook so the merchant never has to open
-	// the Stripe dashboard. Without it, payment succeeds at Stripe and the
-	// order stays Pending forever — and nothing surfaces, because the
-	// webhook handler answers 200 even when it rejects an unverifiable
-	// event, so Stripe reports delivery as successful.
-	//
-	// Best-effort: the credentials are already saved and useful, so a
-	// Stripe outage here must not fail the save.
-	webhookStatus := h.provisionStripeWebhook(c, store.Slug, provider, req, cfg)
-
 	h.audit.Emit(c, audit.Event{
 		Action:       "payment_provider.updated",
 		ResourceType: "payment_provider",
 		ResourceID:   provider,
 		Severity:     audit.SeverityWarning,
 		Metadata: map[string]any{
-			"provider":  provider,
-			"mode":      req.Mode,
-			"is_active": req.IsActive,
+			"provider":       provider,
+			"mode":           req.Mode,
+			"connection":     "keys",
+			"webhook_status": webhookStatus,
+			"is_active":      req.IsActive,
 		},
 	})
 	resp := gin.H{"data": h.toPaymentResponse(c.Request.Context(), cfg)}
@@ -595,71 +617,6 @@ func provisioningSecretFor(provider string, req paymentUpsertRequest) string {
 		return ""
 	}
 	return strings.TrimSpace(req.APIKey)
-}
-
-// provisionStripeWebhook registers (or confirms) the store's Stripe webhook
-// endpoint and persists the signing secret Stripe returns.
-//
-// Returns a short status for the response, or "" when provisioning does not
-// apply. Never returns an error: the payment config is already saved, and
-// telling a merchant their save failed because a webhook call timed out
-// would be worse than leaving them the manual path.
-func (h *PaymentSettingsHandler) provisionStripeWebhook(
-	c *gin.Context, storeSlug, provider string, req paymentUpsertRequest, cfg PaymentGatewayConfig,
-) string {
-	if provider != "stripe" || h.webhookProvisioner == nil || h.publicAPIBase == "" {
-		return ""
-	}
-	// Stripe's sk_… lives in api_key, NOT secret_key: Stripe has only one
-	// non-webhook secret, so PaymentConfigForm relabels the API key field
-	// "Secret API key" and hides the Secret key field entirely. Keying off
-	// req.SecretKey meant this never ran for the one provider it exists
-	// for.
-	//
-	// The plaintext key is only in hand when the caller just sent it; we
-	// deliberately do not read it back out of the secret store to
-	// re-provision on an unrelated save.
-	stripeSecret := provisioningSecretFor(provider, req)
-	if stripeSecret == "" {
-		return ""
-	}
-
-	ctx := c.Request.Context()
-	endpoint := stripewebhook.EndpointURL(h.publicAPIBase, storeSlug)
-	// A merchant-supplied secret on this same request wins — they are
-	// telling us which endpoint to verify against.
-	haveSecret := cfg.WebhookSecretEncrypted != "" ||
-		(req.WebhookSecret != nil && *req.WebhookSecret != "")
-
-	res, err := h.webhookProvisioner.Ensure(ctx, stripeSecret, endpoint, haveSecret, nil)
-	if err != nil {
-		h.logger.Warn("payment: stripe webhook provisioning failed",
-			"store", storeSlug, "endpoint", endpoint, "err", err)
-		return "failed"
-	}
-	if res.Secret == "" {
-		return string(res.Action)
-	}
-
-	enc, err := h.putCredential(carriersecrets.ForStripe(ctx, provider, cfg.TenantID.String(), cfg.StoreID.String(), cfg.Mode, "webhook_secret"), cfg.TenantID.String(), provider, "webhook_secret", res.Secret)
-	if err != nil {
-		// The endpoint now exists but we cannot verify its events. Log
-		// loudly: this is the state that looks healthy from Stripe.
-		h.logger.Error("payment: stripe webhook secret could not be encrypted",
-			"store", storeSlug, "endpoint_id", res.EndpointID, "err", err)
-		return "failed"
-	}
-	if err := h.db.WithContext(ctx).
-		Model(&PaymentGatewayConfig{}).
-		Where("id = ?", cfg.ID).
-		Update("webhook_secret_encrypted", enc).Error; err != nil {
-		h.logger.Error("payment: stripe webhook secret could not be stored",
-			"store", storeSlug, "endpoint_id", res.EndpointID, "err", err)
-		return "failed"
-	}
-	h.logger.Info("payment: stripe webhook provisioned",
-		"store", storeSlug, "action", string(res.Action), "endpoint_id", res.EndpointID)
-	return string(res.Action)
 }
 
 // putCredential routes a plaintext credential through the wired Store,
@@ -798,6 +755,20 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 		return
 	}
 
+	if provider == "stripe" && h.webhookProvisioner != nil {
+		result := testConnectionResponse{Error: "Check the saved Stripe key, webhook signing secret, destination status and subscribed events."}
+		resolve := func(field, ref string) (string, error) {
+			return h.resolveCredential(carriersecrets.ForStripe(c.Request.Context(), provider, store.TenantID, store.ID, cfg.Mode, field), ref)
+		}
+		key, keyErr := resolve("api_key", cfg.APIKeyEncrypted)
+		signing, signErr := resolve("webhook_secret", cfg.WebhookSecretEncrypted)
+		if keyErr == nil && signErr == nil && strings.HasPrefix(signing, "whsec_") && h.publicAPIBase != "" && h.webhookProvisioner.Verify(c.Request.Context(), key, stripewebhook.EndpointURL(h.publicAPIBase, store.Slug)) == nil {
+			result = testConnectionResponse{Success: true}
+		}
+		c.JSON(http.StatusOK, gin.H{"data": result})
+		return
+	}
+
 	// Other providers: only checks a key is stored.
 	resp := testConnectionResponse{Success: true}
 	if cfg.APIKeyEncrypted == "" {
@@ -818,6 +789,7 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 // It delegates to the shipping.Repository for actual DB ops since that repo
 // already has full carrier-config CRUD.
 type ShippingSettingsHandler struct {
+	notices          setupNotifications
 	stationSetup     stationAccount
 	stationConnector shippingconnect.Connector
 	manualDelivery   bool
@@ -1242,6 +1214,11 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 	apiKeyEnc := existing.APIKeyEncrypted
 	var setup *shipping.ShipStationSetup
 	if provider == "shipengine" {
+		if !checkOnly && !req.CheckStation {
+			defer func() {
+				h.notices.saved(c.Request.Context(), tenantUUID, storeUUID, "ShipStation", req.IsActive, c.Writer.Status() == http.StatusOK)
+			}()
+		}
 		var proceed bool
 		apiKeyEnc, setup, proceed = h.prepareStation(c, store, req, existing)
 		if !proceed {

@@ -3,7 +3,6 @@
 import argparse
 import json
 import pathlib
-import secrets
 import subprocess
 import sys
 import urllib.request
@@ -44,7 +43,7 @@ status = run('status')
 if status['api_url'] != 'https://admin.dev.mark8ly.com' or status['store']['slug'] != 'new-demo-store':
     sys.exit('Refusing to modify another store or environment. Login to new-demo-store-admin.dev.mark8ly.com first.')
 if not args.apply:
-    print(json.dumps(dict(store=status['store']['slug'], plan=['general/theme', 'branding/logo/hero', 'warehouse', 'delivery', 'test providers', '2 categories', '3 products with uploaded images', '6 published pages', 'read-back verification'], next='Run again with --apply')))
+    print(json.dumps(dict(store=status['store']['slug'], plan=['general/theme', 'branding/logo/hero', 'warehouse', 'delivery', '2 categories', '3 products with uploaded images', '6 published pages', 'read-back verification'], next='Run again with --apply')))
     sys.exit(0)
 
 # Assets are public sample photographs, not private merchant media.
@@ -86,13 +85,6 @@ if not any(c['name'] == 'CLI Demo Local Courier' for c in settings['couriers']):
 providers = read('settings/supported-providers')['data']
 if providers['currency_code'] != 'AUD':
     sys.exit('This fixture expects the Australian development store')
-# The generated values are deliberately nonfunctional dummy values. Never use this
-# fixture to replace a previously configured provider or real merchant credential.
-payments = read('settings/payments')['data']
-if not any(c['provider'] == 'stripe' for c in payments):
-    write('PUT', 'settings/payments/stripe', dict(api_key='dummy-test-' + secrets.token_hex(16), mode='test', is_active=True))
-# The dev catalog provides simulated shipping without a merchant key.
-
 categories = read('categories')['data']
 category_ids = []
 for name in ['category-essentials', 'category-adventures']:
@@ -153,6 +145,5 @@ assert branding['homepage_content'] == homepage['homepage_content'], 'Homepage c
 assert branding['footer_sections'] == storefront['footer_sections'], 'Storefront navigation did not persist'
 assert branding['seo_og_image_url'] == storefront['seo_og_image_url'], 'Storefront social image did not persist'
 assert len(read('settings/delivery')['options']) == 2, 'Delivery options did not persist'
-assert any(c['mode'] == 'test' for c in read('settings/payments')['data']), 'Payment test configuration did not persist'
-assert any(c.get('simulation') and c['provider'] == 'mark8ly_mock_shipengine' for c in read('settings/shipping')['data']), 'Managed shipping simulation unavailable'
-print(json.dumps(dict(verified=True, store=status['store']['slug'], products=product_ids, categories=category_ids, pages=page_ids, providers='simulated shipping; external payment/carrier transactions are not verified', checklist=read('dashboard/setup-progress'))), flush=True)
+stripe_configured = any(c['provider'] == 'stripe' for c in read('settings/payments')['data'])
+print(json.dumps(dict(verified=True, store=status['store']['slug'], products=product_ids, categories=category_ids, pages=page_ids, stripe_configured=stripe_configured, external_transactions_verified=False, checklist=read('dashboard/setup-progress'))), flush=True)

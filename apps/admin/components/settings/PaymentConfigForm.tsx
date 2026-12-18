@@ -77,6 +77,7 @@ export function PaymentConfigForm({
       }
       setSuccess(true);
       trackEvent("payment_provider_saved", { provider, mode });
+      setApiKey("");
       setSecretKey("");
       setWebhookSecret("");
       setWebhookSecretTouched(false);
@@ -99,16 +100,14 @@ export function PaymentConfigForm({
             autoComplete="off"
             value={apiKey}
             onChange={(e) => { setApiKey(e.target.value); setSuccess(false); }}
-            placeholder="sk_test_… or sk_live_…"
+            placeholder="rk_test_… or sk_test_… for test mode"
             required
             disabled={pending}
             className="w-full rounded-md border border-[color:var(--ink-900)]/10 bg-[color:var(--paper-200)] px-3 py-2 text-sm text-[color:var(--ink-900)] placeholder:text-[color:var(--ink-900)]/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:opacity-50"
           />
           <p className="text-xs text-[color:var(--ink-900)]/50 mt-1">
-            Use the <strong>Secret key</strong> from Stripe → Developers → API keys
-            (starts with <code>sk_</code>). The Publishable key (<code>pk_</code>)
-            is for client-side widgets only and Stripe will reject it for
-            checkout — placing an order fails with <code>secret_key_required</code>.
+            Use a restricted key (<code>rk_</code>) with Checkout Sessions and webhook write access,
+            or a secret key (<code>sk_</code>) for the selected mode. Publishable keys (<code>pk_</code>) cannot create a checkout.
           </p>
         </FieldGroup>
       ) : (
@@ -306,14 +305,16 @@ function webhookSecretHelpText(
   hasWebhookSecret: boolean,
 ): string {
   const p = provider.toLowerCase();
+  if (p === "stripe") {
+    return hasWebhookSecret
+      ? "Leave this field untouched to keep the saved signing secret for this destination."
+      : "Leave this field untouched to register the webhook automatically. For an existing destination, enter its signing secret (whsec_).";
+  }
   if (hasWebhookSecret) {
     return "Leave blank to keep the existing webhook secret. Enter a new value to rotate it, or clear it to fall back to the API secret.";
   }
   if (p === "razorpay") {
     return "Paste the secret you chose when you added the webhook in Razorpay (step 5 above).";
-  }
-  if (p === "stripe") {
-    return "Optional. Paste the signing secret from your Stripe webhook endpoint (starts with whsec_). Leave blank to use the API secret.";
   }
   return "Optional. When set, this secret is used for webhook signature verification instead of the API secret.";
 }

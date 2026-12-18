@@ -100,12 +100,21 @@ func TestConnectWebhook_RoutesKnownAccountToItsStore(t *testing.T) {
 	seedConnectRow(t, db, "acct_w2")
 	h := (&WebhookHandler{db: db}).WithStripeConnectWebhookSecret(connectWebhookSecret)
 	body := event("evt_known", "payment_intent.payment_failed", "acct_w2")
+	body = strings.Replace(body, `"metadata":{`, `"client_secret":"private_token","receipt_email":"private@example.test","metadata":{"note":"private_note",`, 1)
 	postConnect(t, h, body, signConnect([]byte(body), connectWebhookSecret))
 	var n int64
 	db.Raw(`SELECT count(*) FROM webhook_events WHERE provider = 'stripe' AND provider_event_id = 'evt_known'`).Scan(&n)
 	if n != 1 {
 		t.Fatalf("event not processed for its store (rows=%d)", n)
 	}
+	var summary string
+	if err := db.Raw("SELECT payload::text FROM webhook_events WHERE provider_event_id='evt_known'").Scan(&summary).Error; err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(summary, "private") || strings.Contains(summary, "pi_x") || !strings.Contains(summary, "store_id") {
+		t.Fatal("event history must contain only safe reconciliation metadata")
+	}
+
 }
 
 // A seller who disconnects Mark8ly in their own Stripe dashboard stops being

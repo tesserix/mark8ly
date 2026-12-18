@@ -56,6 +56,10 @@ mark8ly version --server
 
 `schema` returns methods, relative paths, permission scope, transport, examples, request/query type names, and their fields and binding rules. These are generated from the owning Go registrar and DTOs; regenerate/check with `make cli-contract-check`. Conditional routes remain subject to server availability and plan gates. This is a source contract, not proof that every possible operation has been exercised on a live account.
 
+## Set up Stripe
+
+Follow [Stripe onboarding for web and CLI](../docs/cli/stripe-onboarding.md) to link or create a Stripe account in the browser, configure an existing sandbox through stdin, and verify an actual storefront payment. Use the owner account with **Allow store configuration**. Check the current store and existing gateway before saving. A key save can replace a working Connect account.
+
 ## Configure and update
 
 ```sh

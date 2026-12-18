@@ -219,8 +219,8 @@ func TestEnsureSurfacesStripeErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("want an error for a rejected key")
 	}
-	if !strings.Contains(err.Error(), "Invalid API Key") {
-		t.Errorf("err = %v, want Stripe's own message surfaced", err)
+	if strings.Contains(err.Error(), "Invalid API Key") || !strings.Contains(err.Error(), "401") {
+		t.Error("expected Stripe status without the response body")
 	}
 }
 

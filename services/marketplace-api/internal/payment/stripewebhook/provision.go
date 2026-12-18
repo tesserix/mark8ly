@@ -234,18 +234,7 @@ func (p *Provisioner) do(ctx context.Context, method, path, secretKey string, bo
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var e struct {
-			Error struct {
-				Message string `json:"message"`
-				Code    string `json:"code"`
-			} `json:"error"`
-		}
-		_ = json.NewDecoder(resp.Body).Decode(&e)
-		msg := e.Error.Message
-		if msg == "" {
-			msg = resp.Status
-		}
-		return fmt.Errorf("stripe %d: %s", resp.StatusCode, msg)
+		return fmt.Errorf("stripe: HTTP %d", resp.StatusCode)
 	}
 	if out == nil {
 		return nil

@@ -298,6 +298,9 @@ func (h *PaymentSettingsHandler) toPaymentResponse(ctx context.Context, cfg Paym
 // encryptor. Keeps the two surfaces in one place so a future field
 // addition (webhook_secret etc.) doesn't forget either path.
 func (h *PaymentSettingsHandler) maskKeyField(ctx context.Context, ref string) string {
+	if strings.HasPrefix(ref, "ssm://") {
+		return "Stored securely"
+	}
 	if h.secretStore != nil {
 		return maskStoredKey(ctx, h.secretStore, ref)
 	}
@@ -436,7 +439,10 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 	// (production: GCP SM via HybridStore; dev/CI fallback: inline
 	// ciphertext via InlineStore). Without a store, the legacy
 	// Encryptor path keeps old deployments building.
-	apiKeyEnc, err := h.putCredential(c.Request.Context(), store.TenantID, provider, "api_key", req.APIKey)
+	credentialContext := func(field string) context.Context {
+		return carriersecrets.ForStripe(c.Request.Context(), provider, store.TenantID, store.ID, req.Mode, field)
+	}
+	apiKeyEnc, err := h.putCredential(credentialContext("api_key"), store.TenantID, provider, "api_key", req.APIKey)
 	if err != nil {
 		h.logger.Error("persist payment api_key", "store_id", store.ID, "provider", provider, "err", err)
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
@@ -447,7 +453,7 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 	}
 	var secretKeyEnc string
 	if req.SecretKey != "" {
-		secretKeyEnc, err = h.putCredential(c.Request.Context(), store.TenantID, provider, "secret_key", req.SecretKey)
+		secretKeyEnc, err = h.putCredential(credentialContext("secret_key"), store.TenantID, provider, "secret_key", req.SecretKey)
 		if err != nil {
 			h.logger.Error("persist payment secret_key", "store_id", store.ID, "provider", provider, "err", err)
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
@@ -463,7 +469,7 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 	var webhookSecretEnc string
 	webhookTouched := req.WebhookSecret != nil
 	if webhookTouched && *req.WebhookSecret != "" {
-		webhookSecretEnc, err = h.putCredential(c.Request.Context(), store.TenantID, provider, "webhook_secret", *req.WebhookSecret)
+		webhookSecretEnc, err = h.putCredential(credentialContext("webhook_secret"), store.TenantID, provider, "webhook_secret", *req.WebhookSecret)
 		if err != nil {
 			h.logger.Error("persist payment webhook_secret", "store_id", store.ID, "provider", provider, "err", err)
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
@@ -635,7 +641,7 @@ func (h *PaymentSettingsHandler) provisionStripeWebhook(
 		return string(res.Action)
 	}
 
-	enc, err := h.putCredential(ctx, cfg.TenantID.String(), provider, "webhook_secret", res.Secret)
+	enc, err := h.putCredential(carriersecrets.ForStripe(ctx, provider, cfg.TenantID.String(), cfg.StoreID.String(), cfg.Mode, "webhook_secret"), cfg.TenantID.String(), provider, "webhook_secret", res.Secret)
 	if err != nil {
 		// The endpoint now exists but we cannot verify its events. Log
 		// loudly: this is the state that looks healthy from Stripe.

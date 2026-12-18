@@ -664,6 +664,9 @@ func main() {
 			}
 			stationConnector = remote
 		}
+		if cfg.StationDevelopment {
+			carrierSecretStore = shippingconnect.NewSandboxStore(carrierSecretStore, sts.NewFromConfig(awsCfg), stationConnector)
+		}
 		if cfg.ShippitReaderRole != "" {
 			carrierSecretStore = carriersecrets.NewTenantParameterReader(carrierSecretStore, sts.NewFromConfig(awsCfg), cfg.ShippitReaderRole, "ap-south-1", "737498657979", "development")
 		}

@@ -10,14 +10,22 @@ import (
 
 // StationWriter is only served behind an IAM-authenticated function URL.
 // The admin API derives the store and tenant from its authenticated session.
-type StationWriter struct{ API ParameterWriter }
+type StationWriter struct{ API, Stripe ParameterWriter }
 
 func (s StationWriter) Connect(ctx context.Context, in Input) Output {
 	name, err := carriersecrets.StationParameter(in.TenantID, in.StoreID, in.GrantID)
-	if err != nil || !ValidKey(in.APIKey) {
+	writer := s.API
+	if in.StripeField != "" {
+		if !ValidSandboxValue(in.StripeField, in.APIKey) {
+			return Output{Error: "invalid_request"}
+		}
+		name, err = carriersecrets.SandboxParameter(in.TenantID, in.StoreID, in.GrantID, in.StripeField)
+		writer = s.Stripe
+	}
+	if writer == nil || err != nil || !ValidKey(in.APIKey) {
 		return Output{Error: "invalid_request"}
 	}
-	_, err = s.API.PutParameter(ctx, &ssm.PutParameterInput{Name: aws.String(name), Value: aws.String(in.APIKey), Type: types.ParameterTypeSecureString, Overwrite: aws.Bool(false), Tier: types.ParameterTierStandard})
+	_, err = writer.PutParameter(ctx, &ssm.PutParameterInput{Name: aws.String(name), Value: aws.String(in.APIKey), Type: types.ParameterTypeSecureString, Overwrite: aws.Bool(false), Tier: types.ParameterTierStandard})
 	if err != nil {
 		return Output{Error: "storage_failed"}
 	}

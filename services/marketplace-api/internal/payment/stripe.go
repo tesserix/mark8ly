@@ -110,7 +110,7 @@ func (s *StripeGateway) CreateIntent(ctx context.Context, in CreateIntentInput) 
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("stripe: create intent: status %d: %s", resp.StatusCode, body)
+		return nil, fmt.Errorf("stripe: create intent: status %d", resp.StatusCode)
 	}
 
 	var result struct {
@@ -185,7 +185,7 @@ func (s *StripeGateway) CreateCheckoutSession(ctx context.Context, in CreateChec
 		return nil, fmt.Errorf("stripe: create checkout session: read body: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("stripe: create checkout session: status %d: %s", resp.StatusCode, body)
+		return nil, fmt.Errorf("stripe: create checkout session: status %d", resp.StatusCode)
 	}
 
 	var result struct {
@@ -220,7 +220,7 @@ func (s *StripeGateway) CapturePayment(ctx context.Context, captureID string) (*
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("stripe: capture payment: status %d: %s", resp.StatusCode, body)
+		return nil, fmt.Errorf("stripe: capture payment: status %d", resp.StatusCode)
 	}
 
 	var result struct {

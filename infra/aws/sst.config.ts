@@ -127,7 +127,7 @@ export default $config({
     const shippitSandbox = shippitSandboxDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-sandbox.json`, "utf8")), {region, account});
  const { stationAccess } = await import("./scripts/shipstation.mjs");
     const station = stationAccess(stage, {region, account});
-    const stationRead = station ? [{ actions: ["sts:AssumeRole"], resources: [station.readerRole] }] : [];
+    const stationRead = station ? [{ actions: ["sts:AssumeRole"], resources: [station.readerRole, station.stripe.readerRole] }] : [];
     const { shippitManualDeployment } = await import("./scripts/shippit-manual.mjs");
  const shippitManual = shippitManualDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-manual.json`, "utf8")), {region, account});
 
@@ -943,7 +943,7 @@ export default $config({
         STAGE: stage, PROVIDER: "shipstation", WRITER_ROLE: station.writerRole,
         AWS_LWA_PORT: "8091", AWS_LWA_READINESS_CHECK_PATH: "/health",
       },
-      permissions: [{ actions: ["sts:AssumeRole"], resources: [station.writerRole] }],
+      permissions: [{ actions: ["sts:AssumeRole"], resources: [station.writerRole, station.stripe.writerRole] }],
     }) : undefined;
 
     const marketplaceBin = goBundle("marketplace-api", "../../services/marketplace-api", "./cmd/marketplace-api");
@@ -1014,15 +1014,17 @@ export default $config({
         ] }),
       });
       for (const [id, name, principals, policy] of [
-        ["ShipStationCredentialWriter", "writer", [stationWriter.nodes.role.arn], station.writer],
-        ["ShipStationCredentialReader", "reader", [marketplaceAdmin.nodes.role.arn, marketplaceStorefront.nodes.role.arn, backend.nodes.taskRole.arn], station.reader],
+        ["StripeSandboxCredentialWriter", "stripe-test-writer", [stationWriter.nodes.role.arn], station.stripe.writer],
+        ["StripeSandboxCredentialReader", "stripe-test-reader", [marketplaceAdmin.nodes.role.arn, marketplaceStorefront.nodes.role.arn, backend.nodes.taskRole.arn], station.stripe.reader],
+        ["ShipStationCredentialWriter", "shipstation-writer", [stationWriter.nodes.role.arn], station.writer],
+        ["ShipStationCredentialReader", "shipstation-reader", [marketplaceAdmin.nodes.role.arn, marketplaceStorefront.nodes.role.arn, backend.nodes.taskRole.arn], station.reader],
       ] as const) {
         new aws.iam.Role(id, {
-          name: `mark8ly-${stage}-shipstation-${name}`,
+          name: `mark8ly-${stage}-${name}`,
           assumeRolePolicy: $jsonStringify({ Version: "2012-10-17", Statement: [
             { Effect: "Allow", Action: "sts:AssumeRole", Principal: { AWS: principals } },
           ] }),
-          inlinePolicies: [{ name: "tenant-shipstation", policy: JSON.stringify(policy) }],
+          inlinePolicies: [{ name: name.startsWith("stripe-") ? "tenant-stripe-test" : "tenant-shipstation", policy: JSON.stringify(policy) }],
         });
       }
     }

@@ -21,10 +21,20 @@ export function ShippitConnection({
   const [secure, setSecure] = useState(false);
   useEffect(() => setSecure(window.location.protocol === "https:"), []);
   const router = useRouter();
+  const [step, setStep] = useState(1);
+  const eligible = warehouses.filter(
+    (wh) => wh.country_code?.toUpperCase() === "AU" && !wh.archived_at,
+  );
   const [key, setKey] = useState("");
   const [warehouse, setWarehouse] = useState(
-    warehouses.length === 1 ? warehouses[0]!.id : "",
+    eligible.length === 1 ? eligible[0]!.id : "",
   );
+  const selected = eligible.find((wh) => wh.id === warehouse);
+  function changeStep(next: number) {
+    setKey("");
+    setError(null);
+    setStep(next);
+  }
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<"verified" | "ready" | null>(null);
   const [pending, startTransition] = useTransition();
@@ -32,6 +42,15 @@ export function ShippitConnection({
   const enabled = existing?.enabled || state === "ready";
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (
+      pending ||
+      !selected ||
+      step !== 3 ||
+      !available ||
+      !editable ||
+      verified
+    )
+      return;
     if (!secure) {
       setKey("");
       setError("Open Mark8ly over HTTPS before entering a key.");
@@ -73,150 +92,262 @@ export function ShippitConnection({
           : "Not connected"}
       </p>
       <p className="text-sm text-foreground-secondary">
-        Australian domestic delivery through your own Shippit account. Rates,
-        labels, booking and tracking use your store’s connection when fulfilment
-        is enabled. Shippit bills delivery charges to your account.
+        Test Australian delivery rates, labels and tracking with Shippit
+        staging. Live keys and real deliveries are unavailable here.
       </p>
-      <p className="text-sm">
-        Staging only. Live delivery is not available yet.
-      </p>
-      <details className="space-y-4">
-        <summary className="cursor-pointer font-medium focus-visible:outline-2">
-          Set up Shippit
-        </summary>
-        <ol className="list-decimal pl-5 space-y-2 text-sm">
-          <li>
-            <a
-              className="underline"
-              href="https://www.shippit.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Create a Shippit account
-            </a>
-            . For development testing, use{" "}
-            <a
-              className="underline"
-              href="https://app.staging.shippit.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Shippit staging
-            </a>
-            . Complete activation, billing and carrier setup required by
-            Shippit.
-          </li>
-          <li>
-            Use one Shippit account and key per pickup location. Set its pickup
-            address to exactly match the warehouse selected below.
-          </li>
-          <li>
-            Open Shippit Settings → Integrations and obtain the API key. Follow
-            the{" "}
-            <a
-              className="underline"
-              href="https://developer.shippit.com/dev_guide/using_apis/authentication.html"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Shippit API key guide
-            </a>
-            .
-          </li>
-          <li>
-            Enter the staging key here. Mark8ly verifies the pickup address and
-            stores the key encrypted. The key is never shown again.
-          </li>
-        </ol>
-        {verified ? (
-          <p className="text-sm">
-            {enabled
-              ? "Create shipping labels from your orders and view tracking updates in Mark8ly."
-              : "Your account and pickup address are verified. Shipment purchasing stays unavailable until fulfilment testing is approved."}{" "}
-            {existing?.warehouse_name && `Pickup: ${existing.warehouse_name}.`}
-          </p>
-        ) : !editable ? (
-          <p className="text-sm">Only the store owner can connect Shippit.</p>
-        ) : !available ? (
-          <p className="text-sm">
-            Secure connection setup is being prepared. You can review the guide
-            now.
-          </p>
-        ) : !secure ? (
-          <p className="text-sm">
-            Open Mark8ly over HTTPS before entering a key.
-          </p>
-        ) : warehouses.length === 0 ? (
-          <p className="text-sm">
-            Add a pickup location in{" "}
-            <a className="underline" href="/settings/warehouses">
-              Warehouses
-            </a>{" "}
-            before connecting.
-          </p>
-        ) : (
-          <form
-            onSubmit={submit}
-            className="space-y-4 ph-no-capture"
-            data-private="true"
-            autoComplete="off"
-          >
-            <label className="block text-sm">
-              Pickup warehouse
-              <select
-                className="block w-full rounded border p-2"
-                value={warehouse}
-                onChange={(e) => setWarehouse(e.target.value)}
-                required
-                disabled={pending}
-              >
-                <option value="">Choose a warehouse</option>
-                {warehouses.map((wh) => (
-                  <option key={wh.id} value={wh.id}>
-                    {wh.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm">
-              Shippit staging API key
-              <input
-                className="block w-full rounded border p-2 ph-no-capture"
-                data-private="true"
-                type="password"
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-                autoCapitalize="none"
-                maxLength={4096}
-                required
-                disabled={pending}
-                aria-describedby="shippit-key-privacy"
-              />
-            </label>
-            <p
-              id="shippit-key-privacy"
-              className="text-xs text-foreground-secondary"
-            >
-              Sent over HTTPS and stored encrypted. Do not share the key in chat
-              or support messages.
+      {verified ? (
+        <div className="rounded-md bg-background-secondary p-4 space-y-2 text-sm">
+          {(existing?.warehouse_name || selected?.name) && (
+            <p>
+              Pickup warehouse · {existing?.warehouse_name || selected?.name}
             </p>
-            {error && (
-              <p role="alert" className="text-sm">
-                {error}
+          )}
+          {enabled ? (
+            <>
+              <h5 className="font-medium">Check your connection</h5>
+              <ol className="list-decimal pl-5 space-y-1">
+                <li>
+                  Choose carrier rates in your delivery settings. Keep your
+                  other delivery options configured.
+                </li>
+                <li>
+                  Place a test order on your storefront with a physical product
+                  and an Australian delivery address. Choose a Shippit staging
+                  rate.
+                </li>
+                <li>
+                  Open{" "}
+                  <a href="/orders" className="underline">
+                    Orders
+                  </a>
+                  , fulfil that order and compare its courier and tracking
+                  number in{" "}
+                  <a
+                    className="underline"
+                    href="https://app.staging.shippit.com/fulfilment/new_orders"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Shippit staging
+                  </a>
+                  .
+                </li>
+              </ol>
+              <p>
+                If no quote appears, check carrier coverage, the pickup address
+                and your parcel weight.
               </p>
-            )}
-            <button
-              className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
-              type="submit"
-              disabled={pending || !key || !warehouse}
-            >
-              {pending ? "Verifying…" : "Verify and connect"}
-            </button>
-          </form>
-        )}
-      </details>
+            </>
+          ) : (
+            <p>
+              Your pickup address was verified. Checkout rates and fulfilment
+              are disabled for this connection.
+            </p>
+          )}
+        </div>
+      ) : (
+        <details
+          className="space-y-4"
+          onToggle={(event) => {
+            if (!event.currentTarget.open) changeStep(1);
+          }}
+        >
+          <summary className="cursor-pointer font-medium focus-visible:outline-2">
+            Set up Shippit
+          </summary>
+          {!editable ? (
+            <p>Only the store owner can connect Shippit.</p>
+          ) : !available ? (
+            <p>Staging setup is unavailable for this store.</p>
+          ) : !secure ? (
+            <p>Open Mark8ly over HTTPS before entering a key.</p>
+          ) : !eligible.length ? (
+            <p>
+              <a className="underline" href="#warehouses">
+                Add an Australian warehouse
+              </a>{" "}
+              before connecting Shippit.
+            </p>
+          ) : (
+            <div className="space-y-4 text-sm">
+              <p role="status" className="font-medium">
+                Step {step} of 3 ·{" "}
+                {step === 1
+                  ? "Prepare your account"
+                  : step === 2
+                    ? "Match your pickup address"
+                    : "Connect your staging key"}
+              </p>
+              {step === 1 && (
+                <>
+                  <p>
+                    <a
+                      className="underline"
+                      href="https://app.staging.shippit.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open Shippit staging
+                    </a>{" "}
+                    and sign in. Complete account activation and enable a
+                    domestic carrier. Use one Shippit account and key per pickup
+                    location.
+                  </p>
+                  <p>
+                    If Shippit asks for payment details before issuing a key,
+                    contact Shippit support for staging access. Keep live
+                    billing details out of this test.
+                  </p>
+                  <p>
+                    <a
+                      className="underline"
+                      href="https://developer.shippit.com/dev_guide/using_apis/authentication.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Shippit API key guide
+                    </a>
+                  </p>
+                  <button
+                    type="button"
+                    className="rounded bg-foreground px-4 py-2 text-background"
+                    onClick={() => changeStep(2)}
+                  >
+                    Choose pickup location
+                  </button>
+                </>
+              )}
+              {step === 2 && (
+                <>
+                  <label className="block">
+                    Pickup warehouse
+                    <select
+                      className="mt-1 block w-full rounded border p-2"
+                      value={warehouse}
+                      onChange={(e) => setWarehouse(e.target.value)}
+                    >
+                      <option value="">Choose a warehouse</option>
+                      {eligible.map((wh) => (
+                        <option key={wh.id} value={wh.id}>
+                          {wh.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {selected && (
+                    <p
+                      className="rounded bg-background-secondary p-3 ph-no-capture"
+                      data-private="true"
+                    >
+                      {[
+                        selected.line1,
+                        selected.line2,
+                        selected.city,
+                        selected.region,
+                        selected.postal_code,
+                        selected.country_code,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                  )}
+                  <p>
+                    Check that this matches your Shippit pickup address,
+                    including the suburb, state and postcode.{" "}
+                    <a className="underline" href="#warehouses">
+                      Review warehouses
+                    </a>
+                  </p>
+                  <div className="flex gap-4">
+                    <button type="button" onClick={() => changeStep(1)}>
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!selected}
+                      className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+                      onClick={() => changeStep(3)}
+                    >
+                      Continue to API key
+                    </button>
+                  </div>
+                </>
+              )}
+              {step === 3 && (
+                <form
+                  onSubmit={submit}
+                  className="space-y-4 ph-no-capture"
+                  data-private="true"
+                  autoComplete="off"
+                >
+                  <p>
+                    In{" "}
+                    <a
+                      className="underline"
+                      href="https://app.staging.shippit.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Shippit staging
+                    </a>
+                    , open Settings → Integrations and copy the API key for{" "}
+                    {selected?.name}.
+                  </p>
+                  <p>
+                    Mark8ly will verify your pickup address and enable staging
+                    rates and fulfilment for this store. Connecting does not
+                    book a shipment.
+                  </p>
+                  <label className="block text-sm">
+                    Shippit staging API key
+                    <input
+                      className="block w-full rounded border p-2 ph-no-capture"
+                      data-private="true"
+                      type="password"
+                      value={key}
+                      onChange={(e) => setKey(e.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                      autoCapitalize="none"
+                      maxLength={4096}
+                      required
+                      disabled={pending}
+                      aria-describedby="shippit-key-privacy"
+                    />
+                  </label>
+                  <p
+                    id="shippit-key-privacy"
+                    className="text-xs text-foreground-secondary"
+                  >
+                    Sent over HTTPS and stored encrypted. Do not share the key
+                    in chat or support messages.
+                  </p>
+                  {error && (
+                    <p role="alert" className="text-sm">
+                      {error}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="mr-4"
+                    disabled={pending}
+                    onClick={() => changeStep(2)}
+                  >
+                    Back
+                  </button>
+                  <button
+                    className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+                    type="submit"
+                    disabled={pending || !key.trim() || !selected}
+                  >
+                    {pending ? "Verifying…" : "Verify and connect"}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+        </details>
+      )}
     </article>
   );
 }

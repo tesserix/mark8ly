@@ -815,6 +815,7 @@ type ShippingSettingsHandler struct {
 	stationConnector shippingconnect.Connector
 	manualDelivery   bool
 	shippitConnector shippingconnect.Connector
+	shippitStoreID   string
 	shippitSandbox   *shipping.ShippitSandboxCatalog
 	shippitTransport http.RoundTripper
 	managed          *shipping.ManagedCatalog

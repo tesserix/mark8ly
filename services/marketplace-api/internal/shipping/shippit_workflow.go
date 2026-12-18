@@ -148,14 +148,14 @@ func (c *ShippitCarrier) CreateShipment(ctx context.Context, in ShipmentRequest)
 			return nil, errors.New("shippit: creation outcome requires reconciliation")
 		}
 		cmd.TrackingNumber = order.TrackingNumber
-		if err = c.journal.move(ctx, &cmd, "created"); err != nil {
-			return nil, err
-		}
-		if courier != "" && order.Courier != courier {
+		if order.Courier != courier {
 			if err = c.journal.move(ctx, &cmd, "allocation_mismatch"); err != nil {
 				return nil, err
 			}
 			return nil, errors.New("shippit: courier allocation differs from the selected quote; review before booking")
+		}
+		if err = c.journal.move(ctx, &cmd, "created"); err != nil {
+			return nil, err
 		}
 	}
 	if cmd.State == "created" {

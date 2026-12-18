@@ -18,10 +18,10 @@ import (
 // SettingsMetaHandler serves read-only settings metadata (supported providers,
 // carriers, and tax strategy) for the store's country.
 type SettingsMetaHandler struct {
-	manualDelivery     bool
-	shippitManualSetup bool
-	countryRepo        country.Repository
-	logger             *slog.Logger
+	manualDelivery bool
+	shippitStoreID string
+	countryRepo    country.Repository
+	logger         *slog.Logger
 }
 
 // NewSettingsMetaHandler constructs a SettingsMetaHandler.
@@ -29,8 +29,12 @@ func NewSettingsMetaHandler(countryRepo country.Repository, logger *slog.Logger)
 	return &SettingsMetaHandler{countryRepo: countryRepo, logger: logger}
 }
 
-func (h *SettingsMetaHandler) WithShippitManualSetup(enabled bool) *SettingsMetaHandler {
-	h.shippitManualSetup = enabled
+func (h *SettingsMetaHandler) WithShippitManualSetup(enabled bool, storeID string) *SettingsMetaHandler {
+	if enabled {
+		h.shippitStoreID = storeID
+	} else {
+		h.shippitStoreID = ""
+	}
 	return h
 }
 
@@ -86,7 +90,7 @@ func (h *SettingsMetaHandler) GetSupportedProviders(c *gin.Context) {
 
 	resp := supportedProvidersResponse{
 		ManualDelivery:     h.manualDelivery,
-		ShippitManualSetup: h.shippitManualSetup && store.CountryCode == "AU",
+		ShippitManualSetup: h.shippitStoreID != "" && store.ID == h.shippitStoreID && store.CountryCode == "AU",
 		CountryCode:        supported.CountryCode,
 		CountryName:        supported.Name,
 		CurrencyCode:       supported.CurrencyCode,

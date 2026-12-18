@@ -13,8 +13,9 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/warehouse"
 )
 
-func (h *ShippingSettingsHandler) WithShippitConnector(connector shippingconnect.Connector) *ShippingSettingsHandler {
+func (h *ShippingSettingsHandler) WithShippitConnector(connector shippingconnect.Connector, storeID string) *ShippingSettingsHandler {
 	h.shippitConnector = connector
+	h.shippitStoreID = storeID
 	return h
 }
 
@@ -30,7 +31,7 @@ func (h *ShippingSettingsHandler) ConnectShippit(c *gin.Context) {
 	if store == nil {
 		return
 	}
-	if store.CountryCode != "AU" || h.shippitConnector == nil {
+	if store.CountryCode != "AU" || h.shippitConnector == nil || h.shippitStoreID == "" || store.ID != h.shippitStoreID {
 		c.JSON(503, gin.H{"error": "shippit_setup_unavailable", "message": "Shippit setup is not available yet. Your existing delivery options remain available."})
 		return
 	}

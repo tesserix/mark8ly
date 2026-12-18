@@ -84,3 +84,7 @@ it("identifies the quote source without mislabelling manual or simulated service
     .toBe("Simulation · ShipEngine · Auspost parcel post");
   expect(rateLabel({ ...rate, provider: "own", name: "Local delivery" })).toBe("Local delivery");
 });
+
+it("identifies Shippit staging even when the courier supplies a name", () => {
+  expect(rateLabel({provider:"shippit",service:"encoded",name:"Express"})).toBe("Shippit staging · Express");
+});

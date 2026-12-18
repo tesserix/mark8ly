@@ -2,6 +2,8 @@ package storefront
 
 import (
 	"context"
+	"slices"
+
 	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"gorm.io/gorm"
 )
@@ -26,4 +28,10 @@ func loadCarrierConnections(ctx context.Context, db *gorm.DB, catalog *shipping.
 		out = append(out, row)
 	}
 	return out, nil
+}
+
+// The development catalog supplies simulated origins independently of
+// merchant carrier support. Real connections still require country approval.
+func eligibleShippingConnection(provider string, carriers []string) bool {
+	return provider == "mark8ly_mock_shipengine" || slices.Contains(carriers, shipping.AdapterProvider(provider))
 }

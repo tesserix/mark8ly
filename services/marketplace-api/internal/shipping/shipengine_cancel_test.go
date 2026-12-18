@@ -18,7 +18,7 @@ func TestShipEngine_CancelShipment_ResolvesLabelThenVoids(t *testing.T) {
 	var listQuery, voidPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/labels") && r.URL.Path == "/v1/labels":
+		case r.Method == http.MethodGet && r.URL.Path == "/v2/labels":
 			listQuery = r.URL.Query().Get("tracking_number")
 			_, _ = w.Write([]byte(`{"labels":[{"label_id":"se-label-99","tracking_number":"TRACK1"}]}`))
 		case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/void"):
@@ -30,22 +30,22 @@ func TestShipEngine_CancelShipment_ResolvesLabelThenVoids(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := &ShipEngineCarrier{apiKey: "k", mode: "live", baseURL: srv.URL, client: srv.Client()}
+	c := &ShipStationV2Carrier{apiKey: "k", baseURL: srv.URL, client: srv.Client()}
 	if err := c.CancelShipment(context.Background(), "TRACK1"); err != nil {
 		t.Fatalf("CancelShipment returned %v", err)
 	}
 	if listQuery != "TRACK1" {
 		t.Errorf("list query tracking_number = %q, want TRACK1", listQuery)
 	}
-	if voidPath != "/v1/labels/se-label-99/void" {
-		t.Errorf("void path = %q, want /v1/labels/se-label-99/void", voidPath)
+	if voidPath != "/v2/labels/se-label-99/void" {
+		t.Errorf("void path = %q, want /v2/labels/se-label-99/void", voidPath)
 	}
 }
 
 func TestShipEngine_CancelShipment_RefusedVoidIsError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
-			_, _ = w.Write([]byte(`{"labels":[{"label_id":"se-label-1"}]}`))
+			_, _ = w.Write([]byte(`{"labels":[{"label_id":"se-label-1","tracking_number":"TRACK1"}]}`))
 			return
 		}
 		// 200 but approved:false — must NOT be treated as success.
@@ -53,7 +53,7 @@ func TestShipEngine_CancelShipment_RefusedVoidIsError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := &ShipEngineCarrier{apiKey: "k", mode: "live", baseURL: srv.URL, client: srv.Client()}
+	c := &ShipStationV2Carrier{apiKey: "k", baseURL: srv.URL, client: srv.Client()}
 	err := c.CancelShipment(context.Background(), "TRACK1")
 	if err == nil {
 		t.Fatal("CancelShipment on approved:false returned nil, want error")
@@ -69,7 +69,7 @@ func TestShipEngine_CancelShipment_NoLabelFound(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := &ShipEngineCarrier{apiKey: "k", mode: "live", baseURL: srv.URL, client: srv.Client()}
+	c := &ShipStationV2Carrier{apiKey: "k", baseURL: srv.URL, client: srv.Client()}
 	if err := c.CancelShipment(context.Background(), "UNKNOWN"); err == nil {
 		t.Fatal("CancelShipment with no matching label returned nil, want error")
 	}
@@ -79,21 +79,21 @@ func TestShipEngine_CreateReverseShipment_ReturnFromLabel(t *testing.T) {
 	var listQuery, returnPath, returnBody string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/v1/labels":
+		case r.Method == http.MethodGet && r.URL.Path == "/v2/labels":
 			listQuery = r.URL.Query().Get("tracking_number")
 			_, _ = w.Write([]byte(`{"labels":[{"label_id":"se-out-1","tracking_number":"FWD1"}]}`))
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/return"):
 			returnPath = r.URL.Path
 			b, _ := io.ReadAll(r.Body)
 			returnBody = string(b)
-			_, _ = w.Write([]byte(`{"label_id":"se-ret-9","tracking_number":"RET9","is_return_label":true,"outbound_label_id":"se-out-1"}`))
+			_, _ = w.Write([]byte(`{"status":"completed","label_id":"se-ret-9","tracking_number":"RET9","is_return_label":true,"outbound_label_id":"se-out-1"}`))
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	defer srv.Close()
 
-	c := &ShipEngineCarrier{apiKey: "k", mode: "live", baseURL: srv.URL, client: srv.Client()}
+	c := &ShipStationV2Carrier{apiKey: "k", baseURL: srv.URL, client: srv.Client()}
 	sh, err := c.CreateReverseShipment(context.Background(), ReverseShipmentRequest{
 		OriginalTrackingNumber: "FWD1",
 		PickupFrom:             Address{Name: "Jane", PostalCode: "94105", CountryCode: "US"},
@@ -108,8 +108,8 @@ func TestShipEngine_CreateReverseShipment_ReturnFromLabel(t *testing.T) {
 	if listQuery != "FWD1" {
 		t.Errorf("label lookup tracking = %q, want FWD1", listQuery)
 	}
-	if returnPath != "/v1/labels/se-out-1/return" {
-		t.Errorf("return path = %q, want /v1/labels/se-out-1/return", returnPath)
+	if returnPath != "/v2/labels/se-out-1/return" {
+		t.Errorf("return path = %q, want /v2/labels/se-out-1/return", returnPath)
 	}
 	if !strings.Contains(returnBody, "charge_event") {
 		t.Errorf("return body missing charge_event: %s", returnBody)
@@ -117,7 +117,7 @@ func TestShipEngine_CreateReverseShipment_ReturnFromLabel(t *testing.T) {
 }
 
 func TestShipEngine_CreateReverseShipment_RequiresOriginalTracking(t *testing.T) {
-	c := &ShipEngineCarrier{apiKey: "k", mode: "live", baseURL: "http://unused", client: &http.Client{}}
+	c := &ShipStationV2Carrier{apiKey: "k", baseURL: "http://unused", client: &http.Client{}}
 	if _, err := c.CreateReverseShipment(context.Background(), ReverseShipmentRequest{}); err == nil {
 		t.Fatal("CreateReverseShipment without OriginalTrackingNumber returned nil, want error")
 	}

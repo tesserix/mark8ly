@@ -48,10 +48,12 @@ function ErrorBox({ message }: { message: string | null }) {
 // ── Mode switch ──────────────────────────────────────────────────────────
 
 export function ModeSwitch({
+  hasShipEngine = false,
   mode,
   editable,
 }: {
   mode: ShippingMode;
+  hasShipEngine?: boolean;
   editable: boolean;
 }) {
   const router = useRouter();
@@ -80,8 +82,8 @@ export function ModeSwitch({
       </legend>
       {(
         [
-          ["carrier", "Mark8ly couriers"],
-          ["own", "Own delivery"],
+          ["carrier", hasShipEngine ? "ShipEngine and connected couriers" : "Mark8ly couriers"],
+          ["own", hasShipEngine ? "Manual delivery and ShipEngine" : "Own delivery"],
         ] as const
       ).map(([value, label]) => (
         <label key={value} className="flex items-center gap-2 text-sm text-[color:var(--ink-900)]">

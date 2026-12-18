@@ -3,7 +3,17 @@
 Verified locally on 2026-12-13 on `feat/managed-shipping`. These results cover
 provider-contract simulations; they do not establish live carrier acceptance.
 
-## Passed checks
+## ShipStation API V2 checks on 2026-12-18
+
+Local HTTP tests cover carrier discovery, fee totals, label purchase, returns,
+tracking, voids, credential handling and ambiguous tracking numbers. Isolated
+PostgreSQL checks cover AU, NZ and IN checkout, a manual shipment and simulated
+label and tracking persistence. The development manifest covers all 12 signup
+countries. Migration 206 supplies the missing New Zealand country record.
+No shared environment was changed. Recheck the current deployed migration
+version before rollout. The earlier snapshot below is historical.
+
+## Earlier checks
 
 - Marketplace API: `go build ./...`, `go test ./...`, and `go vet ./...`.
 - Race checks: `go test -race ./internal/shipping/... ./internal/carriersecrets`.
@@ -20,7 +30,7 @@ provider-contract simulations; they do not establish live carrier acceptance.
 - CLI: `GOWORK=off go test ./...`.
 - Whitespace: `git diff --check`.
 
-## Shared development status
+## Shared development snapshot on 2026-12-13
 
 No runtime deployment or shared database migration has been performed.
 The verified development account is `737498657979`, region `ap-south-1`.
@@ -38,9 +48,8 @@ by these local test results.
 Deploy the reviewed artifacts after migration approval, then exercise the AU and
 India store journeys on shared development. Record the deployed commit/artifact,
 migration result, synthetic order IDs, watermarked label downloads, status updates,
-worker processing and failure/refusal checks. Real ShipEngine and Delhivery sandbox
+worker processing and failure/refusal checks. Real ShipStation V2 and Delhivery sandbox
 acceptance requires separately configured provider accounts.
 
-Before real ShipEngine activation, verify external shipment identifiers for
-multiple warehouse labels belonging to one order against the provider's uniqueness
-requirements.
+Before activating real shipping, verify that V2 can find historical labels
+by tracking number and that split shipments retain their common external order ID.

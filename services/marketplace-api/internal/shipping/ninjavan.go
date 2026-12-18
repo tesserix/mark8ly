@@ -498,3 +498,12 @@ func mapNVStatus(status string) string {
 		return "in_transit"
 	}
 }
+
+func readBodyTrimmed(r io.Reader) string {
+	const cap = 1024
+	b, err := io.ReadAll(io.LimitReader(r, cap))
+	if err != nil {
+		return ""
+	}
+	return string(bytes.TrimSpace(b))
+}

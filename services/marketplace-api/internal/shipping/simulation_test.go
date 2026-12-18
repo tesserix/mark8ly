@@ -8,8 +8,13 @@ import (
 )
 
 func TestSimulationsExerciseRealAdaptersWithoutCarrierAccounts(t *testing.T) {
-	for _, tc := range []struct{ provider, country, currency, postal string }{{"shipengine", "AU", "AUD", "3000"}, {"delhivery", "IN", "INR", "110042"}} {
-		t.Run(tc.provider, func(t *testing.T) {
+	for _, tc := range []struct{ provider, country, currency, postal string }{
+		{"shipengine", "AU", "AUD", "3000"},
+		{"shipengine", "IN", "INR", "110042"},
+		{"shipengine", "IE", "EUR", "D02"},
+		{"delhivery", "IN", "INR", "110042"},
+	} {
+		t.Run(tc.provider+"/"+tc.country, func(t *testing.T) {
 			provider := "mark8ly_mock_" + tc.provider
 			carrier, err := NewCarrier(provider, "TEST_simulation:happy", "", "test")
 			require.NoError(t, err)

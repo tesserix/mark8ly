@@ -28,7 +28,7 @@ func TestShippitConnectDeniesForeignWarehouseAndClassifiesDatabaseOutage(t *test
 	wh := warehouse.Warehouse{ID: uuid.NewString(), StoreID: uuid.NewString(), TenantID: uuid.NewString(), Name: "Synthetic pickup", CountryCode: "AU"}
 	require.NoError(t, db.Create(&wh).Error)
 	broker := &shippitConnectorFixture{}
-	h := (&ShippingSettingsHandler{db: db}).WithShippitConnector(broker)
+	h := (&ShippingSettingsHandler{db: db}).WithShippitConnector(broker, wh.StoreID)
 	invoke := func(tenant string) *httptest.ResponseRecorder {
 		out := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(out)
@@ -39,6 +39,10 @@ func TestShippitConnectDeniesForeignWarehouseAndClassifiesDatabaseOutage(t *test
 		h.ConnectShippit(c)
 		return out
 	}
+	h.WithShippitConnector(broker, uuid.NewString())
+	require.Equal(t, 503, invoke(wh.TenantID).Code)
+	require.Zero(t, broker.calls)
+	h.WithShippitConnector(broker, wh.StoreID)
 	out := invoke(uuid.NewString())
 	require.Equal(t, 400, out.Code)
 	require.Zero(t, broker.calls)

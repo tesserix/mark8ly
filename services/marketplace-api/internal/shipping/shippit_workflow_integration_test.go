@@ -102,3 +102,40 @@ func shippitTestTx(t *testing.T) *gorm.DB {
 	require.NoError(t, db.Exec("SET LOCAL search_path TO "+name).Error)
 	return db
 }
+
+func TestShippitMismatchNeverBecomesBookable(t *testing.T) {
+	db := shippitTestTx(t)
+	require.NoError(t, db.AutoMigrate(&ShippitCommand{}))
+	// Even a transient "created" state would let a second worker purchase this courier.
+	require.NoError(t, db.Exec("ALTER TABLE shippit_commands ADD CHECK (state <> 'created')").Error)
+	var creates atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/merchant":
+			_, _ = w.Write([]byte(`{"response":{"address_1":"1 Example Street","suburb":"Melbourne","state":"VIC","postcode":"3000","country_code":"AU"}}`))
+		case "/orders":
+			creates.Add(1)
+			_, _ = w.Write([]byte(`{"response":{"tracking_number":"PPsynthetic","courier_allocation":"OtherCourier"}}`))
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+		}
+	}))
+	t.Cleanup(server.Close)
+	c, err := NewShippitCarrier("synthetic-key", "test", nil)
+	require.NoError(t, err)
+	c.baseURL = server.URL
+	c.WithJournal(db, CarrierConfig{ID: uuid.New(), TenantID: uuid.New(), StoreID: uuid.New()})
+	req := shippitRateRequest()
+	in := ShipmentRequest{OrderID: uuid.NewString(), FromAddress: req.FromAddress, ToAddress: req.ToAddress, Items: req.Items, Service: EncodeSelection("shippit", "CouriersPlease", "standard"), CurrencyCode: "AUD"}
+	in.ToAddress.Name = "Synthetic"
+	in.ToAddress.Email = "synthetic@example.com"
+	_, err = c.CreateShipment(t.Context(), in)
+	require.ErrorContains(t, err, "courier allocation differs")
+	_, err = c.CreateShipment(t.Context(), in)
+	require.ErrorContains(t, err, "requires review")
+	var cmd ShippitCommand
+	require.NoError(t, db.Take(&cmd).Error)
+	require.Equal(t, "allocation_mismatch", cmd.State)
+	require.Equal(t, "PPsynthetic", cmd.TrackingNumber)
+	require.EqualValues(t, 1, creates.Load())
+}

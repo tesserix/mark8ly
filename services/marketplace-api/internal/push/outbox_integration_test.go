@@ -97,3 +97,38 @@ func (f *failFor) Send(tokens []string, _, _, _ string) (*SendResult, error) {
 	}
 	return &SendResult{}, nil
 }
+
+func TestOutbox_RepeatedNotificationAndAbandonedClaim(t *testing.T) {
+	db := testdb.NewTx(t)
+	ctx := t.Context()
+	store, id := uuid.New(), uuid.New()
+	publisher := NewOutboxPublisher(db, nil)
+	for range 2 {
+		if err := publisher.EnqueuePush(ctx, db, id, store, "system_alert", "Stripe settings saved", "Active", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Simulate a worker dying after claiming the row but before delivery.
+	if err := db.Exec("UPDATE merchant_push_outbox SET attempts=1,claimed_at=now() WHERE id=?", id).Error; err != nil {
+		t.Fatal(err)
+	}
+	sender := &failFor{}
+	worker := NewOutboxWorker(db, &storeTokens{byStore: map[uuid.UUID][]Token{store: {{TokenStr: "device"}}}}, sender, nil)
+	if _, err := worker.RunOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if sender.sent["device"] != 0 {
+		t.Fatal("active lease or duplicate enqueue caused delivery")
+	}
+	if err := db.Exec("UPDATE merchant_push_outbox SET claimed_at=now()-interval '5 minutes' WHERE id=?", id).Error; err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := worker.RunOnce(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if sender.sent["device"] != 1 {
+		t.Fatal("expired lease should be recovered once")
+	}
+}

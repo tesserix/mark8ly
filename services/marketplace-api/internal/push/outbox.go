@@ -38,6 +38,14 @@ func NewOutboxPublisher(db *gorm.DB, logger *slog.Logger) *OutboxPublisher {
 	return &OutboxPublisher{db: db, logger: logger}
 }
 
+// EnqueuePush joins the business transaction. Reusing the inbox UUID
+// makes a repeated enqueue of that notification idempotent.
+func (p *OutboxPublisher) EnqueuePush(ctx context.Context, tx *gorm.DB, id, storeID uuid.UUID, kind, title, body, link string) error {
+	return tx.WithContext(ctx).Exec(
+		`INSERT INTO merchant_push_outbox (id,store_id,type,title,body,deep_link)
+ VALUES (?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING`, id, storeID, kind, title, body, link).Error
+}
+
 // PublishPush queues one push. Errors are logged, never returned: a failed
 // push must not fail the write that triggered it.
 func (p *OutboxPublisher) PublishPush(ctx context.Context, storeID uuid.UUID, notifType, title, body, deepLink string) {
@@ -46,9 +54,7 @@ func (p *OutboxPublisher) PublishPush(ctx context.Context, storeID uuid.UUID, no
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
-	err := p.db.WithContext(ctx).Exec(
-		`INSERT INTO merchant_push_outbox (store_id, type, title, body, deep_link) VALUES (?, ?, ?, ?, ?)`,
-		storeID, notifType, title, body, deepLink).Error
+	err := p.EnqueuePush(ctx, p.db, uuid.New(), storeID, notifType, title, body, deepLink)
 	if err != nil {
 		p.logger.Error("merchant push queue failed", "store_id", storeID.String(), "type", notifType, "err", err)
 	}
@@ -158,14 +164,14 @@ func (w *OutboxWorker) RunOnce(ctx context.Context) (int, error) {
 	for _, r := range rows {
 		sent, stale, derr := Deliver(w.repo, w.sender, r.StoreID, r.Title, r.Body, r.DeepLink)
 		if derr != nil && sent == 0 {
-			w.logger.Warn("merchant push delivery failed", "store_id", r.StoreID, "type", r.Type, "attempt", r.Attempts, "err", derr)
-			if err := db.Exec(`UPDATE merchant_push_outbox SET last_error = ?, claimed_at = NULL WHERE id = ?`,
-				truncate(derr.Error(), 500), r.ID).Error; err != nil {
+			w.logger.Warn("merchant push delivery failed", "store_id", r.StoreID, "type", r.Type, "attempt", r.Attempts)
+			if err := db.Exec(`UPDATE merchant_push_outbox SET last_error = 'delivery_failed', claimed_at = NULL WHERE id = ? AND attempts = ? AND sent_at IS NULL`,
+				r.ID, r.Attempts).Error; err != nil {
 				return delivered, err
 			}
 			continue
 		}
-		if err := db.Exec(`UPDATE merchant_push_outbox SET sent_at = now(), last_error = '' WHERE id = ?`, r.ID).Error; err != nil {
+		if err := db.Exec(`UPDATE merchant_push_outbox SET sent_at = now(), last_error = '' WHERE id = ? AND attempts = ? AND sent_at IS NULL`, r.ID, r.Attempts).Error; err != nil {
 			return delivered, err
 		}
 		delivered++
@@ -180,11 +186,4 @@ func (w *OutboxWorker) RunOnce(ctx context.Context) (int, error) {
 		return delivered, err
 	}
 	return delivered, nil
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }

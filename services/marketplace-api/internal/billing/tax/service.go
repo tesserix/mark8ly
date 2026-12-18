@@ -157,9 +157,9 @@ func (s *Service) Submit(ctx context.Context, in SubmitInput) error {
 	return nil
 }
 
-// OnFastPathApproved flips tax_id_window_shortened_at on the subscription so
-// the windowguard middleware uses the 48h fast-path window. Called by P5
-// when CSM approves a migration fast-path review.
+// OnFastPathApproved records tax_id_window_shortened_at when CSM approves a
+// migration fast-path review. Nothing blocks on it: a tax number never stops
+// a store selling (#1331).
 func (s *Service) OnFastPathApproved(ctx context.Context, tenantID, storeID uuid.UUID) error {
 	now := s.cfg.NowFunc()
 	r := s.cfg.DB.WithContext(ctx).Exec(`

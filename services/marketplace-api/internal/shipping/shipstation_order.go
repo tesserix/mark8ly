@@ -23,9 +23,11 @@ type StationOrder struct {
 
 type PaidOrder struct {
 	ShipmentRequest
-	Number     string
-	AmountPaid decimal.Decimal
-	UnitPrices []decimal.Decimal
+	Number       string
+	AmountPaid   decimal.Decimal
+	ShippingPaid decimal.Decimal
+	TaxPaid      decimal.Decimal
+	UnitPrices   []decimal.Decimal
 }
 
 // ExportOrder creates an awaiting-shipment order. No rate or label purchase
@@ -70,11 +72,16 @@ func (c *ShipStationV2Carrier) ExportOrder(ctx context.Context, in PaidOrder) (S
 		weight += p.Quantity * p.WeightGrams
 		items = append(items, map[string]any{"name": p.Title, "sku": p.SKU, "quantity": p.Quantity, "unit_price": in.UnitPrices[i].InexactFloat64()})
 	}
+	money := func(value decimal.Decimal) map[string]any {
+		return map[string]any{"currency": strings.ToLower(in.CurrencyCode), "amount": value.InexactFloat64()}
+	}
 	shipment := map[string]any{
 		"shipment_number": in.Number, "external_shipment_id": in.OrderID, "create_sales_order": true,
 		"ship_from": toSEAddress(in.FromAddress), "ship_to": toSEAddress(in.ToAddress),
 		"packages": []sePackage{{Weight: seWeight{Value: float64(weight) / 1000, Unit: "kilogram"}, Dimensions: resolvePackageDimensions(in.Items)}},
-		"items":    items, "amount_paid": map[string]any{"currency": strings.ToLower(in.CurrencyCode), "amount": in.AmountPaid.InexactFloat64()},
+		"items":    items, "amount_paid": money(in.AmountPaid),
+		"shipping_paid": money(in.ShippingPaid),
+		"tax_paid":      money(in.TaxPaid),
 	}
 	rows, err = request(http.MethodPost, "/v2/shipments", map[string]any{"shipments": []any{shipment}})
 	if err != nil {

@@ -29,7 +29,7 @@ const TESSERIX_PLATFORM_API = {
 };
 // Production alarms about the alert path itself (the Slack forwarder failing) email this
 // address. A shared operations mailbox, not a person's address: this repository is public.
-const ALERTS_FALLBACK_EMAIL = "";
+const ALERTS_FALLBACK_EMAIL = "alerts@mark8ly.com";
 // Stripe Connect per stage: sellers connect their own Stripe account by OAuth.
 // Turn on only after /mark8ly/<stage>/stripe/connect-{secret-key,client-id,
 // webhook-secret} exist in that account's SSM, or the API cannot start.

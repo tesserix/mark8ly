@@ -39,6 +39,12 @@ export async function submitShippitConnection(
       },
       body: JSON.stringify(input),
     });
+    if (response.status === 409)
+      return {
+        ok: false,
+        message:
+          "Use a dedicated Shippit account for this store and pickup location. Contact support if setup remains unavailable.",
+      };
     if (!response.ok)
       return {
         ok: false,

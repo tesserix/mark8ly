@@ -27,3 +27,17 @@ test('oversize diagnostics expose only byte counts', () => {
     return true;
   });
 });
+
+test('Go Lambda can compact long SSM mappings without changing their contents', async () => {
+  const { inflateSync } = await import('node:zlib');
+  const { lambdaSsm } = await import('./lambda-environment.mjs');
+  const paths = Object.fromEntries(Array.from({ length: 32 }, (_, i) =>
+    ['CONFIG_' + i, 'marketplace-api/configuration-' + i]));
+  const plain = lambdaSsm('/stage', paths);
+  const packed = lambdaSsm('/stage', paths, true);
+  assert.ok(packed.SSM_ENV.startsWith('zlib:'));
+  assert.equal(inflateSync(Buffer.from(packed.SSM_ENV.slice(5), 'base64')).toString(), plain.SSM_ENV);
+  assert.equal(packed.SSM_PREFIX, plain.SSM_PREFIX);
+  assert.throws(() => validateLambdaEnvironment({ ...plain, OTHER: 'x'.repeat(3250) }));
+  validateLambdaEnvironment({ ...packed, OTHER: 'x'.repeat(3250) });
+});

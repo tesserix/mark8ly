@@ -1,8 +1,13 @@
 package config
 
 import (
+	"bytes"
+	"compress/zlib"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -20,6 +25,27 @@ var ssmExtensionURL = "http://localhost:2773/systemsmanager/parameters/get"
 // logged or put in errors.
 func loadSSMEnv() error {
 	spec := strings.TrimSpace(os.Getenv("SSM_ENV"))
+	if encoded, ok := strings.CutPrefix(spec, "zlib:"); ok {
+		invalid := errors.New("SSM_ENV: invalid compressed parameter mapping")
+		raw, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil {
+			return invalid
+		}
+		r, err := zlib.NewReader(bytes.NewReader(raw))
+		if err != nil {
+			return invalid
+		}
+		const max = 64 * 1024
+		mapping, readErr := io.ReadAll(io.LimitReader(r, max+1))
+		if closeErr := r.Close(); readErr != nil || closeErr != nil || len(mapping) == 0 || len(mapping) > max {
+			return invalid
+		}
+		spec = string(mapping)
+		// The embedded platform loader also reads the same path mapping later.
+		if err = os.Setenv("SSM_ENV", spec); err != nil {
+			return invalid
+		}
+	}
 	if spec == "" {
 		return nil
 	}

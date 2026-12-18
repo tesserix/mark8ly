@@ -242,8 +242,8 @@ export function ShippitConnection({
                       Open Shippit staging
                     </a>{" "}
                     and sign in. Complete account activation and enable a
-                    domestic carrier. Use one Shippit account and key per pickup
-                    location.
+                    domestic carrier. Each store needs its own account. Use one
+                    Shippit account and key per pickup location.
                   </p>
                   <p>
                     If Shippit asks for payment details before issuing a key,

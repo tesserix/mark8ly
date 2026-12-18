@@ -415,20 +415,25 @@ export default $config({
       MARKETPLACE_MEDIA_PUBLIC_BASE_URL: `https://cdn.${base}`,
     };
 
-    // ─── Mail: Resend; SES kept as the sending identity for a later fallback ─────
-    // SES production access was refused, so all mail (API and Cognito codes) goes through
-    // Resend from mark8ly.com, its verified domain. Development carries a copy of prod data,
-    // so there EMAIL_RECIPIENT_ALLOWLIST (the same dev-recipients list) is the only way out.
+    // ─── Mail: SES first, Resend as the per-message fallback ─────────────
+    // All mail (API, platform and Cognito codes) goes through SES from the stage's domain; a
+    // send SES refuses is retried on Resend. Development carries a copy of prod data, so there
+    // EMAIL_RECIPIENT_ALLOWLIST (the same dev-recipients list) is the only way out.
     let emailAllowlist = "";
     // ─── SES, sandboxed ─────────────────────────────────────────────────
     // The stage's domain is the sending identity (DKIM in its zone). Until the account leaves the
     // SES sandbox, mail only reaches verified addresses: development's come from the gitignored
     // dev-recipients.json (see dev-recipients.example.json); each one gets a confirmation email.
     const mailEvents = new sst.aws.SnsTopic("MailEvents");
+    // The Backend workers drain this into email_sends (internal/emailevents). Raw delivery stays
+    // off: the consumer reads the SNS envelope. Messages it cannot apply land in the DLQ.
+    const mailEventsDlq = new sst.aws.Queue("MailEventsDlq");
+    const mailEventsQueue = new sst.aws.Queue("MailEventsQueue", { dlq: mailEventsDlq.arn });
+    mailEvents.subscribeQueue("MailEventsQueue", mailEventsQueue);
     const mail = new sst.aws.Email("Mail", {
       sender: base,
-      // Production: SES is only the backup sender; its DKIM records go into Cloudflare by hand if
-      // it is ever switched on (the zone already has its own DMARC record).
+      // Production: the primary sender (production access). mark8ly.com is on Cloudflare, so its
+      // DKIM records were added there by hand (the zone already has its own DMARC record).
       dns: prod ? false : dns,
       events: [{ name: "bounce-complaint", types: ["bounce", "complaint"], topic: mailEvents.arn }],
     });
@@ -444,11 +449,12 @@ export default $config({
         throw new Error("dev-recipients.json must be a JSON array of email addresses");
       recipients.forEach((email, i) => new aws.sesv2.EmailIdentity(`MailRecipient${i}`, { emailIdentity: email }));
       emailAllowlist = recipients.join(",");
-      // Without the list, development would mail real customers through Resend.
+      // Without the list, development would mail real customers.
       if (!emailAllowlist) throw new Error("development needs dev-recipients.json or DEV_RECIPIENTS: it is the mail allowlist");
     }
+    // SES only sends from a verified identity, and each stage's account verifies its own domain.
+    // Resend has mark8ly.com only, so a development fallback through Resend is refused.
     const sender = `noreply@${base}`;
-    const resendFrom = "noreply@mark8ly.com";
     // Cognito encrypts each code with this key for the CustomEmailSender trigger.
     const cognitoMailKey = new aws.kms.Key("CognitoMailKey", {
       description: `mark8ly ${stage} Cognito custom email sender`,
@@ -484,8 +490,8 @@ export default $config({
     // ─── Sign-in: Cognito ───────────────────────────────────────────────
     // Username is the email; the API checks passwords server-side with USER_PASSWORD_AUTH through
     // an app client without a secret. Policy = Zitadel's (12, upper, lower, number, symbol).
-    // Cognito's own codes (sign-up, reset) go out through Resend: the CustomEmailSender
-    // trigger decrypts each code and sends the branded HTML (packages/aws-runtime).
+    // Cognito's own codes (sign-up, reset) go out through SES, Resend as fallback: the
+    // CustomEmailSender trigger decrypts each code and sends the branded HTML (packages/aws-runtime).
     const userPool = (name: string, kind: "sellers" | "shoppers") => {
       const pool = new sst.aws.CognitoUserPool(name, {
         usernames: ["email"],
@@ -498,11 +504,12 @@ export default $config({
             environment: {
               COGNITO_POOL: kind,
               KMS_KEY_ARN: cognitoMailKey.arn,
-              EMAIL_FROM: resendFrom,
+              EMAIL_FROM: sender,
               EMAIL_RECIPIENT_ALLOWLIST: emailAllowlist,
               ...asLambdaSsm({ RESEND_API_KEY: sharedResendArn ?? "resend/api-key" }),
             },
             permissions: [
+              sendMail,
               { actions: ["kms:Decrypt"], resources: [cognitoMailKey.arn] },
               ...(sharedResendArn ? [{ actions: ["secretsmanager:GetSecretValue"], resources: [sharedResendArn] }] : [{ actions: ["ssm:GetParameter"], resources: [paramArn("resend/api-key")] }]),
               {
@@ -652,13 +659,14 @@ export default $config({
       APP_SECRETS_SSM_PREFIX: `${ssmPrefix}/app-secrets`,
       APPCREDS_PROJECT_ID: "mark8ly",
       // The former platform-api, served under /platform. Its mail (sign-in codes, invites,
-      // resets) goes through SES; in the sandbox only to verified recipients.
+      // resets) goes through SES like the rest; in the sandbox only to verified recipients.
       PLATFORM_ENABLED: "true",
       SLACK_NOTICES_ENABLED: prod ? "true" : "false",
-      // Empty EMAIL_PROVIDER keeps the keyed provider chain; Resend is its only key.
-      EMAIL_PROVIDER: "",
-      EMAIL_PRIMARY_PROVIDER: "resend",
-      EMAIL_FROM: resendFrom,
+      // SES first (EMAIL_PROVIDER for /platform, EMAIL_PRIMARY_PROVIDER for the marketplace
+      // mailers); RESEND_API_KEY makes Resend the per-message fallback.
+      EMAIL_PROVIDER: "ses",
+      EMAIL_PRIMARY_PROVIDER: "ses",
+      EMAIL_FROM: sender,
       EMAIL_RECIPIENT_ALLOWLIST: emailAllowlist,
       ADMIN_BASE_URL_TEMPLATE: `https://{slug}-admin.${base}`,
       STOREFRONT_BASE_URL_TEMPLATE: `https://{slug}.${base}`,
@@ -726,7 +734,10 @@ export default $config({
     const backend = new sst.aws.Service("Backend", {
       cluster,
       // The workers container runs in admin mode: domain SSL checks and the white-label cron.
-      permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, quotaAccess, mediaObjects, ...authPermissions, ...domainPermissions, ...tesserixInvoke],
+      permissions: [
+        ...managedShipping.permissions, ...shippitManual.readerPermissions, quotaAccess, mediaObjects, ...authPermissions, ...domainPermissions, ...tesserixInvoke,
+        { actions: ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], resources: [mailEventsQueue.arn] },
+      ],
       architecture: "arm64",
       cpu: prod ? "0.5 vCPU" : "0.25 vCPU",
       memory: prod ? "1 GB" : "0.5 GB",
@@ -760,6 +771,7 @@ export default $config({
             WEBAUTHN_ANDROID_CERT_SHA256: androidAdminCerts.join(","),
             MODE: "admin",
             RUN_WORKERS: "true",
+            MAIL_EVENTS_QUEUE_URL: mailEventsQueue.url,
             // GKE ran tracking sync (2 min), refund sweep (5 min) and stock-hold sweep (hourly)
             // as CronJobs; this one task runs them instead. Keep the task count at one.
             IN_PROCESS_SWEEPS: "true",

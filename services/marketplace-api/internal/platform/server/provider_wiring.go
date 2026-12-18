@@ -121,22 +121,24 @@ func buildZitadelProvisioner(cfg *config.Config) (*zitadeladmin.StaffProvisioner
 var _ identity.Provider = (*zitadeladmin.StaffProvisioner)(nil)
 
 // selectEmailSender picks the notification sender: EMAIL_PROVIDER=ses sends
-// through SES with the process's IAM role (AWS); empty keeps the keyed
-// SendGrid/Resend chain (GKE), which logs instead when no key is set. Any
-// other value fails the boot rather than silently dropping mail.
+// through SES with the process's IAM role (AWS), with every keyed provider
+// as its per-message fallback; empty keeps the keyed SendGrid/Resend chain
+// (GKE), which logs instead when no key is set. Any other value fails the
+// boot rather than silently dropping mail.
 func selectEmailSender(cfg *config.Config, log *slog.Logger) (notification.Sender, error) {
+	keys := map[string]string{
+		notification.ProviderSendGrid: cfg.SendGridAPIKey,
+		notification.ProviderResend:   cfg.ResendAPIKey,
+	}
 	switch cfg.EmailProvider {
 	case "":
-		return notification.NewFromConfig(map[string]string{
-			notification.ProviderSendGrid: cfg.SendGridAPIKey,
-			notification.ProviderResend:   cfg.ResendAPIKey,
-		}, cfg.EmailPrimaryProvider, log), nil
+		return notification.NewFromConfig(keys, cfg.EmailPrimaryProvider, log), nil
 	case notification.ProviderSES:
 		awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
 		if err != nil {
 			return nil, err
 		}
-		return notification.NewSESSender(sesv2.NewFromConfig(awsCfg)), nil
+		return notification.NewFromConfig(keys, "", log, notification.NewSESSender(sesv2.NewFromConfig(awsCfg))), nil
 	default:
 		return nil, fmt.Errorf("EMAIL_PROVIDER must be empty or %q, got %q", notification.ProviderSES, cfg.EmailProvider)
 	}

@@ -28,7 +28,11 @@ func TestBrowserLoginReceivesEncryptedTokenAndRejectsForeignOrigin(t *testing.T)
 		if err != nil {
 			return err
 		}
-		callback := u.Query().Get("callback")
+		port := u.Query().Get("callback")
+		if strings.ContainsAny(port, ":/.") {
+			t.Fatal("login query must only contain a port for the callback")
+		}
+		callback := "http://127.0.0.1:" + port + "/callback"
 		state := u.Query().Get("state")
 		payload := browserTestPayload(t, u, "synthetic-browser-token", state)
 		post := func(origin, state, payload string) int {
@@ -129,7 +133,7 @@ func TestBrowserCancellationNeverReturnsCredential(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		req, err := http.NewRequestWithContext(t.Context(), "POST", target.Query().Get("callback"), strings.NewReader(url.Values{"state": {target.Query().Get("state")}, "error": {"access_denied"}}.Encode()))
+		req, err := http.NewRequestWithContext(t.Context(), "POST", "http://127.0.0.1:"+target.Query().Get("callback")+"/callback", strings.NewReader(url.Values{"state": {target.Query().Get("state")}, "error": {"access_denied"}}.Encode()))
 		if err != nil {
 			return err
 		}

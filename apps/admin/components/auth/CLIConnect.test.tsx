@@ -26,7 +26,7 @@ const request = {
   admin: "https://wear-your-art-admin.mark8ly.com",
   state: "s".repeat(43),
   key: "k".repeat(392),
-  callback: "http://127.0.0.1:12345/callback",
+  callback: "12345",
 };
 const store = { id: "store-a", name: "Wear Your Art", slug: "wear-your-art" };
 beforeEach(() => {

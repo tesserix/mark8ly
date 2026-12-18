@@ -4,7 +4,7 @@ Date: 2026-12-13. Status: implemented locally, disabled, not deployed or provide
 
 This supersedes automatic account provisioning for the agreed initial journey.
 Merchants create their Shippit account themselves, complete Shippit's activation,
-billing and carrier prerequisites, and obtain the key from Settings → Integrations.
+billing and carrier prerequisites, and obtain the key from Settings → Integrations → API keys.
 Mark8ly never requests the merchant's Shippit password or billing card details.
 
 ## Merchant experience

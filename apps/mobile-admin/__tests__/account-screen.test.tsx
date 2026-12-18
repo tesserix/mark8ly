@@ -161,3 +161,15 @@ describe("AccountScreen — Profile / Store grouped rows", () => {
     expect(style.paddingHorizontal).toBe(theme.spacing.xl);
   });
 });
+
+// "Not now" on the passkey offer must not be the end of it: Account offers it again.
+describe("AccountScreen — passkey", () => {
+  it("opens passkey set-up from Security", () => {
+    const offer = require("@/lib/passkey-offer");
+    const open = jest.spyOn(offer, "openPasskeySetup").mockImplementation(() => {});
+    const { getByLabelText } = render(<AccountScreen />);
+    fireEvent.press(getByLabelText("Set up a passkey for this device"));
+    expect(open).toHaveBeenCalled();
+    open.mockRestore();
+  });
+});

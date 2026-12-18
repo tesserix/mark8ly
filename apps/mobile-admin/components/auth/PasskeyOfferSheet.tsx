@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
+import { Alert, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   BottomSheetBackdrop,
@@ -54,6 +54,7 @@ const HIDE_SILENTLY = ["http_404", "not_found", "reauthentication_required", "no
  */
 export function PasskeyOfferSheet() {
   const armed = usePasskeyOfferArmed((s) => s.armed);
+  const requested = usePasskeyOfferArmed((s) => s.requested);
   const env = useEnvironment();
   const modalRef = useRef<BottomSheetModal>(null);
   const [phase, setPhase] = useState<Phase>("offer");
@@ -61,14 +62,20 @@ export function PasskeyOfferSheet() {
 
   useEffect(() => {
     if (!armed) return;
-    usePasskeyOfferArmed.setState({ armed: false });
-    if (!passkeySupported()) return;
+    usePasskeyOfferArmed.setState({ armed: false, requested: false });
+    const unavailable = () =>
+      requested && Alert.alert("Passkeys aren't available", "A passkey can't be added to this account on this device.");
+    if (!passkeySupported()) return void unavailable();
     void (async () => {
-      if (!shouldOfferPasskey(await readOfferState(), new Date())) return;
+      // Asked for from Account: open regardless of earlier "Not now"s.
+      if (!requested && !shouldOfferPasskey(await readOfferState(), new Date())) return;
+      setPhase("offer");
+      setError("");
       // Demo accounts and stages with passkeys off answer false: no offer that can only be refused.
       if (await createZitadelSignIn(env.apiBaseUrl).passkeyEligible()) modalRef.current?.present();
+      else unavailable();
     })();
-  }, [armed, env.apiBaseUrl]);
+  }, [armed, requested, env.apiBaseUrl]);
 
   async function setUp() {
     setPhase("busy");

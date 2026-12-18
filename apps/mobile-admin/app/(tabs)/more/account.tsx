@@ -5,6 +5,7 @@ import { useAuth } from "@repo/mobile-shared/auth/provider";
 import { useTenantStore } from "@repo/mobile-shared/stores/tenant-store";
 import { StoreSelector } from "../../../components/StoreSelector";
 import { useDeleteAccount } from "@/lib/admin-api/account-actions";
+import { openPasskeySetup } from "@/lib/passkey-offer";
 import {
   BackHeader,
   FieldInput,
@@ -93,6 +94,19 @@ export default function AccountScreen() {
                   wrapValue
                 />,
                 <GroupedRow key="email" label="Email" value={user?.email ?? "—"} wrapValue />,
+              ],
+            },
+            {
+              key: "security",
+              label: "Security",
+              rows: [
+                <GroupedRow
+                  key="passkey"
+                  label="Passkey"
+                  hint="Sign in with Face ID or your fingerprint"
+                  onPress={openPasskeySetup}
+                  accessibilityLabel="Set up a passkey for this device"
+                />,
               ],
             },
             {

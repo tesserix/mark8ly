@@ -12,7 +12,7 @@ import (
 func TestSimulationRejectsRequestsOutsideItsOwnHost(t *testing.T) {
 	transport, err := New("shipengine", "happy")
 	require.NoError(t, err)
-	request, _ := http.NewRequest(http.MethodGet, "https://api.shipengine.com/v1/carriers", nil)
+	request, _ := http.NewRequest(http.MethodGet, "https://api.shipstation.com/v2/carriers", nil)
 	_, err = transport.RoundTrip(request)
 	require.Error(t, err, "simulations must never fall through to live network")
 }
@@ -20,7 +20,7 @@ func TestSimulationRejectsRequestsOutsideItsOwnHost(t *testing.T) {
 func TestShipEngineSimulationValidatesNativeLabelContract(t *testing.T) {
 	transport, err := New("shipengine", "happy")
 	require.NoError(t, err)
-	request, _ := http.NewRequest(http.MethodPost, "https://simulation.shipengine.invalid/v1/labels", strings.NewReader(`{"shipment":{"service_code":"auspost_parcel_post"}}`))
+	request, _ := http.NewRequest(http.MethodPost, "https://simulation.shipengine.invalid/v2/labels", strings.NewReader(`{"shipment":{"service_code":"auspost_parcel_post"}}`))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("API-Key", "TEST_simulation")
 	response, err := transport.RoundTrip(request)

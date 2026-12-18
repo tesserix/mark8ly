@@ -894,7 +894,7 @@ function CreateShipmentForm({
   // Default to whatever the customer picked at checkout (persisted on the
   // order). Resolve available accounts from the store; the service is a code like
   // "auspost_parcel_post_australia" or "usps_priority_mail" — we MUST
-  // pass it through unchanged because that's what ShipEngine's /v1/labels
+  // pass it through unchanged because that's what ShipStation's /v2/labels
   // expects. Filtering it through SERVICE_LEVELS (only standard|express)
   // collapsed every real code to "standard", which ShipEngine rejects
   // with `field_value_required: 'service_code' must not be empty`.

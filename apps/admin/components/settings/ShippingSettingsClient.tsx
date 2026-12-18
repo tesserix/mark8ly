@@ -230,7 +230,13 @@ export function ShippingSettingsClient({
       </section>
       {delivery && (
         <section aria-label="Your delivery options" className="space-y-5">
-          <ModeSwitch mode={delivery.mode} editable={editable} />
+          <ModeSwitch
+            mode={delivery.mode}
+            editable={editable}
+            hasShipEngine={managed.some(({ provider }) =>
+              ["mark8ly_shipengine", "mark8ly_mock_shipengine"].includes(provider),
+            )}
+          />
           {delivery.mode === "own" && (
             <OwnDeliverySettings settings={delivery} editable={editable} />
           )}

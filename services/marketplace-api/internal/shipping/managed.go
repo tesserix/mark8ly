@@ -77,8 +77,12 @@ func NewManagedCatalog(raw, prefix string, testOnly bool) (*ManagedCatalog, erro
 		if err != nil || IsManagedProvider(entry.Provider) || len(entry.Countries) == 0 || (testOnly && entry.Mode != "test") {
 			return nil, errors.New("shipping: invalid managed provider, countries or mode")
 		}
+		countries := carrier.SupportedCountries()
+		if entry.Simulate && entry.Provider == "shipengine" {
+			countries = simulator.ShipEngineCountries()
+		}
 		for _, country := range entry.Countries {
-			if !slices.Contains(carrier.SupportedCountries(), country) {
+			if !slices.Contains(countries, country) {
 				return nil, errors.New("shipping: managed provider does not support configured country")
 			}
 		}
@@ -94,11 +98,6 @@ func NewManagedCatalog(raw, prefix string, testOnly bool) (*ManagedCatalog, erro
 			}
 			if !simulator.ValidScenario(entry.Scenario) {
 				return nil, errors.New("shipping: unsupported simulation scenario")
-			}
-			for _, country := range entry.Countries {
-				if (entry.Provider == "shipengine" && country != "AU" && country != "US") || (entry.Provider == "delhivery" && country != "IN") {
-					return nil, errors.New("shipping: country has no simulation fixture")
-				}
 			}
 			continue
 		}

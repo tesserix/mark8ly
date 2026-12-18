@@ -14,7 +14,7 @@ func TestShipEngineAuthenticationFailureNeverReturnsProviderBody(t *testing.T) {
 		_, _ = w.Write([]byte(`{"errors":[{"message":"synthetic-private-key","request_id":"internal-id"}]}`))
 	}))
 	defer server.Close()
-	c := NewShipEngineCarrier("synthetic-private-key", "test")
+	c := newShipStationV2Carrier("synthetic-private-key")
 	c.baseURL = server.URL
 	_, err := c.CreateShipment(t.Context(), ShipmentRequest{Service: "standard"})
 	if !errors.Is(err, ErrCarrierAuthentication) {

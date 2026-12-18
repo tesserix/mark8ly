@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -329,7 +328,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 			}
 			result = append(result, row)
 		}
-		if !h.managed.Supports(store.CountryCode) {
+		if settings.ManualDelivery || !h.managed.Supports(store.CountryCode) {
 			c.JSON(http.StatusOK, gin.H{"data": result})
 			return
 		}
@@ -350,7 +349,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		return
 	}
 
-	if len(sc.ShippingCarriers) == 0 {
+	if len(sc.ShippingCarriers) == 0 && !h.managed.Supports(store.CountryCode) {
 		c.JSON(http.StatusOK, gin.H{"data": ownRates})
 		return
 	}
@@ -363,7 +362,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 	result := ownRates
 	successes, attempts := 0, 0
 	for _, cfg := range configs {
-		if !slices.Contains([]string(sc.ShippingCarriers), shipping.AdapterProvider(cfg.Provider)) {
+		if !eligibleShippingConnection(cfg.Provider, sc.ShippingCarriers) {
 			continue
 		}
 		attempts++

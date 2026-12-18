@@ -105,7 +105,7 @@ type ReverseShipmentRequest struct {
 	CurrencyCode  string
 	// OriginalTrackingNumber is the forward shipment's tracking number.
 	// Carriers that build the return FROM the original label (ShipEngine's
-	// /v1/labels/{label_id}/return) resolve the original label from it.
+	// /v2/labels/{label_id}/return) resolve the original label from it.
 	// Delhivery and NinjaVan build the reverse order from the addresses and
 	// ignore it.
 	OriginalTrackingNumber string
@@ -163,7 +163,7 @@ type Address struct {
 
 // ParcelItem describes a single item in the shipment for rate calculation.
 // Length/Width/Height are optional per-variant package dimensions in
-// centimetres. ShipEngineCarrier folds multi-item shipments into a
+// centimetres. ShipStationV2Carrier folds multi-item shipments into a
 // single envelope by taking the max along each axis (good enough until
 // real packing-cube logic lands).
 type ParcelItem struct {

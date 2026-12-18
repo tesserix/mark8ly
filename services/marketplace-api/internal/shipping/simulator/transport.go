@@ -49,7 +49,7 @@ func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.Body != nil {
 		defer r.Body.Close()
 	}
-	if strings.HasPrefix(r.URL.Path, "/v1/downloads/") || strings.HasPrefix(r.URL.Path, "/simulation-labels/") {
+	if strings.HasPrefix(r.URL.Path, "/v2/downloads/") || strings.HasPrefix(r.URL.Path, "/simulation-labels/") {
 		return rawResponse(r, 200, "application/pdf", LabelPDF()), nil
 	}
 	if t.Scenario == "rate-limit" {

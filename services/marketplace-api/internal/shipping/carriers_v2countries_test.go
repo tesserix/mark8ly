@@ -8,7 +8,7 @@ import (
 // AE is explicitly out of scope (Aramex deferred to v2 per §2).
 
 func TestShipEngine_SupportedCountries_IncludesIEAndNZ(t *testing.T) {
-	c := NewShipEngineCarrier("test-key", "test")
+	c := newShipStationV2Carrier("test-key")
 	got := c.SupportedCountries()
 	for _, want := range []string{"IE", "NZ"} {
 		if !containsStr(got, want) {
@@ -29,7 +29,7 @@ func TestNinjaVan_SupportedCountries_IncludesVN(t *testing.T) {
 }
 
 func TestResolveForCountry_IE_RoutesToShipEngine(t *testing.T) {
-	se := NewShipEngineCarrier("k", "test")
+	se := newShipStationV2Carrier("k")
 	nv := NewNinjaVanCarrier("k", "s", "test", "SG")
 	matched := ResolveForCountry("IE", []Carrier{nv, se})
 	if len(matched) != 1 || matched[0].ProviderName() != "shipengine" {
@@ -38,7 +38,7 @@ func TestResolveForCountry_IE_RoutesToShipEngine(t *testing.T) {
 }
 
 func TestResolveForCountry_NZ_RoutesToShipEngine(t *testing.T) {
-	se := NewShipEngineCarrier("k", "test")
+	se := newShipStationV2Carrier("k")
 	nv := NewNinjaVanCarrier("k", "s", "test", "SG")
 	matched := ResolveForCountry("NZ", []Carrier{nv, se})
 	if len(matched) != 1 || matched[0].ProviderName() != "shipengine" {
@@ -47,7 +47,7 @@ func TestResolveForCountry_NZ_RoutesToShipEngine(t *testing.T) {
 }
 
 func TestResolveForCountry_VN_RoutesToNinjaVan(t *testing.T) {
-	se := NewShipEngineCarrier("k", "test")
+	se := newShipStationV2Carrier("k")
 	nv := NewNinjaVanCarrier("k", "s", "test", "VN")
 	matched := ResolveForCountry("VN", []Carrier{se, nv})
 	if len(matched) != 1 || matched[0].ProviderName() != "ninjavan" {

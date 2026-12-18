@@ -109,7 +109,7 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		if len(names) > 0 {
 			out = append(out, shippingOptionResponse{Carrier: ownCarrier, Services: names, SupportedCountries: []string{storeCountry}})
 		}
-		if !h.managed.Supports(store.CountryCode) {
+		if settings.ManualDelivery || !h.managed.Supports(store.CountryCode) {
 			c.JSON(http.StatusOK, gin.H{"data": out})
 			return
 		}
@@ -143,6 +143,9 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		// the store's country instead of letting them pick any of the
 		// carrier's regional capabilities.
 		countries := []string{}
+		if cfg.Provider == "mark8ly_mock_shipengine" {
+			countries = []string{storeCountry}
+		}
 		for _, c := range carrierSupportedCountries[shipping.AdapterProvider(cfg.Provider)] {
 			if c == storeCountry {
 				countries = []string{storeCountry}

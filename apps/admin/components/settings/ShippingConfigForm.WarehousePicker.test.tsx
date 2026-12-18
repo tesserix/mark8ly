@@ -177,3 +177,10 @@ describe("ShippingConfigForm — ships from", () => {
     }
   });
 });
+
+it("explains the ShipStation V2 sandbox credential for ShipEngine", () => {
+  render(<ShippingConfigForm provider="shipengine" warehouses={[warehouse()]} />);
+  expect(screen.getByLabelText("API key")).toHaveAccessibleDescription(
+    /ShipStation API V2.*TEST_/,
+  );
+});

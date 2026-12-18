@@ -2,7 +2,7 @@
   "development": [
     {
       "provider": "shipengine",
-      "countries": ["AU", "US"],
+      "countries": ["AU", "CA", "DE", "ES", "FR", "GB", "IE", "IN", "IT", "NL", "NZ", "US"],
       "mode": "test",
       "simulate": true,
       "scenario": "happy"

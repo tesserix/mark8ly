@@ -23,7 +23,7 @@ func newSimulatedCarrier(provider, key, mode string) (Carrier, error) {
 	client := &http.Client{Transport: transport}
 	switch adapter {
 	case "shipengine":
-		carrier := NewShipEngineCarrier(key, "test")
+		carrier := newShipStationV2Carrier(key)
 		carrier.baseURL = "https://simulation.shipengine.invalid"
 		carrier.client = client
 		return &simulatedShipEngine{carrier}, nil
@@ -37,10 +37,12 @@ func newSimulatedCarrier(provider, key, mode string) (Carrier, error) {
 	return nil, fmt.Errorf("shipping: no simulation adapter for provider")
 }
 
-type simulatedShipEngine struct{ *ShipEngineCarrier }
+type simulatedShipEngine struct{ *ShipStationV2Carrier }
+
+func (c *simulatedShipEngine) SupportedCountries() []string { return simulator.ShipEngineCountries() }
 
 func (c *simulatedShipEngine) CreateShipment(ctx context.Context, in ShipmentRequest) (*Shipment, error) {
-	shipment, err := c.ShipEngineCarrier.CreateShipment(ctx, in)
+	shipment, err := c.ShipStationV2Carrier.CreateShipment(ctx, in)
 	if err == nil {
 		shipment.LabelURL = ""
 	} // Download through the authenticated label route.
@@ -51,7 +53,7 @@ func (c *simulatedShipEngine) FetchLabel(ctx context.Context, tracking string) (
 	if _, err := c.labelIDForTracking(ctx, tracking); err != nil {
 		return nil, "", err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/v1/downloads/"+tracking+".pdf", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/v2/downloads/"+tracking+".pdf", nil)
 	if err != nil {
 		return nil, "", err
 	}

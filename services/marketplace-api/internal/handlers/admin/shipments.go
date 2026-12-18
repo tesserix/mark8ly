@@ -2242,7 +2242,7 @@ func (h *ShipmentsHandler) fetchLabelBytes(ctx context.Context, storeID string, 
 	}
 
 	// If the carrier returned a public download URL on create
-	// (ShipEngine /v1/downloads/..., Sendle's S3 link, etc.), just GET
+	// (ShipStation /v2/downloads/..., Sendle's S3 link, etc.), just GET
 	// that URL and stream the bytes back. Saves a round-trip through
 	// the carrier API, and unblocks carriers that don't implement
 	// LabelFetcher (anything other than Delhivery today). Skip our own

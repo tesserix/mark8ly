@@ -6,10 +6,9 @@
 //     tax_id_validated=false, sets tax_revalidation_started_at, emails the
 //     merchant, and starts a 14-day grace window. Subscription status stays
 //     `active` (billing continues — §19.5).
-//  3. On the 14-day boundary, unpublishes the storefront. Billing keeps
-//     running. The intentional design is "no perverse incentive": we don't
-//     boot the merchant off billing for a tax registry hiccup; we just gate
-//     the storefront until they fix it.
+//
+// A tax number only decides how Mark8ly invoices the seller (reverse charge
+// needs a validated one). It never stops the store selling (#1331).
 //
 // Idempotency: the pass holds a session-scoped pg_try_advisory_lock on a
 // dedicated connection so multiple pods serialize. Per-row work runs as its
@@ -117,10 +116,7 @@ func (c *Cron) Run(ctx context.Context) error {
 
 	// Each unit of work below runs as its own auto-committed statement on the
 	// pool. Nothing holds a transaction across Submit.
-	if err := c.recheckStaleValidations(ctx, c.DB); err != nil {
-		return err
-	}
-	return c.unpublishAfter14Days(ctx, c.DB)
+	return c.recheckStaleValidations(ctx, c.DB)
 }
 
 type staleRow struct {
@@ -215,7 +211,7 @@ func (c *Cron) processOne(ctx context.Context, db *gorm.DB, r staleRow) {
 	}
 
 	if c.Notifier != nil {
-		body := fmt.Sprintf("Your %s tax ID could not be revalidated. Please update it within 14 days to keep your storefront published.", r.TaxIDCountry)
+		body := fmt.Sprintf("Your %s tax ID could not be revalidated. Update it in Settings so your Mark8ly invoices can keep using reverse charge.", r.TaxIDCountry)
 		_ = c.Notifier.Create(ctx, &notification.Notification{
 			TenantID: tenantID,
 			StoreID:  storeID,
@@ -240,43 +236,6 @@ func (c *Cron) processOne(ctx context.Context, db *gorm.DB, r staleRow) {
 			},
 		})
 	}
-}
-
-// unpublishAfter14Days flips storefront_published=false on subscriptions that
-// failed revalidation more than 14 days ago. Status column intentionally
-// untouched — billing continues per §19.5.
-func (c *Cron) unpublishAfter14Days(ctx context.Context, db *gorm.DB) error {
-	r := db.WithContext(ctx).Exec(`
-		UPDATE store_subscriptions
-		   SET storefront_published         = false,
-		       storefront_unpublished_at    = now(),
-		       storefront_unpublish_reason  = 'tax_revalidation_failed',
-		       updated_at                   = now()
-		 WHERE tax_id_validated = false
-		   AND tax_revalidation_started_at IS NOT NULL
-		   AND tax_revalidation_started_at < now() - INTERVAL '14 days'
-		   AND storefront_published = true
-	`)
-	if r.Error != nil {
-		return fmt.Errorf("revalidation: unpublish 14d: %w", r.Error)
-	}
-	if r.RowsAffected > 0 && c.Audit != nil {
-		// One coarse audit row per pass — per-store audit would require a
-		// separate SELECT, which the cron tries to avoid; ops can join
-		// store_subscriptions to find the affected rows.
-		c.Audit.Emit(nil, audit.Event{
-			Action:       "subscription.storefront_unpublished_batch",
-			ResourceType: "subscription",
-			ResourceID:   "",
-			Severity:     audit.SeverityWarning,
-			Metadata: map[string]any{
-				"reason":    "tax_revalidation_failed",
-				"row_count": r.RowsAffected,
-				"actor":     "system:cron:tax_revalidation",
-			},
-		})
-	}
-	return nil
 }
 
 func isDefinitiveFailure(err error) bool {

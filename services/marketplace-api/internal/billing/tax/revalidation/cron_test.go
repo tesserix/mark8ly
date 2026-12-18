@@ -99,6 +99,7 @@ func TestRevalidation_GoneInvalid_FlipsAndNotifies_KeepsBilling(t *testing.T) {
 	require.True(t, published, "storefront stays up during 14-day grace window")
 	require.Equal(t, "active", statusStr, "subscription status remains active — billing continues per §19.5")
 	require.Len(t, notif.calls, 1, "merchant must be notified")
+	require.NotContains(t, *notif.calls[0].Message, "storefront", "the notice must not threaten the store")
 }
 
 func TestRevalidation_OutageTransient_NoFlip(t *testing.T) {
@@ -116,7 +117,9 @@ func TestRevalidation_OutageTransient_NoFlip(t *testing.T) {
 	require.True(t, validated, "transient outage must NOT flip the row")
 }
 
-func TestRevalidation_Day14_UnpublishesStorefront_BillingStillActive(t *testing.T) {
+// A tax number only changes how Mark8ly invoices the seller; it never stops
+// the store selling, however long it stays unvalidated.
+func TestRevalidation_PastDay14_StorefrontStaysPublished(t *testing.T) {
 	db := testdb.NewDB(t, "store_subscriptions", "tax_validation_outage_log", "sea_manual_review_queue", "notifications")
 	tenantID, storeID := seedValidatedSubscription(t, db, "GB", "GB123456789", "Acme Ltd", time.Now().Add(-100*24*time.Hour))
 
@@ -144,8 +147,7 @@ func TestRevalidation_Day14_UnpublishesStorefront_BillingStillActive(t *testing.
 		  FROM store_subscriptions WHERE tenant_id=? AND store_id=?
 	`, tenantID, storeID).Row().Scan(&published, &reason, &statusStr))
 
-	require.False(t, published, "storefront must be unpublished at day 14")
-	require.NotNil(t, reason)
-	require.Equal(t, "tax_revalidation_failed", *reason)
-	require.Equal(t, "active", statusStr, "billing continues — no perverse incentive (§19.5)")
+	require.True(t, published, "a missing tax number never unpublishes the store")
+	require.Nil(t, reason)
+	require.Equal(t, "active", statusStr)
 }

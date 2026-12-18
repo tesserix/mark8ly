@@ -50,7 +50,8 @@ func browserLogin(ctx context.Context, admin, loginOrigin string, progress io.Wr
 	}
 	result := make(chan outcome, 1)
 	var consumed atomic.Bool
-	callback := "http://" + listener.Addr().String() + "/callback"
+	// The browser fixes the loopback host and path. Only transmit the listener port.
+	callback := fmt.Sprint(listener.Addr().(*net.TCPAddr).Port)
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 5 * time.Second}
 	server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

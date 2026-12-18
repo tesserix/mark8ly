@@ -11,6 +11,15 @@ const query = {
 };
 
 describe("CLI browser handoff", () => {
+  it("sends only the ephemeral port through the edge and server actions", () => {
+    const request = parseCLIBrowserRequest({ ...query, callback: "54321" });
+    expect(request.callback).toBe("54321");
+    expect(parseCLIBrowserRequest(query)).toEqual(request);
+    for (const callback of ["0", "80", "65536", "5000/path", " 5000", "5e4", ["5000"]]) {
+      expect(() => parseCLIBrowserRequest({ ...query, callback })).toThrow();
+    }
+  });
+
   it("accepts only an exact loopback callback and a tenant admin target", () => {
     expect(parseCLIBrowserRequest(query).admin).toBe(query.admin);
     for (const callback of [

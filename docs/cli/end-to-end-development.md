@@ -55,7 +55,7 @@ python3 scripts/cli-demo/setup.py --apply
 
 Without `--apply` it displays the plan. With `--apply` it configures the theme/branding, uploads logo/favicon/hero, sets a default warehouse and own-delivery options, creates dummy test-provider settings, two categories, three products with multiple images, six published pages and footer links. It reads the persisted records back. Existing demo handles/slugs/names are reused; failed or unknown outcomes stop the run for inspection.
 
-The checked-in JSON fixtures are under `cli/examples/new-demo-store/`. Credentials are generated in memory and passed through stdin. Sample image source URLs are in `images.json`; photos come from Unsplash and the dummy monogram from placehold.co. They are demonstration assets, not merchant photography.
+The checked-in JSON fixtures are under `cli/examples/new-demo-store/`. Dummy payment credentials are generated in memory and passed through stdin. Sample image source URLs are in `images.json`; photos come from Unsplash and the dummy monogram from placehold.co. They are demonstration assets, not merchant photography.
 
 ## 4. Store identity, theme, branding and pages
 
@@ -177,12 +177,11 @@ mark8ly schema settings/payments
 mark8ly schema settings/shipping
 # Pass private JSON through stdin or a private file; never put a key in an argument.
 mark8ly request PUT settings/payments/stripe --file -
-mark8ly request PUT settings/shipping/shipengine --file -
 mark8ly get settings/payments
 mark8ly get settings/shipping
 ```
 
-For the AU store the supported providers are Stripe and ShipEngine. The replay creates random **nonfunctional dummy values**, saves `mode:"test"`, and checks the stored/masked configuration. It preserves existing provider credentials on subsequent runs. Dummy keys cannot prove a Stripe charge, webhook registration or carrier quote/pickup; real sandbox integration needs valid sandbox credentials. Own-delivery choices work independently of the dummy carrier account.
+The AU demo uses a dummy Stripe test credential and Mark8ly’s managed shipping simulation. Replay leaves merchant carrier credentials untouched. The simulator never purchases postage. Existing stores may still have an older dummy carrier configuration. See [ShipStation V2 setup](../shipstation-v2.md) to connect a merchant account.
 
 ## 8. Pending order and replay safety
 

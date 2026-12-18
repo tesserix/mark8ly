@@ -29,6 +29,7 @@ func TestShipStationV2Rates(t *testing.T) {
 					var req seRateRequest
 					assert.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 					assert.Equal(t, []string{"se-1"}, req.RateOptions.CarrierIDs)
+					assert.Equal(t, "quick", req.RateOptions.RateType)
 					fmt.Fprint(w, `{"rate_response":{"status":"completed","rates":[
      {"carrier_id":"se-1","carrier_code":"ups","service_code":"ups_ground","validation_status":"valid","shipping_amount":{"currency":"usd","amount":10.10},"confirmation_amount":{"currency":"usd","amount":0.35},"other_amount":{"currency":"usd","amount":0.03},"insurance_amount":{"currency":"usd","amount":1.01}},
      {"carrier_id":"se-1","service_code":"invalid","validation_status":"invalid","shipping_amount":{"currency":"usd","amount":2}},

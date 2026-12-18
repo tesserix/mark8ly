@@ -199,6 +199,7 @@
         "POST /api/v1/admin/stores/:storeId/settings/payments/:provider/test",
         "POST /api/v1/admin/stores/:storeId/settings/shipping/shippit/connect",
         "POST /api/v1/admin/stores/:storeId/settings/shipping/shippit/verify",
+        "POST /api/v1/admin/stores/:storeId/settings/shipping/shipstation/check",
         "POST /api/v1/admin/stores/:storeId/settings/stripe-connect",
         "POST /api/v1/admin/stores/:storeId/settings/stripe-connect/complete",
         "POST /api/v1/admin/stores/:storeId/subscription/add-on/white-label-app",

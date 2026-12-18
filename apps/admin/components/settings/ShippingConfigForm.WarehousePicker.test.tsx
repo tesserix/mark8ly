@@ -184,3 +184,18 @@ it("explains the ShipStation V2 sandbox credential for ShipEngine", () => {
     /ShipStation API V2.*TEST_/,
   );
 });
+
+it("checks ShipStation without saving or publishing, then allows explicit publication", async () => {
+  const user = userEvent.setup();
+  saveShippingConfig.mockResolvedValue({ok:true, shipstation:{carriers:0,warehouse:"missing"}});
+  render(<ShippingConfigForm provider="shipengine" warehouses={[warehouse()]} />);
+  expect(screen.queryByLabelText("Secret key")).not.toBeInTheDocument();
+  await user.type(screen.getByLabelText("API key"),"TEST_fixture");
+  await user.click(screen.getByRole("button",{name:"Check ShipStation account"}));
+  expect(saveShippingConfig.mock.calls[0][1]).toMatchObject({check_shipstation:true,publish_warehouse:false});
+  expect(await screen.findByRole("status")).toHaveTextContent(/No carriers/);
+  expect(screen.getByLabelText("API key")).toHaveValue("TEST_fixture");
+  await user.click(screen.getByRole("checkbox",{name:/Create this warehouse/}));
+  await saveForm(user);
+  expect(saveShippingConfig.mock.calls[1][1]).toMatchObject({check_shipstation:false,publish_warehouse:true});
+});

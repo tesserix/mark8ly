@@ -333,7 +333,7 @@ func (h *ShipmentsHandler) resolveCarrierCreds(ctx context.Context, cfg *shippin
 	if h.secretStore == nil {
 		return h.decryptCarrierCreds(cfg)
 	}
-	apiKey, err = h.secretStore.Get(ctx, cfg.APIKey)
+	apiKey, err = h.secretStore.Get(carriersecrets.ForShippingAccount(ctx, cfg.Provider, cfg.TenantID.String(), cfg.StoreID.String()), cfg.APIKey)
 	if err != nil {
 		return "", "", fmt.Errorf("resolve api_key: %w", err)
 	}

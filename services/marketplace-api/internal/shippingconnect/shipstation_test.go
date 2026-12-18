@@ -1,0 +1,26 @@
+package shippingconnect
+
+import (
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
+	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
+	"github.com/stretchr/testify/require"
+	"testing"
+)
+
+func TestShipStationProvisioner(t *testing.T) {
+	api := &parameterAPI{}
+	p := StationWriter{API: api}
+	in := Input{TenantID: "11111111-1111-4111-8111-111111111111", StoreID: "22222222-2222-4222-8222-222222222222", GrantID: "33333333-3333-4333-8333-333333333333", APIKey: "TEST_synthetic"}
+	require.Equal(t, "ready", p.Connect(t.Context(), in).Status)
+	require.Equal(t, types.ParameterTypeSecureString, api.input.Type)
+	require.False(t, aws.ToBool(api.input.Overwrite))
+	name := aws.ToString(api.input.Name)
+	require.Equal(t, "/mark8ly/development/tenants/"+in.TenantID+"/shipping/"+in.StoreID+"/shipstation/"+in.GrantID+"/api-key", name)
+	require.True(t, carriersecrets.StationReferenceMatches("ssm://"+name, in.TenantID, in.StoreID))
+	require.False(t, carriersecrets.StationReferenceMatches("ssm://"+name, in.TenantID, in.TenantID))
+	in.StoreID = "../other"
+	api.input = nil
+	require.Equal(t, "invalid_request", p.Connect(t.Context(), in).Error)
+	require.Nil(t, api.input)
+}

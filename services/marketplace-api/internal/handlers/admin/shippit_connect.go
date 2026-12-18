@@ -68,6 +68,10 @@ func (h *ShippingSettingsHandler) ConnectShippit(c *gin.Context) {
 	req.APIKey = ""
 	if out.Error != "" {
 		message := "Could not complete setup. Check your Shippit staging key and ensure its pickup address matches the selected warehouse."
+		if out.Error == "credential_unavailable" {
+			c.JSON(http.StatusConflict, gin.H{"error": "shippit_credential_unavailable", "message": "Use a dedicated Shippit account for this store and pickup location. Contact support if setup remains unavailable."})
+			return
+		}
 		if out.Error == "already_connected" {
 			message = "This store already has a Shippit connection. Review it before connecting another account."
 		}

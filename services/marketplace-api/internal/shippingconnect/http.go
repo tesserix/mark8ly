@@ -49,7 +49,7 @@ func (r *Remote) Connect(ctx context.Context, in Input) Output {
 	// Only closed codes cross back into the application, even if a downstream service misbehaves.
 	if out.Error != "" {
 		switch out.Error {
-		case "invalid_request", "invalid_grant", "grant_unavailable", "verification_failed", "storage_failed", "already_connected", "credential_store_unavailable", "reconciliation_required":
+		case "invalid_request", "invalid_grant", "grant_unavailable", "verification_failed", "storage_failed", "already_connected", "credential_store_unavailable", "credential_unavailable", "reconciliation_required":
 			return out
 		default:
 			return Output{Error: "provisioner_unavailable"}

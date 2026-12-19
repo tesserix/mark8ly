@@ -4,7 +4,8 @@
  * SaveOfferStep — save-offer step (step 3, conditional).
  *
  * Shown only when the merchant's reason is in SAVE_OFFER_ELIGIBLE_REASONS
- * (§15.1: too_expensive, missing_features, technical_issues, other).
+ * (§15.1: too_expensive, missing_features, technical_issues, other) and the
+ * API reports an offer. The terms shown are the API's (the promo row's).
  * Skipped for going_out_of_business and switching_to.
  *
  * Copy is verbatim from spec §15.1 / plan Task 10 Step 1 — do not paraphrase.
@@ -24,19 +25,21 @@ const toastError = cancellationCopy.toastError
 
 interface SaveOfferStepProps {
   storeId: string
+  percentOff: number
+  months: number
   onDecline: () => void
 }
 
-export function SaveOfferStep({ storeId, onDecline }: SaveOfferStepProps) {
+export function SaveOfferStep({ storeId, percentOff, months, onDecline }: SaveOfferStepProps) {
   const router = useRouter()
   const { toast } = useToast()
   const revert = useRevertCancellation(storeId)
 
   function handleAccept() {
     revert.mutate(undefined, {
-      onSuccess: () => {
+      onSuccess: (res) => {
         trackEvent('cancellation_save_offer_accepted')
-        toast.success(toastReverted)
+        toast.success(res?.save_offer_msg || toastReverted)
         router.push('/settings/billing')
       },
       onError: () => {
@@ -62,11 +65,10 @@ export function SaveOfferStep({ storeId, onDecline }: SaveOfferStepProps) {
         className="mb-8 rounded-md border border-[var(--hairline,var(--ink-100))] bg-[var(--background-elevated)] p-5"
       >
         <p className="text-sm font-medium text-[var(--ink-900)]">
-          50% off your next 3 months
+          {`${percentOff}% off your next ${months} months`}
         </p>
         <p className="mt-1 text-sm text-[var(--ink-700)]">
-          Your plan continues at half price for the next three billing cycles,
-          then returns to the standard rate.
+          {`Your plan continues at ${percentOff}% off for the next ${months} monthly payments, then returns to the standard rate.`}
         </p>
       </div>
 

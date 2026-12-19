@@ -65,6 +65,8 @@ let mockSubmitData: Record<string, unknown> | undefined = undefined
 
 let mockRevertMutate = vi.fn()
 let mockRevertIsPending = false
+let mockSaveOffer: { available: boolean; percent_off?: number; months?: number } | undefined
+
 
 vi.mock('@/lib/api/subscription/hooks/useCancellation', () => ({
   useSubmitCancellation: () => ({
@@ -77,6 +79,7 @@ vi.mock('@/lib/api/subscription/hooks/useCancellation', () => ({
     mutate: mockRevertMutate,
     isPending: mockRevertIsPending,
   }),
+  useSaveOffer: () => ({ data: mockSaveOffer }),
 }))
 
 // ---------------------------------------------------------------------------
@@ -102,6 +105,7 @@ beforeEach(() => {
   mockSubmitIsPending = false
   mockSubmitIsError = false
   mockSubmitData = undefined
+  mockSaveOffer = { available: true, percent_off: 20, months: 3 }
 })
 
 // ---------------------------------------------------------------------------
@@ -212,6 +216,50 @@ describe('CancelWizard', () => {
       undefined,
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     )
+  })
+
+  it('save-offer step shows the real terms from the API (#1436)', async () => {
+    mockSaveOffer = { available: true, percent_off: 15, months: 2 }
+    renderWizard()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByDisplayValue('too_expensive'))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+
+    await waitFor(() => screen.getByRole('heading', { name: 'Before you cancel' }))
+    expect(screen.getByText('15% off your next 2 months')).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('50%')
+  })
+
+  it('skips the save-offer step when no offer is available (#1436)', async () => {
+    mockSaveOffer = { available: false }
+    renderWizard()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByDisplayValue('too_expensive'))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+
+    await waitFor(() => expect(mockSubmitMutate).toHaveBeenCalled())
+    expect(screen.queryByRole('heading', { name: 'Before you cancel' })).not.toBeInTheDocument()
+  })
+
+  it('aligns left with the page heading, keeping the max width (#1436)', () => {
+    const { container } = renderWizard()
+    const root = container.firstElementChild as HTMLElement
+    expect(root.className).toContain('max-w-lg')
+    expect(root.className).not.toContain('mx-auto')
+  })
+
+  it('Save-offer Accept toasts the server message with the real terms', async () => {
+    mockRevertMutate = vi.fn((_, { onSuccess }) =>
+      onSuccess?.({ status: 'active', cancels_at: '', save_offer_msg: 'Save offer accepted. You get 20% off for the next 3 months.' }),
+    )
+    renderWizard()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByDisplayValue('too_expensive'))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    await waitFor(() => screen.getByRole('heading', { name: 'Before you cancel' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Take this offer' }))
+    expect(mockToastSuccess).toHaveBeenCalledWith('Save offer accepted. You get 20% off for the next 3 months.')
   })
 
   it('Save-offer Accept onSuccess → toast success and router push to billing', async () => {

@@ -31,6 +31,9 @@ var (
 // anything under 48h, so an hour of margin is added.
 const minTrialLead = 49 * time.Hour
 
+// day is the bucket CheckoutIdempotencyKey uses (unix seconds / 86400, UTC).
+const day = 24 * time.Hour
+
 // Subscriptions is the slice of *subscription.Service the flow needs.
 type Subscriptions interface {
 	GetSubscription(ctx context.Context, tenantID, storeID uuid.UUID) (*subscription.StoreSubscription, error)
@@ -154,8 +157,13 @@ func trialEnd(row subscription.StoreSubscription, now time.Time) int64 {
 	if !ends.After(now) {
 		return 0
 	}
-	if ends.Sub(now) < minTrialLead {
-		ends = now.Add(minTrialLead)
+	// The floor depends only on the UTC day, so every retry within one
+	// idempotency-key bucket sends the same trial_end; a value that moved
+	// with now would make Stripe reject the retry as an idempotency_error.
+	// dayStart+day+minTrialLead >= now+minTrialLead for any now in the day.
+	floor := now.UTC().Truncate(day).Add(day + minTrialLead)
+	if ends.Before(floor) {
+		ends = floor
 	}
 	return ends.Unix()
 }

@@ -136,7 +136,39 @@ func TestStart_TrialEndingWithin48h_ClampsTrialEnd(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Len(t, st.checkouts, 1)
-	assert.Equal(t, now.Add(49*time.Hour).Unix(), st.checkouts[0].TrialEnd)
+	// Start of the UTC day + 24h + 49h: >= now+49h for any now that day.
+	want := time.Date(2026, 12, 22, 1, 0, 0, 0, time.UTC)
+	assert.Equal(t, want.Unix(), st.checkouts[0].TrialEnd)
+	assert.GreaterOrEqual(t, st.checkouts[0].TrialEnd, now.Add(49*time.Hour).Unix())
+}
+
+// A retry the same UTC day reuses the checkout idempotency key, so it must
+// send the same trial_end, including when one call is inside the clamp window
+// and the other is not.
+func TestStart_ClampIsStableWithinDay(t *testing.T) {
+	row := trialRow()
+	ends := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC) // 50h after 10:00, 28h after 23:59
+	row.TrialEndsAt = &ends
+
+	var got []int64
+	for _, at := range []time.Time{
+		time.Date(2026, 12, 19, 0, 0, 1, 0, time.UTC),
+		time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC),
+		time.Date(2026, 12, 19, 23, 59, 59, 0, time.UTC),
+	} {
+		svc, st, _ := setup(row)
+		in := input()
+		in.Now = at
+		_, err := svc.Start(context.Background(), in)
+		require.NoError(t, err)
+		require.Len(t, st.checkouts, 1)
+		te := st.checkouts[0].TrialEnd
+		assert.GreaterOrEqual(t, te, at.Add(49*time.Hour).Unix(), "at %s", at)
+		assert.GreaterOrEqual(t, te, ends.Unix(), "never before the trial end")
+		got = append(got, te)
+	}
+	assert.Equal(t, got[0], got[1])
+	assert.Equal(t, got[0], got[2])
 }
 
 func TestStart_TrialEnded_OpensCheckoutWithoutTrialEnd(t *testing.T) {

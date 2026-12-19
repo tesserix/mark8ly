@@ -36,8 +36,8 @@ function setFontScale(fontScale: number) {
 afterEach(() => jest.restoreAllMocks());
 
 describe("StickyActionBar", () => {
-  it("renders children in a full-width bar with a hairline top rule", () => {
-    const { getByTestId } = render(
+  it("renders children in a full-width bar with a hairline top rule", async () => {
+    const { getByTestId } = await render(
       <StickyActionBar bottom={0} testID="bar">
         <RNText testID="child">Confirm order</RNText>
       </StickyActionBar>,
@@ -55,10 +55,10 @@ describe("StickyActionBar", () => {
     expect(style.backgroundColor).toBe(theme.colors.background);
   });
 
-  it("honours the caller's `bottom` rather than computing its own", () => {
+  it("honours the caller's `bottom` rather than computing its own", async () => {
     // The two callers sit in different worlds — a (tabs) screen must clear
     // the floating dock, a modal covers it — so this must be pure pass-through.
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <StickyActionBar bottom={123} testID="bar">
         <View />
       </StickyActionBar>,
@@ -66,10 +66,10 @@ describe("StickyActionBar", () => {
     expect(StyleSheet.flatten(getByTestId("bar").props.style).bottom).toBe(123);
   });
 
-  it("passes a plain ARRAY style, never a function", () => {
+  it("passes a plain ARRAY style, never a function", async () => {
     // NativeWind's JSX interop resolves an array `style` and silently drops a
     // function one, which is how press states have been lost here before.
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <StickyActionBar bottom={0} testID="bar">
         <View />
       </StickyActionBar>,
@@ -78,9 +78,9 @@ describe("StickyActionBar", () => {
     expect(Array.isArray(getByTestId("bar").props.style)).toBe(true);
   });
 
-  it("grows its box with the device font scale instead of pinning a height", () => {
+  it("grows its box with the device font scale instead of pinning a height", async () => {
     setFontScale(2);
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <StickyActionBar bottom={0} testID="bar">
         <View />
       </StickyActionBar>,
@@ -93,9 +93,9 @@ describe("StickyActionBar", () => {
     expect(style.minHeight).toBeGreaterThan(STICKY_BAR_HEIGHT);
   });
 
-  it("reports its measured height so a host can pad by the truth, not the estimate", () => {
+  it("reports its measured height so a host can pad by the truth, not the estimate", async () => {
     const onHeightChange = jest.fn();
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <StickyActionBar bottom={0} onHeightChange={onHeightChange} testID="bar">
         <View />
       </StickyActionBar>,
@@ -121,12 +121,12 @@ describe("stickyBarHeightFor", () => {
 });
 
 describe("useStickyBarHeight", () => {
-  it("returns the height for the device's current font scale", () => {
+  it("returns the height for the device's current font scale", async () => {
     setFontScale(1.6);
     function Probe() {
       return <RNText testID="h">{String(useStickyBarHeight())}</RNText>;
     }
-    const { getByTestId } = render(<Probe />);
+    const { getByTestId } = await render(<Probe />);
     expect(getByTestId("h").props.children).toBe(String(stickyBarHeightFor(1.6)));
   });
 });

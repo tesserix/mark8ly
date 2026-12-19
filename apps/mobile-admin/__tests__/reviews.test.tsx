@@ -20,23 +20,23 @@ describe("nextReviewPage", () => {
 });
 
 describe("ReviewStars", () => {
-  it("rounds the rating to whole filled stars", () => {
-    const { getByLabelText } = render(<ReviewStars rating={3.4} />);
+  it("rounds the rating to whole filled stars", async () => {
+    const { getByLabelText } = await render(<ReviewStars rating={3.4} />);
     expect(getByLabelText("3 out of 5 stars")).toBeTruthy();
   });
 
-  it("clamps out-of-range ratings to 0..5", () => {
-    const hi = render(<ReviewStars rating={9} />);
+  it("clamps out-of-range ratings to 0..5", async () => {
+    const hi = await render(<ReviewStars rating={9} />);
     expect(hi.getByLabelText("5 out of 5 stars")).toBeTruthy();
-    const lo = render(<ReviewStars rating={-2} />);
+    const lo = await render(<ReviewStars rating={-2} />);
     expect(lo.getByLabelText("0 out of 5 stars")).toBeTruthy();
   });
 });
 
 describe("ReviewStatusBadge", () => {
-  it("labels each status", () => {
-    expect(render(<ReviewStatusBadge status="pending" />).getByLabelText("Status: Pending")).toBeTruthy();
-    expect(render(<ReviewStatusBadge status="approved" />).getByLabelText("Status: Approved")).toBeTruthy();
-    expect(render(<ReviewStatusBadge status="rejected" />).getByLabelText("Status: Rejected")).toBeTruthy();
+  it("labels each status", async () => {
+    expect((await render(<ReviewStatusBadge status="pending" />)).getByLabelText("Status: Pending")).toBeTruthy();
+    expect((await render(<ReviewStatusBadge status="approved" />)).getByLabelText("Status: Approved")).toBeTruthy();
+    expect((await render(<ReviewStatusBadge status="rejected" />)).getByLabelText("Status: Rejected")).toBeTruthy();
   });
 });

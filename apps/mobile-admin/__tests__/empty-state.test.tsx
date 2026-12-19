@@ -21,8 +21,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
  * sites including 5 screens the report claimed were untouched.
  */
 describe("EmptyState — the align default is part of the contract", () => {
-  it("centres by default, so the pre-existing call sites are unchanged", () => {
-    const { getByTestId, getByText } = render(<EmptyState title="Nothing here" message="Try later" />);
+  it("centres by default, so the pre-existing call sites are unchanged", async () => {
+    const { getByTestId, getByText } = await render(<EmptyState title="Nothing here" message="Try later" />);
 
     const container = StyleSheet.flatten(getByTestId("empty-state").props.style);
     expect(container.alignItems).toBe("center");
@@ -36,8 +36,8 @@ describe("EmptyState — the align default is part of the contract", () => {
     expect(getByText("Try later").props.className).toContain("text-center");
   });
 
-  it("left-aligns only when a caller explicitly opts in", () => {
-    const { getByTestId, getByText } = render(
+  it("left-aligns only when a caller explicitly opts in", async () => {
+    const { getByTestId, getByText } = await render(
       <EmptyState title="Nothing here" message="Try later" align="left" />,
     );
 

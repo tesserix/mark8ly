@@ -35,7 +35,7 @@ export function TenantGate({ children }: { children: ReactNode }) {
     error,
     refetch,
   } = useTenantResolver();
-  const lastState = useRef<AppStateStatus>(AppState.currentState);
+  const lastState = useRef<string | null | undefined>(AppState.currentState);
   // NativeWind's JSX interop doesn't resolve a function `style` prop the way
   // it resolves a plain array — press state is tracked explicitly instead.
   const [retryPressed, setRetryPressed] = useState(false);
@@ -48,7 +48,7 @@ export function TenantGate({ children }: { children: ReactNode }) {
     // through useApiClient — so a revoked role triggers the
     // onTenantInvalid hook and lands the user on the right tenant.
     const sub = AppState.addEventListener("change", (next) => {
-      if (lastState.current.match(/inactive|background/) && next === "active") {
+      if (lastState.current?.match(/inactive|background/) && next === "active") {
         queryClient.invalidateQueries();
       }
       lastState.current = next;

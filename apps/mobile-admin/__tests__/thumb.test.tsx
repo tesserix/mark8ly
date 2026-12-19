@@ -16,8 +16,8 @@ import { Thumb } from '@/components/ui/Thumb';
 import { theme } from '@/lib/theme';
 
 describe('Thumb', () => {
-  it('renders at the list size by default', () => {
-    const { getByTestId } = render(
+  it('renders at the list size by default', async () => {
+    const { getByTestId } = await render(
       <Thumb uri="https://cdn.example/a.jpg" testID="thumb" />,
     );
     const style = StyleSheet.flatten(getByTestId('thumb').props.style);
@@ -25,28 +25,28 @@ describe('Thumb', () => {
     expect(style.height).toBe(theme.thumb.list);
   });
 
-  it('renders at the compact size when asked', () => {
-    const { getByTestId } = render(
+  it('renders at the compact size when asked', async () => {
+    const { getByTestId } = await render(
       <Thumb uri="https://cdn.example/a.jpg" size="compact" testID="thumb" />,
     );
     const style = StyleSheet.flatten(getByTestId('thumb').props.style);
     expect(style.width).toBe(theme.thumb.compact);
   });
 
-  it('renders the placeholder at identical dimensions when uri is missing', () => {
-    const { getByTestId } = render(<Thumb testID="thumb" />);
+  it('renders the placeholder at identical dimensions when uri is missing', async () => {
+    const { getByTestId } = await render(<Thumb testID="thumb" />);
     const style = StyleSheet.flatten(getByTestId('thumb').props.style);
     expect(style.width).toBe(theme.thumb.list);
     expect(style.height).toBe(theme.thumb.list);
   });
 
-  it('renders the placeholder when uri is null', () => {
-    const { getByTestId } = render(<Thumb uri={null} testID="thumb" />);
+  it('renders the placeholder when uri is null', async () => {
+    const { getByTestId } = await render(<Thumb uri={null} testID="thumb" />);
     expect(getByTestId('thumb')).toBeTruthy();
   });
 
-  it('sets a 200ms transition and a recycling key on the image', () => {
-    const { getByTestId } = render(
+  it('sets a 200ms transition and a recycling key on the image', async () => {
+    const { getByTestId } = await render(
       <Thumb uri="https://cdn.example/a.jpg" recyclingKey="prod-1" testID="thumb" />,
     );
     expect(getByTestId('thumb').props.transition).toBe(200);
@@ -54,14 +54,14 @@ describe('Thumb', () => {
     expect(getByTestId('thumb').props.contentFit).toBe('cover');
   });
 
-  it('falls back to the placeholder when the image fails to load, at the same dimensions', () => {
-    const { getByTestId } = render(
+  it('falls back to the placeholder when the image fails to load, at the same dimensions', async () => {
+    const { getByTestId } = await render(
       <Thumb uri="https://cdn.example/a.jpg" testID="thumb" />,
     );
     const beforeStyle = StyleSheet.flatten(getByTestId('thumb').props.style);
     expect(getByTestId('thumb').props.contentFit).toBe('cover'); // image branch
 
-    fireEvent(getByTestId('thumb'), 'error');
+    await fireEvent(getByTestId('thumb'), 'error');
 
     // Placeholder branch: no contentFit prop (that's expo-image-only), same box.
     expect(getByTestId('thumb').props.contentFit).toBeUndefined();
@@ -72,14 +72,14 @@ describe('Thumb', () => {
     expect(afterStyle.height).toBe(theme.thumb.list);
   });
 
-  it('clears a failure and retries when uri changes (FlatList recycling)', () => {
-    const { getByTestId, rerender } = render(
+  it('clears a failure and retries when uri changes (FlatList recycling)', async () => {
+    const { getByTestId, rerender } = await render(
       <Thumb uri="https://cdn.example/a.jpg" testID="thumb" />,
     );
-    fireEvent(getByTestId('thumb'), 'error');
+    await fireEvent(getByTestId('thumb'), 'error');
     expect(getByTestId('thumb').props.contentFit).toBeUndefined(); // now placeholder
 
-    rerender(<Thumb uri="https://cdn.example/b.jpg" testID="thumb" />);
+    await rerender(<Thumb uri="https://cdn.example/b.jpg" testID="thumb" />);
 
     expect(getByTestId('thumb').props.contentFit).toBe('cover');
     expect(getByTestId('thumb').props.source).toEqual({
@@ -100,8 +100,8 @@ describe('Thumb', () => {
    * the real tokens, so a future palette change that collapses the two
    * fails here rather than on a device.
    */
-  it('gives the placeholder — and only the placeholder — an edge that survives the pressed-row sink collision', () => {
-    const placeholder = StyleSheet.flatten(render(<Thumb testID="thumb" />).getByTestId('thumb').props.style);
+  it('gives the placeholder — and only the placeholder — an edge that survives the pressed-row sink collision', async () => {
+    const placeholder = StyleSheet.flatten((await render(<Thumb testID="thumb" />)).getByTestId('thumb').props.style);
 
     expect(placeholder.borderWidth).toBe(theme.hairline);
     expect(placeholder.borderWidth).toBeGreaterThan(0);
@@ -112,7 +112,7 @@ describe('Thumb', () => {
 
     // A real image supplies its own edge and must NOT be ringed.
     const image = StyleSheet.flatten(
-      render(<Thumb uri="https://cdn.example/a.jpg" testID="thumb" />).getByTestId('thumb').props.style,
+      (await render(<Thumb uri="https://cdn.example/a.jpg" testID="thumb" />)).getByTestId('thumb').props.style,
     );
     expect(image.borderWidth).toBeUndefined();
   });

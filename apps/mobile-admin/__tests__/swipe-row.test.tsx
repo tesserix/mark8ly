@@ -58,8 +58,8 @@ function action(overrides: Partial<SwipeAction> = {}): SwipeAction {
   };
 }
 
-function renderRow(props: Partial<React.ComponentProps<typeof SwipeRow>> = {}) {
-  const utils = render(
+async function renderRow(props: Partial<React.ComponentProps<typeof SwipeRow>> = {}) {
+  const utils = await render(
     <SwipeRow {...props}>
       <RNText>Row content</RNText>
     </SwipeRow>,
@@ -68,7 +68,7 @@ function renderRow(props: Partial<React.ComponentProps<typeof SwipeRow>> = {}) {
   // Establish the row's measured width before any gesture is driven — the
   // component reads it from a shared value written in `onLayout`, and the
   // 40% threshold is meaningless (always 0) until this fires.
-  act(() => {
+  await act(() => {
     rowNode.props.onLayout({
       nativeEvent: { layout: { width: ROW_WIDTH, height: 64, x: 0, y: 0 } },
     });
@@ -85,11 +85,11 @@ beforeEach(() => {
 });
 
 describe("SwipeRow", () => {
-  it("settles OPEN on release past the reveal threshold, without firing anything", () => {
+  it("settles OPEN on release past the reveal threshold, without firing anything", async () => {
     const trailing = action({ key: "cancel", label: "Cancel", tone: "danger" });
-    const { gesture, getByTestId, rerender } = renderRow({ trailingActions: [trailing] });
+    const { gesture, getByTestId, rerender } = await renderRow({ trailingActions: [trailing] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: -PAST_THRESHOLD });
       gesture.handlers.onEnd({ translationX: -PAST_THRESHOLD });
     });
@@ -99,7 +99,7 @@ describe("SwipeRow", () => {
     // Block customer / Reject review territory and this app has no undo.
     expect(trailing.onPress).not.toHaveBeenCalled();
 
-    rerender(
+    await rerender(
       <SwipeRow trailingActions={[trailing]}>
         <RNText>Row content</RNText>
       </SwipeRow>,
@@ -114,11 +114,11 @@ describe("SwipeRow", () => {
     expect(transform.transform[0].translateX).toBe(-ACTION_WIDTH * 1);
   });
 
-  it("settles OPEN on the leading side too, without firing", () => {
+  it("settles OPEN on the leading side too, without firing", async () => {
     const leading = action({ key: "approve", tone: "accent" });
-    const { gesture } = renderRow({ leadingActions: [leading] });
+    const { gesture } = await renderRow({ leadingActions: [leading] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: PAST_THRESHOLD });
       gesture.handlers.onEnd({ translationX: PAST_THRESHOLD });
     });
@@ -126,22 +126,22 @@ describe("SwipeRow", () => {
     expect(leading.onPress).not.toHaveBeenCalled();
   });
 
-  it("derives the resting-open width from the action count, not a fixed fraction", () => {
+  it("derives the resting-open width from the action count, not a fixed fraction", async () => {
     // 2 actions * 84pt ACTION_WIDTH = 168pt, comfortably more than the 40%
     // reveal distance would be on a narrow row — the rest position must
     // still be exactly action-count-driven.
     const first = action({ key: "approve", tone: "accent" });
     const second = action({ key: "flag", label: "Flag", tone: "neutral" });
-    const { gesture, getByTestId, rerender } = renderRow({
+    const { gesture, getByTestId, rerender } = await renderRow({
       leadingActions: [first, second],
     });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: PAST_THRESHOLD });
       gesture.handlers.onEnd({ translationX: PAST_THRESHOLD });
     });
 
-    rerender(
+    await rerender(
       <SwipeRow leadingActions={[first, second]}>
         <RNText>Row content</RNText>
       </SwipeRow>,
@@ -153,31 +153,31 @@ describe("SwipeRow", () => {
     expect(transform.transform[0].translateX).toBe(ACTION_WIDTH * 2);
   });
 
-  it("fires a revealed action's onPress on tap and closes the row afterward", () => {
+  it("fires a revealed action's onPress on tap and closes the row afterward", async () => {
     const primary = action({ key: "approve", label: "Approve", tone: "accent" });
     const second = action({ key: "flag", label: "Flag", tone: "neutral" });
-    const { gesture, getByTestId, rerender } = renderRow({
+    const { gesture, getByTestId, rerender } = await renderRow({
       leadingActions: [primary, second],
     });
 
     // Open the row first — this is the only way the buttons are meant to be
     // reached in real one-handed use (Critical 1).
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: PAST_THRESHOLD });
       gesture.handlers.onEnd({ translationX: PAST_THRESHOLD });
     });
-    rerender(
+    await rerender(
       <SwipeRow leadingActions={[primary, second]}>
         <RNText>Row content</RNText>
       </SwipeRow>,
     );
 
-    fireEvent.press(getByTestId("swipe-row-action-approve"));
+    await fireEvent.press(getByTestId("swipe-row-action-approve"));
 
     expect(primary.onPress).toHaveBeenCalledTimes(1);
     expect(second.onPress).not.toHaveBeenCalled();
 
-    rerender(
+    await rerender(
       <SwipeRow leadingActions={[primary, second]}>
         <RNText>Row content</RNText>
       </SwipeRow>,
@@ -189,39 +189,39 @@ describe("SwipeRow", () => {
     expect(transform.transform[0].translateX).toBe(0);
   });
 
-  it("a second action on the same side is independently reachable and fires", () => {
+  it("a second action on the same side is independently reachable and fires", async () => {
     const primary = action({ key: "approve", label: "Approve", tone: "accent" });
     const second = action({ key: "flag", label: "Flag", tone: "neutral" });
-    const { gesture, getByTestId, rerender } = renderRow({
+    const { gesture, getByTestId, rerender } = await renderRow({
       leadingActions: [primary, second],
     });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: PAST_THRESHOLD });
       gesture.handlers.onEnd({ translationX: PAST_THRESHOLD });
     });
-    rerender(
+    await rerender(
       <SwipeRow leadingActions={[primary, second]}>
         <RNText>Row content</RNText>
       </SwipeRow>,
     );
 
-    fireEvent.press(getByTestId("swipe-row-action-flag"));
+    await fireEvent.press(getByTestId("swipe-row-action-flag"));
 
     expect(second.onPress).toHaveBeenCalledTimes(1);
     expect(primary.onPress).not.toHaveBeenCalled();
   });
 
-  it("does not auto-fire on release past the reveal threshold but under the full-swipe threshold, even when opted in", () => {
+  it("does not auto-fire on release past the reveal threshold but under the full-swipe threshold, even when opted in", async () => {
     const trailing = action({
       key: "archive",
       label: "Archive",
       tone: "neutral",
       autoFireOnFullSwipe: true,
     });
-    const { gesture } = renderRow({ trailingActions: [trailing] });
+    const { gesture } = await renderRow({ trailingActions: [trailing] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: -PAST_THRESHOLD });
       gesture.handlers.onEnd({ translationX: -PAST_THRESHOLD });
     });
@@ -229,16 +229,16 @@ describe("SwipeRow", () => {
     expect(trailing.onPress).not.toHaveBeenCalled();
   });
 
-  it("auto-fires past the full-swipe threshold when the action opts in", () => {
+  it("auto-fires past the full-swipe threshold when the action opts in", async () => {
     const trailing = action({
       key: "archive",
       label: "Archive",
       tone: "neutral",
       autoFireOnFullSwipe: true,
     });
-    const { gesture } = renderRow({ trailingActions: [trailing] });
+    const { gesture } = await renderRow({ trailingActions: [trailing] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: -PAST_FULL_SWIPE });
       gesture.handlers.onEnd({ translationX: -PAST_FULL_SWIPE });
     });
@@ -246,11 +246,11 @@ describe("SwipeRow", () => {
     expect(trailing.onPress).toHaveBeenCalledTimes(1);
   });
 
-  it("never auto-fires an action that didn't opt in, even past the full-swipe threshold", () => {
+  it("never auto-fires an action that didn't opt in, even past the full-swipe threshold", async () => {
     const trailing = action({ key: "cancel", label: "Cancel", tone: "danger" });
-    const { gesture } = renderRow({ trailingActions: [trailing] });
+    const { gesture } = await renderRow({ trailingActions: [trailing] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: -PAST_FULL_SWIPE });
       gesture.handlers.onEnd({ translationX: -PAST_FULL_SWIPE });
     });
@@ -258,16 +258,16 @@ describe("SwipeRow", () => {
     expect(trailing.onPress).not.toHaveBeenCalled();
   });
 
-  it("hard-blocks auto-fire for tone: danger even when autoFireOnFullSwipe is set", () => {
+  it("hard-blocks auto-fire for tone: danger even when autoFireOnFullSwipe is set", async () => {
     const trailing = action({
       key: "cancel",
       label: "Cancel",
       tone: "danger",
       autoFireOnFullSwipe: true,
     });
-    const { gesture } = renderRow({ trailingActions: [trailing] });
+    const { gesture } = await renderRow({ trailingActions: [trailing] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: -PAST_FULL_SWIPE });
       gesture.handlers.onEnd({ translationX: -PAST_FULL_SWIPE });
     });
@@ -285,16 +285,16 @@ describe("SwipeRow", () => {
   // full right-swipe to fire `useConfirmOrder` with no tap and no undo.
   // Verified red→green by that exact mutation (see inc2-task-8-report.md).
 
-  it("does not auto-fire the LEADING action past reveal but under the full-swipe threshold, even when opted in", () => {
+  it("does not auto-fire the LEADING action past reveal but under the full-swipe threshold, even when opted in", async () => {
     const leading = action({
       key: "archive",
       label: "Archive",
       tone: "neutral",
       autoFireOnFullSwipe: true,
     });
-    const { gesture } = renderRow({ leadingActions: [leading] });
+    const { gesture } = await renderRow({ leadingActions: [leading] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: PAST_THRESHOLD });
       gesture.handlers.onEnd({ translationX: PAST_THRESHOLD });
     });
@@ -302,16 +302,16 @@ describe("SwipeRow", () => {
     expect(leading.onPress).not.toHaveBeenCalled();
   });
 
-  it("auto-fires the LEADING action past the full-swipe threshold when it opts in", () => {
+  it("auto-fires the LEADING action past the full-swipe threshold when it opts in", async () => {
     const leading = action({
       key: "archive",
       label: "Archive",
       tone: "neutral",
       autoFireOnFullSwipe: true,
     });
-    const { gesture } = renderRow({ leadingActions: [leading] });
+    const { gesture } = await renderRow({ leadingActions: [leading] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: PAST_FULL_SWIPE });
       gesture.handlers.onEnd({ translationX: PAST_FULL_SWIPE });
     });
@@ -319,14 +319,14 @@ describe("SwipeRow", () => {
     expect(leading.onPress).toHaveBeenCalledTimes(1);
   });
 
-  it("never auto-fires a LEADING action that didn't opt in, even past the full-swipe threshold", () => {
+  it("never auto-fires a LEADING action that didn't opt in, even past the full-swipe threshold", async () => {
     // This is the live Dashboard shape: Approve is a leading `accent` action
     // that never sets autoFireOnFullSwipe. A full right-swipe must NOT
     // confirm an order.
     const leading = action({ key: "approve", label: "Approve", tone: "accent" });
-    const { gesture } = renderRow({ leadingActions: [leading] });
+    const { gesture } = await renderRow({ leadingActions: [leading] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: PAST_FULL_SWIPE });
       gesture.handlers.onEnd({ translationX: PAST_FULL_SWIPE });
     });
@@ -334,16 +334,16 @@ describe("SwipeRow", () => {
     expect(leading.onPress).not.toHaveBeenCalled();
   });
 
-  it("hard-blocks LEADING auto-fire for tone: danger even when autoFireOnFullSwipe is set", () => {
+  it("hard-blocks LEADING auto-fire for tone: danger even when autoFireOnFullSwipe is set", async () => {
     const leading = action({
       key: "destroy",
       label: "Destroy",
       tone: "danger",
       autoFireOnFullSwipe: true,
     });
-    const { gesture } = renderRow({ leadingActions: [leading] });
+    const { gesture } = await renderRow({ leadingActions: [leading] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: PAST_FULL_SWIPE });
       gesture.handlers.onEnd({ translationX: PAST_FULL_SWIPE });
     });
@@ -351,11 +351,11 @@ describe("SwipeRow", () => {
     expect(leading.onPress).not.toHaveBeenCalled();
   });
 
-  it("does not fire the action on release below the threshold", () => {
+  it("does not fire the action on release below the threshold", async () => {
     const leading = action();
-    const { gesture } = renderRow({ leadingActions: [leading] });
+    const { gesture } = await renderRow({ leadingActions: [leading] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: BELOW_THRESHOLD });
       gesture.handlers.onEnd({ translationX: BELOW_THRESHOLD });
     });
@@ -363,16 +363,16 @@ describe("SwipeRow", () => {
     expect(leading.onPress).not.toHaveBeenCalled();
   });
 
-  it("springs back to rest on release below the threshold", () => {
+  it("springs back to rest on release below the threshold", async () => {
     const leading = action();
-    const { gesture, getByTestId, rerender } = renderRow({ leadingActions: [leading] });
+    const { gesture, getByTestId, rerender } = await renderRow({ leadingActions: [leading] });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: BELOW_THRESHOLD });
       gesture.handlers.onEnd({ translationX: BELOW_THRESHOLD });
     });
 
-    rerender(
+    await rerender(
       <SwipeRow leadingActions={[leading]}>
         <RNText>Row content</RNText>
       </SwipeRow>,
@@ -384,11 +384,11 @@ describe("SwipeRow", () => {
     expect(transform.transform[0].translateX).toBe(0);
   });
 
-  it("fires the threshold haptic exactly once per crossing, not per frame", () => {
+  it("fires the threshold haptic exactly once per crossing, not per frame", async () => {
     const leading = action();
-    const { gesture } = renderRow({ leadingActions: [leading] });
+    const { gesture } = await renderRow({ leadingActions: [leading] });
 
-    act(() => {
+    await act(() => {
       // Below threshold — no crossing yet.
       gesture.handlers.onUpdate({ translationX: BELOW_THRESHOLD });
       // Crosses the threshold — fires once.
@@ -399,7 +399,7 @@ describe("SwipeRow", () => {
     });
     expect(adminHaptics.swipeThreshold).toHaveBeenCalledTimes(1);
 
-    act(() => {
+    await act(() => {
       // Drops back below threshold, then crosses again — a SECOND crossing.
       gesture.handlers.onUpdate({ translationX: BELOW_THRESHOLD });
       gesture.handlers.onUpdate({ translationX: PAST_THRESHOLD });
@@ -407,11 +407,11 @@ describe("SwipeRow", () => {
     expect(adminHaptics.swipeThreshold).toHaveBeenCalledTimes(2);
   });
 
-  it("disables the gesture when enabled is false", () => {
+  it("disables the gesture when enabled is false", async () => {
     const leading = action();
-    const { gesture } = renderRow({ leadingActions: [leading], enabled: false });
+    const { gesture } = await renderRow({ leadingActions: [leading], enabled: false });
 
-    act(() => {
+    await act(() => {
       gesture.handlers.onUpdate({ translationX: PAST_THRESHOLD });
       gesture.handlers.onEnd({ translationX: PAST_THRESHOLD });
     });
@@ -441,21 +441,21 @@ describe("SwipeRow — axis arbitration against a parent scroll view", () => {
   // scroll — pass green. Both numbers are load-bearing UX, so both are
   // pinned here; changing either is a deliberate act that must update this
   // test and SwipeRow's own rationale comment together.
-  it("activates the pan only after 12px of horizontal movement, symmetrically", () => {
-    const { gesture } = renderRow({ leadingActions: [action()] });
+  it("activates the pan only after 12px of horizontal movement, symmetrically", async () => {
+    const { gesture } = await renderRow({ leadingActions: [action()] });
     expect(gesture.handlers.activeOffsetX).toEqual([-12, 12]);
   });
 
-  it("fails the pan after 8px of vertical movement so the scroll view keeps the gesture", () => {
-    const { gesture } = renderRow({ leadingActions: [action()] });
+  it("fails the pan after 8px of vertical movement so the scroll view keeps the gesture", async () => {
+    const { gesture } = await renderRow({ leadingActions: [action()] });
     expect(gesture.handlers.failOffsetY).toEqual([-8, 8]);
   });
 
-  it("keeps the vertical fail distance SHORTER than the horizontal activate distance", () => {
+  it("keeps the vertical fail distance SHORTER than the horizontal activate distance", async () => {
     // The invariant behind the two numbers: an ambiguous diagonal drag must
     // resolve to a scroll, not to a row swipe that reveals a destructive
     // action. Invert the two and every diagonal opens a row instead.
-    const { gesture } = renderRow({ leadingActions: [action()] });
+    const { gesture } = await renderRow({ leadingActions: [action()] });
     const [, activateX] = gesture.handlers.activeOffsetX ?? [0, 0];
     const [, failY] = gesture.handlers.failOffsetY ?? [0, 0];
     expect(failY).toBeLessThan(activateX);
@@ -470,8 +470,8 @@ describe("SwipeRow — axis arbitration against a parent scroll view", () => {
 // box has to state its own cap; inheriting Text's app-wide 200% is not
 // enough here.
 describe("SwipeRow — the action label inside a fixed-width panel", () => {
-  it("keeps every action label on one line, under a tighter cap than the app default", () => {
-    const { getByText } = renderRow({
+  it("keeps every action label on one line, under a tighter cap than the app default", async () => {
+    const { getByText } = await renderRow({
       // `icon: null` so the only Text nodes in each panel are the labels
       // themselves — the shared `action()` helper's placeholder icon is also
       // a Text.

@@ -3,10 +3,11 @@ import { Pressable, Text as RNText, StyleSheet } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 import { PressableRow } from '@/components/ui/PressableRow';
 import { theme } from '@/lib/theme';
+import { getByType } from "../test-utils/composite";
 
 describe('PressableRow', () => {
-  it('renders its children', () => {
-    const { getByText } = render(
+  it('renders its children', async () => {
+    const { getByText } = await render(
       <PressableRow onPress={() => {}} accessibilityLabel="Order 1042" testID="row">
         <RNText>Order 1042</RNText>
       </PressableRow>,
@@ -14,19 +15,19 @@ describe('PressableRow', () => {
     expect(getByText('Order 1042')).toBeTruthy();
   });
 
-  it('calls onPress when tapped', () => {
+  it('calls onPress when tapped', async () => {
     const onPress = jest.fn();
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <PressableRow onPress={onPress} accessibilityLabel="Order 1042" testID="row">
         <RNText>Order 1042</RNText>
       </PressableRow>,
     );
-    fireEvent.press(getByTestId('row'));
+    await fireEvent.press(getByTestId('row'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('uses the single-line minimum height by default', () => {
-    const { getByTestId } = render(
+  it('uses the single-line minimum height by default', async () => {
+    const { getByTestId } = await render(
       <PressableRow onPress={() => {}} accessibilityLabel="Row" testID="row">
         <RNText>Row</RNText>
       </PressableRow>,
@@ -37,8 +38,8 @@ describe('PressableRow', () => {
     expect(style.paddingVertical).toBe(theme.row.paddingV);
   });
 
-  it('uses the two-line minimum height when lines is 2', () => {
-    const { getByTestId } = render(
+  it('uses the two-line minimum height when lines is 2', async () => {
+    const { getByTestId } = await render(
       <PressableRow onPress={() => {}} lines={2} accessibilityLabel="Row" testID="row">
         <RNText>Row</RNText>
       </PressableRow>,
@@ -47,8 +48,8 @@ describe('PressableRow', () => {
     expect(style.minHeight).toBe(theme.row.minHeightDouble);
   });
 
-  it('never sets an opacity-based press style', () => {
-    const { getByTestId } = render(
+  it('never sets an opacity-based press style', async () => {
+    const { getByTestId } = await render(
       <PressableRow onPress={() => {}} accessibilityLabel="Row" testID="row">
         <RNText>Row</RNText>
       </PressableRow>,
@@ -65,17 +66,17 @@ describe('PressableRow', () => {
   // on the <Pressable> element itself verifies the same intent — that
   // PressableRow wires up the 12%-ink ripple — without depending on RN's
   // platform-conditional host-node materialization. `Pressable` is exported
-  // as `memo(Pressable)`, so `UNSAFE_getByType(Pressable)` can't match the
+  // as `memo(Pressable)`, so `getByType(unsafeContainer, Pressable)` can't match the
   // fiber (react-test-renderer matches the memo's inner render function);
   // unwrap it via `Pressable.type` to reach the same instance.
-  it('exposes an Android ripple at 12% ink', () => {
-    const { UNSAFE_getByType } = render(
+  it('exposes an Android ripple at 12% ink', async () => {
+    const { container: unsafeContainer } = await render(
       <PressableRow onPress={() => {}} accessibilityLabel="Row" testID="row">
         <RNText>Row</RNText>
       </PressableRow>,
     );
     const innerPressableType = (Pressable as unknown as { type: ComponentType<unknown> }).type;
-    expect(UNSAFE_getByType(innerPressableType).props.android_ripple).toEqual({
+    expect(getByType(unsafeContainer, innerPressableType).props.android_ripple).toEqual({
       color: 'rgba(14, 14, 12, 0.12)',
     });
   });
@@ -96,8 +97,8 @@ describe('PressableRow', () => {
   // inspectable directly — which is also a truer test than calling the
   // function ourselves. jest-expo pins Platform.OS to 'ios', so the pressed
   // branch is live here (see the ripple test above).
-  it('caller-supplied backgroundColor never wins over the pressed sink state', () => {
-    const { getByTestId } = render(
+  it('caller-supplied backgroundColor never wins over the pressed sink state', async () => {
+    const { getByTestId } = await render(
       <PressableRow
         onPress={() => {}}
         accessibilityLabel="Row"
@@ -117,13 +118,13 @@ describe('PressableRow', () => {
     // Pressed: the row's sink press state MUST win over the caller's
     // backgroundColor override — this is the exact regression the ordering
     // bug produced.
-    fireEvent(getByTestId('row'), 'pressIn');
+    await fireEvent(getByTestId('row'), 'pressIn');
     expect(
       StyleSheet.flatten(getByTestId('row').props.style).backgroundColor,
     ).toBe(theme.colors.sink);
 
     // …and released, it returns to the caller's surface.
-    fireEvent(getByTestId('row'), 'pressOut');
+    await fireEvent(getByTestId('row'), 'pressOut');
     expect(
       StyleSheet.flatten(getByTestId('row').props.style).backgroundColor,
     ).toBe(theme.colors.elevated);
@@ -132,8 +133,8 @@ describe('PressableRow', () => {
   // Guards the NativeWind interop bug directly: a function style prop is not
   // resolved at runtime, so the base styles vanish. If someone "simplifies"
   // PressableRow back to `style={({pressed}) => …}`, this fails.
-  it('passes a plain array style, never a function', () => {
-    const { getByTestId } = render(
+  it('passes a plain array style, never a function', async () => {
+    const { getByTestId } = await render(
       <PressableRow onPress={() => {}} accessibilityLabel="Row" testID="row">
         <RNText>Row</RNText>
       </PressableRow>,
@@ -141,9 +142,9 @@ describe('PressableRow', () => {
     expect(typeof getByTestId('row').props.style).not.toBe('function');
   });
 
-  it('forwards onLongPress', () => {
+  it('forwards onLongPress', async () => {
     const onLongPress = jest.fn();
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <PressableRow
         onPress={() => {}}
         onLongPress={onLongPress}
@@ -153,12 +154,12 @@ describe('PressableRow', () => {
         <RNText>Row</RNText>
       </PressableRow>,
     );
-    fireEvent(getByTestId('row'), 'longPress');
+    await fireEvent(getByTestId('row'), 'longPress');
     expect(onLongPress).toHaveBeenCalledTimes(1);
   });
 
-  it('defaults accessibilityRole to "button" and allows an override', () => {
-    const { getByTestId } = render(
+  it('defaults accessibilityRole to "button" and allows an override', async () => {
+    const { getByTestId } = await render(
       <PressableRow
         onPress={() => {}}
         accessibilityLabel="Store A"
@@ -171,8 +172,8 @@ describe('PressableRow', () => {
     expect(getByTestId('row').props.accessibilityRole).toBe('link');
   });
 
-  it('passes an accessibilityHint through to Pressable', () => {
-    const { getByTestId } = render(
+  it('passes an accessibilityHint through to Pressable', async () => {
+    const { getByTestId } = await render(
       <PressableRow
         onPress={() => {}}
         accessibilityLabel="Row"
@@ -185,23 +186,23 @@ describe('PressableRow', () => {
     expect(getByTestId('row').props.accessibilityHint).toBe('Opens details');
   });
 
-  it('passes a custom ripple colour through to the underlying Pressable', () => {
+  it('passes a custom ripple colour through to the underlying Pressable', async () => {
     const ripple = { color: 'rgba(139, 46, 32, 0.12)' };
-    const { UNSAFE_getByType } = render(
+    const { container: unsafeContainer } = await render(
       <PressableRow onPress={() => {}} accessibilityLabel="Row" ripple={ripple} testID="row">
         <RNText>Row</RNText>
       </PressableRow>,
     );
     const innerPressableType = (Pressable as unknown as { type: ComponentType<unknown> }).type;
-    expect(UNSAFE_getByType(innerPressableType).props.android_ripple).toEqual(ripple);
+    expect(getByType(unsafeContainer, innerPressableType).props.android_ripple).toEqual(ripple);
   });
 
   // Restored in the increment 2 carry-over fixes: StoreSelector lost this
   // prop in the migration to PressableRow (no `selected` state was
   // announced for the active store row) because PressableRow had nowhere to
   // put it.
-  it('passes a caller accessibilityState through when not disabled', () => {
-    const { getByTestId } = render(
+  it('passes a caller accessibilityState through when not disabled', async () => {
+    const { getByTestId } = await render(
       <PressableRow
         onPress={() => {}}
         accessibilityLabel="Store A, currently selected"
@@ -224,22 +225,22 @@ describe('PressableRow', () => {
     // PressableRow had no way to render a non-interactive row, which forced
     // app/(tabs)/more/settings/team/index.tsx to hand-mirror this
     // component's entire base style for the owner/pending-mutation row.
-    it("sets Pressable's own disabled prop", () => {
-      const { UNSAFE_getByType } = render(
+    it("sets Pressable's own disabled prop", async () => {
+      const { container: unsafeContainer } = await render(
         <PressableRow onPress={() => {}} accessibilityLabel="Row" disabled testID="row">
           <RNText>Row</RNText>
         </PressableRow>,
       );
       const innerPressableType = (Pressable as unknown as { type: ComponentType<unknown> }).type;
-      expect(UNSAFE_getByType(innerPressableType).props.disabled).toBe(true);
+      expect(getByType(unsafeContainer, innerPressableType).props.disabled).toBe(true);
     });
 
-    it('results in accessibilityState.disabled reaching the rendered node', () => {
+    it('results in accessibilityState.disabled reaching the rendered node', async () => {
       // RN's Pressable merges its own `disabled` prop into the
       // accessibilityState it hands to the host node (see Pressable.js), so
       // this component doesn't (and must not) duplicate that merge itself —
       // this is the end-to-end behaviour a screen reader actually observes.
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <PressableRow
           onPress={() => {}}
           accessibilityLabel="Row"
@@ -255,37 +256,37 @@ describe('PressableRow', () => {
       );
     });
 
-    it('does not fire onPress when disabled', () => {
+    it('does not fire onPress when disabled', async () => {
       const onPress = jest.fn();
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <PressableRow onPress={onPress} accessibilityLabel="Row" disabled testID="row">
           <RNText>Row</RNText>
         </PressableRow>,
       );
-      fireEvent.press(getByTestId('row'));
+      await fireEvent.press(getByTestId('row'));
       expect(onPress).not.toHaveBeenCalled();
     });
 
-    it('suppresses press feedback: pressIn never engages the pressed sink style', () => {
-      const { getByTestId } = render(
+    it('suppresses press feedback: pressIn never engages the pressed sink style', async () => {
+      const { getByTestId } = await render(
         <PressableRow onPress={() => {}} accessibilityLabel="Row" disabled testID="row">
           <RNText>Row</RNText>
         </PressableRow>,
       );
-      fireEvent(getByTestId('row'), 'pressIn');
+      await fireEvent(getByTestId('row'), 'pressIn');
       expect(
         StyleSheet.flatten(getByTestId('row').props.style).backgroundColor,
       ).not.toBe(theme.colors.sink);
     });
 
-    it('clears the android ripple while disabled', () => {
-      const { UNSAFE_getByType } = render(
+    it('clears the android ripple while disabled', async () => {
+      const { container: unsafeContainer } = await render(
         <PressableRow onPress={() => {}} accessibilityLabel="Row" disabled testID="row">
           <RNText>Row</RNText>
         </PressableRow>,
       );
       const innerPressableType = (Pressable as unknown as { type: ComponentType<unknown> }).type;
-      expect(UNSAFE_getByType(innerPressableType).props.android_ripple).toBeUndefined();
+      expect(getByType(unsafeContainer, innerPressableType).props.android_ripple).toBeUndefined();
     });
   });
 });

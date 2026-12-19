@@ -74,23 +74,23 @@ describe("stockTone", () => {
 });
 
 describe("VariantRow", () => {
-  it("starts collapsed — the VariantEditor body is not rendered", () => {
-    const { queryByLabelText } = render(
+  it("starts collapsed — the VariantEditor body is not rendered", async () => {
+    const { queryByLabelText } = await render(
       <VariantRow variant={BASE_VARIANT as never} onUpdate={jest.fn()} />,
     );
     expect(queryByLabelText("SKU")).toBeNull();
   });
 
-  it("expands into the VariantEditor body on tap", () => {
-    const { getByRole, getByLabelText } = render(
+  it("expands into the VariantEditor body on tap", async () => {
+    const { getByRole, getByLabelText } = await render(
       <VariantRow variant={BASE_VARIANT as never} onUpdate={jest.fn()} />,
     );
-    fireEvent.press(getByRole("button"));
+    await fireEvent.press(getByRole("button"));
     expect(getByLabelText("SKU")).toBeTruthy();
   });
 
-  it("shows the variant label and price · stock · sku caption in the summary", () => {
-    const { getByText } = render(
+  it("shows the variant label and price · stock · sku caption in the summary", async () => {
+    const { getByText } = await render(
       <VariantRow variant={BASE_VARIANT as never} onUpdate={jest.fn()} />,
     );
     expect(getByText("M")).toBeTruthy();
@@ -99,32 +99,32 @@ describe("VariantRow", () => {
     ).toBeTruthy();
   });
 
-  it("shows 'Default variant' for a sole variant with no option values", () => {
+  it("shows 'Default variant' for a sole variant with no option values", async () => {
     const soleVariant = { ...BASE_VARIANT, option_values: [] };
-    const { getByText } = render(
+    const { getByText } = await render(
       <VariantRow variant={soleVariant as never} onUpdate={jest.fn()} />,
     );
     expect(getByText("Default variant")).toBeTruthy();
   });
 
-  it("auto-expands when defaultOpen is passed (the sole-variant case)", () => {
+  it("auto-expands when defaultOpen is passed (the sole-variant case)", async () => {
     const soleVariant = { ...BASE_VARIANT, option_values: [] };
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <VariantRow variant={soleVariant as never} onUpdate={jest.fn()} defaultOpen />,
     );
     expect(getByLabelText("SKU")).toBeTruthy();
   });
 
-  it("stays collapsed without defaultOpen even for a sole variant", () => {
+  it("stays collapsed without defaultOpen even for a sole variant", async () => {
     const soleVariant = { ...BASE_VARIANT, option_values: [] };
-    const { queryByLabelText } = render(
+    const { queryByLabelText } = await render(
       <VariantRow variant={soleVariant as never} onUpdate={jest.fn()} />,
     );
     expect(queryByLabelText("SKU")).toBeNull();
   });
 
-  it("sizes the summary row at the 64pt row-scale minHeight with the 20pt row gutter", () => {
-    const { getByRole } = render(
+  it("sizes the summary row at the 64pt row-scale minHeight with the 20pt row gutter", async () => {
+    const { getByRole } = await render(
       <VariantRow variant={BASE_VARIANT as never} onUpdate={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByRole("button").props.style);
@@ -142,17 +142,17 @@ describe("VariantRow — reduced motion", () => {
     reanimated.useReducedMotion.mockReturnValue(false);
   });
 
-  it("passes an undefined (instant) entering animation on the body when reduced motion is enabled", () => {
+  it("passes an undefined (instant) entering animation on the body when reduced motion is enabled", async () => {
     reanimated.useReducedMotion.mockReturnValue(true);
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <VariantRow variant={BASE_VARIANT as never} onUpdate={jest.fn()} defaultOpen />,
     );
     expect(getByTestId("variant-row-body").props.entering).toBeUndefined();
   });
 
-  it("passes a real entering animation on the body when reduced motion is off", () => {
+  it("passes a real entering animation on the body when reduced motion is off", async () => {
     reanimated.useReducedMotion.mockReturnValue(false);
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <VariantRow variant={BASE_VARIANT as never} onUpdate={jest.fn()} defaultOpen />,
     );
     expect(getByTestId("variant-row-body").props.entering).toBeDefined();

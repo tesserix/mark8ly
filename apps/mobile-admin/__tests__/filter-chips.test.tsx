@@ -14,6 +14,7 @@ import { render, fireEvent } from "@testing-library/react-native";
 import { FilterChips, chipHeightsFor } from "@/components/ui/FilterChips";
 import { adminHaptics } from "@repo/mobile-shared/haptics/feedback";
 import { theme } from "@/lib/theme";
+import { composite, getByType } from "../test-utils/composite";
 
 type Key = "all" | "pending" | "confirmed";
 
@@ -23,54 +24,54 @@ const CHIPS: { key: Key; label: string }[] = [
   { key: "confirmed", label: "Confirmed" },
 ];
 
-function renderChips(value: Key = "all", onChange = jest.fn()) {
+async function renderChips(value: Key = "all", onChange = jest.fn()) {
   return {
     onChange,
-    ...render(<FilterChips chips={CHIPS} value={value} onChange={onChange} />),
+    ...await render(<FilterChips chips={CHIPS} value={value} onChange={onChange} />),
   };
 }
 
 beforeEach(() => jest.clearAllMocks());
 
 describe("FilterChips — selection", () => {
-  it("renders one chip per entry", () => {
-    const { getByTestId } = renderChips();
+  it("renders one chip per entry", async () => {
+    const { getByTestId } = await renderChips();
     for (const chip of CHIPS) expect(getByTestId(`filter-chip-${chip.key}`)).toBeTruthy();
   });
 
-  it("reports the tapped chip's key", () => {
-    const { getByTestId, onChange } = renderChips();
-    fireEvent.press(getByTestId("filter-chip-pending"));
+  it("reports the tapped chip's key", async () => {
+    const { getByTestId, onChange } = await renderChips();
+    await fireEvent.press(getByTestId("filter-chip-pending"));
     expect(onChange).toHaveBeenCalledWith("pending");
   });
 
   // Asserted on the `-target` node: the a11y state belongs on the Pressable
   // (the control), not on the inner pill View (the paint).
-  it("marks the active chip selected for assistive tech", () => {
-    const { getByTestId } = renderChips("pending");
+  it("marks the active chip selected for assistive tech", async () => {
+    const { getByTestId } = await renderChips("pending");
     expect(getByTestId("filter-chip-pending-target").props.accessibilityState.selected).toBe(true);
     expect(getByTestId("filter-chip-all-target").props.accessibilityState.selected).toBe(false);
   });
 
-  it("fires the selection haptic on a real change", () => {
-    const { getByTestId } = renderChips("all");
-    fireEvent.press(getByTestId("filter-chip-pending"));
+  it("fires the selection haptic on a real change", async () => {
+    const { getByTestId } = await renderChips("all");
+    await fireEvent.press(getByTestId("filter-chip-pending"));
     expect(adminHaptics.selectionChanged).toHaveBeenCalledTimes(1);
   });
 
   // Re-tapping the chip that is already active is not a change: it must not
   // buzz, and it must not push a redundant state update that re-renders the
   // list for nothing.
-  it("stays silent when the already-active chip is tapped", () => {
-    const { getByTestId, onChange } = renderChips("pending");
-    fireEvent.press(getByTestId("filter-chip-pending"));
+  it("stays silent when the already-active chip is tapped", async () => {
+    const { getByTestId, onChange } = await renderChips("pending");
+    await fireEvent.press(getByTestId("filter-chip-pending"));
     expect(adminHaptics.selectionChanged).not.toHaveBeenCalled();
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("scrolls horizontally so a long filter set stays reachable", () => {
-    const { UNSAFE_getByType } = renderChips();
-    const scroll = UNSAFE_getByType(ScrollView);
+  it("scrolls horizontally so a long filter set stays reachable", async () => {
+    const { container: unsafeContainer } = await renderChips();
+    const scroll = getByType(unsafeContainer, ScrollView);
     expect(scroll.props.horizontal).toBe(true);
     expect(scroll.props.showsHorizontalScrollIndicator).toBe(false);
   });
@@ -84,8 +85,8 @@ describe("FilterChips — selection", () => {
 // no-ops is worse than no knob) and the rhythm is a hugging wrapper the
 // fixed-height box sits inside.
 describe("FilterChips — vertical rhythm", () => {
-  it("puts real padding above and below the strip", () => {
-    const { getByTestId } = renderChips();
+  it("puts real padding above and below the strip", async () => {
+    const { getByTestId } = await renderChips();
     const block = StyleSheet.flatten(getByTestId("filter-chips-block").props.style);
     expect(block.paddingTop).toBe(theme.spacing.md);
     expect(block.paddingBottom).toBe(theme.spacing.sm);
@@ -93,9 +94,9 @@ describe("FilterChips — vertical rhythm", () => {
 
   // The regression guard proper: putting the spacing back on the content
   // container would look right in a diff and do nothing on device.
-  it("keeps the spacing out of the fixed-height scroll box, where it is inert", () => {
-    const { UNSAFE_getByType } = renderChips();
-    const scroll = UNSAFE_getByType(ScrollView);
+  it("keeps the spacing out of the fixed-height scroll box, where it is inert", async () => {
+    const { container: unsafeContainer } = await renderChips();
+    const scroll = getByType(unsafeContainer, ScrollView);
     const box = StyleSheet.flatten(scroll.props.style);
     const content = StyleSheet.flatten(scroll.props.contentContainerStyle);
 
@@ -110,10 +111,10 @@ describe("FilterChips — vertical rhythm", () => {
   // `styles.row`'s alignItems:center then centres the pills in the tall box.
   // The wrapper is now the strip's outermost node, so it has to refuse to
   // stretch too — otherwise the fix to the padding reopens the older bug.
-  it("refuses to stretch in a flex column, wrapper and box alike", () => {
-    const { getByTestId, UNSAFE_getByType } = renderChips();
+  it("refuses to stretch in a flex column, wrapper and box alike", async () => {
+    const { getByTestId, container: unsafeContainer } = await renderChips();
     const block = StyleSheet.flatten(getByTestId("filter-chips-block").props.style);
-    const box = StyleSheet.flatten(UNSAFE_getByType(ScrollView).props.style);
+    const box = StyleSheet.flatten(getByType(unsafeContainer, ScrollView).props.style);
     expect(block.flexGrow).toBe(0);
     expect(block.flexShrink).toBe(0);
     expect(box.flexGrow).toBe(0);
@@ -122,9 +123,9 @@ describe("FilterChips — vertical rhythm", () => {
 
   // The wrapper adds fixed padding, so the only thing that must track the
   // font scale is the box — and it still does.
-  it("still sizes its box from the live font scale", () => {
-    const { UNSAFE_getByType } = renderChips();
-    const box = StyleSheet.flatten(UNSAFE_getByType(ScrollView).props.style);
+  it("still sizes its box from the live font scale", async () => {
+    const { container: unsafeContainer } = await renderChips();
+    const box = StyleSheet.flatten(getByType(unsafeContainer, ScrollView).props.style);
     expect(box.height).toBeGreaterThan(chipHeightsFor(1).target);
   });
 });
@@ -134,25 +135,25 @@ describe("FilterChips — the one-accent rule", () => {
   // nothing else. An active chip in moss would be a second — the brief calls
   // this out explicitly. Active is the ink fill the Ink dock already
   // established as this app's "selected" language.
-  it("paints the active chip ink, never moss", () => {
-    const { getByTestId } = renderChips("pending");
+  it("paints the active chip ink, never moss", async () => {
+    const { getByTestId } = await renderChips("pending");
     const style = StyleSheet.flatten(getByTestId("filter-chip-pending").props.style);
     expect(style.backgroundColor).toBe(theme.colors.text);
     expect(style.backgroundColor).not.toBe(theme.colors.accent);
   });
 
-  it("leaves an inactive chip on the paper ground with a hairline", () => {
-    const { getByTestId } = renderChips("pending");
+  it("leaves an inactive chip on the paper ground with a hairline", async () => {
+    const { getByTestId } = await renderChips("pending");
     const style = StyleSheet.flatten(getByTestId("filter-chip-all").props.style);
     expect(style.backgroundColor).not.toBe(theme.colors.text);
     expect(style.backgroundColor).not.toBe(theme.colors.accent);
     expect(style.borderColor).toBe(theme.colors.border);
   });
 
-  it("uses no moss anywhere in the row", () => {
-    const { UNSAFE_root } = renderChips("pending");
+  it("uses no moss anywhere in the row", async () => {
+    const { container: unsafeContainer } = await renderChips("pending");
     const flat = JSON.stringify(
-      UNSAFE_root.findAll(() => true).map((n) => n.props?.style ?? null),
+      composite(unsafeContainer).findAll(() => true).map((n) => n.props?.style ?? null),
     );
     expect(flat).not.toContain(theme.colors.accent);
   });
@@ -166,8 +167,8 @@ describe("FilterChips — touch target and Dynamic Type", () => {
   // pill here is the 2x box (80), not the 40 baseline — which is precisely
   // the case worth asserting on. The baseline is pinned by `chipHeightsFor`
   // below.
-  it("presents a 44pt touch target around the pill at the rendered text size", () => {
-    const { getByTestId } = renderChips();
+  it("presents a 44pt touch target around the pill at the rendered text size", async () => {
+    const { getByTestId } = await renderChips();
     const style = StyleSheet.flatten(getByTestId("filter-chip-all").props.style);
     const target = StyleSheet.flatten(getByTestId("filter-chip-all-target").props.style);
 
@@ -181,8 +182,8 @@ describe("FilterChips — touch target and Dynamic Type", () => {
     expect(chipHeightsFor(1).pill).toBe(40);
   });
 
-  it("caps the chip label's font multiplier so it cannot outgrow the pill", () => {
-    const { getByText } = render(<FilterChips chips={CHIPS} value="all" onChange={jest.fn()} />);
+  it("caps the chip label's font multiplier so it cannot outgrow the pill", async () => {
+    const { getByText } = await render(<FilterChips chips={CHIPS} value="all" onChange={jest.fn()} />);
     expect(getByText("All").props.maxFontSizeMultiplier).toBe(2);
   });
 

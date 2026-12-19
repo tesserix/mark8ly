@@ -41,14 +41,14 @@ beforeEach(() => {
 });
 
 /** The library keeps one hidden TextInput behind the cells; type into that. */
-function enterCode(code: string) {
-  fireEvent.changeText(screen.getByLabelText("Authenticator code"), code);
+async function enterCode(code: string) {
+  await fireEvent.changeText(screen.getByLabelText("Authenticator code"), code);
 }
 
 it("verifies with the whole code the moment the last cell fills", async () => {
-  render(<TotpScreen />);
+  await render(<TotpScreen />);
 
-  enterCode("224365");
+  await enterCode("224365");
 
   await waitFor(() =>
     expect(mockVerifyTotp).toHaveBeenCalledWith(
@@ -61,17 +61,17 @@ it("verifies with the whole code the moment the last cell fills", async () => {
 });
 
 it("does not submit a partial code", async () => {
-  render(<TotpScreen />);
+  await render(<TotpScreen />);
 
-  enterCode("2243");
+  await enterCode("2243");
 
   await waitFor(() => expect(mockVerifyTotp).not.toHaveBeenCalled());
 });
 
 // Sending someone to their inbox for a code that only exists inside an
 // authenticator app is the defect this screen was split off to avoid.
-it("never tells the merchant to check their email", () => {
-  render(<TotpScreen />);
+it("never tells the merchant to check their email", async () => {
+  await render(<TotpScreen />);
 
   expect(screen.queryByText(/email/i)).toBeNull();
   expect(screen.getByText(/authenticator app/i)).toBeTruthy();
@@ -79,9 +79,9 @@ it("never tells the merchant to check their email", () => {
 
 it("shows authenticator copy for a rejected code, not password copy", async () => {
   mockVerifyTotp.mockRejectedValue(new ZitadelAuthError("invalid_totp", ""));
-  render(<TotpScreen />);
+  await render(<TotpScreen />);
 
-  enterCode("000000");
+  await enterCode("000000");
 
   await waitFor(() =>
     expect(screen.getByText(/wait for the next code/i)).toBeTruthy(),
@@ -93,9 +93,9 @@ it("shows authenticator copy for a rejected code, not password copy", async () =
 // the merchant retypes a rolling six-digit code forever.
 it("reports an outage as an outage", async () => {
   mockVerifyTotp.mockRejectedValue(new ZitadelAuthError("auth_unavailable", ""));
-  render(<TotpScreen />);
+  await render(<TotpScreen />);
 
-  enterCode("224365");
+  await enterCode("224365");
 
   await waitFor(() =>
     expect(screen.getByText(/temporarily unavailable/i)).toBeTruthy(),
@@ -104,9 +104,9 @@ it("reports an outage as an outage", async () => {
 
 it("refuses to submit when the sign-in attempt carries no pending token", async () => {
   mockParams = {};
-  render(<TotpScreen />);
+  await render(<TotpScreen />);
 
-  enterCode("224365");
+  await enterCode("224365");
 
   await waitFor(() =>
     expect(screen.getByText(/sign-in attempt has expired/i)).toBeTruthy(),

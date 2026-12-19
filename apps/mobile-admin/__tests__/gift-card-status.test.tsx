@@ -120,7 +120,7 @@ describe("createGiftCardsApi — the status routes", () => {
 
 describe("useSetGiftCardStatus", () => {
   it("routes an 'active' target to enable and a 'disabled' target to disable", async () => {
-    const { result } = renderHook(() => useSetGiftCardStatus(), { wrapper });
+    const { result } = await renderHook(() => useSetGiftCardStatus(), { wrapper });
 
     result.current.mutate({ id: "g7", status: "active" });
     await waitFor(() => expect(calls).toHaveLength(1));
@@ -154,7 +154,7 @@ describe("useSetGiftCardStatus", () => {
     queryClient.setQueryData(["gift-cards", "list", undefined], { pages: [] });
     queryClient.setQueryData(["gift-cards", "detail", "g7"], { id: "g7" });
 
-    const { result } = renderHook(() => useSetGiftCardStatus(), { wrapper });
+    const { result } = await renderHook(() => useSetGiftCardStatus(), { wrapper });
     result.current.mutate({ id: "g7", status: "disabled" });
 
     await waitFor(() => {
@@ -167,7 +167,7 @@ describe("useSetGiftCardStatus", () => {
 
   it("does NOT invalidate the dashboard — its payload has no gift-card field", async () => {
     const invalidate = jest.spyOn(queryClient, "invalidateQueries");
-    const { result } = renderHook(() => useSetGiftCardStatus(), { wrapper });
+    const { result } = await renderHook(() => useSetGiftCardStatus(), { wrapper });
     result.current.mutate({ id: "g7", status: "disabled" });
     await waitFor(() => expect(invalidate).toHaveBeenCalled());
 

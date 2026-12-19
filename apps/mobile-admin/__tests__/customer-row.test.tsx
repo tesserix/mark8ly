@@ -39,8 +39,8 @@ const BLOCKED_CUSTOMER: Customer = {
 };
 
 describe("CustomerRow — currency", () => {
-  it("formats total_spent in the store's currency, not a hardcoded USD", () => {
-    const { getByText, queryByText } = render(
+  it("formats total_spent in the store's currency, not a hardcoded USD", async () => {
+    const { getByText, queryByText } = await render(
       <CustomerRow customer={BASE_CUSTOMER} onPress={jest.fn()} currencyCode="EUR" />,
     );
     // The row renders the EUR-formatted amount, and NOT the old hardcoded USD
@@ -51,15 +51,15 @@ describe("CustomerRow — currency", () => {
     expect(queryByText(formatMoney(149, "USD"))).toBeNull();
   });
 
-  it("renders AUD (the real store currency) when passed", () => {
-    const { getByText } = render(
+  it("renders AUD (the real store currency) when passed", async () => {
+    const { getByText } = await render(
       <CustomerRow customer={BASE_CUSTOMER} onPress={jest.fn()} currencyCode="AUD" />,
     );
     expect(getByText(formatMoney(149, "AUD"))).toBeTruthy();
   });
 
-  it("falls back to a plain amount when no currency is available", () => {
-    const { getByText } = render(
+  it("falls back to a plain amount when no currency is available", async () => {
+    const { getByText } = await render(
       <CustomerRow customer={BASE_CUSTOMER} onPress={jest.fn()} />,
     );
     expect(getByText(formatMoney(149, undefined))).toBeTruthy();
@@ -71,8 +71,8 @@ describe("CustomerRow — status badge", () => {
   // customer used to be byte-identical to an active one. This is the one
   // assertion that would fail if the badge were reverted — see the
   // red/green note at the bottom of this file.
-  it("shows a Blocked badge, and hides the order-count line, for a blocked customer", () => {
-    const { getByTestId, queryByText, getByText } = render(
+  it("shows a Blocked badge, and hides the order-count line, for a blocked customer", async () => {
+    const { getByTestId, queryByText, getByText } = await render(
       <CustomerRow customer={BLOCKED_CUSTOMER} onPress={jest.fn()} />,
     );
     expect(getByTestId("customer-row-c-blocked-badge")).toBeTruthy();
@@ -80,8 +80,8 @@ describe("CustomerRow — status badge", () => {
     expect(queryByText("3 orders")).toBeNull();
   });
 
-  it("shows no badge — and the order-count line — for an active customer", () => {
-    const { queryByTestId, getByText, queryByText } = render(
+  it("shows no badge — and the order-count line — for an active customer", async () => {
+    const { queryByTestId, getByText, queryByText } = await render(
       <CustomerRow customer={BASE_CUSTOMER} onPress={jest.fn()} />,
     );
     expect(queryByTestId("customer-row-c1-badge")).toBeNull();
@@ -92,8 +92,8 @@ describe("CustomerRow — status badge", () => {
   // A status the app has never seen (the wire schema types `status` as a
   // bare `z.string()`) still gets a badge, humanised rather than leaking the
   // wire token — same defensive fallback as `productStatusLabel`.
-  it("humanises an unrecognised status instead of leaking the wire token", () => {
-    const { getByText, getByTestId } = render(
+  it("humanises an unrecognised status instead of leaking the wire token", async () => {
+    const { getByText, getByTestId } = await render(
       <CustomerRow customer={{ ...BASE_CUSTOMER, status: "pending_review" }} onPress={jest.fn()} />,
     );
     expect(getByText("Pending review")).toBeTruthy();
@@ -103,8 +103,8 @@ describe("CustomerRow — status badge", () => {
   // Task 2's exact defect on ProductRow: the badge and the spoken label
   // computed the status separately and disagreed. Assert both read from the
   // same string here too.
-  it("agrees between the visible badge and the accessibilityLabel", () => {
-    const { getByTestId } = render(
+  it("agrees between the visible badge and the accessibilityLabel", async () => {
+    const { getByTestId } = await render(
       <CustomerRow customer={BLOCKED_CUSTOMER} onPress={jest.fn()} />,
     );
     const row = getByTestId("customer-row-c-blocked");
@@ -113,8 +113,8 @@ describe("CustomerRow — status badge", () => {
     expect(badge.props.accessibilityLabel).toBe("Status: Blocked");
   });
 
-  it("omits the status word from accessibilityLabel entirely for an active customer", () => {
-    const { getByTestId } = render(
+  it("omits the status word from accessibilityLabel entirely for an active customer", async () => {
+    const { getByTestId } = await render(
       <CustomerRow customer={BASE_CUSTOMER} onPress={jest.fn()} />,
     );
     const row = getByTestId("customer-row-c1");
@@ -126,8 +126,8 @@ describe("CustomerRow — status badge", () => {
   // that exact shape must still get the badge, and the title (which IS the
   // email here — see lib/customer-identity.ts) must not be forced to wrap or
   // lose its single-line truncation contract.
-  it("badges a blocked, no-name customer without disturbing the email-as-title line", () => {
-    const { getByTestId, getByText } = render(
+  it("badges a blocked, no-name customer without disturbing the email-as-title line", async () => {
+    const { getByTestId, getByText } = await render(
       <CustomerRow customer={NO_NAME_CUSTOMER} onPress={jest.fn()} />,
     );
     expect(getByTestId("customer-row-c-noname-badge")).toBeTruthy();
@@ -139,8 +139,8 @@ describe("CustomerRow — status badge", () => {
   // in this programme. `StatusBadge` has no fixed width/height of its own,
   // so nothing here should impose one — this is the guard against
   // reintroducing that bug on this row specifically.
-  it("does not force a fixed size onto the badge that would clip it at larger type", () => {
-    const { getByTestId } = render(
+  it("does not force a fixed size onto the badge that would clip it at larger type", async () => {
+    const { getByTestId } = await render(
       <CustomerRow customer={BLOCKED_CUSTOMER} onPress={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByTestId("customer-row-c-blocked-badge").props.style);
@@ -154,9 +154,9 @@ describe("CustomerRow — status badge", () => {
   // rather than trusting that indirection: a blocked row (badge, no
   // order-count line) and a plain active row (order-count, no badge) must
   // report the identical minHeight.
-  it("keeps the row's minHeight identical with and without a badge", () => {
-    const blocked = render(<CustomerRow customer={BLOCKED_CUSTOMER} onPress={jest.fn()} />);
-    const active = render(<CustomerRow customer={BASE_CUSTOMER} onPress={jest.fn()} />);
+  it("keeps the row's minHeight identical with and without a badge", async () => {
+    const blocked = await render(<CustomerRow customer={BLOCKED_CUSTOMER} onPress={jest.fn()} />);
+    const active = await render(<CustomerRow customer={BASE_CUSTOMER} onPress={jest.fn()} />);
     const blockedStyle = StyleSheet.flatten(
       blocked.getByTestId("customer-row-c-blocked").props.style,
     );

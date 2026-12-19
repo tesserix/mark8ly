@@ -124,9 +124,12 @@ jest.mock("@/lib/admin-api/product-crud", () => ({
 }));
 
 import { render, fireEvent } from "@testing-library/react-native";
+import { act } from "@testing-library/react-native";
 import { View } from "react-native";
-import type { ReactTestInstance } from "react-test-renderer";
+import type { RenderResult as RNTLRenderResult } from "@testing-library/react-native";
+type ReactTestInstance = RNTLRenderResult["container"];
 import ProductDetailScreen from "../app/(tabs)/products/[id]";
+import { composite, type CompositeNode } from "../test-utils/composite";
 
 const PRODUCT = {
   id: "product-1",
@@ -178,20 +181,20 @@ const PRODUCT = {
 };
 
 /** This element's position among its OWN real immediate parent's children. */
-function siblingIndex(node: ReactTestInstance): number {
+function siblingIndex(node: CompositeNode): number {
   if (!node.parent) return 0;
   return node.parent.children.indexOf(node);
 }
 
 describe("product detail screen — created-banner jump offsets (real onLayout nesting)", () => {
-  it("registers photos < options < variants once the sections are direct ScrollView children", () => {
-    const { getByLabelText, UNSAFE_root } = render(<ProductDetailScreen />);
+  it("registers photos < options < variants once the sections are direct ScrollView children", async () => {
+    const { getByLabelText, container: unsafeContainer } = await render(<ProductDetailScreen />);
 
     // The 3 real onLayout-bearing section Views, in real render/document
     // order (findAll walks the actual rendered tree depth-first, so this
     // order — photos, then options, then variants — holds on both the buggy
     // and the fixed tree; only their PARENTAGE differs between the two).
-    const layoutNodes = UNSAFE_root.findAll(
+    const layoutNodes = composite(unsafeContainer).findAll(
       (node) => node.type === View && typeof node.props.onLayout === "function",
     );
     expect(layoutNodes).toHaveLength(3);
@@ -219,22 +222,22 @@ describe("product detail screen — created-banner jump offsets (real onLayout n
     // non-monotonic with photos' Movement-1-local index); on the fixed tree
     // it's the page's real top-to-bottom order.
     const SCALE = 100;
-    fireEvent(photosNode, "layout", {
+    await act(() => photosNode.props.onLayout({
       nativeEvent: { layout: { x: 0, y: siblingIndex(photosNode) * SCALE, width: 320, height: 40 } },
-    });
-    fireEvent(optionsNode, "layout", {
+    }));
+    await act(() => optionsNode.props.onLayout({
       nativeEvent: { layout: { x: 0, y: siblingIndex(optionsNode) * SCALE, width: 320, height: 40 } },
-    });
-    fireEvent(variantsNode, "layout", {
+    }));
+    await act(() => variantsNode.props.onLayout({
       nativeEvent: {
         layout: { x: 0, y: siblingIndex(variantsNode) * SCALE, width: 320, height: 40 },
       },
-    });
+    }));
 
     // Observe the effect through the real production path: press each
     // banner chip (real jumpTo -> real scrollTo on the real ScrollView
     // instance), the same way a user hitting "Add options" would.
-    const scrollViewInstance = UNSAFE_root.findAll(
+    const scrollViewInstance = composite(unsafeContainer).findAll(
       (node) => !!node.instance && typeof node.instance.scrollTo === "function",
     )[0]?.instance;
     expect(scrollViewInstance).toBeTruthy();
@@ -242,11 +245,11 @@ describe("product detail screen — created-banner jump offsets (real onLayout n
 
     const lastScrollY = () => (scrollToSpy.mock.calls.at(-1)?.[0] as { y?: number } | undefined)?.y;
 
-    fireEvent.press(getByLabelText("Add photos"));
+    await fireEvent.press(getByLabelText("Add photos"));
     const photosY = lastScrollY();
-    fireEvent.press(getByLabelText("Add options"));
+    await fireEvent.press(getByLabelText("Add options"));
     const optionsY = lastScrollY();
-    fireEvent.press(getByLabelText("Review variants"));
+    await fireEvent.press(getByLabelText("Review variants"));
     const variantsY = lastScrollY();
 
     expect(typeof photosY).toBe("number");

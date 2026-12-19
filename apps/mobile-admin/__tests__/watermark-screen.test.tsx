@@ -23,12 +23,12 @@ jest.mock("@repo/mobile-shared/stores/tenant-store", () => ({
 import { fireEvent, render } from "@testing-library/react-native";
 import WatermarkScreen from "../app/(tabs)/more/settings/watermark";
 
-it("saves the chosen watermark settings", () => {
-  const view = render(<WatermarkScreen />);
-  fireEvent.press(view.getByLabelText("Placement: Repeated"));
-  fireEvent.press(view.getByLabelText("Direction: Vertical"));
-  fireEvent.press(view.getByLabelText("Opacity: 50%"));
-  fireEvent.press(view.getByText("Save"));
+it("saves the chosen watermark settings", async () => {
+  const view = await render(<WatermarkScreen />);
+  await fireEvent.press(view.getByLabelText("Placement: Repeated"));
+  await fireEvent.press(view.getByLabelText("Direction: Vertical"));
+  await fireEvent.press(view.getByLabelText("Opacity: 50%"));
+  await fireEvent.press(view.getByText("Save"));
   expect(mockMutate).toHaveBeenCalledWith(
     expect.objectContaining({
       watermark_enabled: true,
@@ -40,8 +40,8 @@ it("saves the chosen watermark settings", () => {
   );
 });
 
-it("offers the logo only when the store has one", () => {
-  const view = render(<WatermarkScreen />);
+it("offers the logo only when the store has one", async () => {
+  const view = await render(<WatermarkScreen />);
   expect(view.getByLabelText("Mark: Logo (add one on the web)").props.accessibilityState.disabled).toBe(true);
   expect(view.queryByLabelText("Direction: Vertical")).toBeNull();
 });

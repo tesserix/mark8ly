@@ -48,7 +48,12 @@ afterEach(() => {
 
 function SignOutOnMount() {
   const { signOut } = useAuth();
+  // Once: signOut is a new function every render, and React 19's async act
+  // keeps flushing until the tree settles, so [signOut] would never settle.
+  const ran = React.useRef(false);
   React.useEffect(() => {
+    if (ran.current) return;
+    ran.current = true;
     void signOut();
   }, [signOut]);
   return <Text>ready</Text>;
@@ -58,7 +63,7 @@ it("clears the persisted Zitadel tokens, not just the tenant ids", async () => {
   await zitadelSession.save("AT", "RT", 3600);
   await tokenStorage.setTenantId("t-1");
 
-  render(
+  await render(
     <AuthProvider>
       <SignOutOnMount />
     </AuthProvider>,

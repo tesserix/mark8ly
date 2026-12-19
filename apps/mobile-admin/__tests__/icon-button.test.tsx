@@ -3,16 +3,17 @@ import { Pressable, Text as RNText, StyleSheet } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 import { IconButton } from '@/components/ui/IconButton';
 import { theme } from '@/lib/theme';
+import { getByType } from "../test-utils/composite";
 
-// `Pressable` is exported as `memo(Pressable)`, so `UNSAFE_getByType(Pressable)`
+// `Pressable` is exported as `memo(Pressable)`, so `getByType(unsafeContainer, Pressable)`
 // can't match the fiber (react-test-renderer matches the memo's inner render
 // function) — unwrap it via `Pressable.type` to reach the same instance, same
 // pattern as pressable-row.test.tsx.
 const innerPressableType = (Pressable as unknown as { type: ComponentType<unknown> }).type;
 
 describe('IconButton', () => {
-  it('renders its children', () => {
-    const { getByTestId } = render(
+  it('renders its children', async () => {
+    const { getByTestId } = await render(
       <IconButton onPress={() => {}} accessibilityLabel="Go back" testID="icon-btn">
         <RNText>×</RNText>
       </IconButton>,
@@ -20,22 +21,22 @@ describe('IconButton', () => {
     expect(getByTestId('icon-btn')).toBeTruthy();
   });
 
-  it('calls onPress when tapped', () => {
+  it('calls onPress when tapped', async () => {
     const onPress = jest.fn();
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <IconButton onPress={onPress} accessibilityLabel="Go back" testID="icon-btn">
         <RNText>×</RNText>
       </IconButton>,
     );
-    fireEvent.press(getByTestId('icon-btn'));
+    await fireEvent.press(getByTestId('icon-btn'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   // Core requirement: the touch target is a REAL minWidth/minHeight on the
   // Pressable itself, not an invisible hitSlop overlay that can bleed onto
   // adjacent content.
-  it('enforces the 44pt minimum via minWidth/minHeight, not hitSlop', () => {
-    const { getByTestId } = render(
+  it('enforces the 44pt minimum via minWidth/minHeight, not hitSlop', async () => {
+    const { getByTestId } = await render(
       <IconButton onPress={() => {}} accessibilityLabel="Go back" testID="icon-btn">
         <RNText>×</RNText>
       </IconButton>,
@@ -50,8 +51,8 @@ describe('IconButton', () => {
   // Guards the exact NativeWind interop bug that shipped in increment 1: a
   // function style prop silently drops the base styles at runtime. If someone
   // "simplifies" IconButton back to `style={({pressed}) => …}`, this fails.
-  it('passes a plain array style, never a function', () => {
-    const { getByTestId } = render(
+  it('passes a plain array style, never a function', async () => {
+    const { getByTestId } = await render(
       <IconButton onPress={() => {}} accessibilityLabel="Go back" testID="icon-btn">
         <RNText>×</RNText>
       </IconButton>,
@@ -59,8 +60,8 @@ describe('IconButton', () => {
     expect(typeof getByTestId('icon-btn').props.style).not.toBe('function');
   });
 
-  it('merges a caller-supplied style into the final array', () => {
-    const { getByTestId } = render(
+  it('merges a caller-supplied style into the final array', async () => {
+    const { getByTestId } = await render(
       <IconButton
         onPress={() => {}}
         accessibilityLabel="Go back"
@@ -78,8 +79,8 @@ describe('IconButton', () => {
     expect(style.minHeight).toBe(theme.touchTarget);
   });
 
-  it('defaults accessibilityRole to "button" and allows an override', () => {
-    const { getByTestId } = render(
+  it('defaults accessibilityRole to "button" and allows an override', async () => {
+    const { getByTestId } = await render(
       <IconButton
         onPress={() => {}}
         accessibilityLabel="Go back"
@@ -92,8 +93,8 @@ describe('IconButton', () => {
     expect(getByTestId('icon-btn').props.accessibilityRole).toBe('link');
   });
 
-  it('defaults accessibilityRole to "button" when not overridden', () => {
-    const { getByTestId } = render(
+  it('defaults accessibilityRole to "button" when not overridden', async () => {
+    const { getByTestId } = await render(
       <IconButton onPress={() => {}} accessibilityLabel="Go back" testID="icon-btn">
         <RNText>×</RNText>
       </IconButton>,
@@ -102,49 +103,49 @@ describe('IconButton', () => {
   });
 
   describe('tone → ripple token', () => {
-    it('defaults to "ink" → rippleInk', () => {
-      const { UNSAFE_getByType } = render(
+    it('defaults to "ink" → rippleInk', async () => {
+      const { container: unsafeContainer } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Go back">
           <RNText>×</RNText>
         </IconButton>,
       );
-      expect(UNSAFE_getByType(innerPressableType).props.android_ripple).toEqual({
+      expect(getByType(unsafeContainer, innerPressableType).props.android_ripple).toEqual({
         ...theme.press.rippleInk,
         borderless: true,
       });
     });
 
-    it('maps tone="onDark" → rippleOnDark', () => {
-      const { UNSAFE_getByType } = render(
+    it('maps tone="onDark" → rippleOnDark', async () => {
+      const { container: unsafeContainer } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Remove image 1" tone="onDark">
           <RNText>×</RNText>
         </IconButton>,
       );
-      expect(UNSAFE_getByType(innerPressableType).props.android_ripple).toEqual({
+      expect(getByType(unsafeContainer, innerPressableType).props.android_ripple).toEqual({
         ...theme.press.rippleOnDark,
         borderless: true,
       });
     });
 
-    it('maps tone="danger" → rippleDanger', () => {
-      const { UNSAFE_getByType } = render(
+    it('maps tone="danger" → rippleDanger', async () => {
+      const { container: unsafeContainer } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Revoke invite" tone="danger">
           <RNText>×</RNText>
         </IconButton>,
       );
-      expect(UNSAFE_getByType(innerPressableType).props.android_ripple).toEqual({
+      expect(getByType(unsafeContainer, innerPressableType).props.android_ripple).toEqual({
         ...theme.press.rippleDanger,
         borderless: true,
       });
     });
 
-    it('maps tone="accent" → rippleAccent', () => {
-      const { UNSAFE_getByType } = render(
+    it('maps tone="accent" → rippleAccent', async () => {
+      const { container: unsafeContainer } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Accent action" tone="accent">
           <RNText>×</RNText>
         </IconButton>,
       );
-      expect(UNSAFE_getByType(innerPressableType).props.android_ripple).toEqual({
+      expect(getByType(unsafeContainer, innerPressableType).props.android_ripple).toEqual({
         ...theme.press.rippleAccent,
         borderless: true,
       });
@@ -153,13 +154,13 @@ describe('IconButton', () => {
 
   describe('iOS opacity dim', () => {
     // jest-expo pins Platform.OS to 'ios', so the pressed branch is live here.
-    it('uses opacityStandard for a transparent-glyph tone (ink)', () => {
-      const { getByTestId } = render(
+    it('uses opacityStandard for a transparent-glyph tone (ink)', async () => {
+      const { getByTestId } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Go back" testID="icon-btn">
           <RNText>×</RNText>
         </IconButton>,
       );
-      fireEvent(getByTestId('icon-btn'), 'pressIn');
+      await fireEvent(getByTestId('icon-btn'), 'pressIn');
       const style = StyleSheet.flatten(getByTestId('icon-btn').props.style);
       expect(style.opacity).toBe(theme.press.opacityStandard);
     });
@@ -169,42 +170,42 @@ describe('IconButton', () => {
     // fade "looks broken, not pressed" on a filled surface per theme.ts, so
     // this tone uses the gentler opacitySolidFill instead, matching what
     // every pre-migration onDark call site already did.
-    it('uses opacitySolidFill for tone="onDark"', () => {
-      const { getByTestId } = render(
+    it('uses opacitySolidFill for tone="onDark"', async () => {
+      const { getByTestId } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Remove image 1" tone="onDark" testID="icon-btn">
           <RNText>×</RNText>
         </IconButton>,
       );
-      fireEvent(getByTestId('icon-btn'), 'pressIn');
+      await fireEvent(getByTestId('icon-btn'), 'pressIn');
       const style = StyleSheet.flatten(getByTestId('icon-btn').props.style);
       expect(style.opacity).toBe(theme.press.opacitySolidFill);
     });
 
-    it('clears the opacity dim on pressOut', () => {
-      const { getByTestId } = render(
+    it('clears the opacity dim on pressOut', async () => {
+      const { getByTestId } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Go back" testID="icon-btn">
           <RNText>×</RNText>
         </IconButton>,
       );
-      fireEvent(getByTestId('icon-btn'), 'pressIn');
-      fireEvent(getByTestId('icon-btn'), 'pressOut');
+      await fireEvent(getByTestId('icon-btn'), 'pressIn');
+      await fireEvent(getByTestId('icon-btn'), 'pressOut');
       const style = StyleSheet.flatten(getByTestId('icon-btn').props.style);
       expect(style.opacity).toBeUndefined();
     });
   });
 
   describe('disabled', () => {
-    it("sets Pressable's own disabled prop", () => {
-      const { UNSAFE_getByType } = render(
+    it("sets Pressable's own disabled prop", async () => {
+      const { container: unsafeContainer } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Go back" disabled>
           <RNText>×</RNText>
         </IconButton>,
       );
-      expect(UNSAFE_getByType(innerPressableType).props.disabled).toBe(true);
+      expect(getByType(unsafeContainer, innerPressableType).props.disabled).toBe(true);
     });
 
-    it('reaches accessibilityState.disabled', () => {
-      const { getByTestId } = render(
+    it('reaches accessibilityState.disabled', async () => {
+      const { getByTestId } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Go back" disabled testID="icon-btn">
           <RNText>×</RNText>
         </IconButton>,
@@ -214,35 +215,35 @@ describe('IconButton', () => {
       );
     });
 
-    it('does not fire onPress when disabled', () => {
+    it('does not fire onPress when disabled', async () => {
       const onPress = jest.fn();
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <IconButton onPress={onPress} accessibilityLabel="Go back" disabled testID="icon-btn">
           <RNText>×</RNText>
         </IconButton>,
       );
-      fireEvent.press(getByTestId('icon-btn'));
+      await fireEvent.press(getByTestId('icon-btn'));
       expect(onPress).not.toHaveBeenCalled();
     });
 
-    it('suppresses the opacity dim: pressIn never engages it while disabled', () => {
-      const { getByTestId } = render(
+    it('suppresses the opacity dim: pressIn never engages it while disabled', async () => {
+      const { getByTestId } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Go back" disabled testID="icon-btn">
           <RNText>×</RNText>
         </IconButton>,
       );
-      fireEvent(getByTestId('icon-btn'), 'pressIn');
+      await fireEvent(getByTestId('icon-btn'), 'pressIn');
       const style = StyleSheet.flatten(getByTestId('icon-btn').props.style);
       expect(style.opacity).toBeUndefined();
     });
 
-    it('clears the android ripple while disabled', () => {
-      const { UNSAFE_getByType } = render(
+    it('clears the android ripple while disabled', async () => {
+      const { container: unsafeContainer } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Go back" disabled>
           <RNText>×</RNText>
         </IconButton>,
       );
-      expect(UNSAFE_getByType(innerPressableType).props.android_ripple).toBeUndefined();
+      expect(getByType(unsafeContainer, innerPressableType).props.android_ripple).toBeUndefined();
     });
   });
 
@@ -254,8 +255,8 @@ describe('IconButton', () => {
   describe('hitSlop escape hatch', () => {
     const slop = { top: 12, left: 21, bottom: 10, right: 1 };
 
-    it('forwards hitSlop to the underlying Pressable', () => {
-      const { getByTestId } = render(
+    it('forwards hitSlop to the underlying Pressable', async () => {
+      const { getByTestId } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Remove image 1" testID="icon-btn" hitSlop={slop}>
           <RNText>×</RNText>
         </IconButton>,
@@ -263,8 +264,8 @@ describe('IconButton', () => {
       expect(getByTestId('icon-btn').props.hitSlop).toEqual(slop);
     });
 
-    it('drops the 44pt minWidth/minHeight box when hitSlop is provided', () => {
-      const { getByTestId } = render(
+    it('drops the 44pt minWidth/minHeight box when hitSlop is provided', async () => {
+      const { getByTestId } = await render(
         <IconButton
           onPress={() => {}}
           accessibilityLabel="Remove image 1"
@@ -282,8 +283,8 @@ describe('IconButton', () => {
       expect(style.height).toBe(22);
     });
 
-    it('keeps the real 44pt box and no hitSlop when the prop is omitted', () => {
-      const { getByTestId } = render(
+    it('keeps the real 44pt box and no hitSlop when the prop is omitted', async () => {
+      const { getByTestId } = await render(
         <IconButton onPress={() => {}} accessibilityLabel="Go back" testID="icon-btn">
           <RNText>×</RNText>
         </IconButton>,

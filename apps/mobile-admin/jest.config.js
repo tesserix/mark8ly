@@ -7,6 +7,19 @@ const packageRoot = (name) => path.dirname(require.resolve(`${name}/package.json
 const expoRequire = createRequire(require.resolve('expo/package.json'));
 const expoDependencyRoot = (name) => path.dirname(expoRequire.resolve(`${name}/package.json`));
 
+// RN 0.88 moved some public subpaths (setup-env, asset-registry, ...) behind
+// package.json exports; the directory catch-all below would miss them.
+function rnExportMappers() {
+  const root = packageRoot('react-native');
+  const { exports } = require(`${root}/package.json`);
+  return Object.fromEntries(
+    Object.entries(exports)
+      .map(([key, target]) => [key, typeof target === 'string' ? target : target?.default])
+      .filter(([key, target]) => key.startsWith('./') && !key.includes('*') && typeof target === 'string' && key !== './package.json')
+      .map(([key, target]) => [`^react-native/${key.slice(2)}$`, path.join(root, target)]),
+  );
+}
+
 module.exports = {
   preset: 'jest-expo',
   // The native Google sheet has no TurboModule under Jest; its own mock
@@ -21,6 +34,7 @@ module.exports = {
   ),
   moduleNameMapper: {
     '^react-native$': packageRoot('react-native'),
+    ...rnExportMappers(),
     '^react-native/(.*)$': `${packageRoot('react-native')}/$1`,
     '^react$': packageRoot('react'),
     '^react/(.*)$': `${packageRoot('react')}/$1`,

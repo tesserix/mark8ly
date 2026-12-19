@@ -136,6 +136,7 @@ import {
   type RowActions,
 } from "../test-utils/swipe-convention";
 import type { GiftCard } from "@repo/mobile-shared/api/types";
+import { composite } from "../test-utils/composite";
 
 function card(over: Partial<GiftCard> = {}): GiftCard {
   return {
@@ -190,8 +191,8 @@ beforeEach(() => {
 });
 
 /** Opens the long-press menu on a given row. */
-function longPress(getByTestId: (id: string) => unknown, id: string) {
-  fireEvent(getByTestId(`gift-card-row-${id}`) as never, "longPress");
+async function longPress(getByTestId: (id: string) => unknown, id: string) {
+  await fireEvent(getByTestId(`gift-card-row-${id}`) as never, "longPress");
 }
 
 /**
@@ -216,8 +217,8 @@ function menuKeys(getAllByTestId: (m: RegExp) => { props: { testID: string } }[]
 }
 
 describe("Gift cards — the collapsing header", () => {
-  it("replaces BackHeader with a CollapsingHeader carrying the eyebrow and title", () => {
-    const { getByTestId, getAllByText } = render(<GiftCardsScreen />);
+  it("replaces BackHeader with a CollapsingHeader carrying the eyebrow and title", async () => {
+    const { getByTestId, getAllByText } = await render(<GiftCardsScreen />);
     expect(getByTestId("collapsing-header")).toBeTruthy();
     // Both layers are always mounted and cross-faded, so the title appears
     // twice — the proof it is THIS primitive and not the old flat header.
@@ -225,15 +226,15 @@ describe("Gift cards — the collapsing header", () => {
     expect(getAllByText("MARKETING")).toHaveLength(1);
   });
 
-  it("keeps a back affordance, and it navigates back", () => {
-    const { getByLabelText } = render(<GiftCardsScreen />);
-    fireEvent.press(getByLabelText("Go back"));
+  it("keeps a back affordance, and it navigates back", async () => {
+    const { getByLabelText } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByLabelText("Go back"));
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the Issue gift card action in the trailing slot", () => {
-    const { getByLabelText } = render(<GiftCardsScreen />);
-    fireEvent.press(getByLabelText("Issue gift card"));
+  it("keeps the Issue gift card action in the trailing slot", async () => {
+    const { getByLabelText } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByLabelText("Issue gift card"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/gift-cards/new");
   });
 
@@ -241,8 +242,8 @@ describe("Gift cards — the collapsing header", () => {
   // reanimated scroll view can. A plain `FlatList` would render every row
   // identically and leave the header frozen expanded forever — a bug no row
   // assertion can see.
-  it("drives the header from an animated list, throttled at 16ms", () => {
-    const { getByTestId } = render(<GiftCardsScreen />);
+  it("drives the header from an animated list, throttled at 16ms", async () => {
+    const { getByTestId } = await render(<GiftCardsScreen />);
     const list = getByTestId("gift-cards-list");
     expect(list.props.onScroll).toEqual(expect.any(Function));
     expect(list.props.scrollEventThrottle).toBe(16);
@@ -251,25 +252,25 @@ describe("Gift cards — the collapsing header", () => {
   // The chips block owns its own vertical rhythm and a hugging wrapper;
   // moving it into `ListHeaderComponent` re-introduces the ~110pt of dead
   // paper the Orders revert already paid for once.
-  it("keeps the filter chips OUTSIDE the list, not in its header", () => {
-    const { getByTestId, getByText } = render(<GiftCardsScreen />);
+  it("keeps the filter chips OUTSIDE the list, not in its header", async () => {
+    const { getByTestId, getByText } = await render(<GiftCardsScreen />);
     expect(getByTestId("gift-cards-list").props.ListHeaderComponent).toBeUndefined();
     expect(getByText("Redeemed")).toBeTruthy();
   });
 });
 
 describe("Gift cards — which rows may be swiped", () => {
-  it("offers Enable on the LEADING edge of a disabled card, in the accent tone", () => {
-    const { UNSAFE_root } = render(<GiftCardsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-g-disabled")?.props as RowActions;
+  it("offers Enable on the LEADING edge of a disabled card, in the accent tone", async () => {
+    const { container: unsafeContainer } = await render(<GiftCardsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-g-disabled")?.props as RowActions;
     expect(row.leadingActions).toHaveLength(1);
     expect(row.leadingActions?.[0]).toMatchObject({ key: "enable", tone: CONSTRUCTIVE_TONE });
     expect(row.trailingActions ?? []).toHaveLength(0);
   });
 
-  it("offers Disable on the TRAILING edge of an active card, in the NEUTRAL tone", () => {
-    const { UNSAFE_root } = render(<GiftCardsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-g-active")?.props as RowActions;
+  it("offers Disable on the TRAILING edge of an active card, in the NEUTRAL tone", async () => {
+    const { container: unsafeContainer } = await render(<GiftCardsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-g-active")?.props as RowActions;
     expect(row.trailingActions).toHaveLength(1);
     expect(row.trailingActions?.[0]).toMatchObject({ key: "disable", tone: "neutral" });
     expect(row.leadingActions ?? []).toHaveLength(0);
@@ -278,14 +279,14 @@ describe("Gift cards — which rows may be swiped", () => {
   // Disable is reversible, idempotent and destroys nothing — dismissive, not
   // destructive. The trailing edge is a POSITION, not a tone. Painting it
   // oxblood would tell a merchant the balance is being taken.
-  it("never paints Disable as destructive", () => {
-    const { UNSAFE_root } = render(<GiftCardsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-g-active")?.props as RowActions;
+  it("never paints Disable as destructive", async () => {
+    const { container: unsafeContainer } = await render(<GiftCardsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-g-active")?.props as RowActions;
     expect(row.trailingActions?.[0].tone).not.toBe(DESTRUCTIVE_TONE);
   });
 
-  it("paints Enable moss and Disable in the neutral sink", () => {
-    const { getByTestId } = render(<GiftCardsScreen />);
+  it("paints Enable moss and Disable in the neutral sink", async () => {
+    const { getByTestId } = await render(<GiftCardsScreen />);
     const enable = StyleSheet.flatten(
       getByTestId("swipe-g-disabled-action-enable").props.style,
     );
@@ -297,40 +298,40 @@ describe("Gift cards — which rows may be swiped", () => {
 
   it.each(UNTOGGLEABLE.map((c) => [c.status === "active" ? "expired" : c.status, c.id]))(
     "mounts NO SwipeRow at all on a %s card — an armed gesture that can only 4xx is worse than none",
-    (_label, id) => {
-      const { UNSAFE_root, getByTestId } = render(<GiftCardsScreen />);
-      expect(swipeRow(UNSAFE_root, `swipe-${id}`)).toBeUndefined();
+    async (_label, id) => {
+      const { getByTestId, container: unsafeContainer } = await render(<GiftCardsScreen />);
+      expect(swipeRow(composite(unsafeContainer), `swipe-${id}`)).toBeUndefined();
       // …and the row itself is still there, still tappable. "No gesture" must
       // not silently become "no row".
       expect(getByTestId(`gift-card-row-${id}`)).toBeTruthy();
     },
   );
 
-  it("mounts a SwipeRow ONLY for the two toggleable cards", () => {
-    const { UNSAFE_root } = render(<GiftCardsScreen />);
-    expect(swipeRows(UNSAFE_root)).toHaveLength(2);
+  it("mounts a SwipeRow ONLY for the two toggleable cards", async () => {
+    const { container: unsafeContainer } = await render(<GiftCardsScreen />);
+    expect(swipeRows(composite(unsafeContainer))).toHaveLength(2);
   });
 
-  it("obeys the app-wide side/tone convention", () => {
-    const { UNSAFE_root } = render(<GiftCardsScreen />);
-    assertSwipeConvention(UNSAFE_root);
+  it("obeys the app-wide side/tone convention", async () => {
+    const { container: unsafeContainer } = await render(<GiftCardsScreen />);
+    assertSwipeConvention(composite(unsafeContainer));
   });
 
-  it("lets nothing fire from the drag itself — this app has no undo", () => {
-    const { UNSAFE_root } = render(<GiftCardsScreen />);
-    assertNoAutoFire(UNSAFE_root);
+  it("lets nothing fire from the drag itself — this app has no undo", async () => {
+    const { container: unsafeContainer } = await render(<GiftCardsScreen />);
+    assertNoAutoFire(composite(unsafeContainer));
   });
 
-  it("Disable freezes the card directly — the POST needs no extra input", () => {
-    const { getByTestId } = render(<GiftCardsScreen />);
-    fireEvent.press(getByTestId("swipe-g-active-action-disable"));
+  it("Disable freezes the card directly — the POST needs no extra input", async () => {
+    const { getByTestId } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByTestId("swipe-g-active-action-disable"));
     expect(mockSetStatus).toHaveBeenCalledTimes(1);
     expect(mockSetStatus.mock.calls[0][0]).toEqual({ id: "g-active", status: "disabled" });
   });
 
-  it("Enable restores the card directly", () => {
-    const { getByTestId } = render(<GiftCardsScreen />);
-    fireEvent.press(getByTestId("swipe-g-disabled-action-enable"));
+  it("Enable restores the card directly", async () => {
+    const { getByTestId } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByTestId("swipe-g-disabled-action-enable"));
     expect(mockSetStatus).toHaveBeenCalledTimes(1);
     expect(mockSetStatus.mock.calls[0][0]).toEqual({ id: "g-disabled", status: "active" });
   });
@@ -341,46 +342,46 @@ describe("Gift cards — the long-press menu", () => {
 
   it.each([ACTIVE.id, DISABLED.id, PENDING.id, DEPLETED.id, EXPIRED.id])(
     "shows the same three items in the same order on %s, so the sheet never resizes",
-    (id) => {
-      const { getByTestId, getAllByTestId } = render(<GiftCardsScreen />);
-      longPress(getByTestId, id);
+    async (id) => {
+      const { getByTestId, getAllByTestId } = await render(<GiftCardsScreen />);
+      await longPress(getByTestId, id);
       expect(menuKeys(getAllByTestId as never)).toEqual(KEYS);
     },
   );
 
-  it("greys Enable on an already-active card rather than dropping it", () => {
-    const { getByTestId } = render(<GiftCardsScreen />);
-    longPress(getByTestId, "g-active");
+  it("greys Enable on an already-active card rather than dropping it", async () => {
+    const { getByTestId } = await render(<GiftCardsScreen />);
+    await longPress(getByTestId, "g-active");
     expect(getByTestId("action-sheet-item-enable").props.accessibilityState.disabled).toBe(true);
     expect(getByTestId("action-sheet-item-disable").props.accessibilityState.disabled).toBe(
       false,
     );
-    fireEvent.press(getByTestId("action-sheet-item-enable"));
+    await fireEvent.press(getByTestId("action-sheet-item-enable"));
     expect(mockSetStatus).not.toHaveBeenCalled();
   });
 
-  it("greys Disable on an already-disabled card rather than dropping it", () => {
-    const { getByTestId } = render(<GiftCardsScreen />);
-    longPress(getByTestId, "g-disabled");
+  it("greys Disable on an already-disabled card rather than dropping it", async () => {
+    const { getByTestId } = await render(<GiftCardsScreen />);
+    await longPress(getByTestId, "g-disabled");
     expect(getByTestId("action-sheet-item-disable").props.accessibilityState.disabled).toBe(true);
     expect(getByTestId("action-sheet-item-enable").props.accessibilityState.disabled).toBe(false);
-    fireEvent.press(getByTestId("action-sheet-item-disable"));
+    await fireEvent.press(getByTestId("action-sheet-item-disable"));
     expect(mockSetStatus).not.toHaveBeenCalled();
   });
 
   it.each(UNTOGGLEABLE.map((c) => [c.status === "active" ? "expired" : c.status, c.id]))(
     "greys BOTH toggles on a %s card, and neither fires",
-    (_label, id) => {
-      const { getByTestId } = render(<GiftCardsScreen />);
-      longPress(getByTestId, id);
+    async (_label, id) => {
+      const { getByTestId } = await render(<GiftCardsScreen />);
+      await longPress(getByTestId, id);
       expect(getByTestId("action-sheet-item-enable").props.accessibilityState.disabled).toBe(
         true,
       );
       expect(getByTestId("action-sheet-item-disable").props.accessibilityState.disabled).toBe(
         true,
       );
-      fireEvent.press(getByTestId("action-sheet-item-enable"));
-      fireEvent.press(getByTestId("action-sheet-item-disable"));
+      await fireEvent.press(getByTestId("action-sheet-item-enable"));
+      await fireEvent.press(getByTestId("action-sheet-item-disable"));
       expect(mockSetStatus).not.toHaveBeenCalled();
     },
   );
@@ -388,32 +389,32 @@ describe("Gift cards — the long-press menu", () => {
   // Delete stays CUT. The backend exposes none, and one would CASCADE the
   // transaction ledger — including rows referencing real orders. A merchant
   // reaching for it on a phone would be destroying an audit trail.
-  it("offers no Delete anywhere in the menu, on any card", () => {
-    const { getByTestId, getAllByTestId, queryAllByText } = render(<GiftCardsScreen />);
+  it("offers no Delete anywhere in the menu, on any card", async () => {
+    const { getByTestId, getAllByTestId, queryAllByText } = await render(<GiftCardsScreen />);
     for (const id of [ACTIVE.id, PENDING.id, EXPIRED.id]) {
-      longPress(getByTestId, id);
+      await longPress(getByTestId, id);
       for (const key of menuKeys(getAllByTestId as never)) {
         expect(key).not.toMatch(/delete|remove|void/i);
       }
-      fireEvent.press(getByTestId("action-sheet-item-view"));
+      await fireEvent.press(getByTestId("action-sheet-item-view"));
     }
     expect(queryAllByText(/delete/i)).toHaveLength(0);
   });
 
-  it("routes View to the card's detail screen", () => {
-    const { getByTestId } = render(<GiftCardsScreen />);
-    longPress(getByTestId, "g-active");
-    fireEvent.press(getByTestId("action-sheet-item-view"));
+  it("routes View to the card's detail screen", async () => {
+    const { getByTestId } = await render(<GiftCardsScreen />);
+    await longPress(getByTestId, "g-active");
+    await fireEvent.press(getByTestId("action-sheet-item-view"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/gift-cards/g-active");
   });
 
-  it("identifies the target card by its code in the sheet title", () => {
-    const { getByTestId, getAllByText, queryAllByText } = render(<GiftCardsScreen />);
+  it("identifies the target card by its code in the sheet title", async () => {
+    const { getByTestId, getAllByText, queryAllByText } = await render(<GiftCardsScreen />);
     // Counted rather than merely found: the code is already on screen in the
     // ROW, so `getAllByText(code)` passes with no sheet title at all. The
     // delta is the assertion.
     const before = queryAllByText("GIFT-••••-9999").length;
-    longPress(getByTestId, "g-disabled");
+    await longPress(getByTestId, "g-disabled");
     expect(getAllByText("GIFT-••••-9999")).toHaveLength(before + 1);
   });
 
@@ -422,21 +423,21 @@ describe("Gift cards — the long-press menu", () => {
   // balance on. The safeguard is REVERSIBILITY, not restriction: disabling
   // freezes the balance and re-enabling restores it in full. No refund is
   // issued and no balance is destroyed.
-  it("tells the merchant the balance is FROZEN, not taken", () => {
-    const { getByTestId, getByText } = render(<GiftCardsScreen />);
-    longPress(getByTestId, "g-active");
+  it("tells the merchant the balance is FROZEN, not taken", async () => {
+    const { getByTestId, getByText } = await render(<GiftCardsScreen />);
+    await longPress(getByTestId, "g-active");
     expect(getByText(/freezes the balance/i)).toBeTruthy();
   });
 
-  it("tells the merchant Enable gives the balance back in full", () => {
-    const { getByTestId, getByText } = render(<GiftCardsScreen />);
-    longPress(getByTestId, "g-disabled");
+  it("tells the merchant Enable gives the balance back in full", async () => {
+    const { getByTestId, getByText } = await render(<GiftCardsScreen />);
+    await longPress(getByTestId, "g-disabled");
     expect(getByText(/restores the balance/i)).toBeTruthy();
   });
 
-  it("never implies the money is gone or that the customer was refunded", () => {
-    const { getByTestId, getAllByTestId } = render(<GiftCardsScreen />);
-    longPress(getByTestId, "g-active");
+  it("never implies the money is gone or that the customer was refunded", async () => {
+    const { getByTestId, getAllByTestId } = await render(<GiftCardsScreen />);
+    await longPress(getByTestId, "g-active");
     // Scoped to the MENU LABELS, not the whole tree: the screen legitimately
     // renders the words "Expired" (a filter chip) and "Redeemed" (another)
     // elsewhere, and a tree-wide scan would fail on those while proving
@@ -456,50 +457,50 @@ describe("Gift cards — the long-press menu", () => {
 });
 
 describe("Gift cards — the busy guard and the failure surface", () => {
-  it("suppresses BOTH that row's swipe and its long-press while its request is open", () => {
-    const { getByTestId, UNSAFE_root } = render(<GiftCardsScreen />);
-    fireEvent.press(getByTestId("swipe-g-active-action-disable"));
+  it("suppresses BOTH that row's swipe and its long-press while its request is open", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByTestId("swipe-g-active-action-disable"));
 
-    expect(swipeRow(UNSAFE_root, "swipe-g-active")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-g-active")?.props.enabled).toBe(false);
     // `SwipeRow.enabled` does NOT reach the child row's `onLongPress` — the
     // menu is a second, independent route onto the same row.
-    expect(giftCardRow(UNSAFE_root, "g-active")?.props.onLongPress).toBeUndefined();
+    expect(giftCardRow(composite(unsafeContainer), "g-active")?.props.onLongPress).toBeUndefined();
   });
 
-  it("leaves a NEIGHBOURING row fully live — the guard is per-id, not per-screen", () => {
-    const { getByTestId, UNSAFE_root } = render(<GiftCardsScreen />);
-    fireEvent.press(getByTestId("swipe-g-active-action-disable"));
+  it("leaves a NEIGHBOURING row fully live — the guard is per-id, not per-screen", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByTestId("swipe-g-active-action-disable"));
 
-    expect(swipeRow(UNSAFE_root, "swipe-g-disabled")?.props.enabled).not.toBe(false);
-    expect(giftCardRow(UNSAFE_root, "g-disabled")?.props.onLongPress).toEqual(
+    expect(swipeRow(composite(unsafeContainer), "swipe-g-disabled")?.props.enabled).not.toBe(false);
+    expect(giftCardRow(composite(unsafeContainer), "g-disabled")?.props.onLongPress).toEqual(
       expect.any(Function),
     );
   });
 
-  it("re-arms the row once the request settles", () => {
-    const { getByTestId, UNSAFE_root } = render(<GiftCardsScreen />);
-    fireEvent.press(getByTestId("swipe-g-active-action-disable"));
-    expect(swipeRow(UNSAFE_root, "swipe-g-active")?.props.enabled).toBe(false);
+  it("re-arms the row once the request settles", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByTestId("swipe-g-active-action-disable"));
+    expect(swipeRow(composite(unsafeContainer), "swipe-g-active")?.props.enabled).toBe(false);
 
-    act(() => {
+    await act(() => {
       mockSetStatus.mock.calls[0][1].onSuccess();
     });
-    expect(swipeRow(UNSAFE_root, "swipe-g-active")?.props.enabled).not.toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-g-active")?.props.enabled).not.toBe(false);
   });
 
   // No optimistic hide and no optimistic update: the mutation invalidates a
   // strict prefix of this list's own key, so the refetch is authoritative.
-  it("does not hide or re-badge the row optimistically", () => {
-    const { getByTestId } = render(<GiftCardsScreen />);
-    fireEvent.press(getByTestId("swipe-g-active-action-disable"));
+  it("does not hide or re-badge the row optimistically", async () => {
+    const { getByTestId } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByTestId("swipe-g-active-action-disable"));
     expect(getByTestId("gift-card-row-g-active")).toBeTruthy();
     expect(getByTestId("gift-card-row-g-active").props.accessibilityLabel).toMatch(/active/i);
   });
 
-  it("names the action when the server refuses, instead of a haptic alone", () => {
-    const { getByTestId } = render(<GiftCardsScreen />);
-    fireEvent.press(getByTestId("swipe-g-active-action-disable"));
-    act(() => {
+  it("names the action when the server refuses, instead of a haptic alone", async () => {
+    const { getByTestId } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByTestId("swipe-g-active-action-disable"));
+    await act(() => {
       // `name: "ApiError"` is load-bearing: `asApiError` matches the error
       // STRUCTURALLY (never `instanceof`, see action-failure-message.ts) and
       // an object without it is treated as "the device never reached the
@@ -520,30 +521,30 @@ describe("Gift cards — the busy guard and the failure surface", () => {
 });
 
 describe("Gift cards — list states", () => {
-  it("sends no status for All and the raw key for every other chip", () => {
-    const { getByText } = render(<GiftCardsScreen />);
+  it("sends no status for All and the raw key for every other chip", async () => {
+    const { getByText } = await render(<GiftCardsScreen />);
     expect(mockListParams[0]).toBeUndefined();
-    fireEvent.press(getByText("Redeemed"));
+    await fireEvent.press(getByText("Redeemed"));
     expect(mockListParams[mockListParams.length - 1]).toEqual({ status: "redeemed" });
   });
 
-  it("still navigates to the detail screen on press", () => {
-    const { getByTestId } = render(<GiftCardsScreen />);
-    fireEvent.press(getByTestId("gift-card-row-g-active"));
+  it("still navigates to the detail screen on press", async () => {
+    const { getByTestId } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByTestId("gift-card-row-g-active"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/gift-cards/g-active");
   });
 
-  it("shows a left-aligned empty state when there are no cards", () => {
+  it("shows a left-aligned empty state when there are no cards", async () => {
     mockState.cards = [];
-    const { getByText } = render(<GiftCardsScreen />);
+    const { getByText } = await render(<GiftCardsScreen />);
     expect(getByText("No gift cards yet")).toBeTruthy();
   });
 
-  it("offers a retry when the list fails to load", () => {
+  it("offers a retry when the list fails to load", async () => {
     mockState.cards = [];
     mockState.isError = true;
-    const { getByText } = render(<GiftCardsScreen />);
-    fireEvent.press(getByText("Try again"));
+    const { getByText } = await render(<GiftCardsScreen />);
+    await fireEvent.press(getByText("Try again"));
     expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 });

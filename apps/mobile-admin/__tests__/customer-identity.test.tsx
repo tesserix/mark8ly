@@ -73,23 +73,23 @@ describe("CustomerRow — a no-name customer's email appears ONCE", () => {
   // the secondary line rendered `customer.email` unconditionally, so this row
   // printed `mahesh.sangawar@gmail.com` twice, stacked. Restoring that
   // unconditional secondary line turns `toHaveLength(1)` into 2.
-  it("renders the email exactly once, not stacked twice", () => {
-    const { getAllByText } = render(
+  it("renders the email exactly once, not stacked twice", async () => {
+    const { getAllByText } = await render(
       <CustomerRow customer={NO_NAME} onPress={jest.fn()} currencyCode="AUD" />,
     );
     expect(getAllByText(NO_NAME_EMAIL)).toHaveLength(1);
   });
 
-  it("speaks the email once to VoiceOver too", () => {
-    const { getByTestId } = render(
+  it("speaks the email once to VoiceOver too", async () => {
+    const { getByTestId } = await render(
       <CustomerRow customer={NO_NAME} onPress={jest.fn()} currencyCode="AUD" />,
     );
     const label: string = getByTestId("customer-row-c-real").props.accessibilityLabel;
     expect(label.split(NO_NAME_EMAIL)).toHaveLength(2); // i.e. exactly one occurrence
   });
 
-  it("still shows BOTH the name and the email for a customer who has one", () => {
-    const { getByText } = render(
+  it("still shows BOTH the name and the email for a customer who has one", async () => {
+    const { getByText } = await render(
       <CustomerRow customer={NAMED} onPress={jest.fn()} currencyCode="AUD" />,
     );
     expect(getByText("Ada Lovelace")).toBeTruthy();
@@ -101,9 +101,9 @@ describe("Monogram — one leading-art shape across every screen", () => {
   // THE guard for defect 3. The customers list and detail drew circles
   // (`borderRadius: size / 2`) while the Dashboard queue and `Thumb` drew
   // rounded squares. Reverting either call site to a circle fails here.
-  it("is a rounded square at Thumb's radius, at every size", () => {
+  it("is a rounded square at Thumb's radius, at every size", async () => {
     for (const size of [40, theme.thumb.list, 72]) {
-      const { getByTestId } = render(<Monogram label="Ada" size={size} testID="m" />);
+      const { getByTestId } = await render(<Monogram label="Ada" size={size} testID="m" />);
       const style = StyleSheet.flatten(getByTestId("m").props.style);
       expect(style.borderRadius).toBe(theme.radii.md);
       expect(style.borderRadius).not.toBe(size / 2);
@@ -112,21 +112,21 @@ describe("Monogram — one leading-art shape across every screen", () => {
     }
   });
 
-  it("defaults to Thumb's 60pt list slot so a photo row and a no-photo row match", () => {
-    const { getByTestId } = render(<Monogram label="Ada" testID="m" />);
+  it("defaults to Thumb's 60pt list slot so a photo row and a no-photo row match", async () => {
+    const { getByTestId } = await render(<Monogram label="Ada" testID="m" />);
     const style = StyleSheet.flatten(getByTestId("m").props.style);
     expect(style.width).toBe(theme.thumb.list);
     expect(style.backgroundColor).toBe(theme.colors.sink);
     expect(style.borderColor).toBe(theme.colors.textTertiary);
   });
 
-  it("pins the initial's font scale so a fixed tile can't clip it at raised text sizes", () => {
-    const { getByText } = render(<Monogram label="Ada" size={40} testID="m" />);
+  it("pins the initial's font scale so a fixed tile can't clip it at raised text sizes", async () => {
+    const { getByText } = await render(<Monogram label="Ada" size={40} testID="m" />);
     expect(getByText("A").props.maxFontSizeMultiplier).toBe(1);
   });
 
-  it("takes the initial from whatever the identity title is — including an email", () => {
-    const { getByText } = render(
+  it("takes the initial from whatever the identity title is — including an email", async () => {
+    const { getByText } = await render(
       <Monogram label={customerIdentity(NO_NAME).title} size={40} testID="m" />,
     );
     expect(getByText("M")).toBeTruthy();
@@ -134,8 +134,8 @@ describe("Monogram — one leading-art shape across every screen", () => {
 });
 
 describe("CustomerRow — the list row's monogram is the shared tile", () => {
-  it("draws a rounded square, not the circle it used to", () => {
-    const { getByTestId } = render(
+  it("draws a rounded square, not the circle it used to", async () => {
+    const { getByTestId } = await render(
       <CustomerRow customer={NO_NAME} onPress={jest.fn()} currencyCode="AUD" />,
     );
     const style = StyleSheet.flatten(

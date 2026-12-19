@@ -57,6 +57,7 @@ import { StyleSheet } from "react-native";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import NotificationSettingsScreen from "../app/(tabs)/more/settings/notification-settings";
 import { theme } from "@/lib/theme";
+import { composite } from "../test-utils/composite";
 
 describe("NotificationSettingsScreen", () => {
   beforeEach(() => {
@@ -78,21 +79,21 @@ describe("NotificationSettingsScreen", () => {
     mockUpdateMutation.isPending = false;
   });
 
-  it("renders the master push toggle with its device-level description", () => {
-    const { getByText, getByLabelText } = render(<NotificationSettingsScreen />);
+  it("renders the master push toggle with its device-level description", async () => {
+    const { getByText, getByLabelText } = await render(<NotificationSettingsScreen />);
     expect(getByText("Push notifications")).toBeTruthy();
     expect(getByText("Alerts on this device when something needs you.")).toBeTruthy();
     expect(getByLabelText("Toggle push notifications").props.value).toBe(true);
   });
 
-  it("toggles the master switch through the same setPushEnabled call", () => {
-    const { getByLabelText } = render(<NotificationSettingsScreen />);
-    fireEvent(getByLabelText("Toggle push notifications"), "valueChange", false);
+  it("toggles the master switch through the same setPushEnabled call", async () => {
+    const { getByLabelText } = await render(<NotificationSettingsScreen />);
+    await fireEvent(getByLabelText("Toggle push notifications"), "valueChange", false);
     expect(mockPushPreference.setPushEnabled).toHaveBeenCalledWith(false);
   });
 
-  it("renders all five alert-type rows with their label + hint copy", () => {
-    const { getByText } = render(<NotificationSettingsScreen />);
+  it("renders all five alert-type rows with their label + hint copy", async () => {
+    const { getByText } = await render(<NotificationSettingsScreen />);
     expect(getByText("New orders")).toBeTruthy();
     expect(getByText("When a customer places an order")).toBeTruthy();
     expect(getByText("Low stock")).toBeTruthy();
@@ -104,46 +105,46 @@ describe("NotificationSettingsScreen", () => {
   // The optimistic local mirror, unchanged by this migration: the switch
   // must flip THE INSTANT it's tapped, before the mutation resolves.
   it("flips a preference switch immediately (optimistic), before the mutation resolves", async () => {
-    const { getByLabelText } = render(<NotificationSettingsScreen />);
+    const { getByLabelText } = await render(<NotificationSettingsScreen />);
     const sw = getByLabelText("Toggle New orders notifications");
     expect(sw.props.value).toBe(true);
-    fireEvent(sw, "valueChange", false);
+    await fireEvent(sw, "valueChange", false);
     await waitFor(() => expect(getByLabelText("Toggle New orders notifications").props.value).toBe(false));
   });
 
-  it("sends the FULL preference set on toggle, not just the changed key", () => {
-    const { getByLabelText } = render(<NotificationSettingsScreen />);
-    fireEvent(getByLabelText("Toggle Low stock notifications"), "valueChange", false);
+  it("sends the FULL preference set on toggle, not just the changed key", async () => {
+    const { getByLabelText } = await render(<NotificationSettingsScreen />);
+    await fireEvent(getByLabelText("Toggle Low stock notifications"), "valueChange", false);
     expect(mockUpdateMutation.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ ...mockPreferences, low_stock: false }),
       expect.anything(),
     );
   });
 
-  it("renders the intro copy as a footer caption under the alert-types card", () => {
-    const { getByText } = render(<NotificationSettingsScreen />);
+  it("renders the intro copy as a footer caption under the alert-types card", async () => {
+    const { getByText } = await render(<NotificationSettingsScreen />);
     expect(
       getByText(/Choose what your store notifies you about/),
     ).toBeTruthy();
   });
 
-  it("shows the blocked-permission warning and an Open device settings link", () => {
+  it("shows the blocked-permission warning and an Open device settings link", async () => {
     mockPushPreference.permission = "denied";
-    const { getByText } = render(<NotificationSettingsScreen />);
+    const { getByText } = await render(<NotificationSettingsScreen />);
     expect(getByText(/Notifications are blocked in your device settings/)).toBeTruthy();
     expect(getByText("Open device settings").props.accessibilityRole).toBe("link");
   });
 
-  it("keeps the screen gutter at theme.spacing.xl", () => {
-    const { UNSAFE_root } = render(<NotificationSettingsScreen />);
+  it("keeps the screen gutter at theme.spacing.xl", async () => {
+    const { container: unsafeContainer } = await render(<NotificationSettingsScreen />);
     const { ScrollView } = require("react-native");
-    const scroll = UNSAFE_root.findByType(ScrollView);
+    const scroll = composite(unsafeContainer).findByType(ScrollView);
     const style = StyleSheet.flatten(scroll.props.contentContainerStyle);
     expect(style.paddingHorizontal).toBe(theme.spacing.xl);
   });
 
-  it("gives an alert-type row the app-wide 64pt minHeight, never a fixed height", () => {
-    const { getByLabelText } = render(<NotificationSettingsScreen />);
+  it("gives an alert-type row the app-wide 64pt minHeight, never a fixed height", async () => {
+    const { getByLabelText } = await render(<NotificationSettingsScreen />);
     // GroupedRow's non-interactive View branch carries its own
     // accessibilityLabel (label + hint) distinct from the Switch nested
     // inside it.

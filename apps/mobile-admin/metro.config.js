@@ -6,7 +6,7 @@
 //
 // Swapped by hand rather than by `npx @sentry/wizard`. The wizard rewrites
 // this file, and everything below is load-bearing: the NativeWind symlink
-// resolution, package-exports staying off (enabling it crashed
+// resolution, package-exports (off under SDK 56, where enabling it crashed
 // setUpDefaultReactNativeEnvironment at launch), hierarchical lookup staying
 // on (disabling it broke nested resolution outright), and the @expo/ui
 // mapping. Each was arrived at by debugging a specific failure.
@@ -46,11 +46,10 @@ config.resolver.nodeModulesPaths = [
   path.resolve(monorepoRoot, 'node_modules'),
 ];
 config.resolver.unstable_enableSymlinks = true;
-// Keep package-exports resolution OFF (Metro default, matches Home-Chef).
-// Enabling it made some deps resolve to an ESM entry Hermes evaluated to
-// `undefined`, crashing setUpDefaultReactNativeEnvironment at launch.
-// @repo/mobile-shared subpaths still resolve via classic path resolution.
-config.resolver.unstable_enablePackageExports = false;
+// On for SDK 58: React Native 0.88 and its @react-native/* packages publish
+// entry points only through package.json exports. (Off under SDK 56, where
+// enabling it crashed setUpDefaultReactNativeEnvironment at launch.)
+config.resolver.unstable_enablePackageExports = true;
 // Hierarchical lookup stays ON. It was previously disabled on the theory that
 // crawling the monorepo-root node_modules made Metro hang. That diagnosis was
 // wrong: the hang came from NativeWind's Tailwind CLI child process dying on a
@@ -62,23 +61,22 @@ config.resolver.unstable_enablePackageExports = false;
 // With it enabled the bundle resolves and is FASTER (13.7s vs a 26.3s failure).
 config.resolver.disableHierarchicalLookup = false;
 
-// expo-router@56's Android/iOS native Stack toolbar imports
-// `@expo/ui/{jetpack-compose,swift-ui}`. npm nests `@expo/ui` under
-// `expo-router/node_modules`, which the app+root-only `nodeModulesPaths` above
-// (with disableHierarchicalLookup) cannot reach, so Metro fails to resolve it
-// (Android bundling hit it first; iOS slipped past). Map `@expo/ui` to wherever
-// it actually installed, resolved relative to expo-router so it's robust to the
-// hoist layout. `@expo/ui` ships physical `jetpack-compose/` + `swift-ui/` dirs,
-// so this resolves without needing package-exports (kept off above).
+// expo-router@56 imported `@expo/ui` unconditionally and npm nested it under
+// expo-router, out of reach of the lookup above, so it was mapped here.
+// expo-router@58 makes it an optional peer it loads only when installed, so
+// the mapping applies only if it resolves.
 const expoRouterDir = path.dirname(
   require.resolve('expo-router/package.json', { paths: [projectRoot] }),
 );
-config.resolver.extraNodeModules = {
-  ...(config.resolver.extraNodeModules || {}),
-  '@expo/ui': path.dirname(
-    require.resolve('@expo/ui/package.json', { paths: [expoRouterDir] }),
-  ),
-};
+let expoUiDir;
+try {
+  expoUiDir = path.dirname(require.resolve('@expo/ui/package.json', { paths: [expoRouterDir, projectRoot] }));
+} catch {
+  expoUiDir = undefined;
+}
+if (expoUiDir) {
+  config.resolver.extraNodeModules = { ...(config.resolver.extraNodeModules || {}), '@expo/ui': expoUiDir };
+}
 
 config.cacheStores = [
   new FileStore({ root: path.join(projectRoot, '.metro-cache') }),

@@ -86,9 +86,9 @@ describe("useAddOptionHandler", () => {
     (Haptics.notificationAsync as jest.Mock).mockClear();
   });
 
-  it("mutates with EXACTLY buildOptionMatrix's {options, variants} output — never a hand-built variants array", () => {
+  it("mutates with EXACTLY buildOptionMatrix's {options, variants} output — never a hand-built variants array", async () => {
     const mutate = jest.fn();
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       useAddOptionHandler("p1", product, { mutate } as never),
     );
 
@@ -106,11 +106,11 @@ describe("useAddOptionHandler", () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it("fires a success haptic when the option PATCH succeeds", () => {
+  it("fires a success haptic when the option PATCH succeeds", async () => {
     const mutate = jest.fn((_vars, opts) => {
       opts?.onSuccess?.();
     });
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       useAddOptionHandler("p1", product, { mutate } as never),
     );
 
@@ -120,11 +120,11 @@ describe("useAddOptionHandler", () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it("does NOT fire a success haptic when the PATCH fails", () => {
+  it("does NOT fire a success haptic when the PATCH fails", async () => {
     const mutate = jest.fn((_vars, opts) => {
       opts?.onError?.(new Error("network down"));
     });
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       useAddOptionHandler("p1", product, { mutate } as never),
     );
 
@@ -133,9 +133,9 @@ describe("useAddOptionHandler", () => {
     expect(Haptics.notificationAsync).not.toHaveBeenCalled();
   });
 
-  it("alerts instead of mutating when the axis is invalid (OptionMatrixError), never sending a partial matrix", () => {
+  it("alerts instead of mutating when the axis is invalid (OptionMatrixError), never sending a partial matrix", async () => {
     const mutate = jest.fn();
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       useAddOptionHandler("p1", product, { mutate } as never),
     );
 
@@ -146,11 +146,11 @@ describe("useAddOptionHandler", () => {
     expect(Alert.alert).toHaveBeenCalledWith("Can't add option", expect.any(String));
   });
 
-  it("surfaces the mutation's own failure (network/API) as an alert, not silently", () => {
+  it("surfaces the mutation's own failure (network/API) as an alert, not silently", async () => {
     const mutate = jest.fn((_vars, opts) => {
       opts?.onError?.(new Error("network down"));
     });
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       useAddOptionHandler("p1", product, { mutate } as never),
     );
 
@@ -162,9 +162,9 @@ describe("useAddOptionHandler", () => {
     );
   });
 
-  it("does nothing when the product hasn't loaded yet", () => {
+  it("does nothing when the product hasn't loaded yet", async () => {
     const mutate = jest.fn();
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       useAddOptionHandler("p1", undefined, { mutate } as never),
     );
 

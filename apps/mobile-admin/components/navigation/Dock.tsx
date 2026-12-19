@@ -75,7 +75,7 @@ const INACTIVE_TINT = "rgba(247, 246, 242, 0.60)";
  */
 const LABEL_MAX_FONT_SCALE = 1.4;
 
-export function Dock({ state, descriptors, navigation }: TabBarProps) {
+export function Dock({ state, descriptors, emitter, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
 
@@ -93,7 +93,7 @@ export function Dock({ state, descriptors, navigation }: TabBarProps) {
           const Icon = TAB_ICONS[route.name] ?? LayoutDashboard;
 
           const onPress = () => {
-            const event = navigation.emit({
+            const event = emitter.emit({
               type: "tabPress",
               target: route.key,
               canPreventDefault: true,
@@ -110,7 +110,7 @@ export function Dock({ state, descriptors, navigation }: TabBarProps) {
             // it. Reported from a device as "More screen becomes
             // inaccessible". Navigating to the focused tab also pops its stack
             // to the anchor route, which is what every other tab bar does.
-            navigation.navigate(route.name);
+            navigateToTab(route.key);
           };
 
           return (

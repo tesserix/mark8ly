@@ -289,27 +289,27 @@ const CASES: Case[] = [
 ];
 
 describe.each(CASES)("$name — pill chips", ({ Screen, hook, keys, tap, expected, atRest }) => {
-  it("renders one pill per filter, and no underlined segmented tab", () => {
-    const { getByTestId } = render(<Screen />);
+  it("renders one pill per filter, and no underlined segmented tab", async () => {
+    const { getByTestId } = await render(<Screen />);
     for (const key of keys) expect(getByTestId(`filter-chip-${key}`)).toBeTruthy();
     // The pill lives inside a real ≥44pt press box, not a hitSlop region.
     expect(getByTestId(`filter-chip-${tap}-target`)).toBeTruthy();
   });
 
-  it("asks its hook for nothing extra while the default filter is active", () => {
-    render(<Screen />);
+  it("asks its hook for nothing extra while the default filter is active", async () => {
+    await render(<Screen />);
     expect(mockCalls[hook]?.[0]).toEqual(atRest);
   });
 
-  it("carries the tapped filter through to its own query unchanged", () => {
-    const { getByTestId } = render(<Screen />);
-    fireEvent.press(getByTestId(`filter-chip-${tap}-target`));
+  it("carries the tapped filter through to its own query unchanged", async () => {
+    const { getByTestId } = await render(<Screen />);
+    await fireEvent.press(getByTestId(`filter-chip-${tap}-target`));
     expect(mockCalls[hook]?.at(-1)).toEqual(expected);
   });
 
-  it("fires the selection haptic on a filter change", () => {
-    const { getByTestId } = render(<Screen />);
-    fireEvent.press(getByTestId(`filter-chip-${tap}-target`));
+  it("fires the selection haptic on a filter change", async () => {
+    const { getByTestId } = await render(<Screen />);
+    await fireEvent.press(getByTestId(`filter-chip-${tap}-target`));
     expect(adminHaptics.selectionChanged).toHaveBeenCalled();
   });
 });

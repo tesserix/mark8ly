@@ -28,21 +28,21 @@ function handlerOf(onScroll: unknown): (event: ScrollEvent) => void {
 }
 
 describe("useCollapsingScroll", () => {
-  it("starts the shared value at the top of the list", () => {
-    const { result } = renderHook(() => useCollapsingScroll());
+  it("starts the shared value at the top of the list", async () => {
+    const { result } = await renderHook(() => useCollapsingScroll());
     expect(result.current.scrollY.value).toBe(0);
   });
 
-  it("writes the VERTICAL offset into scrollY, not the horizontal one", () => {
-    const { result } = renderHook(() => useCollapsingScroll());
+  it("writes the VERTICAL offset into scrollY, not the horizontal one", async () => {
+    const { result } = await renderHook(() => useCollapsingScroll());
     // Distinct values on the two axes: an `event.contentOffset.x` hook reads
     // 999 here and fails, rather than passing on a coincidence.
     handlerOf(result.current.onScroll)({ contentOffset: { x: 999, y: 64 } });
     expect(result.current.scrollY.value).toBe(64);
   });
 
-  it("tracks every subsequent offset, including the negative one iOS bounce produces", () => {
-    const { result } = renderHook(() => useCollapsingScroll());
+  it("tracks every subsequent offset, including the negative one iOS bounce produces", async () => {
+    const { result } = await renderHook(() => useCollapsingScroll());
     handlerOf(result.current.onScroll)({ contentOffset: { x: 0, y: 120 } });
     expect(result.current.scrollY.value).toBe(120);
     // Deliberately unclamped — `CollapsingHeader` clamps on both of its
@@ -52,8 +52,8 @@ describe("useCollapsingScroll", () => {
     expect(result.current.scrollY.value).toBe(-40);
   });
 
-  it("hands back the same shared value the handler writes to", () => {
-    const { result } = renderHook(() => useCollapsingScroll());
+  it("hands back the same shared value the handler writes to", async () => {
+    const { result } = await renderHook(() => useCollapsingScroll());
     // The pair is the point of the hook: a screen that passed the handler to
     // its scroll view and a DIFFERENT shared value to the header would show a
     // header that never moves.

@@ -93,16 +93,16 @@ describe("filterTree", () => {
 describe("CategoryField", () => {
   const CATS = [cat("c1", "Swimwear"), cat("c2", "Bikinis", "c1")];
 
-  it("shows a placeholder when nothing is selected", () => {
-    const { getByText, getByLabelText } = render(
+  it("shows a placeholder when nothing is selected", async () => {
+    const { getByText, getByLabelText } = await render(
       <CategoryField categories={CATS as never} selected={[]} onChange={jest.fn()} />,
     );
     expect(getByText("Add categories")).toBeTruthy();
     expect(getByLabelText("Categories, 0 selected, edit")).toBeTruthy();
   });
 
-  it("shows a chip per selected category", () => {
-    const { getByText } = render(
+  it("shows a chip per selected category", async () => {
+    const { getByText } = await render(
       <CategoryField
         categories={CATS as never}
         selected={[
@@ -116,10 +116,10 @@ describe("CategoryField", () => {
     expect(getByText("Bikinis")).toBeTruthy();
   });
 
-  it("caps visible chips at 4 and folds the remainder into a +N chip", () => {
+  it("caps visible chips at 4 and folds the remainder into a +N chip", async () => {
     const many = Array.from({ length: 6 }, (_, i) => cat(`c${i}`, `Cat${i}`));
     const selected = many.map((c) => ({ id: c.id, name: c.name, slug: c.slug }));
-    const { getByText, queryByText } = render(
+    const { getByText, queryByText } = await render(
       <CategoryField categories={many as never} selected={selected} onChange={jest.fn()} />,
     );
     expect(getByText("Cat0")).toBeTruthy();
@@ -128,8 +128,8 @@ describe("CategoryField", () => {
     expect(getByText("+2")).toBeTruthy();
   });
 
-  it("labels the whole field as a button naming the selection count", () => {
-    const { getByLabelText } = render(
+  it("labels the whole field as a button naming the selection count", async () => {
+    const { getByLabelText } = await render(
       <CategoryField
         categories={CATS as never}
         selected={[{ id: "c1", name: "Swimwear", slug: "swimwear" }]}
@@ -139,23 +139,23 @@ describe("CategoryField", () => {
     expect(getByLabelText("Categories, 1 selected, edit")).toBeTruthy();
   });
 
-  it("shows a disabled loading label instead of the placeholder while categories load", () => {
-    const { getByText, queryByText } = render(
+  it("shows a disabled loading label instead of the placeholder while categories load", async () => {
+    const { getByText, queryByText } = await render(
       <CategoryField categories={[]} selected={[]} onChange={jest.fn()} isLoading />,
     );
     expect(getByText("Loading categories…")).toBeTruthy();
     expect(queryByText("Add categories")).toBeNull();
   });
 
-  it("keeps the sheet mounted and shows its own spinner while categories load, so a refetch mid-edit can't unmount an open sheet", () => {
-    const { getByTestId } = render(
+  it("keeps the sheet mounted and shows its own spinner while categories load, so a refetch mid-edit can't unmount an open sheet", async () => {
+    const { getByTestId } = await render(
       <CategoryField categories={[]} selected={[]} onChange={jest.fn()} isLoading />,
     );
     expect(getByTestId("category-picker-loading")).toBeTruthy();
   });
 
-  it("shows a retry affordance when categories failed to load", () => {
-    const { getByLabelText } = render(
+  it("shows a retry affordance when categories failed to load", async () => {
+    const { getByLabelText } = await render(
       <CategoryField categories={[]} selected={[]} onChange={jest.fn()} error={new Error("network")} />,
     );
     expect(getByLabelText("Couldn't load categories, tap to retry")).toBeTruthy();
@@ -163,8 +163,8 @@ describe("CategoryField", () => {
 });
 
 describe("CategoryField — create new category", () => {
-  it("hides the create affordance when onCreateCategory is not provided", () => {
-    const { queryByLabelText } = render(
+  it("hides the create affordance when onCreateCategory is not provided", async () => {
+    const { queryByLabelText } = await render(
       <CategoryField categories={[cat("c1", "Clothes")]} selected={[]} onChange={jest.fn()} />,
     );
     expect(queryByLabelText("New category")).toBeNull();
@@ -175,7 +175,7 @@ describe("CategoryField — create new category", () => {
     const created = cat("new-1", "Hats");
     const onCreateCategory = jest.fn().mockResolvedValue(created);
 
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <CategoryField
         categories={[cat("c1", "Clothes")]}
         selected={[]}
@@ -184,16 +184,16 @@ describe("CategoryField — create new category", () => {
       />,
     );
 
-    fireEvent.press(getByLabelText("New category"));
-    fireEvent.changeText(getByLabelText("New category name"), "Hats");
-    fireEvent.press(getByLabelText("Create category"));
+    await fireEvent.press(getByLabelText("New category"));
+    await fireEvent.changeText(getByLabelText("New category name"), "Hats");
+    await fireEvent.press(getByLabelText("Create category"));
 
     await waitFor(() => expect(onCreateCategory).toHaveBeenCalledWith("Hats"));
 
     // The `categories` prop still only contains Clothes (the refetch hasn't
     // flowed back), yet Done must apply the staged new id — proves the
     // refetch-race drop guard in handleDone's `extras`.
-    fireEvent.press(getByLabelText("Done"));
+    await fireEvent.press(getByLabelText("Done"));
     expect(onChange).toHaveBeenCalledWith(expect.arrayContaining(["new-1"]));
   });
 });

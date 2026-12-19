@@ -2,9 +2,11 @@ import { Children, isValidElement, type ReactElement } from "react";
 import { act, render, type RenderResult } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import Svg, { Circle, Line, Path, Polyline } from "react-native-svg";
-import type { ReactTestInstance } from "react-test-renderer";
+import type { RenderResult as RNTLRenderResult } from "@testing-library/react-native";
+type ReactTestInstance = RNTLRenderResult["container"];
 import { RevenueChart, type RevenueChartProps } from "@/components/dashboard/RevenueChart";
 import { theme } from "@/lib/theme";
+import { getAllByType, getByType, queryAllByType, type CompositeNode } from "../test-utils/composite";
 
 const LABEL = "Revenue trend, last 7 days";
 
@@ -12,11 +14,11 @@ const LABEL = "Revenue trend, last 7 days";
 // measure their own width via `onLayout`: RNTL/jest never runs a real
 // native layout pass, so the test drives `onLayout` directly to populate
 // the width the chart needs before it can compute any geometry.
-function renderChart(props: Partial<RevenueChartProps> = {}, measuredWidth = 320) {
+async function renderChart(props: Partial<RevenueChartProps> = {}, measuredWidth = 320) {
   const height = props.height ?? 104;
-  const utils = render(<RevenueChart data={[]} accessibilityLabel={LABEL} {...props} />);
+  const utils = await render(<RevenueChart data={[]} accessibilityLabel={LABEL} {...props} />);
   const container = utils.getByTestId("revenue-chart");
-  act(() => {
+  await act(async () => {
     container.props.onLayout({
       nativeEvent: { layout: { width: measuredWidth, height, x: 0, y: 0 } },
     });
@@ -40,11 +42,11 @@ function yCoordsOf(pointsAttr: string): number[] {
 // actually passed. Querying by component TYPE instead reads `.props` off
 // the composite fiber, which still holds the original, unprocessed values.
 function typeCount<P>(utils: RenderResult, type: React.ComponentType<P>): number {
-  return utils.UNSAFE_queryAllByType(type).length;
+  return queryAllByType(utils.container, type).length;
 }
 
-function lastOfType<P>(utils: RenderResult, type: React.ComponentType<P>): ReactTestInstance {
-  const matches = utils.UNSAFE_queryAllByType(type);
+function lastOfType<P>(utils: RenderResult, type: React.ComponentType<P>): CompositeNode {
+  const matches = queryAllByType(utils.container, type);
   const match = matches[matches.length - 1];
   if (!match) {
     throw new Error(`No instance of ${type.toString()} found`);
@@ -59,8 +61,8 @@ function lastOfType<P>(utils: RenderResult, type: React.ComponentType<P>): React
 // (which inherits `fill="none"` from the Polyline props). The area is
 // always the first `Path` in render order since it's rendered before the
 // line in RevenueChart's JSX.
-function areaPathOf(utils: RenderResult): ReactTestInstance {
-  const match = utils.UNSAFE_getAllByType(Path)[0];
+function areaPathOf(utils: RenderResult): CompositeNode {
+  const match = getAllByType(utils.container, Path)[0];
   if (!match) {
     throw new Error("No area Path found");
   }
@@ -82,8 +84,8 @@ const HALO_R = 9;
 
 type PaintRole = "gridline" | "area" | "line" | "halo" | "dot";
 
-function paintOrder(utils: RenderResult): PaintRole[] {
-  const svg = utils.UNSAFE_getByType(Svg);
+async function paintOrder(utils: RenderResult): Promise<PaintRole[]> {
+  const svg = await getByType(utils.container, Svg);
   return Children.toArray(svg.props.children as never)
     .filter(isValidElement)
     .map((element): PaintRole | null => {
@@ -99,8 +101,8 @@ function paintOrder(utils: RenderResult): PaintRole[] {
 
 describe("RevenueChart", () => {
   describe("accessibility", () => {
-    it("announces the chart as a single labeled image instead of hiding it from screen readers", () => {
-      const { container } = renderChart({ data: [10, 20, 15, 30] });
+    it("announces the chart as a single labeled image instead of hiding it from screen readers", async () => {
+      const { container } = await renderChart({ data: [10, 20, 15, 30] });
       expect(container.props.accessible).toBe(true);
       expect(container.props.accessibilityRole).toBe("image");
       expect(container.props.accessibilityLabel).toBe(LABEL);
@@ -113,27 +115,27 @@ describe("RevenueChart", () => {
   });
 
   describe("edge case: empty array", () => {
-    it("renders no area, line, halo, or dot", () => {
-      const utils = renderChart({ data: [] });
+    it("renders no area, line, halo, or dot", async () => {
+      const utils = await renderChart({ data: [] });
       expect(typeCount(utils, Path)).toBe(0);
       expect(typeCount(utils, Polyline)).toBe(0);
       expect(typeCount(utils, Circle)).toBe(0);
     });
 
-    it("still reserves the full 104pt height and renders three gridlines", () => {
-      const utils = renderChart({ data: [] });
+    it("still reserves the full 104pt height and renders three gridlines", async () => {
+      const utils = await renderChart({ data: [] });
       expect(typeCount(utils, Line)).toBe(3);
-      expect(containerHeight(utils.container)).toBe(104);
+      expect(await containerHeight(utils.container)).toBe(104);
     });
   });
 
   describe("edge case: single point", () => {
-    it("renders only a centered dot and halo — no area or line to draw a trend from", () => {
-      const utils = renderChart({ data: [42] }, 320);
+    it("renders only a centered dot and halo — no area or line to draw a trend from", async () => {
+      const utils = await renderChart({ data: [42] }, 320);
       expect(typeCount(utils, Path)).toBe(0);
       expect(typeCount(utils, Polyline)).toBe(0);
 
-      const circles = utils.UNSAFE_queryAllByType(Circle);
+      const circles = queryAllByType(utils.container, Circle);
       expect(circles).toHaveLength(2); // halo + dot
       for (const circle of circles) {
         expect(circle.props.cx).toBe(160); // width / 2
@@ -142,15 +144,15 @@ describe("RevenueChart", () => {
   });
 
   describe("edge case: all-zero series", () => {
-    it("draws a flat line through the vertical middle instead of a divide-by-zero NaN", () => {
-      const utils = renderChart({ data: [0, 0, 0, 0] }, 300);
-      const line = lastOfType(utils, Polyline);
-      const area = areaPathOf(utils);
+    it("draws a flat line through the vertical middle instead of a divide-by-zero NaN", async () => {
+      const utils = await renderChart({ data: [0, 0, 0, 0] }, 300);
+      const line = await lastOfType(utils, Polyline);
+      const area = await areaPathOf(utils);
 
       expect(line.props.points as string).not.toMatch(/NaN/);
       expect(area.props.d as string).not.toMatch(/NaN/);
 
-      const yValues = yCoordsOf(line.props.points as string);
+      const yValues = await yCoordsOf(line.props.points as string);
       expect(new Set(yValues.map((y) => y.toFixed(2))).size).toBe(1);
       expect(yValues[0]).toBeCloseTo(52); // height (104) / 2
     });
@@ -159,10 +161,10 @@ describe("RevenueChart", () => {
   describe("normal series", () => {
     const DATA = [10, 40, 25, 60];
 
-    it("draws a moss area + stroke line with one point per data value", () => {
-      const utils = renderChart({ data: DATA }, 300);
-      const line = lastOfType(utils, Polyline);
-      const area = areaPathOf(utils);
+    it("draws a moss area + stroke line with one point per data value", async () => {
+      const utils = await renderChart({ data: DATA }, 300);
+      const line = await lastOfType(utils, Polyline);
+      const area = await areaPathOf(utils);
 
       expect(line.props.stroke).toBe(theme.colors.accent);
       expect(line.props.strokeWidth).toBe(2.25);
@@ -170,11 +172,11 @@ describe("RevenueChart", () => {
       expect((line.props.points as string).split(" ")).toHaveLength(DATA.length);
     });
 
-    it("places the endpoint dot and its halo at the last data point, dot smaller than halo", () => {
-      const utils = renderChart({ data: DATA }, 300);
-      const circles = utils.UNSAFE_queryAllByType(Circle);
+    it("places the endpoint dot and its halo at the last data point, dot smaller than halo", async () => {
+      const utils = await renderChart({ data: DATA }, 300);
+      const circles = queryAllByType(utils.container, Circle);
       expect(circles).toHaveLength(2);
-      const [halo, dot] = circles as [ReactTestInstance, ReactTestInstance];
+      const [halo, dot] = circles as [CompositeNode, CompositeNode];
 
       // Last point sits inset from the measured width by PAD_X (11 = halo
       // radius 9 + 2), not flush against the edge — otherwise the halo
@@ -187,16 +189,16 @@ describe("RevenueChart", () => {
       expect(dot.props.r as number).toBeLessThan(halo.props.r as number);
     });
 
-    it("draws higher values nearer the top of the chart (smaller y)", () => {
-      const utils = renderChart({ data: [10, 60] }, 200);
-      const line = lastOfType(utils, Polyline);
-      const [firstY, secondY] = yCoordsOf(line.props.points as string);
+    it("draws higher values nearer the top of the chart (smaller y)", async () => {
+      const utils = await renderChart({ data: [10, 60] }, 200);
+      const line = await lastOfType(utils, Polyline);
+      const [firstY, secondY] = await yCoordsOf(line.props.points as string);
       expect(secondY).toBeLessThan(firstY as number);
     });
 
-    it("renders exactly three gridlines using the shared hairline token, not a new colour", () => {
-      const utils = renderChart({ data: DATA }, 300);
-      const gridlines = utils.UNSAFE_queryAllByType(Line);
+    it("renders exactly three gridlines using the shared hairline token, not a new colour", async () => {
+      const utils = await renderChart({ data: DATA }, 300);
+      const gridlines = queryAllByType(utils.container, Line);
       expect(gridlines).toHaveLength(3);
       for (const gridline of gridlines) {
         expect(gridline.props.stroke).toBe(theme.colors.hairline);
@@ -212,9 +214,9 @@ describe("RevenueChart", () => {
     // round 1, finding 2). Moving the halo back after the `Polyline` left
     // all 14 pre-existing tests in this file green, because the halo and the
     // dot are both `Circle`s and keep their relative order regardless.
-    it("paints area, then halo, then line, then dot — halo BEHIND the stroke, never over it", () => {
-      const utils = renderChart({ data: DATA }, 300);
-      expect(paintOrder(utils)).toEqual([
+    it("paints area, then halo, then line, then dot — halo BEHIND the stroke, never over it", async () => {
+      const utils = await renderChart({ data: DATA }, 300);
+      expect(await paintOrder(utils)).toEqual([
         "gridline",
         "gridline",
         "gridline",
@@ -225,8 +227,8 @@ describe("RevenueChart", () => {
       ]);
     });
 
-    it("stretches the SVG to the measured container width, since the interface has no width prop", () => {
-      const { getByTestId } = renderChart({ data: DATA }, 300);
+    it("stretches the SVG to the measured container width, since the interface has no width prop", async () => {
+      const { getByTestId } = await renderChart({ data: DATA }, 300);
       expect(getByTestId("revenue-chart-svg").props.width).toBe(300);
     });
   });
@@ -238,38 +240,38 @@ describe("RevenueChart", () => {
     const HALO_RADIUS = 9;
     const HEIGHT = 104;
 
-    it("keeps the halo inside the viewport when the last point is the series max", () => {
+    it("keeps the halo inside the viewport when the last point is the series max", async () => {
       // Ascending series: last point is the max, which normalizes to the
       // TOP of the chart (smallest y) — the halo's top edge (cy - r) is the
       // one at risk of clipping above y=0.
-      const utils = renderChart({ data: [10, 20, 30, 90], height: HEIGHT }, 300);
-      const [halo] = utils.UNSAFE_queryAllByType(Circle);
-      const cy = (halo as ReactTestInstance).props.cy as number;
+      const utils = await renderChart({ data: [10, 20, 30, 90], height: HEIGHT }, 300);
+      const [halo] = queryAllByType(utils.container, Circle);
+      const cy = (halo as CompositeNode).props.cy as number;
       expect(cy).toBeGreaterThanOrEqual(HALO_RADIUS);
       expect(cy).toBeLessThanOrEqual(HEIGHT - HALO_RADIUS);
     });
 
-    it("keeps the halo inside the viewport when the last point is the series min", () => {
+    it("keeps the halo inside the viewport when the last point is the series min", async () => {
       // Descending-to-a-low series: last point is the min, which normalizes
       // to the BOTTOM of the chart (largest y) — the halo's bottom edge
       // (cy + r) is the one at risk of clipping below y=height.
-      const utils = renderChart({ data: [90, 20, 10, 5], height: HEIGHT }, 300);
-      const [halo] = utils.UNSAFE_queryAllByType(Circle);
-      const cy = (halo as ReactTestInstance).props.cy as number;
+      const utils = await renderChart({ data: [90, 20, 10, 5], height: HEIGHT }, 300);
+      const [halo] = queryAllByType(utils.container, Circle);
+      const cy = (halo as CompositeNode).props.cy as number;
       expect(cy).toBeGreaterThanOrEqual(HALO_RADIUS);
       expect(cy).toBeLessThanOrEqual(HEIGHT - HALO_RADIUS);
     });
   });
 
   describe("height prop", () => {
-    it("defaults to 104pt", () => {
-      const { container } = renderChart({ data: [1, 2] });
-      expect(containerHeight(container)).toBe(104);
+    it("defaults to 104pt", async () => {
+      const { container } = await renderChart({ data: [1, 2] });
+      expect(await containerHeight(container)).toBe(104);
     });
 
-    it("honours a custom height", () => {
-      const { container } = renderChart({ data: [1, 2], height: 60 }, 200);
-      expect(containerHeight(container)).toBe(60);
+    it("honours a custom height", async () => {
+      const { container } = await renderChart({ data: [1, 2], height: 60 }, 200);
+      expect(await containerHeight(container)).toBe(60);
     });
   });
 });

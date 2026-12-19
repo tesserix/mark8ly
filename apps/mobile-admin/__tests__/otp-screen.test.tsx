@@ -55,14 +55,14 @@ async function runOutTheCooldown() {
 }
 
 /** The library keeps one hidden TextInput behind the cells; type into that. */
-function enterCode(code: string) {
-  fireEvent.changeText(screen.getByLabelText("Email code"), code);
+async function enterCode(code: string) {
+  await fireEvent.changeText(screen.getByLabelText("Email code"), code);
 }
 
 it("verifies with the whole code the moment the last cell fills", async () => {
-  render(<OtpScreen />);
+  await render(<OtpScreen />);
 
-  enterCode("224365");
+  await enterCode("224365");
 
   await waitFor(() =>
     expect(mockVerifyOtp).toHaveBeenCalledWith(
@@ -75,9 +75,9 @@ it("verifies with the whole code the moment the last cell fills", async () => {
 });
 
 it("does not submit a partial code", async () => {
-  render(<OtpScreen />);
+  await render(<OtpScreen />);
 
-  enterCode("2243");
+  await enterCode("2243");
 
   await waitFor(() => expect(mockVerifyOtp).not.toHaveBeenCalled());
 });
@@ -85,10 +85,10 @@ it("does not submit a partial code", async () => {
 // Pressable hands its press event to the first argument, so a bare
 // `onPress={handleVerify}` would submit a GestureResponderEvent as the code.
 it("sends the typed code, not the press event, when Verify is tapped", async () => {
-  render(<OtpScreen />);
+  await render(<OtpScreen />);
 
-  enterCode("2243");
-  fireEvent.press(screen.getByLabelText("Verify code"));
+  await enterCode("2243");
+  await fireEvent.press(screen.getByLabelText("Verify code"));
 
   await waitFor(() =>
     expect(mockVerifyOtp).toHaveBeenCalledWith(
@@ -101,9 +101,9 @@ it("sends the typed code, not the press event, when Verify is tapped", async () 
 
 it("refuses to submit when the sign-in attempt carries no pending token", async () => {
   mockParams = { email: "demo@mark8ly.test" };
-  render(<OtpScreen />);
+  await render(<OtpScreen />);
 
-  enterCode("224365");
+  await enterCode("224365");
 
   await waitFor(() =>
     expect(
@@ -119,13 +119,13 @@ it("refuses to submit when the sign-in attempt carries no pending token", async 
 // the merchant would be told a correct code was wrong — the exact failure
 // the resend exists to prevent.
 it("verifies with the pending token the resend returned, not the original", async () => {
-  render(<OtpScreen />);
+  await render(<OtpScreen />);
   await runOutTheCooldown();
 
-  fireEvent.press(screen.getByLabelText("Resend code"));
+  await fireEvent.press(screen.getByLabelText("Resend code"));
   await waitFor(() => expect(mockResendOtp).toHaveBeenCalledWith("pending-1"));
 
-  enterCode("224365");
+  await enterCode("224365");
 
   await waitFor(() =>
     expect(mockVerifyOtp).toHaveBeenCalledWith(
@@ -144,25 +144,25 @@ it("verifies with the pending token the resend returned, not the original", asyn
 // The cooldown exists so a merchant cannot burn the whole 15-minute code
 // budget in under a minute and then face a wall with no usable code.
 it("disables resend during the cooldown and shows the remaining seconds", async () => {
-  render(<OtpScreen />);
+  await render(<OtpScreen />);
 
   expect(screen.getByText(/Resend in \d+s/)).toBeTruthy();
-  fireEvent.press(screen.getByLabelText("Resend code"));
+  await fireEvent.press(screen.getByLabelText("Resend code"));
   expect(mockResendOtp).not.toHaveBeenCalled();
 
   await runOutTheCooldown();
 
   expect(screen.getByText("Resend code")).toBeTruthy();
-  fireEvent.press(screen.getByLabelText("Resend code"));
+  await fireEvent.press(screen.getByLabelText("Resend code"));
   await waitFor(() => expect(mockResendOtp).toHaveBeenCalled());
 });
 
 // The cooldown restarts after a successful resend, for the same reason.
 it("restarts the cooldown after a successful resend", async () => {
-  render(<OtpScreen />);
+  await render(<OtpScreen />);
   await runOutTheCooldown();
 
-  fireEvent.press(screen.getByLabelText("Resend code"));
+  await fireEvent.press(screen.getByLabelText("Resend code"));
   await waitFor(() => expect(screen.getByText("We sent a new code.")).toBeTruthy());
 
   expect(screen.getByText(/Resend in \d+s/)).toBeTruthy();
@@ -173,10 +173,10 @@ it("restarts the cooldown after a successful resend", async () => {
 // that cannot end.
 it("tells the merchant to wait when the code budget is spent", async () => {
   mockResendOtp.mockRejectedValue(new ZitadelAuthError("rate_limited", ""));
-  render(<OtpScreen />);
+  await render(<OtpScreen />);
   await runOutTheCooldown();
 
-  fireEvent.press(screen.getByLabelText("Resend code"));
+  await fireEvent.press(screen.getByLabelText("Resend code"));
 
   await waitFor(() =>
     expect(screen.getByText(/too many codes/i)).toBeTruthy(),
@@ -187,13 +187,13 @@ it("tells the merchant to wait when the code budget is spent", async () => {
 // code that no longer exists.
 it("clears a stale error and confirms plainly on a successful resend", async () => {
   mockVerifyOtp.mockRejectedValue(new ZitadelAuthError("invalid_code", ""));
-  render(<OtpScreen />);
+  await render(<OtpScreen />);
 
-  enterCode("224365");
+  await enterCode("224365");
   await waitFor(() => expect(screen.getByText(/isn't right/i)).toBeTruthy());
 
   await runOutTheCooldown();
-  fireEvent.press(screen.getByLabelText("Resend code"));
+  await fireEvent.press(screen.getByLabelText("Resend code"));
 
   await waitFor(() => expect(screen.getByText("We sent a new code.")).toBeTruthy());
   expect(screen.queryByText(/isn't right/i)).toBeNull();
@@ -203,9 +203,9 @@ it("clears a stale error and confirms plainly on a successful resend", async () 
 // only way to get a fresh code.
 it("points a rejected code at the Resend button, not at signing in again", async () => {
   mockVerifyOtp.mockRejectedValue(new ZitadelAuthError("invalid_code", ""));
-  render(<OtpScreen />);
+  await render(<OtpScreen />);
 
-  enterCode("224365");
+  await enterCode("224365");
 
   await waitFor(() => expect(screen.getByText(/Tap Resend/i)).toBeTruthy());
   expect(screen.queryByText(/Sign in again to get a new code/i)).toBeNull();

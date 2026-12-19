@@ -43,7 +43,7 @@ describe("useStores", () => {
     // `.items`, the endpoint sends `.data`, so it always returned [] and every
     // merchant saw "No store yet".
     __getTenant.mockResolvedValue(REAL_RESPONSE);
-    const { result } = renderHook(() => useStores(), { wrapper });
+    const { result } = await renderHook(() => useStores(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toHaveLength(1);
     expect(result.current.data?.[0].name).toBe("The Bondi Store");
@@ -51,7 +51,7 @@ describe("useStores", () => {
 
   it("passes the stores schema to the client", async () => {
     __getTenant.mockResolvedValue(REAL_RESPONSE);
-    const { result } = renderHook(() => useStores(), { wrapper });
+    const { result } = await renderHook(() => useStores(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(__getTenant).toHaveBeenCalledWith("/stores", undefined, expect.anything());
   });

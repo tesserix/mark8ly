@@ -28,14 +28,15 @@ import {
   type BlockReasonSheetHandle,
 } from "@/components/customers/BlockReasonSheet";
 import { theme } from "@/lib/theme";
+import { composite } from "../test-utils/composite";
 
 type SheetProps = ComponentProps<typeof BlockReasonSheet>;
 
-function renderSheet(over: Partial<SheetProps> = {}) {
+async function renderSheet(over: Partial<SheetProps> = {}) {
   const onSubmit = jest.fn();
   const onDismiss = jest.fn();
   const ref = createRef<BlockReasonSheetHandle>();
-  const utils = render(
+  const utils = await render(
     <BlockReasonSheet
       ref={ref}
       customerLabel="Ada Lovelace"
@@ -50,30 +51,30 @@ function renderSheet(over: Partial<SheetProps> = {}) {
 }
 
 describe("BlockReasonSheet", () => {
-  it("keeps submit disabled while the reason is empty", () => {
-    const { getByLabelText, onSubmit } = renderSheet();
+  it("keeps submit disabled while the reason is empty", async () => {
+    const { getByLabelText, onSubmit } = await renderSheet();
     const submit = getByLabelText("Block customer");
     expect(submit.props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(submit);
+    await fireEvent.press(submit);
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
   // `strings.TrimSpace` is not what `binding:"required"` does — a reason of
   // "   " passes Go's required check and stores three spaces as the record of
   // WHY a customer was blocked. Treated as empty here instead.
-  it("treats a whitespace-only reason as empty", () => {
-    const { getByLabelText, onSubmit } = renderSheet();
-    fireEvent.changeText(getByLabelText("Block reason"), "   ");
+  it("treats a whitespace-only reason as empty", async () => {
+    const { getByLabelText, onSubmit } = await renderSheet();
+    await fireEvent.changeText(getByLabelText("Block reason"), "   ");
     const submit = getByLabelText("Block customer");
     expect(submit.props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(submit);
+    await fireEvent.press(submit);
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("passes the trimmed reason to onSubmit", () => {
-    const { getByLabelText, onSubmit } = renderSheet();
-    fireEvent.changeText(getByLabelText("Block reason"), "  Repeated chargebacks  ");
-    fireEvent.press(getByLabelText("Block customer"));
+  it("passes the trimmed reason to onSubmit", async () => {
+    const { getByLabelText, onSubmit } = await renderSheet();
+    await fireEvent.changeText(getByLabelText("Block reason"), "  Repeated chargebacks  ");
+    await fireEvent.press(getByLabelText("Block customer"));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledWith("Repeated chargebacks");
   });
@@ -81,44 +82,44 @@ describe("BlockReasonSheet", () => {
   // The parent dismisses once ITS mutation resolves. A sheet that closes on
   // submit has already discarded the typed reason by the time the request
   // fails, which is the whole reason `error` exists.
-  it("does not dismiss itself on submit", () => {
-    const { getByLabelText, onDismiss } = renderSheet();
-    fireEvent.changeText(getByLabelText("Block reason"), "Fraud");
-    fireEvent.press(getByLabelText("Block customer"));
+  it("does not dismiss itself on submit", async () => {
+    const { getByLabelText, onDismiss } = await renderSheet();
+    await fireEvent.changeText(getByLabelText("Block reason"), "Fraud");
+    await fireEvent.press(getByLabelText("Block customer"));
     expect(onDismiss).not.toHaveBeenCalled();
     // Still open and still holding the reason, so a retry costs no retyping.
     expect(getByLabelText("Block reason").props.value).toBe("Fraud");
   });
 
-  it("renders the error it is GIVEN", () => {
-    const { getByText } = renderSheet({ error: "Couldn't block this customer. Try again." });
+  it("renders the error it is GIVEN", async () => {
+    const { getByText } = await renderSheet({ error: "Couldn't block this customer. Try again." });
     expect(getByText("Couldn't block this customer. Try again.")).toBeTruthy();
   });
 
   // The sheet has no access to a mutation and must never grow one: react-query
   // never resets a mutation error, so a sheet bound to `mutation.error` greets
   // the merchant with the LAST customer's failure on the next customer.
-  it("shows nothing when the error prop is null", () => {
-    const { queryByText } = renderSheet({ error: null });
+  it("shows nothing when the error prop is null", async () => {
+    const { queryByText } = await renderSheet({ error: null });
     expect(queryByText(/Try again/)).toBeNull();
   });
 
-  it("clears the typed reason on every present()", () => {
-    const { ref, getByLabelText } = renderSheet();
-    fireEvent.changeText(getByLabelText("Block reason"), "leftover");
-    act(() => ref.current?.present());
+  it("clears the typed reason on every present()", async () => {
+    const { ref, getByLabelText } = await renderSheet();
+    await fireEvent.changeText(getByLabelText("Block reason"), "leftover");
+    await act(() => ref.current?.present());
     expect(getByLabelText("Block reason").props.value).toBe("");
   });
 
-  it("fires onDismiss when the merchant backs out", () => {
-    const { getByLabelText, onDismiss } = renderSheet();
-    fireEvent.press(getByLabelText("Cancel"));
+  it("fires onDismiss when the merchant backs out", async () => {
+    const { getByLabelText, onDismiss } = await renderSheet();
+    await fireEvent.press(getByLabelText("Cancel"));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("fires onDismiss when the parent dismisses it imperatively", () => {
-    const { ref, onDismiss } = renderSheet();
-    act(() => ref.current?.dismiss());
+  it("fires onDismiss when the parent dismisses it imperatively", async () => {
+    const { ref, onDismiss } = await renderSheet();
+    await act(() => ref.current?.dismiss());
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
@@ -132,16 +133,16 @@ describe("BlockReasonSheet", () => {
    * which reads as if the address ended at the line break. That exact break
    * is what the customer detail screen had to fix once already.
    */
-  it("names the customer on one unbreakable line", () => {
-    const { getByTestId } = renderSheet({ customerLabel: "mahesh.sangawar@gmail.com" });
+  it("names the customer on one unbreakable line", async () => {
+    const { getByTestId } = await renderSheet({ customerLabel: "mahesh.sangawar@gmail.com" });
     const line = getByTestId("block-sheet-customer");
     expect(line).toHaveTextContent("mahesh.sangawar@gmail.com");
     expect(line.props.numberOfLines).toBe(1);
     expect(line.props.adjustsFontSizeToFit).toBe(true);
   });
 
-  it("omits the identity line entirely when no customer is armed", () => {
-    const { queryByTestId } = renderSheet({ customerLabel: undefined });
+  it("omits the identity line entirely when no customer is armed", async () => {
+    const { queryByTestId } = await renderSheet({ customerLabel: undefined });
     expect(queryByTestId("block-sheet-customer")).toBeNull();
   });
 
@@ -156,12 +157,12 @@ describe("BlockReasonSheet", () => {
    * invisible above the fold and reappears the moment someone "simplifies"
    * this back to a plain `View`.
    */
-  it("puts the body in a scroll container so the actions stay reachable at any text size", () => {
-    const { UNSAFE_root } = renderSheet();
+  it("puts the body in a scroll container so the actions stay reachable at any text size", async () => {
+    const { container: unsafeContainer } = await renderSheet();
     // By TYPE, not testID: the shared gorhom mock renders its scroll view as
     // a bare fragment, so there is no host node to query — but the element
     // and its props are still in the tree.
-    const bodies = UNSAFE_root.findAllByType(BottomSheetScrollView);
+    const bodies = composite(unsafeContainer).findAllByType(BottomSheetScrollView);
     expect(bodies).toHaveLength(1);
     // The content container must not be flexed to the viewport — that is what
     // pinned the content to the sheet height in the first place.
@@ -170,10 +171,10 @@ describe("BlockReasonSheet", () => {
     expect(style?.padding).toBe(theme.spacing.lg);
   });
 
-  it("locks the field and the submit while the block is in flight", () => {
-    const { getByLabelText, rerender, onSubmit } = renderSheet();
-    fireEvent.changeText(getByLabelText("Block reason"), "Fraud");
-    rerender(
+  it("locks the field and the submit while the block is in flight", async () => {
+    const { getByLabelText, rerender, onSubmit } = await renderSheet();
+    await fireEvent.changeText(getByLabelText("Block reason"), "Fraud");
+    await rerender(
       <BlockReasonSheet
         customerLabel="Ada Lovelace"
         onSubmit={onSubmit}
@@ -185,7 +186,7 @@ describe("BlockReasonSheet", () => {
     expect(getByLabelText("Block reason").props.editable).toBe(false);
     const submit = getByLabelText("Block customer");
     expect(submit.props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(submit);
+    await fireEvent.press(submit);
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });

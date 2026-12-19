@@ -243,7 +243,7 @@ export default function SegmentsScreen() {
           // No `onEndReached`: `GET /segments` is unpaginated (bare `{data}`,
           // no meta), so there is no next page to ask for.
           refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={theme.colors.text} />
+            <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={theme.colors.text} />
           }
           ListEmptyComponent={
             <EmptyState

@@ -156,6 +156,7 @@ import {
   type RowActions,
 } from "../test-utils/swipe-convention";
 import type { Order } from "@repo/mobile-shared/api/types";
+import { composite } from "../test-utils/composite";
 
 // jest-expo mocks `react-native-reanimated` with a stub whose default
 // `Animated` export provides ONLY `View` and `ScrollView`. The real library
@@ -212,26 +213,26 @@ beforeEach(() => {
 });
 
 /** Opens the long-press menu on a given row. */
-function longPress(getByTestId: (id: string) => unknown, id: string) {
-  fireEvent(getByTestId(`order-row-${id}`) as never, "longPress");
+async function longPress(getByTestId: (id: string) => unknown, id: string) {
+  await fireEvent(getByTestId(`order-row-${id}`) as never, "longPress");
 }
 
 describe("Orders — header", () => {
-  it("titles the screen and carries the pending count in the right slot", () => {
-    const { getAllByText, getByTestId } = render(<OrdersScreen />);
+  it("titles the screen and carries the pending count in the right slot", async () => {
+    const { getAllByText, getByTestId } = await render(<OrdersScreen />);
     // CollapsingHeader mounts both the expanded and the collapsed layer.
     expect(getAllByText("Inbox").length).toBeGreaterThan(0);
     expect(getByTestId("orders-pending-count")).toHaveTextContent("5 pending");
   });
 
-  it("hides the count entirely when nothing is pending", () => {
+  it("hides the count entirely when nothing is pending", async () => {
     mockPendingTotal = 0;
-    const { queryByTestId } = render(<OrdersScreen />);
+    const { queryByTestId } = await render(<OrdersScreen />);
     expect(queryByTestId("orders-pending-count")).toBeNull();
   });
 
-  it("sources the count from its own status-pinned query, not the visible list", () => {
-    render(<OrdersScreen />);
+  it("sources the count from its own status-pinned query, not the visible list", async () => {
+    await render(<OrdersScreen />);
     expect(mockListCalls).toContainEqual({ status: "pending" });
   });
 
@@ -242,8 +243,8 @@ describe("Orders — header", () => {
   // Dynamic Type contract broken from the caller's side. Asserted here
   // because the Gate-A run that would have caught it only ever exercised the
   // Dashboard's fixed 40pt monogram slot.
-  it("honours the header's Dynamic Type contract in the slot it fills", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("honours the header's Dynamic Type contract in the slot it fills", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     const count = getByTestId("orders-pending-count");
     expect(count.props.maxFontSizeMultiplier).toBe(MAX_FONT_SCALE);
     expect(count.props.numberOfLines).toBe(1);
@@ -255,8 +256,8 @@ describe("Orders — filters", () => {
 
   // Scoped to the chip testIDs, not `getByText`: "Pending" and "Cancelled"
   // are also order-status badge copy in the rows below.
-  it("renders the filter set as pill chips", () => {
-    const { getByTestId, getByText } = render(<OrdersScreen />);
+  it("renders the filter set as pill chips", async () => {
+    const { getByTestId, getByText } = await render(<OrdersScreen />);
     const keys = ["all", "pending", "confirmed", "completed", "cancelled"];
     for (const key of keys) expect(getByTestId(`filter-chip-${key}`)).toBeTruthy();
     expect(getByText("All")).toBeTruthy();
@@ -264,33 +265,33 @@ describe("Orders — filters", () => {
     expect(LABELS).toHaveLength(keys.length);
   });
 
-  it("refetches under the new status when a chip is tapped", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("refetches under the new status when a chip is tapped", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     mockListCalls.length = 0;
-    fireEvent.press(getByTestId("filter-chip-confirmed-target"));
+    await fireEvent.press(getByTestId("filter-chip-confirmed-target"));
     expect(mockListCalls).toContainEqual({ status: "confirmed" });
   });
 
-  it("maps Completed onto the real 'fulfilled' status", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("maps Completed onto the real 'fulfilled' status", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     mockListCalls.length = 0;
-    fireEvent.press(getByTestId("filter-chip-completed-target"));
+    await fireEvent.press(getByTestId("filter-chip-completed-target"));
     expect(mockListCalls).toContainEqual({ status: "fulfilled" });
   });
 
-  it("fires the selection haptic on a filter change", () => {
-    const { getByTestId } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("filter-chip-confirmed-target"));
+  it("fires the selection haptic on a filter change", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("filter-chip-confirmed-target"));
     expect(adminHaptics.selectionChanged).toHaveBeenCalled();
   });
 
   // The hard-won constraint: the backend matches status EXACTLY
   // (orders.go:170 `status = ?`), so a comma-joined "pending,confirmed"
   // silently matches NOTHING. One real status per chip, forever.
-  it("never sends a comma-joined status", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("never sends a comma-joined status", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     for (const key of ["all", "pending", "confirmed", "completed", "cancelled"]) {
-      fireEvent.press(getByTestId(`filter-chip-${key}-target`));
+      await fireEvent.press(getByTestId(`filter-chip-${key}-target`));
     }
     for (const call of mockListCalls) {
       expect(call.status ?? "").not.toContain(",");
@@ -304,22 +305,22 @@ describe("Orders — filters", () => {
 // pin the revert so nobody re-hides it by reintroducing either half of the
 // mechanism (a list header, or a non-zero contentOffset).
 describe("Orders — the search field is pinned", () => {
-  it("renders the search field", () => {
-    const { getByTestId, getByLabelText } = render(<OrdersScreen />);
+  it("renders the search field", async () => {
+    const { getByTestId, getByLabelText } = await render(<OrdersScreen />);
     expect(getByTestId("orders-search-block")).toBeTruthy();
     expect(getByLabelText("Search orders")).toBeTruthy();
   });
 
-  it("does not park the list past a hidden search field", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("does not park the list past a hidden search field", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     const list = getByTestId("orders-list");
     // Either absent, or explicitly at the top — never a positive y, which is
     // what scrolled the field out of view.
     expect(list.props.contentOffset?.y ?? 0).toBe(0);
   });
 
-  it("keeps the field out of the list, so scrolling can never take it away", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("keeps the field out of the list, so scrolling can never take it away", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     expect(getByTestId("orders-list").props.ListHeaderComponent).toBeFalsy();
   });
 
@@ -328,15 +329,15 @@ describe("Orders — the search field is pinned", () => {
   // list's content exactly viewport height, so the contentOffset could not
   // be honoured and the field showed at rest only when there was nothing to
   // search — the screen was inconsistent with itself.
-  it("shows the field on an empty store too", () => {
+  it("shows the field on an empty store too", async () => {
     mockOrders = [];
-    const { getByTestId, getByText } = render(<OrdersScreen />);
+    const { getByTestId, getByText } = await render(<OrdersScreen />);
     expect(getByTestId("orders-search-block")).toBeTruthy();
     expect(getByText("No orders found")).toBeTruthy();
   });
 
-  it("reads the scroll offset straight through, with no rebase to cancel", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("reads the scroll offset straight through, with no rebase to cancel", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     // A rebase (`contentOffset.y - SEARCH_BLOCK_HEIGHT`) only ever existed
     // to undo the park. Both go together; neither should come back alone.
     expect(getByTestId("orders-list").props.onScroll).toBeTruthy();
@@ -345,43 +346,43 @@ describe("Orders — the search field is pinned", () => {
 });
 
 describe("Orders — rows", () => {
-  it("renders a row per order", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("renders a row per order", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     for (const o of [PENDING, CONFIRMED, FULFILLED, CANCELLED]) {
       expect(getByTestId(`order-row-${o.id}`)).toBeTruthy();
     }
   });
 
-  it("opens the order on tap", () => {
-    const { getByTestId } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("order-row-o1"));
+  it("opens the order on tap", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("order-row-o1"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/orders/o1");
   });
 });
 
 describe("Orders — swipe actions", () => {
-  it("Approve on a pending order confirms it (there is no approve endpoint)", () => {
-    const { getByTestId } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
+  it("Approve on a pending order confirms it (there is no approve endpoint)", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
     expect(mockConfirmOrder).toHaveBeenCalledTimes(1);
     expect(mockConfirmOrder.mock.calls[0][0]).toMatchObject({ id: "o1" });
   });
 
   // Confirming an already-confirmed order is a guaranteed 409, and this app
   // has no undo. The leading edge is empty rather than armed with a mistake.
-  it("offers no Approve on an order that is already confirmed", () => {
-    const { queryByTestId } = render(<OrdersScreen />);
+  it("offers no Approve on an order that is already confirmed", async () => {
+    const { queryByTestId } = await render(<OrdersScreen />);
     expect(queryByTestId("swipe-o2-action-approve")).toBeNull();
   });
 
-  it("offers Cancel while an order can still be cancelled", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("offers Cancel while an order can still be cancelled", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     expect(getByTestId("swipe-o1-action-cancel")).toBeTruthy();
     expect(getByTestId("swipe-o2-action-cancel")).toBeTruthy();
   });
 
-  it("offers no swipe at all on a terminal order", () => {
-    const { queryByTestId } = render(<OrdersScreen />);
+  it("offers no swipe at all on a terminal order", async () => {
+    const { queryByTestId } = await render(<OrdersScreen />);
     expect(queryByTestId("swipe-o3-action-cancel")).toBeNull();
     expect(queryByTestId("swipe-o3-action-approve")).toBeNull();
     expect(queryByTestId("swipe-o4-action-cancel")).toBeNull();
@@ -390,24 +391,24 @@ describe("Orders — swipe actions", () => {
   // `ordersApi.cancel(id, reason)` has a REQUIRED reason — omitting it is an
   // unconditional 400. The revealed Cancel opens the sheet, exactly as the
   // order detail screen does.
-  it("Cancel opens the reason sheet instead of firing the mutation", () => {
-    const { getByTestId } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-cancel"));
+  it("Cancel opens the reason sheet instead of firing the mutation", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-cancel"));
     expect(mockCancelOrder).not.toHaveBeenCalled();
   });
 
-  it("submits the reason from the sheet to the cancel mutation", () => {
-    const { getByTestId, getByLabelText } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-cancel"));
-    fireEvent.changeText(getByLabelText("Cancellation reason"), "Out of stock");
-    fireEvent.press(getByLabelText("Cancel order"));
+  it("submits the reason from the sheet to the cancel mutation", async () => {
+    const { getByTestId, getByLabelText } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-cancel"));
+    await fireEvent.changeText(getByLabelText("Cancellation reason"), "Out of stock");
+    await fireEvent.press(getByLabelText("Cancel order"));
     expect(mockCancelOrder).toHaveBeenCalledTimes(1);
     expect(mockCancelOrder.mock.calls[0][0]).toEqual({ id: "o1", reason: "Out of stock" });
   });
 
-  it("never opts any action into full-swipe auto-fire (this app has no undo)", () => {
-    const { UNSAFE_root } = render(<OrdersScreen />);
-    assertNoAutoFire(UNSAFE_root);
+  it("never opts any action into full-swipe auto-fire (this app has no undo)", async () => {
+    const { container: unsafeContainer } = await render(<OrdersScreen />);
+    assertNoAutoFire(composite(unsafeContainer));
   });
 });
 
@@ -418,9 +419,9 @@ describe("Orders — swipe actions", () => {
 // cover: the positive, screen-specific facts about Orders' own two actions,
 // including the paint assertion that catches a tone→colour drift.
 describe("Orders — the swipe convention", () => {
-  it("puts Approve on the LEADING edge (drag right) in the accent tone", () => {
-    const { UNSAFE_root } = render(<OrdersScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-o1")?.props as RowActions;
+  it("puts Approve on the LEADING edge (drag right) in the accent tone", async () => {
+    const { container: unsafeContainer } = await render(<OrdersScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-o1")?.props as RowActions;
     expect(row.leadingActions).toHaveLength(1);
     expect(row.leadingActions?.[0]).toMatchObject({
       key: "approve",
@@ -428,9 +429,9 @@ describe("Orders — the swipe convention", () => {
     });
   });
 
-  it("puts Cancel on the TRAILING edge (drag left) in the danger tone", () => {
-    const { UNSAFE_root } = render(<OrdersScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-o1")?.props as RowActions;
+  it("puts Cancel on the TRAILING edge (drag left) in the danger tone", async () => {
+    const { container: unsafeContainer } = await render(<OrdersScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-o1")?.props as RowActions;
     expect(row.trailingActions).toHaveLength(1);
     expect(row.trailingActions?.[0]).toMatchObject({
       key: "cancel",
@@ -441,16 +442,16 @@ describe("Orders — the swipe convention", () => {
   // The invariant stated as an invariant, over every row rather than one:
   // nothing destructive may ever be reachable by the constructive gesture.
   // Shared with every other list screen — see test-utils/swipe-convention.
-  it("never puts a destructive action on the leading edge, on any row", () => {
-    const { UNSAFE_root } = render(<OrdersScreen />);
-    assertSwipeConvention(UNSAFE_root);
+  it("never puts a destructive action on the leading edge, on any row", async () => {
+    const { container: unsafeContainer } = await render(<OrdersScreen />);
+    assertSwipeConvention(composite(unsafeContainer));
   });
 
   // Tone → paint, so a tone swap is caught at the pixel and not only at the
   // prop. Moss is the screen's ONE accent and it is spent here; the active
   // filter chip is deliberately ink (see filter-chips.test.tsx).
-  it("paints Approve moss and Cancel danger", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("paints Approve moss and Cancel danger", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     const approve = StyleSheet.flatten(getByTestId("swipe-o1-action-approve").props.style);
     const cancel = StyleSheet.flatten(getByTestId("swipe-o1-action-cancel").props.style);
     expect(approve.backgroundColor).toBe(theme.colors.accent);
@@ -465,9 +466,9 @@ describe("Orders — no optimistic hide", () => {
   // invalidates the ["orders"] prefix, so the refetch removes (or re-badges)
   // the row by itself. Hiding it locally would only re-introduce the
   // watermark problem the Dashboard needed four rounds to get right.
-  it("leaves the row on screen after Approve — the refetch is the authority", () => {
-    const { getByTestId } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
+  it("leaves the row on screen after Approve — the refetch is the authority", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
     expect(getByTestId("order-row-o1")).toBeTruthy();
   });
 
@@ -475,24 +476,24 @@ describe("Orders — no optimistic hide", () => {
   // closed by DISABLING the gesture, not by faking the result. This keys on
   // the mutation lifecycle only ("stop blocking the control"), never on
   // "fresh data arrived".
-  it("disables that row's swipe while its own mutation is in flight", () => {
-    const { getByTestId, rerender, UNSAFE_root } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
+  it("disables that row's swipe while its own mutation is in flight", async () => {
+    const { getByTestId, rerender, container: unsafeContainer } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
     mockPending.confirmOrder = true;
-    rerender(<OrdersScreen />);
+    await rerender(<OrdersScreen />);
 
-    expect(swipeRow(UNSAFE_root, "swipe-o1")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-o1")?.props.enabled).toBe(false);
     // Only the row being acted on — the rest of the list stays live.
-    expect(swipeRow(UNSAFE_root, "swipe-o2")?.props.enabled).not.toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-o2")?.props.enabled).not.toBe(false);
   });
 
-  it("re-enables the row once the mutation settles", () => {
-    const { getByTestId, rerender, UNSAFE_root } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
-    act(() => (mockConfirmOrder.mock.calls[0][1].onSuccess as () => void)());
-    rerender(<OrdersScreen />);
+  it("re-enables the row once the mutation settles", async () => {
+    const { getByTestId, rerender, container: unsafeContainer } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
+    await act(() => (mockConfirmOrder.mock.calls[0][1].onSuccess as () => void)());
+    await rerender(<OrdersScreen />);
 
-    expect(swipeRow(UNSAFE_root, "swipe-o1")?.props.enabled).not.toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-o1")?.props.enabled).not.toBe(false);
   });
 
   // The guard is per ROW, and triage is a queue: a merchant fires the next
@@ -501,30 +502,30 @@ describe("Orders — no optimistic hide", () => {
   // order's `onSuccess` then cleared the slot outright — re-arming the
   // second row while its own request was still open, which is exactly the
   // double-fire the guard exists to prevent.
-  it("guards two in-flight rows at once", () => {
-    const { getByTestId, UNSAFE_root } = render(<OrdersScreen />);
+  it("guards two in-flight rows at once", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<OrdersScreen />);
 
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
-    longPress(getByTestId, "o2");
-    fireEvent.press(getByTestId("action-sheet-item-fulfil"));
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
+    await longPress(getByTestId, "o2");
+    await fireEvent.press(getByTestId("action-sheet-item-fulfil"));
 
     expect(mockConfirmOrder).toHaveBeenCalledTimes(1);
     expect(mockFulfillOrder).toHaveBeenCalledTimes(1);
-    expect(swipeRow(UNSAFE_root, "swipe-o1")?.props.enabled).toBe(false);
-    expect(swipeRow(UNSAFE_root, "swipe-o2")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-o1")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-o2")?.props.enabled).toBe(false);
   });
 
-  it("releases only the row that settled, leaving the other still guarded", () => {
-    const { getByTestId, UNSAFE_root } = render(<OrdersScreen />);
+  it("releases only the row that settled, leaving the other still guarded", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<OrdersScreen />);
 
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
-    longPress(getByTestId, "o2");
-    fireEvent.press(getByTestId("action-sheet-item-fulfil"));
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
+    await longPress(getByTestId, "o2");
+    await fireEvent.press(getByTestId("action-sheet-item-fulfil"));
 
-    act(() => (mockConfirmOrder.mock.calls[0][1].onSuccess as () => void)());
+    await act(() => (mockConfirmOrder.mock.calls[0][1].onSuccess as () => void)());
 
-    expect(swipeRow(UNSAFE_root, "swipe-o1")?.props.enabled).not.toBe(false);
-    expect(swipeRow(UNSAFE_root, "swipe-o2")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-o1")?.props.enabled).not.toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-o2")?.props.enabled).toBe(false);
   });
 
   // The swipe guard alone left a SECOND, ungated route onto an in-flight
@@ -534,57 +535,57 @@ describe("Orders — no optimistic hide", () => {
   // increment 3's long-press menus copy, and Archive / Delete / Disable are
   // not idempotent the same way. Both routes onto a row must read the same
   // guard.
-  it("suppresses the long-press menu on a row whose own mutation is in flight", () => {
-    const { getByTestId, queryByTestId } = render(<OrdersScreen />);
+  it("suppresses the long-press menu on a row whose own mutation is in flight", async () => {
+    const { getByTestId, queryByTestId } = await render(<OrdersScreen />);
 
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
     expect(mockConfirmOrder).toHaveBeenCalledTimes(1);
 
     // The gesture no longer resolves to a handler, so no sheet opens and
     // there is no second Fulfil to press.
-    longPress(getByTestId, "o1");
+    await longPress(getByTestId, "o1");
     expect(queryByTestId("action-sheet-item-fulfil")).toBeNull();
     expect(mockFulfillOrder).not.toHaveBeenCalled();
 
     // A DIFFERENT row is untouched — the guard is per row, like the swipe's.
-    longPress(getByTestId, "o2");
+    await longPress(getByTestId, "o2");
     expect(getByTestId("action-sheet-item-fulfil")).toBeTruthy();
   });
 
-  it("restores the long-press menu once that row's mutation settles", () => {
-    const { getByTestId } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
-    act(() => (mockConfirmOrder.mock.calls[0][1].onSuccess as () => void)());
+  it("restores the long-press menu once that row's mutation settles", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
+    await act(() => (mockConfirmOrder.mock.calls[0][1].onSuccess as () => void)());
 
-    longPress(getByTestId, "o1");
+    await longPress(getByTestId, "o1");
     expect(getByTestId("action-sheet-item-fulfil")).toBeTruthy();
   });
 
-  it("releases a row on failure too, so a failed action is retryable", () => {
-    const { getByTestId, UNSAFE_root } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
-    expect(swipeRow(UNSAFE_root, "swipe-o1")?.props.enabled).toBe(false);
+  it("releases a row on failure too, so a failed action is retryable", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
+    expect(swipeRow(composite(unsafeContainer), "swipe-o1")?.props.enabled).toBe(false);
 
-    act(() => (mockConfirmOrder.mock.calls[0][1].onError as (e: Error) => void)(new Error("500")));
-    expect(swipeRow(UNSAFE_root, "swipe-o1")?.props.enabled).not.toBe(false);
+    await act(() => (mockConfirmOrder.mock.calls[0][1].onError as (e: Error) => void)(new Error("500")));
+    expect(swipeRow(composite(unsafeContainer), "swipe-o1")?.props.enabled).not.toBe(false);
   });
 
-  it("fires the success and failure haptics", () => {
-    const { getByTestId } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
-    act(() => (mockConfirmOrder.mock.calls[0][1].onSuccess as () => void)());
+  it("fires the success and failure haptics", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
+    await act(() => (mockConfirmOrder.mock.calls[0][1].onSuccess as () => void)());
     expect(adminHaptics.actionSucceeded).toHaveBeenCalled();
 
-    fireEvent.press(getByTestId("swipe-o1-action-approve"));
-    act(() => (mockConfirmOrder.mock.calls[1][1].onError as (e: Error) => void)(new Error("x")));
+    await fireEvent.press(getByTestId("swipe-o1-action-approve"));
+    await act(() => (mockConfirmOrder.mock.calls[1][1].onError as (e: Error) => void)(new Error("x")));
     expect(adminHaptics.actionFailed).toHaveBeenCalled();
   });
 });
 
 describe("Orders — long-press menu", () => {
-  it("opens on long press with all four actions", () => {
-    const { getByTestId } = render(<OrdersScreen />);
-    longPress(getByTestId, "o1");
+  it("opens on long press with all four actions", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
+    await longPress(getByTestId, "o1");
     for (const key of ["fulfil", "email-label", "refund", "cancel"]) {
       expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
     }
@@ -592,18 +593,18 @@ describe("Orders — long-press menu", () => {
 
   // Fulfil is the ONE action in the menu that fires a mutation directly —
   // it needs no extra input. The other three open their existing sheets.
-  it("Fulfil fires the fulfil mutation directly on a confirmed order", () => {
-    const { getByTestId } = render(<OrdersScreen />);
-    longPress(getByTestId, "o2");
-    fireEvent.press(getByTestId("action-sheet-item-fulfil"));
+  it("Fulfil fires the fulfil mutation directly on a confirmed order", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
+    await longPress(getByTestId, "o2");
+    await fireEvent.press(getByTestId("action-sheet-item-fulfil"));
     expect(mockFulfillOrder).toHaveBeenCalledTimes(1);
     expect(mockFulfillOrder.mock.calls[0][0]).toBe("o2");
   });
 
-  it("disables Fulfil on an order that is not yet confirmed", () => {
-    const { getByTestId } = render(<OrdersScreen />);
-    longPress(getByTestId, "o1");
-    fireEvent.press(getByTestId("action-sheet-item-fulfil"));
+  it("disables Fulfil on an order that is not yet confirmed", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
+    await longPress(getByTestId, "o1");
+    await fireEvent.press(getByTestId("action-sheet-item-fulfil"));
     expect(mockFulfillOrder).not.toHaveBeenCalled();
   });
 
@@ -611,33 +612,33 @@ describe("Orders — long-press menu", () => {
   // so "the amount field is on screen" is true whether or not the sheet was
   // ever presented and proves nothing. These assert on what the sheet's
   // submit actually reaches instead.
-  it("Refund opens the refund sheet rather than firing a bare mutation", () => {
-    const { getByTestId, getByLabelText } = render(<OrdersScreen />);
-    longPress(getByTestId, "o2");
-    fireEvent.press(getByTestId("action-sheet-item-refund"));
+  it("Refund opens the refund sheet rather than firing a bare mutation", async () => {
+    const { getByTestId, getByLabelText } = await render(<OrdersScreen />);
+    await longPress(getByTestId, "o2");
+    await fireEvent.press(getByTestId("action-sheet-item-refund"));
     expect(mockRefundOrder).not.toHaveBeenCalled();
 
-    fireEvent.press(getByLabelText("Issue refund"));
+    await fireEvent.press(getByLabelText("Issue refund"));
     expect(mockRefundOrder).toHaveBeenCalledTimes(1);
     expect(mockRefundOrder.mock.calls[0][0]).toMatchObject({ id: "o2" });
   });
 
-  it("disables Refund on an unpaid order", () => {
-    const { getByTestId, getByLabelText } = render(<OrdersScreen />);
-    longPress(getByTestId, "o1");
+  it("disables Refund on an unpaid order", async () => {
+    const { getByTestId, getByLabelText } = await render(<OrdersScreen />);
+    await longPress(getByTestId, "o1");
     expect(getByTestId("action-sheet-item-refund").props.accessibilityState.disabled).toBe(true);
 
-    fireEvent.press(getByTestId("action-sheet-item-refund"));
+    await fireEvent.press(getByTestId("action-sheet-item-refund"));
     // No target was armed, so even driving the always-mounted sheet's submit
     // reaches nothing.
-    fireEvent.press(getByLabelText("Issue refund"));
+    await fireEvent.press(getByLabelText("Issue refund"));
     expect(mockRefundOrder).not.toHaveBeenCalled();
   });
 
-  it("Cancel opens the reason sheet rather than firing a bare mutation", () => {
-    const { getByTestId, getByLabelText, getAllByLabelText } = render(<OrdersScreen />);
-    longPress(getByTestId, "o1");
-    fireEvent.press(getByTestId("action-sheet-item-cancel"));
+  it("Cancel opens the reason sheet rather than firing a bare mutation", async () => {
+    const { getByTestId, getByLabelText, getAllByLabelText } = await render(<OrdersScreen />);
+    await longPress(getByTestId, "o1");
+    await fireEvent.press(getByTestId("action-sheet-item-cancel"));
     expect(mockCancelOrder).not.toHaveBeenCalled();
 
     // Two controls answer to "Cancel order" once the menu is open: the menu
@@ -645,45 +646,45 @@ describe("Orders — long-press menu", () => {
     // the real app (the sheet is modal), but the shared gorhom mock mounts
     // sheet children unconditionally, so the submit is picked out by
     // excluding the menu item's testID rather than by position.
-    fireEvent.changeText(getByLabelText("Cancellation reason"), "Duplicate");
+    await fireEvent.changeText(getByLabelText("Cancellation reason"), "Duplicate");
     const submit = getAllByLabelText("Cancel order").find(
       (node) => node.props.testID !== "action-sheet-item-cancel",
     );
-    fireEvent.press(submit as never);
+    await fireEvent.press(submit as never);
     expect(mockCancelOrder.mock.calls[0][0]).toEqual({ id: "o1", reason: "Duplicate" });
   });
 
   // "Email label" emails a label that belongs to a SHIPMENT — an id the
   // orders LIST payload does not carry. It is fetched lazily for the
   // long-pressed order only, and the item stays disabled until one exists.
-  it("fetches the shipment only for the long-pressed order", () => {
-    const { getByTestId } = render(<OrdersScreen />);
+  it("fetches the shipment only for the long-pressed order", async () => {
+    const { getByTestId } = await render(<OrdersScreen />);
     expect(mockUseShipment).toHaveBeenCalledWith("", false);
     mockUseShipment.mockClear();
-    longPress(getByTestId, "o2");
+    await longPress(getByTestId, "o2");
     expect(mockUseShipment).toHaveBeenCalledWith("o2", true);
   });
 
-  it("disables Email label when the order has no shipment", () => {
-    const { getByTestId, getByLabelText } = render(<OrdersScreen />);
-    longPress(getByTestId, "o2");
+  it("disables Email label when the order has no shipment", async () => {
+    const { getByTestId, getByLabelText } = await render(<OrdersScreen />);
+    await longPress(getByTestId, "o2");
     expect(getByTestId("action-sheet-item-email-label").props.accessibilityState.disabled).toBe(
       true,
     );
 
-    fireEvent.press(getByTestId("action-sheet-item-email-label"));
-    fireEvent.changeText(getByLabelText("Recipient email"), "warehouse@example.com");
-    fireEvent.press(getByLabelText("Send label"));
+    await fireEvent.press(getByTestId("action-sheet-item-email-label"));
+    await fireEvent.changeText(getByLabelText("Recipient email"), "warehouse@example.com");
+    await fireEvent.press(getByLabelText("Send label"));
     expect(mockEmailLabel).not.toHaveBeenCalled();
   });
 
-  it("emails the label for the shipment once one exists", () => {
+  it("emails the label for the shipment once one exists", async () => {
     mockShipments = { o2: { id: "sh1", provider: "delhivery" } };
-    const { getByTestId, getByLabelText } = render(<OrdersScreen />);
-    longPress(getByTestId, "o2");
-    fireEvent.press(getByTestId("action-sheet-item-email-label"));
-    fireEvent.changeText(getByLabelText("Recipient email"), "warehouse@example.com");
-    fireEvent.press(getByLabelText("Send label"));
+    const { getByTestId, getByLabelText } = await render(<OrdersScreen />);
+    await longPress(getByTestId, "o2");
+    await fireEvent.press(getByTestId("action-sheet-item-email-label"));
+    await fireEvent.changeText(getByLabelText("Recipient email"), "warehouse@example.com");
+    await fireEvent.press(getByLabelText("Send label"));
     expect(mockEmailLabel).toHaveBeenCalledTimes(1);
     expect(mockEmailLabel.mock.calls[0][0]).toMatchObject({
       orderId: "o2",
@@ -715,46 +716,46 @@ describe("Orders — the shipment probe follows the open sheet", () => {
   const SHIPMENT = { id: "sh1", provider: "delhivery" };
 
   /** Long-presses an order and taps Refund — the path that clears the menu. */
-  function openRefundFromMenu(getByTestId: (id: string) => unknown, id: string) {
-    longPress(getByTestId, id);
-    fireEvent.press(getByTestId(`action-sheet-item-refund`) as never);
+  async function openRefundFromMenu(getByTestId: (id: string) => unknown, id: string) {
+    await longPress(getByTestId, id);
+    await fireEvent.press(getByTestId(`action-sheet-item-refund`) as never);
   }
 
-  it("warns that a full refund cancels the carrier shipment", () => {
+  it("warns that a full refund cancels the carrier shipment", async () => {
     mockShipments = { o2: SHIPMENT };
-    const { getByTestId, getByText } = render(<OrdersScreen />);
-    openRefundFromMenu(getByTestId, "o2");
+    const { getByTestId, getByText } = await render(<OrdersScreen />);
+    await openRefundFromMenu(getByTestId, "o2");
     expect(getByText(CARRIER_WARNING)).toBeTruthy();
   });
 
-  it("keeps probing the refunded order after the menu that opened it closes", () => {
+  it("keeps probing the refunded order after the menu that opened it closes", async () => {
     mockShipments = { o2: SHIPMENT };
-    const { getByTestId } = render(<OrdersScreen />);
-    openRefundFromMenu(getByTestId, "o2");
+    const { getByTestId } = await render(<OrdersScreen />);
+    await openRefundFromMenu(getByTestId, "o2");
     // Not "was o2 ever probed" — the menu probed it too. The LAST call is
     // the one the sheet renders against.
     expect(mockUseShipment.mock.calls.at(-1)).toEqual(["o2", true]);
   });
 
-  it("says nothing about a carrier when the order never shipped", () => {
+  it("says nothing about a carrier when the order never shipped", async () => {
     mockShipments = {};
-    const { getByTestId, queryByText } = render(<OrdersScreen />);
-    openRefundFromMenu(getByTestId, "o2");
+    const { getByTestId, queryByText } = await render(<OrdersScreen />);
+    await openRefundFromMenu(getByTestId, "o2");
     expect(queryByText(CARRIER_WARNING)).toBeNull();
   });
 
-  it("names the carrier on the cancel sheet for a shipped order", () => {
+  it("names the carrier on the cancel sheet for a shipped order", async () => {
     mockShipments = { o1: SHIPMENT };
-    const { getByTestId, getByText } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-cancel"));
+    const { getByTestId, getByText } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-cancel"));
     expect(getByText(/The Delhivery shipment will also be cancelled\./)).toBeTruthy();
   });
 
-  it("releases the cancel target when the sheet is dismissed without submitting", () => {
+  it("releases the cancel target when the sheet is dismissed without submitting", async () => {
     mockShipments = { o1: SHIPMENT };
-    const { getByTestId, getByLabelText } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-cancel"));
-    fireEvent.press(getByLabelText("Keep order"));
+    const { getByTestId, getByLabelText } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-cancel"));
+    await fireEvent.press(getByLabelText("Keep order"));
     expect(mockCancelOrder).not.toHaveBeenCalled();
     expect(mockUseShipment.mock.calls.at(-1)).toEqual(["", false]);
   });
@@ -762,34 +763,34 @@ describe("Orders — the shipment probe follows the open sheet", () => {
   // The exact sequence the reviewer reproduced: order A shipped, order B
   // not. Back out of A's cancel sheet, then refund B — B's sheet must not
   // inherit A's carrier warning.
-  it("does not carry a dismissed cancel target's shipment into another order's refund", () => {
+  it("does not carry a dismissed cancel target's shipment into another order's refund", async () => {
     mockShipments = { o1: SHIPMENT };
-    const { getByTestId, getByLabelText, queryByText } = render(<OrdersScreen />);
+    const { getByTestId, getByLabelText, queryByText } = await render(<OrdersScreen />);
 
-    fireEvent.press(getByTestId("swipe-o1-action-cancel"));
-    fireEvent.press(getByLabelText("Keep order"));
+    await fireEvent.press(getByTestId("swipe-o1-action-cancel"));
+    await fireEvent.press(getByLabelText("Keep order"));
 
-    openRefundFromMenu(getByTestId, "o2");
+    await openRefundFromMenu(getByTestId, "o2");
     expect(queryByText(CARRIER_WARNING)).toBeNull();
   });
 
-  it("releases the refund target when the refund sheet is dismissed without submitting", () => {
+  it("releases the refund target when the refund sheet is dismissed without submitting", async () => {
     mockShipments = { o2: SHIPMENT };
-    const { getByTestId, queryByText } = render(<OrdersScreen />);
+    const { getByTestId, queryByText } = await render(<OrdersScreen />);
 
-    openRefundFromMenu(getByTestId, "o2");
+    await openRefundFromMenu(getByTestId, "o2");
     expect(queryByText(CARRIER_WARNING)).toBeTruthy();
 
-    fireEvent.press(getByTestId("refund-sheet-dismiss"));
+    await fireEvent.press(getByTestId("refund-sheet-dismiss"));
     expect(mockRefundOrder).not.toHaveBeenCalled();
     expect(queryByText(CARRIER_WARNING)).toBeNull();
     expect(mockUseShipment.mock.calls.at(-1)).toEqual(["", false]);
   });
 
   // Still lazy: nothing is probed while a merchant is only scrolling.
-  it("probes nothing until a merchant asks for an action", () => {
+  it("probes nothing until a merchant asks for an action", async () => {
     mockShipments = { o1: SHIPMENT, o2: SHIPMENT };
-    render(<OrdersScreen />);
+    await render(<OrdersScreen />);
     for (const call of mockUseShipment.mock.calls) expect(call).toEqual(["", false]);
   });
 });
@@ -797,38 +798,38 @@ describe("Orders — the shipment probe follows the open sheet", () => {
 describe("Orders — the cancel error does not leak between orders", () => {
   const ERROR_COPY = "Couldn't cancel this order. Try again.";
 
-  it("shows no error on first open, despite a sticky mutation error", () => {
-    const { getByTestId, queryByText } = render(<OrdersScreen />);
-    fireEvent.press(getByTestId("swipe-o1-action-cancel"));
+  it("shows no error on first open, despite a sticky mutation error", async () => {
+    const { getByTestId, queryByText } = await render(<OrdersScreen />);
+    await fireEvent.press(getByTestId("swipe-o1-action-cancel"));
     expect(queryByText(ERROR_COPY)).toBeNull();
   });
 
-  it("clears the error when the sheet is re-opened for a DIFFERENT order", () => {
-    const { getByTestId, getByLabelText, getByText, queryByText } = render(<OrdersScreen />);
+  it("clears the error when the sheet is re-opened for a DIFFERENT order", async () => {
+    const { getByTestId, getByLabelText, getByText, queryByText } = await render(<OrdersScreen />);
 
-    fireEvent.press(getByTestId("swipe-o1-action-cancel"));
-    fireEvent.changeText(getByLabelText("Cancellation reason"), "Out of stock");
-    fireEvent.press(getByLabelText("Cancel order"));
-    act(() => (mockCancelOrder.mock.calls[0][1].onError as (e: Error) => void)(new Error("500")));
+    await fireEvent.press(getByTestId("swipe-o1-action-cancel"));
+    await fireEvent.changeText(getByLabelText("Cancellation reason"), "Out of stock");
+    await fireEvent.press(getByLabelText("Cancel order"));
+    await act(() => (mockCancelOrder.mock.calls[0][1].onError as (e: Error) => void)(new Error("500")));
     expect(getByText(ERROR_COPY)).toBeTruthy();
 
-    fireEvent.press(getByTestId("swipe-o2-action-cancel"));
+    await fireEvent.press(getByTestId("swipe-o2-action-cancel"));
     expect(queryByText(ERROR_COPY)).toBeNull();
   });
 });
 
 describe("Orders — load and failure states", () => {
-  it("offers a retry when the list fails outright", () => {
+  it("offers a retry when the list fails outright", async () => {
     mockIsError = true;
     mockOrders = [];
-    const { getByText } = render(<OrdersScreen />);
-    fireEvent.press(getByText("Try again"));
+    const { getByText } = await render(<OrdersScreen />);
+    await fireEvent.press(getByText("Try again"));
     expect(mockRefetch).toHaveBeenCalled();
   });
 
-  it("shows the empty state when there are no orders", () => {
+  it("shows the empty state when there are no orders", async () => {
     mockOrders = [];
-    const { getByText } = render(<OrdersScreen />);
+    const { getByText } = await render(<OrdersScreen />);
     expect(getByText("No orders found")).toBeTruthy();
   });
 });
@@ -850,55 +851,55 @@ describe("Orders — surfacing a failed action", () => {
     return err;
   }
 
-  function failApprove(root: ReturnType<typeof render>, error: unknown) {
-    fireEvent.press(root.getByTestId("swipe-o1-action-approve"));
-    act(() => (mockConfirmOrder.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
+  async function failApprove(root: Awaited<ReturnType<typeof render>>, error: unknown) {
+    await fireEvent.press(root.getByTestId("swipe-o1-action-approve"));
+    await act(() => (mockConfirmOrder.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
   }
 
-  it("says nothing until something fails", () => {
-    const root = render(<OrdersScreen />);
-    fireEvent.press(root.getByTestId("swipe-o1-action-approve"));
+  it("says nothing until something fails", async () => {
+    const root = await render(<OrdersScreen />);
+    await fireEvent.press(root.getByTestId("swipe-o1-action-approve"));
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
-  it("names the action, and prefers the server's own reason", () => {
-    const root = render(<OrdersScreen />);
-    failApprove(root, apiError(409, "invalid_transition", "cannot transition from cancelled to confirmed"));
+  it("names the action, and prefers the server's own reason", async () => {
+    const root = await render(<OrdersScreen />);
+    await failApprove(root, apiError(409, "invalid_transition", "cannot transition from cancelled to confirmed"));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent("Couldn't approve this order");
     expect(root.getByTestId("action-failure-detail")).toHaveTextContent(
       /cannot transition from cancelled to confirmed/,
     );
   });
 
-  it("tells a dead network apart from a refusal", () => {
-    const root = render(<OrdersScreen />);
-    failApprove(root, new TypeError("Network request failed"));
+  it("tells a dead network apart from a refusal", async () => {
+    const root = await render(<OrdersScreen />);
+    await failApprove(root, new TypeError("Network request failed"));
     expect(root.getByTestId("action-failure-detail")).toHaveTextContent(/reach the server/i);
   });
 
-  it("keeps two failures down to one message", () => {
-    const root = render(<OrdersScreen />);
-    failApprove(root, new Error("x"));
-    failApprove(root, new Error("x"));
+  it("keeps two failures down to one message", async () => {
+    const root = await render(<OrdersScreen />);
+    await failApprove(root, new Error("x"));
+    await failApprove(root, new Error("x"));
     expect(root.getAllByTestId("action-failure-notice")).toHaveLength(1);
   });
 
-  it("clears itself on dismiss", () => {
-    const root = render(<OrdersScreen />);
-    failApprove(root, new Error("x"));
-    fireEvent.press(root.getByTestId("action-failure-dismiss"));
+  it("clears itself on dismiss", async () => {
+    const root = await render(<OrdersScreen />);
+    await failApprove(root, new Error("x"));
+    await fireEvent.press(root.getByTestId("action-failure-dismiss"));
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
   // Cancel and Refund keep their own inline sheet errors, which sit beside
   // the input the merchant typed. Raising the floating strip as well would
   // report the same failure twice, once behind an open sheet.
-  it("leaves the cancel sheet's inline error to the sheet", () => {
-    const root = render(<OrdersScreen />);
-    fireEvent.press(root.getByTestId("swipe-o1-action-cancel"));
-    fireEvent.changeText(root.getByLabelText("Cancellation reason"), "Out of stock");
-    fireEvent.press(root.getByLabelText("Cancel order"));
-    act(() => (mockCancelOrder.mock.calls.at(-1)?.[1].onError as () => void)());
+  it("leaves the cancel sheet's inline error to the sheet", async () => {
+    const root = await render(<OrdersScreen />);
+    await fireEvent.press(root.getByTestId("swipe-o1-action-cancel"));
+    await fireEvent.changeText(root.getByLabelText("Cancellation reason"), "Out of stock");
+    await fireEvent.press(root.getByLabelText("Cancel order"));
+    await act(() => (mockCancelOrder.mock.calls.at(-1)?.[1].onError as () => void)());
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 });

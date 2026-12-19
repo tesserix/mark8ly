@@ -14,6 +14,7 @@ import { theme } from '@/lib/theme';
 configure({ asyncUtilTimeout: 5000 });
 import { useAuthNoticeStore } from '@repo/mobile-shared/stores/auth-notice';
 import { ZitadelAuthError } from '@repo/mobile-shared/auth/zitadel-client';
+import { getAllByType } from "../test-utils/composite";
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -67,17 +68,17 @@ beforeEach(() => {
 });
 
 describe('LoginScreen', () => {
-  it('renders the brand wordmark and a sign-in action', () => {
-    const { getByText, getByLabelText } = render(<LoginScreen />);
+  it('renders the brand wordmark and a sign-in action', async () => {
+    const { getByText, getByLabelText } = await render(<LoginScreen />);
     expect(getByText('Mark8ly')).toBeTruthy();
     expect(getByLabelText('Sign in')).toBeTruthy();
   });
 
   it('invokes signIn with the entered credentials', async () => {
-    const { getByLabelText } = render(<LoginScreen />);
-    fireEvent.changeText(getByLabelText('Email'), 'merchant@store.com');
-    fireEvent.changeText(getByLabelText('Password'), 'hunter2');
-    fireEvent.press(getByLabelText('Sign in'));
+    const { getByLabelText } = await render(<LoginScreen />);
+    await fireEvent.changeText(getByLabelText('Email'), 'merchant@store.com');
+    await fireEvent.changeText(getByLabelText('Password'), 'hunter2');
+    await fireEvent.press(getByLabelText('Sign in'));
     await waitFor(() =>
       expect(mockSignIn).toHaveBeenCalledWith(
         'merchant@store.com',
@@ -94,8 +95,8 @@ describe('LoginScreen', () => {
     mockSignIn.mockRejectedValue(
       new ZitadelAuthError('invalid_credentials', 'INVALID_LOGIN_CREDENTIALS'),
     );
-    const { getByLabelText, findByText, queryByText } = render(<LoginScreen />);
-    fireEvent.press(getByLabelText('Sign in'));
+    const { getByLabelText, findByText, queryByText } = await render(<LoginScreen />);
+    await fireEvent.press(getByLabelText('Sign in'));
     expect(await findByText(/check your details/i)).toBeTruthy();
     expect(queryByText('INVALID_LOGIN_CREDENTIALS')).toBeNull();
   });
@@ -107,8 +108,10 @@ describe('LoginScreen', () => {
     });
     mockSignIn.mockReturnValue(deferred);
 
-    const { getByLabelText, findByText, queryByText } = render(<LoginScreen />);
-    fireEvent.press(getByLabelText('Sign in'));
+    const { getByLabelText, findByText, queryByText } = await render(<LoginScreen />);
+    // React 19's act holds the press open until the async handler settles, so
+    // observe the in-flight state while the press is still pending.
+    const pressed = fireEvent.press(getByLabelText('Sign in'));
 
     // In-flight: label flips to the busy state and the button reports disabled.
     expect(await findByText('Signing in…')).toBeTruthy();
@@ -120,14 +123,15 @@ describe('LoginScreen', () => {
     expect(getByLabelText('Sign in').props.accessibilityState?.disabled).toBe(true);
 
     resolveSignIn();
+    await pressed;
 
     // Settled: back to the idle label.
     await waitFor(() => expect(queryByText('Signing in…')).toBeNull());
   });
 
   it('signs in with the native Google sheet', async () => {
-    const { getByLabelText } = render(<LoginScreen />);
-    fireEvent.press(getByLabelText('Continue with Google'));
+    const { getByLabelText } = await render(<LoginScreen />);
+    await fireEvent.press(getByLabelText('Continue with Google'));
     await waitFor(() =>
       expect(mockSignInWithGoogle).toHaveBeenCalledWith(
         jest.requireMock('@/lib/native-social').googleIdentity,
@@ -138,8 +142,8 @@ describe('LoginScreen', () => {
   });
 
   it('signs in with the native Apple sheet', async () => {
-    const { getByLabelText } = render(<LoginScreen />);
-    fireEvent.press(getByLabelText('Sign in with Apple'));
+    const { getByLabelText } = await render(<LoginScreen />);
+    await fireEvent.press(getByLabelText('Sign in with Apple'));
     await waitFor(() =>
       expect(mockSignInWithApple).toHaveBeenCalledWith(
         jest.requireMock('@/lib/native-social').appleIdentity,
@@ -161,12 +165,12 @@ describe('provider icon row', () => {
   // `d` there entirely, so query by component TYPE (the composite fiber
   // still holds the original values) — same reasoning as
   // revenue-chart.test.tsx.
-  function pathsIn(utils: ReturnType<typeof render>, markTestID: string) {
-    return within(utils.getByTestId(markTestID)).UNSAFE_getAllByType(Path);
+  function pathsIn(utils: Awaited<ReturnType<typeof render>>, markTestID: string) {
+    return getAllByType(utils.getByTestId(markTestID), Path);
   }
 
-  it('keeps the full accessible label on both providers even though the visible text is gone', () => {
-    const { getByLabelText, queryByText } = render(<LoginScreen />);
+  it('keeps the full accessible label on both providers even though the visible text is gone', async () => {
+    const { getByLabelText, queryByText } = await render(<LoginScreen />);
     expect(getByLabelText('Continue with Google')).toBeTruthy();
     expect(getByLabelText('Sign in with Apple')).toBeTruthy();
     // Icon-only: the words must NOT be painted anywhere.
@@ -176,8 +180,8 @@ describe('provider icon row', () => {
     expect(queryByText('Sign in')).toBeTruthy();
   });
 
-  it('gives each provider a real 44pt minimum box rather than a hitSlop overlay', () => {
-    const { getByTestId } = render(<LoginScreen />);
+  it('gives each provider a real 44pt minimum box rather than a hitSlop overlay', async () => {
+    const { getByTestId } = await render(<LoginScreen />);
     for (const testID of ['provider-google', 'provider-apple']) {
       const node = getByTestId(testID);
       const style = StyleSheet.flatten(node.props.style);
@@ -193,8 +197,8 @@ describe('provider icon row', () => {
   // prominent than the other providers on offer. Equal target geometry is
   // how this row satisfies that, so a future tweak that shrinks Apple must
   // fail here.
-  it('renders the two provider targets at identical size', () => {
-    const { getByTestId } = render(<LoginScreen />);
+  it('renders the two provider targets at identical size', async () => {
+    const { getByTestId } = await render(<LoginScreen />);
     const google = StyleSheet.flatten(getByTestId('provider-google').props.style);
     const apple = StyleSheet.flatten(getByTestId('provider-apple').props.style);
     expect(apple.width).toBe(google.width);
@@ -206,8 +210,8 @@ describe('provider icon row', () => {
   // this app, so Tailwind's JIT never emitted it — and RNTL renders without
   // the NativeWind runtime, so every test stayed green. The row's layout is
   // now a StyleSheet value, which cannot be dropped.
-  it('separates the two providers with a real resolved gap, not a class', () => {
-    const { getByTestId } = render(<LoginScreen />);
+  it('separates the two providers with a real resolved gap, not a class', async () => {
+    const { getByTestId } = await render(<LoginScreen />);
     const row = StyleSheet.flatten(getByTestId('provider-row').props.style);
     expect(row.gap).toBe(theme.spacing.lg);
     expect(row.flexDirection).toBe('row');
@@ -217,8 +221,8 @@ describe('provider icon row', () => {
   // Guards the NativeWind 4.2.5 JSX-interop landmine: a FUNCTION style prop
   // is not resolved like a plain array and the styles are silently dropped
   // at runtime with every test still green.
-  it('passes a plain array style to each provider, never a function', () => {
-    const { getByTestId } = render(<LoginScreen />);
+  it('passes a plain array style to each provider, never a function', async () => {
+    const { getByTestId } = await render(<LoginScreen />);
     expect(typeof getByTestId('provider-google').props.style).not.toBe('function');
     expect(typeof getByTestId('provider-apple').props.style).not.toBe('function');
   });
@@ -226,9 +230,9 @@ describe('provider icon row', () => {
   // An inlined SVG path that fails to render produces NOTHING on device and
   // no visual test catches it. These assert the marks are actually present
   // and carry their official geometry and colours.
-  it("draws Google's official four-colour G, not a recoloured or generic glyph", () => {
-    const utils = render(<LoginScreen />);
-    const paths = pathsIn(utils, 'google-mark');
+  it("draws Google's official four-colour G, not a recoloured or generic glyph", async () => {
+    const utils = await render(<LoginScreen />);
+    const paths = await pathsIn(utils, 'google-mark');
     expect(paths).toHaveLength(4);
     for (const path of paths) {
       expect(typeof path.props.d).toBe('string');
@@ -241,9 +245,9 @@ describe('provider icon row', () => {
     );
   });
 
-  it("draws Apple's monochrome mark on sufficient contrast", () => {
-    const utils = render(<LoginScreen />);
-    const paths = pathsIn(utils, 'apple-mark');
+  it("draws Apple's monochrome mark on sufficient contrast", async () => {
+    const utils = await render(<LoginScreen />);
+    const paths = await pathsIn(utils, 'apple-mark');
     expect(paths).toHaveLength(1);
     const path = paths[0];
     expect(typeof path?.props.d).toBe('string');
@@ -264,8 +268,8 @@ describe('provider icon row', () => {
   // Pinning the two surfaces as identical is what stops that regressing:
   // asserting Apple's colours alone would still pass if Google's box were
   // the one that changed.
-  it('gives both provider targets one identical surface treatment', () => {
-    const { getByTestId } = render(<LoginScreen />);
+  it('gives both provider targets one identical surface treatment', async () => {
+    const { getByTestId } = await render(<LoginScreen />);
     const google = StyleSheet.flatten(getByTestId('provider-google').props.style);
     const apple = StyleSheet.flatten(getByTestId('provider-apple').props.style);
 
@@ -284,14 +288,16 @@ describe('provider icon row', () => {
     mockSignIn.mockReturnValue(new Promise<void>((resolve) => {
       resolveSignIn = resolve;
     }));
-    const { getByLabelText, getByTestId } = render(<LoginScreen />);
-    fireEvent.press(getByLabelText('Sign in'));
+    const { getByLabelText, getByTestId } = await render(<LoginScreen />);
+    // Held open by React 19's act until the sign-in settles; awaited below.
+    const pressed = fireEvent.press(getByLabelText('Sign in'));
     await waitFor(() =>
       expect(getByTestId('provider-google').props.accessibilityState?.disabled).toBe(true),
     );
     expect(getByTestId('provider-apple').props.accessibilityState?.disabled).toBe(true);
 
     resolveSignIn();
+    await pressed;
     // Settle the in-flight → idle re-render inside the test, otherwise the
     // final setSubmitting(false) lands after teardown as an un-acted update.
     await waitFor(() =>
@@ -303,8 +309,8 @@ describe('provider icon row', () => {
 describe('error copy', () => {
   it('shows NOTHING when the user cancels the Google sheet', async () => {
     mockSignInWithGoogle.mockRejectedValueOnce(new ZitadelAuthError('cancelled', ''));
-    const { getByLabelText, queryByRole, queryByText } = render(<LoginScreen />);
-    fireEvent.press(getByLabelText('Continue with Google'));
+    const { getByLabelText, queryByRole, queryByText } = await render(<LoginScreen />);
+    await fireEvent.press(getByLabelText('Continue with Google'));
     await waitFor(() => expect(mockSignInWithGoogle).toHaveBeenCalled());
     expect(queryByRole('alert')).toBeNull();
     expect(queryByText(/something went wrong/i)).toBeNull();
@@ -316,8 +322,8 @@ describe('error copy', () => {
     mockSignInWithGoogle.mockRejectedValueOnce(
       new Error('RequestUnknownException: AppleAuthenticationExceptions.swift:61'),
     );
-    const { getByLabelText, findByText, queryByText } = render(<LoginScreen />);
-    fireEvent.press(getByLabelText('Continue with Google'));
+    const { getByLabelText, findByText, queryByText } = await render(<LoginScreen />);
+    await fireEvent.press(getByLabelText('Continue with Google'));
     expect(await findByText('Something went wrong. Try again.')).toBeTruthy();
     expect(queryByText(/swift/i)).toBeNull();
   });
@@ -328,25 +334,25 @@ describe('involuntary sign-out notice', () => {
 
   it('explains an access-denied sign-out', async () => {
     useAuthNoticeStore.getState().setNotice('access-denied');
-    const { findByText } = render(<LoginScreen />);
+    const { findByText } = await render(<LoginScreen />);
     expect(await findByText(/doesn't have access to a Mark8ly admin account/i)).toBeTruthy();
   });
 
   it('explains a dead session', async () => {
     useAuthNoticeStore.getState().setNotice('no-session');
-    const { findByText } = render(<LoginScreen />);
+    const { findByText } = await render(<LoginScreen />);
     expect(await findByText(/your session ended/i)).toBeTruthy();
   });
 
   it('clears the notice so it cannot resurface on a later attempt', async () => {
     useAuthNoticeStore.getState().setNotice('access-denied');
-    const { findByText } = render(<LoginScreen />);
+    const { findByText } = await render(<LoginScreen />);
     await findByText(/doesn't have access/i);
     await waitFor(() => expect(useAuthNoticeStore.getState().notice).toBeNull());
   });
 
-  it('shows nothing when there is no notice', () => {
-    const { queryByText } = render(<LoginScreen />);
+  it('shows nothing when there is no notice', async () => {
+    const { queryByText } = await render(<LoginScreen />);
     expect(queryByText(/session ended|doesn't have access/i)).toBeNull();
   });
 });
@@ -355,8 +361,8 @@ describe('involuntary sign-out notice', () => {
 // provider is offered, and Google is offered here, so this button being
 // present is a submission requirement, not a preference.
 describe('provider availability', () => {
-  it('offers both providers', () => {
-    const { queryByTestId } = render(<LoginScreen />);
+  it('offers both providers', async () => {
+    const { queryByTestId } = await render(<LoginScreen />);
     expect(queryByTestId('provider-google')).not.toBeNull();
     expect(queryByTestId('provider-apple')).not.toBeNull();
   });

@@ -11,9 +11,8 @@ import {
   Pressable,
   StyleSheet,
   View,
-  type NativeSyntheticEvent,
   type StyleProp,
-  type TextInputSelectionChangeEventData,
+  type TextInputSelectionChangeEvent,
   type ViewStyle,
 } from "react-native";
 import {
@@ -297,7 +296,7 @@ function VariantValueForm({
   }));
   const releaseSelection = useCallback(() => setSelection(undefined), []);
   const handleSelectionChange = useCallback(
-    (event: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
+    (event: TextInputSelectionChangeEvent) => {
       const { start, end } = event.nativeEvent.selection;
       if (start !== 0 || end !== initial.length) releaseSelection();
     },

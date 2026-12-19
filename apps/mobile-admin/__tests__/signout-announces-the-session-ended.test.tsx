@@ -66,7 +66,7 @@ function Harness() {
 it("advances sessionEpoch on sign-out, with the tokens already cleared", async () => {
   await zitadelSession.save("AT", "RT", 3600);
 
-  render(
+  await render(
     <AuthProvider>
       <Harness />
     </AuthProvider>,

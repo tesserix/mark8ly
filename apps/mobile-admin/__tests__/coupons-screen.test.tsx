@@ -144,6 +144,7 @@ import {
   type RowActions,
 } from "../test-utils/swipe-convention";
 import type { Coupon } from "@repo/mobile-shared/api/types";
+import { composite } from "../test-utils/composite";
 
 function coupon(over: Partial<Coupon> = {}): Coupon {
   return {
@@ -187,8 +188,8 @@ beforeEach(() => {
   mockIsLoading = false;
 });
 
-function longPress(getByTestId: (id: string) => unknown, id: string) {
-  fireEvent(getByTestId(`coupon-row-${id}`) as never, "longPress");
+async function longPress(getByTestId: (id: string) => unknown, id: string) {
+  await fireEvent(getByTestId(`coupon-row-${id}`) as never, "longPress");
 }
 
 function couponRows(root: Root) {
@@ -208,32 +209,32 @@ function couponRow(root: Root, id: string) {
 }
 
 describe("Coupons — header", () => {
-  it("titles the screen with the editorial collapsing header", () => {
-    const { getAllByText } = render(<CouponsScreen />);
+  it("titles the screen with the editorial collapsing header", async () => {
+    const { getAllByText } = await render(<CouponsScreen />);
     expect(getAllByText("Coupons").length).toBeGreaterThan(0);
     expect(getAllByText("MARKETING").length).toBeGreaterThan(0);
   });
 
-  it("keeps a back affordance, in its own nav row", () => {
-    const { getByTestId } = render(<CouponsScreen />);
+  it("keeps a back affordance, in its own nav row", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
     expect(getByTestId("collapsing-header-nav-row")).toBeTruthy();
     expect(getByTestId("collapsing-header-leading")).toBeTruthy();
   });
 
-  it("goes back when the chevron is tapped", () => {
-    const { getByLabelText } = render(<CouponsScreen />);
-    fireEvent.press(getByLabelText("Go back"));
+  it("goes back when the chevron is tapped", async () => {
+    const { getByLabelText } = await render(<CouponsScreen />);
+    await fireEvent.press(getByLabelText("Go back"));
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the new-coupon button reachable in the right slot", () => {
-    const { getByLabelText } = render(<CouponsScreen />);
-    fireEvent.press(getByLabelText("New coupon"));
+  it("keeps the new-coupon button reachable in the right slot", async () => {
+    const { getByLabelText } = await render(<CouponsScreen />);
+    await fireEvent.press(getByLabelText("New coupon"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/coupons/new");
   });
 
-  it("drives the header from the list's own scroll offset", () => {
-    const { getByTestId } = render(<CouponsScreen />);
+  it("drives the header from the list's own scroll offset", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
     const list = getByTestId("coupons-list");
     expect(list.props.onScroll).toBeTruthy();
     expect(list.props.scrollEventThrottle).toBe(16);
@@ -242,16 +243,16 @@ describe("Coupons — header", () => {
 });
 
 describe("Coupons — swipe", () => {
-  it("offers Enable on the LEADING edge for a disabled coupon, in the accent tone", () => {
-    const row = swipeRow(render(<CouponsScreen />).UNSAFE_root, "swipe-c-disabled")
+  it("offers Enable on the LEADING edge for a disabled coupon, in the accent tone", async () => {
+    const row = await swipeRow(composite((await render(<CouponsScreen />)).container), "swipe-c-disabled")
       ?.props as RowActions;
     expect(row.leadingActions).toHaveLength(1);
     expect(row.leadingActions?.[0]).toMatchObject({ key: "enable", tone: CONSTRUCTIVE_TONE });
     expect(row.trailingActions ?? []).toHaveLength(0);
   });
 
-  it("offers Disable on the TRAILING edge for an active coupon, in the NEUTRAL tone", () => {
-    const row = swipeRow(render(<CouponsScreen />).UNSAFE_root, "swipe-c-active")
+  it("offers Disable on the TRAILING edge for an active coupon, in the NEUTRAL tone", async () => {
+    const row = await swipeRow(composite((await render(<CouponsScreen />)).container), "swipe-c-active")
       ?.props as RowActions;
     expect(row.trailingActions).toHaveLength(1);
     expect(row.trailingActions?.[0]).toMatchObject({ key: "disable", tone: "neutral" });
@@ -262,37 +263,37 @@ describe("Coupons — swipe", () => {
   // edge is a POSITION not a tone. Painting it oxblood would tell a
   // merchant's thumb that switching a code off is as final as cancelling an
   // order.
-  it("does not paint Disable as destructive", () => {
-    const row = swipeRow(render(<CouponsScreen />).UNSAFE_root, "swipe-c-active")
+  it("does not paint Disable as destructive", async () => {
+    const row = await swipeRow(composite((await render(<CouponsScreen />)).container), "swipe-c-active")
       ?.props as RowActions;
     expect(row.trailingActions?.[0].tone).not.toBe(DESTRUCTIVE_TONE);
   });
 
   // The gate the EXPIRED fixture exists for. Neither transition is legal, so
   // the gesture is not merely inert — it is ABSENT.
-  it("mounts NO SwipeRow on an expired coupon", () => {
-    const { UNSAFE_root } = render(<CouponsScreen />);
-    expect(swipeRow(UNSAFE_root, "swipe-c-expired")).toBeUndefined();
+  it("mounts NO SwipeRow on an expired coupon", async () => {
+    const { container: unsafeContainer } = await render(<CouponsScreen />);
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-expired")).toBeUndefined();
   });
 
-  it("mounts NO SwipeRow on a scheduled coupon either", () => {
+  it("mounts NO SwipeRow on a scheduled coupon either", async () => {
     mockCoupons = [ACTIVE, coupon({ id: "c-sched", code: "SPRING", status: "scheduled" })];
-    const { UNSAFE_root } = render(<CouponsScreen />);
-    expect(swipeRow(UNSAFE_root, "swipe-c-sched")).toBeUndefined();
+    const { container: unsafeContainer } = await render(<CouponsScreen />);
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-sched")).toBeUndefined();
   });
 
-  it("holds the app-wide swipe convention on every row", () => {
-    assertSwipeConvention(render(<CouponsScreen />).UNSAFE_root);
+  it("holds the app-wide swipe convention on every row", async () => {
+    await assertSwipeConvention(composite((await render(<CouponsScreen />)).container));
   });
 
-  it("never opts any action into full-swipe auto-fire", () => {
-    assertNoAutoFire(render(<CouponsScreen />).UNSAFE_root);
+  it("never opts any action into full-swipe auto-fire", async () => {
+    await assertNoAutoFire(composite((await render(<CouponsScreen />)).container));
   });
 
   // Tone → paint, so a tone swap is caught at the pixel and not only at the
   // prop. Moss is this screen's ONE accent and it is spent on Enable.
-  it("paints Enable moss and Disable in the neutral sink", () => {
-    const { getByTestId } = render(<CouponsScreen />);
+  it("paints Enable moss and Disable in the neutral sink", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
     const enable = StyleSheet.flatten(
       getByTestId("swipe-c-disabled-action-enable").props.style,
     );
@@ -304,9 +305,9 @@ describe("Coupons — swipe", () => {
     expect(disable.backgroundColor).not.toBe(theme.colors.danger);
   });
 
-  it("Enable switches the coupon on directly — the PATCH needs no extra input", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    fireEvent.press(getByTestId("swipe-c-disabled-action-enable"));
+  it("Enable switches the coupon on directly — the PATCH needs no extra input", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await fireEvent.press(getByTestId("swipe-c-disabled-action-enable"));
     expect(mockPatch).toHaveBeenCalledTimes(1);
     expect(mockPatch.mock.calls[0][0]).toEqual({
       id: "c-disabled",
@@ -314,9 +315,9 @@ describe("Coupons — swipe", () => {
     });
   });
 
-  it("Disable switches the coupon off directly", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    fireEvent.press(getByTestId("swipe-c-active-action-disable"));
+  it("Disable switches the coupon off directly", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await fireEvent.press(getByTestId("swipe-c-active-action-disable"));
     expect(mockPatch).toHaveBeenCalledTimes(1);
     expect(mockPatch.mock.calls[0][0]).toEqual({ id: "c-active", body: { status: "disabled" } });
   });
@@ -328,18 +329,18 @@ describe("Coupons — long-press menu", () => {
   // `snapPoints` memoises on `items.length`, so a dropped item resizes the
   // sheet under the merchant's thumb. Illegal actions are DISABLED, never
   // dropped.
-  it("always renders three items so the sheet never resizes", () => {
-    const { getByTestId, getAllByTestId, queryAllByTestId } = render(<CouponsScreen />);
+  it("always renders three items so the sheet never resizes", async () => {
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await render(<CouponsScreen />);
 
-    longPress(getByTestId, "c-active");
+    await longPress(getByTestId, "c-active");
     expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(3);
     for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
 
-    fireEvent.press(getByTestId("action-sheet-item-edit"));
+    await fireEvent.press(getByTestId("action-sheet-item-edit"));
     expect(queryAllByTestId(/^action-sheet-item-/)).toHaveLength(0);
     // The same three on the EXPIRED coupon, where BOTH toggles are illegal —
     // the sheet keeps its height.
-    longPress(getByTestId, "c-expired");
+    await longPress(getByTestId, "c-expired");
     expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(3);
     for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
   });
@@ -356,50 +357,50 @@ describe("Coupons — long-press menu", () => {
    *
    * "Duplicate" is CUT too: no endpoint.
    */
-  it("offers no Delete item (the endpoint only disables and the row would stay)", () => {
-    const { getByTestId, getAllByTestId, queryByText } = render(<CouponsScreen />);
-    longPress(getByTestId, "c-active");
+  it("offers no Delete item (the endpoint only disables and the row would stay)", async () => {
+    const { getByTestId, getAllByTestId, queryByText } = await render(<CouponsScreen />);
+    await longPress(getByTestId, "c-active");
     expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(3);
     expect(queryByText(/delete/i)).toBeNull();
     expect(queryByText(/duplicate/i)).toBeNull();
   });
 
-  it("disables Enable on a coupon that is already active", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    longPress(getByTestId, "c-active");
+  it("disables Enable on a coupon that is already active", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await longPress(getByTestId, "c-active");
     expect(getByTestId("action-sheet-item-enable").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(getByTestId("action-sheet-item-enable"));
+    await fireEvent.press(getByTestId("action-sheet-item-enable"));
     expect(mockPatch).not.toHaveBeenCalled();
   });
 
-  it("disables Disable on a coupon that is already off", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    longPress(getByTestId, "c-disabled");
+  it("disables Disable on a coupon that is already off", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await longPress(getByTestId, "c-disabled");
     expect(getByTestId("action-sheet-item-disable").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(getByTestId("action-sheet-item-disable"));
+    await fireEvent.press(getByTestId("action-sheet-item-disable"));
     expect(mockPatch).not.toHaveBeenCalled();
   });
 
   // 🔴 The legality gate in the sheet. `expired` is system-managed: neither
   // toggle is a transition a merchant may make, so BOTH are greyed — at
   // constant sheet height.
-  it("greys BOTH toggles on an expired coupon rather than dropping them", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    longPress(getByTestId, "c-expired");
+  it("greys BOTH toggles on an expired coupon rather than dropping them", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await longPress(getByTestId, "c-expired");
     expect(getByTestId("action-sheet-item-enable").props.accessibilityState.disabled).toBe(true);
     expect(getByTestId("action-sheet-item-disable").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(getByTestId("action-sheet-item-enable"));
-    fireEvent.press(getByTestId("action-sheet-item-disable"));
+    await fireEvent.press(getByTestId("action-sheet-item-enable"));
+    await fireEvent.press(getByTestId("action-sheet-item-disable"));
     expect(mockPatch).not.toHaveBeenCalled();
     // Edit stays live — an expired coupon's dates are exactly what a merchant
     // would go in to change.
     expect(getByTestId("action-sheet-item-edit").props.accessibilityState.disabled).not.toBe(true);
   });
 
-  it("Edit opens the coupon detail screen", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    longPress(getByTestId, "c-active");
-    fireEvent.press(getByTestId("action-sheet-item-edit"));
+  it("Edit opens the coupon detail screen", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await longPress(getByTestId, "c-active");
+    await fireEvent.press(getByTestId("action-sheet-item-edit"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/coupons/c-active");
   });
 
@@ -411,9 +412,9 @@ describe("Coupons — long-press menu", () => {
   // the count-plus-queryByText(/delete/i) test above, not by this one. This
   // test's job is narrower: that none of the three items we DO ship is
   // painted destructive.
-  it("paints no item in the sheet as destructive", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    longPress(getByTestId, "c-active");
+  it("paints no item in the sheet as destructive", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await longPress(getByTestId, "c-active");
     for (const key of KEYS) {
       const item = within(getByTestId(`action-sheet-item-${key}`));
       const label = item.getAllByText(/./)[0];
@@ -421,10 +422,10 @@ describe("Coupons — long-press menu", () => {
     }
   });
 
-  it("enables a disabled coupon from the menu", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    longPress(getByTestId, "c-disabled");
-    fireEvent.press(getByTestId("action-sheet-item-enable"));
+  it("enables a disabled coupon from the menu", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await longPress(getByTestId, "c-disabled");
+    await fireEvent.press(getByTestId("action-sheet-item-enable"));
     expect(mockPatch.mock.calls[0][0]).toEqual({ id: "c-disabled", body: { status: "active" } });
   });
 });
@@ -433,71 +434,71 @@ describe("Coupons — no optimistic hide", () => {
   // `usePatchCoupon` invalidates ["coupons"], which prefix-matches this
   // screen's own ["coupons", "list", status, search] key — the list refetches
   // itself and is the authority on its own contents.
-  it("leaves the row on screen after Disable", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    fireEvent.press(getByTestId("swipe-c-active-action-disable"));
+  it("leaves the row on screen after Disable", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await fireEvent.press(getByTestId("swipe-c-active-action-disable"));
     expect(getByTestId("coupon-row-c-active")).toBeTruthy();
   });
 
-  it("suppresses BOTH the swipe and the long-press while that row's request is open", () => {
-    const { getByTestId, queryByTestId, UNSAFE_root } = render(<CouponsScreen />);
-    fireEvent.press(getByTestId("swipe-c-active-action-disable"));
+  it("suppresses BOTH the swipe and the long-press while that row's request is open", async () => {
+    const { getByTestId, queryByTestId, container: unsafeContainer } = await render(<CouponsScreen />);
+    await fireEvent.press(getByTestId("swipe-c-active-action-disable"));
 
-    expect(swipeRow(UNSAFE_root, "swipe-c-active")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-active")?.props.enabled).toBe(false);
     // Asserted DIRECTLY on the prop — `SwipeRow.enabled` does not reach
     // `onLongPress`, which is the whole reason both are named separately.
-    expect(couponRow(UNSAFE_root, "c-active")?.props.onLongPress).toBeUndefined();
-    longPress(getByTestId, "c-active");
+    expect(couponRow(composite(unsafeContainer), "c-active")?.props.onLongPress).toBeUndefined();
+    await longPress(getByTestId, "c-active");
     expect(queryByTestId("action-sheet-item-edit")).toBeNull();
 
     // A DIFFERENT row is untouched — the guard is per row.
-    expect(swipeRow(UNSAFE_root, "swipe-c-disabled")?.props.enabled).not.toBe(false);
-    expect(couponRow(UNSAFE_root, "c-disabled")?.props.onLongPress).toBeDefined();
-    longPress(getByTestId, "c-disabled");
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-disabled")?.props.enabled).not.toBe(false);
+    expect(couponRow(composite(unsafeContainer), "c-disabled")?.props.onLongPress).toBeDefined();
+    await longPress(getByTestId, "c-disabled");
     expect(getByTestId("action-sheet-item-edit")).toBeTruthy();
   });
 
-  it("re-enables the row once the mutation settles", () => {
-    const { getByTestId, UNSAFE_root } = render(<CouponsScreen />);
-    fireEvent.press(getByTestId("swipe-c-active-action-disable"));
-    act(() => (mockPatch.mock.calls[0][1].onSuccess as () => void)());
+  it("re-enables the row once the mutation settles", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<CouponsScreen />);
+    await fireEvent.press(getByTestId("swipe-c-active-action-disable"));
+    await act(() => (mockPatch.mock.calls[0][1].onSuccess as () => void)());
 
-    expect(swipeRow(UNSAFE_root, "swipe-c-active")?.props.enabled).not.toBe(false);
-    expect(couponRow(UNSAFE_root, "c-active")?.props.onLongPress).toBeDefined();
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-active")?.props.enabled).not.toBe(false);
+    expect(couponRow(composite(unsafeContainer), "c-active")?.props.onLongPress).toBeDefined();
   });
 
-  it("releases a row on failure too, so a failed toggle is retryable", () => {
-    const { getByTestId, UNSAFE_root } = render(<CouponsScreen />);
-    fireEvent.press(getByTestId("swipe-c-active-action-disable"));
-    expect(swipeRow(UNSAFE_root, "swipe-c-active")?.props.enabled).toBe(false);
+  it("releases a row on failure too, so a failed toggle is retryable", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<CouponsScreen />);
+    await fireEvent.press(getByTestId("swipe-c-active-action-disable"));
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-active")?.props.enabled).toBe(false);
 
-    act(() => (mockPatch.mock.calls[0][1].onError as (e: Error) => void)(new Error("500")));
-    expect(swipeRow(UNSAFE_root, "swipe-c-active")?.props.enabled).not.toBe(false);
+    await act(() => (mockPatch.mock.calls[0][1].onError as (e: Error) => void)(new Error("500")));
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-active")?.props.enabled).not.toBe(false);
   });
 
-  it("fires the success and failure haptics exactly once each", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    fireEvent.press(getByTestId("swipe-c-active-action-disable"));
-    act(() => (mockPatch.mock.calls[0][1].onSuccess as () => void)());
+  it("fires the success and failure haptics exactly once each", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await fireEvent.press(getByTestId("swipe-c-active-action-disable"));
+    await act(() => (mockPatch.mock.calls[0][1].onSuccess as () => void)());
     expect(adminHaptics.actionSucceeded).toHaveBeenCalledTimes(1);
 
-    fireEvent.press(getByTestId("swipe-c-disabled-action-enable"));
-    act(() => (mockPatch.mock.calls[1][1].onError as (e: Error) => void)(new Error("x")));
+    await fireEvent.press(getByTestId("swipe-c-disabled-action-enable"));
+    await act(() => (mockPatch.mock.calls[1][1].onError as (e: Error) => void)(new Error("x")));
     expect(adminHaptics.actionFailed).toHaveBeenCalledTimes(1);
   });
 
-  it("guards two in-flight rows at once", () => {
-    const { getByTestId, UNSAFE_root } = render(<CouponsScreen />);
-    fireEvent.press(getByTestId("swipe-c-active-action-disable"));
-    fireEvent.press(getByTestId("swipe-c-disabled-action-enable"));
+  it("guards two in-flight rows at once", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<CouponsScreen />);
+    await fireEvent.press(getByTestId("swipe-c-active-action-disable"));
+    await fireEvent.press(getByTestId("swipe-c-disabled-action-enable"));
 
     expect(mockPatch).toHaveBeenCalledTimes(2);
-    expect(swipeRow(UNSAFE_root, "swipe-c-active")?.props.enabled).toBe(false);
-    expect(swipeRow(UNSAFE_root, "swipe-c-disabled")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-active")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-disabled")?.props.enabled).toBe(false);
 
-    act(() => (mockPatch.mock.calls[0][1].onSuccess as () => void)());
-    expect(swipeRow(UNSAFE_root, "swipe-c-active")?.props.enabled).not.toBe(false);
-    expect(swipeRow(UNSAFE_root, "swipe-c-disabled")?.props.enabled).toBe(false);
+    await act(() => (mockPatch.mock.calls[0][1].onSuccess as () => void)());
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-active")?.props.enabled).not.toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-c-disabled")?.props.enabled).toBe(false);
   });
 });
 
@@ -509,61 +510,61 @@ describe("Coupons — no optimistic hide", () => {
  * switching a code off before a sale needs to know whether it actually went.
  */
 describe("Coupons — surfacing a failed toggle", () => {
-  function failDisable(root: ReturnType<typeof render>, error: unknown) {
-    fireEvent.press(root.getByTestId("swipe-c-active-action-disable"));
-    act(() => (mockPatch.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
+  async function failDisable(root: Awaited<ReturnType<typeof render>>, error: unknown) {
+    await fireEvent.press(root.getByTestId("swipe-c-active-action-disable"));
+    await act(() => (mockPatch.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
   }
 
-  it("says nothing at all until something fails", () => {
-    const root = render(<CouponsScreen />);
-    fireEvent.press(root.getByTestId("swipe-c-active-action-disable"));
+  it("says nothing at all until something fails", async () => {
+    const root = await render(<CouponsScreen />);
+    await fireEvent.press(root.getByTestId("swipe-c-active-action-disable"));
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
-  it("names the action the merchant actually took", () => {
-    const root = render(<CouponsScreen />);
-    failDisable(root, new TypeError("Network request failed"));
+  it("names the action the merchant actually took", async () => {
+    const root = await render(<CouponsScreen />);
+    await failDisable(root, new TypeError("Network request failed"));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't switch this coupon off",
     );
   });
 
-  it("names Enable when the enable path is the one that failed", () => {
-    const root = render(<CouponsScreen />);
-    fireEvent.press(root.getByTestId("swipe-c-disabled-action-enable"));
-    act(() => (mockPatch.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(new Error("x")));
+  it("names Enable when the enable path is the one that failed", async () => {
+    const root = await render(<CouponsScreen />);
+    await fireEvent.press(root.getByTestId("swipe-c-disabled-action-enable"));
+    await act(() => (mockPatch.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(new Error("x")));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't switch this coupon on",
     );
   });
 
-  it("clears itself when a later action succeeds", () => {
-    const root = render(<CouponsScreen />);
-    failDisable(root, new Error("x"));
-    fireEvent.press(root.getByTestId("swipe-c-disabled-action-enable"));
-    act(() => (mockPatch.mock.calls.at(-1)?.[1].onSuccess as () => void)());
+  it("clears itself when a later action succeeds", async () => {
+    const root = await render(<CouponsScreen />);
+    await failDisable(root, new Error("x"));
+    await fireEvent.press(root.getByTestId("swipe-c-disabled-action-enable"));
+    await act(() => (mockPatch.mock.calls.at(-1)?.[1].onSuccess as () => void)());
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 });
 
 describe("Coupons — filters and rows", () => {
-  it("renders the full filter set as pill chips", () => {
-    const { getByTestId } = render(<CouponsScreen />);
+  it("renders the full filter set as pill chips", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
     for (const key of ["all", "active", "scheduled", "expired", "disabled"]) {
       expect(getByTestId(`filter-chip-${key}`)).toBeTruthy();
     }
   });
 
-  it("asks the backend for status=expired when that chip is tapped", () => {
-    const { getByTestId } = render(<CouponsScreen />);
+  it("asks the backend for status=expired when that chip is tapped", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
     mockListCalls.length = 0;
-    fireEvent.press(getByTestId("filter-chip-expired-target"));
+    await fireEvent.press(getByTestId("filter-chip-expired-target"));
     expect(mockListCalls).toContainEqual({ status: "expired" });
   });
 
-  it("opens the coupon on tap", () => {
-    const { getByTestId } = render(<CouponsScreen />);
-    fireEvent.press(getByTestId("coupon-row-c-active"));
+  it("opens the coupon on tap", async () => {
+    const { getByTestId } = await render(<CouponsScreen />);
+    await fireEvent.press(getByTestId("coupon-row-c-active"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/coupons/c-active");
   });
 });

@@ -75,68 +75,68 @@ describe("variantLabel", () => {
 });
 
 describe("VariantEditor", () => {
-  it("keeps the Shipping & dimensions fields collapsed until asked", () => {
-    const { getByRole, queryByLabelText } = render(
+  it("keeps the Shipping & dimensions fields collapsed until asked", async () => {
+    const { getByRole, queryByLabelText } = await render(
       <VariantEditor variant={VARIANT as never} onUpdate={jest.fn()} />,
     );
     expect(queryByLabelText("Weight in grams")).toBeNull();
-    fireEvent.press(getByRole("button"));
+    await fireEvent.press(getByRole("button"));
     expect(queryByLabelText("Weight in grams")).toBeTruthy();
   });
 
-  it("commits a weight edit on blur as weight_grams", () => {
+  it("commits a weight edit on blur as weight_grams", async () => {
     const onUpdate = jest.fn();
-    const { getByRole, getByLabelText } = render(
+    const { getByRole, getByLabelText } = await render(
       <VariantEditor variant={VARIANT as never} onUpdate={onUpdate} />,
     );
-    fireEvent.press(getByRole("button"));
+    await fireEvent.press(getByRole("button"));
     const input = getByLabelText("Weight in grams");
-    fireEvent.changeText(input, "450");
-    fireEvent(input, "blur");
+    await fireEvent.changeText(input, "450");
+    await fireEvent(input, "blur");
     expect(onUpdate).toHaveBeenCalledWith("v1", { weight_grams: 450 });
   });
 
-  it("commits an SKU edit on blur", () => {
+  it("commits an SKU edit on blur", async () => {
     const onUpdate = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <VariantEditor variant={VARIANT as never} onUpdate={onUpdate} />,
     );
     const input = getByLabelText("SKU");
-    fireEvent.changeText(input, "NEW-SKU-1");
-    fireEvent(input, "blur");
+    await fireEvent.changeText(input, "NEW-SKU-1");
+    await fireEvent(input, "blur");
     expect(onUpdate).toHaveBeenCalledWith("v1", { sku: "NEW-SKU-1" });
   });
 
-  it("does NOT fire when the value is unchanged", () => {
+  it("does NOT fire when the value is unchanged", async () => {
     const onUpdate = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <VariantEditor variant={VARIANT as never} onUpdate={onUpdate} />,
     );
     const input = getByLabelText("SKU");
-    fireEvent(input, "blur");
+    await fireEvent(input, "blur");
     expect(onUpdate).not.toHaveBeenCalled();
   });
 
-  it("does NOT fire on unparseable input rather than sending NaN", () => {
+  it("does NOT fire on unparseable input rather than sending NaN", async () => {
     const onUpdate = jest.fn();
-    const { getByRole, getByLabelText } = render(
+    const { getByRole, getByLabelText } = await render(
       <VariantEditor variant={VARIANT as never} onUpdate={onUpdate} />,
     );
-    fireEvent.press(getByRole("button"));
+    await fireEvent.press(getByRole("button"));
     const input = getByLabelText("Weight in grams");
-    fireEvent.changeText(input, "heavy");
-    fireEvent(input, "blur");
+    await fireEvent.changeText(input, "heavy");
+    await fireEvent(input, "blur");
     expect(onUpdate).not.toHaveBeenCalled();
   });
 
-  it("rejects an empty SKU — the backend requires it", () => {
+  it("rejects an empty SKU — the backend requires it", async () => {
     const onUpdate = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <VariantEditor variant={VARIANT as never} onUpdate={onUpdate} />,
     );
     const input = getByLabelText("SKU");
-    fireEvent.changeText(input, "   ");
-    fireEvent(input, "blur");
+    await fireEvent.changeText(input, "   ");
+    await fireEvent(input, "blur");
     expect(onUpdate).not.toHaveBeenCalled();
   });
 });

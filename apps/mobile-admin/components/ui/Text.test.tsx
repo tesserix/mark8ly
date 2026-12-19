@@ -22,16 +22,16 @@ import { MAX_FONT_SCALE as CHIP_MAX_FONT_SCALE } from './FilterChips';
 // Deleting the default leaves every OTHER test in this suite green, so the
 // assertions have to live here.
 describe('Text — Dynamic Type cap', () => {
-  it('caps every text node at 200% by default', () => {
-    const { getByText } = render(<Text>Revenue</Text>);
+  it('caps every text node at 200% by default', async () => {
+    const { getByText } = await render(<Text>Revenue</Text>);
     expect(getByText('Revenue').props.maxFontSizeMultiplier).toBe(2);
     expect(MAX_FONT_SCALE).toBe(2);
   });
 
-  it('applies the cap on every preset, not just the body default', () => {
+  it('applies the cap on every preset, not just the body default', async () => {
     const presets = ['heroNumeral', 'display', 'h1', 'h2', 'h3', 'eyebrow', 'bodyLg', 'body', 'bodyEmphasis', 'label', 'caption'] as const;
     for (const preset of presets) {
-      const { getByText } = render(<Text preset={preset}>{preset}</Text>);
+      const { getByText } = await render(<Text preset={preset}>{preset}</Text>);
       expect(getByText(preset).props.maxFontSizeMultiplier).toBe(MAX_FONT_SCALE);
     }
   });
@@ -39,8 +39,8 @@ describe('Text — Dynamic Type cap', () => {
   // TenantMonogram's initial pins 1 deliberately — an identity mark inside a
   // fixed 40pt disc has no content to resize. A looser default must not
   // silently overwrite a caller's tighter cap.
-  it('lets a caller pin a TIGHTER cap than the default', () => {
-    const { getByText } = render(<Text maxFontSizeMultiplier={1}>T</Text>);
+  it('lets a caller pin a TIGHTER cap than the default', async () => {
+    const { getByText } = await render(<Text maxFontSizeMultiplier={1}>T</Text>);
     expect(getByText('T').props.maxFontSizeMultiplier).toBe(1);
   });
 
@@ -55,23 +55,23 @@ describe('Text — Dynamic Type cap', () => {
 });
 
 describe('Text', () => {
-  it('maps the h1 preset to serif display classes', () => {
-    const { getByText } = render(<Text preset="h1">Orders</Text>);
+  it('maps the h1 preset to serif display classes', async () => {
+    const { getByText } = await render(<Text preset="h1">Orders</Text>);
     const node = getByText('Orders');
     expect(node.props.className).toContain('font-serif');
     expect(node.props.className).toContain('text-h1');
     expect(node.props.className).toContain('text-ink');
   });
 
-  it('defaults to the sans body preset', () => {
-    const { getByText } = render(<Text>Body copy</Text>);
+  it('defaults to the sans body preset', async () => {
+    const { getByText } = await render(<Text>Body copy</Text>);
     const node = getByText('Body copy');
     expect(node.props.className).toContain('font-sans');
     expect(node.props.className).toContain('text-body');
   });
 
-  it('appends a caller className after the preset classes', () => {
-    const { getByText } = render(
+  it('appends a caller className after the preset classes', async () => {
+    const { getByText } = await render(
       <Text preset="caption" className="text-ink-muted">
         Meta
       </Text>,
@@ -81,8 +81,8 @@ describe('Text', () => {
     expect(node.props.className).toContain('text-ink-muted');
   });
 
-  it('maps the heroNumeral preset to the serif hero classes', () => {
-    const { getByText } = render(<Text preset="heroNumeral">$4,280</Text>);
+  it('maps the heroNumeral preset to the serif hero classes', async () => {
+    const { getByText } = await render(<Text preset="heroNumeral">$4,280</Text>);
     const node = getByText('$4,280');
     expect(node.props.className).toContain('font-serif-bold');
     expect(node.props.className).toContain('text-hero');

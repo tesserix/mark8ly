@@ -576,7 +576,7 @@ export default function ProductsScreen() {
             refreshControl={
               <RefreshControl
                 refreshing={isRefetching}
-                onRefresh={refetch}
+                onRefresh={() => void refetch()}
                 tintColor={theme.colors.text}
               />
             }
@@ -589,7 +589,7 @@ export default function ProductsScreen() {
                 <View style={styles.footer}>
                   <ActivityIndicator size="small" color={theme.colors.text} />
                 </View>
-              ) : null
+              ) : undefined
             }
             // Three genuinely different empty moments, and the screen used
             // to tell a merchant with 162 products to "add your first

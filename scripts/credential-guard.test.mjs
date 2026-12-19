@@ -42,6 +42,13 @@ test("Android builds get only their own temporary config and clean up on failure
     assert.equal(existsSync(file), false);
     assert.notEqual(run([client, client]), 0);
     assert.equal(existsSync(file), false);
+    // A full Firebase download lists other apps too: only ours reaches the build.
+    const other = {client_info: {android_client_info: {package_name: "com.example.other"}}, api_key: [{current_key: randomUUID()}]};
+    const kept = spawnSync("bash", [script, "node", "-e", 'const c=require("./.eas-android-input.json").client;process.exit(c.length===1&&c[0].client_info.android_client_info.package_name==="com.mark8ly.admin"?0:8)'], {
+      cwd, env: { PATH: process.env.PATH, MOBILE_ADMIN_GOOGLE_SERVICES_JSON: JSON.stringify({client:[other, client],project_info:{project_number:"1"}}) },
+    }).status;
+    assert.equal(kept, 0);
+    assert.notEqual(run([other]), 0);
   } finally {
     rmSync(cwd, {recursive:true, force:true});
   }

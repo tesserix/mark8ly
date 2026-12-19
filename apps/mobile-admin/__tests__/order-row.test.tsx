@@ -33,92 +33,92 @@ function order(over: Partial<Order> = {}): Order {
   } as unknown as Order;
 }
 
-function renderRow(over: Partial<Order> = {}, props: Record<string, unknown> = {}) {
+async function renderRow(over: Partial<Order> = {}, props: Record<string, unknown> = {}) {
   const onPress = jest.fn();
   const onLongPress = jest.fn();
   return {
     onPress,
     onLongPress,
-    ...render(
+    ...await render(
       <OrderRow order={order(over)} onPress={onPress} onLongPress={onLongPress} {...props} />,
     ),
   };
 }
 
 describe("OrderRow — density", () => {
-  it("renders at the 88pt two-line native height on the 20pt gutter", () => {
-    const { getByTestId } = renderRow();
+  it("renders at the 88pt two-line native height on the 20pt gutter", async () => {
+    const { getByTestId } = await renderRow();
     const style = StyleSheet.flatten(getByTestId("order-row-o1").props.style);
     expect(style.minHeight).toBe(theme.row.minHeightDouble);
     expect(style.paddingHorizontal).toBe(theme.row.paddingH);
   });
 
-  it("does not apply a whole-row opacity press fade", () => {
-    const { getByTestId } = renderRow();
+  it("does not apply a whole-row opacity press fade", async () => {
+    const { getByTestId } = await renderRow();
     const style = StyleSheet.flatten(getByTestId("order-row-o1").props.style);
     expect(style.opacity).toBeUndefined();
   });
 });
 
 describe("OrderRow — first line", () => {
-  it("sets the order number and customer name as one 17/600 line", () => {
-    const { getByText } = renderRow();
+  it("sets the order number and customer name as one 17/600 line", async () => {
+    const { getByText } = await renderRow();
     const line = getByText("#1042 · Ana Ruiz");
     expect(line.props.className).toContain("font-sans-semibold");
     expect(line.props.className).toContain("text-body");
   });
 
-  it("falls back to the customer email when no name is on the order", () => {
-    const { getByText } = renderRow({ customer_name: undefined });
+  it("falls back to the customer email when no name is on the order", async () => {
+    const { getByText } = await renderRow({ customer_name: undefined });
     expect(getByText("#1042 · ana@example.com")).toBeTruthy();
   });
 
   // The brief says "status badge right" — ONE badge. The row used to render
   // the order status AND the payment status side by side, which put two
   // chips on an 88pt row whose right column also carries the total.
-  it("shows exactly one status badge, the order status", () => {
-    const { getAllByTestId, getByLabelText } = renderRow();
+  it("shows exactly one status badge, the order status", async () => {
+    const { getAllByTestId, getByLabelText } = await renderRow();
     expect(getAllByTestId("order-row-o1-badge")).toHaveLength(1);
     expect(getByLabelText("Status: Pending")).toBeTruthy();
   });
 });
 
 describe("OrderRow — second line", () => {
-  it("sets the total in serif at h3, with tabular figures", () => {
-    const { getByTestId } = renderRow();
+  it("sets the total in serif at h3, with tabular figures", async () => {
+    const { getByTestId } = await renderRow();
     const total = getByTestId("order-row-o1-total");
     expect(total.props.className).toContain("font-serif");
     expect(total.props.className).toContain("text-h3");
     expect(StyleSheet.flatten(total.props.style).fontVariant).toContain("tabular-nums");
   });
 
-  it("formats the total in the order's own currency", () => {
-    const { getByTestId } = renderRow();
+  it("formats the total in the order's own currency", async () => {
+    const { getByTestId } = await renderRow();
     expect(getByTestId("order-row-o1-total").props.children).toBe("$189.00");
   });
 
-  it("shows how long ago the order was placed", () => {
-    const { getByText } = renderRow();
+  it("shows how long ago the order was placed", async () => {
+    const { getByText } = await renderRow();
     expect(getByText("12m ago")).toBeTruthy();
   });
 });
 
 describe("OrderRow — interaction", () => {
-  it("reports a tap with the order", () => {
-    const { getByTestId, onPress } = renderRow();
-    fireEvent.press(getByTestId("order-row-o1"));
+  it("reports a tap with the order", async () => {
+    const { getByTestId, onPress } = await renderRow();
+    await fireEvent.press(getByTestId("order-row-o1"));
     expect(onPress).toHaveBeenCalledWith(expect.objectContaining({ id: "o1" }));
   });
 
   // The long-press is what opens the ActionSheet on the screen above.
-  it("reports a long press with the order", () => {
-    const { getByTestId, onLongPress } = renderRow();
-    fireEvent(getByTestId("order-row-o1"), "longPress");
+  it("reports a long press with the order", async () => {
+    const { getByTestId, onLongPress } = await renderRow();
+    await fireEvent(getByTestId("order-row-o1"), "longPress");
     expect(onLongPress).toHaveBeenCalledWith(expect.objectContaining({ id: "o1" }));
   });
 
-  it("announces the whole row to a screen reader", () => {
-    const { getByTestId } = renderRow();
+  it("announces the whole row to a screen reader", async () => {
+    const { getByTestId } = await renderRow();
     const label = getByTestId("order-row-o1").props.accessibilityLabel as string;
     expect(label).toContain("1042");
     expect(label).toContain("Ana Ruiz");
@@ -128,10 +128,10 @@ describe("OrderRow — interaction", () => {
 
   // A row with no long-press handler must still be tappable — the prop is
   // optional so the row stays reusable outside the gesture-triage screen.
-  it("works without a long-press handler", () => {
+  it("works without a long-press handler", async () => {
     const onPress = jest.fn();
-    const { getByTestId } = render(<OrderRow order={order()} onPress={onPress} />);
-    fireEvent.press(getByTestId("order-row-o1"));
+    const { getByTestId } = await render(<OrderRow order={order()} onPress={onPress} />);
+    await fireEvent.press(getByTestId("order-row-o1"));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 });

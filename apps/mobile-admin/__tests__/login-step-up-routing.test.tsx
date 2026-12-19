@@ -31,24 +31,24 @@ jest.mock('@repo/mobile-shared/stores/tenant-store', () => ({
   useTenantStore: (selector: (s: unknown) => unknown) => selector({ setTenantId: jest.fn() }),
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   mockPush.mockReset();
   mockReplace.mockReset();
   mockSignIn.mockReset();
 });
 
-function submit() {
-  const view = render(<LoginScreen />);
-  fireEvent.changeText(view.getByLabelText('Email'), 'a@b.test');
-  fireEvent.changeText(view.getByLabelText('Password'), 'pw');
-  fireEvent.press(view.getByLabelText('Sign in'));
+async function submit() {
+  const view = await render(<LoginScreen />);
+  await fireEvent.changeText(view.getByLabelText('Email'), 'a@b.test');
+  await fireEvent.changeText(view.getByLabelText('Password'), 'pw');
+  await fireEvent.press(view.getByLabelText('Sign in'));
   return view;
 }
 
 it('sends a TOTP step-up to the authenticator screen, not /otp', async () => {
   mockSignIn.mockResolvedValue({ kind: 'totp', email: 'a@b.test', tenantId: 't-1', pendingToken: 'sealed' });
 
-  submit();
+  await submit();
 
   await waitFor(() =>
     expect(mockPush).toHaveBeenCalledWith({
@@ -61,7 +61,7 @@ it('sends a TOTP step-up to the authenticator screen, not /otp', async () => {
 it('still sends an emailed step-up to /otp, with the address to show', async () => {
   mockSignIn.mockResolvedValue({ kind: 'otp', email: 'a@b.test', tenantId: 't-1', pendingToken: 'sealed' });
 
-  submit();
+  await submit();
 
   await waitFor(() =>
     expect(mockPush).toHaveBeenCalledWith({
@@ -74,7 +74,7 @@ it('still sends an emailed step-up to /otp, with the address to show', async () 
 it('goes straight to the app when nothing is outstanding', async () => {
   mockSignIn.mockResolvedValue({ kind: 'signed_in', email: 'a@b.test', tenantId: 't-1' });
 
-  submit();
+  await submit();
 
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(tabs)'));
   expect(mockPush).not.toHaveBeenCalled();
@@ -86,8 +86,8 @@ it('goes straight to the app when nothing is outstanding', async () => {
 it('does not show the update-required copy for a TOTP step-up', async () => {
   mockSignIn.mockResolvedValue({ kind: 'totp', email: 'a@b.test', tenantId: 't-1', pendingToken: 'sealed' });
 
-  const view = submit();
+  const view = await submit();
 
   await waitFor(() => expect(mockPush).toHaveBeenCalled());
-  expect(view.queryByText(/needs an update/i)).toBeNull();
+  expect(await view.queryByText(/needs an update/i)).toBeNull();
 });

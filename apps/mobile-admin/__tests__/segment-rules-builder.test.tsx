@@ -241,7 +241,7 @@ describe("segment rules — what stops a save, and what it says", () => {
     expect(segmentRulesError({ mode: "rows", rows: [] })).toMatch(/at least one/i);
   });
 
-  it("never blocks a save on rules it cannot read", () => {
+  it("never blocks a save on rules it cannot read", async () => {
     expect(segmentRulesError(draftOf(BROKEN_PLACEHOLDER))).toBeNull();
     expect(segmentRulesError(draftOf("not json at all"))).toBeNull();
   });
@@ -249,62 +249,62 @@ describe("segment rules — what stops a save, and what it says", () => {
 
 // --- the form -----------------------------------------------------------
 
-function renderForm(props: Partial<React.ComponentProps<typeof SegmentForm>> = {}) {
+async function renderForm(props: Partial<React.ComponentProps<typeof SegmentForm>> = {}) {
   const onSubmit = jest.fn();
-  const root = render(
+  const root = await render(
     <SegmentForm submitLabel="Create segment" tiers={TIERS} onSubmit={onSubmit} {...props} />,
   );
   return { root, onSubmit };
 }
 
 /** Open rule `index`'s type picker and choose `type`. */
-function chooseType(root: ReturnType<typeof render>, index: number, type: string) {
-  fireEvent.press(root.getByTestId(`segment-rule-${index}-type`));
-  fireEvent.press(root.getByTestId(`action-sheet-item-type-${type}`));
+async function chooseType(root: Awaited<ReturnType<typeof render>>, index: number, type: string) {
+  await fireEvent.press(root.getByTestId(`segment-rule-${index}-type`));
+  await fireEvent.press(root.getByTestId(`action-sheet-item-type-${type}`));
 }
 
 describe("SegmentForm — the builder", () => {
-  it("asks for no JSON anywhere, and no longer sends the merchant to the web", () => {
-    const { root } = renderForm();
+  it("asks for no JSON anywhere, and no longer sends the merchant to the web", async () => {
+    const { root } = await renderForm();
     expect(root.queryByText(/JSON/i)).toBeNull();
     expect(root.queryByText(/web dashboard/i)).toBeNull();
     expect(root.queryByPlaceholderText(/operator/i)).toBeNull();
     expect(root.queryByPlaceholderText(/total_spent/i)).toBeNull();
   });
 
-  it("starts on one all-customers rule with no value field", () => {
-    const { root } = renderForm();
+  it("starts on one all-customers rule with no value field", async () => {
+    const { root } = await renderForm();
     expect(root.getByTestId("segment-rule-0-type")).toBeTruthy();
     expect(root.queryByTestId("segment-rule-0-value")).toBeNull();
     expect(root.queryByTestId("segment-rule-0-tier")).toBeNull();
   });
 
-  it("shows no value control for has_ordered either", () => {
-    const { root } = renderForm();
-    chooseType(root, 0, "has_ordered");
+  it("shows no value control for has_ordered either", async () => {
+    const { root } = await renderForm();
+    await chooseType(root, 0, "has_ordered");
     expect(root.queryByTestId("segment-rule-0-value")).toBeNull();
     expect(root.queryByTestId("segment-rule-0-tier")).toBeNull();
   });
 
-  it("offers a tier picker for loyalty_tier and a number field for inactive_days", () => {
-    const { root } = renderForm();
-    chooseType(root, 0, "loyalty_tier");
+  it("offers a tier picker for loyalty_tier and a number field for inactive_days", async () => {
+    const { root } = await renderForm();
+    await chooseType(root, 0, "loyalty_tier");
     expect(root.getByTestId("segment-rule-0-tier")).toBeTruthy();
     expect(root.queryByTestId("segment-rule-0-value")).toBeNull();
 
-    chooseType(root, 0, "inactive_days");
+    await chooseType(root, 0, "inactive_days");
     expect(root.queryByTestId("segment-rule-0-tier")).toBeNull();
     expect(root.getByTestId("segment-rule-0-value").props.keyboardType).toBe("number-pad");
   });
 
-  it("falls back to a free-text tier field when the store has no tiers", () => {
-    const { root } = renderForm({ tiers: [] });
-    chooseType(root, 0, "loyalty_tier");
+  it("falls back to a free-text tier field when the store has no tiers", async () => {
+    const { root } = await renderForm({ tiers: [] });
+    await chooseType(root, 0, "loyalty_tier");
     expect(root.queryByTestId("segment-rule-0-tier")).toBeNull();
     expect(root.getByTestId("segment-rule-0-value")).toBeTruthy();
   });
 
-  it("submits each of the four types in the SegmentRule shape", () => {
+  it("submits each of the four types in the SegmentRule shape", async () => {
     const cases: [string, string | null, Record<string, string>][] = [
       ["all", null, { type: "all", field: "", value: "" }],
       ["has_ordered", null, { type: "has_ordered", field: "", value: "" }],
@@ -312,45 +312,45 @@ describe("SegmentForm — the builder", () => {
       ["inactive_days", "90", { type: "inactive_days", field: "", value: "90" }],
     ];
     for (const [type, value, expected] of cases) {
-      const { root, onSubmit } = renderForm();
-      fireEvent.changeText(root.getByPlaceholderText("High spenders"), "Test segment");
-      chooseType(root, 0, type);
+      const { root, onSubmit } = await renderForm();
+      await fireEvent.changeText(root.getByPlaceholderText("High spenders"), "Test segment");
+      await chooseType(root, 0, type);
       if (type === "loyalty_tier") {
-        fireEvent.press(root.getByTestId("segment-rule-0-tier"));
-        fireEvent.press(root.getByTestId(`action-sheet-item-tier-${value}`));
+        await fireEvent.press(root.getByTestId("segment-rule-0-tier"));
+        await fireEvent.press(root.getByTestId(`action-sheet-item-tier-${value}`));
       } else if (value !== null) {
-        fireEvent.changeText(root.getByTestId("segment-rule-0-value"), value);
+        await fireEvent.changeText(root.getByTestId("segment-rule-0-value"), value);
       }
-      fireEvent.press(root.getByTestId("segment-submit"));
+      await fireEvent.press(root.getByTestId("segment-submit"));
 
       expect(onSubmit).toHaveBeenCalledTimes(1);
       const sent = onSubmit.mock.calls[0]![0] as { name: string; rules: string };
       expect(sent.name).toBe("Test segment");
       expect(JSON.parse(sent.rules)).toEqual([expected]);
-      root.unmount();
+      await root.unmount();
     }
   });
 
-  it("adds and removes rules, and sends them all", () => {
-    const { root, onSubmit } = renderForm();
-    fireEvent.changeText(root.getByPlaceholderText("High spenders"), "Lapsed gold");
+  it("adds and removes rules, and sends them all", async () => {
+    const { root, onSubmit } = await renderForm();
+    await fireEvent.changeText(root.getByPlaceholderText("High spenders"), "Lapsed gold");
 
     // One rule: no remove control at all (the form requires at least one).
     expect(root.queryByTestId("segment-rule-0-remove")).toBeNull();
 
-    fireEvent.press(root.getByTestId("segment-add-rule"));
-    fireEvent.press(root.getByTestId("segment-add-rule"));
-    chooseType(root, 0, "has_ordered");
-    chooseType(root, 1, "inactive_days");
-    fireEvent.changeText(root.getByTestId("segment-rule-1-value"), "90");
-    chooseType(root, 2, "loyalty_tier");
-    fireEvent.press(root.getByTestId("segment-rule-2-tier"));
-    fireEvent.press(root.getByTestId("action-sheet-item-tier-gold"));
+    await fireEvent.press(root.getByTestId("segment-add-rule"));
+    await fireEvent.press(root.getByTestId("segment-add-rule"));
+    await chooseType(root, 0, "has_ordered");
+    await chooseType(root, 1, "inactive_days");
+    await fireEvent.changeText(root.getByTestId("segment-rule-1-value"), "90");
+    await chooseType(root, 2, "loyalty_tier");
+    await fireEvent.press(root.getByTestId("segment-rule-2-tier"));
+    await fireEvent.press(root.getByTestId("action-sheet-item-tier-gold"));
 
     // Drop the middle one — the remaining two must keep their own values,
     // which is what index-based React keys would get wrong.
-    fireEvent.press(root.getByTestId("segment-rule-1-remove"));
-    fireEvent.press(root.getByTestId("segment-submit"));
+    await fireEvent.press(root.getByTestId("segment-rule-1-remove"));
+    await fireEvent.press(root.getByTestId("segment-submit"));
 
     const sent = onSubmit.mock.calls[0]![0] as { rules: string };
     expect(JSON.parse(sent.rules)).toEqual([
@@ -359,26 +359,26 @@ describe("SegmentForm — the builder", () => {
     ]);
   });
 
-  it("refuses to submit an incomplete rule and says which one", () => {
-    const { root, onSubmit } = renderForm();
-    fireEvent.changeText(root.getByPlaceholderText("High spenders"), "Half-built");
-    fireEvent.press(root.getByTestId("segment-add-rule"));
-    chooseType(root, 1, "inactive_days");
+  it("refuses to submit an incomplete rule and says which one", async () => {
+    const { root, onSubmit } = await renderForm();
+    await fireEvent.changeText(root.getByPlaceholderText("High spenders"), "Half-built");
+    await fireEvent.press(root.getByTestId("segment-add-rule"));
+    await chooseType(root, 1, "inactive_days");
 
     expect(root.getByTestId("segment-rules-error")).toHaveTextContent(/Rule 2/);
     expect(root.getByTestId("segment-submit").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(root.getByTestId("segment-submit"));
+    await fireEvent.press(root.getByTestId("segment-submit"));
     expect(onSubmit).not.toHaveBeenCalled();
 
-    fireEvent.changeText(root.getByTestId("segment-rule-1-value"), "30");
+    await fireEvent.changeText(root.getByTestId("segment-rule-1-value"), "30");
     expect(root.queryByTestId("segment-rules-error")).toBeNull();
-    fireEvent.press(root.getByTestId("segment-submit"));
+    await fireEvent.press(root.getByTestId("segment-submit"));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it("still needs a name", () => {
-    const { root, onSubmit } = renderForm();
-    fireEvent.press(root.getByTestId("segment-submit"));
+  it("still needs a name", async () => {
+    const { root, onSubmit } = await renderForm();
+    await fireEvent.press(root.getByTestId("segment-submit"));
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
@@ -386,24 +386,24 @@ describe("SegmentForm — the builder", () => {
 describe("SegmentForm — editing an existing segment", () => {
   // The check that matters: a builder that rewrites rules on an unrelated
   // edit is worse than the textarea it replaced.
-  it("leaves the rules alone when only the name changes", () => {
+  it("leaves the rules alone when only the name changes", async () => {
     const initial =
       '[{"type":"loyalty_tier","field":"","value":"gold"},{"type":"inactive_days","field":"","value":"90"}]';
-    const { root, onSubmit } = renderForm({
+    const { root, onSubmit } = await renderForm({
       initialName: "Lapsed gold",
       initialRules: initial,
       submitLabel: "Save changes",
     });
-    fireEvent.changeText(root.getByPlaceholderText("High spenders"), "Lapsed gold members");
-    fireEvent.press(root.getByTestId("segment-submit"));
+    await fireEvent.changeText(root.getByPlaceholderText("High spenders"), "Lapsed gold members");
+    await fireEvent.press(root.getByTestId("segment-submit"));
 
     const sent = onSubmit.mock.calls[0]![0] as { name: string; rules: string };
     expect(sent.name).toBe("Lapsed gold members");
     expect(sent.rules).toBe(initial);
   });
 
-  it("keeps a rule it cannot represent when only the name changes", () => {
-    const { root, onSubmit } = renderForm({
+  it("keeps a rule it cannot represent when only the name changes", async () => {
+    const { root, onSubmit } = await renderForm({
       initialName: "Legacy",
       initialRules: BROKEN_PLACEHOLDER,
       submitLabel: "Save changes",
@@ -411,28 +411,28 @@ describe("SegmentForm — editing an existing segment", () => {
     // Shown, not hidden — the merchant can see there is a rule here.
     expect(root.getByTestId("segment-rule-0-unsupported")).toBeTruthy();
 
-    fireEvent.changeText(root.getByPlaceholderText("High spenders"), "Legacy renamed");
-    fireEvent.press(root.getByTestId("segment-submit"));
+    await fireEvent.changeText(root.getByPlaceholderText("High spenders"), "Legacy renamed");
+    await fireEvent.press(root.getByTestId("segment-submit"));
 
     const sent = onSubmit.mock.calls[0]![0] as { rules: string };
     expect(sent.rules).toBe(BROKEN_PLACEHOLDER);
   });
 
-  it("lets a merchant replace an unrepresentable rule with a real one", () => {
-    const { root, onSubmit } = renderForm({
+  it("lets a merchant replace an unrepresentable rule with a real one", async () => {
+    const { root, onSubmit } = await renderForm({
       initialName: "Legacy",
       initialRules: `[{"type":"has_ordered"},${BROKEN_PLACEHOLDER.slice(1, -1)}]`,
       submitLabel: "Save changes",
     });
-    fireEvent.press(root.getByTestId("segment-rule-1-remove"));
-    fireEvent.press(root.getByTestId("segment-submit"));
+    await fireEvent.press(root.getByTestId("segment-rule-1-remove"));
+    await fireEvent.press(root.getByTestId("segment-submit"));
 
     const sent = onSubmit.mock.calls[0]![0] as { rules: string };
     expect(JSON.parse(sent.rules)).toEqual([{ type: "has_ordered", field: "", value: "" }]);
   });
 
-  it("shows unreadable rules read-only, and keeps them on a name-only save", () => {
-    const { root, onSubmit } = renderForm({
+  it("shows unreadable rules read-only, and keeps them on a name-only save", async () => {
+    const { root, onSubmit } = await renderForm({
       initialName: "Corrupt",
       initialRules: "not json at all",
       submitLabel: "Save changes",
@@ -440,13 +440,13 @@ describe("SegmentForm — editing an existing segment", () => {
     expect(root.getByTestId("segment-rules-opaque")).toBeTruthy();
     expect(root.queryByTestId("segment-rule-0-type")).toBeNull();
 
-    fireEvent.press(root.getByTestId("segment-submit"));
+    await fireEvent.press(root.getByTestId("segment-submit"));
     expect((onSubmit.mock.calls[0]![0] as { rules: string }).rules).toBe("not json at all");
 
     // And the merchant can choose to start over — but only explicitly.
-    fireEvent.press(root.getByTestId("segment-rules-replace"));
+    await fireEvent.press(root.getByTestId("segment-rules-replace"));
     expect(root.getByTestId("segment-rule-0-type")).toBeTruthy();
-    fireEvent.press(root.getByTestId("segment-submit"));
+    await fireEvent.press(root.getByTestId("segment-submit"));
     expect(JSON.parse((onSubmit.mock.calls[1]![0] as { rules: string }).rules)).toEqual([
       { type: "all", field: "", value: "" },
     ]);

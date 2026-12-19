@@ -34,6 +34,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import MoreScreen from "../app/(tabs)/more/index";
 import { theme } from "@/lib/theme";
+import { composite } from "../test-utils/composite";
 
 function setUnread(count: number) {
   mockNotifications = {
@@ -49,8 +50,8 @@ describe("MoreScreen", () => {
     setUnread(0);
   });
 
-  it("renders one row per nav item across every section", () => {
-    const { getByText } = render(<MoreScreen />);
+  it("renders one row per nav item across every section", async () => {
+    const { getByText } = await render(<MoreScreen />);
     for (const label of [
       "Branding",
       "Team",
@@ -67,26 +68,26 @@ describe("MoreScreen", () => {
     }
   });
 
-  it("shows no unread badge when there are no unread notifications", () => {
-    const { queryByText } = render(<MoreScreen />);
+  it("shows no unread badge when there are no unread notifications", async () => {
+    const { queryByText } = await render(<MoreScreen />);
     expect(queryByText("0")).toBeNull();
   });
 
-  it("shows the unread count pill and appends it to the row's accessibility label", () => {
+  it("shows the unread count pill and appends it to the row's accessibility label", async () => {
     setUnread(3);
-    const { getByText, getByLabelText } = render(<MoreScreen />);
+    const { getByText, getByLabelText } = await render(<MoreScreen />);
     expect(getByText("3")).toBeTruthy();
     expect(getByLabelText(/Notifications inbox, 3 unread/)).toBeTruthy();
   });
 
-  it("caps the unread pill at 99+", () => {
+  it("caps the unread pill at 99+", async () => {
     setUnread(140);
-    const { getByText } = render(<MoreScreen />);
+    const { getByText } = await render(<MoreScreen />);
     expect(getByText("99+")).toBeTruthy();
   });
 
-  it("gives both Legal rows accessibilityRole=\"link\" — they leave the app via Linking", () => {
-    const { getByLabelText } = render(<MoreScreen />);
+  it("gives both Legal rows accessibilityRole=\"link\" — they leave the app via Linking", async () => {
+    const { getByLabelText } = await render(<MoreScreen />);
     expect(getByLabelText("Privacy Policy — opens in your browser").props.accessibilityRole).toBe(
       "link",
     );
@@ -95,17 +96,17 @@ describe("MoreScreen", () => {
     );
   });
 
-  it("opens the live legal URLs via Linking, not in-app navigation", () => {
-    const { getByLabelText } = render(<MoreScreen />);
-    fireEvent.press(getByLabelText("Privacy Policy — opens in your browser"));
+  it("opens the live legal URLs via Linking, not in-app navigation", async () => {
+    const { getByLabelText } = await render(<MoreScreen />);
+    await fireEvent.press(getByLabelText("Privacy Policy — opens in your browser"));
     expect(Linking.openURL).toHaveBeenCalledWith("https://mark8ly.com/app-legal/privacy");
-    fireEvent.press(getByLabelText("Terms of Service — opens in your browser"));
+    await fireEvent.press(getByLabelText("Terms of Service — opens in your browser"));
     expect(Linking.openURL).toHaveBeenCalledWith("https://mark8ly.com/app-legal/terms");
   });
 
-  it("navigates via router.push for an ordinary nav row", () => {
-    const { getByText } = render(<MoreScreen />);
-    fireEvent.press(getByText("Team"));
+  it("navigates via router.push for an ordinary nav row", async () => {
+    const { getByText } = await render(<MoreScreen />);
+    await fireEvent.press(getByText("Team"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/settings/team");
   });
 
@@ -113,10 +114,10 @@ describe("MoreScreen", () => {
   // eyebrow, card and rows share one left edge — the whole point of this
   // task's gutter normalisation, and something this screen already got
   // right pre-migration.
-  it("keeps the screen body at the xl gutter", () => {
-    const { UNSAFE_root } = render(<MoreScreen />);
+  it("keeps the screen body at the xl gutter", async () => {
+    const { container: unsafeContainer } = await render(<MoreScreen />);
     const { ScrollView } = require("react-native");
-    const scroll = UNSAFE_root.findByType(ScrollView);
+    const scroll = composite(unsafeContainer).findByType(ScrollView);
     const style = StyleSheet.flatten(scroll.props.contentContainerStyle);
     expect(style.paddingHorizontal).toBe(theme.spacing.xl);
   });

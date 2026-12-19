@@ -111,6 +111,7 @@ import { CampaignRow } from "@/components/marketing/CampaignRow";
 import { theme } from "@/lib/theme";
 import { swipeRows, type Root } from "../test-utils/swipe-convention";
 import type { Campaign } from "@repo/mobile-shared/api/types";
+import { composite } from "../test-utils/composite";
 
 function campaign(over: Partial<Campaign> = {}): Campaign {
   return {
@@ -174,8 +175,8 @@ beforeEach(() => {
 });
 
 /** Opens the long-press menu on a given row. */
-function longPress(getByTestId: (id: string) => unknown, id: string) {
-  fireEvent(getByTestId(`campaign-row-${id}`) as never, "longPress");
+async function longPress(getByTestId: (id: string) => unknown, id: string) {
+  await fireEvent(getByTestId(`campaign-row-${id}`) as never, "longPress");
 }
 
 /**
@@ -198,16 +199,16 @@ function campaignRow(root: Root, id: string) {
  * Found by `style: "destructive"`, never by index: a confirm whose buttons
  * were reordered so Cancel came second would still pass an index lookup.
  */
-function acceptConfirm(spy: jest.SpyInstance, call = 0) {
+async function acceptConfirm(spy: jest.SpyInstance, call = 0) {
   const buttons = spy.mock.calls[call][2] as { style?: string; onPress?: () => void }[];
   const destructive = buttons.find((b) => b.style === "destructive");
   expect(destructive).toBeDefined();
-  act(() => destructive?.onPress?.());
+  await act(async () => destructive?.onPress?.());
 }
 
 describe("Campaigns — the collapsing header", () => {
-  it("replaces BackHeader with a CollapsingHeader carrying the eyebrow and title", () => {
-    const { getByTestId, getAllByText } = render(<CampaignsScreen />);
+  it("replaces BackHeader with a CollapsingHeader carrying the eyebrow and title", async () => {
+    const { getByTestId, getAllByText } = await render(<CampaignsScreen />);
     expect(getByTestId("collapsing-header")).toBeTruthy();
     // Both layers are always mounted and cross-faded, so the title appears
     // twice — the proof it is THIS primitive and not the old flat header.
@@ -215,37 +216,37 @@ describe("Campaigns — the collapsing header", () => {
     expect(getAllByText("MARKETING")).toHaveLength(1);
   });
 
-  it("keeps a back affordance, and it navigates back", () => {
-    const { getByLabelText } = render(<CampaignsScreen />);
-    fireEvent.press(getByLabelText("Go back"));
+  it("keeps a back affordance, and it navigates back", async () => {
+    const { getByLabelText } = await render(<CampaignsScreen />);
+    await fireEvent.press(getByLabelText("Go back"));
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
   // A NESTED route, so the chevron gets its own nav row above the editorial
   // block and the title starts at the screen gutter with the chips and rows.
-  it("gives the chevron its own nav row rather than indenting the title", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
+  it("gives the chevron its own nav row rather than indenting the title", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
     expect(getByTestId("collapsing-header-nav-row")).toBeTruthy();
   });
 
-  it("keeps the New campaign action in the trailing slot", () => {
-    const { getByLabelText } = render(<CampaignsScreen />);
-    fireEvent.press(getByLabelText("New campaign"));
+  it("keeps the New campaign action in the trailing slot", async () => {
+    const { getByLabelText } = await render(<CampaignsScreen />);
+    await fireEvent.press(getByLabelText("New campaign"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/campaigns/new");
   });
 
   // The header only collapses if something feeds its `scrollY`, and only a
   // reanimated scroll view can. A plain `FlatList` would leave it frozen
   // expanded forever — a bug no row assertion can see.
-  it("drives the header from an animated list, throttled at 16ms", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
+  it("drives the header from an animated list, throttled at 16ms", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
     const list = getByTestId("campaigns-list");
     expect(list.props.onScroll).toEqual(expect.any(Function));
     expect(list.props.scrollEventThrottle).toBe(16);
   });
 
-  it("keeps the filter chips OUTSIDE the list, not in its header", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
+  it("keeps the filter chips OUTSIDE the list, not in its header", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
     expect(getByTestId("campaigns-list").props.ListHeaderComponent).toBeFalsy();
     expect(getByTestId("filter-chip-draft")).toBeTruthy();
   });
@@ -257,38 +258,38 @@ describe("Campaigns — the long-press menu", () => {
   // `snapPoints` memoises on `items.length`, so a dropped item resizes the
   // sheet under the merchant's thumb. Illegal actions are DISABLED, never
   // dropped — asserted on every status shape, not just the legal one.
-  it("renders exactly two items on every campaign shape", () => {
-    const { getByTestId, getAllByTestId, queryAllByTestId } = render(<CampaignsScreen />);
+  it("renders exactly two items on every campaign shape", async () => {
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await render(<CampaignsScreen />);
     for (const id of ["cam-draft", "cam-sent", "cam-scheduled"]) {
-      longPress(getByTestId, id);
+      await longPress(getByTestId, id);
       expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(2);
       for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
       // Close it before the next shape — `ActionSheet` only re-presents on a
       // false→true edge.
-      fireEvent.press(getByTestId("action-sheet-item-edit"));
+      await fireEvent.press(getByTestId("action-sheet-item-edit"));
       expect(queryAllByTestId(/^action-sheet-item-/)).toHaveLength(0);
     }
   });
 
-  it("titles the sheet with the campaign's own name", () => {
-    const { getByTestId, getAllByText } = render(<CampaignsScreen />);
+  it("titles the sheet with the campaign's own name", async () => {
+    const { getByTestId, getAllByText } = await render(<CampaignsScreen />);
     const rowOnly = getAllByText("Spring launch").length;
-    longPress(getByTestId, "cam-sent");
+    await longPress(getByTestId, "cam-sent");
     expect(getAllByText("Spring launch")).toHaveLength(rowOnly + 1);
   });
 
-  it("opens the campaign detail from Edit", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-draft");
-    fireEvent.press(getByTestId("action-sheet-item-edit"));
+  it("opens the campaign detail from Edit", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-draft");
+    await fireEvent.press(getByTestId("action-sheet-item-edit"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/campaigns/cam-draft");
   });
 
   // There is no duplicate endpoint on the admin API. An item that can only
   // ever 404 is worse than no item at all.
-  it("offers no Duplicate item (no endpoint exists)", () => {
-    const { getByTestId, getAllByTestId, queryByText } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-draft");
+  it("offers no Duplicate item (no endpoint exists)", async () => {
+    const { getByTestId, getAllByTestId, queryByText } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-draft");
     const keys = getAllByTestId(/^action-sheet-item-/).map(
       (el) => (el.props as { testID: string }).testID,
     );
@@ -296,9 +297,9 @@ describe("Campaigns — the long-press menu", () => {
     expect(queryByText(/duplicate/i)).toBeNull();
   });
 
-  it("paints Delete as the destructive item, not merely labels it", () => {
-    const { getByText, getByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-draft");
+  it("paints Delete as the destructive item, not merely labels it", async () => {
+    const { getByText, getByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-draft");
     expect(StyleSheet.flatten(getByText("Delete").props.style).color).toBe(theme.colors.danger);
     // Discriminating: its sibling in the same sheet is NOT painted danger.
     expect(StyleSheet.flatten(getByText("Edit").props.style)?.color).not.toBe(
@@ -308,15 +309,15 @@ describe("Campaigns — the long-press menu", () => {
 });
 
 describe("Campaigns — Delete is gated on draft", () => {
-  it("enables Delete on a draft campaign", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-draft");
+  it("enables Delete on a draft campaign", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-draft");
     expect(getByTestId("action-sheet-item-delete").props.accessibilityState.disabled).toBe(false);
   });
 
-  it("disables Delete on a SENT campaign rather than dropping it", () => {
-    const { getByTestId, getAllByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-sent");
+  it("disables Delete on a SENT campaign rather than dropping it", async () => {
+    const { getByTestId, getAllByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-sent");
     expect(getByTestId("action-sheet-item-delete").props.accessibilityState.disabled).toBe(true);
     // Present-but-unavailable: the sheet is the same height as on a draft.
     expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(2);
@@ -324,17 +325,17 @@ describe("Campaigns — Delete is gated on draft", () => {
 
   // The gate is `status !== "draft"`, not `status === "sent"`. A single
   // non-draft fixture cannot tell those two apart.
-  it("disables Delete on a SCHEDULED campaign too", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-scheduled");
+  it("disables Delete on a SCHEDULED campaign too", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-scheduled");
     expect(getByTestId("action-sheet-item-delete").props.accessibilityState.disabled).toBe(true);
   });
 
-  it("raises no confirm and sends nothing when the disabled Delete is tapped", () => {
+  it("raises no confirm and sends nothing when the disabled Delete is tapped", async () => {
     const spy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-sent");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
+    const { getByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-sent");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
     expect(spy).not.toHaveBeenCalled();
     expect(mockDelete).not.toHaveBeenCalled();
     spy.mockRestore();
@@ -349,18 +350,18 @@ describe("Campaigns — Delete is confirmed before it fires", () => {
   });
   afterEach(() => alertSpy.mockRestore());
 
-  it("does not fire the mutation until the confirm is accepted", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-draft");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
+  it("does not fire the mutation until the confirm is accepted", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-draft");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it("names the campaign in the confirm and says the delete is permanent", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-draft");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
+  it("names the campaign in the confirm and says the delete is permanent", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-draft");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
     expect(alertSpy.mock.calls[0][0]).toBe("Delete campaign?");
     expect(alertSpy.mock.calls[0][1]).toContain("Winter warmers");
     expect(alertSpy.mock.calls[0][1]).toContain("permanently deleted");
@@ -368,10 +369,10 @@ describe("Campaigns — Delete is confirmed before it fires", () => {
   });
 
   // Cancelling must be INERT — not a handler that could later grow a body.
-  it("offers a Cancel with no handler at all", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-draft");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
+  it("offers a Cancel with no handler at all", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-draft");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
     const buttons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => void }[];
     const cancel = buttons.find((b) => b.text === "Cancel");
     expect(cancel).toBeDefined();
@@ -379,11 +380,11 @@ describe("Campaigns — Delete is confirmed before it fires", () => {
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it("sends the delete with just the campaign id once accepted", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-draft");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
-    acceptConfirm(alertSpy);
+  it("sends the delete with just the campaign id once accepted", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-draft");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
+    await acceptConfirm(alertSpy);
     expect(mockDelete).toHaveBeenCalledTimes(1);
     expect(mockDelete.mock.calls[0][0]).toBe("cam-draft");
   });
@@ -391,11 +392,11 @@ describe("Campaigns — Delete is confirmed before it fires", () => {
   // NO OPTIMISTIC HIDE. `useDeleteCampaign` invalidates ["campaigns"], which
   // prefix-matches this screen's own key, so the refetch is authoritative
   // about the list's contents.
-  it("leaves the row on screen until the refetch removes it", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
-    longPress(getByTestId, "cam-draft");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
-    acceptConfirm(alertSpy);
+  it("leaves the row on screen until the refetch removes it", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
+    await longPress(getByTestId, "cam-draft");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
+    await acceptConfirm(alertSpy);
     expect(getByTestId("campaign-row-cam-draft")).toBeTruthy();
   });
 });
@@ -406,9 +407,9 @@ describe("Campaigns — no swipe", () => {
    * Nothing on this row belongs behind a one-thumb gesture. Asserted rather
    * than assumed: a later task adding a `SwipeRow` here has to justify it.
    */
-  it("mounts no SwipeRow on any row", () => {
-    const { UNSAFE_root } = render(<CampaignsScreen />);
-    expect(swipeRows(UNSAFE_root)).toHaveLength(0);
+  it("mounts no SwipeRow on any row", async () => {
+    const { container: unsafeContainer } = await render(<CampaignsScreen />);
+    expect(swipeRows(composite(unsafeContainer))).toHaveLength(0);
   });
 });
 
@@ -417,46 +418,46 @@ describe("Campaigns — in-flight rows", () => {
   beforeEach(() => {
     alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
-  afterEach(() => alertSpy.mockRestore());
+  afterEach(async () => alertSpy.mockRestore());
 
-  function fireDelete(root: ReturnType<typeof render>) {
-    longPress(root.getByTestId, "cam-draft");
-    fireEvent.press(root.getByTestId("action-sheet-item-delete"));
-    acceptConfirm(alertSpy, alertSpy.mock.calls.length - 1);
+  async function fireDelete(root: Awaited<ReturnType<typeof render>>) {
+    await longPress(root.getByTestId, "cam-draft");
+    await fireEvent.press(root.getByTestId("action-sheet-item-delete"));
+    await acceptConfirm(alertSpy, alertSpy.mock.calls.length - 1);
   }
 
-  it("suppresses long-press while that campaign's own request is open", () => {
-    const root = render(<CampaignsScreen />);
-    fireDelete(root);
-    expect(campaignRow(root.UNSAFE_root, "cam-draft")?.props.onLongPress).toBeUndefined();
+  it("suppresses long-press while that campaign's own request is open", async () => {
+    const root = await render(<CampaignsScreen />);
+    await fireDelete(root);
+    expect(await campaignRow(composite(root.container), "cam-draft")?.props.onLongPress).toBeUndefined();
     // A DIFFERENT row is untouched — the guard is per row.
-    expect(campaignRow(root.UNSAFE_root, "cam-sent")?.props.onLongPress).toBeDefined();
+    expect(await campaignRow(composite(root.container), "cam-sent")?.props.onLongPress).toBeDefined();
   });
 
-  it("re-arms the row once the mutation settles", () => {
-    const root = render(<CampaignsScreen />);
-    fireDelete(root);
-    act(() => (mockDelete.mock.calls[0][1].onSuccess as () => void)());
-    expect(campaignRow(root.UNSAFE_root, "cam-draft")?.props.onLongPress).toBeDefined();
+  it("re-arms the row once the mutation settles", async () => {
+    const root = await render(<CampaignsScreen />);
+    await fireDelete(root);
+    await act(() => (mockDelete.mock.calls[0][1].onSuccess as () => void)());
+    expect(await campaignRow(composite(root.container), "cam-draft")?.props.onLongPress).toBeDefined();
   });
 
-  it("releases the row on failure too, so a failed delete is retryable", () => {
-    const root = render(<CampaignsScreen />);
-    fireDelete(root);
-    act(() => (mockDelete.mock.calls[0][1].onError as (e?: unknown) => void)(new Error("x")));
-    expect(campaignRow(root.UNSAFE_root, "cam-draft")?.props.onLongPress).toBeDefined();
+  it("releases the row on failure too, so a failed delete is retryable", async () => {
+    const root = await render(<CampaignsScreen />);
+    await fireDelete(root);
+    await act(() => (mockDelete.mock.calls[0][1].onError as (e?: unknown) => void)(new Error("x")));
+    expect(await campaignRow(composite(root.container), "cam-draft")?.props.onLongPress).toBeDefined();
   });
 
   // `settleCallbacks` owns the haptics — the screen must not fire its own, or
   // every action buzzes twice.
-  it("fires the success and failure haptics exactly once each", () => {
-    const root = render(<CampaignsScreen />);
-    fireDelete(root);
-    act(() => (mockDelete.mock.calls[0][1].onSuccess as () => void)());
+  it("fires the success and failure haptics exactly once each", async () => {
+    const root = await render(<CampaignsScreen />);
+    await fireDelete(root);
+    await act(() => (mockDelete.mock.calls[0][1].onSuccess as () => void)());
     expect(adminHaptics.actionSucceeded).toHaveBeenCalledTimes(1);
 
-    fireDelete(root);
-    act(() => (mockDelete.mock.calls[1][1].onError as (e?: unknown) => void)(new Error("x")));
+    await fireDelete(root);
+    await act(() => (mockDelete.mock.calls[1][1].onError as (e?: unknown) => void)(new Error("x")));
     expect(adminHaptics.actionFailed).toHaveBeenCalledTimes(1);
   });
 });
@@ -483,24 +484,24 @@ describe("Campaigns — surfacing a failed delete", () => {
     return err;
   }
 
-  function failDelete(root: ReturnType<typeof render>, error: unknown) {
-    longPress(root.getByTestId, "cam-draft");
-    fireEvent.press(root.getByTestId("action-sheet-item-delete"));
-    acceptConfirm(alertSpy, alertSpy.mock.calls.length - 1);
-    act(() => (mockDelete.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
+  async function failDelete(root: Awaited<ReturnType<typeof render>>, error: unknown) {
+    await longPress(root.getByTestId, "cam-draft");
+    await fireEvent.press(root.getByTestId("action-sheet-item-delete"));
+    await acceptConfirm(alertSpy, alertSpy.mock.calls.length - 1);
+    await act(() => (mockDelete.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
   }
 
-  it("says nothing until something fails", () => {
-    const root = render(<CampaignsScreen />);
-    longPress(root.getByTestId, "cam-draft");
-    fireEvent.press(root.getByTestId("action-sheet-item-delete"));
-    acceptConfirm(alertSpy);
+  it("says nothing until something fails", async () => {
+    const root = await render(<CampaignsScreen />);
+    await longPress(root.getByTestId, "cam-draft");
+    await fireEvent.press(root.getByTestId("action-sheet-item-delete"));
+    await acceptConfirm(alertSpy);
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
-  it("names what the merchant tried", () => {
-    const root = render(<CampaignsScreen />);
-    failDelete(root, new TypeError("Network request failed"));
+  it("names what the merchant tried", async () => {
+    const root = await render(<CampaignsScreen />);
+    await failDelete(root, new TypeError("Network request failed"));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't delete this campaign",
     );
@@ -508,11 +509,11 @@ describe("Campaigns — surfacing a failed delete", () => {
 
   // The race the status gate cannot close: a campaign sent from the web
   // between this list's last refetch and the merchant's tap.
-  it("passes the server's own reason through for a 409 campaign_not_draft", () => {
-    const root = render(<CampaignsScreen />);
-    failDelete(
+  it("passes the server's own reason through for a 409 campaign_not_draft", async () => {
+    const root = await render(<CampaignsScreen />);
+    await failDelete(
       root,
-      apiError(409, "campaign_not_draft", "only draft campaigns can be deleted"),
+      await apiError(409, "campaign_not_draft", "only draft campaigns can be deleted"),
     );
     // The WHOLE sentence, not a substring: "verbatim" is the property under
     // test, and a substring match would pass against copy that wrapped the
@@ -522,52 +523,52 @@ describe("Campaigns — surfacing a failed delete", () => {
     );
   });
 
-  it("distinguishes an unreachable server from a refusal", () => {
-    const root = render(<CampaignsScreen />);
-    failDelete(root, new TypeError("Network request failed"));
+  it("distinguishes an unreachable server from a refusal", async () => {
+    const root = await render(<CampaignsScreen />);
+    await failDelete(root, new TypeError("Network request failed"));
     expect(root.getByTestId("action-failure-detail")).toHaveTextContent(/reach the server/i);
   });
 
-  it("clears itself on dismiss", () => {
-    const root = render(<CampaignsScreen />);
-    failDelete(root, new Error("x"));
-    fireEvent.press(root.getByTestId("action-failure-dismiss"));
+  it("clears itself on dismiss", async () => {
+    const root = await render(<CampaignsScreen />);
+    await failDelete(root, new Error("x"));
+    await fireEvent.press(root.getByTestId("action-failure-dismiss"));
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 });
 
 describe("Campaigns — list states", () => {
-  it("sends no status for All and the raw key for every other chip", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
+  it("sends no status for All and the raw key for every other chip", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
     expect(mockListParams[0]).toBeUndefined();
-    fireEvent.press(getByTestId("filter-chip-sent-target"));
+    await fireEvent.press(getByTestId("filter-chip-sent-target"));
     expect(mockListParams[mockListParams.length - 1]).toEqual({ status: "sent" });
   });
 
-  it("opens the campaign on tap", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
-    fireEvent.press(getByTestId("campaign-row-cam-sent"));
+  it("opens the campaign on tap", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
+    await fireEvent.press(getByTestId("campaign-row-cam-sent"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/campaigns/cam-sent");
   });
 
-  it("tells a screen-reader user the row has more actions", () => {
-    const { getByTestId } = render(<CampaignsScreen />);
+  it("tells a screen-reader user the row has more actions", async () => {
+    const { getByTestId } = await render(<CampaignsScreen />);
     expect(getByTestId("campaign-row-cam-draft").props.accessibilityHint).toBe(
       "Long press for more actions",
     );
   });
 
-  it("shows a left-aligned empty state when there are no campaigns", () => {
+  it("shows a left-aligned empty state when there are no campaigns", async () => {
     mockState.campaigns = [];
-    const { getByText } = render(<CampaignsScreen />);
+    const { getByText } = await render(<CampaignsScreen />);
     expect(getByText("No campaigns yet")).toBeTruthy();
   });
 
-  it("offers a retry when the list fails to load", () => {
+  it("offers a retry when the list fails to load", async () => {
     mockState.campaigns = [];
     mockState.isError = true;
-    const { getByText } = render(<CampaignsScreen />);
-    fireEvent.press(getByText("Try again"));
+    const { getByText } = await render(<CampaignsScreen />);
+    await fireEvent.press(getByText("Try again"));
     expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 });

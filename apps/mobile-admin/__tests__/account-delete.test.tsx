@@ -66,14 +66,14 @@ describe("AccountScreen — Delete account", () => {
     mockDeleteMutation.error = null;
   });
 
-  it("enables the delete button once DELETE is typed, and calls mutate only after confirming the alert", () => {
+  it("enables the delete button once DELETE is typed, and calls mutate only after confirming the alert", async () => {
     const alertSpy = jest.spyOn(Alert, "alert");
-    const { getByLabelText } = render(<AccountScreen />);
+    const { getByLabelText } = await render(<AccountScreen />);
     const input = getByLabelText("Type DELETE to confirm account deletion");
     const deleteBtn = getByLabelText("Delete account");
 
-    fireEvent.changeText(input, "DELETE");
-    fireEvent.press(deleteBtn);
+    await fireEvent.changeText(input, "DELETE");
+    await fireEvent.press(deleteBtn);
 
     // Pressing the button opens a confirmation dialog — nothing deleted yet.
     expect(alertSpy).toHaveBeenCalledTimes(1);
@@ -88,35 +88,35 @@ describe("AccountScreen — Delete account", () => {
     alertSpy.mockRestore();
   });
 
-  it("keeps the delete button disabled and does not call mutate for mismatched text", () => {
-    const { getByLabelText } = render(<AccountScreen />);
+  it("keeps the delete button disabled and does not call mutate for mismatched text", async () => {
+    const { getByLabelText } = await render(<AccountScreen />);
     const input = getByLabelText("Type DELETE to confirm account deletion");
     const deleteBtn = getByLabelText("Delete account");
 
-    fireEvent.changeText(input, "delete");
-    fireEvent.press(deleteBtn);
+    await fireEvent.changeText(input, "delete");
+    await fireEvent.press(deleteBtn);
     expect(mockDeleteMutation.mutate).not.toHaveBeenCalled();
 
-    fireEvent.changeText(input, "xyz");
-    fireEvent.press(deleteBtn);
+    await fireEvent.changeText(input, "xyz");
+    await fireEvent.press(deleteBtn);
     expect(mockDeleteMutation.mutate).not.toHaveBeenCalled();
   });
 
-  it("shows a busy state and keeps the button disabled while pending", () => {
+  it("shows a busy state and keeps the button disabled while pending", async () => {
     mockDeleteMutation.isPending = true;
-    const { getByLabelText } = render(<AccountScreen />);
+    const { getByLabelText } = await render(<AccountScreen />);
     const input = getByLabelText("Type DELETE to confirm account deletion");
     const deleteBtn = getByLabelText("Delete account");
 
-    fireEvent.changeText(input, "DELETE");
-    fireEvent.press(deleteBtn);
+    await fireEvent.changeText(input, "DELETE");
+    await fireEvent.press(deleteBtn);
 
     expect(mockDeleteMutation.mutate).not.toHaveBeenCalled();
   });
 
-  it("surfaces the mutation error inline", () => {
+  it("surfaces the mutation error inline", async () => {
     mockDeleteMutation.error = new Error("Something went wrong deleting your account.");
-    const { getByText } = render(<AccountScreen />);
+    const { getByText } = await render(<AccountScreen />);
     expect(getByText("Something went wrong deleting your account.")).toBeTruthy();
   });
 });

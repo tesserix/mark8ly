@@ -22,7 +22,7 @@ const INDICATOR_WIDTH = 64;
 const INDICATOR_HEIGHT = 32;
 const LABEL_MAX_FONT_SCALE = 1.4;
 
-export function NavigationBar({ state, descriptors, navigation }: TabBarProps) {
+export function NavigationBar({ state, descriptors, emitter, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -39,12 +39,12 @@ export function NavigationBar({ state, descriptors, navigation }: TabBarProps) {
         const Icon = TAB_ICONS[route.name] ?? LayoutDashboard;
 
         const onPress = () => {
-          const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+          const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
           if (event.defaultPrevented) return;
           if (!isActive) void adminHaptics.selectionChanged();
           // Same as the Dock: navigating to the focused tab pops its stack,
           // and never leaves an active tab as a dead button.
-          navigation.navigate(route.name);
+          navigateToTab(route.key);
         };
 
         return (

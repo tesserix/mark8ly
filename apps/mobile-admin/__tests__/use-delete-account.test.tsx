@@ -67,7 +67,7 @@ describe("useDeleteAccount", () => {
       callOrder.push("signOut");
     });
 
-    const { result } = renderHook(() => useDeleteAccount(), { wrapper });
+    const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
     result.current.mutate();
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -80,7 +80,7 @@ describe("useDeleteAccount", () => {
     const deleteError = new Error("delete failed");
     __mockDeleteAccount.mockRejectedValue(deleteError);
 
-    const { result } = renderHook(() => useDeleteAccount(), { wrapper });
+    const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
     result.current.mutate();
 
     await waitFor(() => expect(result.current.isError).toBe(true));

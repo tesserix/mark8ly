@@ -62,16 +62,16 @@ beforeEach(() => {
 
 it('presents after a sign-in arms it, and only then', async () => {
   mockEligible.mockResolvedValue(true);
-  render(<PasskeyOfferSheet />);
+  await render(<PasskeyOfferSheet />);
   expect(mockPresent).not.toHaveBeenCalled();
-  act(() => armPasskeyOffer());
+  await act(() => armPasskeyOffer());
   await waitFor(() => expect(mockPresent).toHaveBeenCalled());
 });
 
 it('is never presented to an account that cannot add a passkey', async () => {
   mockEligible.mockResolvedValue(false);
-  render(<PasskeyOfferSheet />);
-  act(() => armPasskeyOffer());
+  await render(<PasskeyOfferSheet />);
+  await act(() => armPasskeyOffer());
   await waitFor(() => expect(mockEligible).toHaveBeenCalled());
   await act(async () => {});
   expect(mockPresent).not.toHaveBeenCalled();
@@ -79,16 +79,16 @@ it('is never presented to an account that cannot add a passkey', async () => {
 
 it('adds a passkey and says so', async () => {
   mockRegister.mockResolvedValue(undefined);
-  const view = render(<PasskeyOfferSheet />);
-  fireEvent.press(view.getByLabelText('Set up'));
+  const view = await render(<PasskeyOfferSheet />);
+  await fireEvent.press(view.getByLabelText('Set up'));
   await view.findByText('Passkey added.');
   expect(JSON.parse(mem.mark8ly_passkey_offer_v1!).done).toBe(true);
 });
 
 it('goes back to the offer, silently, when the sheet is cancelled', async () => {
   mockRegister.mockRejectedValue(new ZitadelAuthError('cancelled', ''));
-  const view = render(<PasskeyOfferSheet />);
-  fireEvent.press(view.getByLabelText('Set up'));
+  const view = await render(<PasskeyOfferSheet />);
+  await fireEvent.press(view.getByLabelText('Set up'));
   await waitFor(() => expect(mockRegister).toHaveBeenCalled());
   expect(view.getByText('Sign in faster next time')).toBeTruthy();
   expect(view.queryByRole('alert')).toBeNull();
@@ -98,25 +98,25 @@ it('hides silently when the session is too old or passkeys are off', async () =>
   for (const code of ['reauthentication_required', 'http_404']) {
     mockDismiss.mockClear();
     mockRegister.mockRejectedValue(new ZitadelAuthError(code, 'never shown'));
-    const view = render(<PasskeyOfferSheet />);
-    fireEvent.press(view.getByLabelText('Set up'));
+    const view = await render(<PasskeyOfferSheet />);
+    await fireEvent.press(view.getByLabelText('Set up'));
     await waitFor(() => expect(mockDismiss).toHaveBeenCalled());
     expect(view.queryByRole('alert')).toBeNull();
-    view.unmount();
+    await view.unmount();
   }
 });
 
 it('says a passkey already exists on this device', async () => {
   mockRegister.mockRejectedValue({ error: 'CredentialAlreadyExists', message: '' });
-  const view = render(<PasskeyOfferSheet />);
-  fireEvent.press(view.getByLabelText('Set up'));
+  const view = await render(<PasskeyOfferSheet />);
+  await fireEvent.press(view.getByLabelText('Set up'));
   await view.findByText('You already have a passkey on this device.');
 });
 
 it('shows the generic copy for an unexpected failure', async () => {
   mockRegister.mockRejectedValue({ error: 'UnknownError', message: 'native detail' });
-  const view = render(<PasskeyOfferSheet />);
-  fireEvent.press(view.getByLabelText('Set up'));
+  const view = await render(<PasskeyOfferSheet />);
+  await fireEvent.press(view.getByLabelText('Set up'));
   await view.findByText('Something went wrong. Try again later.');
 });
 
@@ -124,10 +124,10 @@ it('shows the generic copy for an unexpected failure', async () => {
 // is now exactly as tall as what it shows, plus the grabber.
 it('sizes the sheet to its measured content', async () => {
   mockEligible.mockResolvedValue(true);
-  const { getByTestId } = render(<PasskeyOfferSheet />);
-  act(() => armPasskeyOffer());
+  const { getByTestId } = await render(<PasskeyOfferSheet />);
+  await act(() => armPasskeyOffer());
   await waitFor(() => expect(mockPresent).toHaveBeenCalled());
-  fireEvent(getByTestId('passkey-offer-content'), 'layout', { nativeEvent: { layout: { height: 220 } } });
+  await fireEvent(getByTestId('passkey-offer-content'), 'layout', { nativeEvent: { layout: { height: 220 } } });
   expect(mockSnapPoints).toHaveBeenLastCalledWith([244]);
 });
 
@@ -137,16 +137,16 @@ it('opens on request even after the offer was dismissed', async () => {
   mockEligible.mockResolvedValue(true);
   await recordDismissal(new Date());
   await recordDismissal(new Date());
-  render(<PasskeyOfferSheet />);
-  act(() => openPasskeySetup());
+  await render(<PasskeyOfferSheet />);
+  await act(() => openPasskeySetup());
   await waitFor(() => expect(mockPresent).toHaveBeenCalled());
 });
 
 it('says so when a passkey cannot be added to this account', async () => {
   mockEligible.mockResolvedValue(false);
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  render(<PasskeyOfferSheet />);
-  act(() => openPasskeySetup());
+  await render(<PasskeyOfferSheet />);
+  await act(() => openPasskeySetup());
   await waitFor(() => expect(alert).toHaveBeenCalled());
   expect(mockPresent).not.toHaveBeenCalled();
   alert.mockRestore();

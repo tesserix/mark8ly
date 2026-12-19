@@ -186,6 +186,7 @@ import {
   type RowActions,
 } from "../test-utils/swipe-convention";
 import type { Product } from "@repo/mobile-shared/api/types";
+import { composite } from "../test-utils/composite";
 
 function product(over: Partial<Product> = {}): Product {
   return {
@@ -222,8 +223,8 @@ beforeEach(() => {
 });
 
 /** Opens the long-press menu on a given row. */
-function longPress(getByTestId: (id: string) => unknown, id: string) {
-  fireEvent(getByTestId(`product-row-${id}`) as never, "longPress");
+async function longPress(getByTestId: (id: string) => unknown, id: string) {
+  await fireEvent(getByTestId(`product-row-${id}`) as never, "longPress");
 }
 
 /** Every mounted `ProductRow`, so its props can be read directly. */
@@ -254,21 +255,21 @@ function archiveConfirmButton(spy: jest.SpyInstance) {
 }
 
 describe("Products — header", () => {
-  it("titles the screen with the editorial collapsing header", () => {
-    const { getAllByText } = render(<ProductsScreen />);
+  it("titles the screen with the editorial collapsing header", async () => {
+    const { getAllByText } = await render(<ProductsScreen />);
     // CollapsingHeader mounts both the expanded and the collapsed layer.
     expect(getAllByText("Products").length).toBeGreaterThan(0);
     expect(getAllByText("CATALOGUE").length).toBeGreaterThan(0);
   });
 
-  it("carries the size of the filtered scope in the right slot", () => {
-    const { getByTestId } = render(<ProductsScreen />);
+  it("carries the size of the filtered scope in the right slot", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
     expect(getByTestId("products-count")).toHaveTextContent("3 total");
   });
 
-  it("counts the FILTERED scope, not a stale whole-catalogue number", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("filter-chip-active-target"));
+  it("counts the FILTERED scope, not a stale whole-catalogue number", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("filter-chip-active-target"));
     expect(getByTestId("products-count")).toHaveTextContent("1 total");
   });
 
@@ -285,16 +286,16 @@ describe("Products — header", () => {
    * Nothing else in this file can catch that: `meta.total` is normally
    * `rows.length` by construction, which makes the claim unfalsifiable.
    */
-  it("reports the size of the FILTER, not the number of rows it can show", () => {
+  it("reports the size of the FILTER, not the number of rows it can show", async () => {
     mockTotalOverride = 162;
-    const { getByTestId, UNSAFE_root } = render(<ProductsScreen />);
-    expect(productRows(UNSAFE_root)).toHaveLength(3);
+    const { getByTestId, container: unsafeContainer } = await render(<ProductsScreen />);
+    expect(productRows(composite(unsafeContainer))).toHaveLength(3);
     expect(getByTestId("products-count")).toHaveTextContent("162 total");
   });
 
-  it("hides the count on an empty catalogue rather than showing a zero", () => {
+  it("hides the count on an empty catalogue rather than showing a zero", async () => {
     mockProducts = [];
-    const { queryByTestId } = render(<ProductsScreen />);
+    const { queryByTestId } = await render(<ProductsScreen />);
     expect(queryByTestId("products-count")).toBeNull();
   });
 
@@ -307,22 +308,22 @@ describe("Products — header", () => {
   // `CollapsingHeader` derives its arithmetic from that same constant, so
   // deleting the (now removed) explicit prop left the assertion green. It
   // asserted a framework default.
-  it("keeps the count slot to the single line the header sizes for", () => {
-    const { getByTestId } = render(<ProductsScreen />);
+  it("keeps the count slot to the single line the header sizes for", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
     expect(getByTestId("products-count").props.numberOfLines).toBe(1);
   });
 
   // Products is a TAB ROOT: no `onBack`, no `leadingSlot`, therefore no nav
   // row and geometry identical to the two tab-root callers that shipped
   // before the back affordance existed.
-  it("renders no back affordance and therefore no nav row", () => {
-    const { queryByTestId } = render(<ProductsScreen />);
+  it("renders no back affordance and therefore no nav row", async () => {
+    const { queryByTestId } = await render(<ProductsScreen />);
     expect(queryByTestId("collapsing-header-nav-row")).toBeNull();
     expect(queryByTestId("collapsing-header-leading")).toBeNull();
   });
 
-  it("drives the header from the list's own scroll offset", () => {
-    const { getByTestId } = render(<ProductsScreen />);
+  it("drives the header from the list's own scroll offset", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
     const list = getByTestId("products-list");
     expect(list.props.onScroll).toBeTruthy();
     expect(list.props.scrollEventThrottle).toBe(16);
@@ -335,13 +336,13 @@ describe("Products — header", () => {
 });
 
 describe("Products — filters", () => {
-  it("offers an Archived filter chip", () => {
-    const { getByTestId } = render(<ProductsScreen />);
+  it("offers an Archived filter chip", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
     expect(getByTestId("filter-chip-archived")).toBeTruthy();
   });
 
-  it("renders the full filter set as pill chips", () => {
-    const { getByTestId } = render(<ProductsScreen />);
+  it("renders the full filter set as pill chips", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
     for (const key of ["all", "active", "draft", "archived"]) {
       expect(getByTestId(`filter-chip-${key}`)).toBeTruthy();
     }
@@ -350,33 +351,33 @@ describe("Products — filters", () => {
   // Without this the Archive action is one-way from the phone: the archived
   // product is absent from Active and Draft, and the merchant has no chip
   // that asks for it.
-  it("asks the backend for status=archived when that chip is tapped", () => {
-    const { getByTestId } = render(<ProductsScreen />);
+  it("asks the backend for status=archived when that chip is tapped", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
     mockListCalls.length = 0;
-    fireEvent.press(getByTestId("filter-chip-archived-target"));
+    await fireEvent.press(getByTestId("filter-chip-archived-target"));
     expect(mockListCalls).toContainEqual({ status: "archived" });
   });
 
-  it("finds the archived product again under that chip", () => {
-    const { getByTestId, queryByTestId } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("filter-chip-active-target"));
+  it("finds the archived product again under that chip", async () => {
+    const { getByTestId, queryByTestId } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("filter-chip-active-target"));
     expect(queryByTestId("product-row-p-archived")).toBeNull();
 
-    fireEvent.press(getByTestId("filter-chip-archived-target"));
+    await fireEvent.press(getByTestId("filter-chip-archived-target"));
     expect(getByTestId("product-row-p-archived")).toBeTruthy();
   });
 
-  it("fires the selection haptic on a filter change", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("filter-chip-archived-target"));
+  it("fires the selection haptic on a filter change", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("filter-chip-archived-target"));
     expect(adminHaptics.selectionChanged).toHaveBeenCalled();
   });
 });
 
 describe("Products — swipe", () => {
-  it("offers Activate on the LEADING edge for a draft product, in the accent tone", () => {
-    const { UNSAFE_root } = render(<ProductsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-p-draft")?.props as RowActions;
+  it("offers Activate on the LEADING edge for a draft product, in the accent tone", async () => {
+    const { container: unsafeContainer } = await render(<ProductsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-p-draft")?.props as RowActions;
     expect(row.leadingActions).toHaveLength(1);
     expect(row.leadingActions?.[0]).toMatchObject({
       key: "activate",
@@ -384,9 +385,9 @@ describe("Products — swipe", () => {
     });
   });
 
-  it("offers Set to draft on the TRAILING edge for an active product, in the NEUTRAL tone", () => {
-    const { UNSAFE_root } = render(<ProductsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-p-active")?.props as RowActions;
+  it("offers Set to draft on the TRAILING edge for an active product, in the NEUTRAL tone", async () => {
+    const { container: unsafeContainer } = await render(<ProductsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-p-active")?.props as RowActions;
     expect(row.trailingActions).toHaveLength(1);
     expect(row.trailingActions?.[0]).toMatchObject({ key: "draft", tone: "neutral" });
   });
@@ -394,21 +395,21 @@ describe("Products — swipe", () => {
   // Dismissive, not destructive: reversible, idempotent, and the trailing
   // edge is a POSITION not a tone. Painting it oxblood would tell a
   // merchant's thumb that unpublishing is as final as cancelling an order.
-  it("does not paint Set to draft as destructive", () => {
-    const { UNSAFE_root } = render(<ProductsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-p-active")?.props as RowActions;
+  it("does not paint Set to draft as destructive", async () => {
+    const { container: unsafeContainer } = await render(<ProductsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-p-active")?.props as RowActions;
     expect(row.trailingActions?.[0].tone).not.toBe(DESTRUCTIVE_TONE);
   });
 
-  it("offers no Activate on an already-active product", () => {
-    const { UNSAFE_root } = render(<ProductsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-p-active")?.props as RowActions;
+  it("offers no Activate on an already-active product", async () => {
+    const { container: unsafeContainer } = await render(<ProductsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-p-active")?.props as RowActions;
     expect(row.leadingActions ?? []).toHaveLength(0);
   });
 
-  it("offers no Set to draft on a product that is already a draft", () => {
-    const { UNSAFE_root } = render(<ProductsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-p-draft")?.props as RowActions;
+  it("offers no Set to draft on a product that is already a draft", async () => {
+    const { container: unsafeContainer } = await render(<ProductsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-p-draft")?.props as RowActions;
     expect(row.trailingActions ?? []).toHaveLength(0);
   });
 
@@ -417,9 +418,9 @@ describe("Products — swipe", () => {
   // direct route back. It gets no trailing Draft — the menu covers
   // archived → draft, and a second gesture on a row a merchant is recovering
   // is noise.
-  it("still offers Activate on an archived product — that is the way back", () => {
-    const { UNSAFE_root, getByTestId } = render(<ProductsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-p-archived")?.props as RowActions;
+  it("still offers Activate on an archived product — that is the way back", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<ProductsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-p-archived")?.props as RowActions;
     expect(row.leadingActions).toHaveLength(1);
     expect(row.leadingActions?.[0]).toMatchObject({
       key: "activate",
@@ -427,24 +428,24 @@ describe("Products — swipe", () => {
     });
     expect(row.trailingActions ?? []).toHaveLength(0);
 
-    fireEvent.press(getByTestId("swipe-p-archived-action-activate"));
+    await fireEvent.press(getByTestId("swipe-p-archived-action-activate"));
     expect(mockSetStatus.mock.calls[0][0]).toEqual({ id: "p-archived", status: "active" });
   });
 
-  it("holds the app-wide swipe convention on every row", () => {
-    const { UNSAFE_root } = render(<ProductsScreen />);
-    assertSwipeConvention(UNSAFE_root);
+  it("holds the app-wide swipe convention on every row", async () => {
+    const { container: unsafeContainer } = await render(<ProductsScreen />);
+    assertSwipeConvention(composite(unsafeContainer));
   });
 
-  it("never opts any action into full-swipe auto-fire", () => {
-    const { UNSAFE_root } = render(<ProductsScreen />);
-    assertNoAutoFire(UNSAFE_root);
+  it("never opts any action into full-swipe auto-fire", async () => {
+    const { container: unsafeContainer } = await render(<ProductsScreen />);
+    assertNoAutoFire(composite(unsafeContainer));
   });
 
   // Tone → paint, so a tone swap is caught at the pixel and not only at the
   // prop. Moss is this screen's ONE accent and it is spent on Activate.
-  it("paints Activate moss and Set to draft in the neutral sink", () => {
-    const { getByTestId } = render(<ProductsScreen />);
+  it("paints Activate moss and Set to draft in the neutral sink", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
     const activate = StyleSheet.flatten(
       getByTestId("swipe-p-draft-action-activate").props.style,
     );
@@ -454,16 +455,16 @@ describe("Products — swipe", () => {
     expect(draft.backgroundColor).not.toBe(theme.colors.danger);
   });
 
-  it("Activate sets the product active directly — the PATCH needs no extra input", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
+  it("Activate sets the product active directly — the PATCH needs no extra input", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
     expect(mockSetStatus).toHaveBeenCalledTimes(1);
     expect(mockSetStatus.mock.calls[0][0]).toEqual({ id: "p-draft", status: "active" });
   });
 
-  it("Set to draft unpublishes the product directly", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("swipe-p-active-action-draft"));
+  it("Set to draft unpublishes the product directly", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("swipe-p-active-action-draft"));
     expect(mockSetStatus).toHaveBeenCalledTimes(1);
     expect(mockSetStatus.mock.calls[0][0]).toEqual({ id: "p-active", status: "draft" });
   });
@@ -479,73 +480,73 @@ describe("Products — long-press menu", () => {
   // which carries the single- and multi-variant fixtures.
   const KEYS = ["edit", "price", "stock", "activate", "draft", "archive"];
 
-  it("always renders six items so the sheet never resizes", () => {
-    const { getByTestId, getAllByTestId, queryAllByTestId } = render(<ProductsScreen />);
+  it("always renders six items so the sheet never resizes", async () => {
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await render(<ProductsScreen />);
 
-    longPress(getByTestId, "p-active");
+    await longPress(getByTestId, "p-active");
     expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(6);
     for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
 
     // The same six on the state where MOST of them are illegal.
-    fireEvent.press(getByTestId("action-sheet-item-edit"));
+    await fireEvent.press(getByTestId("action-sheet-item-edit"));
     expect(queryAllByTestId(/^action-sheet-item-/)).toHaveLength(0);
-    longPress(getByTestId, "p-archived");
+    await longPress(getByTestId, "p-archived");
     expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(6);
     for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
   });
 
-  it("disables Activate on an already-active product rather than dropping it", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    longPress(getByTestId, "p-active");
+  it("disables Activate on an already-active product rather than dropping it", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await longPress(getByTestId, "p-active");
     expect(getByTestId("action-sheet-item-activate").props.accessibilityState.disabled).toBe(
       true,
     );
-    fireEvent.press(getByTestId("action-sheet-item-activate"));
+    await fireEvent.press(getByTestId("action-sheet-item-activate"));
     expect(mockSetStatus).not.toHaveBeenCalled();
   });
 
-  it("disables Set to draft on a product that is already a draft", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    longPress(getByTestId, "p-draft");
+  it("disables Set to draft on a product that is already a draft", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await longPress(getByTestId, "p-draft");
     expect(getByTestId("action-sheet-item-draft").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(getByTestId("action-sheet-item-draft"));
+    await fireEvent.press(getByTestId("action-sheet-item-draft"));
     expect(mockSetStatus).not.toHaveBeenCalled();
   });
 
-  it("disables Archive on a product that is already archived", () => {
+  it("disables Archive on a product that is already archived", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByTestId } = render(<ProductsScreen />);
-    longPress(getByTestId, "p-archived");
+    const { getByTestId } = await render(<ProductsScreen />);
+    await longPress(getByTestId, "p-archived");
     expect(getByTestId("action-sheet-item-archive").props.accessibilityState.disabled).toBe(
       true,
     );
-    fireEvent.press(getByTestId("action-sheet-item-archive"));
+    await fireEvent.press(getByTestId("action-sheet-item-archive"));
     expect(alertSpy).not.toHaveBeenCalled();
     expect(mockSetStatus).not.toHaveBeenCalled();
     alertSpy.mockRestore();
   });
 
-  it("re-activates an archived product from the menu", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    longPress(getByTestId, "p-archived");
-    fireEvent.press(getByTestId("action-sheet-item-activate"));
+  it("re-activates an archived product from the menu", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await longPress(getByTestId, "p-archived");
+    await fireEvent.press(getByTestId("action-sheet-item-activate"));
     expect(mockSetStatus).toHaveBeenCalledTimes(1);
     expect(mockSetStatus.mock.calls[0][0]).toEqual({ id: "p-archived", status: "active" });
   });
 
-  it("Edit opens the product detail screen", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    longPress(getByTestId, "p-active");
-    fireEvent.press(getByTestId("action-sheet-item-edit"));
+  it("Edit opens the product detail screen", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await longPress(getByTestId, "p-active");
+    await fireEvent.press(getByTestId("action-sheet-item-edit"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/products/p-active");
   });
 
   // Tone → paint, modelled on the swipe suite's own paint assertion: the old
   // version of this test only asserted the row EXISTED, so deleting
   // `tone: "danger"` left Archive sitting in default ink with the test green.
-  it("paints Archive as the destructive item, not merely labels it", () => {
-    const { getByText, getByTestId } = render(<ProductsScreen />);
-    longPress(getByTestId, "p-active");
+  it("paints Archive as the destructive item, not merely labels it", async () => {
+    const { getByText, getByTestId } = await render(<ProductsScreen />);
+    await longPress(getByTestId, "p-active");
     // Danger ink, the same treatment Orders' "Cancel order" carries.
     expect(StyleSheet.flatten(getByText("Archive").props.style).color).toBe(
       theme.colors.danger,
@@ -557,16 +558,16 @@ describe("Products — long-press menu", () => {
     );
   });
 
-  it("puts Archive behind a confirm and does not fire the mutation until it is accepted", () => {
+  it("puts Archive behind a confirm and does not fire the mutation until it is accepted", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByTestId } = render(<ProductsScreen />);
+    const { getByTestId } = await render(<ProductsScreen />);
 
-    longPress(getByTestId, "p-active");
-    fireEvent.press(getByTestId("action-sheet-item-archive"));
+    await longPress(getByTestId, "p-active");
+    await fireEvent.press(getByTestId("action-sheet-item-archive"));
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(mockSetStatus).not.toHaveBeenCalled();
 
-    act(() => archiveConfirmButton(alertSpy)?.onPress?.());
+    await act(() => archiveConfirmButton(alertSpy)?.onPress?.());
     expect(mockSetStatus).toHaveBeenCalledTimes(1);
     expect(mockSetStatus.mock.calls[0][0]).toEqual({ id: "p-active", status: "archived" });
     alertSpy.mockRestore();
@@ -574,12 +575,12 @@ describe("Products — long-press menu", () => {
 
   // Cancelling must be inert — it carries no onPress at all, so there is
   // nothing that could fire even by accident.
-  it("does nothing at all when the confirm is cancelled", () => {
+  it("does nothing at all when the confirm is cancelled", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByTestId } = render(<ProductsScreen />);
+    const { getByTestId } = await render(<ProductsScreen />);
 
-    longPress(getByTestId, "p-active");
-    fireEvent.press(getByTestId("action-sheet-item-archive"));
+    await longPress(getByTestId, "p-active");
+    await fireEvent.press(getByTestId("action-sheet-item-archive"));
 
     const buttons = alertSpy.mock.calls[0][2] as {
       text: string;
@@ -596,12 +597,12 @@ describe("Products — long-press menu", () => {
   // The copy is the only place the merchant is told Archive is reversible,
   // and it names the chip that reverses it. If the chip is ever removed this
   // sentence becomes a lie, so it is asserted rather than left to review.
-  it("tells the merchant where to find the product again", () => {
+  it("tells the merchant where to find the product again", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByTestId } = render(<ProductsScreen />);
+    const { getByTestId } = await render(<ProductsScreen />);
 
-    longPress(getByTestId, "p-active");
-    fireEvent.press(getByTestId("action-sheet-item-archive"));
+    await longPress(getByTestId, "p-active");
+    await fireEvent.press(getByTestId("action-sheet-item-archive"));
     expect(alertSpy.mock.calls[0][1]).toContain("Archived");
     expect(alertSpy.mock.calls[0][1]).toContain("Coogee Tote");
     alertSpy.mockRestore();
@@ -613,79 +614,79 @@ describe("Products — no optimistic hide", () => {
   // ["products", status, search] — the list refetches itself and is the
   // authority on its own contents. A local hide here would re-import the
   // watermark bug the Dashboard needed four rounds to fix.
-  it("leaves the row on screen after Activate", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
+  it("leaves the row on screen after Activate", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
     expect(getByTestId("product-row-p-draft")).toBeTruthy();
   });
 
-  it("suppresses BOTH the swipe and the long-press while that row's request is open", () => {
-    const { getByTestId, queryByTestId, UNSAFE_root } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
+  it("suppresses BOTH the swipe and the long-press while that row's request is open", async () => {
+    const { getByTestId, queryByTestId, container: unsafeContainer } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
 
-    expect(swipeRow(UNSAFE_root, "swipe-p-draft")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-p-draft")?.props.enabled).toBe(false);
     // The long-press half asserted DIRECTLY on the prop. This is the NEW half
     // of the guard for this screen family — `SwipeRow.enabled` does not reach
     // `onLongPress`, which is the whole reason the constraint exists — so it
     // gets the unambiguous assertion rather than the "no sheet appeared"
     // proxy (which passes whether the handler is absent or the event simply
     // never dispatched). The proxy is kept as a second line below.
-    expect(productRow(UNSAFE_root, "p-draft")?.props.onLongPress).toBeUndefined();
-    longPress(getByTestId, "p-draft");
+    expect(productRow(composite(unsafeContainer), "p-draft")?.props.onLongPress).toBeUndefined();
+    await longPress(getByTestId, "p-draft");
     expect(queryByTestId("action-sheet-item-archive")).toBeNull();
 
     // A DIFFERENT row is untouched — the guard is per row.
-    expect(swipeRow(UNSAFE_root, "swipe-p-active")?.props.enabled).not.toBe(false);
-    expect(productRow(UNSAFE_root, "p-active")?.props.onLongPress).toBeDefined();
-    longPress(getByTestId, "p-active");
+    expect(swipeRow(composite(unsafeContainer), "swipe-p-active")?.props.enabled).not.toBe(false);
+    expect(productRow(composite(unsafeContainer), "p-active")?.props.onLongPress).toBeDefined();
+    await longPress(getByTestId, "p-active");
     expect(getByTestId("action-sheet-item-archive")).toBeTruthy();
   });
 
-  it("re-enables the row once the mutation settles", () => {
-    const { getByTestId, UNSAFE_root } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
-    act(() => (mockSetStatus.mock.calls[0][1].onSuccess as () => void)());
+  it("re-enables the row once the mutation settles", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
+    await act(() => (mockSetStatus.mock.calls[0][1].onSuccess as () => void)());
 
-    expect(swipeRow(UNSAFE_root, "swipe-p-draft")?.props.enabled).not.toBe(false);
-    expect(productRow(UNSAFE_root, "p-draft")?.props.onLongPress).toBeDefined();
-    longPress(getByTestId, "p-draft");
+    expect(swipeRow(composite(unsafeContainer), "swipe-p-draft")?.props.enabled).not.toBe(false);
+    expect(productRow(composite(unsafeContainer), "p-draft")?.props.onLongPress).toBeDefined();
+    await longPress(getByTestId, "p-draft");
     expect(getByTestId("action-sheet-item-archive")).toBeTruthy();
   });
 
-  it("releases a row on failure too, so a failed action is retryable", () => {
-    const { getByTestId, UNSAFE_root } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
-    expect(swipeRow(UNSAFE_root, "swipe-p-draft")?.props.enabled).toBe(false);
+  it("releases a row on failure too, so a failed action is retryable", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
+    expect(swipeRow(composite(unsafeContainer), "swipe-p-draft")?.props.enabled).toBe(false);
 
-    act(() => (mockSetStatus.mock.calls[0][1].onError as (e: Error) => void)(new Error("500")));
-    expect(swipeRow(UNSAFE_root, "swipe-p-draft")?.props.enabled).not.toBe(false);
+    await act(() => (mockSetStatus.mock.calls[0][1].onError as (e: Error) => void)(new Error("500")));
+    expect(swipeRow(composite(unsafeContainer), "swipe-p-draft")?.props.enabled).not.toBe(false);
   });
 
   // `settleCallbacks` owns the haptics — the screen must not fire its own,
   // or every action buzzes twice.
-  it("fires the success and failure haptics exactly once each", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
-    act(() => (mockSetStatus.mock.calls[0][1].onSuccess as () => void)());
+  it("fires the success and failure haptics exactly once each", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
+    await act(() => (mockSetStatus.mock.calls[0][1].onSuccess as () => void)());
     expect(adminHaptics.actionSucceeded).toHaveBeenCalledTimes(1);
 
-    fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
-    act(() => (mockSetStatus.mock.calls[1][1].onError as (e: Error) => void)(new Error("x")));
+    await fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
+    await act(() => (mockSetStatus.mock.calls[1][1].onError as (e: Error) => void)(new Error("x")));
     expect(adminHaptics.actionFailed).toHaveBeenCalledTimes(1);
   });
 
-  it("guards two in-flight rows at once", () => {
-    const { getByTestId, UNSAFE_root } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
-    fireEvent.press(getByTestId("swipe-p-active-action-draft"));
+  it("guards two in-flight rows at once", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("swipe-p-draft-action-activate"));
+    await fireEvent.press(getByTestId("swipe-p-active-action-draft"));
 
     expect(mockSetStatus).toHaveBeenCalledTimes(2);
-    expect(swipeRow(UNSAFE_root, "swipe-p-draft")?.props.enabled).toBe(false);
-    expect(swipeRow(UNSAFE_root, "swipe-p-active")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-p-draft")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-p-active")?.props.enabled).toBe(false);
 
-    act(() => (mockSetStatus.mock.calls[0][1].onSuccess as () => void)());
-    expect(swipeRow(UNSAFE_root, "swipe-p-draft")?.props.enabled).not.toBe(false);
-    expect(swipeRow(UNSAFE_root, "swipe-p-active")?.props.enabled).toBe(false);
+    await act(() => (mockSetStatus.mock.calls[0][1].onSuccess as () => void)());
+    expect(swipeRow(composite(unsafeContainer), "swipe-p-draft")?.props.enabled).not.toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-p-active")?.props.enabled).toBe(false);
   });
 });
 
@@ -693,17 +694,17 @@ describe("Products — no optimistic hide", () => {
 // screen told a merchant with 162 products to "add your first product"
 // whenever a FILTER came back empty. Active and Draft had the same lie.
 describe("Products — empty states", () => {
-  it("offers to add a first product only on a genuinely empty catalogue", () => {
+  it("offers to add a first product only on a genuinely empty catalogue", async () => {
     mockProducts = [];
-    const { getByText } = render(<ProductsScreen />);
+    const { getByText } = await render(<ProductsScreen />);
     expect(getByText("No products yet")).toBeTruthy();
     expect(getByText("Add your first product to get started.")).toBeTruthy();
   });
 
-  it("does not claim an empty catalogue when a FILTER is simply empty", () => {
+  it("does not claim an empty catalogue when a FILTER is simply empty", async () => {
     mockProducts = [DRAFT, ACTIVE];
-    const { getByTestId, getByText, queryByText } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("filter-chip-archived-target"));
+    const { getByTestId, getByText, queryByText } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("filter-chip-archived-target"));
 
     expect(queryByText("Add your first product to get started.")).toBeNull();
     expect(getByText("No archived products right now.")).toBeTruthy();
@@ -713,16 +714,16 @@ describe("Products — empty states", () => {
   // or this copy, so this waits rather than asserting synchronously.
   it("points at the search term when the search is what came back empty", async () => {
     mockProducts = [];
-    const { getByLabelText, findByText } = render(<ProductsScreen />);
-    fireEvent.changeText(getByLabelText("Search products"), "zzz");
+    const { getByLabelText, findByText } = await render(<ProductsScreen />);
+    await fireEvent.changeText(getByLabelText("Search products"), "zzz");
     expect(await findByText("Try a different search term.")).toBeTruthy();
   });
 });
 
 describe("Products — rows", () => {
-  it("opens the product on tap", () => {
-    const { getByTestId } = render(<ProductsScreen />);
-    fireEvent.press(getByTestId("product-row-p-active"));
+  it("opens the product on tap", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("product-row-p-active"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/products/p-active");
   });
 
@@ -736,8 +737,8 @@ describe("Products — rows", () => {
    * "out_of_stock". The `-badge` testID exists to assert this pairing
    * without matching the row's whole label string.
    */
-  it("announces exactly the status its badge paints", () => {
-    const { getByTestId } = render(<ProductsScreen />);
+  it("announces exactly the status its badge paints", async () => {
+    const { getByTestId } = await render(<ProductsScreen />);
     expect(getByTestId("product-row-p-archived-badge").props.accessibilityLabel).toBe(
       "Status: Archived",
     );
@@ -747,9 +748,9 @@ describe("Products — rows", () => {
     expect(rowLabel).not.toContain("archived");
   });
 
-  it("keeps the FAB reachable for adding a product", () => {
-    const { getByLabelText } = render(<ProductsScreen />);
-    fireEvent.press(getByLabelText("Add new product"));
+  it("keeps the FAB reachable for adding a product", async () => {
+    const { getByLabelText } = await render(<ProductsScreen />);
+    await fireEvent.press(getByLabelText("Add new product"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/products/new");
   });
 });
@@ -768,28 +769,28 @@ describe("Products — rows", () => {
 describe("Products — pagination", () => {
   const PAGE_TWO_PRODUCT = product({ id: "p-page-two", title: "Bronte Beanie" });
 
-  it("renders rows from every loaded page, not only the first", () => {
+  it("renders rows from every loaded page, not only the first", async () => {
     mockExtraPages = [
       { data: [PAGE_TWO_PRODUCT], meta: { page: 2, page_size: 50, total: 4, total_pages: 2 } },
     ];
-    const { getByTestId, UNSAFE_root } = render(<ProductsScreen />);
-    expect(productRows(UNSAFE_root)).toHaveLength(4);
+    const { getByTestId, container: unsafeContainer } = await render(<ProductsScreen />);
+    expect(productRows(composite(unsafeContainer))).toHaveLength(4);
     expect(getByTestId("product-row-p-page-two")).toBeTruthy();
   });
 
-  it("asks for the next page when the list end is reached and one is available", () => {
+  it("asks for the next page when the list end is reached and one is available", async () => {
     mockHasNextPage = true;
-    const { getByTestId } = render(<ProductsScreen />);
+    const { getByTestId } = await render(<ProductsScreen />);
     getByTestId("products-list").props.onEndReached();
     expect(mockFetchNextPage).toHaveBeenCalledTimes(1);
   });
 
   // Without this, scrolling near the bottom while a page is already in
   // flight would queue a second request for the same page.
-  it("does not ask again while a page is already in flight", () => {
+  it("does not ask again while a page is already in flight", async () => {
     mockHasNextPage = true;
     mockIsFetchingNextPage = true;
-    const { getByTestId } = render(<ProductsScreen />);
+    const { getByTestId } = await render(<ProductsScreen />);
     getByTestId("products-list").props.onEndReached();
     expect(mockFetchNextPage).not.toHaveBeenCalled();
   });
@@ -797,9 +798,9 @@ describe("Products — pagination", () => {
   // The end of the list is a real state, not a request that just never
   // happens to return more rows — asking again would be a silent, endless
   // poll against a store that has nothing further to give.
-  it("does not ask again once every page has been loaded", () => {
+  it("does not ask again once every page has been loaded", async () => {
     mockHasNextPage = false;
-    const { getByTestId } = render(<ProductsScreen />);
+    const { getByTestId } = await render(<ProductsScreen />);
     getByTestId("products-list").props.onEndReached();
     expect(mockFetchNextPage).not.toHaveBeenCalled();
   });
@@ -808,28 +809,28 @@ describe("Products — pagination", () => {
   // the real end marker: present only while a page is actually in flight,
   // gone once it lands, so the merchant sees the list settle rather than
   // spin forever past the last row.
-  it("shows a loading footer only while the next page is actually in flight", () => {
+  it("shows a loading footer only while the next page is actually in flight", async () => {
     mockIsFetchingNextPage = true;
-    const { getByTestId } = render(<ProductsScreen />);
+    const { getByTestId } = await render(<ProductsScreen />);
     expect(getByTestId("products-list").props.ListFooterComponent).toBeTruthy();
   });
 
-  it("shows no loading footer once the fetch has settled", () => {
+  it("shows no loading footer once the fetch has settled", async () => {
     mockIsFetchingNextPage = false;
-    const { getByTestId } = render(<ProductsScreen />);
-    expect(getByTestId("products-list").props.ListFooterComponent).toBeNull();
+    const { getByTestId } = await render(<ProductsScreen />);
+    expect(getByTestId("products-list").props.ListFooterComponent).toBeUndefined();
   });
 
   // The count describes the FILTER's total, off the first page's own meta —
   // it must not grow as more pages load, or it stops meaning "how many
   // drafts do I have" and starts meaning "how many rows are on screen".
-  it("keeps the header count pinned to the first page's total as later pages load", () => {
+  it("keeps the header count pinned to the first page's total as later pages load", async () => {
     mockTotalOverride = 40;
     mockExtraPages = [
       { data: [PAGE_TWO_PRODUCT], meta: { page: 2, page_size: 50, total: 40, total_pages: 2 } },
     ];
-    const { getByTestId, UNSAFE_root } = render(<ProductsScreen />);
-    expect(productRows(UNSAFE_root)).toHaveLength(4);
+    const { getByTestId, container: unsafeContainer } = await render(<ProductsScreen />);
+    expect(productRows(composite(unsafeContainer))).toHaveLength(4);
     expect(getByTestId("products-count")).toHaveTextContent("40 total");
   });
 });
@@ -852,20 +853,20 @@ describe("Products — surfacing a failed status change", () => {
     return err;
   }
 
-  function failActivate(root: ReturnType<typeof render>, error: unknown) {
-    fireEvent.press(root.getByTestId("swipe-p-draft-action-activate"));
-    act(() => (mockSetStatus.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
+  async function failActivate(root: Awaited<ReturnType<typeof render>>, error: unknown) {
+    await fireEvent.press(root.getByTestId("swipe-p-draft-action-activate"));
+    await act(() => (mockSetStatus.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
   }
 
-  it("says nothing at all until something fails", () => {
-    const root = render(<ProductsScreen />);
-    fireEvent.press(root.getByTestId("swipe-p-draft-action-activate"));
+  it("says nothing at all until something fails", async () => {
+    const root = await render(<ProductsScreen />);
+    await fireEvent.press(root.getByTestId("swipe-p-draft-action-activate"));
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
-  it("names the action the merchant actually took", () => {
-    const root = render(<ProductsScreen />);
-    failActivate(root, new TypeError("Network request failed"));
+  it("names the action the merchant actually took", async () => {
+    const root = await render(<ProductsScreen />);
+    await failActivate(root, new TypeError("Network request failed"));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't activate this product",
     );
@@ -873,44 +874,44 @@ describe("Products — surfacing a failed status change", () => {
 
   // The swipe and the menu are two routes onto the same row, and Archive —
   // the one irreversible action — is menu-only. It must name itself too.
-  it("names Archive when the archive path is the one that failed", () => {
+  it("names Archive when the archive path is the one that failed", async () => {
     const alert = jest.spyOn(Alert, "alert");
-    const root = render(<ProductsScreen />);
-    longPress(root.getByTestId, "p-draft");
-    fireEvent.press(root.getByTestId("action-sheet-item-archive"));
+    const root = await render(<ProductsScreen />);
+    await longPress(root.getByTestId, "p-draft");
+    await fireEvent.press(root.getByTestId("action-sheet-item-archive"));
     archiveConfirmButton(alert)?.onPress?.();
-    act(() => (mockSetStatus.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(new Error("x")));
+    await act(() => (mockSetStatus.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(new Error("x")));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't archive this product",
     );
   });
 
-  it("prefers the server's own words over anything invented here", () => {
-    const root = render(<ProductsScreen />);
-    failActivate(root, apiError(409, "invalid_transition", "cannot transition from archived to active"));
+  it("prefers the server's own words over anything invented here", async () => {
+    const root = await render(<ProductsScreen />);
+    await failActivate(root, apiError(409, "invalid_transition", "cannot transition from archived to active"));
     // Verbatim — only a closing full stop is added, never a re-wording.
     expect(root.getByTestId("action-failure-detail")).toHaveTextContent(
       /cannot transition from archived to active/,
     );
   });
 
-  it("reads a dead network differently from a server refusal", () => {
-    const offline = render(<ProductsScreen />);
-    failActivate(offline, new TypeError("Network request failed"));
+  it("reads a dead network differently from a server refusal", async () => {
+    const offline = await render(<ProductsScreen />);
+    await failActivate(offline, new TypeError("Network request failed"));
     const offlineText = offline.getByTestId("action-failure-detail").props.children;
 
-    const refused = render(<ProductsScreen />);
-    failActivate(refused, apiError(403, "forbidden", "Forbidden"));
+    const refused = await render(<ProductsScreen />);
+    await failActivate(refused, apiError(403, "forbidden", "Forbidden"));
     expect(refused.getByTestId("action-failure-detail").props.children).not.toBe(offlineText);
   });
 
   // Triage is a queue. Two failures in quick succession must stay ONE
   // readable strip, not a pile the merchant has to dig through.
-  it("keeps two failures in a row down to one message", () => {
-    const root = render(<ProductsScreen />);
-    failActivate(root, new Error("x"));
-    fireEvent.press(root.getByTestId("swipe-p-active-action-draft"));
-    act(() => (mockSetStatus.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(new Error("x")));
+  it("keeps two failures in a row down to one message", async () => {
+    const root = await render(<ProductsScreen />);
+    await failActivate(root, new Error("x"));
+    await fireEvent.press(root.getByTestId("swipe-p-active-action-draft"));
+    await act(() => (mockSetStatus.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(new Error("x")));
 
     expect(root.getAllByTestId("action-failure-notice")).toHaveLength(1);
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
@@ -918,18 +919,18 @@ describe("Products — surfacing a failed status change", () => {
     );
   });
 
-  it("clears itself when the merchant dismisses it", () => {
-    const root = render(<ProductsScreen />);
-    failActivate(root, new Error("x"));
-    fireEvent.press(root.getByTestId("action-failure-dismiss"));
+  it("clears itself when the merchant dismisses it", async () => {
+    const root = await render(<ProductsScreen />);
+    await failActivate(root, new Error("x"));
+    await fireEvent.press(root.getByTestId("action-failure-dismiss"));
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
-  it("clears itself when a later action succeeds", () => {
-    const root = render(<ProductsScreen />);
-    failActivate(root, new Error("x"));
-    fireEvent.press(root.getByTestId("swipe-p-active-action-draft"));
-    act(() => (mockSetStatus.mock.calls.at(-1)?.[1].onSuccess as () => void)());
+  it("clears itself when a later action succeeds", async () => {
+    const root = await render(<ProductsScreen />);
+    await failActivate(root, new Error("x"));
+    await fireEvent.press(root.getByTestId("swipe-p-active-action-draft"));
+    await act(() => (mockSetStatus.mock.calls.at(-1)?.[1].onSuccess as () => void)());
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 });

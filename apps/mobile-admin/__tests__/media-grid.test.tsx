@@ -77,8 +77,8 @@ describe("computeReorderWrites", () => {
 describe("MediaGrid", () => {
   const noop = () => {};
 
-  it("marks the position-0 photo as the hero", () => {
-    const { getByLabelText } = render(
+  it("marks the position-0 photo as the hero", async () => {
+    const { getByLabelText } = await render(
       <MediaGrid
         media={UNSORTED as never}
         onReorder={noop}
@@ -90,9 +90,9 @@ describe("MediaGrid", () => {
     expect(getByLabelText("Photo 1, main image")).toBeTruthy();
   });
 
-  it("moving a photo left emits its new position", () => {
+  it("moving a photo left emits its new position", async () => {
     const onReorder = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <MediaGrid
         media={UNSORTED as never}
         onReorder={onReorder}
@@ -101,12 +101,12 @@ describe("MediaGrid", () => {
         onLongPress={noop}
       />,
     );
-    fireEvent.press(getByLabelText("Move photo 2 earlier"));
+    await fireEvent.press(getByLabelText("Move photo 2 earlier"));
     expect(onReorder).toHaveBeenCalledWith("b", 0);
   });
 
-  it("the first photo cannot move earlier", () => {
-    const { queryByLabelText } = render(
+  it("the first photo cannot move earlier", async () => {
+    const { queryByLabelText } = await render(
       <MediaGrid
         media={UNSORTED as never}
         onReorder={noop}
@@ -118,8 +118,8 @@ describe("MediaGrid", () => {
     expect(queryByLabelText("Move photo 1 earlier")).toBeNull();
   });
 
-  it("the last photo cannot move later", () => {
-    const { queryByLabelText } = render(
+  it("the last photo cannot move later", async () => {
+    const { queryByLabelText } = await render(
       <MediaGrid
         media={UNSORTED as never}
         onReorder={noop}
@@ -131,9 +131,9 @@ describe("MediaGrid", () => {
     expect(queryByLabelText("Move photo 3 later")).toBeNull();
   });
 
-  it("commits alt text on blur", () => {
+  it("commits alt text on blur", async () => {
     const onAltChange = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <MediaGrid
         media={[media("a", 0)] as never}
         onReorder={noop}
@@ -143,14 +143,14 @@ describe("MediaGrid", () => {
       />,
     );
     const input = getByLabelText("Alt text for photo 1");
-    fireEvent.changeText(input, "Linen robe, front");
-    fireEvent(input, "blur");
+    await fireEvent.changeText(input, "Linen robe, front");
+    await fireEvent(input, "blur");
     expect(onAltChange).toHaveBeenCalledWith("a", "Linen robe, front");
   });
 
-  it("does not re-commit unchanged alt text", () => {
+  it("does not re-commit unchanged alt text", async () => {
     const onAltChange = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <MediaGrid
         media={[media("a", 0, "Existing")] as never}
         onReorder={noop}
@@ -159,7 +159,7 @@ describe("MediaGrid", () => {
         onLongPress={noop}
       />,
     );
-    fireEvent(getByLabelText("Alt text for photo 1"), "blur");
+    await fireEvent(getByLabelText("Alt text for photo 1"), "blur");
     expect(onAltChange).not.toHaveBeenCalled();
   });
 });

@@ -316,7 +316,7 @@ export default function ReviewsScreen() {
             refreshControl={
               <RefreshControl
                 refreshing={isRefetching}
-                onRefresh={refetch}
+                onRefresh={() => void refetch()}
                 tintColor={theme.colors.text}
               />
             }
@@ -325,7 +325,7 @@ export default function ReviewsScreen() {
                 <View style={styles.footer}>
                   <ActivityIndicator size="small" color={theme.colors.text} />
                 </View>
-              ) : null
+              ) : undefined
             }
             ListEmptyComponent={
               <EmptyState

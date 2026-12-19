@@ -104,6 +104,7 @@ import { SegmentRow } from "@/components/marketing/SegmentRow";
 import { theme } from "@/lib/theme";
 import { swipeRows, type Root } from "../test-utils/swipe-convention";
 import type { Segment } from "@repo/mobile-shared/api/types";
+import { composite } from "../test-utils/composite";
 
 function segment(over: Partial<Segment> = {}): Segment {
   return {
@@ -140,8 +141,8 @@ beforeEach(() => {
   mockState.isError = false;
 });
 
-function longPress(getByTestId: (id: string) => unknown, id: string) {
-  fireEvent(getByTestId(`segment-row-${id}`) as never, "longPress");
+async function longPress(getByTestId: (id: string) => unknown, id: string) {
+  await fireEvent(getByTestId(`segment-row-${id}`) as never, "longPress");
 }
 
 /**
@@ -157,40 +158,40 @@ function segmentRow(root: Root, id: string) {
 }
 
 /** Drives the destructive button of the Nth confirm, found by STYLE not index. */
-function acceptConfirm(spy: jest.SpyInstance, call = 0) {
+async function acceptConfirm(spy: jest.SpyInstance, call = 0) {
   const buttons = spy.mock.calls[call][2] as { style?: string; onPress?: () => void }[];
   const destructive = buttons.find((b) => b.style === "destructive");
   expect(destructive).toBeDefined();
-  act(() => destructive?.onPress?.());
+  await act(async () => destructive?.onPress?.());
 }
 
 describe("Segments — the collapsing header", () => {
-  it("replaces BackHeader with a CollapsingHeader carrying the eyebrow and title", () => {
-    const { getByTestId, getAllByText } = render(<SegmentsScreen />);
+  it("replaces BackHeader with a CollapsingHeader carrying the eyebrow and title", async () => {
+    const { getByTestId, getAllByText } = await render(<SegmentsScreen />);
     expect(getByTestId("collapsing-header")).toBeTruthy();
     expect(getAllByText("Segments")).toHaveLength(2);
     expect(getAllByText("MARKETING")).toHaveLength(1);
   });
 
-  it("keeps a back affordance, and it navigates back", () => {
-    const { getByLabelText } = render(<SegmentsScreen />);
-    fireEvent.press(getByLabelText("Go back"));
+  it("keeps a back affordance, and it navigates back", async () => {
+    const { getByLabelText } = await render(<SegmentsScreen />);
+    await fireEvent.press(getByLabelText("Go back"));
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
-  it("gives the chevron its own nav row rather than indenting the title", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
+  it("gives the chevron its own nav row rather than indenting the title", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
     expect(getByTestId("collapsing-header-nav-row")).toBeTruthy();
   });
 
-  it("keeps the New segment action in the trailing slot", () => {
-    const { getByLabelText } = render(<SegmentsScreen />);
-    fireEvent.press(getByLabelText("New segment"));
+  it("keeps the New segment action in the trailing slot", async () => {
+    const { getByLabelText } = await render(<SegmentsScreen />);
+    await fireEvent.press(getByLabelText("New segment"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/segments/new");
   });
 
-  it("drives the header from an animated list, throttled at 16ms", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
+  it("drives the header from an animated list, throttled at 16ms", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
     const list = getByTestId("segments-list");
     expect(list.props.onScroll).toEqual(expect.any(Function));
     expect(list.props.scrollEventThrottle).toBe(16);
@@ -202,8 +203,8 @@ describe("Segments — the collapsing header", () => {
    * axis to filter on, so a strip here could only ever hold a single "All"
    * pill — 40pt of chrome that filters nothing.
    */
-  it("renders no filter chips at all — the resource has no status axis", () => {
-    const { queryByTestId } = render(<SegmentsScreen />);
+  it("renders no filter chips at all — the resource has no status axis", async () => {
+    const { queryByTestId } = await render(<SegmentsScreen />);
     expect(queryByTestId("filter-chips-block")).toBeNull();
   });
 });
@@ -211,34 +212,34 @@ describe("Segments — the collapsing header", () => {
 describe("Segments — the long-press menu", () => {
   const KEYS = ["edit", "delete"];
 
-  it("renders exactly two items", () => {
-    const { getByTestId, getAllByTestId, queryAllByTestId } = render(<SegmentsScreen />);
+  it("renders exactly two items", async () => {
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await render(<SegmentsScreen />);
     for (const id of ["seg-summer", "seg-lapsed"]) {
-      longPress(getByTestId, id);
+      await longPress(getByTestId, id);
       expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(2);
       for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
-      fireEvent.press(getByTestId("action-sheet-item-edit"));
+      await fireEvent.press(getByTestId("action-sheet-item-edit"));
       expect(queryAllByTestId(/^action-sheet-item-/)).toHaveLength(0);
     }
   });
 
-  it("titles the sheet with the segment's own name", () => {
-    const { getByTestId, getAllByText } = render(<SegmentsScreen />);
+  it("titles the sheet with the segment's own name", async () => {
+    const { getByTestId, getAllByText } = await render(<SegmentsScreen />);
     const rowOnly = getAllByText("Summer buyers").length;
-    longPress(getByTestId, "seg-summer");
+    await longPress(getByTestId, "seg-summer");
     expect(getAllByText("Summer buyers")).toHaveLength(rowOnly + 1);
   });
 
-  it("opens the segment detail from Edit", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
-    longPress(getByTestId, "seg-lapsed");
-    fireEvent.press(getByTestId("action-sheet-item-edit"));
+  it("opens the segment detail from Edit", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
+    await longPress(getByTestId, "seg-lapsed");
+    await fireEvent.press(getByTestId("action-sheet-item-edit"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/segments/seg-lapsed");
   });
 
-  it("offers no Duplicate item (no endpoint exists)", () => {
-    const { getByTestId, getAllByTestId, queryByText } = render(<SegmentsScreen />);
-    longPress(getByTestId, "seg-summer");
+  it("offers no Duplicate item (no endpoint exists)", async () => {
+    const { getByTestId, getAllByTestId, queryByText } = await render(<SegmentsScreen />);
+    await longPress(getByTestId, "seg-summer");
     const keys = getAllByTestId(/^action-sheet-item-/).map(
       (el) => (el.props as { testID: string }).testID,
     );
@@ -252,20 +253,20 @@ describe("Segments — the long-press menu", () => {
    * server holds the fact and refuses with a 409 that names the count. A
    * greyed-out Delete here would be wrong roughly as often as it was right.
    */
-  it("leaves Delete enabled on every segment — only the server knows", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
+  it("leaves Delete enabled on every segment — only the server knows", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
     for (const id of ["seg-summer", "seg-lapsed"]) {
-      longPress(getByTestId, id);
+      await longPress(getByTestId, id);
       expect(getByTestId("action-sheet-item-delete").props.accessibilityState.disabled).toBe(
         false,
       );
-      fireEvent.press(getByTestId("action-sheet-item-edit"));
+      await fireEvent.press(getByTestId("action-sheet-item-edit"));
     }
   });
 
-  it("paints Delete as the destructive item, not merely labels it", () => {
-    const { getByText, getByTestId } = render(<SegmentsScreen />);
-    longPress(getByTestId, "seg-summer");
+  it("paints Delete as the destructive item, not merely labels it", async () => {
+    const { getByText, getByTestId } = await render(<SegmentsScreen />);
+    await longPress(getByTestId, "seg-summer");
     expect(StyleSheet.flatten(getByText("Delete").props.style).color).toBe(theme.colors.danger);
     expect(StyleSheet.flatten(getByText("Edit").props.style)?.color).not.toBe(
       theme.colors.danger,
@@ -280,28 +281,28 @@ describe("Segments — Delete is confirmed before it fires", () => {
   });
   afterEach(() => alertSpy.mockRestore());
 
-  it("does not fire the mutation until the confirm is accepted", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
-    longPress(getByTestId, "seg-summer");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
+  it("does not fire the mutation until the confirm is accepted", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
+    await longPress(getByTestId, "seg-summer");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it("names the segment in the confirm and states the delete is permanent", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
-    longPress(getByTestId, "seg-summer");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
+  it("names the segment in the confirm and states the delete is permanent", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
+    await longPress(getByTestId, "seg-summer");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
     expect(alertSpy.mock.calls[0][0]).toBe("Delete segment?");
     expect(alertSpy.mock.calls[0][1]).toContain("Summer buyers");
     expect(alertSpy.mock.calls[0][1]).toContain("permanently deleted");
     expect(alertSpy.mock.calls[0][1]).toContain("cannot be undone");
   });
 
-  it("offers a Cancel with no handler at all", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
-    longPress(getByTestId, "seg-summer");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
+  it("offers a Cancel with no handler at all", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
+    await longPress(getByTestId, "seg-summer");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
     const buttons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => void }[];
     const cancel = buttons.find((b) => b.text === "Cancel");
     expect(cancel).toBeDefined();
@@ -309,30 +310,30 @@ describe("Segments — Delete is confirmed before it fires", () => {
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it("sends the delete with just the segment id once accepted", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
-    longPress(getByTestId, "seg-lapsed");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
-    acceptConfirm(alertSpy);
+  it("sends the delete with just the segment id once accepted", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
+    await longPress(getByTestId, "seg-lapsed");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
+    await acceptConfirm(alertSpy);
     expect(mockDelete).toHaveBeenCalledTimes(1);
     expect(mockDelete.mock.calls[0][0]).toBe("seg-lapsed");
   });
 
   // No optimistic hide: `useDeleteSegment` invalidates ["segments"] AND
   // ["campaigns"], so the refetch is authoritative about the list's contents.
-  it("leaves the row on screen until the refetch removes it", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
-    longPress(getByTestId, "seg-lapsed");
-    fireEvent.press(getByTestId("action-sheet-item-delete"));
-    acceptConfirm(alertSpy);
+  it("leaves the row on screen until the refetch removes it", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
+    await longPress(getByTestId, "seg-lapsed");
+    await fireEvent.press(getByTestId("action-sheet-item-delete"));
+    await acceptConfirm(alertSpy);
     expect(getByTestId("segment-row-seg-lapsed")).toBeTruthy();
   });
 });
 
 describe("Segments — no swipe", () => {
-  it("mounts no SwipeRow on any row", () => {
-    const { UNSAFE_root } = render(<SegmentsScreen />);
-    expect(swipeRows(UNSAFE_root)).toHaveLength(0);
+  it("mounts no SwipeRow on any row", async () => {
+    const { container: unsafeContainer } = await render(<SegmentsScreen />);
+    expect(swipeRows(composite(unsafeContainer))).toHaveLength(0);
   });
 });
 
@@ -341,43 +342,43 @@ describe("Segments — in-flight rows", () => {
   beforeEach(() => {
     alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
-  afterEach(() => alertSpy.mockRestore());
+  afterEach(async () => alertSpy.mockRestore());
 
-  function fireDelete(root: ReturnType<typeof render>, id: string) {
-    longPress(root.getByTestId, id);
-    fireEvent.press(root.getByTestId("action-sheet-item-delete"));
-    acceptConfirm(alertSpy, alertSpy.mock.calls.length - 1);
+  async function fireDelete(root: Awaited<ReturnType<typeof render>>, id: string) {
+    await longPress(root.getByTestId, id);
+    await fireEvent.press(root.getByTestId("action-sheet-item-delete"));
+    await acceptConfirm(alertSpy, alertSpy.mock.calls.length - 1);
   }
 
-  it("suppresses long-press while that segment's own request is open", () => {
-    const root = render(<SegmentsScreen />);
-    fireDelete(root, "seg-lapsed");
-    expect(segmentRow(root.UNSAFE_root, "seg-lapsed")?.props.onLongPress).toBeUndefined();
-    expect(segmentRow(root.UNSAFE_root, "seg-summer")?.props.onLongPress).toBeDefined();
+  it("suppresses long-press while that segment's own request is open", async () => {
+    const root = await render(<SegmentsScreen />);
+    await fireDelete(root, "seg-lapsed");
+    expect(await segmentRow(composite(root.container), "seg-lapsed")?.props.onLongPress).toBeUndefined();
+    expect(await segmentRow(composite(root.container), "seg-summer")?.props.onLongPress).toBeDefined();
   });
 
-  it("re-arms the row once the mutation settles", () => {
-    const root = render(<SegmentsScreen />);
-    fireDelete(root, "seg-lapsed");
-    act(() => (mockDelete.mock.calls[0][1].onSuccess as () => void)());
-    expect(segmentRow(root.UNSAFE_root, "seg-lapsed")?.props.onLongPress).toBeDefined();
+  it("re-arms the row once the mutation settles", async () => {
+    const root = await render(<SegmentsScreen />);
+    await fireDelete(root, "seg-lapsed");
+    await act(() => (mockDelete.mock.calls[0][1].onSuccess as () => void)());
+    expect(await segmentRow(composite(root.container), "seg-lapsed")?.props.onLongPress).toBeDefined();
   });
 
-  it("releases the row on a refusal too, so the merchant can act on the reason", () => {
-    const root = render(<SegmentsScreen />);
-    fireDelete(root, "seg-summer");
-    act(() => (mockDelete.mock.calls[0][1].onError as (e?: unknown) => void)(new Error("x")));
-    expect(segmentRow(root.UNSAFE_root, "seg-summer")?.props.onLongPress).toBeDefined();
+  it("releases the row on a refusal too, so the merchant can act on the reason", async () => {
+    const root = await render(<SegmentsScreen />);
+    await fireDelete(root, "seg-summer");
+    await act(() => (mockDelete.mock.calls[0][1].onError as (e?: unknown) => void)(new Error("x")));
+    expect(await segmentRow(composite(root.container), "seg-summer")?.props.onLongPress).toBeDefined();
   });
 
-  it("fires the success and failure haptics exactly once each", () => {
-    const root = render(<SegmentsScreen />);
-    fireDelete(root, "seg-lapsed");
-    act(() => (mockDelete.mock.calls[0][1].onSuccess as () => void)());
+  it("fires the success and failure haptics exactly once each", async () => {
+    const root = await render(<SegmentsScreen />);
+    await fireDelete(root, "seg-lapsed");
+    await act(() => (mockDelete.mock.calls[0][1].onSuccess as () => void)());
     expect(adminHaptics.actionSucceeded).toHaveBeenCalledTimes(1);
 
-    fireDelete(root, "seg-summer");
-    act(() => (mockDelete.mock.calls[1][1].onError as (e?: unknown) => void)(new Error("x")));
+    await fireDelete(root, "seg-summer");
+    await act(() => (mockDelete.mock.calls[1][1].onError as (e?: unknown) => void)(new Error("x")));
     expect(adminHaptics.actionFailed).toHaveBeenCalledTimes(1);
   });
 });
@@ -406,24 +407,24 @@ describe("Segments — surfacing a refused delete", () => {
     return err;
   }
 
-  function failDelete(root: ReturnType<typeof render>, error: unknown) {
-    longPress(root.getByTestId, "seg-summer");
-    fireEvent.press(root.getByTestId("action-sheet-item-delete"));
-    acceptConfirm(alertSpy, alertSpy.mock.calls.length - 1);
-    act(() => (mockDelete.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
+  async function failDelete(root: Awaited<ReturnType<typeof render>>, error: unknown) {
+    await longPress(root.getByTestId, "seg-summer");
+    await fireEvent.press(root.getByTestId("action-sheet-item-delete"));
+    await acceptConfirm(alertSpy, alertSpy.mock.calls.length - 1);
+    await act(() => (mockDelete.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
   }
 
-  it("says nothing until something fails", () => {
-    const root = render(<SegmentsScreen />);
-    longPress(root.getByTestId, "seg-lapsed");
-    fireEvent.press(root.getByTestId("action-sheet-item-delete"));
-    acceptConfirm(alertSpy);
+  it("says nothing until something fails", async () => {
+    const root = await render(<SegmentsScreen />);
+    await longPress(root.getByTestId, "seg-lapsed");
+    await fireEvent.press(root.getByTestId("action-sheet-item-delete"));
+    await acceptConfirm(alertSpy);
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
-  it("names what the merchant tried", () => {
-    const root = render(<SegmentsScreen />);
-    failDelete(root, new TypeError("Network request failed"));
+  it("names what the merchant tried", async () => {
+    const root = await render(<SegmentsScreen />);
+    await failDelete(root, new TypeError("Network request failed"));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't delete this segment",
     );
@@ -435,11 +436,11 @@ describe("Segments — surfacing a refused delete", () => {
    * re-derive it from — so generic copy here would throw away the one part
    * the merchant can act on.
    */
-  it("surfaces the pre-check's counted reason verbatim on 409 segment_in_use", () => {
-    const root = render(<SegmentsScreen />);
-    failDelete(
+  it("surfaces the pre-check's counted reason verbatim on 409 segment_in_use", async () => {
+    const root = await render(<SegmentsScreen />);
+    await failDelete(
       root,
-      apiError(
+      await apiError(
         409,
         "segment_in_use",
         "segment is still used by 1 campaign and cannot be deleted",
@@ -453,11 +454,11 @@ describe("Segments — surfacing a refused delete", () => {
     );
   });
 
-  it("pluralises from the server, never from the client", () => {
-    const root = render(<SegmentsScreen />);
-    failDelete(
+  it("pluralises from the server, never from the client", async () => {
+    const root = await render(<SegmentsScreen />);
+    await failDelete(
       root,
-      apiError(
+      await apiError(
         409,
         "segment_in_use",
         "segment is still used by 2 campaigns and cannot be deleted",
@@ -475,11 +476,11 @@ describe("Segments — surfacing a refused delete", () => {
    * both must reach the screen unaltered — a client that only handled the
    * counted form would fall back to generic copy for the TOCTOU race.
    */
-  it("surfaces the FK path's uncounted reason verbatim too", () => {
-    const root = render(<SegmentsScreen />);
-    failDelete(
+  it("surfaces the FK path's uncounted reason verbatim too", async () => {
+    const root = await render(<SegmentsScreen />);
+    await failDelete(
       root,
-      apiError(
+      await apiError(
         409,
         "segment_in_use",
         "segment is still used by at least one campaign and cannot be deleted",
@@ -490,60 +491,60 @@ describe("Segments — surfacing a refused delete", () => {
     );
   });
 
-  it("distinguishes an unreachable server from a refusal", () => {
-    const root = render(<SegmentsScreen />);
-    failDelete(root, new TypeError("Network request failed"));
+  it("distinguishes an unreachable server from a refusal", async () => {
+    const root = await render(<SegmentsScreen />);
+    await failDelete(root, new TypeError("Network request failed"));
     expect(root.getByTestId("action-failure-detail")).toHaveTextContent(/reach the server/i);
   });
 
-  it("keeps two failures down to one readable message", () => {
-    const root = render(<SegmentsScreen />);
-    failDelete(root, new Error("x"));
-    failDelete(root, new Error("x"));
+  it("keeps two failures down to one readable message", async () => {
+    const root = await render(<SegmentsScreen />);
+    await failDelete(root, new Error("x"));
+    await failDelete(root, new Error("x"));
     expect(root.getAllByTestId("action-failure-notice")).toHaveLength(1);
   });
 
-  it("clears itself on dismiss", () => {
-    const root = render(<SegmentsScreen />);
-    failDelete(root, new Error("x"));
-    fireEvent.press(root.getByTestId("action-failure-dismiss"));
+  it("clears itself on dismiss", async () => {
+    const root = await render(<SegmentsScreen />);
+    await failDelete(root, new Error("x"));
+    await fireEvent.press(root.getByTestId("action-failure-dismiss"));
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
   // The segment is still there afterwards — nothing was destroyed, and the
   // merchant's next move is to retarget the campaign, not to hunt for a row.
-  it("leaves the refused segment in the list", () => {
-    const root = render(<SegmentsScreen />);
-    failDelete(root, apiError(409, "segment_in_use", "segment is still used by 1 campaign and cannot be deleted"));
+  it("leaves the refused segment in the list", async () => {
+    const root = await render(<SegmentsScreen />);
+    await failDelete(root, await apiError(409, "segment_in_use", "segment is still used by 1 campaign and cannot be deleted"));
     expect(root.getByTestId("segment-row-seg-summer")).toBeTruthy();
   });
 });
 
 describe("Segments — list states", () => {
-  it("opens the segment on tap", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
-    fireEvent.press(getByTestId("segment-row-seg-summer"));
+  it("opens the segment on tap", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
+    await fireEvent.press(getByTestId("segment-row-seg-summer"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/marketing/segments/seg-summer");
   });
 
-  it("tells a screen-reader user the row has more actions", () => {
-    const { getByTestId } = render(<SegmentsScreen />);
+  it("tells a screen-reader user the row has more actions", async () => {
+    const { getByTestId } = await render(<SegmentsScreen />);
     expect(getByTestId("segment-row-seg-summer").props.accessibilityHint).toBe(
       "Long press for more actions",
     );
   });
 
-  it("shows a left-aligned empty state when there are no segments", () => {
+  it("shows a left-aligned empty state when there are no segments", async () => {
     mockState.segments = [];
-    const { getByText } = render(<SegmentsScreen />);
+    const { getByText } = await render(<SegmentsScreen />);
     expect(getByText("No segments yet")).toBeTruthy();
   });
 
-  it("offers a retry when the list fails to load", () => {
+  it("offers a retry when the list fails to load", async () => {
     mockState.segments = [];
     mockState.isError = true;
-    const { getByText } = render(<SegmentsScreen />);
-    fireEvent.press(getByText("Try again"));
+    const { getByText } = await render(<SegmentsScreen />);
+    await fireEvent.press(getByText("Try again"));
     expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
-import { View, Alert, RefreshControl, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Alert, Linking, RefreshControl, StyleSheet, ActivityIndicator } from "react-native";
+import { getEnv } from "@repo/mobile-shared/config/env";
 import { useRouter } from "expo-router";
 import { Check, FileText, Plus } from "lucide-react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
@@ -610,6 +611,19 @@ export default function ProductsScreen() {
                     : activeFilter !== "all"
                       ? `No ${activeFilter} products right now.`
                       : "Add your first product to get started."
+                }
+                // Only on a genuinely empty catalogue; the web page checks the role.
+                action={
+                  debouncedSearch || activeFilter !== "all"
+                    ? undefined
+                    : {
+                        label: "Ask us to set it up",
+                        onPress: () => {
+                          void Promise.resolve(
+                            Linking.openURL(`${getEnv().adminWebUrl}/support/assisted-setup`),
+                          ).catch(() => Alert.alert("Couldn't open", "Open admin.mark8ly.com in your browser."));
+                        },
+                      }
                 }
               />
             }

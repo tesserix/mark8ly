@@ -1,6 +1,8 @@
 import { noAccess } from "@/components/layout/NoAccess";
 import Link from "next/link";
 
+import { canView } from "@/lib/auth/page-access";
+import { assistedSetupCopy } from "@/lib/copy/assistedSetup";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getArticles } from "@/lib/help";
 import { HelpSearch } from "@/components/support/HelpSearch";
@@ -66,6 +68,11 @@ export default async function HelpCenterPage() {
           Mark8ly.
         </p>
         <HelpSearch articles={articles} />
+        {canView(role, assistedSetupCopy.href) && (
+          <Link href={assistedSetupCopy.href} className="inline-block text-sm font-medium text-[color:var(--moss-700)] underline-offset-4 hover:underline">
+            {assistedSetupCopy.helpLink}
+          </Link>
+        )}
       </header>
 
       <HowToVideosSection videos={videos} />

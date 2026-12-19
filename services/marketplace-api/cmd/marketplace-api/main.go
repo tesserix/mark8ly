@@ -362,6 +362,13 @@ func main() {
 			log.Error("otel shutdown", "err", err)
 		}
 	}()
+	// Error reporting: panics and 5xx answers go to Sentry when SENTRY_DSN is set.
+	// A bad DSN must not stop the API: it serves without error reporting and says so.
+	if on, err := observability.InitSentry(cfg.SentryDSN); err != nil {
+		log.Error("sentry init failed; errors are not reported", "err", err)
+	} else if on {
+		log.Info("sentry: reporting errors")
+	}
 
 	// The platform console's IAM caller identity on AWS; nil (platform admin
 	// surface inert, 503) when PLATFORM_FEDERATION_ROLE_ARN is unset.

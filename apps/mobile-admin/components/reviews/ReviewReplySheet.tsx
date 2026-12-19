@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { View, Pressable, ActivityIndicator, StyleSheet } from "react-native";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { Text, FieldInput } from "@/components/ui";
+import { Text, FieldInput, SheetNavSpacer } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { controlShape, sheetChrome } from "@/lib/material";
 
@@ -103,6 +103,7 @@ export const ReviewReplySheet = forwardRef<ReviewReplySheetHandle, ReviewReplySh
               )}
             </Pressable>
           </View>
+          <SheetNavSpacer />
         </View>
       </BottomSheetModal>
     );

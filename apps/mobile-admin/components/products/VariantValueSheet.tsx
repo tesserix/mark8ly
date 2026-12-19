@@ -21,7 +21,7 @@ import {
   BottomSheetScrollView,
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
-import { FieldInput, Text } from "@/components/ui";
+import { FieldInput, Text, SheetNavSpacer } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { formatMoney } from "@/lib/money";
 import type { Product, ProductVariant } from "@repo/mobile-shared/api/types";
@@ -235,6 +235,7 @@ export function VariantValueSheet({
             onCancel={() => modalRef.current?.dismiss()}
           />
         ) : null}
+        <SheetNavSpacer />
       </ScrollBody>
     </BottomSheetModal>
   );

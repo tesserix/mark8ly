@@ -65,3 +65,4 @@ export type { GroupedListProps, GroupedListSection } from "./GroupedList";
 export { GroupedRow } from "./GroupedRow";
 export type { GroupedRowProps } from "./GroupedRow";
 export { Switch } from "./Switch";
+export { SheetNavSpacer } from "./SheetNavSpacer";

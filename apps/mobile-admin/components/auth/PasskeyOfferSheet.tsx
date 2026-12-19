@@ -12,7 +12,7 @@ import { ZitadelAuthError } from "@repo/mobile-shared/auth/zitadel-client";
 import { useEnvironment } from "@repo/mobile-shared/config/env";
 import { SheetActionButton, SheetActions, Text } from "@/components/ui";
 import { theme } from "@/lib/theme";
-import { sheetChrome } from "@/lib/material";
+import { SHEET_HANDLE_HEIGHT, sheetChrome } from "@/lib/material";
 import { passkeyAttestation, passkeyErrorCode, passkeyPlatform, passkeySupported } from "@/lib/passkey";
 import {
   markPasskeyDone,
@@ -32,8 +32,8 @@ const Backdrop = BottomSheetBackdrop as unknown as ComponentType<
     style?: StyleProp<ViewStyle>;
   }
 >;
-// gorhom's grabber area above the content (same value as ActionSheet).
-const HANDLE_HEIGHT = 24;
+// The sheet's grabber area above the content (shared with sheetChrome).
+const HANDLE_HEIGHT = SHEET_HANDLE_HEIGHT;
 
 const ScrollBody = BottomSheetScrollView as unknown as ComponentType<{
   contentContainerStyle?: StyleProp<ViewStyle>;

@@ -15,7 +15,7 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 import { AlertTriangle, X } from "lucide-react-native";
-import { Text, FieldInput, IconButton } from "@/components/ui";
+import { Text, FieldInput, IconButton, SheetNavSpacer } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { DISCLOSURE_EASING, DISCLOSURE_EXIT_DURATION } from "./disclosure-motion";
 import type { UpdateProductOptionBody } from "@repo/mobile-shared/api/products";
@@ -207,6 +207,7 @@ export const OptionBuilderSheet = forwardRef<OptionBuilderSheetHandle, OptionBui
               </Text>
             </Pressable>
           </View>
+          <SheetNavSpacer />
         </ScrollBody>
       </BottomSheetModal>
     );

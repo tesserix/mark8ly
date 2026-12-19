@@ -328,3 +328,31 @@ describe("step-by-step delivery setup", () => {
     expect(screen.getByRole("radio", { name: "Mark8ly couriers" })).toBeChecked();
   });
 });
+
+it.each(["test", "live"] as const)("offers a direct Easyship setup step in %s mode", (mode) => {
+  render(<ShippingSettingsClient
+    supported={{country_code:"NZ", country_name:"New Zealand", shipping_carriers:["easyship"], easyship_mode:mode} as never}
+    configs={[]} warehouses={[]} editable storeCountry="NZ"
+  />);
+  const step = screen.getByText("Easyship").closest("details");
+  expect(step).toHaveTextContent(mode === "test" ? "Test mode" : "Live mode");
+  expect(step?.querySelector('input[type="password"]')).toHaveAccessibleName(/Easyship .* token/);
+  expect(screen.queryByText(/No shipping carriers/)).toBeNull();
+});
+
+it("keeps own rates optional with an active Easyship account", () => {
+  render(<ShippingSettingsClient
+    supported={{country_code:"NZ", country_name:"New Zealand", shipping_carriers:["easyship"], easyship_mode:"live"} as never}
+    configs={[{provider:"easyship",enabled:true,mode:"live"} as never]} warehouses={[]} editable storeCountry="NZ"
+    delivery={{ mode:"own", options:[], couriers:[], free_shipping_min:null }}
+  />);
+  expect(screen.queryByText(/can't check out until/)).toBeNull();
+});
+
+it("shows paused Easyship without telling merchants they must enable it", () => {
+  render(<ShippingSettingsClient
+    supported={{country_code:"NZ", country_name:"New Zealand", shipping_carriers:["easyship"], easyship_mode:"live"} as never}
+    configs={[{provider:"easyship",enabled:false,mode:"live"} as never]} warehouses={[]} editable storeCountry="NZ"
+  />);
+  expect(screen.getByText(/Paused.*resume/i)).toBeInTheDocument();
+});

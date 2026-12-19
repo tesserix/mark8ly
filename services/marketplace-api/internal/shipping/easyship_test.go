@@ -20,12 +20,13 @@ func TestEasyshipInternational(t *testing.T) {
 	require.Contains(t, e.SupportedCountries(), "BR")
 	a := Address{CountryCode: "NZ", City: "Auckland", Line1: "Pickup"}
 	b := Address{CountryCode: "JP", City: "Tokyo", Line1: "Delivery"}
-	items := []ParcelItem{{Title: "Mug", Quantity: 2, WeightGrams: 350, LengthCM: 10, HeightCM: 8, WidthCM: 8}}
+	items := []ParcelItem{{Title: "Mug", EasyshipCategory: "home_decor", DeclaredUnitPrice: "20", Quantity: 2, WeightGrams: 350, LengthCM: 10, HeightCM: 8, WidthCM: 8}}
 	id := "11111111-1111-4111-8111-111111111111"
 	calls := 0
 	e.client.Transport = rocketTransport(func(r *http.Request) (int, string) {
 		calls++
 		require.Equal(t, "public-api-sandbox.easyship.com", r.URL.Host)
+		require.Equal(t, "application/json", r.Header.Get("Accept"))
 		require.Equal(t, "Bearer "+key, r.Header.Get("Authorization"))
 		if r.Method == "GET" {
 			require.Equal(t, "M8-"+id, r.URL.Query().Get("platform_order_number"))
@@ -35,6 +36,13 @@ func TestEasyshipInternational(t *testing.T) {
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&payload))
 		require.Equal(t, "JP", payload["destination_address"].(map[string]any)["country_alpha2"])
 		require.Equal(t, 700., payload["parcels"].([]any)[0].(map[string]any)["total_actual_weight"])
+		parcel := payload["parcels"].([]any)[0].(map[string]any)
+		require.Contains(t, parcel, "items")
+		item := parcel["items"].([]any)[0].(map[string]any)
+		require.Equal(t, "home_decor", item["category"])
+		require.Equal(t, 20., item["declared_customs_value"])
+		require.Equal(t, "NZD", item["declared_currency"])
+		require.Equal(t, 2., item["quantity"])
 		if r.URL.Path == "/2024-09/rates" {
 			return 200, `{"rates":[{"currency":"NZD","total_charge":12.34,"courier_service":{"id":"` + id + `","name":"Express"}},{"currency":"USD","total_charge":2,"courier_service":{"id":"x","name":"Other"}},{"currency":"NZD","courier_service":{"id":"x","name":"Invalid"}}]}`
 		}
@@ -72,4 +80,45 @@ func TestEasyshipCountries(t *testing.T) {
 	require.Contains(t, codes, "GB")
 	require.Contains(t, codes, "HK")
 	require.Contains(t, codes, "ZA")
+}
+
+func TestEasyshipCatalog(t *testing.T) {
+	sample := easyshipVariant{Title: "Mug", Price: decimal.NewFromInt(24), Currency: "AUD", Category: "home-decor", Weight: 400, Length: 10, Width: 8, Height: 9}
+	parcel, err := sample.parcel(1, "AUD", "live", 500)
+	require.NoError(t, err)
+	require.Equal(t, "24", parcel.DeclaredUnitPrice)
+	require.Equal(t, "home_decor", parcel.EasyshipCategory)
+	require.Equal(t, 400, parcel.WeightGrams)
+	_, err = sample.parcel(1, "USD", "test", 500)
+	require.Error(t, err)
+	sample.Category = "miscellaneous"
+	_, err = sample.parcel(1, "AUD", "live", 500)
+	require.Error(t, err)
+	sample.Width = 0
+	parcel, err = sample.parcel(1, "AUD", "test", 500)
+	require.NoError(t, err)
+	require.Positive(t, parcel.WidthCM)
+	sample.Price = decimal.Zero
+	_, err = sample.parcel(1, "AUD", "test", 500)
+	require.Error(t, err)
+}
+
+func TestEasyshipRetriesRateLimitOnceWithoutReplayingShipment(t *testing.T) {
+	e, err := NewEasyship("sand_"+strings.Repeat("x", 32), "test", nil)
+	require.NoError(t, err)
+	calls := 0
+	e.client.Transport = rocketTransport(func(*http.Request) (int, string) { calls++; return 429, "{}" })
+	var out struct{}
+	require.Error(t, e.request(t.Context(), "/rates", map[string]any{}, &out))
+	require.Equal(t, 2, calls)
+	require.Error(t, e.request(t.Context(), "/shipments", map[string]any{}, &out))
+	require.Equal(t, 3, calls)
+}
+
+func TestEasyshipSafeFailure(t *testing.T) {
+	e, err := NewEasyship("sand_synthetic", "test", rocketTransport(func(*http.Request) (int, string) { return 422, `{"error":"private data"}` }))
+	require.NoError(t, err)
+	err = e.request(t.Context(), "/rates", struct{}{}, nil)
+	require.ErrorContains(t, err, "422")
+	require.NotContains(t, err.Error(), "private data")
 }

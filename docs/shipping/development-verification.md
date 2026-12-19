@@ -55,3 +55,5 @@ acceptance requires separately configured provider accounts.
 
 Before activating real shipping, verify that V2 can find historical labels
 by tracking number and that split shipments retain their common external order ID.
+
+See [Easyship sandbox validation](easyship-validation.md) for the single-order checkout and export procedure.

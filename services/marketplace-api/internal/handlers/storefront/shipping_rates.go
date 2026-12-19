@@ -151,6 +151,7 @@ func (h *ShippingRatesHandler) cartReachesFreeShipping(ctx context.Context, stor
 // shippingRateResponse is a single rate option in the response.
 type shippingRateResponse struct {
 	Provider      string `json:"provider,omitempty"`
+	International bool   `json:"international,omitempty"`
 	Simulation    bool   `json:"simulation,omitempty"`
 	ServiceName   string `json:"service_name,omitempty"`
 	Service       string `json:"service"`
@@ -329,7 +330,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 			}
 			result = append(result, row)
 		}
-		if settings.ManualDelivery || !h.managed.Supports(store.CountryCode) {
+		if settings.ManualDelivery {
 			c.JSON(http.StatusOK, gin.H{"data": result})
 			return
 		}
@@ -357,7 +358,11 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 	}
 	result := ownRates
 	successes, attempts := 0, 0
+	managed := h.managed.Supports(store.CountryCode)
 	for _, cfg := range configs {
+		if !offerConnection(settings, managed, cfg.Provider) {
+			continue
+		}
 		if !strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode) && cfg.Provider != "easyship" {
 			continue
 		}
@@ -373,6 +378,9 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 			continue
 		}
 		successes++
+		for i := range rates {
+			rates[i].International = !strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode)
+		}
 		result = append(result, rates...)
 	}
 	if attempts > 0 && successes == 0 && len(result) == 0 {
@@ -514,6 +522,16 @@ func (h *ShippingRatesHandler) quoteConnection(ctx context.Context, store *store
 		})
 	}
 
+	if cfg.Provider == "easyship" {
+		lines := make([]shipping.EasyshipLine, len(req.Items))
+		for i, it := range req.Items {
+			lines[i] = shipping.EasyshipLine{VariantID: it.VariantID, Quantity: it.Quantity}
+		}
+		parcels, err = shipping.EasyshipParcels(ctx, h.db, store.ID, store.CurrencyCode, cfg.Mode, cfg.DefaultParcelWeightGrams, lines)
+		if err != nil {
+			return nil, err
+		}
+	}
 	// Call carrier for rates.
 	rateReq := shipping.RateRequest{
 		FromAddress: fromAddr,

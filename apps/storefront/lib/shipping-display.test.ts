@@ -98,3 +98,10 @@ it("identifies illustrative Easyship rates separately from live rates", () => {
   expect(rateLabel(rate)).toBe("Priority via Easyship");
   expect(rateLabel({ ...rate, simulation: true })).toBe("Sandbox · Priority via Easyship");
 });
+
+it("shows the duties warning only on international Easyship rates", async () => {
+  const { deliveryNote } = await import("./shipping-display");
+  expect(deliveryNote({provider:"easyship",international:true})).toMatch(/Import duties/);
+  expect(deliveryNote({provider:"easyship"})).toBeNull();
+  expect(deliveryNote({provider:"own",international:true})).toBeNull();
+});

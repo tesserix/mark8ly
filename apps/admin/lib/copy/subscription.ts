@@ -110,6 +110,7 @@ export const subscriptionCopy = {
     toastSuccess: 'Plan changed.',
     toastScheduled: 'Plan change scheduled.',
     toastError: "Couldn't change plan. Please try again.",
+    toastAddCardFirst: 'Add a card first \u2014 use Keep your store on the Billing page.',
 
     // Blocking decision messages
     blockReadOnly:

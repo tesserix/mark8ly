@@ -32,12 +32,13 @@ func TestE2E_Criterion46_CardDay45_ChargeDay90(t *testing.T) {
 	day0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	row := seedStoreAndSubscription(t, db, subscription.StoreSubscription{
-		StripeCustomerID:   "cus_criterion_46",
-		Status:             subscription.StatusSignup,
-		Plan:               subscription.PlanTrial,
-		SubscriptionPeriod: subscription.PeriodMonthly,
-		PriceTier:          subscription.PriceTierDeveloped,
-		CreatedAt:          day0,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		StripeCustomerID:        "cus_criterion_46",
+		Status:                  subscription.StatusSignup,
+		Plan:                    subscription.PlanTrial,
+		SubscriptionPeriod:      subscription.PeriodMonthly,
+		PriceTier:               subscription.PriceTierDeveloped,
+		CreatedAt:               day0,
 	})
 
 	// Day 45: merchant returns and adds a card via POST /billing/subscription.

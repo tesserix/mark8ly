@@ -374,8 +374,11 @@ export function PlanChangeClient({ storeId }: PlanChangeClientProps) {
 
       router.push('/settings/billing')
     } catch (err) {
+      // add_card_first: no card on file yet, so no plan can start here.
       const message =
-        err instanceof ApiError ? copy.toastError : copy.toastError
+        err instanceof ApiError && err.code === 'add_card_first'
+          ? copy.toastAddCardFirst
+          : copy.toastError
       toast.error(message)
       setInlineError(message)
     }

@@ -29,11 +29,12 @@ func TestSubscribe_PersistsTheBillingPeriodFromStripe(t *testing.T) {
 	db := testdb.NewDB(t, "store_subscriptions", "stores")
 
 	row := seedStoreAndSubscription(t, db, subscription.StoreSubscription{
-		StripeCustomerID:   "cus_period",
-		Status:             subscription.StatusSignup,
-		Plan:               subscription.PlanTrial,
-		SubscriptionPeriod: subscription.PeriodMonthly,
-		PriceTier:          subscription.PriceTierDeveloped,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		StripeCustomerID:        "cus_period",
+		Status:                  subscription.StatusSignup,
+		Plan:                    subscription.PlanTrial,
+		SubscriptionPeriod:      subscription.PeriodMonthly,
+		PriceTier:               subscription.PriceTierDeveloped,
 	})
 
 	periodStart := time.Date(2026, 9, 23, 0, 0, 0, 0, time.UTC)
@@ -70,11 +71,12 @@ func TestSubscribe_LeavesThePeriodAloneWhenStripeReportsNone(t *testing.T) {
 	db := testdb.NewDB(t, "store_subscriptions", "stores")
 
 	row := seedStoreAndSubscription(t, db, subscription.StoreSubscription{
-		StripeCustomerID:   "cus_noperiod",
-		Status:             subscription.StatusSignup,
-		Plan:               subscription.PlanTrial,
-		SubscriptionPeriod: subscription.PeriodMonthly,
-		PriceTier:          subscription.PriceTierDeveloped,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		StripeCustomerID:        "cus_noperiod",
+		Status:                  subscription.StatusSignup,
+		Plan:                    subscription.PlanTrial,
+		SubscriptionPeriod:      subscription.PeriodMonthly,
+		PriceTier:               subscription.PriceTierDeveloped,
 	})
 
 	s := trial.NewSubscriber(db, defaultFakeStripe(), nil) // createSubResult carries no period

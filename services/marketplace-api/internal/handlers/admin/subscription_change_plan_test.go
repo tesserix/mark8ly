@@ -172,6 +172,16 @@ func TestChangePlan_NoChange_Returns409(t *testing.T) {
 	assert.Equal(t, "no_change", resp["error"])
 }
 
+func TestChangePlan_NoSubscription_Returns409AddCardFirst(t *testing.T) {
+	fake := &fakeOrch{executeErr: planchange.ErrPaymentMethodRequired}
+	w := postChangePlan(t, newTestRouter(fake), validStoreID, validChangePlanBody())
+
+	assert.Equal(t, http.StatusConflict, w.Code)
+	var resp map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, "add_card_first", resp["error"])
+}
+
 func TestChangePlan_InvalidTarget_Returns400(t *testing.T) {
 	fake := &fakeOrch{executeErr: planchange.ErrInvalidTargetPlan}
 	r := newTestRouter(fake)

@@ -126,3 +126,13 @@ func TestTrialSubscribe_InvalidStoreID_Returns400(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Equal(t, "validation_failed", resp["error"])
 }
+
+func TestTrialSubscribe_NoCardOnFile_Returns409AddCardFirst(t *testing.T) {
+	r := newTrialTestRouter(&fakeTrialSubscriber{err: trial.ErrPaymentMethodRequired})
+	w := postTrialSubscribe(t, r, validTrialStoreID, validTrialBody())
+
+	assert.Equal(t, http.StatusConflict, w.Code)
+	var resp map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, "add_card_first", resp["error"])
+}

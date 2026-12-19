@@ -45,10 +45,11 @@ func TestSubscribe_OffersTheNewSubscriptionToTheTenantsStandingOverride(t *testi
 	tenantID, storeID := uuid.New(), uuid.New()
 	testdb.SeedStore(t, db, tenantID, storeID)
 	seedSubscription(t, db, subscription.StoreSubscription{
-		TenantID:         tenantID,
-		StoreID:          storeID,
-		StripeCustomerID: "cus_test",
-		Status:           subscription.StatusSignup,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		TenantID:                tenantID,
+		StoreID:                 storeID,
+		StripeCustomerID:        "cus_test",
+		Status:                  subscription.StatusSignup,
 	})
 
 	disc := &stubDiscounter{outcome: tenantdiscount.OutcomeApplied}
@@ -73,10 +74,11 @@ func TestSubscribe_ADiscountFailureDoesNotBlockTheSubscription(t *testing.T) {
 	tenantID, storeID := uuid.New(), uuid.New()
 	testdb.SeedStore(t, db, tenantID, storeID)
 	seedSubscription(t, db, subscription.StoreSubscription{
-		TenantID:         tenantID,
-		StoreID:          storeID,
-		StripeCustomerID: "cus_test",
-		Status:           subscription.StatusSignup,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		TenantID:                tenantID,
+		StoreID:                 storeID,
+		StripeCustomerID:        "cus_test",
+		Status:                  subscription.StatusSignup,
 	})
 
 	disc := &stubDiscounter{err: errors.New("stripe is down")}
@@ -103,10 +105,11 @@ func TestSubscribe_WithNoDiscounterWiredSubscribesUnchanged(t *testing.T) {
 	tenantID, storeID := uuid.New(), uuid.New()
 	testdb.SeedStore(t, db, tenantID, storeID)
 	seedSubscription(t, db, subscription.StoreSubscription{
-		TenantID:         tenantID,
-		StoreID:          storeID,
-		StripeCustomerID: "cus_test",
-		Status:           subscription.StatusSignup,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		TenantID:                tenantID,
+		StoreID:                 storeID,
+		StripeCustomerID:        "cus_test",
+		Status:                  subscription.StatusSignup,
 	})
 
 	res, err := trial.NewSubscriber(db, defaultFakeStripe(), nil).

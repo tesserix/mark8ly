@@ -873,8 +873,8 @@ func main() {
 	var refundSweep func(context.Context) (int, error)
 
 	// tenantDiscountSvc is hoisted for the same reason and one more: it is
-	// used in THREE places at two different depths — the two
-	// subscription-creation paths inside the admin-mode block (#660 T6) and
+	// used at two different depths — the trial subscription-creation path
+	// inside the admin-mode block (#660 T6) and
 	// the platform-admin route wiring far below it — and constructing it
 	// twice would give the fan-out and the creation hook different services.
 	var tenantDiscountSvc *tenantdiscount.Service
@@ -1555,7 +1555,6 @@ func main() {
 				Emitter:          auditEmitter,
 				SubscriptionRepo: subscriptionRepo,
 				StoreRepo:        storesRepo,
-				TenantDiscount:   tenantDiscountApplier(tenantDiscountSvc),
 			})
 			changePlanHandler = admin.NewChangePlanHandler(planChangeOrch, log).
 				WithCustomerEnsurer(subscriptionSvc)
@@ -3809,25 +3808,8 @@ func (a domainSecretsAdapter) Destroy(ctx context.Context, reference string) err
 	return a.inner.Destroy(ctx, reference)
 }
 
-// tenantDiscountApplier converts a possibly-nil *tenantdiscount.Service into a
-// planchange.TenantDiscountApplier that is TRULY nil when no service was
-// constructed.
-//
-// Assigning the typed nil straight into the struct field would make
-// Deps.TenantDiscount != nil true, and every initial subscription would call a
-// method on a nil receiver. That is survivable — ApplyToNewSubscription
-// returns ErrNilService and the hook swallows it — but it would log an error
-// on every subscription created without Stripe billing configured, which is
-// noise that reads like a fault.
 // onboardingRequests keeps a missing service a true nil interface so Register leaves the routes unmounted.
 func onboardingRequests(s *assistedonboarding.Service) platformadmin.OnboardingRequestService {
-	if s == nil {
-		return nil
-	}
-	return s
-}
-
-func tenantDiscountApplier(s *tenantdiscount.Service) planchange.TenantDiscountApplier {
 	if s == nil {
 		return nil
 	}

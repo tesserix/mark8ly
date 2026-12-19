@@ -512,7 +512,7 @@ func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subsc
 
 	// The template says "your <plan> plan is active ... billed monthly". A
 	// subscription is bootstrapped on plan='trial' and only advanced by
-	// CommitUpgrade / CommitDowngrade / planchange's initial_selection, so a
+	// CommitUpgrade / CommitDowngrade / keep-store's checkout completion, so a
 	// merchant who reached first charge through the legacy CreateCheckoutSession
 	// route (which never persists the plan) would be told their "trial plan" is
 	// now being billed. That is a false billing statement, so skip the send.

@@ -27,12 +27,11 @@ type NewSubscriptionInput struct {
 //
 // # The caller must treat every error as non-fatal
 //
-// This is called from the two subscription-creation paths
-// (trial.Subscriber.subscribeInTx and
-// planchange.Orchestrator.executeInitialSubscription). A discount that cannot
+// This is called from the subscription-creation path
+// (trial.Subscriber.subscribeInTx). A discount that cannot
 // be applied must never stop a merchant subscribing: the failure costs the
 // tenant a discount they can be given again by hand, while a refusal costs
-// them the subscription itself. Both callers log and continue, and nothing
+// them the subscription itself. The caller logs and continues, and nothing
 // here returns an error the caller is expected to act on synchronously.
 //
 // # It touches no transaction of the caller's

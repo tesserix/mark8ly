@@ -2639,6 +2639,10 @@ func main() {
 		// and every warning is recorded as unattributed rather than dropped.
 		dispatcher.WithChargeGetter(billingStripeClient)
 
+		// A keep-store checkout's card becomes the customer's invoice default.
+		// A nil client leaves it unset; the row still records card-on-file.
+		dispatcher.WithCustomerDefaulter(billingStripeClient)
+
 		webhookH := webhooks.NewStripeHandler(webhooks.StripeHandlerConfig{
 			DB:     conn,
 			Secret: cfg.StripeBillingWebhookSecret,

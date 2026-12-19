@@ -20,8 +20,10 @@ import (
 // handleCheckoutSessionCompleted routes checkout.session.completed through
 // two stages:
 //  1. Raw UPDATE of NON-status columns (stripe_subscription_id,
-//     billing_currency) — safe to write directly because billing_currency is
-//     guarded by COALESCE (first-write wins, §4.2.1 currency lock).
+//     billing_currency, and has_default_payment_method for a keep-store
+//     session) — safe to write directly because billing_currency is guarded
+//     by COALESCE (first-write wins, §4.2.1 currency lock) and a different
+//     existing stripe_subscription_id is never overwritten.
 //  2. statemachine.Transition(signup → trialing) — routes status through the
 //     same CAS+audit path every other status mutation uses. Replay-safe:
 //     ErrCASConflict and ErrInvalidTransition are swallowed as no-ops.
@@ -37,8 +39,9 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 				Customer     string `json:"customer"`
 				Currency     string `json:"currency"`
 				Metadata     struct {
-					Plan   string `json:"plan"`
-					Period string `json:"period"`
+					Plan      string `json:"plan"`
+					Period    string `json:"period"`
+					KeepStore string `json:"keep_store"`
 				} `json:"metadata"`
 			} `json:"object"`
 		} `json:"data"`
@@ -52,21 +55,49 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 	}
 	currency := strings.ToUpper(obj.Currency)
 
+	keepStore := obj.Metadata.KeepStore == "1"
+
 	// Stage 1: non-status columns. Raw UPDATE is safe — billing_currency is
-	// locked first-write-wins via COALESCE; stripe_subscription_id is set.
+	// locked first-write-wins via COALESCE. stripe_subscription_id is only
+	// written when empty or already this value: a checkout must never orphan
+	// a different live subscription the row already points at. A keep-store
+	// checkout collected a card, so it also records card-on-file.
 	res := tx.WithContext(ctx).Exec(
 		`UPDATE store_subscriptions
-         SET stripe_subscription_id = ?,
-             billing_currency       = COALESCE(billing_currency, ?),
-             updated_at             = ?
-         WHERE stripe_customer_id = ?`,
-		obj.Subscription, currency, time.Now(), obj.Customer,
+         SET stripe_subscription_id     = ?,
+             billing_currency           = COALESCE(billing_currency, ?),
+             has_default_payment_method = has_default_payment_method OR ?,
+             updated_at                 = ?
+         WHERE stripe_customer_id = ?
+           AND (stripe_subscription_id IS NULL OR stripe_subscription_id = '' OR stripe_subscription_id = ?)`,
+		obj.Subscription, currency, keepStore, time.Now(), obj.Customer, obj.Subscription,
 	)
 	if res.Error != nil {
 		return fmt.Errorf("dispatch: checkout update: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {
-		return errors.New("dispatch: no subscription for customer")
+		var n int64
+		if err := tx.WithContext(ctx).Model(&subscription.StoreSubscription{}).
+			Where("stripe_customer_id = ?", obj.Customer).Count(&n).Error; err != nil {
+			return fmt.Errorf("dispatch: checkout lookup: %w", err)
+		}
+		if n == 0 {
+			return errors.New("dispatch: no subscription for customer")
+		}
+		// Row holds a different subscription. Retrying cannot fix that, so
+		// log for an operator and ack the event.
+		slog.Default().Error("dispatch: checkout.session.completed refused to replace an existing, different stripe_subscription_id",
+			"customer", obj.Customer, "event_subscription", obj.Subscription)
+		return nil
+	}
+
+	if keepStore && d.defaulter != nil {
+		// Logged, not returned: a Stripe failure here must not make the
+		// webhook retry forever, and the row already records the card.
+		if err := d.defaulter.SetDefaultPaymentMethodFromSubscription(ctx, obj.Customer, obj.Subscription); err != nil {
+			slog.Default().Error("dispatch: keep-store checkout could not set the customer's default payment method",
+				"customer", obj.Customer, "subscription", obj.Subscription, "err", err)
+		}
 	}
 
 	// Stage 2: status transition via state machine. Load the row back to get

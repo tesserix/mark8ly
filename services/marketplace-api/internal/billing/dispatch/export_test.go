@@ -13,3 +13,8 @@ import (
 func HandleCustomerUpdatedForTest(ctx context.Context, tx *gorm.DB, raw []byte) error {
 	return handleCustomerUpdated(ctx, tx, raw)
 }
+
+// WithCustomerDefaulterForTest exposes the CustomerDefaulter test seam.
+func (d *Dispatcher) WithCustomerDefaulterForTest(c CustomerDefaulter) *Dispatcher {
+	return d.withCustomerDefaulter(c)
+}

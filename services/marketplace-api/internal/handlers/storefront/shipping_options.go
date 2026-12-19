@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/country"
 	"github.com/mark8ly/marketplace-api/internal/delivery"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"github.com/mark8ly/marketplace-api/internal/stores"
@@ -61,16 +62,6 @@ var serviceLevelsByCarrier = map[string][]string{
 	"shiprocket": {"surface", "express"},
 	"shipengine": {"standard", "express"},
 	"ninjavan":   {"standard", "express"},
-}
-
-// carrierSupportedCountries maps each carrier to the countries its SDK
-// can quote rates / create labels for. Conservative list; extend as
-// coverage is verified.
-var carrierSupportedCountries = map[string][]string{
-	"delhivery":  {"IN"},
-	"shiprocket": {"IN"},
-	"shipengine": {"US", "CA", "GB", "AU"},
-	"ninjavan":   {"SG", "MY", "TH", "ID", "VN", "PH"},
 }
 
 // GetOptions handles GET /storefront/stores/:storeSlug/shipping-options.
@@ -132,6 +123,18 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		return
 	}
 
+	// The store country's row lists the carriers it may use. A missing or
+	// inactive row offers no carrier countries, as the rates endpoint does.
+	var carriers []string
+	var sc country.SupportedCountry
+	if err := h.db.WithContext(ctx).
+		Where("country_code = ? AND is_active = true", store.CountryCode).
+		First(&sc).Error; err == nil {
+		carriers = sc.ShippingCarriers
+	} else if h.logger != nil {
+		h.logger.Warn("shipping_options: country lookup failed", "country_code", store.CountryCode, "err", err)
+	}
+
 	out := ownOptions
 	managed := h.managed.Supports(store.CountryCode)
 	for _, cfg := range cfgs {
@@ -148,14 +151,9 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 			countries = shipping.EasyshipCountries()
 			services = []string{"courier rates by address"}
 		}
-		if cfg.Provider == "mark8ly_mock_shipengine" {
+		// Same eligibility rule the rates endpoint quotes with.
+		if cfg.Provider != "easyship" && eligibleShippingConnection(cfg.Provider, carriers) {
 			countries = []string{storeCountry}
-		}
-		for _, c := range carrierSupportedCountries[shipping.AdapterProvider(cfg.Provider)] {
-			if c == storeCountry {
-				countries = []string{storeCountry}
-				break
-			}
 		}
 		out = append(out, shippingOptionResponse{
 			Carrier:                  cfg.Provider,

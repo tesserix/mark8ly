@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/audit"
+	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
 	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 	"github.com/mark8ly/marketplace-api/internal/subscription/statemachine"
@@ -173,10 +174,18 @@ func (s *Service) scheduleCancellation(ctx context.Context, in Input, sub *subsc
 	periodEnd := sub.CurrentPeriodEnd
 	if billed {
 		state, err := s.stripe.CancelAtPeriodEnd(ctx, stripeSubID)
-		if err != nil {
-			s.logger.Error("cancel: stripe would not schedule the cancellation — local row untouched",
+		if errors.Is(err, ErrStripeSubscriptionGone) {
+			// Stripe already stopped billing (#1436): record the cancellation
+			// locally; access runs to the period already paid for.
+			s.logger.Warn("cancel: stripe subscription already cancelled — cancelling locally",
 				"store_id", in.StoreID, "tenant_id", in.TenantID,
 				"stripe_subscription_id", stripeSubID, "err", err)
+			state, err = StripeState{}, nil
+		}
+		if err != nil {
+			s.logger.Error("cancel: stripe would not schedule the cancellation — local row untouched",
+				append([]any{"store_id", in.StoreID, "tenant_id", in.TenantID,
+					"stripe_subscription_id", stripeSubID, "err", err}, stripeErrAttrs(err)...)...)
 			return Output{}, fmt.Errorf("%w: %v", ErrStripeUnavailable, err)
 		}
 		// Stripe owns the period end, and this response is the only place
@@ -231,6 +240,17 @@ func (s *Service) scheduleCancellation(ctx context.Context, in Input, sub *subsc
 		Status:    string(subscription.StatusCancelScheduled),
 		CancelsAt: cancelsAt,
 	}, nil
+}
+
+// stripeErrAttrs is the sanitised Stripe error as log fields (no message or
+// body, which may echo customer data).
+func stripeErrAttrs(err error) []any {
+	var apiErr *billingstripe.APIError
+	if !errors.As(err, &apiErr) {
+		return nil
+	}
+	return []any{"stripe_type", apiErr.Type, "stripe_code", apiErr.Code,
+		"stripe_status", apiErr.HTTPStatus, "stripe_request_id", apiErr.RequestID}
 }
 
 // persistCancellationSchedule mirrors what Stripe now holds onto the local

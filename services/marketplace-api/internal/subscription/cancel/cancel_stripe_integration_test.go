@@ -349,3 +349,36 @@ func TestCancel_MailsTheConfirmationWithTheEndDate(t *testing.T) {
 	assert.Equal(t, addr, mailer.to)
 	assert.Equal(t, "14 January 2027", mailer.data["ends_on"])
 }
+
+type goneCanceller struct{ recordingCanceller }
+
+func (g *goneCanceller) CancelAtPeriodEnd(_ context.Context, id string) (cancel.StripeState, error) {
+	g.cancelled = append(g.cancelled, id)
+	return cancel.StripeState{}, cancel.ErrStripeSubscriptionGone
+}
+
+// #1436: Stripe already cancelled the subscription, so the merchant's cancel
+// is recorded locally instead of failing with 503. Access runs to the period
+// already paid for.
+func TestCancel_StripeAlreadyCancelled_CancelsLocally(t *testing.T) {
+	db := testdb.NewDB(t, "store_subscriptions", "stores")
+
+	row := seedCancellableSub(t, db, subscription.StatusActive, stringPtr("sub_gone_1"))
+	paidTo := time.Now().Add(9 * 24 * time.Hour).UTC().Truncate(time.Second)
+	require.NoError(t, db.Model(&subscription.StoreSubscription{}).Where("id = ?", row.ID).
+		Update("current_period_end", paidTo).Error)
+	stripe := &goneCanceller{}
+
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default()).WithStripe(stripe)
+	out, err := svc.Cancel(context.Background(), cancel.Input{
+		TenantID: row.TenantID, StoreID: row.StoreID, Actor: "user:" + uuid.NewString(),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, string(subscription.StatusCancelScheduled), out.Status)
+	assert.Equal(t, paidTo.Format("2006-01-02T15:04:05Z"), out.CancelsAt)
+
+	var updated subscription.StoreSubscription
+	require.NoError(t, db.Where("id = ?", row.ID).First(&updated).Error)
+	assert.Equal(t, subscription.StatusCancelScheduled, updated.Status)
+	assert.True(t, updated.CancelAtPeriodEnd)
+}

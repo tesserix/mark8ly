@@ -3,6 +3,7 @@ package cancel
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
@@ -19,6 +20,11 @@ var ErrStripeUnavailable = errors.New("cancel: stripe subscription could not be 
 // the only safe answer is to refuse, because the money is real and this
 // process cannot stop it.
 var ErrStripeNotWired = errors.New("cancel: stripe billing is not configured for a subscription Stripe is billing")
+
+// ErrStripeSubscriptionGone: Stripe has no live subscription to schedule —
+// it is missing (resource_missing) or already canceled. Nothing will be
+// charged, so the cancellation is recorded locally rather than refused.
+var ErrStripeSubscriptionGone = errors.New("cancel: stripe subscription already cancelled")
 
 // StripeState is what the cancellation flow needs back from Stripe. Stripe is
 // the authority on the period end — the date the merchant is told their
@@ -69,9 +75,28 @@ func (a *StripeAdapter) CancelAtPeriodEnd(ctx context.Context, subscriptionID st
 		SubscriptionID: subscriptionID,
 	})
 	if err != nil {
+		if a.gone(ctx, subscriptionID, err) {
+			return StripeState{}, fmt.Errorf("%w: %v", ErrStripeSubscriptionGone, err)
+		}
 		return StripeState{}, err
 	}
 	return toStripeState(sub), nil
+}
+
+// gone reports whether err means Stripe no longer has a live subscription:
+// resource_missing, or a read-back that says canceled. Stripe rejects
+// updates to a canceled subscription with a generic invalid_request_error,
+// hence the read.
+func (a *StripeAdapter) gone(ctx context.Context, subscriptionID string, err error) bool {
+	var apiErr *billingstripe.APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	if apiErr.Code == "resource_missing" {
+		return true
+	}
+	sub, gerr := billingstripe.GetSubscription(ctx, a.C, subscriptionID)
+	return gerr == nil && sub.Status == "canceled"
 }
 
 // Resume delegates to billingstripe.ResumeSubscription.

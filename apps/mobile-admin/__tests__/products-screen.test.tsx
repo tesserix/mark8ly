@@ -703,7 +703,7 @@ describe("Products — empty states", () => {
 
   it("offers assisted setup on an empty catalogue and opens the web page", async () => {
     mockProducts = [];
-    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true as never);
     const { getByLabelText } = await render(<ProductsScreen />);
     await fireEvent.press(getByLabelText("Ask us to set it up"));
     expect(open).toHaveBeenCalledWith("https://admin.mark8ly.com/support/assisted-setup");

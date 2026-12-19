@@ -59,13 +59,13 @@ func mapPrice(p *sdk.Price) *Price {
 	}
 	return &Price{
 		CurrencyOptions: opts,
-		ID:          p.ID,
-		Object:      p.Object,
-		Currency:    string(p.Currency),
-		UnitAmount:  p.UnitAmount,
-		LookupKey:   p.LookupKey,
-		Metadata:    p.Metadata,
-		Active:      p.Active,
-		TaxBehavior: string(p.TaxBehavior),
+		ID:              p.ID,
+		Object:          p.Object,
+		Currency:        string(p.Currency),
+		UnitAmount:      p.UnitAmount,
+		LookupKey:       p.LookupKey,
+		Metadata:        p.Metadata,
+		Active:          p.Active,
+		TaxBehavior:     string(p.TaxBehavior),
 	}
 }

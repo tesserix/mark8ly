@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 
 	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
@@ -77,4 +78,20 @@ func TestCancel_LogsTheStripeErrorOnRefusal(t *testing.T) {
 	require.ErrorIs(t, err, cancel.ErrStripeUnavailable)
 	require.Contains(t, buf.String(), `"stripe_code":"parameter_invalid"`)
 	require.Contains(t, buf.String(), `"stripe_request_id":"req_test_aaaa"`)
+}
+
+// GET .../subscription/save-offer answers the terms; without a promo row the
+// offer is unavailable and carries no terms.
+func TestHandler_SaveOffer(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	sub := billedSub(subscription.StatusActive)
+	h := cancel.NewHandler(cancel.NewService(nil, &stubRepo{sub: sub}, nil, slog.Default()), slog.Default())
+	r := gin.New()
+	r.Use(func(c *gin.Context) { c.Set("tenant_id", sub.TenantID.String()); c.Next() })
+	r.GET("/admin/stores/:storeId/subscription/save-offer", h.SaveOffer)
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/admin/stores/"+sub.StoreID.String()+"/subscription/save-offer", nil))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.JSONEq(t, `{"available":false}`, w.Body.String())
 }

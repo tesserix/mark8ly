@@ -66,6 +66,27 @@ func (h *Handler) Cancel(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
+// SaveOffer handles GET /admin/stores/:storeId/subscription/save-offer: whether
+// the cancel wizard should offer the save discount, and its real terms.
+func (h *Handler) SaveOffer(c *gin.Context) {
+	storeID, err := uuid.Parse(c.Param("storeId"))
+	if err != nil {
+		respondValidationErr(c, apperrors.ValidationFailed("storeId", "invalid uuid"))
+		return
+	}
+	tenantID, err := uuid.Parse(c.GetString("tenant_id"))
+	if err != nil {
+		respondValidationErr(c, apperrors.ValidationFailed("tenant_id", "invalid uuid"))
+		return
+	}
+	terms, err := h.svc.SaveOffer(c.Request.Context(), tenantID, storeID)
+	if err != nil {
+		mapCancelErr(c, err, h.logger)
+		return
+	}
+	c.JSON(http.StatusOK, terms)
+}
+
 // respondValidationErr writes a 422 JSON error for input validation failures.
 // Mirrors the pattern in internal/handlers/admin/errors.go without importing
 // that package (would create an import cycle via admin/routes.go → cancel).
@@ -85,6 +106,8 @@ func mapCancelErr(c *gin.Context, err error, logger *slog.Logger) {
 	switch {
 	case errors.Is(err, ErrNotCancellable):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "not_cancellable", "message": err.Error()})
+	case errors.Is(err, ErrSaveOfferUnavailable):
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "save_offer_unavailable"})
 	case errors.Is(err, ErrSaveOfferAlreadyAccepted):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "save_offer_already_accepted"})
 	case errors.Is(err, ErrStripeUnavailable), errors.Is(err, ErrStripeNotWired):

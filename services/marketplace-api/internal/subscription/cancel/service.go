@@ -111,7 +111,7 @@ func NewService(db *gorm.DB, repo subscription.Repository, emitter *audit.Emitte
 //   - AcceptSaveOffer=true AND status=cancel_scheduled → clear the schedule at
 //     Stripe, then transition back to where the subscription came from: active,
 //     or trialing while the trial is still running (see restoredStatus). The
-//     discount (20%-off-6-months) is prospective-only. It is attempted after the
+//     discount (SaveOfferPromoCode) is prospective-only. It is attempted after the
 //     transition via the optional promo dependency, and the response claims a
 //     discount only when one was actually applied (#701).
 //   - AcceptSaveOffer=false (or no offer presented) → set cancel_at_period_end
@@ -274,6 +274,18 @@ func (s *Service) persistCancellationSchedule(ctx context.Context, in Input, per
 // The discount is best-effort: it is attempted only after the reversal has been
 // committed, and a failure downgrades the message rather than failing the call.
 func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscription.StoreSubscription) (Output, error) {
+	if sub.Status == subscription.StatusActive {
+		// The wizard offers the discount before anything is cancelled: there
+		// is nothing to reverse, only the code to apply.
+		terms := s.saveOfferFor(ctx, sub, sub.Status)
+		if !terms.Available {
+			return Output{}, ErrSaveOfferUnavailable
+		}
+		applied := s.applySaveOfferDiscount(ctx, in, sub)
+		s.logger.Info("cancel: save offer accepted before cancelling",
+			"store_id", in.StoreID, "tenant_id", in.TenantID, "actor", in.Actor, "discount_applied", applied)
+		return saveOfferOutput(subscription.StatusActive, terms, applied), nil
+	}
 	if sub.Status != subscription.StatusCancelScheduled {
 		return Output{}, fmt.Errorf("%w: must be cancel_scheduled to accept save offer, got %s", ErrSaveOfferAlreadyAccepted, sub.Status)
 	}
@@ -319,9 +331,11 @@ func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscripti
 		return Output{}, fmt.Errorf("cancel: save-offer transition: %w", err)
 	}
 
-	// The reversal is committed. Attempt the prospective-only discount; whether
-	// it lands only changes what we tell the merchant, never the reversal.
-	discountApplied := s.applySaveOfferDiscount(ctx, in, sub)
+	// The reversal is committed. Attempt the prospective-only discount, only
+	// where the offer applies (a paying monthly store, #1436); whether it
+	// lands only changes what we tell the merchant, never the reversal.
+	terms := s.saveOfferFor(ctx, sub, restored)
+	discountApplied := terms.Available && s.applySaveOfferDiscount(ctx, in, sub)
 
 	s.logger.Info("cancel: save offer accepted",
 		"store_id", in.StoreID,
@@ -330,7 +344,7 @@ func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscripti
 		"restored_status", restored,
 		"discount_applied", discountApplied)
 
-	return saveOfferOutput(restored, discountApplied), nil
+	return saveOfferOutput(restored, terms, discountApplied), nil
 }
 
 // clearCancellationSchedule drops the local cancel_at_period_end flag after

@@ -14,11 +14,12 @@ import (
 )
 
 type StationOrder struct {
-	ID        string   `json:"shipment_id"`
-	Reference string   `json:"external_shipment_id"`
-	Number    string   `json:"shipment_number"`
-	Status    string   `json:"shipment_status"`
-	Errors    []string `json:"errors,omitempty"`
+	DeliveryUpdate string   `json:"delivery_update,omitempty"`
+	ID             string   `json:"shipment_id"`
+	Reference      string   `json:"external_shipment_id"`
+	Number         string   `json:"shipment_number"`
+	Status         string   `json:"shipment_status"`
+	Errors         []string `json:"errors,omitempty"`
 }
 
 type PaidOrder struct {

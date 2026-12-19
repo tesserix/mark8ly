@@ -76,8 +76,9 @@ export default async function OrderDetailPage({ params }: PageProps) {
     order.payment_status === "paid" || order.payment_status === "partially_refunded" ||
     (order.payment_status === "pending" && Number(order.grand_total) === 0)
   );
-  const eligible = (role === "owner" || role === "admin") && !manualDelivery && !shipment &&
-    (easyship || order.shipping_carrier === "own") && order.status === "confirmed" && order.payment_status === "paid";
+  const exportable = !shipment && order.status === "confirmed" && order.payment_status === "paid";
+  const eligible = (role === "owner" || role === "admin") && !manualDelivery &&
+    ((easyship && canShip) || (order.shipping_carrier === "own" && exportable));
   const configs = eligible
     ? await listShippingConfigs(currentStore.id, { userId, tenantId }).catch(() => [])
     : [];
@@ -160,7 +161,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
                 delivery ? (
                   <WriteControls route="/orders/[id]">
                     {canCheckEasyship && (
-                      <ShipStationExport easyship key={order.id} storeId={currentStore.id} orderId={order.id} />
+                      <ShipStationExport easyship readOnly={!exportable} key={order.id} storeId={currentStore.id} orderId={order.id} />
                     )}
                     {canExport && <ShipStationExport key={order.id} storeId={currentStore.id} orderId={order.id} />}
                     <MarkShippedPanel

@@ -24,6 +24,7 @@ interface Props {
 interface TimelineResponse {
   data: {
     shipment?: OrderShipment | null;
+    delivery_update?: string;
     timeline: OrderTimelineEntry[];
   };
 }
@@ -138,6 +139,7 @@ function shortLabelFor(kind: string, description?: string): string {
 
 export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Props) {
   const [shipment, setShipment] = useState<OrderShipment | null>(initialShipment ?? null);
+  const [deliveryUpdate, setDeliveryUpdate] = useState("");
   const [events, setEvents] = useState<OrderTimelineEntry[]>(initialTimeline);
 
   // Keep the latest seen kind so we can toast on new arrivals.
@@ -158,9 +160,13 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
     let intervalId: ReturnType<typeof setInterval> | null = null;
     let kickId: ReturnType<typeof setTimeout> | null = null;
 
+    // The local timeline polls more often than the remote carrier.
+    let nextCarrierCheck = 0;
     async function pull() {
+      const checkCarrier = Date.now() >= nextCarrierCheck;
+      if (checkCarrier) nextCarrierCheck = Date.now() + 60_000;
       try {
-        const res = await fetch(`/api/orders/${orderId}/timeline`, {
+        const res = await fetch(`/api/orders/${orderId}/timeline${checkCarrier ? "?delivery=1" : ""}`, {
           cache: "no-store",
         });
         if (!res.ok) return;
@@ -169,6 +175,7 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
         const nextShipment = body.data.shipment ?? null;
         if (stopped) return;
 
+        if (checkCarrier) setDeliveryUpdate(body.data.delivery_update ?? "");
         const nextLast = nextTimeline[nextTimeline.length - 1];
         const nextKey = nextLast ? `${nextLast.kind}@${nextLast.occurred_at}` : "";
         if (nextKey !== seenKey) {
@@ -264,6 +271,13 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
           );
         })()}
       </div>
+      {deliveryUpdate && (
+        <div className="mt-4 rounded-lg border border-current/15 p-4 text-sm" role="status">
+          <p className="text-xs opacity-70">Easyship delivery update</p>
+          <p className="mt-1 font-medium">{deliveryUpdate}</p>
+          {deliveryUpdate === "Label created" && <p className="mt-1 opacity-70">Waiting for the courier to collect your parcel.</p>}
+        </div>
+      )}
 
       {shipment && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-70">

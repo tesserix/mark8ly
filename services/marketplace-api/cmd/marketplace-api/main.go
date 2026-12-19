@@ -2264,6 +2264,7 @@ func main() {
 			WithReturns(returnSvcSF, returnRepoSF).
 			WithNotifier(notificationSvc).
 			WithArtwork(buyerArtworkSigner).
+			WithEasyshipStatus(carrierSecretStore, cfg.ManualDelivery).
 			WithRefunds(refundCoordinatorSF)
 
 		// Support tickets — public contact form endpoint. Shares the

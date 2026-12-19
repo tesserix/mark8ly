@@ -216,11 +216,12 @@ func (e *Easyship) GetRates(ctx context.Context, in RateRequest) ([]Rate, error)
 }
 
 type easyDraft struct {
-	State  string `json:"shipment_state"`
-	Label  string `json:"label_state"`
-	Pickup string `json:"pickup_state"`
-	ID     string `json:"easyship_shipment_id"`
-	Order  struct {
+	Delivery string `json:"delivery_state"`
+	State    string `json:"shipment_state"`
+	Label    string `json:"label_state"`
+	Pickup   string `json:"pickup_state"`
+	ID       string `json:"easyship_shipment_id"`
+	Order    struct {
 		Number string `json:"platform_order_number"`
 	} `json:"order_data"`
 }
@@ -251,7 +252,7 @@ func (e *Easyship) lookup(ctx context.Context, orderID, selection string) (Stati
 		if d.Order.Number != ref || d.ID == "" {
 			return result, "", errEasyship
 		}
-		status := "In Easyship"
+		status := "In Easyship · " + d.deliveryUpdate()
 		if d.State != "" {
 			status += " · Shipment: " + d.State
 		}
@@ -261,7 +262,7 @@ func (e *Easyship) lookup(ctx context.Context, orderID, selection string) (Stati
 		if d.Pickup != "" {
 			status += " · Pickup: " + d.Pickup
 		}
-		return StationOrder{ID: d.ID, Number: ref, Status: strings.ReplaceAll(status, "_", " ")}, service, nil
+		return StationOrder{ID: d.ID, Number: ref, DeliveryUpdate: d.deliveryUpdate(), Status: strings.ReplaceAll(status, "_", " ")}, service, nil
 	}
 	return StationOrder{Number: ref, Status: "No matching Easyship shipment found"}, service, nil
 }

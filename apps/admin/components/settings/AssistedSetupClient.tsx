@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import {
   ARCHIVE_DAYS,
   CONSENT_TEXT,
@@ -66,6 +67,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
   const dataInput = useRef<HTMLInputElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
 
@@ -99,6 +101,14 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
 
   async function runUploads(plan: PlanResult) {
     setRejected(plan.rejected);
+    if (plan.ok.length === 0) return;
+    const bytes = plan.ok.reduce((n, p) => n + p.file.size, 0);
+    const go = await confirm({
+      title: `Upload ${plan.ok.length} ${plan.ok.length === 1 ? "file" : "files"}?`,
+      message: `${formatBytes(bytes)} will be saved to your private storage. The Mark8ly team cannot see anything until you send your request.`,
+      confirmLabel: "Upload",
+    });
+    if (!go) return;
     setJobs((prev) => [...prev.filter((j) => !plan.ok.some((p) => p.path === j.path)), ...plan.ok.map((p) => ({ path: p.path, state: "queued" as const }))]);
     const queue = [...plan.ok];
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
@@ -107,13 +117,26 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
     await refresh();
   }
 
-  async function remove(id: string) {
+  async function remove(id: string, path: string) {
+    const go = await confirm({
+      title: "Remove this file?",
+      message: `${path} will be deleted from your upload. You can upload it again before you send your request.`,
+      confirmLabel: "Remove",
+    });
+    if (!go) return;
     const r = await api(storeId, `/files/${id}`, { method: "DELETE" });
     if (!r.ok) setError(r.message);
     await refresh();
   }
 
   async function submit() {
+    const files = req?.files.filter((f) => f.uploaded_at) ?? [];
+    const go = await confirm({
+      title: "Send your request to the Mark8ly team?",
+      message: `${files.length} ${files.length === 1 ? "file" : "files"} (${formatBytes(files.reduce((n, f) => n + f.size_bytes, 0))}) will become available to our pre-sales and support team to set up your store. You can send one request per store and the files cannot be changed afterwards. They are kept ${RETAIN_DAYS} days after setup is complete, archived ${ARCHIVE_DAYS} more, then deleted.`,
+      confirmLabel: "Send request",
+    });
+    if (!go) return;
     setSubmitting(true);
     setError(null);
     const r = await api<AssistedRequest>(storeId, "/submit", { method: "POST", body: JSON.stringify({ note, consent }) });
@@ -171,8 +194,8 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
       <RetentionNotice />
 
       <section aria-labelledby="s1">
-        <h2 id="s1" className="font-serif text-lg font-medium text-foreground">1. Download and fill in the templates</h2>
-        <p className="mt-1 text-sm text-foreground-secondary">Keep the header row and file names. Start with the read-me.</p>
+        <h2 id="s1" className="font-serif text-lg font-medium text-foreground">1. Download the workbook and fill it in</h2>
+        <p className="mt-1 text-sm text-foreground-secondary">One Excel file with a tab for each part of your catalogue. Open the Start here tab first. It also works in Google Sheets.</p>
         <ul className="mt-3 divide-y divide-border-subtle rounded-lg border border-border-subtle">
           {TEMPLATE_FILES.map((t) => (
             <li key={t.file} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
@@ -184,10 +207,10 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
       </section>
 
       <section aria-labelledby="s2">
-        <h2 id="s2" className="font-serif text-lg font-medium text-foreground">2. Upload your filled files</h2>
-        <p className="mt-1 text-sm text-foreground-secondary">.csv or .xlsx, up to 10 MB each.</p>
+        <h2 id="s2" className="font-serif text-lg font-medium text-foreground">2. Upload your filled workbook</h2>
+        <p className="mt-1 text-sm text-foreground-secondary">Your filled workbook (.xlsx, or .csv files if you prefer), up to 10 MB each.</p>
         <input ref={dataInput} type="file" multiple accept=".csv,.xlsx" hidden onChange={(e) => { void runUploads(planDataFiles(Array.from(e.target.files ?? []))); e.target.value = ""; }} />
-        <button type="button" disabled={!editable || busy} onClick={() => dataInput.current?.click()} className="mt-3 rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Choose data files</button>
+        <button type="button" disabled={!editable || busy} onClick={() => dataInput.current?.click()} className="mt-3 rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Choose workbook</button>
       </section>
 
       <section aria-labelledby="s3">
@@ -218,7 +241,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
             {uploaded.map((f) => (
               <li key={f.id} className="flex items-center justify-between gap-3 px-4 py-2">
                 <span className="truncate">{f.relative_path} <span className="text-foreground-tertiary">· {formatBytes(f.size_bytes)}</span></span>
-                <button type="button" onClick={() => void remove(f.id)} className="text-red-700 underline" aria-label={`Remove ${f.relative_path}`}>Remove</button>
+                <button type="button" onClick={() => void remove(f.id, f.relative_path)} className="text-red-700 underline" aria-label={`Remove ${f.relative_path}`}>Remove</button>
               </li>
             ))}
           </ul>
@@ -241,6 +264,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
           {submitting ? "Sending…" : "Send request"}
         </button>
       </section>
+      {dialog}
     </div>
   );
 }

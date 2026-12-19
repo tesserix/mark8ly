@@ -109,12 +109,13 @@ func TestSubscribe_TrialEndIsSignupPlus90Days(t *testing.T) {
 	day0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	row := seedStoreAndSubscription(t, db, subscription.StoreSubscription{
-		StripeCustomerID:   "cus_abc",
-		Status:             subscription.StatusSignup,
-		Plan:               subscription.PlanTrial,
-		SubscriptionPeriod: subscription.PeriodMonthly,
-		PriceTier:          subscription.PriceTierDeveloped,
-		CreatedAt:          day0,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		StripeCustomerID:        "cus_abc",
+		Status:                  subscription.StatusSignup,
+		Plan:                    subscription.PlanTrial,
+		SubscriptionPeriod:      subscription.PeriodMonthly,
+		PriceTier:               subscription.PriceTierDeveloped,
+		CreatedAt:               day0,
 	})
 
 	fake := defaultFakeStripe()
@@ -134,11 +135,12 @@ func TestSubscribe_PersistsStripeSubscriptionID(t *testing.T) {
 	db := testdb.NewDB(t, "store_subscriptions", "stores")
 
 	row := seedStoreAndSubscription(t, db, subscription.StoreSubscription{
-		StripeCustomerID:   "cus_abc",
-		Status:             subscription.StatusSignup,
-		Plan:               subscription.PlanTrial,
-		SubscriptionPeriod: subscription.PeriodMonthly,
-		PriceTier:          subscription.PriceTierDeveloped,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		StripeCustomerID:        "cus_abc",
+		Status:                  subscription.StatusSignup,
+		Plan:                    subscription.PlanTrial,
+		SubscriptionPeriod:      subscription.PeriodMonthly,
+		PriceTier:               subscription.PriceTierDeveloped,
 	})
 
 	fake := &fakeStripe{
@@ -163,11 +165,12 @@ func TestSubscribe_NoImmediateStatusMutation(t *testing.T) {
 	db := testdb.NewDB(t, "store_subscriptions", "stores")
 
 	row := seedStoreAndSubscription(t, db, subscription.StoreSubscription{
-		StripeCustomerID:   "cus_abc",
-		Status:             subscription.StatusSignup,
-		Plan:               subscription.PlanTrial,
-		SubscriptionPeriod: subscription.PeriodMonthly,
-		PriceTier:          subscription.PriceTierDeveloped,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		StripeCustomerID:        "cus_abc",
+		Status:                  subscription.StatusSignup,
+		Plan:                    subscription.PlanTrial,
+		SubscriptionPeriod:      subscription.PeriodMonthly,
+		PriceTier:               subscription.PriceTierDeveloped,
 	})
 
 	s := trial.NewSubscriber(db, defaultFakeStripe(), nil)
@@ -186,11 +189,12 @@ func TestSubscribe_BlockedWhenAlreadyActive(t *testing.T) {
 	db := testdb.NewDB(t, "store_subscriptions", "stores")
 
 	row := seedStoreAndSubscription(t, db, subscription.StoreSubscription{
-		StripeCustomerID:   "cus_abc",
-		Status:             subscription.StatusActive,
-		Plan:               subscription.PlanStarter,
-		SubscriptionPeriod: subscription.PeriodMonthly,
-		PriceTier:          subscription.PriceTierDeveloped,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		StripeCustomerID:        "cus_abc",
+		Status:                  subscription.StatusActive,
+		Plan:                    subscription.PlanStarter,
+		SubscriptionPeriod:      subscription.PeriodMonthly,
+		PriceTier:               subscription.PriceTierDeveloped,
 	})
 
 	s := trial.NewSubscriber(db, defaultFakeStripe(), nil)
@@ -204,11 +208,12 @@ func TestSubscribe_MissingStripeCustomer(t *testing.T) {
 	db := testdb.NewDB(t, "store_subscriptions", "stores")
 
 	row := seedStoreAndSubscription(t, db, subscription.StoreSubscription{
-		StripeCustomerID:   "",
-		Status:             subscription.StatusSignup,
-		Plan:               subscription.PlanTrial,
-		SubscriptionPeriod: subscription.PeriodMonthly,
-		PriceTier:          subscription.PriceTierDeveloped,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		StripeCustomerID:        "",
+		Status:                  subscription.StatusSignup,
+		Plan:                    subscription.PlanTrial,
+		SubscriptionPeriod:      subscription.PeriodMonthly,
+		PriceTier:               subscription.PriceTierDeveloped,
 	})
 
 	s := trial.NewSubscriber(db, defaultFakeStripe(), nil)
@@ -223,11 +228,12 @@ func TestSubscribe_IdempotentOnReplay(t *testing.T) {
 	db := testdb.NewDB(t, "store_subscriptions", "stores")
 
 	row := seedStoreAndSubscription(t, db, subscription.StoreSubscription{
-		StripeCustomerID:   "cus_abc",
-		Status:             subscription.StatusSignup,
-		Plan:               subscription.PlanTrial,
-		SubscriptionPeriod: subscription.PeriodMonthly,
-		PriceTier:          subscription.PriceTierDeveloped,
+		HasDefaultPaymentMethod: true, // Subscribe refuses without a card on file
+		StripeCustomerID:        "cus_abc",
+		Status:                  subscription.StatusSignup,
+		Plan:                    subscription.PlanTrial,
+		SubscriptionPeriod:      subscription.PeriodMonthly,
+		PriceTier:               subscription.PriceTierDeveloped,
 	})
 
 	fake := &fakeStripe{
@@ -246,4 +252,22 @@ func TestSubscribe_IdempotentOnReplay(t *testing.T) {
 	assert.Equal(t, res1.StripeSubscriptionID, res2.StripeSubscriptionID,
 		"replayed call must return the same subscription ID")
 	assert.Equal(t, res1.TrialEndUnix, res2.TrialEndUnix)
+}
+
+// A paid plan must not start without a payment method: with no card on file
+// Subscribe refuses and creates nothing in Stripe.
+func TestSubscribe_NoCardOnFile_Refuses(t *testing.T) {
+	db := testdb.NewDB(t, "store_subscriptions", "stores")
+	row := seedStoreAndSubscription(t, db, subscription.StoreSubscription{
+		StripeCustomerID:   "cus_abc",
+		Status:             subscription.StatusTrialing,
+		Plan:               subscription.PlanTrial,
+		SubscriptionPeriod: subscription.PeriodMonthly,
+		PriceTier:          subscription.PriceTierDeveloped,
+	})
+
+	fake := defaultFakeStripe()
+	_, err := trial.NewSubscriber(db, fake, nil).Subscribe(context.Background(), buildInput(row.TenantID, row.StoreID))
+	require.ErrorIs(t, err, trial.ErrPaymentMethodRequired)
+	assert.Zero(t, fake.lastTrialEnd, "no Stripe subscription may be created")
 }

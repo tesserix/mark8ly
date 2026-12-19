@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { Skeleton } from '@tesserix/web'
 import { useToast } from '@/components/feedback/Toaster'
 import { ApiError, SubscriptionInactiveError } from '@/lib/api/client'
@@ -8,6 +10,7 @@ import {
   useCurrentPlan,
 } from '@/lib/api/subscription/hooks/useBilling'
 import { subscriptionCopy } from '@/lib/copy/subscription'
+import { KeepYourStoreCard } from './KeepYourStoreCard'
 import { PlanCard } from './PlanCard'
 import { InvoicesList } from './InvoicesList'
 import { PaymentMethodCard } from './PaymentMethodCard'
@@ -16,6 +19,7 @@ import { WhiteLabelAppCard } from './WhiteLabelAppCard'
 
 interface BillingClientProps {
   storeId: string
+  storeName: string
 }
 
 const copy = subscriptionCopy.billing
@@ -72,9 +76,21 @@ function ErrorPanel({ message, onRetry }: ErrorPanelProps) {
  *   shows plan data from the query, the interceptor has already redirected).
  * ApiError: inline error panel with retry.
  */
-export function BillingClient({ storeId }: BillingClientProps) {
+export function BillingClient({ storeId, storeName }: BillingClientProps) {
   const { data: plan, isLoading, error, refetch } = useCurrentPlan(storeId)
   const { toast } = useToast()
+  const queryClient = useQueryClient()
+  const router = useRouter()
+  const keepStoreDone = useSearchParams().get('keep_store') === 'done'
+
+  // Back from Stripe Checkout: refresh the plan (the webhook may already have
+  // recorded the card) and drop the flag so a reload doesn't toast again.
+  useEffect(() => {
+    if (!keepStoreDone) return
+    void queryClient.invalidateQueries({ queryKey: ['subscription', storeId] })
+    toast.success(subscriptionCopy.keepStore.cardAdded)
+    router.replace('/settings/billing')
+  }, [keepStoreDone, queryClient, router, storeId, toast])
 
   const isNotFound = error instanceof ApiError && error.status === 404
 
@@ -157,6 +173,7 @@ export function BillingClient({ storeId }: BillingClientProps) {
 
   return (
     <div className="space-y-10">
+      <KeepYourStoreCard plan={plan} storeId={storeId} storeName={storeName} />
       <PlanCard plan={plan} storeId={storeId} />
       <PaymentMethodCard plan={plan} storeId={storeId} />
       {/* Above the invoice history: a merchant arriving from the day-30

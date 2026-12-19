@@ -172,3 +172,27 @@ func DeleteCustomer(ctx context.Context, c *Client, customerID string) error {
 	}
 	return nil
 }
+
+// SetDefaultPaymentMethodFromSubscription makes the payment method a
+// subscription was created with the customer's invoice default, so later
+// invoices (and the "card on file" check) find it. A subscription with no
+// default payment method is a no-op, not an error.
+func SetDefaultPaymentMethodFromSubscription(ctx context.Context, c *Client, customerID, subscriptionID string) error {
+	s, err := c.sdk.V1Subscriptions.Retrieve(ctx, subscriptionID, nil)
+	if err != nil {
+		return toAPIError(err)
+	}
+	if s.DefaultPaymentMethod == nil || s.DefaultPaymentMethod.ID == "" {
+		return nil
+	}
+	params := &sdk.CustomerUpdateParams{
+		InvoiceSettings: &sdk.CustomerUpdateInvoiceSettingsParams{
+			DefaultPaymentMethod: sdk.String(s.DefaultPaymentMethod.ID),
+		},
+	}
+	params.Context = ctx
+	if _, err := c.sdk.V1Customers.Update(ctx, customerID, params); err != nil {
+		return toAPIError(err)
+	}
+	return nil
+}

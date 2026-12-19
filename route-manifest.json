@@ -218,6 +218,7 @@
         "POST /api/v1/admin/stores/:storeId/subscription/cancel",
         "POST /api/v1/admin/stores/:storeId/subscription/change-plan",
         "POST /api/v1/admin/stores/:storeId/subscription/checkout",
+        "POST /api/v1/admin/stores/:storeId/subscription/keep-store",
         "POST /api/v1/admin/stores/:storeId/subscription/portal",
         "POST /api/v1/admin/stores/:storeId/subscription/refund",
         "POST /api/v1/admin/stores/:storeId/tax/attestation",

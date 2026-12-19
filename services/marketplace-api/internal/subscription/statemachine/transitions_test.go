@@ -82,3 +82,14 @@ func TestReadOnlyStatusSet_MatchesSpec(t *testing.T) {
 		},
 		statemachine.ReadOnlyStatuses())
 }
+
+// Reopening an expired or closed store is driven by Stripe webhooks
+// (invoice.paid, keep-store checkout completion), not by a merchant request.
+func TestReopenTransitions_AreSystemDriven(t *testing.T) {
+	for _, tr := range statemachine.AllValidTransitions() {
+		if tr.To == subscription.StatusActive &&
+			(tr.From == subscription.StatusExpired || tr.From == subscription.StatusStoreClosed) {
+			require.Equal(t, statemachine.ActorSystem, tr.Meta.ActorKind, "%s -> active", tr.From)
+		}
+	}
+}

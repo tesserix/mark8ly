@@ -61,10 +61,20 @@ type Dispatcher struct {
 	// charge→store mapping, so this Stripe read is the only attribution
 	// path (#704). Read-only. Nil-safe: a nil getter makes every fraud
 	// warning unattributed — logged and counted, never dropped.
-	charges  ChargeGetter
-	skip     SkipCounter // nil-safe: skipped-send counting is optional
-	sent     SentCounter // nil-safe: delivered-send counting is optional
-	handlers map[string]Handler
+	charges ChargeGetter
+	// defaulter promotes a keep-store checkout's card to the customer's
+	// invoice default. Nil-safe: the call is skipped.
+	defaulter CustomerDefaulter
+	// subs reads a Stripe subscription so checkout.session.completed can
+	// tell a dead stored subscription id from a live one. Nil-safe: without
+	// it a different stored id is never replaced.
+	subs SubscriptionGetter
+	// adminURLTemplate is ADMIN_BASE_URL_TEMPLATE ("{slug}" placeholder);
+	// it builds the billed email's "Go to Billing" link. Empty omits it.
+	adminURLTemplate string
+	skip             SkipCounter // nil-safe: skipped-send counting is optional
+	sent             SentCounter // nil-safe: delivered-send counting is optional
+	handlers         map[string]Handler
 }
 
 // New returns a Dispatcher with all P2/P3 handlers wired. em may be nil for
@@ -161,6 +171,65 @@ func (d *Dispatcher) withChargeGetter(g ChargeGetter) *Dispatcher {
 	return d
 }
 
+// CustomerDefaulter sets a Stripe customer's invoice default payment method
+// from the one a subscription was created with. Narrow by design: its only
+// caller is the keep-store branch of checkout.session.completed.
+type CustomerDefaulter interface {
+	SetDefaultPaymentMethodFromSubscription(ctx context.Context, customerID, subscriptionID string) error
+}
+
+type stripeCustomerDefaulterAdapter struct {
+	client *billingstripe.Client
+}
+
+func (a *stripeCustomerDefaulterAdapter) SetDefaultPaymentMethodFromSubscription(ctx context.Context, customerID, subscriptionID string) error {
+	return billingstripe.SetDefaultPaymentMethodFromSubscription(ctx, a.client, customerID, subscriptionID)
+}
+
+// WithCustomerDefaulter wires the Stripe call that makes a keep-store
+// checkout's card the customer's default. A nil client leaves it unset.
+func (d *Dispatcher) WithCustomerDefaulter(client *billingstripe.Client) *Dispatcher {
+	if client == nil {
+		return d
+	}
+	return d.withCustomerDefaulter(&stripeCustomerDefaulterAdapter{client: client})
+}
+
+// withCustomerDefaulter is the test seam for WithCustomerDefaulter.
+func (d *Dispatcher) withCustomerDefaulter(c CustomerDefaulter) *Dispatcher {
+	d.defaulter = c
+	return d
+}
+
+// SubscriptionGetter reads one Stripe subscription. Its only caller is
+// checkout.session.completed, deciding whether a stored id is still live.
+type SubscriptionGetter interface {
+	GetSubscription(ctx context.Context, id string) (*billingstripe.Subscription, error)
+}
+
+type stripeSubscriptionGetterAdapter struct {
+	client *billingstripe.Client
+}
+
+func (a *stripeSubscriptionGetterAdapter) GetSubscription(ctx context.Context, id string) (*billingstripe.Subscription, error) {
+	return billingstripe.GetSubscription(ctx, a.client, id)
+}
+
+// WithSubscriptionGetter wires the Stripe subscription read. A nil client
+// leaves it unset.
+func (d *Dispatcher) WithSubscriptionGetter(client *billingstripe.Client) *Dispatcher {
+	if client == nil {
+		return d
+	}
+	return d.withSubscriptionGetter(&stripeSubscriptionGetterAdapter{client: client})
+}
+
+// withSubscriptionGetter is the test seam for WithSubscriptionGetter.
+func (d *Dispatcher) withSubscriptionGetter(g SubscriptionGetter) *Dispatcher {
+	d.subs = g
+	return d
+}
+
 // CounterIncrementer is a one-method counter so tests can stub it.
 type CounterIncrementer interface{ Inc() }
 
@@ -196,6 +265,13 @@ func (d *Dispatcher) WithSkipCounter(c SkipCounter) *Dispatcher {
 // Optional.
 func (d *Dispatcher) WithSentCounter(c SentCounter) *Dispatcher {
 	d.sent = c
+	return d
+}
+
+// WithAdminURLTemplate sets the admin base URL template used to link the
+// trial-billed email to Settings -> Billing. Empty omits the link.
+func (d *Dispatcher) WithAdminURLTemplate(tmpl string) *Dispatcher {
+	d.adminURLTemplate = tmpl
 	return d
 }
 

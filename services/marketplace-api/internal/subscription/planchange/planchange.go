@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -17,8 +16,6 @@ import (
 
 	"github.com/mark8ly/marketplace-api/internal/audit"
 	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
-	"github.com/mark8ly/marketplace-api/internal/billing/tenantdiscount"
-	"github.com/mark8ly/marketplace-api/internal/billing/trial"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 )
@@ -28,7 +25,6 @@ import (
 // billingstripe.Client satisfies this via StripeClientAdapter.
 type StripeClient interface {
 	UpdateSubscription(ctx context.Context, in billingstripe.UpdateSubscriptionParams) (*billingstripe.Subscription, error)
-	CreateSubscription(ctx context.Context, in billingstripe.CreateSubscriptionInput) (*billingstripe.Subscription, error)
 	PriceIDFor(ctx context.Context, plan subscription.SubscriptionPlan, period subscription.SubscriptionPeriod, currency string, tier subscription.PriceTier) (string, error)
 }
 
@@ -39,10 +35,6 @@ type StripeClientAdapter struct{ C *billingstripe.Client }
 
 func (a *StripeClientAdapter) UpdateSubscription(ctx context.Context, in billingstripe.UpdateSubscriptionParams) (*billingstripe.Subscription, error) {
 	return billingstripe.UpdateSubscription(ctx, a.C, in)
-}
-
-func (a *StripeClientAdapter) CreateSubscription(ctx context.Context, in billingstripe.CreateSubscriptionInput) (*billingstripe.Subscription, error) {
-	return billingstripe.CreateSubscription(ctx, a.C, in)
 }
 
 func (a *StripeClientAdapter) PriceIDFor(ctx context.Context, plan subscription.SubscriptionPlan, period subscription.SubscriptionPeriod, currency string, tier subscription.PriceTier) (string, error) {
@@ -56,6 +48,10 @@ var (
 	ErrNoChange             = errors.New("planchange: target plan + period identical to current")
 	ErrStoreCountOverQuota  = errors.New("planchange: target plan does not permit current store count")
 	ErrInvalidTargetPlan    = errors.New("planchange: target plan not merchant-selectable")
+	// ErrPaymentMethodRequired: the store has no Stripe subscription, so a
+	// card has never been added. A paid plan must not start without one;
+	// keep-store (Checkout) is the path that collects it.
+	ErrPaymentMethodRequired = errors.New("planchange: add a payment method before changing plan")
 )
 
 // Result describes what the orchestrator did.
@@ -119,25 +115,6 @@ type Deps struct {
 	// is called inside the upgrade/downgrade-commit transaction so that plan
 	// and budget rows always commit atomically.
 	BudgetRecomputer BudgetRecomputer
-
-	// TenantDiscount is optional (#660 T6). When non-nil,
-	// executeInitialSubscription offers the subscription it has just created
-	// to the tenant's standing platform override. Nil is the configuration
-	// with no Stripe billing key, where no tenantdiscount.Service exists to
-	// wire — and with it Execute behaves exactly as it did before T6.
-	TenantDiscount TenantDiscountApplier
-}
-
-// TenantDiscountApplier offers a newly created subscription to the tenant's
-// standing platform override (mark8ly#660). *tenantdiscount.Service satisfies
-// it.
-//
-// Declared here as an interface for the reason StripeClient above is —
-// substitutable in tests — and NOT for the reason BudgetRecomputer is.
-// BudgetRecomputer exists to avoid a circular import; there is no cycle here,
-// because tenantdiscount imports neither this package nor internal/billing/trial.
-type TenantDiscountApplier interface {
-	ApplyToNewSubscription(ctx context.Context, in tenantdiscount.NewSubscriptionInput) (tenantdiscount.Outcome, error)
 }
 
 // Orchestrator runs the plan-change workflow under an advisory lock.
@@ -187,6 +164,13 @@ func (o *Orchestrator) Execute(ctx context.Context, in Input) (Output, error) {
 			subscription.StatusPendingHardDelete,
 			subscription.StatusHardDeleted:
 			return ErrSubscriptionReadOnly
+		}
+
+		// No Stripe subscription means no card was ever added. A paid plan
+		// must not start without a payment method, so refuse rather than
+		// create a card-less subscription; keep-store is the path.
+		if sub.StripeSubscriptionID == nil || *sub.StripeSubscriptionID == "" {
+			return ErrPaymentMethodRequired
 		}
 
 		// Currency lock: if the caller specified a currency, it must match the
@@ -248,128 +232,9 @@ func (o *Orchestrator) Execute(ctx context.Context, in Input) (Output, error) {
 	return out, nil
 }
 
-// executeInitialSubscription creates the first Stripe subscription for a row
-// that was lazily bootstrapped (stripe_customer_id set, stripe_subscription_id
-// still NULL). Uses the 90-day trial flow per §4.6 so nothing is charged until
-// trial_end. The row stays in signup state until the customer.subscription.*
-// webhook fires statemachine.Transition(signup → trialing).
-func (o *Orchestrator) executeInitialSubscription(ctx context.Context, tx *gorm.DB, in Input, sub *subscription.StoreSubscription) (Output, error) {
-	if sub.StripeCustomerID == "" {
-		return Output{}, fmt.Errorf("planchange: subscription has no stripe_customer_id — run bootstrap first")
-	}
-
-	currency := ""
-	if sub.BillingCurrency != nil {
-		currency = *sub.BillingCurrency
-	}
-	priceID, err := o.deps.Stripe.PriceIDFor(ctx, in.TargetPlan, in.TargetPeriod, currency, sub.PriceTier)
-	if err != nil {
-		return Output{}, fmt.Errorf("planchange: resolve price id: %w", err)
-	}
-
-	// trial_end is the EFFECTIVE end (#353). This previously hardcoded
-	// 90 * 24 * time.Hour without referencing trial.TrialDays at all (#326),
-	// so a change to the trial length would silently have disagreed with
-	// Stripe about a billing date.
-	trialEnd := trial.EndsAt(*sub).Unix()
-
-	stripeSub, err := o.deps.Stripe.CreateSubscription(ctx, billingstripe.CreateSubscriptionInput{
-		StoreID:    in.StoreID.String(),
-		Plan:       string(in.TargetPlan),
-		Period:     string(in.TargetPeriod),
-		CustomerID: sub.StripeCustomerID,
-		PriceID:    priceID,
-		TrialEnd:   trialEnd,
-	})
-	if err != nil {
-		return Output{}, fmt.Errorf("planchange: stripe create subscription: %w", err)
-	}
-
-	// Persist stripe_subscription_id + plan + period onto the row. Status
-	// stays signup until the webhook fires the transition — the state
-	// machine owns that.
-	if err := tx.Model(&subscription.StoreSubscription{}).
-		Where("tenant_id = ? AND store_id = ?", in.TenantID, in.StoreID).
-		Updates(map[string]any{
-			"stripe_subscription_id":  stripeSub.ID,
-			"plan":                    in.TargetPlan,
-			"subscription_period":     in.TargetPeriod,
-			"last_plan_change_at":     in.Now,
-			"last_plan_change_reason": "initial_selection",
-		}).Error; err != nil {
-		return Output{}, fmt.Errorf("planchange: persist initial subscription: %w", err)
-	}
-
-	if o.deps.Emitter != nil && in.GinCtx != nil {
-		o.deps.Emitter.Emit(in.GinCtx, audit.Event{
-			Action:       "subscription.initial_selected",
-			ResourceType: "subscription",
-			Metadata: map[string]any{
-				"plan":                   string(in.TargetPlan),
-				"period":                 string(in.TargetPeriod),
-				"stripe_subscription_id": stripeSub.ID,
-			},
-		})
-	}
-
-	// #660 T6 — this store had no Stripe subscription until a moment ago, so
-	// a platform override granted to its tenant could not be attached to it.
-	// It can be now, and this is the second of the two places where that is
-	// true (the other is trial.Subscriber.subscribeInTx).
-	o.applyTenantDiscount(ctx, in, stripeSub.ID)
-
-	return Output{
-		Result:        ResultUpgradeCommitted,
-		EffectiveAt:   in.Now,
-		StripeUpdated: true,
-	}, nil
-}
-
-// applyTenantDiscount offers the new subscription to the tenant's standing
-// override, and RETURNS NOTHING.
-//
-// That is the contract, not an oversight. A discount that cannot be applied
-// costs the tenant a discount an operator can re-apply by hand; a discount
-// that blocks this call costs the merchant their plan change. The first is
-// recoverable and the second is not, so the failure is logged and dropped.
-//
-// It is also handed no transaction: ApplyToNewSubscription works entirely on
-// the tenantdiscount service's own handle. A failed statement poisons a
-// Postgres transaction, so writing on the transaction this runs inside would
-// turn exactly the failure this function exists to swallow into a failed plan
-// change.
-func (o *Orchestrator) applyTenantDiscount(ctx context.Context, in Input, stripeSubID string) {
-	if o.deps.TenantDiscount == nil {
-		return
-	}
-	outcome, err := o.deps.TenantDiscount.ApplyToNewSubscription(ctx, tenantdiscount.NewSubscriptionInput{
-		TenantID:             in.TenantID,
-		StoreID:              in.StoreID,
-		StripeSubscriptionID: stripeSubID,
-	})
-	if err != nil {
-		slog.Error("planchange: could not apply the tenant's standing platform override to a new subscription",
-			"tenant_id", in.TenantID.String(),
-			"store_id", in.StoreID.String(),
-			"stripe_subscription_id", stripeSubID,
-			"err", err)
-		return
-	}
-	if outcome == tenantdiscount.OutcomeApplied {
-		slog.Info("planchange: applied the tenant's standing platform override to a new subscription",
-			"tenant_id", in.TenantID.String(),
-			"store_id", in.StoreID.String(),
-			"stripe_subscription_id", stripeSubID)
-	}
-}
-
 // executeUpgrade handles immediate plan upgrades and period upgrades
 // (monthly → annual). Called from within the advisory lock.
 func (o *Orchestrator) executeUpgrade(ctx context.Context, tx *gorm.DB, in Input, sub *subscription.StoreSubscription) (Output, error) {
-	if sub.StripeSubscriptionID == nil || *sub.StripeSubscriptionID == "" {
-		return o.executeInitialSubscription(ctx, tx, in, sub)
-	}
-
 	// Determine billing currency to use.
 	currency := ""
 	if sub.BillingCurrency != nil {

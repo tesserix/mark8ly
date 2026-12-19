@@ -40,11 +40,10 @@ const (
 	// queue, and nothing retries it. What changed with migration 000132 is
 	// that the store no longer has to be re-applied by hand: the SAME Apply
 	// that reported this outcome first wrote the tenant's override to
-	// tenant_applied_discounts, and the two places this service creates a
-	// Stripe subscription (trial.Subscriber.subscribeInTx and
-	// planchange.Orchestrator.executeInitialSubscription) read that record
-	// and attach the coupon to the subscription they create. A store reported
-	// pending is picked up when one of those two creates its subscription,
+	// tenant_applied_discounts, and the place this service creates a
+	// Stripe subscription (trial.Subscriber.subscribeInTx) reads that record
+	// and attaches the coupon to the subscription it creates. A store reported
+	// pending is picked up when that creates its subscription,
 	// not before — and NOT when the subscription is created by hosted Stripe
 	// Checkout, which this service only learns about from a webhook. See the
 	// migration 000132 header.

@@ -23,6 +23,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { ApiError } from '@/lib/api/client'
 
 // ---------------------------------------------------------------------------
 // Mocks — declared before any imports that reference these modules
@@ -413,6 +414,32 @@ describe('PlanChangeClient', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       "Couldn't change plan. Please try again.",
     )
+  })
+
+  it('a store with no card gets "Add a card first" instead of the generic error', async () => {
+    mockPreflightResult = {
+      data: makePreflightReport({ decision: 'allow_upgrade_now' }),
+      isLoading: false,
+      error: null,
+    }
+    mockMutateAsync.mockRejectedValueOnce(new ApiError('add_card_first', 409))
+    mockCurrentPlanResult = {
+      data: makeCurrentPlan({ plan: 'studio' }),
+      isLoading: false,
+      error: null,
+    }
+
+    renderComponent()
+    fireEvent.click(screen.getByRole('radio', { name: /^studio(?! (plus|pro))/i }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /apply change/i }))
+    })
+
+    const msg = 'Add a card first \u2014 use Keep your store on the Billing page.'
+    await waitFor(() => {
+      expect(mockToastError).toHaveBeenCalledWith(msg)
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(msg)
   })
 
   it('blocking decision disables the Apply button', () => {

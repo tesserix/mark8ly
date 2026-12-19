@@ -113,6 +113,9 @@ func (h *TrialBillingHandler) Subscribe(c *gin.Context) {
 	case errors.Is(err, trial.ErrSubscriptionAlreadyActive):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "already_active"})
 		return
+	case errors.Is(err, trial.ErrPaymentMethodRequired):
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "add_card_first"})
+		return
 	case errors.Is(err, trial.ErrMissingStripeCustomer):
 		c.AbortWithStatusJSON(http.StatusPreconditionFailed, gin.H{"error": "missing_stripe_customer"})
 		return

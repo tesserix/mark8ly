@@ -129,6 +129,21 @@ export const subscriptionResponseSchema = z.object({
   min_plan_for_feature: z.record(z.string(), z.string()).default({}),
 
   /**
+   * Studio prices a keep-your-store checkout charges, in the store's billing
+   * currency (lower-case ISO 4217). Omitted when the server can't resolve them.
+   */
+  keep_store_prices: z
+    .object({
+      currency: z.string(),
+      monthly_minor: z.number().int(),
+      annual_minor: z.number().int(),
+    })
+    .optional(),
+
+  /** Recurring interval (store_subscriptions.subscription_period); optional for older responses. */
+  subscription_period: z.enum(['monthly', 'annual']).nullable().optional(),
+
+  /**
    * White-label app lifecycle state. Populated by P13/P14 backend once the
    * add-on is active. Optional until those plans ship.
    */
@@ -204,6 +219,10 @@ export interface CurrentPlan {
   featureLimits: Record<string, number>
   /** For each feature, the lowest plan that enables it (e.g. "studio"). */
   minPlanForFeature: Record<string, string>
+  /** Studio keep-store prices in minor units; null when unavailable. */
+  keepStorePrices: { currency: string; monthlyMinor: number; annualMinor: number } | null
+  /** 'monthly' | 'annual'; null when the API does not say. */
+  subscriptionPeriod: 'monthly' | 'annual' | null
   /** White-label app lifecycle info. Null until P13/P14 backend ships. */
   whiteLabelApp: {
     lifecycleState: WhiteLabelAppLifecycleState | null
@@ -261,6 +280,14 @@ export function toCurrentPlan(raw: SubscriptionResponse): CurrentPlan {
     paymentMethodLast4: raw.payment_method_last4 ?? null,
     featureLimits: raw.feature_limits ?? {},
     minPlanForFeature: raw.min_plan_for_feature ?? {},
+    keepStorePrices: raw.keep_store_prices
+      ? {
+          currency: raw.keep_store_prices.currency,
+          monthlyMinor: raw.keep_store_prices.monthly_minor,
+          annualMinor: raw.keep_store_prices.annual_minor,
+        }
+      : null,
+    subscriptionPeriod: raw.subscription_period ?? null,
     whiteLabelApp: raw.white_label_app
       ? {
           lifecycleState:
@@ -283,6 +310,14 @@ export const portalResponseSchema = z.object({
 })
 
 export type PortalResponse = z.infer<typeof portalResponseSchema>
+
+// POST /api/v1/admin/stores/:storeId/subscription/keep-store
+export const keepStoreResponseSchema = z.object({
+  url: z.string().url(),
+  kind: z.enum(['checkout', 'portal']),
+})
+
+export type KeepStoreResponse = z.infer<typeof keepStoreResponseSchema>
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/stores/:storeId/subscription/invoices

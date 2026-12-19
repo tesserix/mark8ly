@@ -84,22 +84,27 @@ var billingHTMLFragments = map[TemplateID]string{
 
 	TemplateTrialNoPMT15: `<h1 ` + h1 + `>15 days left in your trial</h1>
 <p><strong>{{.store_name}}</strong> has {{.days_remaining}} days left on the free trial. There is no card on file yet.</p>
-<p>Adding one now means your storefront keeps serving customers the moment the trial ends. Nothing is charged until then.</p>`,
+<p>Adding one now means your storefront keeps serving customers the moment the trial ends. Nothing is charged until then.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
 
 	TemplateTrialNoPMT10: `<h1 ` + h1 + `>10 days left in your trial</h1>
 <p><strong>{{.store_name}}</strong> has {{.days_remaining}} days left on the free trial, and no payment method on file.</p>
-<p>Choose a plan whenever you are ready — you will not be charged before the trial ends.</p>`,
+<p>Choose a plan whenever you are ready — you will not be charged before the trial ends.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
 
 	TemplateTrialNoPMT7: `<h1 ` + h1 + `>One week left in your trial</h1>
 <p><strong>{{.store_name}}</strong> has {{.days_remaining}} days of trial remaining. There is still no card on file.</p>
-<p>Without one, your storefront stops serving customers when the trial ends.</p>`,
+<p>Without one, your storefront stops serving customers when the trial ends.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
 
 	TemplateTrialNoPMT3: `<h1 ` + h1 + `>3 days left in your trial</h1>
-<p><strong>{{.store_name}}</strong> has {{.days_remaining}} days left. Adding a payment method takes a minute and keeps everything running.</p>`,
+<p><strong>{{.store_name}}</strong> has {{.days_remaining}} days left. Adding a payment method takes a minute and keeps everything running.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
 
 	TemplateTrialNoPMT1: `<h1 ` + h1 + `>Your trial ends tomorrow</h1>
 <p>Tomorrow the free trial for <strong>{{.store_name}}</strong> ends. With no payment method on file, the storefront will stop serving customers.</p>
-<p>Your products, orders and settings are kept — adding a card restores the store immediately.</p>`,
+<p>Your products, orders and settings are kept — adding a card restores the store immediately.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
 
 	TemplateTrialHasPMT1: `<h1 ` + h1 + `>Your {{.plan}} plan starts tomorrow</h1>
 <p>The free trial for <strong>{{.store_name}}</strong> ends tomorrow, and your <strong>{{.plan}}</strong> plan begins. We will charge the card on file — nothing for you to do.</p>
@@ -107,7 +112,8 @@ var billingHTMLFragments = map[TemplateID]string{
 
 	TemplateTrialStartedBilled: `<h1 ` + h1 + `>Your {{.plan}} plan is active</h1>
 <p>Thank you — the first payment for <strong>{{.store_name}}</strong> went through and your <strong>{{.plan}}</strong> plan is now active, billed {{.period}}.</p>
-<p>Your receipt is in your billing settings.</p>`,
+<p>Your receipt is in your billing settings.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
 
 	TemplateTrialExpired: `<h1 ` + h1 + `>Your trial has ended</h1>
 <p>The free trial for <strong>{{.store_name}}</strong> ended today. No payment method was added, so the store is not on a paid plan and the storefront has stopped serving customers.</p>
@@ -210,6 +216,9 @@ Mark8ly`,
 {{.store_name}} has {{.days_remaining}} days left on the free trial. There is no card on file yet.
 
 Adding one now means your storefront keeps serving customers the moment the trial ends. Nothing is charged until then.
+{{if .billing_url}}
+Go to Billing: {{.billing_url}}
+{{end}}
 
 Mark8ly`,
 
@@ -218,6 +227,9 @@ Mark8ly`,
 {{.store_name}} has {{.days_remaining}} days left on the free trial, and no payment method on file.
 
 Choose a plan whenever you are ready — you will not be charged before the trial ends.
+{{if .billing_url}}
+Go to Billing: {{.billing_url}}
+{{end}}
 
 Mark8ly`,
 
@@ -226,12 +238,18 @@ Mark8ly`,
 {{.store_name}} has {{.days_remaining}} days of trial remaining. There is still no card on file.
 
 Without one, your storefront stops serving customers when the trial ends.
+{{if .billing_url}}
+Go to Billing: {{.billing_url}}
+{{end}}
 
 Mark8ly`,
 
 	TemplateTrialNoPMT3: `3 days left in your trial
 
 {{.store_name}} has {{.days_remaining}} days left. Adding a payment method takes a minute and keeps everything running.
+{{if .billing_url}}
+Go to Billing: {{.billing_url}}
+{{end}}
 
 Mark8ly`,
 
@@ -240,6 +258,9 @@ Mark8ly`,
 Tomorrow the free trial for {{.store_name}} ends. With no payment method on file, the storefront will stop serving customers.
 
 Your products, orders and settings are kept — adding a card restores the store immediately.
+{{if .billing_url}}
+Go to Billing: {{.billing_url}}
+{{end}}
 
 Mark8ly`,
 
@@ -256,6 +277,9 @@ Mark8ly`,
 Thank you — the first payment for {{.store_name}} went through and your {{.plan}} plan is now active, billed {{.period}}.
 
 Your receipt is in your billing settings.
+{{if .billing_url}}
+Go to Billing: {{.billing_url}}
+{{end}}
 
 Mark8ly`,
 

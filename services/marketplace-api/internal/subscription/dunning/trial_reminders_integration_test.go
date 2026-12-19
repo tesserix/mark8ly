@@ -403,3 +403,50 @@ func TestTrialReminders_UndeliverableReleasesClaimSoRetryCanSend(t *testing.T) {
 	require.NoError(t, run().Run(context.Background()))
 	require.Equal(t, []string{good}, client.sent, "retry after backfill did not deliver")
 }
+
+// TestTrialReminders_BillingURL verifies the reminder carries a link to
+// Settings -> Billing built from the admin URL template and the store slug,
+// and carries "" (so the email omits its CTA) when no template is configured.
+func TestTrialReminders_BillingURL(t *testing.T) {
+	cases := []struct {
+		name, template, want string
+	}{
+		{"template set", "https://{slug}-admin.example.test", "https://the-bondi-store-admin.example.test/settings/billing"},
+		{"template empty", "", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			db := testdb.NewDB(t, "trial_reminders", "store_subscriptions")
+			now := time.Now().UTC()
+			created := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, time.UTC).
+				AddDate(0, 0, -(trial.TrialDays - 15))
+			tenantID, storeID := uuid.New(), uuid.New()
+			seedStore(t, db, tenantID, storeID)
+			if err := db.Exec(`UPDATE stores SET slug = ? WHERE id = ?`, "the-bondi-store", storeID).Error; err != nil {
+				t.Fatalf("set slug: %v", err)
+			}
+			to := "merchant-billing-url@example.com"
+			sub := subscription.StoreSubscription{
+				ID: uuid.New(), TenantID: tenantID, StoreID: storeID,
+				StripeCustomerID: "cus_billing_url", Plan: subscription.PlanTrial,
+				Status: subscription.StatusTrialing, CreatedAt: created, Email: &to,
+			}
+			if err := db.Create(&sub).Error; err != nil {
+				t.Fatalf("seed: %v", err)
+			}
+
+			client := &capturingClient{}
+			cron := dunning.NewSendTrialReminders(db, client, slog.Default(), nil, func() time.Time { return now }).
+				WithAdminURLTemplate(c.template)
+			if err := cron.Run(context.Background()); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if client.count() != 1 {
+				t.Fatalf("expected 1 send, got %d", client.count())
+			}
+			if got := client.sends[0].Data["billing_url"]; got != c.want {
+				t.Fatalf("billing_url = %v, want %q", got, c.want)
+			}
+		})
+	}
+}

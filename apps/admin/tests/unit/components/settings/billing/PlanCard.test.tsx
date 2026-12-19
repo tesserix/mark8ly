@@ -143,11 +143,23 @@ describe('PlanCard', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows "Change plan" link for non-Pro plans', () => {
-    render(<PlanCard plan={makePlan({ plan: 'growth' })} storeId={STORE_ID} />)
+  it('shows "Change plan" link for non-Pro plans with a card on file', () => {
+    render(
+      <PlanCard plan={makePlan({ plan: 'growth', hasDefaultPaymentMethod: true })} storeId={STORE_ID} />,
+    )
     const link = screen.getByRole('link', { name: /Change plan/i })
     expect(link).toBeInTheDocument()
     expect(link).toHaveAttribute('href', '/settings/billing/plan-change')
+  })
+
+  it('hides "Change plan" without a card on file (KeepYourStoreCard is that path)', () => {
+    render(
+      <PlanCard
+        plan={makePlan({ status: 'trialing', hasDefaultPaymentMethod: false })}
+        storeId={STORE_ID}
+      />,
+    )
+    expect(screen.queryByRole('link', { name: /Change plan/i })).not.toBeInTheDocument()
   })
 
   it('shows "Contact sales" instead of "Change plan" for Pro plan', () => {

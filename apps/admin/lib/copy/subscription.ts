@@ -110,6 +110,7 @@ export const subscriptionCopy = {
     toastSuccess: 'Plan changed.',
     toastScheduled: 'Plan change scheduled.',
     toastError: "Couldn't change plan. Please try again.",
+    toastAddCardFirst: 'Add a card first \u2014 use Keep your store on the Billing page.',
 
     // Blocking decision messages
     blockReadOnly:
@@ -214,6 +215,40 @@ export const subscriptionCopy = {
 
     // ─── Skeleton aria ───────────────────────────────────────────────────
     loadingAriaLabel: 'Loading billing information',
+  },
+
+  /**
+   * "Keep your store" card — top of /settings/billing. One public plan
+   * (Studio), so this is a keep-paying decision, not a plan picker. Never
+   * name a second plan here.
+   */
+  keepStore: {
+    heading: 'Keep your store after your trial',
+    trialLine: (date: string, storeName: string) =>
+      `Your trial ends on ${date}. Add a card to keep ${storeName} running.`,
+    expiredLine: (storeName: string) =>
+      `Your trial has ended. Add a card to reopen ${storeName}.`,
+    noChargeUntil: (date: string) => `You won't be charged until ${date}.`,
+    addCard: 'Add card',
+    periodMonthly: 'Monthly',
+    periodAnnual: 'Annual',
+    annualSaving: (amount: string) => `Save ${amount}`,
+    pricePerMonth: (amount: string) => `${amount} a month`,
+    pricePerYear: (amount: string) => `${amount} a year`,
+    summary: (period: string | null, date: string, card: string) =>
+      ['Studio', period, date && `next payment ${date}`, card].filter(Boolean).join(' · '),
+    cardEnding: (brand: string, last4: string) =>
+      `${brand.charAt(0).toUpperCase()}${brand.slice(1)} ending ${last4}`,
+    switchToAnnual: 'Switch to annual',
+    switchToMonthly: 'Switch to monthly',
+    changeCard: 'Change card',
+    cancel: 'Cancel',
+    footerPrompt: 'Need more stores or a custom setup?',
+    footerLink: 'Talk to us',
+    cardAdded: 'Card added',
+    errorCurrencyMissing:
+      "We couldn't find your billing currency. Contact support and we'll set it up.",
+    errorNotEligible: 'Your plan is already active.',
   },
 
   /**
@@ -331,16 +366,10 @@ export const subscriptionCopy = {
    */
   trial: {
     banner: {
-      day60Heading: '30 days left in your trial',
-      day60BodyTemplate: (endsAt: string) =>
-        `Your trial ends ${endsAt}. Add a payment method to keep your store running without interruption.`,
-      day75Heading: '2 weeks left in your trial',
-      day75BodyTemplate: (endsAt: string) =>
-        `Your trial ends ${endsAt}. Add a payment method to continue without interruption.`,
-      day85Heading: '5 days left in your trial',
-      day85BodyTemplate: (endsAt: string) =>
-        `Your trial ends ${endsAt}. Add a payment method today to avoid losing access.`,
-      cta: 'Add a payment method',
+      // Whole sentence = text + cta (the cta is the link). Never mention a plan name.
+      text: (days: number) =>
+        `Your trial ends in ${days === 1 ? '1 day' : `${days} days`}.`,
+      cta: 'Add a card to keep your store.',
     },
     /**
      * Email ramp timeline visualizer (§5.3).

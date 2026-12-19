@@ -70,6 +70,9 @@ type SendTrialReminders struct {
 	clock   func() time.Time
 	counter CounterVecIncrementer
 	skip    SkipCounter
+
+	// adminURLTemplate is a URL containing {slug}; empty disables the billing link.
+	adminURLTemplate string
 }
 
 // NewSendTrialReminders constructs a SendTrialReminders cron. db and emailCl
@@ -94,6 +97,14 @@ func NewSendTrialReminders(db *gorm.DB, em email.Client, logger *slog.Logger, co
 // Optional: nil means skips are logged but not counted.
 func (s *SendTrialReminders) WithSkipCounter(c SkipCounter) *SendTrialReminders {
 	s.skip = c
+	return s
+}
+
+// WithAdminURLTemplate sets the admin base URL template (contains "{slug}",
+// e.g. cfg.AdminBaseURLTemplate) used to link reminders to Settings -> Billing.
+// Empty means the emails omit the link.
+func (s *SendTrialReminders) WithAdminURLTemplate(tmpl string) *SendTrialReminders {
+	s.adminURLTemplate = tmpl
 	return s
 }
 
@@ -202,7 +213,8 @@ func (s *SendTrialReminders) processOne(ctx context.Context, row *subscription.S
 		"offset":             t.OffsetKey,
 		"days_remaining":     t.DaysBefore,
 		"has_payment_method": t.HasPM,
-		"plan":               string(row.Plan),
+		"plan":               subscription.PlanDisplayName(row.Plan),
+		"billing_url":        subscription.BillingURL(ctx, s.db, s.adminURLTemplate, row.TenantID, row.StoreID),
 	}); err != nil {
 		s.logger.Warn("trial reminder not sent",
 			"store_id", row.StoreID.String(),

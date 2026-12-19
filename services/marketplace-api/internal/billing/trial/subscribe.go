@@ -33,6 +33,10 @@ var (
 	// Stripe customer ID, which means the onboarding card-collection step has
 	// not completed yet.
 	ErrMissingStripeCustomer = errors.New("trial: store has no Stripe customer")
+
+	// ErrPaymentMethodRequired: no card on file. A paid plan must not start
+	// without a payment method; keep-store (Checkout) collects one.
+	ErrPaymentMethodRequired = errors.New("trial: add a payment method first")
 )
 
 // StripeAPI is the narrow interface Subscribe needs. The concrete satisfier is
@@ -160,6 +164,9 @@ func (s *Subscriber) subscribeInTx(ctx context.Context, tx *gorm.DB, in Subscrib
 	}
 	if row.StripeCustomerID == "" {
 		return nil, ErrMissingStripeCustomer
+	}
+	if !row.HasDefaultPaymentMethod {
+		return nil, ErrPaymentMethodRequired
 	}
 
 	// trial_end is the EFFECTIVE end: an operator-extended trial must bill on

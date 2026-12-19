@@ -25,6 +25,8 @@ type SubscriptionHandler struct {
 	audit  *audit.Emitter        // optional — nil-safe
 	stripe *billingstripe.Client // optional — nil skips payment method enrichment
 	logger *slog.Logger
+
+	keepPrices *cachedPrices // optional — nil omits keep_store_prices
 }
 
 // NewSubscriptionHandler constructs a SubscriptionHandler.
@@ -59,6 +61,7 @@ type SubscriptionResponse struct {
 	CurrentPeriodStart   *string `json:"current_period_start,omitempty"`
 	CurrentPeriodEnd     *string `json:"current_period_end,omitempty"`
 	CancelAtPeriodEnd    bool    `json:"cancel_at_period_end"`
+	SubscriptionPeriod   string  `json:"subscription_period"`
 	StripeSubscriptionID *string `json:"stripe_subscription_id,omitempty"`
 	CreatedAt            string  `json:"created_at"`
 	// Billing UI — summary of the customer's default payment method.
@@ -96,6 +99,10 @@ type SubscriptionResponse struct {
 	// the entry is the current plan; for features the matrix has no plan
 	// for, the entry is "pro" (conservative — see plangate.MinPlanForFeature).
 	MinPlanForFeature map[string]string `json:"min_plan_for_feature"`
+
+	// KeepStorePrices is the Studio price a keep-your-store checkout charges,
+	// in the store's billing currency. Omitted when unknown.
+	KeepStorePrices *KeepStorePrices `json:"keep_store_prices,omitempty"`
 }
 
 func toSubscriptionResponse(s subscription.StoreSubscription) SubscriptionResponse {
@@ -105,6 +112,7 @@ func toSubscriptionResponse(s subscription.StoreSubscription) SubscriptionRespon
 		Plan:                    string(s.Plan),
 		Status:                  string(s.Status),
 		CancelAtPeriodEnd:       s.CancelAtPeriodEnd,
+		SubscriptionPeriod:      string(s.SubscriptionPeriod),
 		CreatedAt:               s.CreatedAt.Format("2006-01-02T15:04:05Z"),
 		HasDefaultPaymentMethod: s.HasDefaultPaymentMethod,
 	}
@@ -213,6 +221,7 @@ func (h *SubscriptionHandler) GetSubscription(c *gin.Context) {
 	}
 
 	resp := toSubscriptionResponse(*sub)
+	h.enrichKeepStorePrices(c.Request.Context(), &resp, *sub)
 
 	// Enrich with the customer's default payment method when Stripe is wired.
 	// Handles both card and Stripe Link payment methods. Degrade gracefully

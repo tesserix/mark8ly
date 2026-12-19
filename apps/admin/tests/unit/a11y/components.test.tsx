@@ -219,6 +219,7 @@ vi.mock('@/components/settings/billing/WhiteLabelAppLifecycleWidget', () => ({
 
 import { BannerShell } from '@/components/shell/banners/BannerShell'
 import { TrialBanner } from '@/components/shell/banners/TrialBanner'
+import { useCurrentPlan } from '@/lib/api/subscription/hooks/useBilling'
 import { FailedPaymentBanner } from '@/components/shell/banners/FailedPaymentBanner'
 import { PaymentActionRequiredBanner } from '@/components/shell/banners/PaymentActionRequiredBanner'
 
@@ -332,29 +333,17 @@ describe('@a11y BannerShell', () => {
 describe('@a11y TrialBanner', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('day60 variant — no serious/critical violations', async () => {
-    mockUseTrialStatus.mockReturnValue({ ...TRIAL_BASE, bannerVariant: 'day60' })
+  it('visible banner — no serious/critical violations', async () => {
+    vi.mocked(useCurrentPlan).mockReturnValue({
+      data: { status: 'trialing', daysRemainingInTrial: 5, hasDefaultPaymentMethod: false },
+    } as unknown as ReturnType<typeof useCurrentPlan>)
     const { container } = render(<TrialBanner storeId="store-1" />)
-    await assertNoSeriousCritical(container)
-  })
-
-  it('day85 variant — no serious/critical violations', async () => {
-    mockUseTrialStatus.mockReturnValue({
-      ...TRIAL_BASE,
-      bannerVariant: 'day85',
-      daysSinceSignup: 85,
-      daysUntilTrialEnd: 5,
-    })
-    const { container } = render(<TrialBanner storeId="store-1" />)
+    expect(container.textContent).toContain('Your trial ends in 5 days')
     await assertNoSeriousCritical(container)
   })
 
   it('none variant (returns null) — empty output has no violations', async () => {
-    mockUseTrialStatus.mockReturnValue({
-      ...TRIAL_BASE,
-      bannerVariant: 'none',
-      isTrialing: false,
-    })
+    vi.mocked(useCurrentPlan).mockReturnValue({ data: undefined } as unknown as ReturnType<typeof useCurrentPlan>)
     const { container } = render(<TrialBanner storeId="store-1" />)
     const results = await axe(container, AXE_CONFIG)
     expect(results.violations).toHaveLength(0)

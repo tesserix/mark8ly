@@ -141,6 +141,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/subscription/cancel"
 	"github.com/mark8ly/marketplace-api/internal/subscription/dunning"
 	"github.com/mark8ly/marketplace-api/internal/subscription/harddelete"
+	"github.com/mark8ly/marketplace-api/internal/subscription/keepstore"
 	"github.com/mark8ly/marketplace-api/internal/subscription/lifecycle"
 	"github.com/mark8ly/marketplace-api/internal/subscription/planchange"
 	"github.com/mark8ly/marketplace-api/internal/subscription/readonly"
@@ -872,8 +873,8 @@ func main() {
 	var refundSweep func(context.Context) (int, error)
 
 	// tenantDiscountSvc is hoisted for the same reason and one more: it is
-	// used in THREE places at two different depths — the two
-	// subscription-creation paths inside the admin-mode block (#660 T6) and
+	// used at two different depths — the trial subscription-creation path
+	// inside the admin-mode block (#660 T6) and
 	// the platform-admin route wiring far below it — and constructing it
 	// twice would give the fan-out and the creation hook different services.
 	var tenantDiscountSvc *tenantdiscount.Service
@@ -1540,6 +1541,9 @@ func main() {
 			Logger: log,
 		})
 		subscriptionHandler := admin.NewSubscriptionHandler(subscriptionSvc, log).WithStripe(billingStripeClient)
+		if billingStripeClient != nil {
+			subscriptionHandler.WithKeepStorePrices(admin.StripeKeepStorePrices{C: billingStripeClient})
+		}
 
 		// P4 Subscription plan change (upgrade/downgrade) — requires Stripe + stores repo.
 		var changePlanHandler *admin.ChangePlanHandler
@@ -1551,7 +1555,6 @@ func main() {
 				Emitter:          auditEmitter,
 				SubscriptionRepo: subscriptionRepo,
 				StoreRepo:        storesRepo,
-				TenantDiscount:   tenantDiscountApplier(tenantDiscountSvc),
 			})
 			changePlanHandler = admin.NewChangePlanHandler(planChangeOrch, log).
 				WithCustomerEnsurer(subscriptionSvc)
@@ -1653,6 +1656,7 @@ func main() {
 
 		// P5 — Trial billing subscribe handler (deferred-charge card-add §5.3).
 		var trialBillingHandler *admin.TrialBillingHandler
+		var keepStoreHandler *admin.KeepStoreHandler
 		if billingStripeClient != nil {
 			trialSubscriber := trial.NewSubscriber(conn, &trial.StripeAdapter{C: billingStripeClient}, nil)
 			if tenantDiscountSvc != nil {
@@ -1664,6 +1668,8 @@ func main() {
 			// refuses without one.
 			trialBillingHandler = admin.NewTrialBillingHandler(trialSubscriber, log).
 				WithCustomerEnsurer(subscriptionSvc)
+			keepStoreHandler = admin.NewKeepStoreHandler(
+				keepstore.New(subscriptionSvc, &keepstore.StripeAdapter{C: billingStripeClient}), log)
 		}
 
 		// P10 — Promo-code engine (§7).
@@ -1981,6 +1987,7 @@ func main() {
 			ChangePlanHandler:           changePlanHandler,
 			CancelHandler:               cancelHandler,
 			TrialBillingHandler:         trialBillingHandler,
+			KeepStoreHandler:            keepStoreHandler,
 			BillingWritesEnabled:        cfg.BillingWritesEnabled,
 			MigrationFastPathHandler:    migrationHandler,
 			TaxHandler:                  taxHandler,
@@ -2622,7 +2629,8 @@ func main() {
 		dispatcher.WithEmail(dispatcherEmailClient).
 			WithDB(conn).
 			WithSkipCounter(dispatchSkipCounter{metrics.BillingEmailsSkippedTotal}).
-			WithSentCounter(dispatchSentCounter{metrics.BillingEmailsSentTotal})
+			WithSentCounter(dispatchSentCounter{metrics.BillingEmailsSentTotal}).
+			WithAdminURLTemplate(cfg.AdminBaseURLTemplate)
 
 		// P7 §19.2: annotate B2B invoices with the reverse-charge clause on
 		// invoice.finalized for validated tax IDs in reverse-charge jurisdictions.
@@ -2633,6 +2641,14 @@ func main() {
 		// charge lookup. A nil client (no billing key) leaves the getter unset
 		// and every warning is recorded as unattributed rather than dropped.
 		dispatcher.WithChargeGetter(billingStripeClient)
+
+		// A keep-store checkout's card becomes the customer's invoice default.
+		// A nil client leaves it unset; the row still records card-on-file.
+		dispatcher.WithCustomerDefaulter(billingStripeClient)
+
+		// Lets a checkout replace a stored subscription id whose Stripe
+		// subscription has ended. Nil client: a stored id is never replaced.
+		dispatcher.WithSubscriptionGetter(billingStripeClient)
 
 		webhookH := webhooks.NewStripeHandler(webhooks.StripeHandlerConfig{
 			DB:     conn,
@@ -2949,7 +2965,8 @@ func main() {
 	// via the trial_reminders table (migration 088). See spec §5.3.
 	trialRemindersCron := dunning.NewSendTrialReminders(conn, dunningEmailClient, log,
 		dunning.WrapPrometheusCounterVec(metrics.TrialRemindersSentTotal),
-		nil).WithSkipCounter(dunning.WrapPrometheusSkipCounter(metrics.BillingEmailsSkippedTotal))
+		nil).WithSkipCounter(dunning.WrapPrometheusSkipCounter(metrics.BillingEmailsSkippedTotal)).
+		WithAdminURLTemplate(cfg.AdminBaseURLTemplate)
 	if _, err := trialScheduler.AddFunc(dunning.TrialRemindersSpec, func() {
 		if err := trialRemindersCron.Run(workerCtx); err != nil {
 			log.Error("trial reminders cron failed", "err", err)
@@ -3791,25 +3808,8 @@ func (a domainSecretsAdapter) Destroy(ctx context.Context, reference string) err
 	return a.inner.Destroy(ctx, reference)
 }
 
-// tenantDiscountApplier converts a possibly-nil *tenantdiscount.Service into a
-// planchange.TenantDiscountApplier that is TRULY nil when no service was
-// constructed.
-//
-// Assigning the typed nil straight into the struct field would make
-// Deps.TenantDiscount != nil true, and every initial subscription would call a
-// method on a nil receiver. That is survivable — ApplyToNewSubscription
-// returns ErrNilService and the hook swallows it — but it would log an error
-// on every subscription created without Stripe billing configured, which is
-// noise that reads like a fault.
 // onboardingRequests keeps a missing service a true nil interface so Register leaves the routes unmounted.
 func onboardingRequests(s *assistedonboarding.Service) platformadmin.OnboardingRequestService {
-	if s == nil {
-		return nil
-	}
-	return s
-}
-
-func tenantDiscountApplier(s *tenantdiscount.Service) planchange.TenantDiscountApplier {
 	if s == nil {
 		return nil
 	}

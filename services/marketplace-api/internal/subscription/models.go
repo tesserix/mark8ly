@@ -19,6 +19,23 @@ const (
 	PlanMarketplace SubscriptionPlan = "marketplace" // hidden from UI
 )
 
+// PlanDisplayName is the plan as merchants see it, matching the admin's
+// PlanBadge: the public plan (id starter) is sold as "Studio" and the
+// hand-set tiers above it are "Studio Plus" and "Studio Pro".
+func PlanDisplayName(p SubscriptionPlan) string {
+	switch p {
+	case PlanTrial:
+		return "Trial"
+	case PlanStarter:
+		return "Studio"
+	case PlanStudio:
+		return "Studio Plus"
+	case PlanPro:
+		return "Studio Pro"
+	}
+	return string(p)
+}
+
 // AllPublicPlans returns the plans that are shown on the public pricing page.
 // Marketplace is excluded — it's internal-only and assigned by platform staff.
 func AllPublicPlans() []SubscriptionPlan {

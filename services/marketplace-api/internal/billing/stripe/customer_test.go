@@ -38,3 +38,45 @@ func TestCreateCustomer_SendsMetadataAndIdempotencyKey(t *testing.T) {
 	require.Equal(t, "tenant-1", seenForm.Get("metadata[tenant_id]"))
 	require.Equal(t, "US", seenForm.Get("address[country]"))
 }
+
+func TestSetDefaultPaymentMethodFromSubscription_CopiesSubscriptionPM(t *testing.T) {
+	var updatedPath string
+	var updatedForm url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Request-Id", "req_test")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/subscriptions/sub_test_new":
+			_, _ = w.Write([]byte(`{"id":"sub_test_new","object":"subscription","default_payment_method":"pm_test_card"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/customers/cus_test_aaaa":
+			updatedPath = r.URL.Path
+			b, _ := io.ReadAll(r.Body)
+			updatedForm, _ = url.ParseQuery(string(b))
+			_, _ = w.Write([]byte(`{"id":"cus_test_aaaa","object":"customer"}`))
+		default:
+			http.Error(w, "unexpected "+r.Method+" "+r.URL.Path, http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := billingstripe.New("sk_test_x")
+	c.SetBaseURLForTesting(srv.URL)
+
+	require.NoError(t, billingstripe.SetDefaultPaymentMethodFromSubscription(context.Background(), c, "cus_test_aaaa", "sub_test_new"))
+	require.Equal(t, "/v1/customers/cus_test_aaaa", updatedPath)
+	require.Equal(t, "pm_test_card", updatedForm.Get("invoice_settings[default_payment_method]"))
+}
+
+func TestSetDefaultPaymentMethodFromSubscription_NoPMIsNoOp(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+		w.Header().Set("Request-Id", "req_test")
+		_, _ = w.Write([]byte(`{"id":"sub_test_new","object":"subscription","default_payment_method":null}`))
+	}))
+	defer srv.Close()
+
+	c := billingstripe.New("sk_test_x")
+	c.SetBaseURLForTesting(srv.URL)
+	require.NoError(t, billingstripe.SetDefaultPaymentMethodFromSubscription(context.Background(), c, "cus_test_aaaa", "sub_test_new"))
+}

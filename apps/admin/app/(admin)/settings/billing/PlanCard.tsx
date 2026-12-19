@@ -183,7 +183,9 @@ export function PlanCard({ plan, storeId }: PlanCardProps) {
             >
               {copy.contactSales}
             </Link>
-          ) : (
+          ) : plan.hasDefaultPaymentMethod && (
+            // No card yet → KeepYourStoreCard is the path; the plan-change
+            // step is only for switching period once a card is on file.
             <Link
               href="/settings/billing/plan-change"
               className="inline-flex h-10 items-center rounded-md bg-[var(--ink-900)] px-5 text-sm font-medium text-white transition-colors hover:bg-[var(--ink-900)]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--moss-700)]"

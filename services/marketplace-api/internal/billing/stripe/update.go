@@ -128,15 +128,27 @@ func PriceIDFor(
 	currency string,
 	tier subscription.PriceTier,
 ) (string, error) {
-	lookupKey, err := lookupKeyFor(plan, period, currency, tier)
-	if err != nil {
-		return "", err
-	}
-	p, err := FindPriceByLookupKey(ctx, c, lookupKey)
+	p, err := PriceFor(ctx, c, plan, period, currency, tier)
 	if err != nil {
 		return "", err
 	}
 	return p.ID, nil
+}
+
+// PriceFor is PriceIDFor returning the whole Price (with currency_options).
+func PriceFor(
+	ctx context.Context,
+	c *Client,
+	plan subscription.SubscriptionPlan,
+	period subscription.SubscriptionPeriod,
+	currency string,
+	tier subscription.PriceTier,
+) (*Price, error) {
+	lookupKey, err := lookupKeyFor(plan, period, currency, tier)
+	if err != nil {
+		return nil, err
+	}
+	return FindPriceByLookupKey(ctx, c, lookupKey)
 }
 
 // lookupKeyFor resolves the Stripe price lookup key for subscription-layer

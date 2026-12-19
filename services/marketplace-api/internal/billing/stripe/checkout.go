@@ -25,6 +25,8 @@ type CheckoutInput struct {
 	SuccessURL string
 	CancelURL  string
 	Locale     string
+	TrialEnd   int64 // unix seconds; 0 = no trial
+	KeepStore  bool
 	Now        time.Time // injected for testability
 }
 
@@ -55,10 +57,23 @@ func CreateCheckoutSession(ctx context.Context, c *Client, in CheckoutInput) (*C
 		"period":    in.Period,
 	}
 	params.SubscriptionData = &sdk.CheckoutSessionCreateSubscriptionDataParams{
+		// mark8ly_plan / mark8ly_period match CreateSubscription's keys; the
+		// invoice carries them, so invoice.paid can name the plan even when
+		// it lands before checkout.session.completed.
 		Metadata: map[string]string{
-			"store_id":  in.StoreID,
-			"tenant_id": in.TenantID,
+			"store_id":       in.StoreID,
+			"tenant_id":      in.TenantID,
+			"mark8ly_plan":   in.Plan,
+			"mark8ly_period": in.Period,
 		},
+	}
+
+	params.PaymentMethodCollection = sdk.String("always")
+	if in.KeepStore {
+		params.Metadata["keep_store"] = "1"
+	}
+	if in.TrialEnd > 0 {
+		params.SubscriptionData.TrialEnd = sdk.Int64(in.TrialEnd)
 	}
 
 	sess, err := c.sdk.V1CheckoutSessions.Create(ctx, params)

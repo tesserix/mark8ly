@@ -59,6 +59,7 @@ func TestSubscribe_TrialEndSentToStripeIsEffectiveEnd(t *testing.T) {
 		r.Status = subscription.StatusSignup
 		r.StripeCustomerID = "cus_trialend_capture"
 		r.TrialEndsAt = &extended
+		r.HasDefaultPaymentMethod = true // Subscribe refuses without a card on file
 	})
 
 	fake := &trialEndCaptureStripe{}

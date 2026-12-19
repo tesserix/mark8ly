@@ -86,7 +86,7 @@ func TestInvoicePaid_TrialBilled_SentAfterTransactionCommits(t *testing.T) {
 	// drained after it returns.
 	ctx, deferred := postcommit.WithDeferredSends(context.Background())
 	eventID := "evt_" + uuid.NewString()[:12]
-	payload := []byte(`{"id":"` + eventID + `","type":"invoice.paid","data":{"object":{"customer":"` + customerID + `"}}}`)
+	payload := []byte(`{"id":"` + eventID + `","type":"invoice.paid","data":{"object":{"amount_paid":1900,"customer":"` + customerID + `"}}}`)
 	require.NoError(t, subscription.WithAdvisoryLock(ctx, db, storeID, func(tx *gorm.DB) error {
 		return d.Dispatch(ctx, tx, webhookevents.StripeWebhookEvent{
 			EventID: eventID, EventType: "invoice.paid", Payload: payload,

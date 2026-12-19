@@ -20,9 +20,13 @@ import (
 // handleCheckoutSessionCompleted routes checkout.session.completed through
 // two stages:
 //  1. Raw UPDATE of NON-status columns (stripe_subscription_id,
-//     billing_currency) — safe to write directly because billing_currency is
-//     guarded by COALESCE (first-write wins, §4.2.1 currency lock).
-//  2. statemachine.Transition(signup → trialing) — routes status through the
+//     billing_currency, and has_default_payment_method for a keep-store
+//     session) — safe to write directly because billing_currency is guarded
+//     by COALESCE (first-write wins, §4.2.1 currency lock) and a different
+//     existing stripe_subscription_id is overwritten only when its Stripe
+//     subscription has ended.
+//  2. statemachine.Transition(signup → trialing, or expired/store_closed →
+//     active for a paid keep-store reopen) — routes status through the
 //     same CAS+audit path every other status mutation uses. Replay-safe:
 //     ErrCASConflict and ErrInvalidTransition are swallowed as no-ops.
 //
@@ -33,12 +37,14 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 	var e struct {
 		Data struct {
 			Object struct {
-				Subscription string `json:"subscription"`
-				Customer     string `json:"customer"`
-				Currency     string `json:"currency"`
-				Metadata     struct {
-					Plan   string `json:"plan"`
-					Period string `json:"period"`
+				Subscription  string `json:"subscription"`
+				Customer      string `json:"customer"`
+				Currency      string `json:"currency"`
+				PaymentStatus string `json:"payment_status"`
+				Metadata      struct {
+					Plan      string `json:"plan"`
+					Period    string `json:"period"`
+					KeepStore string `json:"keep_store"`
 				} `json:"metadata"`
 			} `json:"object"`
 		} `json:"data"`
@@ -52,21 +58,76 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 	}
 	currency := strings.ToUpper(obj.Currency)
 
+	keepStore := obj.Metadata.KeepStore == "1"
+	// The period the merchant chose; nil (keep the column) for anything else.
+	var period *string
+	if keepStore && (obj.Metadata.Period == string(subscription.PeriodMonthly) || obj.Metadata.Period == string(subscription.PeriodAnnual)) {
+		period = &obj.Metadata.Period
+	}
+
 	// Stage 1: non-status columns. Raw UPDATE is safe — billing_currency is
-	// locked first-write-wins via COALESCE; stripe_subscription_id is set.
-	res := tx.WithContext(ctx).Exec(
-		`UPDATE store_subscriptions
-         SET stripe_subscription_id = ?,
-             billing_currency       = COALESCE(billing_currency, ?),
-             updated_at             = ?
-         WHERE stripe_customer_id = ?`,
-		obj.Subscription, currency, time.Now(), obj.Customer,
-	)
+	// locked first-write-wins via COALESCE. stripe_subscription_id is only
+	// written when empty, already this value, or `dead` (a stored id whose
+	// Stripe subscription has ended): a checkout must never orphan a
+	// different live subscription the row already points at. A keep-store
+	// checkout collected a card for Studio (plan id starter), so it also records card-on-file,
+	// the plan and the chosen billing period.
+	update := func(dead string) *gorm.DB {
+		return tx.WithContext(ctx).Exec(
+			`UPDATE store_subscriptions
+         SET stripe_subscription_id     = ?,
+             billing_currency           = COALESCE(billing_currency, ?),
+             has_default_payment_method = has_default_payment_method OR ?,
+             plan                       = CASE WHEN ? THEN ? ELSE plan END,
+             subscription_period        = COALESCE(?, subscription_period),
+             updated_at                 = ?
+         WHERE stripe_customer_id = ?
+           AND (stripe_subscription_id IS NULL OR stripe_subscription_id = '' OR stripe_subscription_id IN (?, ?))`,
+			obj.Subscription, currency, keepStore, keepStore, subscription.PlanStarter, period, time.Now(),
+			obj.Customer, obj.Subscription, dead,
+		)
+	}
+	res := update("")
 	if res.Error != nil {
 		return fmt.Errorf("dispatch: checkout update: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {
-		return errors.New("dispatch: no subscription for customer")
+		var existing subscription.StoreSubscription
+		if err := tx.WithContext(ctx).Where("stripe_customer_id = ?", obj.Customer).First(&existing).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("dispatch: no subscription for customer")
+			}
+			return fmt.Errorf("dispatch: checkout lookup: %w", err)
+		}
+		if dead := d.deadSubscriptionID(ctx, existing.StripeSubscriptionID); dead != "" {
+			res = update(dead)
+			if res.Error != nil {
+				return fmt.Errorf("dispatch: checkout update: %w", res.Error)
+			}
+		}
+		if res.RowsAffected == 0 {
+			// Row holds a different, live (or unreadable) subscription.
+			// Retrying cannot fix that, so log for an operator and ack the
+			// event. `event` is a stable key for log-based alerting.
+			slog.Default().Error("dispatch: checkout.session.completed refused to replace an existing, different stripe_subscription_id",
+				"event", "checkout_subscription_overwrite_refused",
+				"customer", obj.Customer, "event_subscription", obj.Subscription)
+			return nil
+		}
+	}
+
+	if keepStore {
+		// customer.updated mirrors has_default_payment_method from the
+		// customer's invoice default, which subscription-mode Checkout does
+		// not set. A failure here is returned so the transaction rolls back
+		// and Stripe redelivers; otherwise the flag could be reset to false
+		// with no retry. Replays are safe (the update is idempotent).
+		if d.defaulter == nil {
+			slog.Default().Error("dispatch: keep-store checkout completed but no CustomerDefaulter is wired; the customer's default payment method was not set",
+				"customer", obj.Customer, "subscription", obj.Subscription)
+		} else if err := d.defaulter.SetDefaultPaymentMethodFromSubscription(ctx, obj.Customer, obj.Subscription); err != nil {
+			return fmt.Errorf("dispatch: keep-store set default payment method: %w", err)
+		}
 	}
 
 	// Stage 2: status transition via state machine. Load the row back to get
@@ -75,7 +136,16 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 	if err := tx.WithContext(ctx).Where("stripe_customer_id = ?", obj.Customer).First(&sub).Error; err != nil {
 		return fmt.Errorf("dispatch: reload after update: %w", err)
 	}
-	if sub.Status != subscription.StatusSignup {
+	to := subscription.StatusTrialing
+	switch {
+	case sub.Status == subscription.StatusSignup:
+	case keepStore && obj.PaymentStatus == "paid" &&
+		(sub.Status == subscription.StatusExpired || sub.Status == subscription.StatusStoreClosed):
+		// Reopen: Checkout charged at once, and invoice.paid may already have
+		// been processed — while the row had no subscription id, so it could
+		// not activate the store. Do it here.
+		to = subscription.StatusActive
+	default:
 		// Already past signup (replay or out-of-order event). No transition needed.
 		return nil
 	}
@@ -85,8 +155,8 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 		Emitter:  d.emitter,
 		TenantID: sub.TenantID,
 		StoreID:  sub.StoreID,
-		From:     subscription.StatusSignup,
-		To:       subscription.StatusTrialing,
+		From:     sub.Status,
+		To:       to,
 		Actor:    "system:webhook:stripe",
 		Reason:   "checkout.session.completed",
 	})
@@ -94,6 +164,25 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 		return nil
 	}
 	return err
+}
+
+// deadSubscriptionID returns id when its Stripe subscription has ended
+// (canceled or incomplete_expired) and so may be replaced; "" when it is live,
+// unset, or cannot be read — a failed read keeps the refusal.
+func (d *Dispatcher) deadSubscriptionID(ctx context.Context, id *string) string {
+	if d.subs == nil || id == nil || *id == "" {
+		return ""
+	}
+	s, err := d.subs.GetSubscription(ctx, *id)
+	if err != nil {
+		slog.Default().Warn("dispatch: could not read the stored Stripe subscription; keeping it",
+			"subscription", *id, "err", err.Error())
+		return ""
+	}
+	if s.Status == "canceled" || s.Status == "incomplete_expired" {
+		return *id
+	}
+	return ""
 }
 
 // HandleCheckoutSessionCompletedForTesting exposes the checkout handler
@@ -245,12 +334,14 @@ func (d *Dispatcher) handleSubscriptionDeleted(ctx context.Context, tx *gorm.DB,
 
 // handleInvoicePaid stamps first_charge_at (COALESCE — only the first paid
 // invoice wins) and clears hosted_invoice_url now that the SCA challenge is
-// resolved. No status transition is needed: staying active is correct; if the
-// sub was in payment_action_required, P3's customer.subscription.updated path
-// handles that move.
+// resolved. A real payment on the plan subscription moves trialing, expired
+// and store_closed rows to active (activateOnPaidInvoice); other statuses are
+// left alone — payment_action_required is moved by P3's
+// customer.subscription.updated path.
 //
 // First-charge detection: if first_charge_at was nil before the COALESCE
-// update, this invoice is the first successful charge — meaning the trial
+// update and the invoice moved money (amount_paid > 0 — the $0 trial-start
+// invoice does not count), this invoice is the first successful charge — meaning the trial
 // has just transitioned to a paid plan. We emit a TemplateTrialStartedBilled
 // confirmation email so the merchant knows their selected plan is now active.
 // The confirmation is suppressed when plan is still 'trial' — see
@@ -279,24 +370,97 @@ func (d *Dispatcher) handleInvoicePaid(ctx context.Context, tx *gorm.DB, raw []b
 		}
 		return fmt.Errorf("dispatch: invoice.paid lookup: %w", err)
 	}
+	var ev struct {
+		Data struct {
+			Object paidInvoice `json:"object"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &ev); err != nil {
+		return fmt.Errorf("dispatch: invoice.paid decode: %w", err)
+	}
+	inv := ev.Data.Object
+	// Stripe pays a $0 invoice the moment a trial subscription is created.
+	// That is not a charge: it must not stamp first_charge_at or send the
+	// "first payment went through" email.
+	charged := inv.AmountPaid > 0
 	wasFirstCharge := sub.FirstChargeAt == nil
 
 	res := tx.WithContext(ctx).Exec(`
 		UPDATE store_subscriptions
-		SET first_charge_at    = COALESCE(first_charge_at, now()),
+		SET first_charge_at    = COALESCE(first_charge_at, CASE WHEN ? THEN now() END),
 		    hosted_invoice_url = NULL,
 		    updated_at         = now()
 		WHERE stripe_customer_id = ?`,
-		customer,
+		charged, customer,
 	)
 	if res.Error != nil {
 		return fmt.Errorf("dispatch: invoice.paid update: %w", res.Error)
 	}
 
-	if wasFirstCharge && d.emailCl != nil {
-		d.sendTrialBilled(ctx, tx, sub)
+	if charged && wasFirstCharge && d.emailCl != nil {
+		d.sendTrialBilled(ctx, tx, sub, inv.subscriptionMetadata())
+	}
+	return d.activateOnPaidInvoice(ctx, tx, inv, sub)
+}
+
+// paidInvoice is the slice of an invoice.paid payload the handlers read.
+type paidInvoice struct {
+	// basil (the pinned API version) moved the invoice's subscription — and
+	// the subscription's metadata — under parent; the top-level field is the
+	// legacy shape older events still carry.
+	Parent *struct {
+		SubscriptionDetails *struct {
+			Subscription string            `json:"subscription"`
+			Metadata     map[string]string `json:"metadata"`
+		} `json:"subscription_details"`
+	} `json:"parent"`
+	Subscription string `json:"subscription"`
+	AmountPaid   int64  `json:"amount_paid"`
+}
+
+func (inv paidInvoice) subscriptionID() string {
+	if inv.Parent != nil && inv.Parent.SubscriptionDetails != nil && inv.Parent.SubscriptionDetails.Subscription != "" {
+		return inv.Parent.SubscriptionDetails.Subscription
+	}
+	return inv.Subscription
+}
+
+func (inv paidInvoice) subscriptionMetadata() map[string]string {
+	if inv.Parent != nil && inv.Parent.SubscriptionDetails != nil {
+		return inv.Parent.SubscriptionDetails.Metadata
 	}
 	return nil
+}
+
+// activateOnPaidInvoice moves a trialing, expired or store_closed row to
+// active on a real payment for the store's own plan subscription. The $0
+// invoice Stripe sends when a trial starts, and app add-on invoices (no
+// subscription, or another one), leave status alone.
+func (d *Dispatcher) activateOnPaidInvoice(ctx context.Context, tx *gorm.DB, inv paidInvoice, sub subscription.StoreSubscription) error {
+	switch sub.Status {
+	case subscription.StatusTrialing, subscription.StatusExpired, subscription.StatusStoreClosed:
+	default:
+		return nil
+	}
+	invoiceSub := inv.subscriptionID()
+	if inv.AmountPaid <= 0 || invoiceSub == "" ||
+		sub.StripeSubscriptionID == nil || *sub.StripeSubscriptionID != invoiceSub {
+		return nil
+	}
+	err := statemachine.Transition(ctx, statemachine.TransitionInput{
+		DB:       tx,
+		Emitter:  d.emitter,
+		TenantID: sub.TenantID,
+		StoreID:  sub.StoreID,
+		From:     sub.Status,
+		To:       subscription.StatusActive,
+		Actor:    "system:webhook:stripe",
+		Reason:   "invoice.paid",
+	})
+	if errors.Is(err, statemachine.ErrCASConflict) || errors.Is(err, statemachine.ErrInvalidTransition) {
+		return nil
+	}
+	return err
 }
 
 // trialBilledPeriodKey is the period_key for the trial-billed confirmation.
@@ -330,12 +494,25 @@ const trialBilledPeriodKey = "first_charge"
 //
 // Without d.db there is no claim store, and no way to make this at-most-once,
 // so the send is skipped rather than risked.
-func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subscription.StoreSubscription) {
+func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subscription.StoreSubscription, subMeta map[string]string) {
 	log := slog.Default()
+
+	// A paid keep-store reopen can deliver invoice.paid before
+	// checkout.session.completed has recorded the plan, so the row still
+	// says trial. The subscription's own metadata (stamped at creation by
+	// Checkout and CreateSubscription) names what was bought; use it only
+	// then — after a later plan change the row is the truth, not metadata.
+	plan, period := sub.Plan, sub.SubscriptionPeriod
+	if plan == subscription.PlanTrial && subMeta["mark8ly_plan"] != "" {
+		plan = subscription.SubscriptionPlan(subMeta["mark8ly_plan"])
+		if p := subscription.SubscriptionPeriod(subMeta["mark8ly_period"]); p == subscription.PeriodMonthly || p == subscription.PeriodAnnual {
+			period = p
+		}
+	}
 
 	// The template says "your <plan> plan is active ... billed monthly". A
 	// subscription is bootstrapped on plan='trial' and only advanced by
-	// CommitUpgrade / CommitDowngrade / planchange's initial_selection, so a
+	// CommitUpgrade / CommitDowngrade / keep-store's checkout completion, so a
 	// merchant who reached first charge through the legacy CreateCheckoutSession
 	// route (which never persists the plan) would be told their "trial plan" is
 	// now being billed. That is a false billing statement, so skip the send.
@@ -345,7 +522,7 @@ func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subsc
 	// so there is nothing to deduplicate, and burning the
 	// one-per-subscription slot here would permanently suppress a correct
 	// confirmation if the plan is resolved before a later event lands.
-	if sub.Plan == subscription.PlanTrial {
+	if plan == subscription.PlanTrial {
 		log.Warn("dispatch: trial-billed email skipped — plan still 'trial' at first charge; no plan was ever recorded for this subscription",
 			"store_id", sub.StoreID.String(),
 			"tenant_id", sub.TenantID.String(),
@@ -369,11 +546,12 @@ func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subsc
 	// tx is dead once it commits, so the store name cannot be looked up from
 	// the deferred closure.
 	data := map[string]any{
-		"store_id":   sub.StoreID.String(),
-		"tenant_id":  sub.TenantID.String(),
-		"store_name": subscription.StoreNameFor(ctx, tx, sub.StoreID),
-		"plan":       string(sub.Plan),
-		"period":     string(sub.SubscriptionPeriod),
+		"store_id":    sub.StoreID.String(),
+		"tenant_id":   sub.TenantID.String(),
+		"store_name":  subscription.StoreNameFor(ctx, tx, sub.StoreID),
+		"plan":        subscription.PlanDisplayName(plan),
+		"period":      billedPeriod(period),
+		"billing_url": subscription.BillingURL(ctx, tx, d.adminURLTemplate, sub.TenantID, sub.StoreID),
 	}
 
 	// send claims the one-per-subscription slot and then makes the provider
@@ -487,6 +665,14 @@ func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subsc
 			"reason", email.SkipReason(sendErr),
 			"err", sendErr.Error())
 	}
+}
+
+// billedPeriod completes the email's "billed ..." sentence.
+func billedPeriod(p subscription.SubscriptionPeriod) string {
+	if p == subscription.PeriodAnnual {
+		return "annually"
+	}
+	return "monthly"
 }
 
 // countSkip increments the skipped-emails counter when one is wired.

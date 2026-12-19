@@ -14,11 +14,13 @@ import {
   getSubscription,
   listInvoices,
   openPortal,
+  startKeepStore,
 } from '../billing'
 import type {
   CurrentPlan,
   Invoice,
   PortalResponse,
+  KeepStoreResponse,
 } from '../schemas/billing'
 
 const BILLING_STALE_TIME = 30_000
@@ -72,6 +74,21 @@ export function useOpenPortal(
       // Invalidate subscription cache so the plan card refreshes on return.
       void queryClient.invalidateQueries({ queryKey: ['subscription'] })
       window.location.href = data.url
+    },
+  })
+}
+
+/**
+ * Starts the keep-your-store flow and sends the browser to Stripe (full-page,
+ * like the portal). Errors surface to the caller's onError.
+ */
+export function useStartKeepStore(
+  storeId: string,
+): UseMutationResult<KeepStoreResponse, Error, 'monthly' | 'annual'> {
+  return useMutation({
+    mutationFn: (period) => startKeepStore(storeId, period),
+    onSuccess: (data) => {
+      window.location.assign(data.url)
     },
   })
 }

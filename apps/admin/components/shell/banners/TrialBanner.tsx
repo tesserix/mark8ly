@@ -1,110 +1,96 @@
 /**
- * TrialBanner — renders a soft nudge banner during the 90-day trial period.
+ * TrialBanner: slim nudge for the last 14 days of a trial with no card on file.
  *
- * Variants:
- *   day60 (days 60–74 since signup) — "30 days left in your trial"
- *   day75 (days 75–84 since signup) — "2 weeks left in your trial"
- *   day85 (days 85+  since signup) — "5 days left in your trial"
- *
- * Returns null when bannerVariant === 'none' (pre-day-60 or not trialing).
- *
- * Design (Paper · Ink · Moss):
- *   - Tone 'info' — trial is a positive state, never warning/danger.
- *   - No urgency. No "!". No emoji.
- *   - CTA → Stripe Customer Portal via usePortalCta (reports failures).
- *
- * Wiring: Task 28 (BannerStack) handles injection into the layout.
- * Do NOT wire this directly into PageShell here.
+ * Replaces the old 90-day milestone banner (day60/75/85 + Stripe portal CTA).
+ * Links to the Billing page's "Keep your store" card, so it is hidden there.
+ * Dismissal lasts the browser session (sessionStorage).
  */
 'use client'
 
 import * as React from 'react'
-import { BannerShell } from './BannerShell'
-import { usePortalCta } from './usePortalCta'
-import { useTrialStatus } from '@/lib/api/subscription/hooks/useTrial'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useCurrentPlan } from '@/lib/api/subscription/hooks/useBilling'
 import { subscriptionCopy } from '@/lib/copy/subscription'
-import { formatBillingDate } from '@/lib/format/date'
-import type { TrialBannerVariant } from '@/lib/api/subscription/hooks/useTrial'
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
+const BILLING_PATH = '/settings/billing'
+const DISMISSED_FLAG = 'm8_trial_banner_dismissed'
+const DISMISS_EVENT = 'm8-trial-banner-dismissed'
+const WINDOW_DAYS = 14
 
-interface TrialBannerProps {
-  storeId: string
-}
-
-// ---------------------------------------------------------------------------
-// Variant → copy helpers
-// ---------------------------------------------------------------------------
-
-const { banner: bannerCopy } = subscriptionCopy.trial
-
-interface VariantCopy {
-  heading: string
-  body: string
-}
-
-function buildVariantCopy(
-  variant: TrialBannerVariant,
-  trialEndsAt: Date | null,
-): VariantCopy | null {
-  const endsAt = trialEndsAt ? formatBillingDate(trialEndsAt) : 'the end of your trial'
-
-  switch (variant) {
-    case 'day60':
-      return {
-        heading: bannerCopy.day60Heading,
-        body: bannerCopy.day60BodyTemplate(endsAt),
-      }
-    case 'day75':
-      return {
-        heading: bannerCopy.day75Heading,
-        body: bannerCopy.day75BodyTemplate(endsAt),
-      }
-    case 'day85':
-      return {
-        heading: bannerCopy.day85Heading,
-        body: bannerCopy.day85BodyTemplate(endsAt),
-      }
-    case 'none':
-      return null
+function readDismissed(): boolean {
+  try {
+    return sessionStorage.getItem(DISMISSED_FLAG) === '1'
+  } catch {
+    return false
   }
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
-/**
- * Returns true when TrialBanner would render (bannerVariant !== 'none').
- * Used by BannerStack to determine priority without double-rendering.
- */
-export function useTrialBannerActive(storeId: string): boolean {
-  const { bannerVariant } = useTrialStatus(storeId)
-  return bannerVariant !== 'none'
+function subscribe(cb: () => void) {
+  window.addEventListener(DISMISS_EVENT, cb)
+  return () => window.removeEventListener(DISMISS_EVENT, cb)
 }
 
-export function TrialBanner({ storeId }: TrialBannerProps) {
-  const { bannerVariant, trialEndsAt } = useTrialStatus(storeId)
-  const portal = usePortalCta(storeId)
+function useTrialBanner(storeId: string): { days: number | null; dismiss: () => void } {
+  const { data: plan } = useCurrentPlan(storeId)
+  const pathname = usePathname()
+  const dismissed = React.useSyncExternalStore(subscribe, readDismissed, () => false)
 
-  if (bannerVariant === 'none') return null
+  const days = plan?.daysRemainingInTrial ?? null
+  const show =
+    plan?.status === 'trialing' &&
+    !plan.hasDefaultPaymentMethod &&
+    days !== null &&
+    days <= WINDOW_DAYS &&
+    !dismissed &&
+    pathname !== BILLING_PATH
 
-  const copy = buildVariantCopy(bannerVariant, trialEndsAt)
-  if (!copy) return null
+  const dismiss = React.useCallback(() => {
+    try {
+      sessionStorage.setItem(DISMISSED_FLAG, '1')
+    } catch {
+      // storage blocked: dismissal just won't persist
+    }
+    window.dispatchEvent(new Event(DISMISS_EVENT))
+  }, [])
+
+  return { days: show ? days : null, dismiss }
+}
+
+/** True when TrialBanner would render. Used by BannerStack for priority. */
+export function useTrialBannerActive(storeId: string): boolean {
+  return useTrialBanner(storeId).days !== null
+}
+
+export function TrialBanner({ storeId }: { storeId: string }) {
+  const { days, dismiss } = useTrialBanner(storeId)
+  if (days === null) return null
 
   return (
-    <div data-testid="trial-banner">
-      <BannerShell
-        tone="info"
-        heading={copy.heading}
-        body={copy.body}
-        cta={{
-          label: bannerCopy.cta,
-          onClick: () => portal.open(),
-        }}
-      />
+    <div
+      data-testid="trial-banner"
+      role="status"
+      className="flex w-full items-center justify-between gap-4 border-b border-b-[var(--hairline)] bg-[var(--paper-200)] px-4 py-2 text-sm text-[var(--ink-700)] sm:px-6 lg:px-8"
+    >
+      <p>
+        {subscriptionCopy.trial.banner.text(days)}{' '}
+        <Link
+          href={BILLING_PATH}
+          className="font-medium text-[var(--moss-700)] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--moss-700)]"
+        >
+          {subscriptionCopy.trial.banner.cta}
+        </Link>
+      </p>
+      <button
+        type="button"
+        aria-label="Dismiss"
+        onClick={dismiss}
+        className="shrink-0 text-[var(--ink-700)] hover:text-[var(--ink-900)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--moss-700)]"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M12 4L4 12M4 4l8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      </button>
     </div>
   )
 }

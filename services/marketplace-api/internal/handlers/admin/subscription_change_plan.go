@@ -155,6 +155,8 @@ func mapChangePlanErr(c *gin.Context, err error, logger *slog.Logger) {
 		c.AbortWithStatusJSON(http.StatusUnprocessableEntity, gin.H{"error": "store_count_over_quota"})
 	case errors.Is(err, planchange.ErrNoChange):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "no_change"})
+	case errors.Is(err, planchange.ErrPaymentMethodRequired):
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "add_card_first"})
 	case errors.Is(err, planchange.ErrInvalidTargetPlan):
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid_target_plan"})
 	default:

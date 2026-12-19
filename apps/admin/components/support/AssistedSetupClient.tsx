@@ -10,6 +10,7 @@ import { UploadError, parseRetryAfter, withRetry } from "@/lib/uploadRetry";
 import {
   ARCHIVE_DAYS,
   CONSENT_TEXT,
+  MAX_CHANGE_NOTE_CHARS,
   MAX_NOTE_CHARS,
   RETAIN_DAYS,
   TEMPLATE_FILES,
@@ -43,7 +44,7 @@ function RetentionNotice() {
       {open && (
         <ol id="retention-details" className="mt-3 list-decimal space-y-1 pl-5 text-foreground-secondary">
           <li>While your request is open, only the Mark8ly pre-sales and support team can download your files, to set up your store.</li>
-          <li>When setup is marked complete, team access ends.</li>
+          <li>When you approve the setup, or 7 days after it is ready for your review, team access ends.</li>
           <li>Your files are then kept for {RETAIN_DAYS} days, in case we need to re-check the setup with you.</li>
           <li>They are archived for the following {ARCHIVE_DAYS} days, hidden from you and from the team, then permanently deleted.</li>
           <li>Drafts you never send are deleted after {RETAIN_DAYS} days of inactivity.</li>
@@ -54,8 +55,8 @@ function RetentionNotice() {
   );
 }
 
-const STEPS = ["Sent", "Accepted · setting up your store", "Complete"] as const;
-const STEP_INDEX = { requested: 0, in_progress: 1, completed: 2 } as const;
+const STEPS = ["Sent", "Accepted · setting up your store", "Review", "Complete"] as const;
+const STEP_INDEX = { requested: 0, in_progress: 1, changes_requested: 1, ready_for_review: 2, completed: 3 } as const;
 
 function Progress({ current }: { current: number }) {
   return (
@@ -104,6 +105,8 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [changeNote, setChangeNote] = useState("");
   const planned = useRef(new Map<string, PlannedFile>());
   const [error, setError] = useState<string | null>(null);
   const { confirm, dialog } = useConfirm();
@@ -206,6 +209,27 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
     await refresh();
   }
 
+  async function approve() {
+    const go = await confirm({
+      title: "Approve your store setup?",
+      message: "Our team's access to your files ends, and your files are deleted on the usual schedule.",
+      confirmLabel: "Approve",
+    });
+    if (!go) return;
+    await review("/approve", "{}");
+  }
+
+  async function review(path: string, body: string) {
+    setSubmitting(true);
+    setError(null);
+    const r = await api<AssistedRequest>(storeId, path, { method: "POST", body });
+    setSubmitting(false);
+    if (!r.ok) return setError(r.message);
+    setChanging(false);
+    setChangeNote("");
+    await refresh();
+  }
+
   async function submit() {
     const files = req?.files.filter((f) => f.uploaded_at) ?? [];
     const go = await confirm({
@@ -239,7 +263,11 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
     const status =
       req.status === "completed"
         ? `Complete ${day(req.completed_at)} · ${req.files_deleted ? "files deleted" : `files deleted by ${full(req.files_removed_at)}`}`
-        : req.status === "in_progress"
+        : req.status === "ready_for_review"
+          ? "Ready for your review"
+          : req.status === "changes_requested"
+            ? `Sent ${day(req.requested_at)} · our team is making your changes`
+            : req.status === "in_progress"
           ? `Sent ${day(req.requested_at)} · in progress`
           : `Sent ${day(req.requested_at)} · waiting for our team to accept`;
     return (
@@ -247,6 +275,34 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
         <section className="space-y-3 rounded-lg border border-border-subtle p-5">
           <Progress current={step} />
           <p role={sent ? "status" : undefined} className="text-sm text-foreground">{status}</p>
+          {req.status === "ready_for_review" && (() => {
+            const left = Math.max(0, (req.change_rounds_allowed ?? 2) - (req.change_rounds_used ?? 0));
+            return (
+              <div className="space-y-3">
+                {req.auto_approve_at && <p className="text-sm text-foreground-secondary">Auto-approves on {full(req.auto_approve_at)}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={!editable || submitting} onClick={() => void approve()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">Approve</button>
+                  <button type="button" disabled={!editable || submitting || left === 0} aria-expanded={changing} onClick={() => setChanging((v) => !v)} className="rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Request changes</button>
+                </div>
+                <p className="text-xs text-foreground-tertiary">{left} of {req.change_rounds_allowed ?? 2} change requests left</p>
+                {left === 0 && (
+                  <p className="text-sm">
+                    Need more changes? <Link href="/support/platform" className="text-[color:var(--moss-700)] underline">Contact support</Link>
+                  </p>
+                )}
+                {changing && left > 0 && (
+                  <div className="space-y-2">
+                    <label className="block text-sm">
+                      <span className="text-foreground-secondary">What should we change?</span>
+                      <textarea value={changeNote} maxLength={MAX_CHANGE_NOTE_CHARS} onChange={(e) => setChangeNote(e.target.value)} rows={3} className="mt-1 w-full rounded border border-border-subtle p-2" />
+                    </label>
+                    <button type="button" disabled={!editable || submitting || changeNote.trim() === ""} onClick={() => void review("/request-changes", JSON.stringify({ note: changeNote.trim() }))} className="rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Send changes</button>
+                  </div>
+                )}
+                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+              </div>
+            );
+          })()}
           {req.id && (
             <p className="text-xs text-foreground-tertiary">
               Request ID <code className="select-all break-all">{req.id}</code>
@@ -257,6 +313,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
           </p>
         </section>
         <RetentionNotice />
+        {dialog}
       </div>
     );
   }

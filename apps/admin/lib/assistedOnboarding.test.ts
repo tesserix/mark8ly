@@ -39,6 +39,11 @@ describe("planImageFiles", () => {
 
 describe("isAllowedProxyCall", () => {
   const id = "0b6f0c1e-7c2a-4f55-9d0e-1a2b3c4d5e6f";
+  it("allows the owner's review calls", () => {
+    expect(isAllowedProxyCall("POST", ["approve"])).toBe(true);
+    expect(isAllowedProxyCall("POST", ["request-changes"])).toBe(true);
+    expect(isAllowedProxyCall("GET", ["approve"])).toBe(false);
+  });
   it("allows only the five known calls", () => {
     expect(isAllowedProxyCall("GET", undefined)).toBe(true);
     expect(isAllowedProxyCall("POST", ["uploads"])).toBe(true);

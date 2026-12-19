@@ -2,9 +2,10 @@ package storefront
 
 import (
 	"context"
-	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"slices"
 
+	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
+	"github.com/mark8ly/marketplace-api/internal/delivery"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"gorm.io/gorm"
 )
@@ -47,4 +48,10 @@ func realStation(cfg shipping.CarrierConfig) bool {
 		return carriersecrets.EasyshipReferenceMatches(cfg.APIKey, cfg.TenantID.String(), cfg.StoreID.String())
 	}
 	return cfg.Provider == "shipengine" && cfg.Mode == "live" && carriersecrets.StationReferenceMatches(cfg.APIKey, cfg.TenantID.String(), cfg.StoreID.String())
+}
+
+// An active merchant Easyship connection can quote alongside own delivery
+// even where Mark8ly has no managed courier. Manual-only deployments opt out.
+func offerConnection(settings delivery.Settings, managed bool, provider string) bool {
+	return !settings.ManualDelivery && (settings.Mode != ownMode || managed || provider == "easyship")
 }

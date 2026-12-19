@@ -31,6 +31,7 @@ const VALID_SLUGS = [
   "orders",
   "payments",
   "shipping",
+  "easyship",
   "tax",
   "customers",
   "reviews",

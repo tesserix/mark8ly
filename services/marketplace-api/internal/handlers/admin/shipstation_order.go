@@ -103,6 +103,22 @@ func (h *ShipmentsHandler) exportPaidOrder(c *gin.Context, provider, choice stri
 			return errors.New("missing order details")
 		}
 		from, to, parcels := scoped.shipmentDetails(ctx, pickup, o, addr, items)
+		if provider == "easyship" {
+			lines := make([]shipping.EasyshipLine, len(items))
+			for i, it := range items {
+				if it.VariantID == nil {
+					code = 422
+					return errors.New("missing Easyship variant")
+				}
+				lines[i] = shipping.EasyshipLine{VariantID: it.VariantID.String(), Quantity: it.Quantity}
+			}
+			var catalogErr error
+			parcels, catalogErr = shipping.EasyshipParcels(ctx, tx, storeID, o.CurrencyCode, cfg.Mode, cfg.DefaultParcelWeightGrams, lines)
+			if catalogErr != nil {
+				code = 422
+				return catalogErr
+			}
+		}
 		prices := make([]decimal.Decimal, len(items))
 		for i, item := range items {
 			prices[i] = item.UnitPrice

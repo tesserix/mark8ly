@@ -1094,7 +1094,7 @@ func (h *CheckoutExtHandler) calculateShipping(
 		if isOwn {
 			return decimal.Zero, shippingChoice{}, unavailable
 		}
-		price, carrier, err := h.calculateCarrierShipping(ctx, store, sc, req)
+		price, carrier, err := h.calculateCarrierShipping(ctx, store, sc, req, settings)
 		return price, shippingChoice{Carrier: carrier}, err
 	}
 	if !isOwn || h.delivery == nil {
@@ -1125,6 +1125,7 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	store *stores.Store,
 	sc *country.SupportedCountry,
 	req CheckoutExtRequest,
+	settings delivery.Settings,
 ) (decimal.Decimal, string, error) {
 
 	selectedConnection, _, _, selectionErr := shipping.DecodeSelection(req.ShippingService)
@@ -1138,7 +1139,11 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	var cfg carrierConfigRow
 	found := false
 	eligible := []carrierConfigRow{}
+	managed := h.managed.Supports(store.CountryCode)
 	for _, candidate := range configs {
+		if !offerConnection(settings, managed, candidate.Provider) {
+			continue
+		}
 		if candidate.Provider == "easyship" && selectedConnection != "easyship" {
 			continue
 		}
@@ -1308,6 +1313,16 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 		parcels = append(parcels, p)
 	}
 
+	if cfg.Provider == "easyship" {
+		lines := make([]shipping.EasyshipLine, len(req.Items))
+		for i, it := range req.Items {
+			lines[i] = shipping.EasyshipLine{VariantID: derefString(it.VariantID), Quantity: it.Quantity}
+		}
+		parcels, err = shipping.EasyshipParcels(ctx, h.db, store.ID, store.CurrencyCode, cfg.Mode, cfg.DefaultParcelWeightGrams, lines)
+		if err != nil {
+			return decimal.Zero, "", err
+		}
+	}
 	// #484 removed the legacy-column warehouseAddress() helper — the
 	// checkout-time shipping origin now resolves the same way the rates
 	// quote does (see (*ShippingRatesHandler).resolveWarehouseAddress):

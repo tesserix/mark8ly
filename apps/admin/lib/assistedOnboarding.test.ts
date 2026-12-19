@@ -54,3 +54,20 @@ describe("isAllowedProxyCall", () => {
     expect(isAllowedProxyCall("GET", ["..", "billing"])).toBe(false);
   });
 });
+
+import { showDashboardAssistedCard } from "./assistedOnboarding";
+
+describe("showDashboardAssistedCard", () => {
+  const now = new Date("2026-12-20T00:00:00Z");
+  const days = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString();
+
+  it("shows while the store has no products, however old", () => {
+    expect(showDashboardAssistedCard({ hasProduct: false, createdAt: days(90), now })).toBe(true);
+  });
+  it("shows within the first 30 days", () => {
+    expect(showDashboardAssistedCard({ hasProduct: true, createdAt: days(29), now })).toBe(true);
+  });
+  it("hides for an older store that has products", () => {
+    expect(showDashboardAssistedCard({ hasProduct: true, createdAt: days(31), now })).toBe(false);
+  });
+});

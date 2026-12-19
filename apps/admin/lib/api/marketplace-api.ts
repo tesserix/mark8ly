@@ -11,6 +11,8 @@
 // component) and passes them into the client functions. The client does
 // the header rename dance (x-session-user-id → X-User-Id).
 
+import type { AssistedStatus } from "@/lib/assistedOnboarding";
+
 export const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
 
@@ -2975,4 +2977,21 @@ export async function deletePersonalisationOption(
     return { ok: false, error: await parseMutationError(res) };
   }
   return { ok: true, data: (await res.json()) as PersonalisationField };
+}
+
+/** Assisted-setup request status for a store; null when unknown or the caller may not read it. */
+export async function fetchAssistedStatus(
+  storeId: string,
+  session: SessionHeaders,
+): Promise<AssistedStatus | null> {
+  try {
+    const res = await fetch(
+      `${MARKETPLACE_API_URL}/api/v1/admin/stores/${storeId}/assisted-onboarding`,
+      { cache: "no-store", headers: readHeaders(session) },
+    );
+    if (!res.ok) return null;
+    return ((await res.json()) as { status?: AssistedStatus }).status ?? null;
+  } catch {
+    return null;
+  }
 }

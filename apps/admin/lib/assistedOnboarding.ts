@@ -116,3 +116,11 @@ export function formatBytes(n: number): string {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
+
+/** Dashboard card: until the store has products, or during its first RETAIN_DAYS days. */
+export function showDashboardAssistedCard(a: { hasProduct: boolean; createdAt?: string; now?: Date }): boolean {
+  if (!a.hasProduct) return true;
+  const created = a.createdAt ? Date.parse(a.createdAt) : NaN;
+  if (Number.isNaN(created)) return false;
+  return (a.now ?? new Date()).getTime() - created < RETAIN_DAYS * 86_400_000;
+}

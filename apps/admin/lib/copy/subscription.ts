@@ -365,16 +365,10 @@ export const subscriptionCopy = {
    */
   trial: {
     banner: {
-      day60Heading: '30 days left in your trial',
-      day60BodyTemplate: (endsAt: string) =>
-        `Your trial ends ${endsAt}. Add a payment method to keep your store running without interruption.`,
-      day75Heading: '2 weeks left in your trial',
-      day75BodyTemplate: (endsAt: string) =>
-        `Your trial ends ${endsAt}. Add a payment method to continue without interruption.`,
-      day85Heading: '5 days left in your trial',
-      day85BodyTemplate: (endsAt: string) =>
-        `Your trial ends ${endsAt}. Add a payment method today to avoid losing access.`,
-      cta: 'Add a payment method',
+      // Whole sentence = text + cta (the cta is the link). Never mention a plan name.
+      text: (days: number) =>
+        `Your trial ends in ${days === 1 ? '1 day' : `${days} days`}.`,
+      cta: 'Add a card to keep your store.',
     },
     /**
      * Email ramp timeline visualizer (§5.3).

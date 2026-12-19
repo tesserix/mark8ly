@@ -96,7 +96,22 @@ module.exports = {
           action: 'VIEW',
           autoVerify: true,
           data: [
-            { scheme: 'https', host: 'admin.mark8ly.com', pathPrefix: '/' },
+            // Same sections the iOS AASA claims (apps/admin/app/.well-known/
+            // apple-app-site-association/route.ts). Not '/': reset-password and
+            // accept-invite links must stay in the browser.
+            ...[
+              'dashboard',
+              'orders',
+              'products',
+              'customers',
+              'marketing',
+              'settings',
+              'support',
+            ].map((section) => ({
+              scheme: 'https',
+              host: 'admin.mark8ly.com',
+              pathPrefix: `/${section}`,
+            })),
           ],
           category: ['BROWSABLE', 'DEFAULT'],
         },

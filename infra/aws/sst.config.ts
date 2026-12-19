@@ -1229,6 +1229,8 @@ export default $config({
             // Shows "Connect with Stripe" in Settings → Payments (read at request time).
             ...(station ? { STRIPE_KEY_MODE: station.stripe.mode } : {}),
             STRIPE_CONNECT_ENABLED: STRIPE_CONNECT[stage] ? "true" : "false",
+            // admin.<base>/.well-known/assetlinks.json: verifies the app's Android App Links.
+            ANDROID_ADMIN_CERT_SHA256: androidAdminCerts.join(","),
             ...sessionCookie,
           },
           {

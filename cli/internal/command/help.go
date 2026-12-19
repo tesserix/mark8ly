@@ -17,6 +17,8 @@ func help() any {
 			"schema [PATH_OR_RESOURCE]",
 			"version [--server]",
 			"upload IMAGE (--product ID [--alt TEXT] [--position N] | --kind logo|favicon|hero)",
+			"onboard check --file WORKBOOK.xlsx [--images DIR]",
+			"onboard apply --file WORKBOOK.xlsx [--images DIR] [--dry-run]",
 			"logout",
 			"help",
 		},

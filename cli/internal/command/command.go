@@ -202,6 +202,14 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 			return nil, err
 		}
 		return public(s), nil
+	case "onboard check":
+		var file, images string
+		f.StringVar(&file, "file", "", "")
+		f.StringVar(&images, "images", "", "")
+		if err := parse(f, args[2:]); err != nil {
+			return nil, err
+		}
+		return onboardCheck(file, images, prompt)
 	case "auth logout":
 		if err := parse(f, args[2:]); err != nil {
 			return nil, err
@@ -214,9 +222,10 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 			return nil, err
 		}
 		return map[string]any{"logged_out": true, "remote_revoked": false}, nil
-	case "auth status", "stores list", "stores use", "api get", "api request", "api upload", "api download", "api stream", "api import":
+	case "auth status", "stores list", "stores use", "api get", "api request", "api upload", "api download", "api stream", "api import", "onboard apply":
 		var selector, admin, path *string
-		var method, file, productID, alt, kind, output, mapping, multipartManifest string
+		var method, file, productID, alt, kind, output, mapping, multipartManifest, imagesDir string
+		var dryRun bool
 		duration := 10 * time.Second
 		if args[0] == "api" && (args[1] == "get" || args[1] == "request" || args[1] == "download") {
 			f.StringVar(&output, "output", "", "")
@@ -227,6 +236,11 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 		if args[0] == "api" && args[1] == "import" {
 			f.StringVar(&file, "file", "", "")
 			f.StringVar(&mapping, "mapping", "", "")
+		}
+		if args[0] == "onboard" {
+			f.StringVar(&file, "file", "", "")
+			f.StringVar(&imagesDir, "images", "", "")
+			f.BoolVar(&dryRun, "dry-run", false, "")
 		}
 		var position int
 		if args[0] == "api" && args[1] == "upload" {
@@ -293,6 +307,9 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 		s.Store = chosen
 		s.Identity = who
 		basePath := "/api/cli/stores/" + url.PathEscape(s.Store.ID) + "/"
+		if args[0] == "onboard" {
+			return onboardApply(ctx, c, s, file, imagesDir, dryRun, prompt)
+		}
 		if args[0] == "api" && args[1] == "import" {
 			data, err := c.importCSV(ctx, basePath+"csv-imports", file, mapping)
 			if err != nil {

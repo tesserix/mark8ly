@@ -312,11 +312,11 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "internal server error"})
 		return
 	}
-	if settings.Mode == ownMode {
+	if len(settings.Options) > 0 && strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode) {
 		free := h.cartReachesFreeShipping(ctx, store.ID, req.Items, settings.FreeShippingMin)
-		result := []shippingRateResponse{}
+
 		for _, o := range settings.Options {
-			if !o.Enabled || !strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode) {
+			if !o.Enabled {
 				continue
 			}
 			price := o.Price
@@ -328,13 +328,12 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 			if o.Estimate != nil {
 				row.Estimate = *o.Estimate
 			}
-			result = append(result, row)
+			ownRates = append(ownRates, row)
 		}
-		if settings.ManualDelivery {
-			c.JSON(http.StatusOK, gin.H{"data": result})
-			return
-		}
-		ownRates = result
+	}
+	if settings.ManualDelivery {
+		c.JSON(http.StatusOK, gin.H{"data": ownRates})
+		return
 	}
 
 	// Look up country to get the list of shipping carriers for the store's country.
@@ -353,16 +352,16 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 
 	configs, err := loadCarrierConnections(ctx, h.db, h.managed, store.ID)
 	if err != nil {
+		if len(ownRates) > 0 {
+			c.JSON(http.StatusOK, gin.H{"data": ownRates})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "Unable to load shipping connections."})
 		return
 	}
 	result := ownRates
 	successes, attempts := 0, 0
-	managed := h.managed.Supports(store.CountryCode)
 	for _, cfg := range configs {
-		if !offerConnection(settings, managed, cfg.Provider) {
-			continue
-		}
 		if !strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode) && cfg.Provider != "easyship" {
 			continue
 		}

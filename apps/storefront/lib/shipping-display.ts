@@ -58,7 +58,7 @@ export function trackingHref(shipment: {
 
 /** A rate that costs nothing, e.g. once the free-shipping threshold is met. */
 export function isFreeRate(rate: { price: string }): boolean {
-  return Number.parseFloat(rate.price) === 0;
+  return /^0+(?:\.0+)?$/.test(rate.price.trim());
 }
 
 /**
@@ -80,6 +80,7 @@ export function prettyCarrier(slug: string): string {
   if (slug === "mark8ly_mock_shipengine") return "ShipEngine (simulation)";
   if (slug.startsWith("mark8ly_")) return "Mark8ly shipping";
   const map: Record<string, string> = {
+    own: "Store delivery",
     shipengine: "ShipEngine",
     delhivery: "Delhivery",
     ninjavan: "Ninja Van",

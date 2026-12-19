@@ -1040,19 +1040,17 @@ export default function CheckoutPage() {
               <p className="text-sm text-[color:var(--storefront-text,var(--ink-900))] opacity-60">
                 {isOwnDelivery(shippingOptions)
                   ? "Enter your address to see delivery options."
-                  : "Enter your shipping address above to see live rates."}
+                  : "Enter your address to see available delivery methods and prices."}
               </p>
               {shippingOptions.length > 0 && (
                 <div className="rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/10 bg-[color:var(--storefront-background,var(--paper-200))] px-4 py-3 text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-80">
                   <p className="mb-1 font-semibold uppercase tracking-wider opacity-70">
-                    {isOwnDelivery(shippingOptions) ? "Delivery options" : "This store ships via"}
+                    {isOwnDelivery(shippingOptions) ? "Delivery options" : "Delivery methods"}
                   </p>
                   <ul className="space-y-1">
                     {shippingOptions.map((o) => (
                       <li key={o.carrier} className="flex flex-wrap items-baseline gap-1.5">
-                        {o.carrier !== "own" && (
-                          <span className="font-medium">{prettyCarrier(o.carrier)}</span>
-                        )}
+                        <span className="font-medium">{prettyCarrier(o.carrier)}</span>
                         <span className="opacity-60">
                           ({o.services.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(" / ")})
                         </span>
@@ -1079,7 +1077,7 @@ export default function CheckoutPage() {
             </div>
           ) : (
             <fieldset className="mt-4">
-              <legend className="sr-only">Select a shipping method</legend>
+              <legend className="mb-3 text-sm">Choose a delivery option</legend>
               <div className="space-y-3">
                 {shippingRates.map((rate) => (
                   <label
@@ -1216,9 +1214,7 @@ export default function CheckoutPage() {
             <div className="flex justify-between">
               <dt className="opacity-60">Shipping</dt>
               <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
-                {selectedShipping
-                  ? formatPrice(shippingTotal, currencyCode)
-                  : "--"}
+                {!selectedRate ? "--" : isFreeRate(selectedRate) ? "Free" : formatPrice(shippingTotal, currencyCode)}
               </dd>
             </div>
             {couponDiscount > 0 && (
@@ -1766,14 +1762,12 @@ function NoShippingFallback({
       </p>
       <div className="space-y-1.5 text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-80">
         <p className="font-semibold uppercase tracking-wider opacity-70">
-          {isOwnDelivery(options) ? "Delivery options" : "This store ships via"}
+          {isOwnDelivery(options) ? "Delivery options" : "Delivery methods"}
         </p>
         <ul className="space-y-1">
           {options.map((o) => (
             <li key={o.carrier} className="flex flex-wrap items-baseline gap-1.5">
-              {o.carrier !== "own" && (
-                <span className="font-medium">{prettyCarrier(o.carrier)}</span>
-              )}
+              <span className="font-medium">{prettyCarrier(o.carrier)}</span>
               <span className="opacity-60">
                 ({o.services.map(serviceLabel).join(" / ")})
               </span>

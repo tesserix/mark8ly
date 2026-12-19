@@ -88,9 +88,11 @@ The deployment manifest is `infra/aws/shipping-connections.json`. Development us
 has no configured platform accounts, and both boot and deployment validation
 refuse production simulations. Platform connections cannot be modified/deleted
 by merchant API calls. They coexist with merchant account connections and manual
-delivery options. The carrier mode shows connected couriers. Own delivery
-adds the merchant's configured prices alongside managed rates. Existing store
-preferences are preserved. A default warehouse is required for carrier quotes.
+delivery options. Enabled domestic delivery prices and eligible carrier
+quotes coexist in both saved shipping modes. Manual-only deployments still
+suppress carrier access. The store's manual minimum waives manual fees at
+or above the threshold. Courier fees follow each connection's own settings.
+A default warehouse is required for carrier quotes.
 Outside AU and US the ShipEngine simulator uses a fictional domestic service
 in the origin currency. This does not expand real carrier eligibility.
 

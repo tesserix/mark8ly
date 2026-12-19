@@ -10,26 +10,14 @@ Use **Settings → Shipping** to choose where you deliver, what shoppers pay and
 
 Follow [Connect Easyship and test one order](/support/help/easyship) to create an API connection, check sandbox permissions, quote delivery at checkout and export an unpaid shipment. The guide explains how to verify the result before buying postage.
 
-## Shipping zones
+## Set up manual delivery
 
-A zone is a group of countries or regions that share the same shipping options. A typical setup is:
+1. Open **Settings → Shipping → Your delivery options**. Add a name, price and optional estimate for each domestic service. Set the price to **0** for an always-free option.
+2. Switch **On** the choices customers should see. Select **Save options**. Manual prices and active carrier quotes appear together for eligible addresses.
+3. To waive all manual fees at a minimum item subtotal, enter that amount in **Free shipping minimum**. For example, a $100 minimum includes orders of exactly $100. Leave it blank or set it to 0 to keep the individual prices.
+4. Test checkout below and at the minimum. Confirm that shipping and tax update when you change your selection. Each connected courier has a separate free shipping setting.
 
-- **Domestic** — your home country.
-- **International** — everywhere else, or split into specific regions (EU, North America, Asia-Pacific) if you want different rates.
-
-Each zone holds one or more rates. You can name rates anything that makes sense to your customers — `Standard Shipping`, `Express Delivery`, `Economy International`, and so on.
-
-## Rate types
-
-Mark8ly supports three rate structures, and you can mix them within a single zone.
-
-| Type | When to use |
-| --- | --- |
-| **Flat rate** | Simplest setup — one fixed amount regardless of cart contents. |
-| **Weight-based** | Charge based on the total weight of items in the cart, using tiers you define. |
-| **Free shipping** | Always free, or unlocked when the cart hits a threshold (e.g. orders over $50). |
-
-A common combination: **free shipping over $50** plus a **flat rate for smaller orders**, both in the same domestic zone.
+Manual delivery is always available to configure. No price is assumed. A saved tracking courier alone does not add a checkout price.
 
 ## Product weights
 

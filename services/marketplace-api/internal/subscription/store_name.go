@@ -34,6 +34,16 @@ func StoreNameFor(ctx context.Context, db *gorm.DB, storeID uuid.UUID) string {
 // "" when the template or the store's slug is unavailable — the email then
 // omits its CTA. Never returns an error, for the same reason as StoreNameFor.
 func BillingURL(ctx context.Context, db *gorm.DB, adminURLTemplate string, tenantID, storeID uuid.UUID) string {
+	origin := AdminOrigin(ctx, db, adminURLTemplate, tenantID, storeID)
+	if origin == "" {
+		return ""
+	}
+	return origin + "/settings/billing"
+}
+
+// AdminOrigin returns adminURLTemplate with the store's slug substituted, or
+// "" when the template or the slug is unavailable.
+func AdminOrigin(ctx context.Context, db *gorm.DB, adminURLTemplate string, tenantID, storeID uuid.UUID) string {
 	if adminURLTemplate == "" {
 		return ""
 	}
@@ -43,5 +53,5 @@ func BillingURL(ctx context.Context, db *gorm.DB, adminURLTemplate string, tenan
 		Scan(&slug).Error; err != nil || slug == "" {
 		return ""
 	}
-	return strings.ReplaceAll(adminURLTemplate, "{slug}", slug) + "/settings/billing"
+	return strings.ReplaceAll(adminURLTemplate, "{slug}", slug)
 }

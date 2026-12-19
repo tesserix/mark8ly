@@ -56,21 +56,28 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 	currency := strings.ToUpper(obj.Currency)
 
 	keepStore := obj.Metadata.KeepStore == "1"
+	// The period the merchant chose; nil (keep the column) for anything else.
+	var period *string
+	if keepStore && (obj.Metadata.Period == string(subscription.PeriodMonthly) || obj.Metadata.Period == string(subscription.PeriodAnnual)) {
+		period = &obj.Metadata.Period
+	}
 
 	// Stage 1: non-status columns. Raw UPDATE is safe — billing_currency is
 	// locked first-write-wins via COALESCE. stripe_subscription_id is only
 	// written when empty or already this value: a checkout must never orphan
 	// a different live subscription the row already points at. A keep-store
-	// checkout collected a card, so it also records card-on-file.
+	// checkout collected a card, so it also records card-on-file and the
+	// chosen billing period.
 	res := tx.WithContext(ctx).Exec(
 		`UPDATE store_subscriptions
          SET stripe_subscription_id     = ?,
              billing_currency           = COALESCE(billing_currency, ?),
              has_default_payment_method = has_default_payment_method OR ?,
+             subscription_period        = COALESCE(?, subscription_period),
              updated_at                 = ?
          WHERE stripe_customer_id = ?
            AND (stripe_subscription_id IS NULL OR stripe_subscription_id = '' OR stripe_subscription_id = ?)`,
-		obj.Subscription, currency, keepStore, time.Now(), obj.Customer, obj.Subscription,
+		obj.Subscription, currency, keepStore, period, time.Now(), obj.Customer, obj.Subscription,
 	)
 	if res.Error != nil {
 		return fmt.Errorf("dispatch: checkout update: %w", res.Error)

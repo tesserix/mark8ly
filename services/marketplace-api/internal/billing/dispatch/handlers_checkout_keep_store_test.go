@@ -139,3 +139,15 @@ func TestCheckoutCompleted_KeepStore_DefaulterErrorIsReturned(t *testing.T) {
 	require.Nil(t, got.StripeSubscriptionID, "rolled back: subscription id not committed")
 	require.False(t, got.HasDefaultPaymentMethod, "rolled back: card-on-file not committed")
 }
+
+func TestCheckoutCompleted_KeepStore_RecordsPeriod(t *testing.T) {
+	db := testdb.NewDB(t, "store_subscriptions", "stripe_webhook_events")
+	storeID := seedKeepStoreRow(t, db, "cus_test_aaaa", nil)
+
+	ev := keepStoreEvent("cus_test_aaaa", "sub_test_new")
+	ev.Payload = bytes.Replace(ev.Payload, []byte(`"period":"monthly"`), []byte(`"period":"annual"`), 1)
+	d := dispatch.New(nil).WithCustomerDefaulterForTest(&fakeDefaulter{})
+	require.NoError(t, d.Dispatch(context.Background(), db, ev))
+
+	require.Equal(t, subscription.PeriodAnnual, reloadByStore(t, db, storeID).SubscriptionPeriod)
+}

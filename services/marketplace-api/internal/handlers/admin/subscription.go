@@ -61,6 +61,7 @@ type SubscriptionResponse struct {
 	CurrentPeriodStart   *string `json:"current_period_start,omitempty"`
 	CurrentPeriodEnd     *string `json:"current_period_end,omitempty"`
 	CancelAtPeriodEnd    bool    `json:"cancel_at_period_end"`
+	SubscriptionPeriod   string  `json:"subscription_period"`
 	StripeSubscriptionID *string `json:"stripe_subscription_id,omitempty"`
 	CreatedAt            string  `json:"created_at"`
 	// Billing UI — summary of the customer's default payment method.
@@ -111,6 +112,7 @@ func toSubscriptionResponse(s subscription.StoreSubscription) SubscriptionRespon
 		Plan:                    string(s.Plan),
 		Status:                  string(s.Status),
 		CancelAtPeriodEnd:       s.CancelAtPeriodEnd,
+		SubscriptionPeriod:      string(s.SubscriptionPeriod),
 		CreatedAt:               s.CreatedAt.Format("2006-01-02T15:04:05Z"),
 		HasDefaultPaymentMethod: s.HasDefaultPaymentMethod,
 	}

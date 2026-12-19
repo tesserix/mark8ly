@@ -178,6 +178,12 @@ describe('KeepYourStoreCard — card on file', () => {
     expect(screen.getByRole('link', { name: 'Switch to annual' })).toBeInTheDocument()
   })
 
+  it('hides the next-payment segment when there is no date', () => {
+    renderCard(makePlan({ ...withCard, trialEndsAt: null }))
+    expect(screen.getByText('Studio · Annual · Visa ending 4242')).toBeInTheDocument()
+    expect(screen.queryByText(/next payment/)).not.toBeInTheDocument()
+  })
+
   it('Change card opens the billing portal', async () => {
     mockOpenPortal.mockReturnValue(new Promise(() => {}))
     renderCard(makePlan(withCard))

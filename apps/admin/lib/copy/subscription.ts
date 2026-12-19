@@ -235,7 +235,7 @@ export const subscriptionCopy = {
     pricePerMonth: (amount: string) => `${amount} a month`,
     pricePerYear: (amount: string) => `${amount} a year`,
     summary: (period: string | null, date: string, card: string) =>
-      ['Studio', period, `next payment ${date}`, card].filter(Boolean).join(' · '),
+      ['Studio', period, date && `next payment ${date}`, card].filter(Boolean).join(' · '),
     cardEnding: (brand: string, last4: string) =>
       `${brand.charAt(0).toUpperCase()}${brand.slice(1)} ending ${last4}`,
     switchToAnnual: 'Switch to annual',

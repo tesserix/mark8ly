@@ -82,3 +82,11 @@ func TestCachedPrices_CachesSuccessNotErrorsAndExpires(t *testing.T) {
 	}
 	assert.EqualValues(t, 5, f.calls.Load(), "errors not cached")
 }
+
+func TestToSubscriptionResponse_CarriesSubscriptionPeriod(t *testing.T) {
+	resp := toSubscriptionResponse(subscription.StoreSubscription{
+		Plan: subscription.PlanStarter, Status: subscription.StatusActive,
+		SubscriptionPeriod: subscription.PeriodAnnual,
+	})
+	assert.Equal(t, "annual", resp.SubscriptionPeriod)
+}

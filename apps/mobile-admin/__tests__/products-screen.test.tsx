@@ -171,7 +171,7 @@ jest.mock("@/lib/admin-api/variant-quick-edit", () => ({
 }));
 
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { Alert, StyleSheet } from "react-native";
+import { Alert, Linking, StyleSheet } from "react-native";
 import { adminHaptics } from "@repo/mobile-shared/haptics/feedback";
 import ProductsScreen from "../app/(tabs)/products/index";
 import { ProductRow } from "@/components/ProductRow";
@@ -699,6 +699,22 @@ describe("Products — empty states", () => {
     const { getByText } = await render(<ProductsScreen />);
     expect(getByText("No products yet")).toBeTruthy();
     expect(getByText("Add your first product to get started.")).toBeTruthy();
+  });
+
+  it("offers assisted setup on an empty catalogue and opens the web page", async () => {
+    mockProducts = [];
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const { getByLabelText } = await render(<ProductsScreen />);
+    await fireEvent.press(getByLabelText("Ask us to set it up"));
+    expect(open).toHaveBeenCalledWith("https://admin.mark8ly.com/support/assisted-setup");
+    open.mockRestore();
+  });
+
+  it("does not offer assisted setup when a filter is what came back empty", async () => {
+    mockProducts = [DRAFT, ACTIVE];
+    const { getByTestId, queryByLabelText } = await render(<ProductsScreen />);
+    await fireEvent.press(getByTestId("filter-chip-archived-target"));
+    expect(queryByLabelText("Ask us to set it up")).toBeNull();
   });
 
   it("does not claim an empty catalogue when a FILTER is simply empty", async () => {

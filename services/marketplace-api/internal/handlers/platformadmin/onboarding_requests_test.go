@@ -2,6 +2,7 @@ package platformadmin_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -9,8 +10,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/assistedonboarding"
+	"github.com/mark8ly/marketplace-api/internal/audit"
 	"github.com/mark8ly/marketplace-api/internal/handlers/platformadmin"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
@@ -56,7 +59,7 @@ func (s *stubOnboardingSvc) SetStatus(_ context.Context, id, to, _, _ string) (*
 	return &assistedonboarding.Request{ID: id, TenantID: assistTenant, StoreID: assistStore, Status: to}, nil
 }
 
-func onboardingRouter(t *testing.T, repo *recordingRepo) *gin.Engine {
+func onboardingRouter(t *testing.T, repo audit.Repository) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
@@ -129,4 +132,18 @@ func TestOnboardingRequests_DownloadsAndWritesNeedAnEmitter(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/r1/files/f1/download", nil))
 	require.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+type unavailableAssistanceAudit struct{ *recordingRepo }
+
+func (unavailableAssistanceAudit) Create(context.Context, *gorm.DB, *audit.Entry) error {
+	return errors.New("audit storage unavailable")
+}
+
+func TestOnboardingRequests_WithholdDownloadWhenAuditFails(t *testing.T) {
+	r := onboardingRouter(t, unavailableAssistanceAudit{&recordingRepo{}})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/r1/files/f1/download", nil))
+	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	require.NotContains(t, rec.Body.String(), "signed.example")
 }

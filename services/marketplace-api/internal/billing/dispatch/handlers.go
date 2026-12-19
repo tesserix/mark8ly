@@ -349,6 +349,14 @@ func (d *Dispatcher) activateOnPaidInvoice(ctx context.Context, tx *gorm.DB, raw
 	var ev struct {
 		Data struct {
 			Object struct {
+				// basil (the pinned API version) moved the invoice's
+				// subscription under parent; the top-level field is the
+				// legacy shape older events still carry.
+				Parent *struct {
+					SubscriptionDetails *struct {
+						Subscription string `json:"subscription"`
+					} `json:"subscription_details"`
+				} `json:"parent"`
 				Subscription string `json:"subscription"`
 				AmountPaid   int64  `json:"amount_paid"`
 			} `json:"object"`
@@ -358,8 +366,12 @@ func (d *Dispatcher) activateOnPaidInvoice(ctx context.Context, tx *gorm.DB, raw
 		return fmt.Errorf("dispatch: invoice.paid decode: %w", err)
 	}
 	inv := ev.Data.Object
-	if inv.AmountPaid <= 0 || inv.Subscription == "" ||
-		sub.StripeSubscriptionID == nil || *sub.StripeSubscriptionID != inv.Subscription {
+	invoiceSub := inv.Subscription
+	if inv.Parent != nil && inv.Parent.SubscriptionDetails != nil && inv.Parent.SubscriptionDetails.Subscription != "" {
+		invoiceSub = inv.Parent.SubscriptionDetails.Subscription
+	}
+	if inv.AmountPaid <= 0 || invoiceSub == "" ||
+		sub.StripeSubscriptionID == nil || *sub.StripeSubscriptionID != invoiceSub {
 		return nil
 	}
 	err := statemachine.Transition(ctx, statemachine.TransitionInput{

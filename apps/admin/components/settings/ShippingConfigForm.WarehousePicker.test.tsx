@@ -199,3 +199,9 @@ it("checks ShipStation without saving or publishing, then allows explicit public
   await saveForm(user);
   expect(saveShippingConfig.mock.calls[1][1]).toMatchObject({check_shipstation:false,publish_warehouse:true});
 });
+
+it("offers Easyship account instructions without a second secret", () => {
+  render(<ShippingConfigForm provider="easyship" warehouses={[warehouse()]} />);
+  expect(screen.getByRole("link", {name:"Easyship APIs & Webhooks"})).toHaveAttribute("href","https://app.easyship.com/api-connections");
+  expect(screen.queryByLabelText("Secret key")).toBeNull();
+});

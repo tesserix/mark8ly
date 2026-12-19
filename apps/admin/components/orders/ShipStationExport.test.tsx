@@ -26,3 +26,13 @@ it("distinguishes a plan restriction from an unconfirmed export", async () => {
   await userEvent.click(screen.getByRole("button"));
   expect(await screen.findByRole("alert")).toHaveTextContent("ShipStation plan");
 });
+
+it("sends an Easyship draft only on merchant request", async () => {
+  vi.mocked(exportStationOrder).mockResolvedValueOnce({
+    shipment_id: "ES123", shipment_number: "M8-order", shipment_status: "Review in Easyship",
+  });
+  render(<ShipStationExport easyship storeId="store" orderId="order" />);
+  await userEvent.click(screen.getByRole("button", { name: "Send paid order to Easyship" }));
+  expect(exportStationOrder).toHaveBeenCalledWith("store", "order", true);
+  expect(await screen.findByRole("status")).toHaveTextContent("ES123");
+});

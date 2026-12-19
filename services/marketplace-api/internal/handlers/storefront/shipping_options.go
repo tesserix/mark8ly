@@ -145,6 +145,10 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		// the store's country instead of letting them pick any of the
 		// carrier's regional capabilities.
 		countries := []string{}
+		if cfg.Provider == "easyship" {
+			countries = shipping.EasyshipCountries()
+			services = []string{"courier rates by address"}
+		}
 		if cfg.Provider == "mark8ly_mock_shipengine" {
 			countries = []string{storeCountry}
 		}

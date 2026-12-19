@@ -22,6 +22,8 @@ func NewCarrier(provider, apiKey, secretKey, mode string, countryCode ...string)
 		return newSimulatedCarrier(provider, apiKey, mode)
 	}
 	switch AdapterProvider(provider) {
+	case "easyship":
+		return NewEasyship(apiKey, mode, nil)
 	case "shippit":
 		return NewShippitCarrier(apiKey, mode, nil)
 	case "shipengine":

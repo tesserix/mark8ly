@@ -34,7 +34,7 @@ func main() {
 		writer := func(provider string) shippingconnect.ScopedWriter {
 			return shippingconnect.ScopedWriter{API: api, Role: target.Role(provider, "writer"), Region: cfg.Region, Account: target.Account(), Stage: string(target)}
 		}
-		serve(shippingconnect.StationWriter{Target: target, Stripe: writer("stripe-" + target.Mode()), API: writer("shipstation")})
+		serve(shippingconnect.StationWriter{Target: target, Stripe: writer("stripe-" + target.Mode()), API: writer("shipstation"), Easyship: writer("easyship")})
 		return
 	}
 	api := ssm.NewFromConfig(cfg)

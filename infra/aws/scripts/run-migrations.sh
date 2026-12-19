@@ -20,7 +20,7 @@ for task in MarketplaceMigrate PlatformMigrate PlatformSeed; do
     family="${cluster##*/}-$task"
     def=$(aws ecs describe-task-definition --task-definition "$family" --query taskDefinition --output json |
       node "$(dirname "$0")/dev-migration-task.mjs" "${cluster##*/}" "$task" "$PREDEPLOY_IMAGE" |
-      aws ecs register-task-definition --cli-input-json file:///dev/stdin --query taskDefinition.taskDefinitionArn --output text)
+      bash "$(dirname "$0")/register-dev-task.sh")
   elif [ "$STAGE" = development ]; then
     def=$(aws ecs describe-task-definition --task-definition "${cluster##*/}-$task" --query taskDefinition.taskDefinitionArn --output text)
   else

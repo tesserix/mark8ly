@@ -87,11 +87,11 @@ var transitionTable = map[subscription.SubscriptionStatus]map[subscription.Subsc
 		subscription.StatusTrialing: {SeverityInfo, ActorUser, "§17.2 cancel_scheduled → trialing (save-offer reversal during a trial)"},
 	},
 	subscription.StatusExpired: {
-		subscription.StatusActive:      {SeverityInfo, ActorUser, "§17.2 expired → active (card re-added during grace)"},
+		subscription.StatusActive:      {SeverityInfo, ActorSystem, "§17.2 expired → active (card re-added; invoice.paid / keep-store checkout webhook)"},
 		subscription.StatusStoreClosed: {SeverityWarning, ActorSystem, "§17.2 expired → store_closed (day 14 post-expiry)"},
 	},
 	subscription.StatusStoreClosed: {
-		subscription.StatusActive:            {SeverityInfo, ActorUser, "§17.2 store_closed → active (card re-added during grace)"},
+		subscription.StatusActive:            {SeverityInfo, ActorSystem, "§17.2 store_closed → active (card re-added; invoice.paid / keep-store checkout webhook)"},
 		subscription.StatusPendingHardDelete: {SeverityError, ActorSystem, "§17.2 store_closed → pending_hard_delete (day 90 post-expiry)"},
 	},
 	subscription.StatusPendingHardDelete: {

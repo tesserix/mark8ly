@@ -140,7 +140,7 @@ export const subscriptionResponseSchema = z.object({
     })
     .optional(),
 
-  /** Recurring interval. Not sent by the Go DTO yet; null until it is. */
+  /** Recurring interval (store_subscriptions.subscription_period); optional for older responses. */
   subscription_period: z.enum(['monthly', 'annual']).nullable().optional(),
 
   /**

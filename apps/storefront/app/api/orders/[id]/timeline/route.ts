@@ -10,7 +10,7 @@ import { marketplaceStoreUrl, proxyJson } from "../../../checkout/_proxy";
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   ctx: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const { id } = await ctx.params;
@@ -36,8 +36,9 @@ export async function GET(
   const fwd: Record<string, string> = {};
   if (session) fwd.Cookie = `mp_customer_session=${session}`;
 
+  const delivery = new URL(req.url).searchParams.get("delivery") === "1" ? "?delivery=1" : "";
   return proxyJson(
-    `${marketplaceStoreUrl(slug)}/orders/${encodeURIComponent(id)}`,
+    `${marketplaceStoreUrl(slug)}/orders/${encodeURIComponent(id)}${delivery}`,
     { headers: fwd },
   );
 }

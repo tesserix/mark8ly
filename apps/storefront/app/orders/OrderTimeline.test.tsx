@@ -1,0 +1,23 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { OrderTimeline } from "@/components/OrderTimeline";
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+it("refreshes Easyship when the local timeline has not changed and clears paused data", async () => {
+  vi.useFakeTimers();
+  let update = "Label created";
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json({ data: {
+    timeline: [], ...(url.includes("delivery=1") ? { delivery_update: update } : {}),
+  }})));
+  render(<OrderTimeline orderId="one" initialTimeline={[]} />);
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(screen.getByText("Label created")).toBeTruthy();
+  update = "In transit";
+  await act(() => vi.advanceTimersByTimeAsync(65000));
+  expect(screen.getByText("In transit")).toBeTruthy();
+  update = "";
+  await act(() => vi.advanceTimersByTimeAsync(65000));
+  expect(screen.queryByText("In transit")).toBeNull();
+});

@@ -77,7 +77,9 @@ Under **Sandbox → Access Token**, copy the token for this connection. The sand
 
 ## 6. Export and verify the shipment
 
-Only an owner or admin can check or send a confirmed, paid, unfulfilled Easyship order while Easyship is active for that store. Choose **Check Easyship status** to refresh the shipment ID, label and pickup information without sending the order again. Sandbox shipments can be checked here even if the regular Easyship dashboard is empty.
+Owners and admins can check paid Easyship orders while the store connection is active. Only send a confirmed, paid order that has no shipment. Choose **Check Easyship status** to refresh the shipment ID, label and pickup information without sending the order again. Sandbox shipments can be checked here even if the regular Easyship dashboard is empty.
+
+Open the customer order page to compare the delivery update. Both pages check Easyship about once a minute while visible. Customers see a delivery summary. A generated label means the parcel is awaiting collection. Record dispatch and tracking separately in Mark8ly. These checks do not change payment, fulfillment, refunds or send emails.
 
 
 1. On that order, select **Send paid order to Easyship** once. This shares the order items and delivery details with Easyship. It does not buy postage, schedule pickup or mark the order shipped.

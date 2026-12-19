@@ -57,7 +57,8 @@ func (h *ShipmentsHandler) exportPaidOrder(c *gin.Context, provider, choice stri
 			}
 			return err
 		}
-		if o.ShippingCarrier == nil || *o.ShippingCarrier != choice || o.PaymentStatus != "paid" || o.Status != "confirmed" || o.FulfillmentStatus != "unfulfilled" {
+		if o.ShippingCarrier == nil || *o.ShippingCarrier != choice || o.Status == "cancelled" || (o.PaymentStatus != "paid" && !(lookup && o.PaymentStatus == "partially_refunded")) ||
+			(!lookup && (o.Status != "confirmed" || o.FulfillmentStatus != "unfulfilled")) {
 			code = 409
 			return errors.New("order not eligible")
 		}
@@ -65,7 +66,7 @@ func (h *ShipmentsHandler) exportPaidOrder(c *gin.Context, provider, choice stri
 		if err := tx.Model(&shipping.ShipmentRecord{}).Where("order_id=?", id).Count(&count).Error; err != nil {
 			return err
 		}
-		if count != 0 {
+		if !lookup && count != 0 {
 			code = 409
 			return errors.New("shipment exists")
 		}

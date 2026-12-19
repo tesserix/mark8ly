@@ -161,3 +161,30 @@ func TestEasyshipLookupNeverCreatesShipment(t *testing.T) {
 	require.Contains(t, result.Status, "Label: generated")
 	require.Contains(t, result.Status, "Pickup: not requested")
 }
+
+func TestEasyshipStatusChangesWithoutDispatching(t *testing.T) {
+	id := "11111111-1111-4111-8111-111111111111"
+	service := EncodeSelection("easyship", id, "Express")
+	state := "not_created"
+	e, err := NewEasyship("sand_"+"synthetic", "test", rocketTransport(func(r *http.Request) (int, string) {
+		require.Equal(t, http.MethodGet, r.Method)
+		return 200, `{"shipments":[{"easyship_shipment_id":"ES123","order_data":{"platform_order_number":"M8-` + id + `"},"shipment_state":"created","delivery_state":"` + state + `","label_state":"generated","pickup_state":"not_requested","trackings":[{"tracking_state":"completed"}]}]}`
+	}))
+	require.NoError(t, err)
+	for _, tc := range []struct{ state, want string }{
+		{"not_created", "Label created"}, {"in_transit", "In transit"}, {"out_for_delivery", "Out for delivery"}, {"delivered", "Delivered"}, {"unknown_private_data", "Shipment update unavailable"},
+	} {
+		state = tc.state
+		result, err := e.LookupOrder(t.Context(), id, service)
+		require.NoError(t, err)
+		require.Equal(t, tc.want, result.DeliveryUpdate)
+		require.Contains(t, result.Status, tc.want)
+	}
+}
+
+func TestEasyshipPickupAndCancellation(t *testing.T) {
+	require.Equal(t, "Pickup scheduled", easyDraft{Label: "generated", Pickup: "scheduled"}.deliveryUpdate())
+	require.Equal(t, "Shipment cancelled", easyDraft{State: "cancelled", Label: "generated"}.deliveryUpdate())
+	require.Equal(t, "Shipment cancelled", easyDraft{Label: "cancelled", State: "created"}.deliveryUpdate())
+	require.Equal(t, "Preparing shipment", easyDraft{State: "created", Label: "not_created"}.deliveryUpdate())
+}

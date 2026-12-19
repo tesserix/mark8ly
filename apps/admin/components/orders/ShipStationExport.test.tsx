@@ -54,3 +54,12 @@ it("checks Easyship without requesting export and hides send for a matching draf
   expect(await screen.findByRole("status")).toHaveTextContent("Label: generated");
   expect(screen.queryByRole("button", { name: /Send paid/ })).toBeNull();
 });
+
+it("refreshes the connected Easyship order automatically without sending it", async () => {
+  vi.mocked(exportStationOrder).mockClear().mockResolvedValueOnce({
+    shipment_id: "ES123", shipment_number: "M8-abc", shipment_status: "In transit",
+  });
+  render(<ShipStationExport easyship storeId="store" orderId="abc" />);
+  expect(await screen.findByRole("status", {}, {timeout: 2500})).toHaveTextContent("In transit");
+  expect(exportStationOrder).toHaveBeenCalledExactlyOnceWith("store", "abc", true, "lookup");
+});

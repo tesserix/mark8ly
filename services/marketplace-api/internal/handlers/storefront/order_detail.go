@@ -17,6 +17,7 @@ import (
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/customer"
 	"github.com/mark8ly/marketplace-api/internal/media"
 	"github.com/mark8ly/marketplace-api/internal/notification"
@@ -33,12 +34,13 @@ import (
 // OrderDetailHandler serves the public order view for storefront
 // customers and exposes self-service actions (cancel, request return).
 type OrderDetailHandler struct {
-	db         *gorm.DB
-	orderRepo  order.Repository
-	orderSvc   *order.Service       // optional — when nil, /cancel returns 503
-	returnSvc  *order.ReturnService // optional — when nil, /returns returns 503
-	returnRepo order.ReturnRepository
-	docMailer  *orderdoc.Service // optional — when nil, the cancel email is skipped
+	shippingSecrets carriersecrets.Store
+	db              *gorm.DB
+	orderRepo       order.Repository
+	orderSvc        *order.Service       // optional — when nil, /cancel returns 503
+	returnSvc       *order.ReturnService // optional — when nil, /returns returns 503
+	returnRepo      order.ReturnRepository
+	docMailer       *orderdoc.Service // optional — when nil, the cancel email is skipped
 	// notify is an optional notification service. When set, customer-
 	// initiated return requests emit notification.TypeReturnRequested so
 	// admins see them in their bell just like admin-initiated ones.
@@ -132,10 +134,11 @@ func (h *OrderDetailHandler) dispatchRefundEmail(orderID uuid.UUID, refundAmount
 
 // storefrontOrderResponse is the customer-facing DTO.
 type storefrontOrderResponse struct {
-	ID            string `json:"id"`
-	OrderNumber   string `json:"order_number"`
-	Status        string `json:"status"`
-	PaymentStatus string `json:"payment_status"`
+	DeliveryUpdate string `json:"delivery_update,omitempty"`
+	ID             string `json:"id"`
+	OrderNumber    string `json:"order_number"`
+	Status         string `json:"status"`
+	PaymentStatus  string `json:"payment_status"`
 	// CustomerEmail is the email captured at checkout. Surfaced so the
 	// invoice/receipt PDF (rendered by Next.js on the storefront) can
 	// show the buyer's contact line in the bill-to block. Earlier this
@@ -392,6 +395,10 @@ func (h *OrderDetailHandler) GetOrder(c *gin.Context) {
 			c.Request.Context(), &resp, items, rows, h.artwork, artworkOwner, h.logger)
 	}
 
+	if c.Query("delivery") == "1" {
+		c.Header("Cache-Control", "private, no-store")
+		resp.DeliveryUpdate = h.easyshipUpdate(c.Request.Context(), store, o)
+	}
 	resp.Shipment = shipment
 	resp.Shipments = h.loadShipments(c.Request.Context(), orderID)
 	resp.Timeline = timeline

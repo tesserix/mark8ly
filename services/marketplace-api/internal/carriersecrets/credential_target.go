@@ -47,3 +47,13 @@ func (t CredentialTarget) permits(role, name, action string) bool {
 	}
 	return false
 }
+
+// EasyshipLivePilot limits the development exception to New Demo Store.
+// Both the admin API and the credential provisioner enforce this scope.
+func EasyshipLivePilot(tenant, store string) bool {
+	return tenant == "a8734fc0-79af-4cfd-8649-1a326dee1ca3" && store == "7b34fdba-71aa-4585-879c-1a6fa45022e6"
+}
+
+func (t CredentialTarget) AllowsEasyship(tenant, store, mode string) bool {
+	return t.Account() != "" && (mode == t.Mode() || (t == Development && mode == "live" && EasyshipLivePilot(tenant, store)))
+}

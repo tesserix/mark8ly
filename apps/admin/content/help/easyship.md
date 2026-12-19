@@ -6,6 +6,16 @@ order: 5
 
 Use a development store to check a shipping quote, a test payment and an unpaid Easyship shipment. You need store owner or admin access, an Easyship account and a test payment gateway. Keep the production token out of this test.
 
+## New Demo Store live test
+
+Only New Demo Store on development can switch modes. Other development stores use the sandbox. Production stores connect their own live accounts.
+
+1. Create a separate Easyship API connection for this test. Grant rates and shipment read and write access only. Keep the sandbox token available in your secure account.
+2. Check your real pickup location, item category, packed dimensions and weight. Open **Settings → Shipping → Easyship → Edit**. Select **Use live Easyship for New Demo Store**, paste the separate production token in the password field and save.
+3. At checkout, choose a real Easyship quote with a test payment. Confirm the service, currency, fee and tax. Use only an approved recipient and address.
+4. Send the paid test order once. Match its M8- reference in **Easyship → Shipments → To Ship**. Leave it unpaid. Do not buy postage or schedule a pickup.
+5. To return to the sandbox, clear the live checkbox and re-enter the sandbox token. Export orders only in the mode used at checkout.
+
 ## Where can I ship from?
 
 Easyship offers pre-negotiated services in Australia, Belgium, Canada, France, Germany, Hong Kong, the Netherlands, New Zealand, Singapore, the United Kingdom and the United States.
@@ -66,6 +76,9 @@ Under **Sandbox → Access Token**, copy the token for this connection. The sand
 5. Open **Orders → All Orders**. Match the item, quantity and amounts. Confirm the order is **Paid**, **Confirmed** and unfulfilled. If payment is pending, check the payment webhook before attempting another charge.
 
 ## 6. Export and verify the shipment
+
+Only an owner or admin can check or send a confirmed, paid, unfulfilled Easyship order while Easyship is active for that store. Choose **Check Easyship status** to refresh the shipment ID, label and pickup information without sending the order again. Sandbox shipments can be checked here even if the regular Easyship dashboard is empty.
+
 
 1. On that order, select **Send paid order to Easyship** once. This shares the order items and delivery details with Easyship. It does not buy postage, schedule pickup or mark the order shipped.
 2. Check for a shipment ID and the reference that starts with `M8-`. The reference uses the internal order ID. Copy the shipment ID before leaving the page. The order reference stays visible after reload so you can look up the shipment without sending it again.

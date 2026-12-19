@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/country"
 )
 
@@ -49,6 +50,7 @@ func (h *SettingsMetaHandler) WithShippitManualSetup(enabled bool, storeID strin
 // supportedProvidersResponse is the wire DTO for the admin supported-providers
 // endpoint. PaymentProviders/ShippingCarriers are always non-nil arrays.
 type supportedProvidersResponse struct {
+	EasyshipLivePilot  bool     `json:"easyship_live_pilot,omitempty"`
 	EasyshipMode       string   `json:"easyship_mode,omitempty"`
 	ManualDelivery     bool     `json:"manual_delivery"`
 	ShippitManualSetup bool     `json:"shippit_manual_setup"`
@@ -113,6 +115,7 @@ func (h *SettingsMetaHandler) GetSupportedProviders(c *gin.Context) {
 	}
 	if !h.manualDelivery && h.easyshipMode != "" {
 		resp.EasyshipMode = h.easyshipMode
+		resp.EasyshipLivePilot = h.easyshipMode == "test" && carriersecrets.EasyshipLivePilot(store.TenantID, store.ID)
 		if !containsProvider(resp.ShippingCarriers, "easyship") {
 			resp.ShippingCarriers = append(resp.ShippingCarriers, "easyship")
 		}

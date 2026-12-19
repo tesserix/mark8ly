@@ -24,6 +24,7 @@ import (
 type Easyship struct {
 	client      *http.Client
 	base, token string
+	live        bool
 }
 
 var errEasyship = errors.New("Easyship request could not be confirmed")
@@ -40,7 +41,7 @@ func NewEasyship(token, mode string, transport http.RoundTripper) (*Easyship, er
 	if !strings.HasPrefix(token, prefix) || len(token) <= len(prefix) || len(token) > 4096 || strings.ContainsAny(token, " \r\n\t") {
 		return nil, ErrCarrierAuthentication
 	}
-	return &Easyship{base: host + "/2024-09", token: token, client: &http.Client{Transport: transport, Timeout: 9 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Easyship{live: mode == "live", base: host + "/2024-09", token: token, client: &http.Client{Transport: transport, Timeout: 9 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 func (*Easyship) ProviderName() string { return "easyship" }
 
@@ -203,41 +204,78 @@ func (e *Easyship) GetRates(ctx context.Context, in RateRequest) ([]Rate, error)
 		if r.Currency != in.CurrencyCode || r.Charge == nil || r.Charge.IsNegative() || r.Charge.GreaterThan(decimal.NewFromInt(100000000)) || r.Service.Name == "" || len(r.Service.Name) > 200 || uuid.Validate(r.Service.ID) != nil {
 			continue
 		}
-		rates = append(rates, Rate{CarrierID: r.Service.ID, Carrier: "Easyship", Service: r.Service.Name, Price: *r.Charge, CurrencyCode: r.Currency, EstimatedDays: max(0, r.Days)})
+		// Legacy unmarked selections belong to the sandbox. Never replay them
+		// into a live account when the development store changes modes.
+		serviceID := r.Service.ID
+		if e.live {
+			serviceID = "live:" + serviceID
+		}
+		rates = append(rates, Rate{CarrierID: serviceID, Carrier: "Easyship", Service: r.Service.Name, Price: *r.Charge, CurrencyCode: r.Currency, EstimatedDays: max(0, r.Days)})
 	}
 	return rates, nil
 }
 
 type easyDraft struct {
-	ID    string `json:"easyship_shipment_id"`
-	Order struct {
+	State  string `json:"shipment_state"`
+	Label  string `json:"label_state"`
+	Pickup string `json:"pickup_state"`
+	ID     string `json:"easyship_shipment_id"`
+	Order  struct {
 		Number string `json:"platform_order_number"`
 	} `json:"order_data"`
 }
 
-// ExportOrder runs under the order lock. Look up the stable reference before
-// every attempt, including after an ambiguous transport failure.
-func (e *Easyship) ExportOrder(ctx context.Context, in PaidOrder) (StationOrder, error) {
+// LookupOrder only fetches the shipment with this order's stable reference.
+func (e *Easyship) LookupOrder(ctx context.Context, orderID, selection string) (StationOrder, error) {
+	result, _, err := e.lookup(ctx, orderID, selection)
+	return result, err
+}
+
+func (e *Easyship) lookup(ctx context.Context, orderID, selection string) (StationOrder, string, error) {
 	var result StationOrder
-	provider, service, _, err := DecodeSelection(in.Service)
-	if err != nil || provider != "easyship" || uuid.Validate(service) != nil || uuid.Validate(in.OrderID) != nil || len(in.Items) != len(in.UnitPrices) {
-		return result, errEasyship
+	provider, service, _, err := DecodeSelection(selection)
+	service, live := strings.CutPrefix(service, "live:")
+	if live != e.live || err != nil || provider != "easyship" || uuid.Validate(service) != nil || uuid.Validate(orderID) != nil {
+		return result, "", errEasyship
 	}
-	ref := "M8-" + in.OrderID
+	ref := "M8-" + orderID
 	var existing struct{ Shipments []easyDraft }
 	if err = e.request(ctx, "/shipments?platform_order_number="+url.QueryEscape(ref), nil, &existing); err != nil {
-		return result, err
+		return result, "", err
 	}
 	if existing.Shipments == nil || len(existing.Shipments) > 1 {
-		return result, errEasyship
+		return result, "", errEasyship
 	}
 	if len(existing.Shipments) == 1 {
 		d := existing.Shipments[0]
 		if d.Order.Number != ref || d.ID == "" {
-			return result, errEasyship
+			return result, "", errEasyship
 		}
-		return StationOrder{ID: d.ID, Number: ref, Status: "Already in Easyship"}, nil
+		status := "In Easyship"
+		if d.State != "" {
+			status += " · Shipment: " + d.State
+		}
+		if d.Label != "" {
+			status += " · Label: " + d.Label
+		}
+		if d.Pickup != "" {
+			status += " · Pickup: " + d.Pickup
+		}
+		return StationOrder{ID: d.ID, Number: ref, Status: strings.ReplaceAll(status, "_", " ")}, service, nil
 	}
+	return StationOrder{Number: ref, Status: "No matching Easyship shipment found"}, service, nil
+}
+
+// ExportOrder runs under the order lock. Check before every creation attempt.
+func (e *Easyship) ExportOrder(ctx context.Context, in PaidOrder) (StationOrder, error) {
+	if len(in.Items) != len(in.UnitPrices) {
+		return StationOrder{}, errEasyship
+	}
+	result, service, err := e.lookup(ctx, in.OrderID, in.Service)
+	if err != nil || result.ID != "" {
+		return result, err
+	}
+	ref := result.Number
 	items := slices.Clone(in.Items)
 	for i := range items {
 		items[i].DeclaredUnitPrice = in.UnitPrices[i].String()

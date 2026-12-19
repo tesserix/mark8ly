@@ -20,11 +20,11 @@ func (s StationWriter) Connect(ctx context.Context, in Input) Output {
 	name, err := s.Target.StationParameter(in.TenantID, in.StoreID, in.GrantID)
 	writer := s.API
 	if in.Easyship {
-		prefix := "sand_"
-		if s.Target == carriersecrets.Production {
-			prefix = "prod_"
+		mode, prefix := "test", "sand_"
+		if strings.HasPrefix(in.APIKey, "prod_") {
+			mode, prefix = "live", "prod_"
 		}
-		if in.StripeField != "" || !strings.HasPrefix(in.APIKey, prefix) || len(in.APIKey) <= len(prefix) {
+		if !s.Target.AllowsEasyship(in.TenantID, in.StoreID, mode) || in.StripeField != "" || !strings.HasPrefix(in.APIKey, prefix) || len(in.APIKey) <= len(prefix) {
 			return Output{Error: "invalid_request"}
 		}
 		name, err = s.Target.EasyshipParameter(in.TenantID, in.StoreID, in.GrantID)

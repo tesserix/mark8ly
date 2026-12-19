@@ -7,6 +7,7 @@
 // the order via the extended checkout endpoint. On success redirects
 // to /orders/[id].
 
+import { checkoutEstimate } from "@/lib/checkout/estimate";
 import { deliveryNote, isFreeRate, isOwnDelivery, prettyCarrier, rateEstimate, rateLabel } from "@/lib/shipping-display";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -224,14 +225,12 @@ export default function CheckoutPage() {
   const selectedRate = shippingRates.find((r) => r.service === selectedShipping);
   const shippingTotal = selectedRate ? Number.parseFloat(selectedRate.price) : 0;
   const loyaltyDiscount = redeemPoints ? redeemPoints * parseFloat(loyaltyPointsValue) : 0;
-  const totalBeforeGC =
-    subtotal +
-    (couponFreeShipping ? 0 : shippingTotal) +
-    (taxTotal ?? 0) -
-    couponDiscount -
-    loyaltyDiscount;
-  const giftCardDeduction = Math.min(giftCardAmount, Math.max(0, totalBeforeGC));
-  const total = totalBeforeGC - giftCardDeduction;
+  const { total, giftCardDeduction } = checkoutEstimate(
+    subtotal + (couponFreeShipping ? 0 : shippingTotal) - couponDiscount - loyaltyDiscount,
+    taxTotal,
+    giftCardAmount,
+    taxLoading,
+  );
 
   // Every reason "Place order" can't proceed, in the order the buyer would
   // work down the page. Rendered under the button so a disabled state always
@@ -241,6 +240,7 @@ export default function CheckoutPage() {
   if (email.trim() === "") submitBlockers.push("Enter your email address");
   submitBlockers.push(...getAddressBlockers(address));
   if (selectedShipping === "") submitBlockers.push("Choose a shipping method");
+  if (total === null) submitBlockers.push("Updating tax and order total…");
   if (selectedProvider === "") submitBlockers.push("Choose a payment method");
   // An upload swept at 72h (#966). Checkout would reject the whole cart
   // for one of these, so catching it here turns a failed payment into a
@@ -1254,7 +1254,7 @@ export default function CheckoutPage() {
                   Enter address
                 </dd>
               </div>
-            ) : taxLoading && taxTotal === null ? (
+            ) : taxLoading ? (
               <div className="flex justify-between">
                 <dt className="opacity-60">Tax</dt>
                 <dd className="opacity-40" style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
@@ -1275,7 +1275,7 @@ export default function CheckoutPage() {
                 className="font-[family-name:var(--storefront-heading-font,var(--font-source-serif))] text-lg"
                 style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}
               >
-                {formatPrice(total, currencyCode)}
+                {total === null ? "Calculating…" : formatPrice(total, currencyCode)}
               </dd>
             </div>
           </dl>

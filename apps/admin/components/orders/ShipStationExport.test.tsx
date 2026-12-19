@@ -43,3 +43,14 @@ it("shows a stable Easyship lookup reference after reload without sending", () =
   expect(screen.getByText("M8-abc")).toBeVisible();
   expect(exportStationOrder).not.toHaveBeenCalled();
 });
+
+it("checks Easyship without requesting export and hides send for a matching draft", async () => {
+  vi.mocked(exportStationOrder).mockClear().mockResolvedValueOnce({
+    shipment_id: "ES123", shipment_number: "M8-abc", shipment_status: "Label: generated",
+  });
+  render(<ShipStationExport easyship storeId="store" orderId="abc" />);
+  await userEvent.click(screen.getByRole("button", { name: "Check Easyship status" }));
+  expect(exportStationOrder).toHaveBeenCalledWith("store", "abc", true, "lookup");
+  expect(await screen.findByRole("status")).toHaveTextContent("Label: generated");
+  expect(screen.queryByRole("button", { name: /Send paid/ })).toBeNull();
+});

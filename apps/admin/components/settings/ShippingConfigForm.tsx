@@ -33,6 +33,7 @@ import type { Warehouse } from "@/lib/api/warehouses-api";
 
 interface ShippingConfigFormProps {
   provider: string;
+  easyshipLivePilot?: boolean;
   easyshipMode?: "test" | "live";
   existing?: ShippingConfig;
   /** The store's live warehouses, for the picker. */
@@ -42,16 +43,19 @@ interface ShippingConfigFormProps {
 export function ShippingConfigForm({
   provider,
   easyshipMode,
+  easyshipLivePilot,
   existing,
   warehouses,
 }: ShippingConfigFormProps) {
   const router = useRouter();
   const easyship = provider === "easyship";
+  const pilot = easyship && easyshipLivePilot && easyshipMode === "test";
   const [apiKey, setApiKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [mode, setMode] = useState<"test" | "live">(
-    (easyship ? easyshipMode : undefined) ?? (existing?.mode as "test" | "live") ?? "test",
+    (pilot ? existing?.mode : undefined) ?? (easyship ? easyshipMode : undefined) ?? (existing?.mode as "test" | "live") ?? "test",
   );
+  const needsKey = !existing || (easyship && existing.mode !== mode);
   // New configs default ON: an inactive carrier quotes nothing and says
   // nothing. A saved choice always wins. See lib/settings/carrier-active.
   const [isActive, setIsActive] = useState(defaultCarrierActive(existing?.enabled));
@@ -156,6 +160,22 @@ export function ShippingConfigForm({
         <legend className="text-sm font-semibold uppercase tracking-[0.12em] text-[color:var(--ink-900)]/50 mb-2">
           Credentials
         </legend>
+        {pilot && (
+          <div className="space-y-2 text-sm">
+            <label className="flex items-center gap-2 font-medium">
+              <input type="checkbox" checked={mode === "live"} disabled={pending}
+                onChange={(event) => {
+                  setMode(event.target.checked ? "live" : "test");
+                  setApiKey("");
+                  setSuccess(false);
+                  setError(null);
+                }} />
+              Use live Easyship for New Demo Store
+            </label>
+            <p>Switching modes requires a separate token. Live rates use your API allowance.
+              Exporting a paid test order shares its delivery details with your real Easyship account and creates an unpaid shipment. No postage is purchased.</p>
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={easyship ? (mode === "test" ? "Easyship sandbox token" : "Easyship production token") : "API key"} htmlFor={`${provider}-api-key`}>
             <input
@@ -164,14 +184,14 @@ export function ShippingConfigForm({
               autoComplete="off"
               value={apiKey}
               onChange={(e) => { setReadiness(undefined); setApiKey(e.target.value); setSuccess(false); }}
-              placeholder={existing ? "Enter new key to replace" : easyship ? (mode === "test" ? "sand_…" : "prod_…") : "API key"}
-              required={!existing}
+              placeholder={!needsKey ? "Enter new key to replace" : easyship ? (mode === "test" ? "sand_…" : "prod_…") : "API key"}
+              required={needsKey}
               disabled={pending}
               aria-describedby={
                 [
                   provider === "shipengine" && "shipstation-key-help",
                   easyship && "easyship-key-help",
-                  existing?.api_key && `${provider}-api-key-hint`,
+                  !needsKey && existing?.api_key && `${provider}-api-key-hint`,
                 ].filter(Boolean).join(" ") || undefined
               }
               className={inputClass}
@@ -187,7 +207,7 @@ export function ShippingConfigForm({
                 keeps the stored credential (see the shipping upsert action).
                 Show the masked key so they can tell one is set and aren't
                 left guessing whether the empty box means "no key". */}
-            {existing?.api_key && (
+            {!needsKey && existing?.api_key && (
               <p
                 id={`${provider}-api-key-hint`}
                 className="text-xs text-[color:var(--ink-900)]/55"
@@ -357,7 +377,7 @@ export function ShippingConfigForm({
         <section aria-label="ShipStation setup" className="space-y-3 rounded-lg border border-border-subtle p-4 text-sm">
           <h4 className="font-medium">ShipStation account</h4>
           <p>Check your key, connected carriers and warehouse before saving. Checking does not purchase postage or change your account.</p>
-          <button type="button" disabled={pending || !warehouseId || (!apiKey.trim() && !existing)}
+          <button type="button" disabled={pending || !warehouseId || (!apiKey.trim() && needsKey)}
             onClick={() => submit(true)} className="underline underline-offset-4 disabled:opacity-50">
             Check ShipStation account
           </button>
@@ -510,7 +530,7 @@ export function ShippingConfigForm({
       <div className="flex justify-end">
         <button
           type="submit"
-          disabled={pending || ((station || easyship) && warehouses.length === 0) || (!apiKey.trim() && !existing)}
+          disabled={pending || ((station || easyship) && warehouses.length === 0) || (!apiKey.trim() && needsKey)}
           className="rounded-md bg-[color:var(--ink-900)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
         >
           {pending ? "Saving..." : easyship && !existing ? "Connect Easyship" : "Save configuration"}

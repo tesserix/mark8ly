@@ -15,6 +15,7 @@ import { Breadcrumbs } from "@/components/layout";
 import { OrderActionsBar } from "@/components/orders/OrderActionsBar";
 import { OrderArtworkPanel } from "@/components/orders/OrderArtworkPanel";
 import { ShipStationExport } from "@/components/orders/ShipStationExport";
+import { easyshipOrderEnabled } from "@/lib/settings/easyship-orders";
 import { listShippingConfigs } from "@/lib/api/settings-api";
 import { MarkShippedPanel } from "@/components/orders/MarkShippedPanel";
 import { ShippingLabelPanel } from "@/components/orders/ShippingLabelPanel";
@@ -75,10 +76,14 @@ export default async function OrderDetailPage({ params }: PageProps) {
     order.payment_status === "paid" || order.payment_status === "partially_refunded" ||
     (order.payment_status === "pending" && Number(order.grand_total) === 0)
   );
-  const canExport = (role === "owner" || role === "admin") && !manualDelivery && !shipment &&
-    order.shipping_carrier === "own" && order.status === "confirmed" && order.payment_status === "paid" &&
-    (await listShippingConfigs(currentStore.id, { userId, tenantId }).catch(() => []))
-      .some(cfg => cfg.provider === "shipengine" && cfg.mode === "live" && !cfg.simulation);
+  const eligible = (role === "owner" || role === "admin") && !manualDelivery && !shipment &&
+    (easyship || order.shipping_carrier === "own") && order.status === "confirmed" && order.payment_status === "paid";
+  const configs = eligible
+    ? await listShippingConfigs(currentStore.id, { userId, tenantId }).catch(() => [])
+    : [];
+  const canExport = order.shipping_carrier === "own" &&
+    configs.some(cfg => cfg.provider === "shipengine" && cfg.mode === "live" && !cfg.simulation);
+  const canCheckEasyship = easyshipOrderEnabled(order.shipping_carrier, configs);
   const couriers = delivery?.couriers ?? [];
 
   return (
@@ -154,7 +159,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
               ) : ownDelivery ? (
                 delivery ? (
                   <WriteControls route="/orders/[id]">
-                    {easyship && (role === "owner" || role === "admin") && !manualDelivery && !shipment && order.status === "confirmed" && order.payment_status === "paid" && (
+                    {canCheckEasyship && (
                       <ShipStationExport easyship key={order.id} storeId={currentStore.id} orderId={order.id} />
                     )}
                     {canExport && <ShipStationExport key={order.id} storeId={currentStore.id} orderId={order.id} />}

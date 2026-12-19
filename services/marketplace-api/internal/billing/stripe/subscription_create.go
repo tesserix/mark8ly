@@ -3,6 +3,7 @@ package stripe
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	sdk "github.com/stripe/stripe-go/v82"
 )
@@ -16,7 +17,8 @@ type CreateSubscriptionInput struct {
 	Period     string // "monthly"|"annual"
 	CustomerID string
 	PriceID    string
-	TrialEnd   int64 // Unix seconds — required; always signup_date + 90d for trial card-add
+	Currency   string // the store's billing currency; picks the price's currency option
+	TrialEnd   int64  // Unix seconds — required; always signup_date + 90d for trial card-add
 }
 
 // CreateSubscription creates a Stripe Subscription with trial_end,
@@ -44,6 +46,9 @@ func CreateSubscription(ctx context.Context, c *Client, in CreateSubscriptionInp
 		},
 		ProrationBehavior: sdk.String("none"),
 		TrialEnd:          sdk.Int64(in.TrialEnd),
+	}
+	if in.Currency != "" {
+		params.Currency = sdk.String(strings.ToLower(in.Currency))
 	}
 	params.AddMetadata("mark8ly_store_id", in.StoreID)
 	params.AddMetadata("mark8ly_plan", in.Plan)

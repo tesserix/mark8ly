@@ -115,11 +115,17 @@ func UpdateTrialEnd(ctx context.Context, c *Client, in UpdateTrialEndParams) (*S
 	})
 }
 
+// ErrCurrencyNotAvailable: the resolved Price has no amount in the store's
+// billing currency. Every tier bills in the row's currency (#1436), so this is
+// a refusal, never a fall back to the Price's base currency (USD).
+var ErrCurrencyNotAvailable = errors.New("stripe: price not available in the billing currency")
+
 // PriceIDFor resolves (plan, period, currency, tier) to a Stripe Price ID via
 // the catalog lookup key. For TierDeveloped, a single Price object covers all
 // developed-market currencies via currency_options, so currency is not encoded
 // in its lookup key. For TierPPP, each currency has its own Price object and
-// the lookup key encodes the currency.
+// the lookup key encodes the currency. On either tier the Price must carry an
+// amount in currency, else ErrCurrencyNotAvailable.
 func PriceIDFor(
 	ctx context.Context,
 	c *Client,
@@ -148,7 +154,14 @@ func PriceFor(
 	if err != nil {
 		return nil, err
 	}
-	return FindPriceByLookupKey(ctx, c, lookupKey)
+	p, err := FindPriceByLookupKey(ctx, c, lookupKey)
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := p.AmountIn(currency); currency == "" || !ok {
+		return nil, fmt.Errorf("%w: price %s has no %q amount", ErrCurrencyNotAvailable, p.ID, currency)
+	}
+	return p, nil
 }
 
 // lookupKeyFor resolves the Stripe price lookup key for subscription-layer

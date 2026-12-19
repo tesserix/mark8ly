@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func TestShippitConnectionRequiresOwnerAndNeverEchoesCredential(t *testing.T) {
+func TestShippitConnectionRequiresAdminAndNeverEchoesCredential(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, action := range []string{"connect", "webhook"} {
 		for _, role := range []authz.Role{authz.RoleOwner, authz.RoleAdmin, authz.RoleStaff, authz.RoleViewer} {
@@ -29,7 +29,7 @@ func TestShippitConnectionRequiresOwnerAndNeverEchoesCredential(t *testing.T) {
 				req.Header.Set("Content-Type", "application/json")
 				out := httptest.NewRecorder()
 				router.ServeHTTP(out, req)
-				if role == authz.RoleOwner {
+				if role == authz.RoleOwner || role == authz.RoleAdmin {
 					if action == "connect" {
 						require.Equal(t, 503, out.Code)
 					} else {

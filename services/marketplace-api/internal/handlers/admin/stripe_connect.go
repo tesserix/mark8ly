@@ -133,6 +133,7 @@ func (h *PaymentSettingsHandler) CompleteStripeConnect(c *gin.Context) {
 		Severity:     audit.SeverityWarning,
 		Metadata:     map[string]any{"provider": "stripe", "connection": "connect", "mode": mode},
 	})
+	h.alertOwner(c, "A Stripe account was connected")
 	c.JSON(http.StatusOK, gin.H{"data": h.toPaymentResponse(c.Request.Context(), cfg)})
 }
 
@@ -162,6 +163,7 @@ func (h *PaymentSettingsHandler) DisconnectStripe(c *gin.Context) {
 		Severity:     audit.SeverityWarning,
 		Metadata:     map[string]any{"provider": "stripe", "connection": "connect"},
 	})
+	h.alertOwner(c, "Stripe was disconnected")
 	c.Status(http.StatusNoContent)
 }
 

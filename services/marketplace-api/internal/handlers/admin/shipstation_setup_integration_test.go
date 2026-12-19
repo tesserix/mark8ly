@@ -31,7 +31,7 @@ func (b *stationBroker) Connect(ctx context.Context, in shippingconnect.Input) s
 	b.calls++
 	return shippingconnect.Output{Status: "ready"}
 }
-func TestStationOwnerCheckAndSave(t *testing.T) {
+func TestStationAdminCheckAndSave(t *testing.T) {
 	db := testdb.NewDB(t, append([]string{"merchant_push_outbox", "notifications"}, perWarehouseTables...)...)
 	storeID, tenantID := seedPerWarehouseStore(t, db)
 	store := &stores.Store{ID: storeID.String(), TenantID: tenantID.String(), CountryCode: "AU"}
@@ -60,7 +60,7 @@ func TestStationOwnerCheckAndSave(t *testing.T) {
 		require.NotContains(t, resp.Body.String(), "ssm://")
 		return resp.Code
 	}
-	require.Equal(t, 404, call(authz.RoleAdmin, http.MethodPost, "shipstation/check", wh.ID))
+	require.Equal(t, 404, call(authz.RoleStaff, http.MethodPost, "shipstation/check", wh.ID))
 	require.Equal(t, 400, call(authz.RoleOwner, http.MethodPost, "shipstation/check", uuid.NewString()))
 	require.Equal(t, 200, call(authz.RoleOwner, http.MethodPost, "shipstation/check", wh.ID))
 	require.False(t, account.published)

@@ -19,8 +19,9 @@ export async function connectShiprocket(input: unknown) {
   const store = await resolveStoreId();
   const user = h.get("x-session-user-id");
   const tenant = h.get("x-session-tenant-id");
-  if (!user || !tenant || !store || h.get("x-session-role") !== "owner")
-    return "Sign in as the store owner to verify this account.";
+  const role = h.get("x-session-role");
+  if (!user || !tenant || !store || (role !== "owner" && role !== "admin"))
+    return "Sign in as the store owner or an admin to verify this account.";
   const parsed = schema.safeParse(input);
   if (!parsed.success)
     return "Choose a warehouse and enter both API credentials.";

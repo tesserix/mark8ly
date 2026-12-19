@@ -21,6 +21,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/country"
 	"github.com/mark8ly/marketplace-api/internal/crypto"
+	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/payment"
 	"github.com/mark8ly/marketplace-api/internal/payment/stripewebhook"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
@@ -192,6 +193,9 @@ type PaymentSettingsHandler struct {
 	razorpayBaseURL string
 	// connect configures Stripe Connect (stripe_connect.go); zero is off.
 	connect StripeConnectConfig
+	// ownerMail and adminURL back alertOwner (payment_owner_alert.go).
+	ownerMail email.Client
+	adminURL  string
 }
 
 // WithRazorpayBaseURL points the Razorpay key check at another host (tests).
@@ -629,6 +633,7 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 			"is_active":      req.IsActive,
 		},
 	})
+	h.alertOwner(c, paymentProviderName(provider)+" settings were saved")
 	resp := gin.H{"data": h.toPaymentResponse(c.Request.Context(), cfg)}
 	if webhookStatus != "" {
 		resp["webhook_status"] = webhookStatus
@@ -736,6 +741,7 @@ func (h *PaymentSettingsHandler) Delete(c *gin.Context) {
 		Severity:     audit.SeverityWarning,
 		Metadata:     map[string]any{"provider": provider},
 	})
+	h.alertOwner(c, paymentProviderName(provider)+" was removed")
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{"deleted": true}})
 }
 

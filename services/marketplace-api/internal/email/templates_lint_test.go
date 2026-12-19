@@ -34,6 +34,10 @@ func TestBillingTemplates_NoMissingVariables(t *testing.T) {
 		"order_number": "ORD-1042",
 		"order_total":  "AUD 48.00",
 		"order_url":    "https://acme-admin.mark8ly.com/orders/1",
+		// The keys PaymentSettingsHandler.alertOwner sends.
+		"change":       "Stripe was connected",
+		"changed_by":   "sam@example.com",
+		"settings_url": "https://acme-admin.mark8ly.com/settings/payments",
 	}
 
 	for _, key := range billingTemplateKeys {

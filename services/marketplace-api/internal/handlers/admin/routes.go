@@ -391,10 +391,10 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 				// Shipments — shipping label creation + retrieval.
 				if deps.ShipmentsHandler != nil {
 					orders.POST("/:id/easyship",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 						deps.ShipmentsHandler.ExportEasyshipOrder)
 					orders.POST("/:id/shipstation",
-						deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+						deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 						deps.ShipmentsHandler.ExportStationOrder)
 					orders.POST("/:id/shipments",
 						deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
@@ -529,10 +529,10 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.PaymentSettingsHandler.List)
 				ps.PUT("/:provider",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.PaymentSettingsHandler.Upsert)
 				ps.DELETE("/:provider",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.PaymentSettingsHandler.Delete)
 				ps.POST("/:provider/test",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
@@ -542,34 +542,34 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 			sc := storeRoute.Group("/settings/stripe-connect")
 			{
 				sc.POST("",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.PaymentSettingsHandler.StartStripeConnect)
 				sc.POST("/complete",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.PaymentSettingsHandler.CompleteStripeConnect)
 				sc.DELETE("",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.PaymentSettingsHandler.DisconnectStripe)
 			}
 		}
 		if deps.ShippingSettingsHandler != nil {
 			ss := storeRoute.Group("/settings/shipping")
 			{
-				ss.POST("/shipstation/check", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.CheckShipStation)
-				ss.POST("/shippit/connect", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.ConnectShippit)
-				ss.POST("/shiprocket/connect", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.ConnectShiprocket)
-				ss.POST("/shippit/webhook", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner), deps.ShippingSettingsHandler.EnableShippitWebhook)
+				ss.POST("/shipstation/check", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ShippingSettingsHandler.CheckShipStation)
+				ss.POST("/shippit/connect", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ShippingSettingsHandler.ConnectShippit)
+				ss.POST("/shiprocket/connect", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ShippingSettingsHandler.ConnectShiprocket)
+				ss.POST("/shippit/webhook", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin), deps.ShippingSettingsHandler.EnableShippitWebhook)
 				ss.POST("/shippit/verify",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.ShippingSettingsHandler.VerifyShippitSandbox)
 				ss.GET("",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.ShippingSettingsHandler.List)
 				ss.PUT("/:provider",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.ShippingSettingsHandler.Upsert)
 				ss.DELETE("/:provider",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.ShippingSettingsHandler.Delete)
 			}
 		}
@@ -595,21 +595,21 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.WarehousesHandler.List)
 				wh.POST("",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.WarehousesHandler.Create)
 				// Static sibling of "/:id" — gin resolves the literal first,
 				// so a warehouse can never be shadowed by this path.
 				wh.PUT("/reorder",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.WarehousesHandler.Reorder)
 				wh.PATCH("/:id",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.WarehousesHandler.Update)
 				wh.DELETE("/:id",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.WarehousesHandler.Delete)
 				wh.PUT("/:id/default",
-					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.WarehousesHandler.SetDefault)
 			}
 		}

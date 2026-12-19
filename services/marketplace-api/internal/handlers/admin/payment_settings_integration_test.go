@@ -17,8 +17,10 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/country"
 	"github.com/mark8ly/marketplace-api/internal/crypto"
+	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/handlers/admin"
 	"github.com/mark8ly/marketplace-api/internal/stores"
+	"github.com/mark8ly/marketplace-api/internal/subscription"
 	"github.com/mark8ly/marketplace-api/pkg/testdb"
 )
 
@@ -325,5 +327,69 @@ func TestIntegration_PaymentUpsert_RazorpayNewKeyIDCheckedWithStoredSecret(t *te
 	}
 	if r := loadPaymentRow(t, db, storeID); r.IsActive {
 		t.Fatal("refused change was saved")
+	}
+}
+
+type ownerMailCapture struct {
+	to   []string
+	data []map[string]any
+}
+
+func (m *ownerMailCapture) Send(_ context.Context, tpl email.TemplateID, to string, data map[string]any) error {
+	if tpl == email.TemplatePaymentSettingsChanged {
+		m.to, m.data = append(m.to, to), append(m.data, data)
+	}
+	return nil
+}
+
+// Admins can change payments, so every save and removal emails the owner.
+func TestIntegration_PaymentChange_EmailsOwner(t *testing.T) {
+	db := testdb.NewDB(t, "payment_gateway_configs", "store_subscriptions", "stores")
+	mail := &ownerMailCapture{}
+	h := newPaymentHandler(t, db, carriersecrets.NewFakeStore(crypto.NewNoopEncryptor())).
+		WithOwnerAlerts(mail, "https://{slug}-admin.example.com")
+	e, storeID, tid := paymentRouter(t, db, h)
+	addr := "owner@example.com"
+	if err := db.Create(&subscription.StoreSubscription{
+		ID: uuid.New(), TenantID: uuid.MustParse(tid), StoreID: uuid.MustParse(storeID), StripeCustomerID: "cus_" + uuid.NewString()[:8],
+		Plan: subscription.PlanStudio, Status: subscription.StatusTrialing,
+		SubscriptionPeriod: subscription.PeriodMonthly, PriceTier: subscription.PriceTierDeveloped, Email: &addr,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	base := "/admin/stores/" + storeID + "/settings/payments/razorpay"
+
+	if w := doPaymentJSON(t, e, http.MethodPut, base, `{"api_key":"rzp_test_aaaaaaaaaaaaaa","secret_key":"ssssssssssssssssssssssss","mode":"test","is_active":true}`); w.Code >= 300 {
+		t.Fatalf("save: %d %s", w.Code, w.Body)
+	}
+	if w := doPaymentJSON(t, e, http.MethodDelete, base, ``); w.Code >= 300 {
+		t.Fatalf("delete: %d %s", w.Code, w.Body)
+	}
+	if len(mail.to) != 2 || mail.to[0] != "owner@example.com" || mail.to[1] != "owner@example.com" {
+		t.Fatalf("owner emails = %v, want two to owner@example.com", mail.to)
+	}
+	if mail.data[0]["change"] != "Razorpay settings were saved" || mail.data[1]["change"] != "Razorpay was removed" {
+		t.Fatalf("changes = %v / %v", mail.data[0]["change"], mail.data[1]["change"])
+	}
+	if !strings.HasSuffix(mail.data[0]["settings_url"].(string), "-admin.example.com/settings/payments") {
+		t.Fatalf("settings_url = %v", mail.data[0]["settings_url"])
+	}
+}
+
+// A rejected save changes nothing, so the owner is not emailed.
+func TestIntegration_PaymentChange_RejectedSaveDoesNotEmailOwner(t *testing.T) {
+	db := testdb.NewDB(t, "payment_gateway_configs", "stores")
+	mail := &ownerMailCapture{}
+	h := admin.NewPaymentSettingsHandler(db, country.NewRepository(db), crypto.NewNoopEncryptor(), slog.Default()).
+		WithSecretStore(carriersecrets.NewFakeStore(crypto.NewNoopEncryptor())).
+		WithRazorpayBaseURL(fakeRazorpay(t, http.StatusUnauthorized).URL).
+		WithOwnerAlerts(mail, "")
+	e, storeID, _ := paymentRouter(t, db, h)
+	w := doPaymentJSON(t, e, http.MethodPut, "/admin/stores/"+storeID+"/settings/payments/razorpay", `{"api_key":"rzp_test_aaaaaaaaaaaaaa","secret_key":"ssssssssssssssssssssssss","mode":"test","is_active":true}`)
+	if w.Code < 300 {
+		t.Fatalf("save unexpectedly succeeded: %d", w.Code)
+	}
+	if len(mail.to) != 0 {
+		t.Fatalf("owner emailed for a rejected save: %v", mail.to)
 	}
 }

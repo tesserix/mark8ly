@@ -31,7 +31,7 @@ interface Props {
   /** The delivery option the buyer chose at checkout. */
   optionName?: string;
   optionEstimate?: string;
-  /** Couriers live in Settings → Shipping, which only the owner can open. */
+  /** Couriers live in Settings → Shipping, which only the owner or an admin can change. */
   canManageCouriers?: boolean;
 }
 
@@ -248,7 +248,7 @@ export function MarkShippedPanel({
   } else if (!shipment && couriers.length === 0 && !canManageCouriers) {
     body = (
       <p className="text-sm text-foreground-tertiary">
-        No couriers are set up yet. Ask the store owner to add one in Settings →
+        No couriers are set up yet. Ask the store owner or an admin to add one in Settings →
         Shipping.
       </p>
     );

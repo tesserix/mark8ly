@@ -214,7 +214,7 @@ export function ShippitConnection({
             Set up Shippit
           </summary>
           {!editable ? (
-            <p>Only the store owner can connect Shippit.</p>
+            <p>Only the store owner or an admin can connect Shippit.</p>
           ) : !available ? (
             <p>Staging setup is unavailable for this store.</p>
           ) : !secure ? (

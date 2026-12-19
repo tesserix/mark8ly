@@ -32,12 +32,19 @@ describe("canView / canEdit", () => {
     }
   });
 
-  it("keeps Domains, Payments and Shipping writes for the owner", () => {
-    for (const path of ["/settings/domains", "/settings/payments", "/settings/shipping"]) {
-      expect(canView("admin", path)).toBe(true);
-      expect(canEdit("admin", path)).toBe(false);
+  it("keeps Domains writes for the owner", () => {
+    expect(canView("admin", "/settings/domains")).toBe(true);
+    expect(canEdit("admin", "/settings/domains")).toBe(false);
+    expect(canEdit("owner", "/settings/domains")).toBe(true);
+    expect(canView("staff", "/settings/domains")).toBe(false);
+  });
+
+  it("lets an admin change Payments and Shipping, but not staff", () => {
+    for (const path of ["/settings/payments", "/settings/shipping"]) {
       expect(canEdit("owner", path)).toBe(true);
+      expect(canEdit("admin", path)).toBe(true);
       expect(canView("staff", path)).toBe(false);
+      expect(canEdit("staff", path)).toBe(false);
     }
   });
 
@@ -115,8 +122,8 @@ describe("PAGE_ACCESS pin", () => {
       "/settings/themes": "staff/admin",
       "/settings/pages": "staff/admin",
       "/settings/domains": "admin/owner",
-      "/settings/payments": "admin/owner",
-      "/settings/shipping": "admin/owner",
+      "/settings/payments": "admin/admin",
+      "/settings/shipping": "admin/admin",
       "/settings/in-store": "admin/admin",
       "/settings/team": "viewer/admin",
       "/settings/sso": "admin/owner",

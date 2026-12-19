@@ -287,7 +287,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
                 <p className="text-xs text-foreground-tertiary">{left} of {req.change_rounds_allowed ?? 2} change requests left</p>
                 {left === 0 && (
                   <p className="text-sm">
-                    Need more changes? <Link href="/support/platform" className="text-[color:var(--moss-700)] underline">Contact support</Link>
+                    Need more changes? <Link href="/support/tickets" className="text-[color:var(--moss-700)] underline">Contact support</Link>
                   </p>
                 )}
                 {changing && left > 0 && (
@@ -309,7 +309,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
             </p>
           )}
           <p className="text-sm text-foreground-secondary">
-            Assisted setup is available once per store. For anything else, <Link href="/support/platform" className="text-[color:var(--moss-700)] underline">contact Support</Link>.
+            Assisted setup is available once per store. For anything else, <Link href="/support/tickets" className="text-[color:var(--moss-700)] underline">contact Support</Link>.
           </p>
         </section>
         <RetentionNotice />

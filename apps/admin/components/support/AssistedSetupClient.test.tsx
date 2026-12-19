@@ -74,7 +74,7 @@ describe("AssistedSetupClient (after sending)", () => {
     expect(items.filter((i) => i.getAttribute("aria-current") === "step")).toHaveLength(1);
     expect(screen.getByText(line)).toBeInTheDocument();
     expect(screen.getByText("req-123")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "contact Support" })).toHaveAttribute("href", "/support/platform");
+    expect(screen.getByRole("link", { name: "contact Support" })).toHaveAttribute("href", "/support/tickets");
   });
 
   it("marks earlier steps done with a text label", async () => {
@@ -145,7 +145,7 @@ describe("AssistedSetupClient (owner review)", () => {
     render(<AssistedSetupClient storeId="s1" editable />);
     expect(await screen.findByRole("button", { name: "Request changes" })).toBeDisabled();
     expect(screen.getByText("0 of 2 change requests left")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Contact support" })).toHaveAttribute("href", "/support/platform");
+    expect(screen.getByRole("link", { name: "Contact support" })).toHaveAttribute("href", "/support/tickets");
     expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
   });
 

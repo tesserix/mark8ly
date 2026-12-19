@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { UploadProgress, type UploadJob } from "@/components/ui/UploadProgress";
+import { putWithProgress } from "@/lib/putWithProgress";
 import {
   ARCHIVE_DAYS,
   CONSENT_TEXT,
@@ -23,7 +25,7 @@ interface Props {
   editable: boolean;
 }
 
-type Job = { path: string; state: "queued" | "uploading" | "done" | "failed"; error?: string };
+type Job = UploadJob;
 
 const CONCURRENCY = 4;
 
@@ -66,6 +68,8 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   const [note, setNote] = useState("");
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [sent, setSent] = useState(false);
+  const planned = useRef(new Map<string, PlannedFile>());
   const [error, setError] = useState<string | null>(null);
   const { confirm, dialog } = useConfirm();
   const dataInput = useRef<HTMLInputElement>(null);
@@ -83,20 +87,28 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
     setJobs((all) => all.map((j) => (j.path === path ? { ...j, ...patch } : j)));
 
   async function uploadOne(p: PlannedFile) {
-    setJob(p.path, { state: "uploading" });
+    setJob(p.path, { state: "uploading", loaded: 0, error: undefined });
     const prep = await api<{ file: { id: string }; upload_url: string }>(storeId, "/uploads", {
       method: "POST",
       body: JSON.stringify({ path: p.path, content_type: p.contentType, size_bytes: p.file.size }),
     });
     if (!prep.ok) return setJob(p.path, { state: "failed", error: prep.message });
     try {
-      const put = await fetch(prep.data.upload_url, { method: "PUT", headers: { "Content-Type": p.contentType }, body: p.file });
-      if (!put.ok) throw new Error(`Storage refused the upload (${put.status})`);
+      await putWithProgress(prep.data.upload_url, p.file, p.contentType, (loaded) => setJob(p.path, { loaded }));
     } catch (e) {
       return setJob(p.path, { state: "failed", error: e instanceof Error ? e.message : "Upload failed" });
     }
+    setJob(p.path, { state: "finalizing", loaded: p.file.size });
     const done = await api(storeId, `/uploads/${prep.data.file.id}/complete`, { method: "POST", body: "{}" });
     setJob(p.path, done.ok ? { state: "done" } : { state: "failed", error: done.message });
+  }
+
+  async function runQueue(files: PlannedFile[]) {
+    const queue = [...files];
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
+      for (let p = queue.shift(); p; p = queue.shift()) await uploadOne(p);
+    }));
+    await refresh();
   }
 
   async function runUploads(plan: PlanResult) {
@@ -109,12 +121,18 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
       confirmLabel: "Upload",
     });
     if (!go) return;
-    setJobs((prev) => [...prev.filter((j) => !plan.ok.some((p) => p.path === j.path)), ...plan.ok.map((p) => ({ path: p.path, state: "queued" as const }))]);
-    const queue = [...plan.ok];
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
-      for (let p = queue.shift(); p; p = queue.shift()) await uploadOne(p);
-    }));
-    await refresh();
+    plan.ok.forEach((p) => planned.current.set(p.path, p));
+    setJobs((prev) => [
+      ...prev.filter((j) => !plan.ok.some((p) => p.path === j.path)),
+      ...plan.ok.map((p) => ({ path: p.path, size: p.file.size, loaded: 0, state: "queued" as const })),
+    ]);
+    await runQueue(plan.ok);
+  }
+
+  async function retry(paths: string[]) {
+    const files = paths.map((p) => planned.current.get(p)).filter((p): p is PlannedFile => !!p);
+    setJobs((all) => all.map((j) => (paths.includes(j.path) ? { ...j, state: "queued", loaded: 0, error: undefined } : j)));
+    await runQueue(files);
   }
 
   async function remove(id: string, path: string) {
@@ -143,6 +161,8 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
     setSubmitting(false);
     if (!r.ok) return setError(r.message);
     setJobs([]);
+    planned.current.clear();
+    setSent(true);
     await refresh();
   }
 
@@ -151,12 +171,18 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
 
   const open = req.status === "none" || req.status === "draft";
   const uploaded = req.files.filter((f) => f.uploaded_at);
-  const busy = jobs.some((j) => j.state === "queued" || j.state === "uploading");
+  const busy = jobs.some((j) => j.state === "queued" || j.state === "uploading" || j.state === "finalizing");
 
   if (!open) {
     const when = (d?: string) => (d ? new Date(d).toLocaleDateString() : "");
     return (
       <div className="space-y-6">
+        {sent && (
+          <div role="status" className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+            <span aria-hidden className="mt-0.5 text-lg leading-none">✓</span>
+            <span><strong>Request sent.</strong> Our pre-sales and support team has been notified and will accept it shortly. You do not need to do anything else.</span>
+          </div>
+        )}
         <section className="rounded-lg border border-border-subtle p-5">
           {req.status === "completed" ? (
             <>
@@ -227,12 +253,9 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
         <button type="button" disabled={!editable || busy} onClick={() => imageInput.current?.click()} className="mt-3 rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Choose images folder</button>
       </section>
 
-      {(jobs.length > 0 || rejected.length > 0) && (
-        <section aria-live="polite" className="text-sm">
-          {busy && <p className="text-foreground-secondary">Uploading {jobs.filter((j) => j.state === "done").length} of {jobs.length}…</p>}
-          {jobs.filter((j) => j.state === "failed").map((j) => (
-            <p key={j.path} role="alert" className="text-red-700">{j.path}: {j.error}</p>
-          ))}
+      <UploadProgress jobs={jobs} onRetry={(paths) => void retry(paths)} onDismiss={() => setJobs([])} />
+      {rejected.length > 0 && (
+        <section aria-live="polite" className="space-y-1 text-sm">
           {rejected.map((r) => (
             <p key={r.name} role="alert" className="text-red-700">{r.name}: {r.reason}</p>
           ))}

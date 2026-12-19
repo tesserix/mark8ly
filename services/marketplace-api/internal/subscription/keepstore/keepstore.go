@@ -1,7 +1,7 @@
 // Package keepstore implements "keep your store": a trial (or expired)
 // merchant adds a card to stay on Studio. During the trial the card is taken
 // by a Stripe Checkout session whose first charge is deferred to the trial
-// end; after the trial it is charged at once. A store that already has a
+// end; after the trial it is charged at once. A store that already has a live
 // Stripe subscription is sent to the billing portal instead, so a store never
 // gets a second subscription.
 package keepstore
@@ -45,6 +45,7 @@ type StripeAPI interface {
 	PriceIDFor(ctx context.Context, plan subscription.SubscriptionPlan, period subscription.SubscriptionPeriod, currency string, tier subscription.PriceTier) (string, error)
 	CreateCheckoutSession(ctx context.Context, in billingstripe.CheckoutInput) (*billingstripe.CheckoutSession, error)
 	CreatePortalSession(ctx context.Context, in billingstripe.PortalInput) (*billingstripe.PortalSession, error)
+	GetSubscription(ctx context.Context, id string) (*billingstripe.Subscription, error)
 }
 
 // StripeAdapter wraps *billingstripe.Client to satisfy StripeAPI.
@@ -60,6 +61,17 @@ func (a *StripeAdapter) CreateCheckoutSession(ctx context.Context, in billingstr
 
 func (a *StripeAdapter) CreatePortalSession(ctx context.Context, in billingstripe.PortalInput) (*billingstripe.PortalSession, error) {
 	return billingstripe.CreatePortalSession(ctx, a.C, in)
+}
+
+func (a *StripeAdapter) GetSubscription(ctx context.Context, id string) (*billingstripe.Subscription, error) {
+	return billingstripe.GetSubscription(ctx, a.C, id)
+}
+
+// liveStatuses are the Stripe subscription statuses the portal can still
+// manage. A canceled or incomplete_expired one cannot be revived there, so
+// the store gets a new Checkout instead.
+var liveStatuses = map[string]bool{
+	"trialing": true, "active": true, "past_due": true, "incomplete": true, "unpaid": true,
 }
 
 // Service runs the keep-store flow.
@@ -105,7 +117,15 @@ func (s *Service) Start(ctx context.Context, in Input) (Output, error) {
 		return Output{}, err
 	}
 
+	live := false
 	if row.StripeSubscriptionID != nil && *row.StripeSubscriptionID != "" {
+		existing, err := s.stripe.GetSubscription(ctx, *row.StripeSubscriptionID)
+		if err != nil {
+			return Output{}, fmt.Errorf("keepstore: read subscription: %w", err)
+		}
+		live = liveStatuses[existing.Status]
+	}
+	if live {
 		ps, err := s.stripe.CreatePortalSession(ctx, billingstripe.PortalInput{
 			StoreID:    in.StoreID.String(),
 			CustomerID: row.StripeCustomerID,

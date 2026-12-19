@@ -50,6 +50,8 @@ type priceArgs struct {
 
 type fakeStripe struct {
 	calls     *[]string
+	subStatus string // status GetSubscription reports; "" means "active"
+	subErr    error
 	price     priceArgs
 	checkouts []billingstripe.CheckoutInput
 	portals   []billingstripe.PortalInput
@@ -71,6 +73,18 @@ func (f *fakeStripe) CreatePortalSession(_ context.Context, in billingstripe.Por
 	*f.calls = append(*f.calls, "portal")
 	f.portals = append(f.portals, in)
 	return &billingstripe.PortalSession{URL: "https://portal.test/aaaa"}, nil
+}
+
+func (f *fakeStripe) GetSubscription(_ context.Context, id string) (*billingstripe.Subscription, error) {
+	*f.calls = append(*f.calls, "getsub")
+	if f.subErr != nil {
+		return nil, f.subErr
+	}
+	status := f.subStatus
+	if status == "" {
+		status = "active"
+	}
+	return &billingstripe.Subscription{ID: id, Status: status}, nil
 }
 
 func strp(s string) *string { return &s }
@@ -199,6 +213,52 @@ func TestStart_ExistingSubscription_ReturnsPortal(t *testing.T) {
 	assert.Empty(t, st.checkouts)
 	require.Len(t, st.portals, 1)
 	assert.Equal(t, "cus_test_aaaa", st.portals[0].CustomerID)
+}
+
+// A store whose subscription has ended cannot be revived in the portal, so it
+// gets a new Checkout instead.
+func TestStart_DeadExistingSubscription_OpensCheckout(t *testing.T) {
+	for _, status := range []string{"canceled", "incomplete_expired"} {
+		row := trialRow()
+		row.Status = subscription.StatusExpired
+		row.StripeSubscriptionID = strp("sub_test_aaaa")
+		svc, st, _ := setup(row)
+		st.subStatus = status
+
+		out, err := svc.Start(context.Background(), input())
+		require.NoError(t, err, status)
+		assert.Equal(t, "checkout", out.Kind, status)
+		assert.Empty(t, st.portals, status)
+		require.Len(t, st.checkouts, 1, status)
+	}
+}
+
+func TestStart_LiveExistingSubscription_ReturnsPortal(t *testing.T) {
+	for _, status := range []string{"trialing", "active", "past_due", "incomplete", "unpaid"} {
+		row := trialRow()
+		row.StripeSubscriptionID = strp("sub_test_aaaa")
+		svc, st, _ := setup(row)
+		st.subStatus = status
+
+		out, err := svc.Start(context.Background(), input())
+		require.NoError(t, err, status)
+		assert.Equal(t, "portal", out.Kind, status)
+		assert.Empty(t, st.checkouts, status)
+	}
+}
+
+// If Stripe cannot say whether the subscription is live, fail rather than
+// risk a second subscription.
+func TestStart_SubscriptionReadFails_Errors(t *testing.T) {
+	row := trialRow()
+	row.StripeSubscriptionID = strp("sub_test_aaaa")
+	svc, st, _ := setup(row)
+	st.subErr = errors.New("stripe is down")
+
+	_, err := svc.Start(context.Background(), input())
+	require.Error(t, err)
+	assert.Empty(t, st.checkouts)
+	assert.Empty(t, st.portals)
 }
 
 func TestStart_EmptyBillingCurrency_Errors(t *testing.T) {

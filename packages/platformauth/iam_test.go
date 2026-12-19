@@ -320,3 +320,45 @@ func TestIAMAuthFromEnvRefusesOutsideLambda(t *testing.T) {
 	require.Error(t, err)
 	require.Nil(t, a)
 }
+
+func TestDevelopmentOnboardingIsolation(t *testing.T) {
+	iss := platformauthtest.New()
+	iam := iss.IAM.OnboardingOnly()
+	r := newIAMRouter(t, iam)
+	g := r.Group(platformauth.MountPrefix, platformauth.RequirePlatformAuth(platformauth.AuthConfig{IAM: iam}))
+	ok := func(c *gin.Context) { c.Status(http.StatusOK) }
+	g.GET("/admin/onboarding-requests", ok)
+	g.GET("/admin/onboarding-requests/:id/files/:fileId/download", ok)
+	g.POST("/admin/onboarding-requests/:id/status", ok)
+	for _, tc := range []struct {
+		method, path, cap string
+		roles             []string
+		allowed           bool
+	}{
+		{"GET", "/admin/onboarding-requests", "support", []string{"support"}, false},
+		{"GET", "/admin/onboarding-requests", "support", []string{"platform", "support"}, true},
+		{"GET", "/admin/tenants", "platform", []string{"platform", "support"}, false},
+		{"POST", "/admin/onboarding-requests/x/status", "support", []string{"platform", "support"}, false},
+		{"GET", "/admin/onboarding-requests/x/files/y/download", "respond", []string{"platform", "respond"}, true},
+		{"POST", "/admin/onboarding-requests/x/status", "respond", []string{"platform", "respond"}, true},
+	} {
+		token := iss.Mint(iss.AccessClaims(operatorSub, tc.roles...))
+		rec := serve(r, iamRequest(tc.method, tc.path, platformAPICaller, token, tc.cap))
+		require.Equal(t, tc.allowed, rec.Code == http.StatusOK, tc.path)
+	}
+}
+
+func TestDevelopmentFederationRequiresDedicatedLambdaScope(t *testing.T) {
+	t.Setenv("DEV_ASSISTANCE", "1")
+	t.Setenv(platformauth.EnvFederationRoleARN, "")
+	t.Setenv("AWS_LAMBDA_FUNCTION_NAME", "")
+	_, err := platformauth.IAMAuthFromEnv(context.Background())
+	require.Error(t, err)
+	t.Setenv("AWS_LAMBDA_FUNCTION_NAME", "mark8ly-development-MarketplaceAdminFunction-fixture")
+	a, err := platformauth.IAMAuthFromEnv(context.Background())
+	require.NoError(t, err)
+	require.NotNil(t, a)
+	t.Setenv(platformauth.EnvFederationRoleARN, platformAPIRole)
+	_, err = platformauth.IAMAuthFromEnv(context.Background())
+	require.Error(t, err)
+}

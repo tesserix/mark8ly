@@ -62,6 +62,7 @@ jobs:
       # SES sandbox recipients (a JSON array of addresses): an environment secret
       # because the list holds personal addresses that stay out of git.
       DEV_RECIPIENTS: ${{ secrets.DEV_RECIPIENTS }}
+      DEV_ASSISTED_NOTICES: ${{ vars.DEV_ASSISTED_NOTICES }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

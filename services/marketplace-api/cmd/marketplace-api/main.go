@@ -1265,7 +1265,11 @@ func main() {
 				if post, perr := slack.NewPoster(hook, nil); perr != nil {
 					log.Error("assisted onboarding: slack webhook invalid, notices disabled", "err", perr)
 				} else {
-					notifier = assistedonboarding.NewSlackNotifier(post)
+					stage := os.Getenv("ASSISTED_ONBOARDING_STAGE")
+					if os.Getenv(platformauth.EnvFederationRoleARN) != "" {
+						stage = "production"
+					}
+					notifier = assistedonboarding.NewSlackNotifier(post, stage)
 				}
 			}
 			assistedSvc = assistedonboarding.NewService(assistedonboarding.NewRepository(conn), store, notifier, log)
@@ -2425,6 +2429,7 @@ func main() {
 
 	// Assisted-onboarding file retention: archive, then delete. In-process, so it costs nothing extra.
 	if assistedSvc != nil && cfg.RunWorkers && (m == mode.Admin || m == mode.Both) {
+		go assistedSvc.RunNoticeWorker(workerCtx)
 		_ = assistedSvc.StartRetentionWorker(workerCtx, 6*time.Hour)
 		log.Info("assisted onboarding: retention worker started (6h interval)")
 	}

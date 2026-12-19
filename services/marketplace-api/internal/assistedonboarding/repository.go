@@ -32,7 +32,7 @@ type Repository interface {
 	MarkUploaded(ctx context.Context, requestID, fileID string, size, maxTotal int64) (bool, error)
 	DeleteFile(ctx context.Context, requestID, fileID string) error
 	// Submit moves draft to requested; false means it was no longer a draft.
-	Submit(ctx context.Context, requestID, note, templateVersion, consentBy string, at time.Time) (bool, error)
+	Submit(ctx context.Context, req Request, note, templateVersion, consentBy string, at time.Time) (bool, error)
 	Touch(ctx context.Context, requestID string, at time.Time) error
 	// DueForArchive, DueForPurge and StaleDrafts feed the retention worker.
 	DueForArchive(ctx context.Context, completedBefore time.Time, limit int) ([]Request, error)
@@ -42,7 +42,8 @@ type Repository interface {
 	// MarkPurged drops the file rows and stamps the request; DeleteDraft removes an abandoned draft.
 	MarkPurged(ctx context.Context, requestID string, at time.Time) error
 	DeleteDraft(ctx context.Context, requestID string) error
-	MarkSlackNotified(ctx context.Context, requestID string, at time.Time) error
+	ClaimNotice(ctx context.Context, requestID string) (*Notice, error)
+	FinishNotice(ctx context.Context, notice Notice, delivered bool) error
 	StoreInfo(ctx context.Context, storeID string) (StoreInfo, error)
 	List(ctx context.Context, status string, limit, offset int) ([]Summary, int64, error)
 	UpdateStaff(ctx context.Context, id, from, to, staffNote, assignee string) (bool, error)
@@ -166,9 +167,9 @@ func (r *gormRepository) DeleteFile(ctx context.Context, requestID, fileID strin
 	return nil
 }
 
-func (r *gormRepository) Submit(ctx context.Context, requestID, note, templateVersion, consentBy string, at time.Time) (bool, error) {
+func (r *gormRepository) Submit(ctx context.Context, req Request, note, templateVersion, consentBy string, at time.Time) (bool, error) {
 	res := r.db.WithContext(ctx).Model(&Request{}).
-		Where("id = ? AND status = ?", requestID, StatusDraft).
+		Where("id = ? AND tenant_id = ? AND store_id = ? AND status = ?", req.ID, req.TenantID, req.StoreID, StatusDraft).
 		Updates(map[string]any{
 			"status": StatusRequested, "merchant_note": note, "template_version": templateVersion,
 			"requested_at": at, "updated_at": at,
@@ -178,15 +179,6 @@ func (r *gormRepository) Submit(ctx context.Context, requestID, note, templateVe
 		return false, fmt.Errorf("assistedonboarding: submit: %w", res.Error)
 	}
 	return res.RowsAffected == 1, nil
-}
-
-func (r *gormRepository) MarkSlackNotified(ctx context.Context, requestID string, at time.Time) error {
-	err := r.db.WithContext(ctx).Model(&Request{}).Where("id = ?", requestID).
-		Update("slack_notified_at", at).Error
-	if err != nil {
-		return fmt.Errorf("assistedonboarding: mark notified: %w", err)
-	}
-	return nil
 }
 
 func (r *gormRepository) StoreInfo(ctx context.Context, storeID string) (StoreInfo, error) {

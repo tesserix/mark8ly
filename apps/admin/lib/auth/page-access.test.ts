@@ -122,7 +122,7 @@ describe("PAGE_ACCESS pin", () => {
       "/settings/themes": "staff/admin",
       "/settings/pages": "staff/admin",
       "/settings/domains": "admin/owner",
-      "/settings/assisted-setup": "admin/admin",
+      "/support/assisted-setup": "admin/admin",
       "/settings/payments": "admin/admin",
       "/settings/shipping": "admin/admin",
       "/settings/in-store": "admin/admin",

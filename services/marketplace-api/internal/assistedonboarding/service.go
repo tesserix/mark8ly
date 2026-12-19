@@ -50,7 +50,8 @@ type Notice struct {
 	CountryCode string
 	DataFiles   int
 	ImageFiles  int
-	Note        string
+	StoreID     string
+	Attempt     int
 }
 
 // Notifier tells the Mark8ly team a request arrived.
@@ -222,61 +223,60 @@ func (s *Service) Submit(ctx context.Context, tenantID, storeID, userID, note st
 	if utf8.RuneCountInString(note) > MaxNoteRunes {
 		return nil, apperrors.ValidationFailed("note", "note is too long")
 	}
-	req, err := s.draftFor(ctx, tenantID, storeID, userID)
+	req, err := s.repo.GetOrCreateDraft(ctx, tenantID, storeID, userID)
 	if err != nil {
 		return nil, err
+	}
+	if req.TenantID != tenantID || req.StoreID != storeID {
+		return nil, apperrors.NotFound("assisted_onboarding")
+	}
+	if req.Status != StatusDraft {
+		return replay(req, userID, note)
 	}
 	files, err := s.repo.ListFiles(ctx, req.ID)
 	if err != nil {
 		return nil, err
 	}
-	var data, images int
-	for _, f := range files {
-		if f.UploadedAt == nil {
-			continue
+	if note == "" {
+		uploaded := false
+		for _, f := range files {
+			if f.UploadedAt != nil {
+				uploaded = true
+				break
+			}
 		}
-		if strings.HasPrefix(f.RelativePath, "data/") {
-			data++
-		} else {
-			images++
+		if !uploaded {
+			return nil, apperrors.ValidationFailed("files", "upload at least one file or add a note")
 		}
-	}
-	if data+images == 0 && note == "" {
-		return nil, apperrors.ValidationFailed("files", "upload at least one file or add a note")
 	}
 	at := s.now().UTC()
-	ok, err := s.repo.Submit(ctx, req.ID, note, TemplateVersion, userID, at)
+	ok, err := s.repo.Submit(ctx, *req, note, TemplateVersion, userID, at)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return nil, apperrors.InvalidTransition("assisted_onboarding", StatusRequested, StatusDraft)
+		// A concurrent submit may have committed while we checked the uploads.
+		current, err := s.repo.GetByID(ctx, req.ID)
+		if err != nil {
+			return nil, err
+		}
+		if current.TenantID != tenantID || current.StoreID != storeID {
+			return nil, apperrors.NotFound("assisted_onboarding")
+		}
+		return replay(current, userID, note)
 	}
 	req.Status, req.MerchantNote, req.TemplateVersion, req.RequestedAt, req.ConsentAt = StatusRequested, note, TemplateVersion, &at, &at
-	s.notify(ctx, req, data, images)
+	req.ConsentBy, req.ConsentVersion = userID, ConsentVersion
+	s.deliver(ctx, req.ID)
 	return req, nil
 }
 
-// notify is best-effort: the console queue is the source of truth.
-func (s *Service) notify(ctx context.Context, req *Request, data, images int) {
-	if s.notifier == nil {
-		return
+// The one-per-store draft UUID identifies the operation even after a lost response.
+func replay(req *Request, userID, note string) (*Request, error) {
+	if req.RequestedAt != nil && req.ConsentBy == userID && req.MerchantNote == note && req.ConsentVersion == ConsentVersion {
+		return req, nil
 	}
-	info, err := s.repo.StoreInfo(ctx, req.StoreID)
-	if err != nil {
-		s.log.Warn("assisted onboarding: store lookup for notice failed", "request_id", req.ID, "err", err)
-	}
-	err = s.notifier.Notify(ctx, Notice{
-		RequestID: req.ID, TenantID: req.TenantID, StoreName: info.Name, StoreSlug: info.Slug,
-		CountryCode: info.CountryCode, DataFiles: data, ImageFiles: images, Note: req.MerchantNote,
-	})
-	if err != nil {
-		s.log.Warn("assisted onboarding: notice failed", "request_id", req.ID, "err", err)
-		return
-	}
-	if err := s.repo.MarkSlackNotified(ctx, req.ID, s.now().UTC()); err != nil {
-		s.log.Warn("assisted onboarding: marking notice sent failed", "request_id", req.ID, "err", err)
-	}
+	return nil, apperrors.InvalidTransition("assisted_onboarding", req.Status, StatusDraft)
 }
 
 func (s *Service) deleteBlob(ctx context.Context, key string) {

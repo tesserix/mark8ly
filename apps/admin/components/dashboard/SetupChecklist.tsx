@@ -251,7 +251,7 @@ export function SetupChecklist({ checklist, storeId }: SetupChecklistProps) {
           })}
           <p className="border-t border-border-subtle pt-4 text-sm text-foreground-secondary">
             Would you rather we set up your catalogue for you?{" "}
-            <Link href="/settings/assisted-setup" className="text-[color:var(--moss-700)] underline">
+            <Link href="/support/assisted-setup" className="text-[color:var(--moss-700)] underline">
               Get help setting up
             </Link>
           </p>

@@ -180,6 +180,11 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
               </p>
             </>
           )}
+          {req.id && (
+            <p className="mt-3 text-sm text-foreground-secondary">
+              Request ID <code className="select-all break-all">{req.id}</code>
+            </p>
+          )}
           <p className="mt-3 text-sm text-foreground-secondary">
             Assisted setup is available once per store. For anything else, <Link href="/support/platform" className="text-[color:var(--moss-700)] underline">contact Support</Link>.
           </p>

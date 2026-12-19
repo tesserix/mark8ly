@@ -12,10 +12,12 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/mark8ly/marketplace-api/internal/handlers/admin"
+	"github.com/mark8ly/marketplace-api/internal/subscription"
 	"github.com/mark8ly/marketplace-api/internal/subscription/planchange"
 )
 
@@ -261,4 +263,67 @@ func TestChangePlanPreflight_InvalidStoreID_Returns400(t *testing.T) {
 	w := getPreflight(t, r, "bad-uuid", "studio", "annual")
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+// recordingEnsurer records the order of calls against the orchestrator.
+type recordingEnsurer struct {
+	calls *[]string
+	err   error
+}
+
+func (r *recordingEnsurer) EnsureStripeCustomer(_ context.Context, _, _ uuid.UUID, email, _ string) (*subscription.StoreSubscription, error) {
+	*r.calls = append(*r.calls, "ensure:"+email)
+	return &subscription.StoreSubscription{}, r.err
+}
+
+type orderedOrch struct {
+	fakeOrch
+	calls *[]string
+}
+
+func (o *orderedOrch) Execute(ctx context.Context, in planchange.Input) (planchange.Output, error) {
+	*o.calls = append(*o.calls, "execute")
+	return o.fakeOrch.Execute(ctx, in)
+}
+
+// A store created at signup has no Stripe customer (#827), and the first
+// plan change refuses without one, so every trial upgrade answered 500.
+func TestChangePlan_EnsuresStripeCustomerBeforeExecuting(t *testing.T) {
+	var calls []string
+	orch := &orderedOrch{fakeOrch: fakeOrch{executeOut: planchange.Output{Result: planchange.ResultUpgradeCommitted}}, calls: &calls}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	h := admin.NewChangePlanHandler(orch, nil).WithCustomerEnsurer(&recordingEnsurer{calls: &calls})
+	r.Use(func(c *gin.Context) {
+		c.Set("tenant_id", "11111111-1111-1111-1111-111111111111")
+		c.Set("user_id", "u-1")
+		c.Set("user_email", "owner@example.com")
+		c.Next()
+	})
+	r.POST("/admin/stores/:storeId/subscription/change-plan", h.ChangePlan)
+
+	w := postChangePlan(t, r, validStoreID, validChangePlanBody())
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, []string{"ensure:owner@example.com", "execute"}, calls)
+}
+
+// A Stripe outage while minting the customer must not mask the plan-change
+// answer: the orchestrator still runs and reports its own error.
+func TestChangePlan_EnsureFailureStillRunsOrchestrator(t *testing.T) {
+	var calls []string
+	orch := &orderedOrch{fakeOrch: fakeOrch{executeOut: planchange.Output{Result: planchange.ResultUpgradeCommitted}}, calls: &calls}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	h := admin.NewChangePlanHandler(orch, nil).WithCustomerEnsurer(&recordingEnsurer{calls: &calls, err: errors.New("stripe down")})
+	r.Use(func(c *gin.Context) {
+		c.Set("tenant_id", "11111111-1111-1111-1111-111111111111")
+		c.Next()
+	})
+	r.POST("/admin/stores/:storeId/subscription/change-plan", h.ChangePlan)
+
+	w := postChangePlan(t, r, validStoreID, validChangePlanBody())
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, []string{"ensure:", "execute"}, calls)
 }

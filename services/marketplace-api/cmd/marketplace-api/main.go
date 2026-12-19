@@ -1524,7 +1524,8 @@ func main() {
 				StoreRepo:        storesRepo,
 				TenantDiscount:   tenantDiscountApplier(tenantDiscountSvc),
 			})
-			changePlanHandler = admin.NewChangePlanHandler(planChangeOrch, log)
+			changePlanHandler = admin.NewChangePlanHandler(planChangeOrch, log).
+				WithCustomerEnsurer(subscriptionSvc)
 
 			downgradeCron = planchange.NewDowngradeRecheckCron(planchange.CronDeps{
 				DB:               conn,

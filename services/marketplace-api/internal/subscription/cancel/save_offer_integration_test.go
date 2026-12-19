@@ -1,0 +1,116 @@
+//go:build integration
+
+package cancel_test
+
+import (
+	"context"
+	"log/slog"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/mark8ly/marketplace-api/internal/promo"
+	"github.com/mark8ly/marketplace-api/internal/subscription"
+	"github.com/mark8ly/marketplace-api/internal/subscription/cancel"
+	"github.com/mark8ly/marketplace-api/pkg/testdb"
+)
+
+// okPromo applies whatever it is asked to and records the codes.
+type okPromo struct{ applied []string }
+
+func (p *okPromo) ValidateForSaveOffer(context.Context, promo.ApplyInput) (promo.ApplyOutput, error) {
+	return promo.ApplyOutput{}, nil
+}
+
+func (p *okPromo) ApplyPromo(_ context.Context, in promo.ApplyInput) (promo.ApplyOutput, error) {
+	p.applied = append(p.applied, in.Code)
+	return promo.ApplyOutput{}, nil
+}
+
+func seedSaveOfferCode(t *testing.T, db *gorm.DB, basisPoints, months int) uuid.UUID {
+	t.Helper()
+	pct := promo.DiscountTypePercentage
+	pc := &promo.PromoCode{
+		Code: cancel.SaveOfferPromoCode, DiscountType: &pct, DiscountValue: &basisPoints,
+		MaxDurationMonths: &months, ValidFrom: time.Now().Add(-time.Hour), MaxPerEmail: 1, CreatedBy: "test",
+	}
+	require.NoError(t, db.Create(pc).Error)
+	return pc.ID
+}
+
+func saveOfferDB(t *testing.T) *gorm.DB {
+	return testdb.NewDB(t, "promo_redemptions", "promo_codes", "store_subscriptions", "stores")
+}
+
+// #1436: the terms come from the promo row, and only a paying monthly store
+// that has not used the offer gets them.
+func TestSaveOfferTerms(t *testing.T) {
+	db := saveOfferDB(t)
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default())
+	ctx := context.Background()
+
+	active := seedCancellableSub(t, db, subscription.StatusActive, stringPtr("sub_test_terms"))
+
+	terms, err := svc.SaveOffer(ctx, active.TenantID, active.StoreID)
+	require.NoError(t, err)
+	assert.False(t, terms.Available, "no promo row, no offer")
+
+	codeID := seedSaveOfferCode(t, db, 2000, 3)
+	terms, err = svc.SaveOffer(ctx, active.TenantID, active.StoreID)
+	require.NoError(t, err)
+	assert.Equal(t, cancel.SaveOfferTerms{Available: true, PercentOff: 20, Months: 3}, terms)
+
+	trialing := seedCancellableSub(t, db, subscription.StatusTrialing, stringPtr("sub_test_trial"))
+	terms, _ = svc.SaveOffer(ctx, trialing.TenantID, trialing.StoreID)
+	assert.False(t, terms.Available, "trials get no offer")
+
+	annual := seedCancellableSub(t, db, subscription.StatusActive, stringPtr("sub_test_annual"))
+	require.NoError(t, db.Model(&subscription.StoreSubscription{}).Where("id = ?", annual.ID).
+		Update("subscription_period", subscription.PeriodAnnual).Error)
+	terms, _ = svc.SaveOffer(ctx, annual.TenantID, annual.StoreID)
+	assert.False(t, terms.Available, "annual plans get no offer")
+
+	require.NoError(t, db.Create(&promo.Redemption{
+		PromoCodeID: codeID, StoreID: active.StoreID, SubscriptionID: active.ID, Email: "owner@example.test",
+	}).Error)
+	terms, _ = svc.SaveOffer(ctx, active.TenantID, active.StoreID)
+	assert.False(t, terms.Available, "once per store")
+}
+
+// The wizard offers the discount before anything is cancelled, so accepting
+// it on an active subscription applies the code and states the real terms.
+func TestSaveOffer_AcceptedWhileActive_AppliesTheRealTerms(t *testing.T) {
+	db := saveOfferDB(t)
+	seedSaveOfferCode(t, db, 2000, 3)
+	row := seedCancellableSub(t, db, subscription.StatusActive, stringPtr("sub_test_accept"))
+	p := &okPromo{}
+	stripe := &recordingCanceller{}
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default()).WithPromo(p).WithStripe(stripe)
+
+	out, err := svc.Cancel(context.Background(), cancel.Input{
+		TenantID: row.TenantID, StoreID: row.StoreID, Actor: "user:" + uuid.NewString(), AcceptSaveOffer: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, string(subscription.StatusActive), out.Status)
+	assert.Contains(t, out.SaveOfferMsg, "20%")
+	assert.Contains(t, out.SaveOfferMsg, "3 months")
+	assert.Equal(t, []string{cancel.SaveOfferPromoCode}, p.applied)
+	assert.Empty(t, stripe.resumed, "nothing was cancelled, so nothing is resumed")
+}
+
+func TestSaveOffer_AcceptedWithoutAnOffer_IsRefused(t *testing.T) {
+	db := saveOfferDB(t)
+	row := seedCancellableSub(t, db, subscription.StatusActive, stringPtr("sub_test_nooffer"))
+	p := &okPromo{}
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default()).WithPromo(p)
+
+	_, err := svc.Cancel(context.Background(), cancel.Input{
+		TenantID: row.TenantID, StoreID: row.StoreID, Actor: "user:" + uuid.NewString(), AcceptSaveOffer: true,
+	})
+	require.ErrorIs(t, err, cancel.ErrSaveOfferUnavailable)
+	assert.Empty(t, p.applied)
+}

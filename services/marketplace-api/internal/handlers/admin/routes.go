@@ -943,6 +943,9 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 						deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole),
 						RequireBillingWrites(deps.BillingWritesEnabled),
 						deps.CancelHandler.Cancel)
+					sub.GET("/save-offer",
+						deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionViewRole),
+						deps.CancelHandler.SaveOffer)
 				}
 			}
 		}

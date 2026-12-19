@@ -75,7 +75,7 @@ func percentCode(t *testing.T, bps int) *promo.PromoCode {
 	typ := promo.DiscountTypePercentage
 	val := bps
 	return &promo.PromoCode{
-		Code:          "SAVEOFFER20OFF6MONTHS",
+		Code:          "SAVEOFFER20OFF3MONTHS",
 		DiscountType:  &typ,
 		DiscountValue: &val,
 		MaxPerEmail:   1,
@@ -86,7 +86,7 @@ func percentCode(t *testing.T, bps int) *promo.PromoCode {
 func validateAt(t *testing.T, plan subscription.SubscriptionPlan, currency string, base int64) promo.ValidationResult {
 	t.Helper()
 	return promo.Validate(promo.ValidationInput{
-		SubmittedCode:  "SAVEOFFER20OFF6MONTHS",
+		SubmittedCode:  "SAVEOFFER20OFF3MONTHS",
 		PromoCode:      percentCode(t, 2000),
 		Now:            time.Now().UTC(),
 		Plan:           plan,
@@ -144,7 +144,7 @@ func TestValidate_CatalogBasePriceStillEnforcesTheFloor(t *testing.T) {
 		t.Fatalf("base = %d, want 129900", base)
 	}
 	got := promo.Validate(promo.ValidationInput{
-		SubmittedCode:  "SAVEOFFER20OFF6MONTHS", // percentCode names every code this
+		SubmittedCode:  "SAVEOFFER20OFF3MONTHS", // percentCode names every code this
 		PromoCode:      percentCode(t, 4000),
 		Now:            time.Now().UTC(),
 		Plan:           subscription.PlanStarter,

@@ -4,14 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
 	"github.com/mark8ly/marketplace-api/internal/handlers/admin"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 	"github.com/mark8ly/marketplace-api/internal/subscription/keepstore"
@@ -37,7 +40,7 @@ func postKeepStore(t *testing.T, fake *fakeKeepStore, body any) *httptest.Respon
 		c.Set("user_email", "owner@example.test")
 		c.Next()
 	})
-	r.POST("/admin/stores/:storeId/subscription/keep-store", admin.NewKeepStoreHandler(fake, nil).Start)
+	r.POST("/admin/stores/:storeId/subscription/keep-store", admin.NewKeepStoreHandler(fake, testAdminOrigin, nil).Start)
 
 	raw, err := json.Marshal(body)
 	require.NoError(t, err)
@@ -47,6 +50,11 @@ func postKeepStore(t *testing.T, fake *fakeKeepStore, body any) *httptest.Respon
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	return w
+}
+
+// testAdminOrigin stands in for ADMIN_BASE_URL_TEMPLATE resolved with the slug.
+func testAdminOrigin(context.Context, uuid.UUID, uuid.UUID) string {
+	return "https://admin.example.test"
 }
 
 func keepStoreBody(period string) map[string]any {
@@ -93,4 +101,35 @@ func TestKeepStore_NotEligible_409(t *testing.T) {
 	w := postKeepStore(t, &fakeKeepStore{err: keepstore.ErrNotEligible}, keepStoreBody("monthly"))
 	assert.Equal(t, http.StatusConflict, w.Code)
 	assert.Contains(t, w.Body.String(), `"error":"not_eligible"`)
+}
+
+// #1436: no price in the store's currency is refused, never billed in USD.
+func TestKeepStore_CurrencyNotAvailable_409(t *testing.T) {
+	err := fmt.Errorf("keepstore: resolve price: %w", billingstripe.ErrCurrencyNotAvailable)
+	w := postKeepStore(t, &fakeKeepStore{err: err}, keepStoreBody("monthly"))
+	assert.Equal(t, http.StatusConflict, w.Code)
+	assert.Contains(t, w.Body.String(), `"error":"currency_not_available"`)
+	assert.Contains(t, w.Body.String(), `"message":`, "the admin toast shows the server's message")
+}
+
+// #1436: Stripe redirects the merchant to these URLs, so only the store's own
+// admin origin is accepted.
+func TestKeepStore_RejectsURLsOffTheAdminOrigin(t *testing.T) {
+	for name, urls := range map[string][2]string{
+		"other host":    {"https://evil.example.test/settings/billing", "https://admin.example.test/settings/billing"},
+		"cancel host":   {"https://admin.example.test/settings/billing", "https://evil.example.test/"},
+		"http":          {"http://admin.example.test/settings/billing", "https://admin.example.test/settings/billing"},
+		"lookalike":     {"https://admin.example.test.evil.test/x", "https://admin.example.test/x"},
+		"userinfo":      {"https://admin.example.test@evil.test/x", "https://admin.example.test/x"},
+		"relative":      {"/settings/billing", "https://admin.example.test/x"},
+		"javascript":    {"javascript:alert(1)", "https://admin.example.test/x"},
+		"protocol-rel.": {"//evil.example.test/x", "https://admin.example.test/x"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := &fakeKeepStore{}
+			w := postKeepStore(t, fake, map[string]any{"period": "monthly", "success_url": urls[0], "cancel_url": urls[1]})
+			assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+			assert.Nil(t, fake.got, "the service must not be reached")
+		})
+	}
 }

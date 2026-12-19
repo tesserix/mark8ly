@@ -15,7 +15,7 @@ import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest'
 import { setupServer } from 'msw/node'
 import { http, HttpResponse } from 'msw'
 
-import { submitCancellation, revertCancellation } from '@/lib/api/subscription/cancellation'
+import { submitCancellation, revertCancellation, getSaveOffer } from '@/lib/api/subscription/cancellation'
 import { ApiError } from '@/lib/api/client'
 
 // ---------------------------------------------------------------------------
@@ -139,5 +139,25 @@ describe('revertCancellation', () => {
     await expect(revertCancellation(STORE_ID)).rejects.toSatisfy(
       (err: unknown) => err instanceof ApiError && (err as ApiError).status === 409,
     )
+  })
+})
+
+describe('getSaveOffer', () => {
+  it('returns the offer terms the API reports', async () => {
+    server.use(
+      http.get(`/api/admin/stores/${STORE_ID}/subscription/save-offer`, () =>
+        HttpResponse.json({ available: true, percent_off: 20, months: 3 }),
+      ),
+    )
+    await expect(getSaveOffer(STORE_ID)).resolves.toEqual({ available: true, percent_off: 20, months: 3 })
+  })
+
+  it('parses an unavailable offer with no terms', async () => {
+    server.use(
+      http.get(`/api/admin/stores/${STORE_ID}/subscription/save-offer`, () =>
+        HttpResponse.json({ available: false }),
+      ),
+    )
+    await expect(getSaveOffer(STORE_ID)).resolves.toEqual({ available: false })
   })
 })

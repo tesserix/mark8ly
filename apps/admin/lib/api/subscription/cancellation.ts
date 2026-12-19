@@ -16,8 +16,10 @@ import { apiClient } from '@/lib/api/client'
 import {
   cancelRequestSchema,
   cancelResponseSchema,
+  saveOfferSchema,
   type CancelRequest,
   type CancelResponse,
+  type SaveOffer,
 } from './schemas/cancellation'
 
 const cancelPath = (storeId: string) =>
@@ -53,4 +55,12 @@ export async function revertCancellation(
     accept_save_offer: true,
   })
   return cancelResponseSchema.parse(raw)
+}
+
+/** The save offer this store would get, and its real terms. */
+export async function getSaveOffer(storeId: string): Promise<SaveOffer> {
+  const raw = await apiClient.get<unknown>(
+    `/api/admin/stores/${storeId}/subscription/save-offer`,
+  )
+  return saveOfferSchema.parse(raw)
 }

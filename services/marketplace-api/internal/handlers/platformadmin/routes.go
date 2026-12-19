@@ -253,6 +253,10 @@ type Deps struct {
 	// binary path reporting an empty mode while every other field looks
 	// right, which reads as a configuration problem rather than a wiring one.
 	CatalogMode string
+
+	// OnboardingRequests serves /admin/onboarding-requests, the assisted-onboarding queue.
+	// Nil leaves it unmounted; downloads and the status write also need Emitter.
+	OnboardingRequests OnboardingRequestService
 }
 
 // TenantGateInvalidator drops a tenant's cached admin-gate status. Declared
@@ -315,6 +319,10 @@ func Register(g *gin.RouterGroup, deps Deps) {
 	if deps.TenantDirectory != nil {
 		NewEntitiesTenantsHandler(deps.TenantDirectory, deps.Logger).Register(group)
 		NewConversionsHandler(deps.TenantDirectory, deps.Logger).Register(group)
+	}
+
+	if deps.OnboardingRequests != nil {
+		NewOnboardingRequestsHandler(deps.OnboardingRequests, deps.Emitter, deps.Logger).Register(group)
 	}
 
 	if deps.OnboardingFunnel != nil {

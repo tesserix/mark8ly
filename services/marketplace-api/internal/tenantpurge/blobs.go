@@ -110,6 +110,12 @@ var blobSources = []struct {
 		      WHERE tenant_id = ? AND storage_key IS NOT NULL`,
 	},
 	{
+		table: "assisted_onboarding_files",
+		sql: `SELECT f.storage_key FROM assisted_onboarding_files f
+		       JOIN assisted_onboarding_requests r ON r.id = f.request_id
+		      WHERE r.tenant_id = ?`,
+	},
+	{
 		table: "order_item_personalisations",
 		sql: `SELECT p.storage_key_original FROM order_item_personalisations p
 		       JOIN order_items i ON i.id = p.order_item_id

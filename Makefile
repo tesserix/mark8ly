@@ -105,6 +105,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./internal/campaignbudget/... \
 	    ./internal/carriersecrets/... \
 	    ./internal/category/... \
+	    ./internal/assistedonboarding/... \
 	    ./internal/csvjob/... \
 	    ./internal/customererasure/... \
 	    ./internal/email/... \

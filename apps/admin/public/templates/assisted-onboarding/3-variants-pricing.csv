@@ -1,0 +1,3 @@
+product_handle,sku,option1_name,option1_value,option2_name,option2_value,price,compare_at_price,cost,weight_grams,barcode
+blue-shirt,BS-M-BLU,Size,M,Colour,Blue,59.00,79.00,22.50,300,
+blue-shirt,BS-L-BLU,Size,L,Colour,Blue,59.00,79.00,22.50,320,

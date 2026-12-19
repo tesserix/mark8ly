@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/assistedonboarding"
 	"github.com/mark8ly/marketplace-api/internal/audit"
 	"github.com/mark8ly/marketplace-api/internal/billing/consolecatalog"
 	"github.com/mark8ly/marketplace-api/internal/billing/tenantdiscount"
@@ -129,6 +130,21 @@ func (stubOutboxWriter) RequeueBatch(context.Context, *gorm.DB, []string) []outb
 	panic(notCalled)
 }
 func (stubOutboxWriter) DeadLetterOne(context.Context, *gorm.DB, string, string) (outbox.DeadLetterResult, error) {
+	panic(notCalled)
+}
+
+type stubOnboardingRequests struct{}
+
+func (stubOnboardingRequests) List(context.Context, string, int, int) ([]assistedonboarding.Summary, int64, error) {
+	panic(notCalled)
+}
+func (stubOnboardingRequests) Detail(context.Context, string) (*assistedonboarding.View, *assistedonboarding.StoreInfo, error) {
+	panic(notCalled)
+}
+func (stubOnboardingRequests) DownloadURL(context.Context, string, string) (*assistedonboarding.Download, error) {
+	panic(notCalled)
+}
+func (stubOnboardingRequests) SetStatus(context.Context, string, string, string, string) (*assistedonboarding.Request, error) {
 	panic(notCalled)
 }
 
@@ -254,6 +270,8 @@ func platformDeps(t *testing.T) platformadmin.Deps {
 				panic(notCalled)
 			}),
 		OutboxWriter: stubOutboxWriter{},
+
+		OnboardingRequests: stubOnboardingRequests{},
 
 		TrialExtender: platformadmin.TrialExtenderFunc(
 			func(context.Context, *gorm.DB, uuid.UUID, time.Time, time.Time, string) (trial.ExtendResult, error) {

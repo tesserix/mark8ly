@@ -34,6 +34,7 @@ type Deps struct {
 	StoresHandler           *StoresHandler
 	BulkHandler             *BulkHandler
 	CSVImportsHandler       *CSVImportsHandler
+	AssistedOnboarding      *AssistedOnboardingHandler
 	PaymentSettingsHandler  *PaymentSettingsHandler
 	ShippingSettingsHandler *ShippingSettingsHandler
 	DeliverySettingsHandler *DeliverySettingsHandler
@@ -288,6 +289,16 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 				csvImports.GET("/:id/errors",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.CSVImportViewRole),
 					deps.CSVImportsHandler.DownloadErrors)
+			}
+		}
+		if deps.AssistedOnboarding != nil {
+			assisted := storeRoute.Group("/assisted-onboarding", deps.AuthzMiddleware.RequireTenantRelation(authz.AssistedOnboardingRole))
+			{
+				assisted.GET("", deps.AssistedOnboarding.Get)
+				assisted.POST("/uploads", deps.AssistedOnboarding.PrepareUpload)
+				assisted.POST("/uploads/:fileId/complete", deps.AssistedOnboarding.CompleteUpload)
+				assisted.DELETE("/files/:fileId", deps.AssistedOnboarding.RemoveFile)
+				assisted.POST("/submit", deps.AssistedOnboarding.Submit)
 			}
 		}
 		categories := storeRoute.Group("/categories")

@@ -88,6 +88,8 @@ export const PAGE_ACCESS: Record<string, PageAccess> = {
   "/settings/domains": { title: "Domains", view: "admin", edit: "owner" },
   // R payments read and write: admin (every change emails the owner)
   "/settings/payments": { title: "Payments", view: "admin", edit: "admin" },
+  // R assisted-onboarding: admin (handing catalogue data to Mark8ly staff is an admin decision)
+  "/settings/assisted-setup": { title: "Assisted setup", view: "admin", edit: "admin" },
   // R settings/shipping, warehouses, settings/delivery read and write: admin
   "/settings/shipping": { title: "Shipping", view: "admin", edit: "admin" },
   // R GET/PUT /in-store/settings: admin

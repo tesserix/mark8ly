@@ -21,6 +21,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/mark8ly/marketplace-api/internal/auth/signin/notify"
 	platformserver "github.com/mark8ly/marketplace-api/internal/platform/server"
+	"github.com/mark8ly/marketplace-api/internal/platform/slack"
 	"github.com/mark8ly/marketplace-api/internal/ratelimit"
 	"github.com/mark8ly/platformauth"
 	"log/slog"
@@ -45,6 +46,7 @@ import (
 	marketplaceapi "github.com/mark8ly/marketplace-api"
 	"github.com/mark8ly/marketplace-api/internal/analytics"
 	"github.com/mark8ly/marketplace-api/internal/apikeys"
+	"github.com/mark8ly/marketplace-api/internal/assistedonboarding"
 	"github.com/mark8ly/marketplace-api/internal/audit"
 	"github.com/mark8ly/marketplace-api/internal/auth"
 	"github.com/mark8ly/marketplace-api/internal/authbffclient"
@@ -1011,6 +1013,7 @@ func main() {
 	// wired much further down, can reach them. Both stay nil outside admin
 	// mode, and csvStore stays nil when no bucket is configured.
 	var csvStore csvjob.ObjectStore
+	var assistedSvc *assistedonboarding.Service
 	var csvProductSvc csvjob.ProductCreator
 
 	if m == mode.Admin || m == mode.Both {
@@ -1248,6 +1251,23 @@ func main() {
 			csvUploader = csvStore
 		}
 		csvImportsHandler := admin.NewCSVImportsHandler(csvSvc, exportRepo, csvUploader, log)
+
+		// Assisted onboarding stores merchant files in the PRIVATE bucket only; no bucket, no feature.
+		var assistedHandler *admin.AssistedOnboardingHandler
+		if store, ok := privateArtworkUploader.(assistedonboarding.ObjectStore); ok && privateMediaBucket != "" {
+			var notifier assistedonboarding.Notifier
+			if cfg.AssistedOnboardingSlackWebhookURL != "" {
+				if post, perr := slack.NewPoster(cfg.AssistedOnboardingSlackWebhookURL, nil); perr != nil {
+					log.Error("assisted onboarding: slack webhook invalid, notices disabled", "err", perr)
+				} else {
+					notifier = assistedonboarding.NewSlackNotifier(post)
+				}
+			}
+			assistedSvc = assistedonboarding.NewService(assistedonboarding.NewRepository(conn), store, notifier, log)
+			assistedHandler = admin.NewAssistedOnboardingHandler(assistedSvc, log)
+		} else {
+			log.Warn("assisted onboarding: no private bucket configured, feature disabled")
+		}
 
 		// Settings handlers (P5a).
 		countryRepoAdmin := country.NewRepository(conn)
@@ -1927,6 +1947,7 @@ func main() {
 			StoresHandler:               storesHandler,
 			BulkHandler:                 bulkHandler,
 			CSVImportsHandler:           csvImportsHandler,
+			AssistedOnboarding:          assistedHandler,
 			PaymentSettingsHandler:      paymentSettingsHandler,
 			ShippingSettingsHandler:     shippingSettingsHandler,
 			DeliverySettingsHandler:     admin.NewDeliverySettingsHandler(delivery.NewService(conn).WithManualDelivery(cfg.ManualDelivery), log),
@@ -2394,6 +2415,12 @@ func main() {
 			workerDone = d.Start(workerCtx, 5*time.Second)
 			log.Info("csvjob: dispatcher started")
 		}
+	}
+
+	// Assisted-onboarding file retention: archive, then delete. In-process, so it costs nothing extra.
+	if assistedSvc != nil && cfg.RunWorkers && (m == mode.Admin || m == mode.Both) {
+		_ = assistedSvc.StartRetentionWorker(workerCtx, 6*time.Hour)
+		log.Info("assisted onboarding: retention worker started (6h interval)")
 	}
 
 	// Loyalty point expiry worker — runs daily, admin/both modes only.
@@ -3262,6 +3289,7 @@ func main() {
 			AllSubscriptions:        platformadmin.SubscriptionListerFunc(platformSubscriptionRepo.ListAllSubscriptions),
 			TenantLifecycle:         tenantLifecycleClient,
 			Emitter:                 auditEmitter,
+			OnboardingRequests:      onboardingRequests(assistedSvc),
 			TenantGateInvalidator:   tenantGateInvalidator(tenantGate),
 			Tickets:                 ticketRepo,
 			Notifications:           notificationRepo,
@@ -3443,6 +3471,7 @@ func main() {
 				AllSubscriptions:        platformadmin.SubscriptionListerFunc(platformSubscriptionRepo.ListAllSubscriptions),
 				TenantLifecycle:         tenantLifecycleClient,
 				Emitter:                 auditEmitter,
+				OnboardingRequests:      onboardingRequests(assistedSvc),
 				TenantGateInvalidator:   tenantGateInvalidator(tenantGate),
 				Tickets:                 ticketRepo,
 				Notifications:           notificationRepo,
@@ -3761,6 +3790,14 @@ func (a domainSecretsAdapter) Destroy(ctx context.Context, reference string) err
 // returns ErrNilService and the hook swallows it — but it would log an error
 // on every subscription created without Stripe billing configured, which is
 // noise that reads like a fault.
+// onboardingRequests keeps a missing service a true nil interface so Register leaves the routes unmounted.
+func onboardingRequests(s *assistedonboarding.Service) platformadmin.OnboardingRequestService {
+	if s == nil {
+		return nil
+	}
+	return s
+}
+
 func tenantDiscountApplier(s *tenantdiscount.Service) planchange.TenantDiscountApplier {
 	if s == nil {
 		return nil

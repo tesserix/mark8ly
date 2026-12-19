@@ -131,10 +131,11 @@ func (s *Service) PrepareUpload(ctx context.Context, tenantID, storeID, userID, 
 	if err != nil {
 		return nil, err
 	}
+	// Totals include pending uploads at their declared size, so parallel prepares cannot slip past the cap.
 	if count >= MaxFiles || total+size > MaxTotalBytes {
 		return nil, apperrors.ValidationFailed("files", "this request has reached its file or size limit")
 	}
-	f := File{RequestID: req.ID, RelativePath: rel, ContentType: contentType, StorageKey: StorageKey(tenantID, req.ID, rel)}
+	f := File{RequestID: req.ID, RelativePath: rel, ContentType: contentType, SizeBytes: size, StorageKey: StorageKey(tenantID, req.ID, rel)}
 	if err := s.repo.UpsertFile(ctx, &f); err != nil {
 		return nil, err
 	}
@@ -164,6 +165,14 @@ func (s *Service) CompleteUpload(ctx context.Context, tenantID, storeID, fileID 
 		return nil, err
 	}
 	if attrs.Size <= 0 || attrs.Size > maxBytes {
+		s.deleteBlob(ctx, f.StorageKey)
+		_ = s.repo.DeleteFile(ctx, req.ID, f.ID)
+		return nil, apperrors.PayloadTooLarge(f.RelativePath, attrs.Size)
+	}
+	// The real size may exceed what was declared; re-check the request total with it.
+	if _, total, terr := s.repo.FileTotals(ctx, req.ID); terr != nil {
+		return nil, terr
+	} else if total-f.SizeBytes+attrs.Size > MaxTotalBytes {
 		s.deleteBlob(ctx, f.StorageKey)
 		_ = s.repo.DeleteFile(ctx, req.ID, f.ID)
 		return nil, apperrors.PayloadTooLarge(f.RelativePath, attrs.Size)

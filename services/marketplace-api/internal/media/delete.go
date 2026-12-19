@@ -91,6 +91,8 @@ var ProductPrefixes = []string{
 // rather than reaching for ownedPrefixes.
 var ArtworkPrefixes = []string{
 	"buyer-uploads/",
+	// Merchant files shared for assisted onboarding; same private bucket.
+	"assisted-onboarding/",
 }
 
 // ownedPrefixes is every prefix this service mints, in any bucket. Used

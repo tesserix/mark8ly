@@ -119,7 +119,7 @@ func (r *gormRepository) UpsertFile(ctx context.Context, f *File) error {
 	err := r.db.WithContext(ctx).Clauses(
 		clause.OnConflict{
 			Columns:   []clause.Column{{Name: "request_id"}, {Name: "relative_path"}},
-			DoUpdates: clause.Assignments(map[string]any{"content_type": f.ContentType, "size_bytes": 0, "uploaded_at": nil}),
+			DoUpdates: clause.Assignments(map[string]any{"content_type": f.ContentType, "size_bytes": f.SizeBytes, "uploaded_at": nil}),
 		},
 		clause.Returning{},
 	).Create(f).Error

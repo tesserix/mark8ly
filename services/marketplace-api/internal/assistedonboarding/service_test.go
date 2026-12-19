@@ -70,7 +70,7 @@ func (r *fakeRepo) FileTotals(ctx context.Context, id string) (int, int64, error
 func (r *fakeRepo) UpsertFile(_ context.Context, f *File) error {
 	for _, e := range r.files {
 		if e.RequestID == f.RequestID && e.RelativePath == f.RelativePath {
-			e.UploadedAt, e.SizeBytes = nil, 0
+			e.UploadedAt, e.SizeBytes = nil, f.SizeBytes
 			*f = *e
 			return nil
 		}
@@ -391,4 +391,16 @@ func TestRetentionRemovesAbandonedDrafts(t *testing.T) {
 	require.Equal(t, 1, res.DraftsRemoved)
 	require.Equal(t, []string{u.File.StorageKey}, st.deleted)
 	require.Empty(t, r.reqs)
+}
+
+func TestPendingUploadsCountTowardTheTotalCap(t *testing.T) {
+	s, _, _, _ := setup()
+	ctx := context.Background()
+	for i := 0; i < 2; i++ { // two declared-but-unfinished 15 MB uploads
+		_, err := s.PrepareUpload(ctx, "t1", "s1", "u1", "images/brand/a"+strconv.Itoa(i)+".png", "image/png", MaxImageBytes)
+		require.NoError(t, err)
+	}
+	r, _ := s.repo.GetByStore(ctx, "s1")
+	_, total, _ := s.repo.FileTotals(ctx, r.ID)
+	require.EqualValues(t, 2*MaxImageBytes, total, "pending uploads are reserved at their declared size")
 }

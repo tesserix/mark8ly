@@ -35,4 +35,5 @@ Enforced by `assistedonboarding.Service.RunRetention`, run every 6 hours by an i
 - Add `onboarding-requests` to `FEDERATION_MARK8LY_ENDPOINTS` for platform-api (tesserix-home).
 - Set `ASSISTED_ONBOARDING_SLACK_WEBHOOK_URL` for marketplace-api from OpenBao (optional; empty disables the Slack notice).
 - Allow browser `PUT` from the admin origins in the private bucket's CORS rules, since uploads go straight to storage.
+- Tenant purge deletes the stored files through the blob reaper (private bucket, `assisted-onboarding/` prefix).
 - Schema: migration `000208_assisted_onboarding` lives in `services/marketplace-api/migrations` like the rest of this service's schema.

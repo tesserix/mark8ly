@@ -370,6 +370,9 @@ type Config struct {
 	// dependency the login itself needs.
 	BreakGlassSlackWebhookURL string `envconfig:"BREAK_GLASS_SLACK_WEBHOOK_URL" default:""`
 
+	// AssistedOnboardingSlackWebhookURL posts a notice when a merchant requests onboarding help. Empty disables the notice, not the feature.
+	AssistedOnboardingSlackWebhookURL string `envconfig:"ASSISTED_ONBOARDING_SLACK_WEBHOOK_URL" default:""`
+
 	// Zitadel bearer verifier for mobile admin routes (#524 phase 4).
 	// Mirrors auth-bff's ZITADEL_ENABLED shape: an explicit boolean,
 	// defaulting to false. Since #786 removed the GIP verifier it is a

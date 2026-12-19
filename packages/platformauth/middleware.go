@@ -122,6 +122,8 @@ var RequiredWriteCapabilities = map[string]string{
 	// billing_tenant_discount.go.
 	CapabilityKey(http.MethodPost, "/api/v1/platform/admin/billing/tenants/:tenantID/discount"):        "",
 	CapabilityKey(http.MethodPost, "/api/v1/platform/admin/billing/tenants/:tenantID/discount/remove"): "",
+	// Assisted onboarding: staff move a merchant's request through its workflow.
+	CapabilityKey(http.MethodPost, "/api/v1/platform/admin/onboarding-requests/:id/status"): "",
 }
 
 // RequiredReadCapabilities declares reads that require a specific

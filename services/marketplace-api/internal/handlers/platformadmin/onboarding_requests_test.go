@@ -1,0 +1,132 @@
+package platformadmin_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/require"
+
+	"github.com/mark8ly/marketplace-api/internal/assistedonboarding"
+	"github.com/mark8ly/marketplace-api/internal/handlers/platformadmin"
+	"github.com/mark8ly/marketplace-api/pkg/apperrors"
+)
+
+const (
+	assistTenant = "0b6f0c1e-7c2a-4f55-9d0e-1a2b3c4d5e6f"
+	assistStore  = "5d1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b"
+)
+
+type stubOnboardingSvc struct{ status string }
+
+func (s *stubOnboardingSvc) List(context.Context, string, int, int) ([]assistedonboarding.Summary, int64, error) {
+	now := time.Now()
+	return []assistedonboarding.Summary{{
+		Request:   assistedonboarding.Request{ID: "r1", TenantID: assistTenant, StoreID: assistStore, Status: "requested", RequestedAt: &now},
+		StoreName: "Acme", StoreSlug: "acme", CountryCode: "AU", UploadedFiles: 3,
+	}}, 1, nil
+}
+
+func (s *stubOnboardingSvc) Detail(_ context.Context, id string) (*assistedonboarding.View, *assistedonboarding.StoreInfo, error) {
+	if id == "missing" {
+		return nil, nil, apperrors.NotFound("assisted_onboarding")
+	}
+	now := time.Now()
+	return &assistedonboarding.View{
+		Request: &assistedonboarding.Request{ID: id, TenantID: assistTenant, StoreID: assistStore, Status: "requested", MerchantNote: "hi"},
+		Files:   []assistedonboarding.File{{ID: "f1", RelativePath: "data/products.csv", ContentType: "text/csv", UploadedAt: &now}},
+	}, &assistedonboarding.StoreInfo{Name: "Acme", Slug: "acme", CountryCode: "AU"}, nil
+}
+
+func (s *stubOnboardingSvc) DownloadURL(_ context.Context, rid, fid string) (*assistedonboarding.Download, error) {
+	return &assistedonboarding.Download{
+		Request: assistedonboarding.Request{ID: rid, TenantID: assistTenant, StoreID: assistStore},
+		File:    assistedonboarding.File{ID: fid, RelativePath: "data/products.csv"},
+		URL:     "https://signed.example/x", ExpiresAt: time.Now().Add(time.Minute),
+	}, nil
+}
+
+func (s *stubOnboardingSvc) SetStatus(_ context.Context, id, to, _, _ string) (*assistedonboarding.Request, error) {
+	if to == "draft" {
+		return nil, apperrors.InvalidTransition("assisted_onboarding", "requested", to)
+	}
+	return &assistedonboarding.Request{ID: id, TenantID: assistTenant, StoreID: assistStore, Status: to}, nil
+}
+
+func onboardingRouter(t *testing.T, repo *recordingRepo) *gin.Engine {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
+		Repo: &stubRepo{}, IAM: testIAM, Emitter: mustEmitter(t, repo), OnboardingRequests: &stubOnboardingSvc{},
+	})
+	return r
+}
+
+func TestOnboardingRequests_ListAndDetail(t *testing.T) {
+	r := onboardingRouter(t, &recordingRepo{})
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), `"store_name":"Acme"`)
+	require.Contains(t, rec.Body.String(), `"slack_notified":false`)
+
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/r1", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), "data/products.csv")
+	require.NotContains(t, rec.Body.String(), "storage_key", "bucket keys must never reach the console")
+
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/missing", nil))
+	require.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+func TestOnboardingRequests_DownloadIsAudited(t *testing.T) {
+	repo := &recordingRepo{}
+	r := onboardingRouter(t, repo)
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/r1/files/f1/download", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), "https://signed.example/x")
+
+	require.Eventually(t, func() bool {
+		repo.mu.Lock()
+		defer repo.mu.Unlock()
+		for _, e := range repo.created {
+			if e.Action == "assisted_onboarding.file_downloaded" {
+				return true
+			}
+		}
+		return false
+	}, 2*time.Second, 20*time.Millisecond, "every file download must leave an audit row")
+}
+
+func TestOnboardingRequests_StatusWrite(t *testing.T) {
+	r := onboardingRouter(t, &recordingRepo{})
+	post := func(body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := authedRequest(t, http.MethodPost, "/api/v1/platform/admin/onboarding-requests/r1/status", []byte(body))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+	require.Equal(t, http.StatusOK, post(`{"status":"in_progress"}`).Code)
+	require.Equal(t, http.StatusConflict, post(`{"status":"draft"}`).Code)
+	require.Equal(t, http.StatusBadRequest, post(`{}`).Code)
+}
+
+func TestOnboardingRequests_DownloadsAndWritesNeedAnEmitter(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	platformadmin.Register(r.Group("/api/v1/platform"), platformadmin.Deps{
+		Repo: &stubRepo{}, IAM: testIAM, OnboardingRequests: &stubOnboardingSvc{},
+	})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/r1/files/f1/download", nil))
+	require.Equal(t, http.StatusNotFound, rec.Code)
+}

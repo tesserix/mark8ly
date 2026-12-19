@@ -1,0 +1,201 @@
+package platformadmin
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+
+	"github.com/mark8ly/marketplace-api/internal/assistedonboarding"
+	"github.com/mark8ly/marketplace-api/internal/audit"
+	"github.com/mark8ly/marketplace-api/pkg/apperrors"
+)
+
+// OnboardingRequestService is the part of assistedonboarding.Service the console needs.
+type OnboardingRequestService interface {
+	List(ctx context.Context, status string, page, limit int) ([]assistedonboarding.Summary, int64, error)
+	Detail(ctx context.Context, id string) (*assistedonboarding.View, *assistedonboarding.StoreInfo, error)
+	DownloadURL(ctx context.Context, requestID, fileID string) (*assistedonboarding.Download, error)
+	SetStatus(ctx context.Context, id, to, staffNote, assignee string) (*assistedonboarding.Request, error)
+}
+
+// OnboardingRequestsHandler serves the console's assisted-onboarding queue.
+type OnboardingRequestsHandler struct {
+	svc     OnboardingRequestService
+	emitter *audit.Emitter
+	logger  *slog.Logger
+}
+
+func NewOnboardingRequestsHandler(svc OnboardingRequestService, em *audit.Emitter, logger *slog.Logger) *OnboardingRequestsHandler {
+	return &OnboardingRequestsHandler{svc: svc, emitter: em, logger: logger}
+}
+
+// Register mounts the metadata reads always; downloads and the status write need an audit emitter.
+func (h *OnboardingRequestsHandler) Register(g *gin.RouterGroup) {
+	g.GET("/admin/onboarding-requests", h.List)
+	g.GET("/admin/onboarding-requests/:id", h.Get)
+	if h.emitter == nil {
+		return
+	}
+	g.GET("/admin/onboarding-requests/:id/files/:fileId/download", h.Download)
+	g.POST("/admin/onboarding-requests/:id/status", h.SetStatus)
+}
+
+type onboardingRequestRow struct {
+	ID            string  `json:"id"`
+	TenantID      string  `json:"tenant_id"`
+	StoreID       string  `json:"store_id"`
+	StoreName     string  `json:"store_name"`
+	StoreSlug     string  `json:"store_slug"`
+	CountryCode   string  `json:"country_code"`
+	Status        string  `json:"status"`
+	Assignee      string  `json:"assignee"`
+	UploadedFiles int     `json:"uploaded_files"`
+	SlackNotified bool    `json:"slack_notified"`
+	RequestedAt   *string `json:"requested_at"`
+}
+
+type onboardingFileRow struct {
+	ID           string `json:"id"`
+	RelativePath string `json:"relative_path"`
+	ContentType  string `json:"content_type"`
+	SizeBytes    int64  `json:"size_bytes"`
+	Uploaded     bool   `json:"uploaded"`
+}
+
+func rfc3339(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	s := t.UTC().Format(time.RFC3339)
+	return &s
+}
+
+// List handles GET /admin/onboarding-requests.
+func (h *OnboardingRequestsHandler) List(c *gin.Context) {
+	page, _ := strconv.Atoi(c.Query("page"))
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	rows, total, err := h.svc.List(c.Request.Context(), c.Query("status"), page, limit)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	out := make([]onboardingRequestRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, onboardingRequestRow{
+			ID: r.ID, TenantID: r.TenantID, StoreID: r.StoreID, StoreName: r.StoreName, StoreSlug: r.StoreSlug,
+			CountryCode: r.CountryCode, Status: r.Status, Assignee: r.Assignee, UploadedFiles: r.UploadedFiles,
+			SlackNotified: r.SlackNotifiedAt != nil, RequestedAt: rfc3339(r.RequestedAt),
+		})
+	}
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 25
+	}
+	c.JSON(http.StatusOK, gin.H{"data": out, "pagination": pagination{Page: page, Limit: limit, Total: total}})
+}
+
+// Get handles GET /admin/onboarding-requests/:id.
+func (h *OnboardingRequestsHandler) Get(c *gin.Context) {
+	v, info, err := h.svc.Detail(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	files := make([]onboardingFileRow, 0, len(v.Files))
+	for _, f := range v.Files {
+		files = append(files, onboardingFileRow{ID: f.ID, RelativePath: f.RelativePath, ContentType: f.ContentType,
+			SizeBytes: f.SizeBytes, Uploaded: f.UploadedAt != nil})
+	}
+	r := v.Request
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{
+		"id": r.ID, "tenant_id": r.TenantID, "store_id": r.StoreID, "status": r.Status,
+		"store_name": info.Name, "store_slug": info.Slug, "country_code": info.CountryCode,
+		"merchant_note": r.MerchantNote, "staff_note": r.StaffNote, "assignee": r.Assignee,
+		"template_version": r.TemplateVersion, "consent_at": rfc3339(r.ConsentAt), "consent_by": r.ConsentBy,
+		"completed_at": rfc3339(r.CompletedAt), "files_archived": r.ArchivedAt != nil, "files_deleted": r.PurgedAt != nil,
+		"access_revoked": r.Status == "completed", "requested_at": rfc3339(r.RequestedAt),
+		"slack_notified": r.SlackNotifiedAt != nil, "files": files,
+	}})
+}
+
+// Download handles GET /admin/onboarding-requests/:id/files/:fileId/download.
+func (h *OnboardingRequestsHandler) Download(c *gin.Context) {
+	d, err := h.svc.DownloadURL(c.Request.Context(), c.Param("id"), c.Param("fileId"))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	// Download links are minted per operator action, so each one is audited.
+	h.audit(c, d.Request, "assisted_onboarding.file_downloaded", map[string]any{"path": d.File.RelativePath})
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{
+		"url": d.URL, "expires_at": d.ExpiresAt.UTC().Format(time.RFC3339), "relative_path": d.File.RelativePath,
+	}})
+}
+
+type onboardingStatusBody struct {
+	Status    string `json:"status" binding:"required"`
+	StaffNote string `json:"staff_note"`
+	Assignee  string `json:"assignee"`
+}
+
+// SetStatus handles POST /admin/onboarding-requests/:id/status.
+func (h *OnboardingRequestsHandler) SetStatus(c *gin.Context) {
+	var body onboardingStatusBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request", "message": "status is required"})
+		return
+	}
+	req, err := h.svc.SetStatus(c.Request.Context(), c.Param("id"), body.Status, body.StaffNote, body.Assignee)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.audit(c, *req, "assisted_onboarding.status_changed", map[string]any{"status": req.Status})
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"id": req.ID, "status": req.Status}})
+}
+
+func (h *OnboardingRequestsHandler) audit(c *gin.Context, r assistedonboarding.Request, action string, meta map[string]any) {
+	tenant, err := uuid.Parse(r.TenantID)
+	if err != nil {
+		return
+	}
+	store, _ := uuid.Parse(r.StoreID)
+	meta["request_id"] = r.ID
+	_ = EmitOperatorAction(c, h.emitter, tenant, audit.Event{
+		Action: action, ResourceType: "assisted_onboarding_request", ResourceID: r.ID,
+		StoreID: store, Metadata: meta,
+	})
+}
+
+func (h *OnboardingRequestsHandler) fail(c *gin.Context, err error) {
+	var ae *apperrors.Error
+	if errors.As(err, &ae) {
+		status := http.StatusInternalServerError
+		switch ae.Code {
+		case apperrors.CodeNotFound:
+			status = http.StatusNotFound
+		case apperrors.CodeForbidden:
+			status = http.StatusForbidden
+		case apperrors.CodeInvalidTransition:
+			status = http.StatusConflict
+		case apperrors.CodeValidationFailed:
+			status = http.StatusUnprocessableEntity
+		}
+		if status != http.StatusInternalServerError {
+			c.JSON(status, gin.H{"error": string(ae.Code), "message": ae.Message})
+			return
+		}
+	}
+	if h.logger != nil {
+		h.logger.Error("platform onboarding requests", "err", err)
+	}
+	c.JSON(http.StatusInternalServerError, gin.H{"error": "internal_error", "message": "could not complete the request"})
+}

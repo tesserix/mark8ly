@@ -356,9 +356,10 @@ func purgePlan(tenantID string, storeIDs []string) []deleteStep {
 		subquery("order_events", "order_id", "orders", tenantID),
 		subquery("order_addresses", "order_id", "orders", tenantID),
 		subquery("order_items", "order_id", "orders", tenantID),
-		tenantScoped("orders", tenantID),          // 000002: tenant_id, store_id
-		tenantScoped("abandoned_carts", tenantID), // 000002: tenant_id, store_id
-		storeScoped("csv_import_jobs", storeIDs),  // 000007: store_id only, no tenant_id
+		tenantScoped("orders", tenantID),                       // 000002: tenant_id, store_id
+		tenantScoped("abandoned_carts", tenantID),              // 000002: tenant_id, store_id
+		storeScoped("csv_import_jobs", storeIDs),               // 000007: store_id only, no tenant_id
+		tenantScoped("assisted_onboarding_requests", tenantID), // 000208: files cascade
 	)
 
 	// ------------------------------------------------------------------

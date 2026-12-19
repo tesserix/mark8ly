@@ -1,0 +1,2 @@
+code,type,value,applies_to,min_purchase,starts_on,ends_on,usage_limit
+WELCOME10,percentage,10,all_products,0,2027-01-01,2027-03-31,500

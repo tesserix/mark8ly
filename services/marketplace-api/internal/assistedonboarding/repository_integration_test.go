@@ -1,0 +1,83 @@
+//go:build integration
+
+package assistedonboarding_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/mark8ly/marketplace-api/internal/assistedonboarding"
+	"github.com/mark8ly/marketplace-api/pkg/testdb"
+)
+
+func TestRepository_DraftUploadSubmitAndQueue(t *testing.T) {
+	db := testdb.NewTx(t)
+	tenantID, storeID := uuid.NewString(), uuid.NewString()
+	testdb.SeedStore(t, db, uuid.MustParse(tenantID), uuid.MustParse(storeID))
+	repo := assistedonboarding.NewRepository(db)
+	ctx := context.Background()
+
+	req, err := repo.GetOrCreateDraft(ctx, tenantID, storeID, "user-1")
+	require.NoError(t, err)
+	again, err := repo.GetOrCreateDraft(ctx, tenantID, storeID, "user-2")
+	require.NoError(t, err)
+	require.Equal(t, req.ID, again.ID, "one request per store")
+
+	f := assistedonboarding.File{RequestID: req.ID, RelativePath: "data/products.csv", ContentType: "text/csv",
+		StorageKey: assistedonboarding.StorageKey(tenantID, req.ID, "data/products.csv")}
+	require.NoError(t, repo.UpsertFile(ctx, &f))
+	require.NotEmpty(t, f.ID)
+	require.NoError(t, repo.MarkUploaded(ctx, f.ID, 42))
+
+	// Re-uploading the same path reopens the same row rather than duplicating it.
+	re := assistedonboarding.File{RequestID: req.ID, RelativePath: "data/products.csv", ContentType: "text/csv", StorageKey: f.StorageKey}
+	require.NoError(t, repo.UpsertFile(ctx, &re))
+	require.Equal(t, f.ID, re.ID)
+	files, err := repo.ListFiles(ctx, req.ID)
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+	require.Nil(t, files[0].UploadedAt, "a replaced object is not uploaded until completed again")
+	require.NoError(t, repo.MarkUploaded(ctx, f.ID, 42))
+
+	n, bytes, err := repo.FileTotals(ctx, req.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	require.EqualValues(t, 42, bytes)
+
+	queued, _, err := repo.List(ctx, "", 25, 0)
+	require.NoError(t, err)
+	for _, r := range queued {
+		require.NotEqual(t, req.ID, r.ID, "drafts are private to the merchant")
+	}
+
+	ok, err := repo.Submit(ctx, req.ID, "help please", assistedonboarding.TemplateVersion, "user-1", time.Now())
+	require.NoError(t, err)
+	require.True(t, ok)
+	ok, err = repo.Submit(ctx, req.ID, "twice", assistedonboarding.TemplateVersion, "user-1", time.Now())
+	require.NoError(t, err)
+	require.False(t, ok, "the second submit must not win")
+
+	rows, total, err := repo.List(ctx, assistedonboarding.StatusRequested, 25, 0)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, total, int64(1))
+	var found *assistedonboarding.Summary
+	for i := range rows {
+		if rows[i].ID == req.ID {
+			found = &rows[i]
+		}
+	}
+	require.NotNil(t, found)
+	require.Equal(t, 1, found.UploadedFiles)
+	require.NotEmpty(t, found.StoreSlug)
+
+	moved, err := repo.UpdateStaff(ctx, req.ID, assistedonboarding.StatusRequested, assistedonboarding.StatusInProgress, "started", "sam")
+	require.NoError(t, err)
+	require.True(t, moved)
+	stale, err := repo.UpdateStaff(ctx, req.ID, assistedonboarding.StatusRequested, assistedonboarding.StatusCompleted, "", "")
+	require.NoError(t, err)
+	require.False(t, stale, "a transition from a stale status must not apply")
+}

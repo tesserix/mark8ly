@@ -281,9 +281,10 @@ func (d *Dispatcher) handleSubscriptionDeleted(ctx context.Context, tx *gorm.DB,
 
 // handleInvoicePaid stamps first_charge_at (COALESCE — only the first paid
 // invoice wins) and clears hosted_invoice_url now that the SCA challenge is
-// resolved. No status transition is needed: staying active is correct; if the
-// sub was in payment_action_required, P3's customer.subscription.updated path
-// handles that move.
+// resolved. A real payment on the plan subscription moves trialing, expired
+// and store_closed rows to active (activateOnPaidInvoice); other statuses are
+// left alone — payment_action_required is moved by P3's
+// customer.subscription.updated path.
 //
 // First-charge detection: if first_charge_at was nil before the COALESCE
 // update, this invoice is the first successful charge — meaning the trial
@@ -332,7 +333,49 @@ func (d *Dispatcher) handleInvoicePaid(ctx context.Context, tx *gorm.DB, raw []b
 	if wasFirstCharge && d.emailCl != nil {
 		d.sendTrialBilled(ctx, tx, sub)
 	}
-	return nil
+	return d.activateOnPaidInvoice(ctx, tx, raw, sub)
+}
+
+// activateOnPaidInvoice moves a trialing, expired or store_closed row to
+// active on a real payment for the store's own plan subscription. The $0
+// invoice Stripe sends when a trial starts, and app add-on invoices (no
+// subscription, or another one), leave status alone.
+func (d *Dispatcher) activateOnPaidInvoice(ctx context.Context, tx *gorm.DB, raw []byte, sub subscription.StoreSubscription) error {
+	switch sub.Status {
+	case subscription.StatusTrialing, subscription.StatusExpired, subscription.StatusStoreClosed:
+	default:
+		return nil
+	}
+	var ev struct {
+		Data struct {
+			Object struct {
+				Subscription string `json:"subscription"`
+				AmountPaid   int64  `json:"amount_paid"`
+			} `json:"object"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &ev); err != nil {
+		return fmt.Errorf("dispatch: invoice.paid decode: %w", err)
+	}
+	inv := ev.Data.Object
+	if inv.AmountPaid <= 0 || inv.Subscription == "" ||
+		sub.StripeSubscriptionID == nil || *sub.StripeSubscriptionID != inv.Subscription {
+		return nil
+	}
+	err := statemachine.Transition(ctx, statemachine.TransitionInput{
+		DB:       tx,
+		Emitter:  d.emitter,
+		TenantID: sub.TenantID,
+		StoreID:  sub.StoreID,
+		From:     sub.Status,
+		To:       subscription.StatusActive,
+		Actor:    "system:webhook:stripe",
+		Reason:   "invoice.paid",
+	})
+	if errors.Is(err, statemachine.ErrCASConflict) || errors.Is(err, statemachine.ErrInvalidTransition) {
+		return nil
+	}
+	return err
 }
 
 // trialBilledPeriodKey is the period_key for the trial-billed confirmation.

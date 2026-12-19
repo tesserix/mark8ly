@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -70,6 +71,9 @@ type SendTrialReminders struct {
 	clock   func() time.Time
 	counter CounterVecIncrementer
 	skip    SkipCounter
+
+	// adminURLTemplate is a URL containing {slug}; empty disables the billing link.
+	adminURLTemplate string
 }
 
 // NewSendTrialReminders constructs a SendTrialReminders cron. db and emailCl
@@ -95,6 +99,29 @@ func NewSendTrialReminders(db *gorm.DB, em email.Client, logger *slog.Logger, co
 func (s *SendTrialReminders) WithSkipCounter(c SkipCounter) *SendTrialReminders {
 	s.skip = c
 	return s
+}
+
+// WithAdminURLTemplate sets the admin base URL template (contains "{slug}",
+// e.g. cfg.AdminBaseURLTemplate) used to link reminders to Settings -> Billing.
+// Empty means the emails omit the link.
+func (s *SendTrialReminders) WithAdminURLTemplate(tmpl string) *SendTrialReminders {
+	s.adminURLTemplate = tmpl
+	return s
+}
+
+// billingURL returns the store's Settings -> Billing URL, or "" when the
+// template or the store's slug is unavailable (the email then omits its CTA).
+func (s *SendTrialReminders) billingURL(ctx context.Context, row *subscription.StoreSubscription) string {
+	if s.adminURLTemplate == "" {
+		return ""
+	}
+	var slug string
+	if err := s.db.WithContext(ctx).
+		Raw(`SELECT slug FROM stores WHERE id = ? AND tenant_id = ?`, row.StoreID, row.TenantID).
+		Scan(&slug).Error; err != nil || slug == "" {
+		return ""
+	}
+	return strings.ReplaceAll(s.adminURLTemplate, "{slug}", slug) + "/settings/billing"
 }
 
 // Run executes one pass through every reminder target. Per-offset failures
@@ -203,6 +230,7 @@ func (s *SendTrialReminders) processOne(ctx context.Context, row *subscription.S
 		"days_remaining":     t.DaysBefore,
 		"has_payment_method": t.HasPM,
 		"plan":               string(row.Plan),
+		"billing_url":        s.billingURL(ctx, row),
 	}); err != nil {
 		s.logger.Warn("trial reminder not sent",
 			"store_id", row.StoreID.String(),

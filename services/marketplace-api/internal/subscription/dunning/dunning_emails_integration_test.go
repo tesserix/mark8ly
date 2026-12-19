@@ -30,9 +30,10 @@ type capturingClient struct {
 type capturedSend struct {
 	Template email.TemplateID
 	To       string
+	Data     map[string]any
 }
 
-func (c *capturingClient) Send(_ context.Context, tmpl email.TemplateID, to string, _ map[string]any) error {
+func (c *capturingClient) Send(_ context.Context, tmpl email.TemplateID, to string, data map[string]any) error {
 	// Mirror the production client's contract: it refuses an
 	// undeliverable recipient and never reports success for mail it
 	// did not send. A double that skips this would let the cron pass
@@ -42,7 +43,7 @@ func (c *capturingClient) Send(_ context.Context, tmpl email.TemplateID, to stri
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.sends = append(c.sends, capturedSend{Template: tmpl, To: to})
+	c.sends = append(c.sends, capturedSend{Template: tmpl, To: to, Data: data})
 	return nil
 }
 

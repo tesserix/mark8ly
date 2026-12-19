@@ -2961,7 +2961,8 @@ func main() {
 	// via the trial_reminders table (migration 088). See spec §5.3.
 	trialRemindersCron := dunning.NewSendTrialReminders(conn, dunningEmailClient, log,
 		dunning.WrapPrometheusCounterVec(metrics.TrialRemindersSentTotal),
-		nil).WithSkipCounter(dunning.WrapPrometheusSkipCounter(metrics.BillingEmailsSkippedTotal))
+		nil).WithSkipCounter(dunning.WrapPrometheusSkipCounter(metrics.BillingEmailsSkippedTotal)).
+		WithAdminURLTemplate(cfg.AdminBaseURLTemplate)
 	if _, err := trialScheduler.AddFunc(dunning.TrialRemindersSpec, func() {
 		if err := trialRemindersCron.Run(workerCtx); err != nil {
 			log.Error("trial reminders cron failed", "err", err)

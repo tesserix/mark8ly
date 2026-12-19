@@ -17,9 +17,11 @@ test('Expo configuration loads the patched merge implementation', () => {
   assert.equal(Object.getPrototypeOf(result), Object.prototype);
 });
 
-test('Expo dev tools validate plugins with the patched Zod version', () => {
+test('Expo dev tools validate plugins with the CLI schema', () => {
+  // SDK 58's CLI dropped Zod: plugins are checked by @expo/schema-utils.
   const cli = createRequire(expo.resolve('@expo/cli/package.json'));
-  const { PluginSchema } = cli('./build/src/start/server/DevToolsPlugin.schema.js');
+  const { PluginSchema } = cli('./build/src/start/server/devtools/DevToolsPlugin.schema.js');
+  const { validate } = cli('@expo/schema-utils');
   const plugin = {
     packageName: 'test-plugin',
     packageRoot: '/tmp/test-plugin',
@@ -29,8 +31,8 @@ test('Expo dev tools validate plugins with the patched Zod version', () => {
       commands: [{ name: 'test', title: 'Test', environments: ['cli'] }],
     },
   };
-  assert.equal(PluginSchema.safeParse(plugin).success, true);
-  assert.equal(PluginSchema.safeParse({ ...plugin, packageName: '' }).success, false);
+  assert.doesNotThrow(() => validate(PluginSchema, plugin));
+  assert.throws(() => validate(PluginSchema, { ...plugin, packageName: 42 }));
 });
 
 test('Metro builds image asset metadata using the compatible patched parser', async t => {

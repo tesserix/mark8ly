@@ -25,6 +25,8 @@ type SubscriptionHandler struct {
 	audit  *audit.Emitter        // optional — nil-safe
 	stripe *billingstripe.Client // optional — nil skips payment method enrichment
 	logger *slog.Logger
+
+	keepPrices *cachedPrices // optional — nil omits keep_store_prices
 }
 
 // NewSubscriptionHandler constructs a SubscriptionHandler.
@@ -96,6 +98,10 @@ type SubscriptionResponse struct {
 	// the entry is the current plan; for features the matrix has no plan
 	// for, the entry is "pro" (conservative — see plangate.MinPlanForFeature).
 	MinPlanForFeature map[string]string `json:"min_plan_for_feature"`
+
+	// KeepStorePrices is the Studio price a keep-your-store checkout charges,
+	// in the store's billing currency. Omitted when unknown.
+	KeepStorePrices *KeepStorePrices `json:"keep_store_prices,omitempty"`
 }
 
 func toSubscriptionResponse(s subscription.StoreSubscription) SubscriptionResponse {
@@ -213,6 +219,7 @@ func (h *SubscriptionHandler) GetSubscription(c *gin.Context) {
 	}
 
 	resp := toSubscriptionResponse(*sub)
+	h.enrichKeepStorePrices(c.Request.Context(), &resp, *sub)
 
 	// Enrich with the customer's default payment method when Stripe is wired.
 	// Handles both card and Stripe Link payment methods. Degrade gracefully

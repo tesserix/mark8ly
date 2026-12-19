@@ -1541,6 +1541,9 @@ func main() {
 			Logger: log,
 		})
 		subscriptionHandler := admin.NewSubscriptionHandler(subscriptionSvc, log).WithStripe(billingStripeClient)
+		if billingStripeClient != nil {
+			subscriptionHandler.WithKeepStorePrices(admin.StripeKeepStorePrices{C: billingStripeClient})
+		}
 
 		// P4 Subscription plan change (upgrade/downgrade) — requires Stripe + stores repo.
 		var changePlanHandler *admin.ChangePlanHandler

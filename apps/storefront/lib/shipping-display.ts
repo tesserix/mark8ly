@@ -27,6 +27,7 @@ export function rateLabel(rate: {
 }): string {
   const label = rate.name || humanizeService(rate.service_name || rate.service);
   if (rate.provider === "mark8ly_mock_shiprocket") return `Simulation · Shiprocket · ${label}`;
+  if (rate.provider === "easyship") return `${rate.simulation ? "Sandbox · " : ""}${label} via Easyship`;
   if (rate.provider === "shippit") return `Shippit staging · ${label}`;
   if (rate.provider === "mark8ly_mock_shipengine") return `Simulation · ShipEngine · ${label}`;
   if (rate.provider === "shipengine" && !rate.simulation) return `${label} via ShipEngine`;

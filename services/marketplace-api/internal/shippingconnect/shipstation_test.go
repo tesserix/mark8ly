@@ -24,3 +24,18 @@ func TestShipStationProvisioner(t *testing.T) {
 	require.Equal(t, "invalid_request", p.Connect(t.Context(), in).Error)
 	require.Nil(t, api.input)
 }
+
+func TestEasyshipProvisioner(t *testing.T) {
+	api := &parameterAPI{}
+	p := StationWriter{Target: carriersecrets.Development, Easyship: api}
+	in := Input{Easyship: true, TenantID: "11111111-1111-4111-8111-111111111111", StoreID: "22222222-2222-4222-8222-222222222222", GrantID: "33333333-3333-4333-8333-333333333333", APIKey: "prod_" + "synthetic"}
+	require.Equal(t, "invalid_request", p.Connect(t.Context(), in).Error)
+	in.APIKey = "sand_" + "synthetic"
+	require.Equal(t, "ready", p.Connect(t.Context(), in).Status)
+	require.Equal(t, types.ParameterTypeSecureString, api.input.Type)
+	require.False(t, aws.ToBool(api.input.Overwrite))
+	ref := "ssm://" + aws.ToString(api.input.Name)
+	require.True(t, carriersecrets.EasyshipReferenceMatches(ref, in.TenantID, in.StoreID))
+	require.False(t, carriersecrets.EasyshipReferenceMatches(ref, in.TenantID, in.TenantID))
+	require.False(t, carriersecrets.StationReferenceMatches(ref, in.TenantID, in.StoreID))
+}

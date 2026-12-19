@@ -355,7 +355,7 @@ export default function CheckoutPage() {
     savedAddresses.length < 5;
 
   // Fetch shipping rates when address is filled
-  const fetchRates = useCallback(async () => {
+  const fetchRates = useCallback(async (signal: AbortSignal) => {
     if (!isAddressFilled(address) || items.length === 0) return;
     setLoadingRates(true);
     setShippingRates([]);
@@ -381,6 +381,7 @@ export default function CheckoutPage() {
         country_code: address.country_code.trim().toUpperCase(),
       },
     });
+    if (signal.aborted) return;
     setShippingRates(rates);
     if (rates.length === 1) setSelectedShipping(rates[0]!.service);
     setLoadingRates(false);
@@ -395,8 +396,12 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (isAddressFilled(address)) {
-      const timer = setTimeout(fetchRates, 400);
-      return () => clearTimeout(timer);
+      const controller = new AbortController();
+      const timer = setTimeout(() => fetchRates(controller.signal), 400);
+      return () => {
+        controller.abort();
+        clearTimeout(timer);
+      };
     }
   }, [address, fetchRates]);
 
@@ -1049,7 +1054,7 @@ export default function CheckoutPage() {
                           ({o.services.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(" / ")})
                         </span>
                         <span className="opacity-60">
-                          — ships to {o.supported_countries.join(", ")}
+                          — {o.carrier === "easyship" ? "availability checked by destination" : `ships to ${o.supported_countries.join(", ")}`}
                         </span>
                       </li>
                     ))}
@@ -1094,6 +1099,7 @@ export default function CheckoutPage() {
                         </p>
                         <p className="text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-50">
                           {rateEstimate(rate) ?? "Delivery estimate unavailable"}
+                          {rate.provider === "easyship" && " · Import duties may apply separately."}
                         </p>
                       </div>
                     </div>
@@ -1549,7 +1555,7 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
             id="ship-country"
             value={address.country_code}
             options={(shipsToCountries && shipsToCountries.length > 0
-              ? SUPPORTED_COUNTRIES.filter((c) => shipsToCountries.includes(c.code))
+              ? shipsToCountries.map((code) => ({ code, name: countryNames.of(code) ?? code })).sort((a,b) => a.name.localeCompare(b.name))
               : SUPPORTED_COUNTRIES
             ).map((c) => ({ value: c.code, label: c.name }))}
             // A new country's states differ, so the old pick can't carry over.
@@ -1567,6 +1573,7 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
 // Supported countries (matches migration 000008 seed)
 // ---------------------------------------------------------------------------
 
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 const SUPPORTED_COUNTRIES = [
   { code: "AU", name: "Australia" },
   { code: "CA", name: "Canada" },
@@ -1765,12 +1772,12 @@ function NoShippingFallback({
                 ({o.services.map(serviceLabel).join(" / ")})
               </span>
               <span className="opacity-60">
-                — {o.supported_countries.map(pretty).join(", ")}
+                — {o.carrier === "easyship" ? "availability checked by destination" : o.supported_countries.map(pretty).join(", ")}
               </span>
             </li>
           ))}
         </ul>
-        {!shipsHere && allCountries.length > 0 && (
+        {!shipsHere && allCountries.length > 0 && allCountries.length < 20 && (
           <p className="mt-1 opacity-60">
             Try one of: {allCountries.map(pretty).join(", ")}.
           </p>

@@ -12,13 +12,24 @@ import (
 // StationWriter is only served behind an IAM-authenticated function URL.
 // The admin API derives the store and tenant from its authenticated session.
 type StationWriter struct {
-	API, Stripe ParameterWriter
-	Target      carriersecrets.CredentialTarget
+	API, Stripe, Easyship ParameterWriter
+	Target                carriersecrets.CredentialTarget
 }
 
 func (s StationWriter) Connect(ctx context.Context, in Input) Output {
 	name, err := s.Target.StationParameter(in.TenantID, in.StoreID, in.GrantID)
 	writer := s.API
+	if in.Easyship {
+		prefix := "sand_"
+		if s.Target == carriersecrets.Production {
+			prefix = "prod_"
+		}
+		if in.StripeField != "" || !strings.HasPrefix(in.APIKey, prefix) || len(in.APIKey) <= len(prefix) {
+			return Output{Error: "invalid_request"}
+		}
+		name, err = s.Target.EasyshipParameter(in.TenantID, in.StoreID, in.GrantID)
+		writer = s.Easyship
+	}
 	if in.StripeField != "" {
 		if !ValidStripeValue(s.Target, in.StripeField, in.APIKey) {
 			return Output{Error: "invalid_request"}

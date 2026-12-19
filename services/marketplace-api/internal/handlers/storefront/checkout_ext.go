@@ -1084,6 +1084,9 @@ func (h *CheckoutExtHandler) calculateShipping(
 	}
 	optionID, isOwn := cutOwnService(req.ShippingService)
 	unavailable := apperrors.ValidationFailed("shipping_service", "this delivery option is not available")
+	if isOwn && !strings.EqualFold(store.CountryCode, req.ShippingAddress.CountryCode) && req.ShippingAddress.CountryCode != "" {
+		return decimal.Zero, shippingChoice{}, unavailable
+	}
 	if settings.ManualDelivery && !isOwn {
 		return decimal.Zero, shippingChoice{}, unavailable
 	}
@@ -1123,9 +1126,6 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	sc *country.SupportedCountry,
 	req CheckoutExtRequest,
 ) (decimal.Decimal, string, error) {
-	if len(sc.ShippingCarriers) == 0 && !h.managed.Supports(store.CountryCode) {
-		return decimal.Zero, "", nil
-	}
 
 	selectedConnection, _, _, selectionErr := shipping.DecodeSelection(req.ShippingService)
 	if selectionErr != nil {
@@ -1139,6 +1139,12 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	found := false
 	eligible := []carrierConfigRow{}
 	for _, candidate := range configs {
+		if candidate.Provider == "easyship" && selectedConnection != "easyship" {
+			continue
+		}
+		if !strings.EqualFold(req.ShippingAddress.CountryCode, store.CountryCode) && candidate.Provider != "easyship" {
+			continue
+		}
 		if eligibleShippingConnection(candidate.Provider, sc.ShippingCarriers) {
 			eligible = append(eligible, candidate)
 		}
@@ -1151,6 +1157,9 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 		}
 	}
 	if !found {
+		if len(configs) == 0 && len(sc.ShippingCarriers) == 0 && !h.managed.Supports(store.CountryCode) && selectedConnection == "" {
+			return decimal.Zero, "", nil
+		}
 		return decimal.Zero, "", fmt.Errorf("select an available shipping service")
 	}
 
@@ -1236,6 +1245,8 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 			h.logger.Warn("checkout: split-origin shipping unavailable, using single origin",
 				"store_id", store.ID, "reason", gErr.Error())
 		}
+	} else if len(groups) > 1 && cfg.Provider == "easyship" {
+		return decimal.Zero, "", fmt.Errorf("Easyship requires a single origin")
 	} else if len(groups) > 1 {
 		toAddr := shipping.Address{
 			Line1:       req.ShippingAddress.Line1,

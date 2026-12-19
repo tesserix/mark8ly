@@ -1337,7 +1337,7 @@ func main() {
 			WithAdvance(shipmentsHandler.AdvanceShipmentFromTracking)
 		taxSettingsHandler := admin.NewTaxSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
 			WithSecretStore(carrierSecretStore)
-		settingsMetaHandler := admin.NewSettingsMetaHandler(countryRepoAdmin, log).WithShippitManualSetup(shippitConnector != nil, cfg.ShippitStoreID).WithManualDelivery(cfg.ManualDelivery)
+		settingsMetaHandler := admin.NewSettingsMetaHandler(countryRepoAdmin, log).WithEasyship(stationConnector != nil, target.Mode()).WithShippitManualSetup(shippitConnector != nil, cfg.ShippitStoreID).WithManualDelivery(cfg.ManualDelivery)
 
 		// Coupon handler (Marketing M1).
 		couponHandler := admin.NewCouponHandler(couponSvc, log)

@@ -57,3 +57,17 @@ test("partial deployments never read a not-yet-created provisioner URL", async (
   });
   assert.deepEqual(provisionerEnvironment(undefined), {});
 });
+
+test("Easyship has separate immutable per-stage credential grants", () => {
+  for (const [stage, account] of [["development", "737498657979"], ["production", "838547582458"]]) {
+    const { easyship } = stationAccess(stage, { region: "ap-south-1", account });
+    const read = easyship.reader.Statement[0];
+    const write = easyship.writer.Statement[0];
+    assert.equal(read.Resource, `arn:aws:ssm:ap-south-1:${account}:parameter/mark8ly/${stage}/tenants/*/shipping/*/easyship/*/api-key`);
+    assert.equal(write.Resource, read.Resource);
+    assert.deepEqual(read.Action, ["ssm:GetParameter"]);
+    assert.deepEqual(write.Action, ["ssm:PutParameter"]);
+    assert.equal(write.Condition.Bool["ssm:Overwrite"], "false");
+    assert.notEqual(easyship.readerRole, easyship.writerRole);
+  }
+});

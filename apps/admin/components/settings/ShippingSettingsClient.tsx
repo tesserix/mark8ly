@@ -282,6 +282,7 @@ export function ShippingSettingsClient({
               {editable ? (
                 <ShippingConfigForm
                   provider={carrier}
+                  easyshipMode={supported.easyship_mode}
                   existing={cfg}
                   warehouses={warehouses}
                 />

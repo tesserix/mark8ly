@@ -33,6 +33,7 @@ import type { Warehouse } from "@/lib/api/warehouses-api";
 
 interface ShippingConfigFormProps {
   provider: string;
+  easyshipMode?: "test" | "live";
   existing?: ShippingConfig;
   /** The store's live warehouses, for the picker. */
   warehouses: Warehouse[];
@@ -40,14 +41,16 @@ interface ShippingConfigFormProps {
 
 export function ShippingConfigForm({
   provider,
+  easyshipMode,
   existing,
   warehouses,
 }: ShippingConfigFormProps) {
   const router = useRouter();
+  const easyship = provider === "easyship";
   const [apiKey, setApiKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [mode, setMode] = useState<"test" | "live">(
-    (existing?.mode as "test" | "live") ?? "test",
+    (easyship ? easyshipMode : undefined) ?? (existing?.mode as "test" | "live") ?? "test",
   );
   // New configs default ON: an inactive carrier quotes nothing and says
   // nothing. A saved choice always wins. See lib/settings/carrier-active.
@@ -194,7 +197,14 @@ export function ShippingConfigForm({
               </p>
             )}
           </Field>
-          {!station && <Field label="Secret key" htmlFor={`${provider}-secret-key`}>
+          {easyship && (
+            <div className="space-y-2 text-sm text-foreground-secondary">
+              <p>In <a className="underline" target="_blank" rel="noopener noreferrer" href="https://app.easyship.com/api-connections">Easyship APIs &amp; Webhooks</a>, create a connection for this store. Enable advanced rates (public.rate:read) and shipment read and write access.</p>
+              <p>{mode === "test" ? "Use the sandbox token (sand_). Rates are examples." : "Use the production token (prod_). Rate checks count toward your API allowance."}</p>
+              <p>Saving checks a sample rate. Active connections offer international delivery wherever your couriers return a rate. Export paid orders to Easyship to review customs and buy postage, then record tracking here.</p>
+            </div>
+          )}
+          {!station && !easyship && <Field label="Secret key" htmlFor={`${provider}-secret-key`}>
             <input
               id={`${provider}-secret-key`}
               type="password"
@@ -217,7 +227,7 @@ export function ShippingConfigForm({
                 setMode(value as "test" | "live");
                 setSuccess(false);
               }}
-              disabled={pending}
+              disabled={pending || easyship}
             >
               <SelectTrigger id={`${provider}-mode`} className="w-40">
                 <SelectValue />
@@ -486,7 +496,7 @@ export function ShippingConfigForm({
       <div className="flex justify-end">
         <button
           type="submit"
-          disabled={pending || (station && warehouses.length === 0) || (!apiKey.trim() && !existing)}
+          disabled={pending || ((station || easyship) && warehouses.length === 0) || (!apiKey.trim() && !existing)}
           className="rounded-md bg-[color:var(--ink-900)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
         >
           {pending ? "Saving..." : "Save configuration"}

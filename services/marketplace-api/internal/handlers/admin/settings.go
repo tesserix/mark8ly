@@ -826,22 +826,23 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 // It delegates to the shipping.Repository for actual DB ops since that repo
 // already has full carrier-config CRUD.
 type ShippingSettingsHandler struct {
-	verifyShiprocket func(context.Context, string, string, shipping.Address) error
-	stationTarget    carriersecrets.CredentialTarget
-	notices          setupNotifications
-	stationSetup     stationAccount
-	stationConnector shippingconnect.Connector
-	manualDelivery   bool
-	shippitConnector shippingconnect.Connector
-	shippitStoreID   string
-	shippitSandbox   *shipping.ShippitSandboxCatalog
-	shippitTransport http.RoundTripper
-	managed          *shipping.ManagedCatalog
-	db               *gorm.DB
-	countryRepo      country.Repository
-	encryptor        crypto.Encryptor
-	secretStore      carriersecrets.Store
-	logger           *slog.Logger
+	verifyShiprocket  func(context.Context, string, string, shipping.Address) error
+	stationTarget     carriersecrets.CredentialTarget
+	notices           setupNotifications
+	stationSetup      stationAccount
+	stationConnector  shippingconnect.Connector
+	manualDelivery    bool
+	shippitConnector  shippingconnect.Connector
+	shippitStoreID    string
+	shippitSandbox    *shipping.ShippitSandboxCatalog
+	easyshipTransport http.RoundTripper
+	shippitTransport  http.RoundTripper
+	managed           *shipping.ManagedCatalog
+	db                *gorm.DB
+	countryRepo       country.Repository
+	encryptor         crypto.Encryptor
+	secretStore       carriersecrets.Store
+	logger            *slog.Logger
 	// warehouseRepo upserts the store-level warehouse row (#177, the cheap
 	// half) alongside the legacy warehouse_* columns below. Stateless, so
 	// constructing it here rather than threading it through every caller
@@ -995,7 +996,7 @@ func (h *ShippingSettingsHandler) toShippingResponse(ctx context.Context, cfg Sh
 		ID:         cfg.ID.String(),
 		Provider:   cfg.Provider,
 		APIKey: func() string {
-			if cfg.Provider == "shippit" || cfg.Provider == "shipengine" {
+			if cfg.Provider == "easyship" || cfg.Provider == "shippit" || cfg.Provider == "shipengine" {
 				return "Stored securely"
 			}
 			return h.maskKeyField(ctx, cfg.APIKeyEncrypted)
@@ -1186,7 +1187,7 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 		return
 	}
 
-	if provider == "shipengine" {
+	if provider == "shipengine" || provider == "easyship" {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16384)
 	}
 	var req shippingUpsertRequest
@@ -1223,7 +1224,7 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 		})
 		return
 	}
-	if !containsProvider(supported.ShippingCarriers, provider) {
+	if provider != "easyship" && !containsProvider(supported.ShippingCarriers, provider) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{
 			"error":   "validation_failed",
 			"message": "carrier " + provider + " is not supported for country " + store.CountryCode,
@@ -1273,6 +1274,12 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 		}
 		var proceed bool
 		apiKeyEnc, setup, proceed = h.prepareStation(c, store, req, existing)
+		if !proceed {
+			return
+		}
+	} else if provider == "easyship" {
+		var proceed bool
+		apiKeyEnc, proceed = h.prepareEasyship(c, store, req, existing)
 		if !proceed {
 			return
 		}
@@ -1485,7 +1492,7 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 	// Detached from the request context: Delhivery's clientwarehouse
 	// endpoints can be slow or transiently unavailable, and we don't want
 	// that to fail the admin save — the DB row is already committed.
-	if provider != "shipengine" {
+	if provider != "shipengine" && provider != "easyship" {
 		h.syncWarehouseAsync(provider, cfg.Mode, apiKeyEnc, secretKeyEnc, cfg)
 	}
 	response := h.toShippingResponse(c.Request.Context(), cfg)

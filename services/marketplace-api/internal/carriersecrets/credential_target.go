@@ -38,6 +38,8 @@ func (t CredentialTarget) permits(role, name, action string) bool {
 	switch {
 	case t == Development && tenantParameter.MatchString(name):
 		return true
+	case t.easyshipPath(name):
+		return role == t.Role("easyship", access)
 	case t.stationPath(name):
 		return role == t.Role("shipstation", access)
 	case t.stripePath(name):

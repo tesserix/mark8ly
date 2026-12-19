@@ -134,7 +134,10 @@ func (h *OnboardingRequestsHandler) Download(c *gin.Context) {
 		return
 	}
 	// Download links are minted per operator action, so each one is audited.
-	h.audit(c, d.Request, "assisted_onboarding.file_downloaded", map[string]any{"path": d.File.RelativePath})
+	if err := h.audit(c, d.Request, "assisted_onboarding.file_downloaded", map[string]any{"path": d.File.RelativePath}); err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "audit_unavailable"})
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
 		"url": d.URL, "expires_at": d.ExpiresAt.UTC().Format(time.RFC3339), "relative_path": d.File.RelativePath,
 	}})
@@ -158,18 +161,24 @@ func (h *OnboardingRequestsHandler) SetStatus(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	h.audit(c, *req, "assisted_onboarding.status_changed", map[string]any{"status": req.Status})
+	if err := h.audit(c, *req, "assisted_onboarding.status_changed", map[string]any{"status": req.Status}); err != nil {
+		// The transition already committed. Do not invite the operator to repeat it.
+		slog.Error("assisted onboarding status audit failed", "request_id", req.ID)
+	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{"id": req.ID, "status": req.Status}})
 }
 
-func (h *OnboardingRequestsHandler) audit(c *gin.Context, r assistedonboarding.Request, action string, meta map[string]any) {
+func (h *OnboardingRequestsHandler) audit(c *gin.Context, r assistedonboarding.Request, action string, meta map[string]any) error {
 	tenant, err := uuid.Parse(r.TenantID)
-	if err != nil {
-		return
+	if err != nil || tenant == uuid.Nil {
+		return ErrMissingTenant
 	}
-	store, _ := uuid.Parse(r.StoreID)
+	store, err := uuid.Parse(r.StoreID)
+	if err != nil || store == uuid.Nil {
+		return errors.New("missing store for assisted onboarding audit")
+	}
 	meta["request_id"] = r.ID
-	_ = EmitOperatorAction(c, h.emitter, tenant, audit.Event{
+	return h.emitter.EmitSync(c, audit.Event{TenantID: tenant,
 		Action: action, ResourceType: "assisted_onboarding_request", ResourceID: r.ID,
 		StoreID: store, Metadata: meta,
 	})

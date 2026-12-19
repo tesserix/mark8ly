@@ -73,7 +73,7 @@ func keepStoreEvent(customerID, subID string) webhookevents.StripeWebhookEvent {
 			`"id":"cs_test_keep","customer":"` + customerID + `","mode":"subscription",` +
 			`"subscription":"` + subID + `","currency":"aud",` +
 			`"payment_status":"no_payment_required",` +
-			`"metadata":{"plan":"studio","period":"monthly","keep_store":"1"}}}}`),
+			`"metadata":{"plan":"starter","period":"monthly","keep_store":"1"}}}}`),
 	}
 }
 
@@ -97,7 +97,7 @@ func TestCheckoutCompleted_KeepStore_SetsSubscriptionAndCardOnFile(t *testing.T)
 	require.Equal(t, "sub_test_new", *got.StripeSubscriptionID)
 	require.True(t, got.HasDefaultPaymentMethod)
 	require.Equal(t, subscription.StatusTrialing, got.Status)
-	require.Equal(t, subscription.PlanStudio, got.Plan, "keep-store is Studio-only; the row must leave plan=trial")
+	require.Equal(t, subscription.PlanStarter, got.Plan, "keep-store buys the public plan (id starter, sold as Studio)")
 	require.Equal(t, []string{"cus_test_aaaa|sub_test_new"}, fake.calls)
 }
 
@@ -153,7 +153,7 @@ func TestCheckoutCompleted_ReplacesCanceledSubscription(t *testing.T) {
 	got := reloadByStore(t, db, storeID)
 	require.Equal(t, "sub_test_new", *got.StripeSubscriptionID)
 	require.True(t, got.HasDefaultPaymentMethod)
-	require.Equal(t, subscription.PlanStudio, got.Plan)
+	require.Equal(t, subscription.PlanStarter, got.Plan)
 }
 
 // If the old subscription cannot be read, keep refusing: never orphan a
@@ -194,7 +194,7 @@ func TestCheckoutCompleted_PaidAfterInvoicePaid_ReopensExpiredStore(t *testing.T
 
 			got := reloadByStore(t, db, storeID)
 			require.Equal(t, subscription.StatusActive, got.Status)
-			require.Equal(t, subscription.PlanStudio, got.Plan)
+			require.Equal(t, subscription.PlanStarter, got.Plan)
 		})
 	}
 }

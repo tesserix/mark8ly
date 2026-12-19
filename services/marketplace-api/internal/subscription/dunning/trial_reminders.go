@@ -213,7 +213,7 @@ func (s *SendTrialReminders) processOne(ctx context.Context, row *subscription.S
 		"offset":             t.OffsetKey,
 		"days_remaining":     t.DaysBefore,
 		"has_payment_method": t.HasPM,
-		"plan":               string(row.Plan),
+		"plan":               subscription.PlanDisplayName(row.Plan),
 		"billing_url":        subscription.BillingURL(ctx, s.db, s.adminURLTemplate, row.TenantID, row.StoreID),
 	}); err != nil {
 		s.logger.Warn("trial reminder not sent",

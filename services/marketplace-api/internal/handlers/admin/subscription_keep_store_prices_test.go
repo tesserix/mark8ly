@@ -3,6 +3,9 @@ package admin
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -10,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 )
 
@@ -89,4 +93,24 @@ func TestToSubscriptionResponse_CarriesSubscriptionPeriod(t *testing.T) {
 		SubscriptionPeriod: subscription.PeriodAnnual,
 	})
 	assert.Equal(t, "annual", resp.SubscriptionPeriod)
+}
+
+// Keep-store shows and charges the public plan, id starter (sold as "Studio"),
+// never the hand-set studio tier.
+func TestStripeKeepStorePrices_ReadsStarterPrices(t *testing.T) {
+	var keys []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		keys = append(keys, r.URL.Query().Get("lookup_keys[0]"))
+		_, _ = w.Write([]byte(`{"data":[{"id":"price_test_aaaa","currency":"usd","unit_amount":1900,"currency_options":{"aud":{"unit_amount":2900}}}]}`))
+	}))
+	defer srv.Close()
+	c := billingstripe.New("sk_test_x")
+	c.SetBaseURLForTesting(srv.URL)
+
+	_, _, err := StripeKeepStorePrices{C: c}.StudioPrices(context.Background(), subscription.PriceTierDeveloped, "aud")
+	require.NoError(t, err)
+	require.Len(t, keys, 2)
+	for _, k := range keys {
+		assert.True(t, strings.Contains(k, "starter"), "lookup key %q is not the starter plan", k)
+	}
 }

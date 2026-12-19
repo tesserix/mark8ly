@@ -41,7 +41,7 @@ func paidInvoice(eventID, fields string) webhookevents.StripeWebhookEvent {
 // Stripe sends a $0 invoice the moment a trial subscription is created. That
 // is not a payment: no first_charge_at, no "first payment went through" email.
 func TestInvoicePaid_ZeroAmount_IsNotAFirstCharge(t *testing.T) {
-	db, storeID := seedBilledRow(t, subscription.PlanStudio, subscription.PeriodMonthly)
+	db, storeID := seedBilledRow(t, subscription.PlanStarter, subscription.PeriodMonthly)
 	client := &captureEmailClient{}
 	d := dispatch.New(nil).WithEmail(client).WithDB(db)
 
@@ -59,7 +59,7 @@ func TestInvoicePaid_ZeroAmount_IsNotAFirstCharge(t *testing.T) {
 // The email names the plan as merchants see it, says "annually", and links
 // to Settings -> Billing.
 func TestInvoicePaid_TrialBilled_DisplayNamePeriodAndBillingURL(t *testing.T) {
-	db, storeID := seedBilledRow(t, subscription.PlanStudio, subscription.PeriodAnnual)
+	db, storeID := seedBilledRow(t, subscription.PlanStarter, subscription.PeriodAnnual)
 	client := &captureEmailClient{}
 	d := dispatch.New(nil).WithEmail(client).WithDB(db).WithAdminURLTemplate("https://{slug}-admin.example.test")
 
@@ -82,7 +82,7 @@ func TestInvoicePaid_TrialBilled_PlanFromSubscriptionMetadataWhenRowIsTrial(t *t
 
 	require.NoError(t, d.Dispatch(context.Background(), db, paidInvoice("evt_test_paid",
 		`"amount_paid":71900,"parent":{"type":"subscription_details","subscription_details":{`+
-			`"subscription":"sub_test_new","metadata":{"mark8ly_plan":"studio","mark8ly_period":"annual"}}}`)))
+			`"subscription":"sub_test_new","metadata":{"mark8ly_plan":"starter","mark8ly_period":"annual"}}}`)))
 	require.Len(t, client.sends, 1)
 	require.Equal(t, "Studio", client.sends[0].data["plan"])
 	require.Equal(t, "annually", client.sends[0].data["period"])

@@ -56,7 +56,7 @@ type StripeKeepStorePrices struct{ C *billingstripe.Client }
 func (s StripeKeepStorePrices) StudioPrices(ctx context.Context, tier subscription.PriceTier, currency string) (int64, int64, error) {
 	var out [2]int64
 	for i, period := range []subscription.SubscriptionPeriod{subscription.PeriodMonthly, subscription.PeriodAnnual} {
-		p, err := billingstripe.PriceFor(ctx, s.C, subscription.PlanStudio, period, currency, tier)
+		p, err := billingstripe.PriceFor(ctx, s.C, subscription.PlanStarter, period, currency, tier)
 		if err != nil {
 			return 0, 0, err
 		}

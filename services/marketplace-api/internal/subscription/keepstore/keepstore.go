@@ -1,5 +1,5 @@
 // Package keepstore implements "keep your store": a trial (or expired)
-// merchant adds a card to stay on Studio. During the trial the card is taken
+// merchant adds a card to stay on Studio (the public plan, id starter). During the trial the card is taken
 // by a Stripe Checkout session whose first charge is deferred to the trial
 // end; after the trial it is charged at once. A store that already has a live
 // Stripe subscription is sent to the billing portal instead, so a store never
@@ -143,7 +143,7 @@ func (s *Service) Start(ctx context.Context, in Input) (Output, error) {
 	}
 	currency := strings.ToLower(strings.TrimSpace(*row.BillingCurrency))
 
-	priceID, err := s.stripe.PriceIDFor(ctx, subscription.PlanStudio, in.Period, currency, row.PriceTier)
+	priceID, err := s.stripe.PriceIDFor(ctx, subscription.PlanStarter, in.Period, currency, row.PriceTier)
 	if err != nil {
 		return Output{}, fmt.Errorf("keepstore: resolve price: %w", err)
 	}
@@ -154,7 +154,7 @@ func (s *Service) Start(ctx context.Context, in Input) (Output, error) {
 		CustomerID: row.StripeCustomerID,
 		PriceID:    priceID,
 		Currency:   currency,
-		Plan:       string(subscription.PlanStudio),
+		Plan:       string(subscription.PlanStarter),
 		Period:     string(in.Period),
 		SuccessURL: in.SuccessURL,
 		CancelURL:  in.CancelURL,

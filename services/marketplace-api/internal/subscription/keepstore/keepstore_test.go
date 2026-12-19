@@ -137,7 +137,8 @@ func TestStart_TrialingNoSubscription_OpensCheckoutWithTrialEnd(t *testing.T) {
 	assert.True(t, in.KeepStore)
 	assert.Equal(t, "cus_test_aaaa", in.CustomerID)
 	assert.Equal(t, "aud", in.Currency)
-	assert.Equal(t, priceArgs{subscription.PlanStudio, subscription.PeriodAnnual, "aud", subscription.PriceTierDeveloped}, st.price)
+	assert.Equal(t, priceArgs{subscription.PlanStarter, subscription.PeriodAnnual, "aud", subscription.PriceTierDeveloped}, st.price)
+	assert.Equal(t, "starter", in.Plan, "the public plan sold as Studio is id starter")
 }
 
 func TestStart_TrialEndingWithin48h_ClampsTrialEnd(t *testing.T) {

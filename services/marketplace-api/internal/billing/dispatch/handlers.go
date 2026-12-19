@@ -70,7 +70,7 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 	// written when empty, already this value, or `dead` (a stored id whose
 	// Stripe subscription has ended): a checkout must never orphan a
 	// different live subscription the row already points at. A keep-store
-	// checkout collected a card for Studio, so it also records card-on-file,
+	// checkout collected a card for Studio (plan id starter), so it also records card-on-file,
 	// the plan and the chosen billing period.
 	update := func(dead string) *gorm.DB {
 		return tx.WithContext(ctx).Exec(
@@ -83,7 +83,7 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
              updated_at                 = ?
          WHERE stripe_customer_id = ?
            AND (stripe_subscription_id IS NULL OR stripe_subscription_id = '' OR stripe_subscription_id IN (?, ?))`,
-			obj.Subscription, currency, keepStore, keepStore, subscription.PlanStudio, period, time.Now(),
+			obj.Subscription, currency, keepStore, keepStore, subscription.PlanStarter, period, time.Now(),
 			obj.Customer, obj.Subscription, dead,
 		)
 	}
@@ -549,7 +549,7 @@ func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subsc
 		"store_id":    sub.StoreID.String(),
 		"tenant_id":   sub.TenantID.String(),
 		"store_name":  subscription.StoreNameFor(ctx, tx, sub.StoreID),
-		"plan":        planDisplayName(plan),
+		"plan":        subscription.PlanDisplayName(plan),
 		"period":      billedPeriod(period),
 		"billing_url": subscription.BillingURL(ctx, tx, d.adminURLTemplate, sub.TenantID, sub.StoreID),
 	}
@@ -665,14 +665,6 @@ func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subsc
 			"reason", email.SkipReason(sendErr),
 			"err", sendErr.Error())
 	}
-}
-
-// planDisplayName is the plan as the email names it: "studio" -> "Studio".
-func planDisplayName(p subscription.SubscriptionPlan) string {
-	if p == "" {
-		return ""
-	}
-	return strings.ToUpper(string(p[:1])) + string(p[1:])
 }
 
 // billedPeriod completes the email's "billed ..." sentence.

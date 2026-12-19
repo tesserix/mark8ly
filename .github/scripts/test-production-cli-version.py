@@ -27,7 +27,9 @@ elif "/contents/" in path:
     if os.environ["CASE"]=="unavailable": sys.exit(1)
     changed=os.environ["CASE"]=="changed" and "ref="+"b"*40 in path
     print(json.dumps([{"name":"src","sha":"changed" if changed else "same"}]))
-elif path.endswith("/releases"): print(json.dumps([[release]]))
+elif path.endswith("/releases"):
+    assert "--paginate" in sys.argv and "--jq" in sys.argv
+    print(json.dumps({k:release[k] for k in ("tag_name","target_commitish")}))
 else: sys.exit(2)
 ''')
             gh.chmod(0o700)

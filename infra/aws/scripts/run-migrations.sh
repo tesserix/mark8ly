@@ -13,14 +13,16 @@ if [ "$cluster" = None ] || [ "$backend" = None ]; then
   exit 0
 fi
 network=$(aws ecs describe-services --cluster "$cluster" --services "$backend" --query 'services[0].networkConfiguration' --output json)
+input=$(mktemp); chmod 600 "$input"; trap 'rm -f "$input"' EXIT
 for task in MarketplaceMigrate PlatformMigrate PlatformSeed; do
   if [ -n "${PREDEPLOY_IMAGE:-}" ]; then
     test "$STAGE" = development
     test "$ACCOUNT" = 737498657979
     family="${cluster##*/}-$task"
-    def=$(aws ecs describe-task-definition --task-definition "$family" --query taskDefinition --output json |
-      node "$(dirname "$0")/dev-migration-task.mjs" "${cluster##*/}" "$task" "$PREDEPLOY_IMAGE" |
-      aws ecs register-task-definition --cli-input-json file:///dev/stdin --query taskDefinition.taskDefinitionArn --output text)
+    # AWS CLI 2.43 reads --cli-input-json files twice, so stdin arrives empty; use a private file.
+    aws ecs describe-task-definition --task-definition "$family" --query taskDefinition --output json |
+      node "$(dirname "$0")/dev-migration-task.mjs" "${cluster##*/}" "$task" "$PREDEPLOY_IMAGE" >"$input"
+    def=$(aws ecs register-task-definition --cli-input-json "file://$input" --query taskDefinition.taskDefinitionArn --output text)
   elif [ "$STAGE" = development ]; then
     def=$(aws ecs describe-task-definition --task-definition "${cluster##*/}-$task" --query taskDefinition.taskDefinitionArn --output text)
   else

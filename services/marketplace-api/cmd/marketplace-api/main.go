@@ -141,6 +141,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/subscription/cancel"
 	"github.com/mark8ly/marketplace-api/internal/subscription/dunning"
 	"github.com/mark8ly/marketplace-api/internal/subscription/harddelete"
+	"github.com/mark8ly/marketplace-api/internal/subscription/keepstore"
 	"github.com/mark8ly/marketplace-api/internal/subscription/lifecycle"
 	"github.com/mark8ly/marketplace-api/internal/subscription/planchange"
 	"github.com/mark8ly/marketplace-api/internal/subscription/readonly"
@@ -1653,6 +1654,7 @@ func main() {
 
 		// P5 — Trial billing subscribe handler (deferred-charge card-add §5.3).
 		var trialBillingHandler *admin.TrialBillingHandler
+		var keepStoreHandler *admin.KeepStoreHandler
 		if billingStripeClient != nil {
 			trialSubscriber := trial.NewSubscriber(conn, &trial.StripeAdapter{C: billingStripeClient}, nil)
 			if tenantDiscountSvc != nil {
@@ -1664,6 +1666,8 @@ func main() {
 			// refuses without one.
 			trialBillingHandler = admin.NewTrialBillingHandler(trialSubscriber, log).
 				WithCustomerEnsurer(subscriptionSvc)
+			keepStoreHandler = admin.NewKeepStoreHandler(
+				keepstore.New(subscriptionSvc, &keepstore.StripeAdapter{C: billingStripeClient}), log)
 		}
 
 		// P10 — Promo-code engine (§7).
@@ -1981,6 +1985,7 @@ func main() {
 			ChangePlanHandler:           changePlanHandler,
 			CancelHandler:               cancelHandler,
 			TrialBillingHandler:         trialBillingHandler,
+			KeepStoreHandler:            keepStoreHandler,
 			BillingWritesEnabled:        cfg.BillingWritesEnabled,
 			MigrationFastPathHandler:    migrationHandler,
 			TaxHandler:                  taxHandler,

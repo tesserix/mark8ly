@@ -54,6 +54,7 @@ type Deps struct {
 	ChangePlanHandler       *ChangePlanHandler
 	CompleteActionHandler   *CompleteActionHandler
 	TrialBillingHandler     *TrialBillingHandler
+	KeepStoreHandler        *KeepStoreHandler // nil without Stripe billing
 	// P10 — promo-code engine (§7) + 14-day cooling-off refund (§8).
 	PromoHandler  *PromoHandler
 	RefundHandler *RefundHandler
@@ -880,6 +881,12 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 				sub.POST("/checkout",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole),
 					deps.SubscriptionHandler.CreateCheckout)
+				if deps.KeepStoreHandler != nil {
+					sub.POST("/keep-store",
+						deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole),
+						RequireBillingWrites(deps.BillingWritesEnabled),
+						deps.KeepStoreHandler.Start)
+				}
 				sub.POST("/portal",
 					deps.AuthzMiddleware.RequireTenantRelation(authz.SubscriptionEditRole),
 					deps.SubscriptionHandler.CreatePortal)

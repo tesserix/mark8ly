@@ -1,0 +1,161 @@
+// Package keepstore implements "keep your store": a trial (or expired)
+// merchant adds a card to stay on Studio. During the trial the card is taken
+// by a Stripe Checkout session whose first charge is deferred to the trial
+// end; after the trial it is charged at once. A store that already has a
+// Stripe subscription is sent to the billing portal instead, so a store never
+// gets a second subscription.
+package keepstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
+	"github.com/mark8ly/marketplace-api/internal/billing/trial"
+	"github.com/mark8ly/marketplace-api/internal/subscription"
+)
+
+var (
+	// ErrBillingCurrencyMissing: the row has no billing currency, so no price can be resolved.
+	ErrBillingCurrencyMissing = errors.New("keepstore: billing currency missing")
+	// ErrNotEligible: the store is paying, in dunning, or being deleted.
+	ErrNotEligible = errors.New("keepstore: not eligible")
+)
+
+// minTrialLead is how far ahead trial_end must be; Stripe Checkout rejects
+// anything under 48h, so an hour of margin is added.
+const minTrialLead = 49 * time.Hour
+
+// Subscriptions is the slice of *subscription.Service the flow needs.
+type Subscriptions interface {
+	GetSubscription(ctx context.Context, tenantID, storeID uuid.UUID) (*subscription.StoreSubscription, error)
+	EnsureStripeCustomer(ctx context.Context, tenantID, storeID uuid.UUID, email, name string) (*subscription.StoreSubscription, error)
+}
+
+// StripeAPI is the narrow Stripe surface; StripeAdapter is the real one.
+type StripeAPI interface {
+	PriceIDFor(ctx context.Context, plan subscription.SubscriptionPlan, period subscription.SubscriptionPeriod, currency string, tier subscription.PriceTier) (string, error)
+	CreateCheckoutSession(ctx context.Context, in billingstripe.CheckoutInput) (*billingstripe.CheckoutSession, error)
+	CreatePortalSession(ctx context.Context, in billingstripe.PortalInput) (*billingstripe.PortalSession, error)
+}
+
+// StripeAdapter wraps *billingstripe.Client to satisfy StripeAPI.
+type StripeAdapter struct{ C *billingstripe.Client }
+
+func (a *StripeAdapter) PriceIDFor(ctx context.Context, plan subscription.SubscriptionPlan, period subscription.SubscriptionPeriod, currency string, tier subscription.PriceTier) (string, error) {
+	return billingstripe.PriceIDFor(ctx, a.C, plan, period, currency, tier)
+}
+
+func (a *StripeAdapter) CreateCheckoutSession(ctx context.Context, in billingstripe.CheckoutInput) (*billingstripe.CheckoutSession, error) {
+	return billingstripe.CreateCheckoutSession(ctx, a.C, in)
+}
+
+func (a *StripeAdapter) CreatePortalSession(ctx context.Context, in billingstripe.PortalInput) (*billingstripe.PortalSession, error) {
+	return billingstripe.CreatePortalSession(ctx, a.C, in)
+}
+
+// Service runs the keep-store flow.
+type Service struct {
+	subs   Subscriptions
+	stripe StripeAPI
+}
+
+func New(subs Subscriptions, stripe StripeAPI) *Service {
+	return &Service{subs: subs, stripe: stripe}
+}
+
+type Input struct {
+	TenantID, StoreID     uuid.UUID
+	Period                subscription.SubscriptionPeriod
+	Email                 string
+	SuccessURL, CancelURL string
+	Now                   time.Time
+}
+
+type Output struct {
+	URL  string
+	Kind string // "checkout" or "portal"
+}
+
+// Start returns where to send the merchant to add their card.
+func (s *Service) Start(ctx context.Context, in Input) (Output, error) {
+	if in.Now.IsZero() {
+		in.Now = time.Now().UTC()
+	}
+	row, err := s.subs.GetSubscription(ctx, in.TenantID, in.StoreID)
+	if err != nil {
+		return Output{}, err
+	}
+	switch row.Status {
+	case subscription.StatusActive, subscription.StatusPastDue, subscription.StatusPaymentActionRequired,
+		subscription.StatusPendingHardDelete, subscription.StatusHardDeleted:
+		return Output{}, ErrNotEligible
+	}
+
+	row, err = s.subs.EnsureStripeCustomer(ctx, in.TenantID, in.StoreID, in.Email, "")
+	if err != nil {
+		return Output{}, err
+	}
+
+	if row.StripeSubscriptionID != nil && *row.StripeSubscriptionID != "" {
+		ps, err := s.stripe.CreatePortalSession(ctx, billingstripe.PortalInput{
+			StoreID:    in.StoreID.String(),
+			CustomerID: row.StripeCustomerID,
+			ReturnURL:  in.CancelURL,
+			Now:        in.Now,
+		})
+		if err != nil {
+			return Output{}, fmt.Errorf("keepstore: portal session: %w", err)
+		}
+		return Output{URL: ps.URL, Kind: "portal"}, nil
+	}
+
+	if row.BillingCurrency == nil || strings.TrimSpace(*row.BillingCurrency) == "" {
+		return Output{}, ErrBillingCurrencyMissing
+	}
+	currency := strings.ToLower(strings.TrimSpace(*row.BillingCurrency))
+
+	priceID, err := s.stripe.PriceIDFor(ctx, subscription.PlanStudio, in.Period, currency, row.PriceTier)
+	if err != nil {
+		return Output{}, fmt.Errorf("keepstore: resolve price: %w", err)
+	}
+
+	sess, err := s.stripe.CreateCheckoutSession(ctx, billingstripe.CheckoutInput{
+		StoreID:    in.StoreID.String(),
+		TenantID:   in.TenantID.String(),
+		CustomerID: row.StripeCustomerID,
+		PriceID:    priceID,
+		Currency:   currency,
+		Plan:       string(subscription.PlanStudio),
+		Period:     string(in.Period),
+		SuccessURL: in.SuccessURL,
+		CancelURL:  in.CancelURL,
+		TrialEnd:   trialEnd(*row, in.Now),
+		KeepStore:  true,
+		Now:        in.Now,
+	})
+	if err != nil {
+		return Output{}, fmt.Errorf("keepstore: checkout session: %w", err)
+	}
+	return Output{URL: sess.URL, Kind: "checkout"}, nil
+}
+
+// trialEnd is the unix time Stripe should first charge, or 0 to charge now.
+func trialEnd(row subscription.StoreSubscription, now time.Time) int64 {
+	if row.Status == subscription.StatusExpired || row.Status == subscription.StatusStoreClosed {
+		return 0
+	}
+	ends := trial.EndsAt(row)
+	if !ends.After(now) {
+		return 0
+	}
+	if ends.Sub(now) < minTrialLead {
+		ends = now.Add(minTrialLead)
+	}
+	return ends.Unix()
+}

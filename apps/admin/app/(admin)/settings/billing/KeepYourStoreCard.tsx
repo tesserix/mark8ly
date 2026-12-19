@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useToast } from '@/components/feedback/Toaster'
-import { ApiError } from '@/lib/api/client'
+import { ApiError, serverMessage } from '@/lib/api/client'
 import { useOpenPortal, useStartKeepStore } from '@/lib/api/subscription/hooks/useBilling'
 import type { CurrentPlan } from '@/lib/api/subscription/schemas/billing'
 import { subscriptionCopy } from '@/lib/copy/subscription'
@@ -31,6 +31,14 @@ function formatMinor(minor: number, currency: string): string {
   return fmt.format(minor / 10 ** digits)
 }
 
+/** Whether KeepYourStoreCard renders for this plan; it then replaces PlanCard. */
+export function showsKeepYourStore(plan: CurrentPlan): boolean {
+  const isEnded = plan.status === 'expired' || plan.status === 'store_closed'
+  const isTrial = plan.status === 'signup' || plan.status === 'trialing'
+  const hasCard = plan.hasDefaultPaymentMethod && (isTrial || plan.status === 'active')
+  return isEnded || hasCard || isTrial
+}
+
 /**
  * KeepYourStoreCard — the whole trial-to-paid decision at the top of
  * Settings → Billing: add a card (first charge deferred to trial end), or,
@@ -45,7 +53,7 @@ export function KeepYourStoreCard({ plan, storeId, storeName }: KeepYourStoreCar
   const isEnded = plan.status === 'expired' || plan.status === 'store_closed'
   const isTrial = plan.status === 'signup' || plan.status === 'trialing'
   const hasCard = plan.hasDefaultPaymentMethod && (isTrial || plan.status === 'active')
-  if (!isEnded && !hasCard && !isTrial) return null
+  if (!showsKeepYourStore(plan)) return null
 
   const trialDate = formatBillingDate(plan.trialEndsAt)
   const prices = plan.keepStorePrices
@@ -55,11 +63,14 @@ export function KeepYourStoreCard({ plan, storeId, storeName }: KeepYourStoreCar
       onError: (err) => {
         const code = err instanceof ApiError ? err.code : ''
         toast.error(
-          code === 'billing_currency_missing'
-            ? copy.errorCurrencyMissing
-            : code === 'not_eligible'
-              ? copy.errorNotEligible
-              : subscriptionCopy.banners.portalError,
+          serverMessage(
+            err,
+            code === 'billing_currency_missing'
+              ? copy.errorCurrencyMissing
+              : code === 'not_eligible'
+                ? copy.errorNotEligible
+                : subscriptionCopy.banners.portalError,
+          ),
         )
       },
     })
@@ -67,7 +78,7 @@ export function KeepYourStoreCard({ plan, storeId, storeName }: KeepYourStoreCar
 
   function handleChangeCard() {
     openPortal.mutate(undefined, {
-      onError: () => toast.error(subscriptionCopy.banners.portalError),
+      onError: (err) => toast.error(serverMessage(err, subscriptionCopy.banners.portalError)),
     })
   }
 
@@ -170,6 +181,11 @@ export function KeepYourStoreCard({ plan, storeId, storeName }: KeepYourStoreCar
           </button>
           {!isEnded && trialDate && (
             <p className="mt-2 text-sm text-[var(--ink-700)]">{copy.noChargeUntil(trialDate)}</p>
+          )}
+          {isTrial && (
+            <Link href="/settings/billing/cancel" className={`mt-4 inline-block ${textLink}`}>
+              {copy.cancelTrial}
+            </Link>
           )}
         </div>
       </>

@@ -18,6 +18,7 @@ import { useRevertCancellation } from '@/lib/api/subscription/hooks/useCancellat
 import { useToast } from '@/components/feedback/Toaster'
 import { cancellationCopy } from '@/lib/copy/cancellation'
 import { trackEvent } from '@/lib/analytics'
+import { serverMessage } from '@/lib/api/client'
 
 const copy = cancellationCopy.saveOfferStep
 const toastReverted = cancellationCopy.toastReverted
@@ -42,8 +43,8 @@ export function SaveOfferStep({ storeId, percentOff, months, onDecline }: SaveOf
         toast.success(res?.save_offer_msg || toastReverted)
         router.push('/settings/billing')
       },
-      onError: () => {
-        toast.error(toastError)
+      onError: (err) => {
+        toast.error(serverMessage(err, toastError))
       },
     })
   }

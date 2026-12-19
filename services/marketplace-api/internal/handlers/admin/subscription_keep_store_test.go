@@ -109,6 +109,7 @@ func TestKeepStore_CurrencyNotAvailable_409(t *testing.T) {
 	w := postKeepStore(t, &fakeKeepStore{err: err}, keepStoreBody("monthly"))
 	assert.Equal(t, http.StatusConflict, w.Code)
 	assert.Contains(t, w.Body.String(), `"error":"currency_not_available"`)
+	assert.Contains(t, w.Body.String(), `"message":`, "the admin toast shows the server's message")
 }
 
 // #1436: Stripe redirects the merchant to these URLs, so only the store's own

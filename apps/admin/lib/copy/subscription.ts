@@ -243,6 +243,7 @@ export const subscriptionCopy = {
     switchToMonthly: 'Switch to monthly',
     changeCard: 'Change card',
     cancel: 'Cancel',
+    cancelTrial: 'Cancel trial',
     footerPrompt: 'Need more stores or a custom setup?',
     footerLink: 'Talk to us',
     cardAdded: 'Card added',

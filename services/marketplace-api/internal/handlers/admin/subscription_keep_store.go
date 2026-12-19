@@ -101,7 +101,10 @@ func (h *KeepStoreHandler) Start(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "billing_currency_missing"})
 		return
 	case errors.Is(err, billingstripe.ErrCurrencyNotAvailable):
-		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "currency_not_available"})
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{
+			"error":   "currency_not_available",
+			"message": "Studio is not yet available in your store's currency. No charge has been made. Please contact support.",
+		})
 		return
 	case errors.Is(err, keepstore.ErrNotEligible):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "not_eligible"})

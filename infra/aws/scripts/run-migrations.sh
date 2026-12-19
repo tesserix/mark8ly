@@ -14,7 +14,18 @@ if [ "$cluster" = None ] || [ "$backend" = None ]; then
 fi
 network=$(aws ecs describe-services --cluster "$cluster" --services "$backend" --query 'services[0].networkConfiguration' --output json)
 for task in MarketplaceMigrate PlatformMigrate PlatformSeed; do
-  def=$(aws ecs list-task-definitions --sort DESC --query 'taskDefinitionArns' --output text | tr '\t' '\n' | grep -- "-${task}:" | head -1)
+  if [ -n "${PREDEPLOY_IMAGE:-}" ]; then
+    test "$STAGE" = development
+    test "$ACCOUNT" = 737498657979
+    family="${cluster##*/}-$task"
+    def=$(aws ecs describe-task-definition --task-definition "$family" --query taskDefinition --output json |
+      node "$(dirname "$0")/dev-migration-task.mjs" "${cluster##*/}" "$task" "$PREDEPLOY_IMAGE" |
+      aws ecs register-task-definition --cli-input-json file:///dev/stdin --query taskDefinition.taskDefinitionArn --output text)
+  elif [ "$STAGE" = development ]; then
+    def=$(aws ecs describe-task-definition --task-definition "${cluster##*/}-$task" --query taskDefinition.taskDefinitionArn --output text)
+  else
+    def=$(aws ecs list-task-definitions --sort DESC --query 'taskDefinitionArns' --output text | tr '\t' '\n' | grep -- "-${task}:" | head -1)
+  fi
   test -n "$def" || { echo "::error::no task definition for $task"; exit 1; }
   if [ "$STAGE" = development ]; then
     image=$(aws ecs describe-task-definition --task-definition "$def" --query 'taskDefinition.containerDefinitions[0].image' --output text)

@@ -178,15 +178,24 @@ jobs:
             echo "::notice::Plain rollout, migrations after it: $reason"
           else
             echo "::notice::Migrating before the rollout: $reason"
-            # One call for every task on the shared image: targeting one at a time makes Pulumi
-            # copy the others from state with their old dependencies, and in development those
-            # still named the Backend image (duplicate URN on 3d6858cd).
-            # MarketplaceMigratorUrl too: it embeds the RDS admin password, which rotates weekly,
-            # and the tasks read it at start; without it they use the last deploy's password.
-            tasks=MarketplaceMigrate,PlatformMigrate,PlatformSeed,LinkUser,MarketplaceMigratorUrl
-            if ! MARK8LY_DEPLOY_PASS=partial npx sst deploy --stage "$STAGE" --target "$tasks" > "$capture" 2> "$diagnostics"; then
-              echo "::error::$STAGE one-off tasks ($tasks) could not be updated; diagnostics kept privately (see notice)."
-              exit 1
+            # Targeted SST updates can write an invalid dependency order for
+            # unrelated Lambdas. Keep the development checkpoint untouched until
+            # all three tasks succeed with the image from this checkout.
+            if [ "$STAGE" = development ]; then
+              PREDEPLOY_IMAGE=$(bash scripts/dev-migration-image.sh 2> "$diagnostics")
+              test -n "$PREDEPLOY_IMAGE"
+              export PREDEPLOY_IMAGE
+            else
+              # One call for every task on the shared image: targeting one at a time makes Pulumi
+              # copy the others from state with their old dependencies, and in development those
+              # still named the Backend image (duplicate URN on 3d6858cd).
+              # MarketplaceMigratorUrl too: it embeds the RDS admin password, which rotates weekly,
+              # and the tasks read it at start; without it they use the last deploy's password.
+              tasks=MarketplaceMigrate,PlatformMigrate,PlatformSeed,LinkUser,MarketplaceMigratorUrl
+              if ! MARK8LY_DEPLOY_PASS=partial npx sst deploy --stage "$STAGE" --target "$tasks" > "$capture" 2> "$diagnostics"; then
+                echo "::error::$STAGE one-off tasks ($tasks) could not be updated; diagnostics kept privately (see notice)."
+                exit 1
+              fi
             fi
             bash scripts/run-migrations.sh
           fi

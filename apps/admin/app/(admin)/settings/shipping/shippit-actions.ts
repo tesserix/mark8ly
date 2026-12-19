@@ -28,8 +28,8 @@ export async function connectShippit(
   const tenantId = h.get("x-session-tenant-id") ?? "";
   if (!userId || !tenantId || !storeId)
     return { ok: false, message: "Session expired. Sign in again." };
-  if (h.get("x-session-role") !== "owner")
-    return { ok: false, message: "Only the store owner can connect Shippit." };
+  if (!isOwnerOrAdmin(h.get("x-session-role")))
+    return { ok: false, message: "Only the store owner or an admin can connect Shippit." };
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success)
     return {
@@ -49,7 +49,11 @@ export async function enableShippitTracking(): Promise<boolean> {
   const storeId = await resolveStoreId();
   const userId = h.get("x-session-user-id");
   const tenantId = h.get("x-session-tenant-id");
-  if (!storeId || !tenantId || !userId || h.get("x-session-role") !== "owner")
+  if (!storeId || !tenantId || !userId || !isOwnerOrAdmin(h.get("x-session-role")))
     return false;
   return configureShippitTracking(storeId, { tenantId, userId });
+}
+
+function isOwnerOrAdmin(role: string | null): boolean {
+  return role === "owner" || role === "admin";
 }

@@ -36,6 +36,7 @@ var billingTemplateKeys = []TemplateID{
 	TemplateMigrationFastPathRejected,
 	TemplateSubscriptionCancelled,
 	TemplateNewOrder,
+	TemplatePaymentSettingsChanged,
 }
 
 // BillingTemplateKeys returns a copy of the catalog. A copy, so a caller

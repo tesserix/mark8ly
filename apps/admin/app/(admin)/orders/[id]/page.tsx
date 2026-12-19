@@ -75,7 +75,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
     order.payment_status === "paid" || order.payment_status === "partially_refunded" ||
     (order.payment_status === "pending" && Number(order.grand_total) === 0)
   );
-  const canExport = role === "owner" && !manualDelivery && !shipment &&
+  const canExport = (role === "owner" || role === "admin") && !manualDelivery && !shipment &&
     order.shipping_carrier === "own" && order.status === "confirmed" && order.payment_status === "paid" &&
     (await listShippingConfigs(currentStore.id, { userId, tenantId }).catch(() => []))
       .some(cfg => cfg.provider === "shipengine" && cfg.mode === "live" && !cfg.simulation);
@@ -154,7 +154,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
               ) : ownDelivery ? (
                 delivery ? (
                   <WriteControls route="/orders/[id]">
-                    {easyship && role === "owner" && !manualDelivery && !shipment && order.status === "confirmed" && order.payment_status === "paid" && (
+                    {easyship && (role === "owner" || role === "admin") && !manualDelivery && !shipment && order.status === "confirmed" && order.payment_status === "paid" && (
                       <ShipStationExport easyship key={order.id} storeId={currentStore.id} orderId={order.id} />
                     )}
                     {canExport && <ShipStationExport key={order.id} storeId={currentStore.id} orderId={order.id} />}

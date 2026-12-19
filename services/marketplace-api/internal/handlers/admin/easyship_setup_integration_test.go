@@ -23,7 +23,7 @@ import (
 	"testing"
 )
 
-func TestEasyshipOwnerCheckAndSave(t *testing.T) {
+func TestEasyshipAdminCheckAndSave(t *testing.T) {
 	db := testdb.NewDB(t, append([]string{"merchant_push_outbox", "notifications"}, perWarehouseTables...)...)
 	storeID, tenantID := seedPerWarehouseStore(t, db)
 	store := &stores.Store{ID: storeID.String(), TenantID: tenantID.String(), CountryCode: "AU", CurrencyCode: "AUD"}
@@ -54,7 +54,7 @@ func TestEasyshipOwnerCheckAndSave(t *testing.T) {
 		require.NotContains(t, resp.Body.String(), "ssm://")
 		return resp.Code
 	}
-	require.Equal(t, 404, call(authz.RoleAdmin, http.MethodPut, "easyship", wh.ID))
+	require.Equal(t, 404, call(authz.RoleStaff, http.MethodPut, "easyship", wh.ID))
 	require.Equal(t, 400, call(authz.RoleOwner, http.MethodPut, "easyship", uuid.NewString()))
 	require.Zero(t, broker.calls)
 	require.Equal(t, 200, call(authz.RoleOwner, http.MethodPut, "easyship", wh.ID))

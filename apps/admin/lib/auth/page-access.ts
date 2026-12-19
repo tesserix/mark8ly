@@ -86,12 +86,10 @@ export const PAGE_ACCESS: Record<string, PageAccess> = {
   "/settings/pages": { title: "Pages", view: "staff", edit: "admin" },
   // A DomainsViewRole admin, DomainsEditRole owner
   "/settings/domains": { title: "Domains", view: "admin", edit: "owner" },
-  // R supported-providers, payments GET, settings/tax GET: admin; PUT owner
-  "/settings/payments": { title: "Payments", view: "admin", edit: "owner" },
-  // R supported-providers, settings/shipping GET, warehouses GET,
-  // settings/delivery: admin. Carrier and warehouse writes are owner, so the
-  // page is editable for owners only (delivery writes allow admin too).
-  "/settings/shipping": { title: "Shipping", view: "admin", edit: "owner" },
+  // R payments read and write: admin (every change emails the owner)
+  "/settings/payments": { title: "Payments", view: "admin", edit: "admin" },
+  // R settings/shipping, warehouses, settings/delivery read and write: admin
+  "/settings/shipping": { title: "Shipping", view: "admin", edit: "admin" },
   // R GET/PUT /in-store/settings: admin
   "/settings/in-store": { title: "In-store sales", view: "admin", edit: "admin" },
   // P GET /internal/tenants/:id/members has no role check (any member);

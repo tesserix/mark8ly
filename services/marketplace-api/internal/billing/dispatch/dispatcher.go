@@ -65,9 +65,13 @@ type Dispatcher struct {
 	// defaulter promotes a keep-store checkout's card to the customer's
 	// invoice default. Nil-safe: the call is skipped.
 	defaulter CustomerDefaulter
-	skip      SkipCounter // nil-safe: skipped-send counting is optional
-	sent      SentCounter // nil-safe: delivered-send counting is optional
-	handlers  map[string]Handler
+	// subs reads a Stripe subscription so checkout.session.completed can
+	// tell a dead stored subscription id from a live one. Nil-safe: without
+	// it a different stored id is never replaced.
+	subs     SubscriptionGetter
+	skip     SkipCounter // nil-safe: skipped-send counting is optional
+	sent     SentCounter // nil-safe: delivered-send counting is optional
+	handlers map[string]Handler
 }
 
 // New returns a Dispatcher with all P2/P3 handlers wired. em may be nil for
@@ -191,6 +195,35 @@ func (d *Dispatcher) WithCustomerDefaulter(client *billingstripe.Client) *Dispat
 // withCustomerDefaulter is the test seam for WithCustomerDefaulter.
 func (d *Dispatcher) withCustomerDefaulter(c CustomerDefaulter) *Dispatcher {
 	d.defaulter = c
+	return d
+}
+
+// SubscriptionGetter reads one Stripe subscription. Its only caller is
+// checkout.session.completed, deciding whether a stored id is still live.
+type SubscriptionGetter interface {
+	GetSubscription(ctx context.Context, id string) (*billingstripe.Subscription, error)
+}
+
+type stripeSubscriptionGetterAdapter struct {
+	client *billingstripe.Client
+}
+
+func (a *stripeSubscriptionGetterAdapter) GetSubscription(ctx context.Context, id string) (*billingstripe.Subscription, error) {
+	return billingstripe.GetSubscription(ctx, a.client, id)
+}
+
+// WithSubscriptionGetter wires the Stripe subscription read. A nil client
+// leaves it unset.
+func (d *Dispatcher) WithSubscriptionGetter(client *billingstripe.Client) *Dispatcher {
+	if client == nil {
+		return d
+	}
+	return d.withSubscriptionGetter(&stripeSubscriptionGetterAdapter{client: client})
+}
+
+// withSubscriptionGetter is the test seam for WithSubscriptionGetter.
+func (d *Dispatcher) withSubscriptionGetter(g SubscriptionGetter) *Dispatcher {
+	d.subs = g
 	return d
 }
 

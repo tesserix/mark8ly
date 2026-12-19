@@ -2646,6 +2646,10 @@ func main() {
 		// A nil client leaves it unset; the row still records card-on-file.
 		dispatcher.WithCustomerDefaulter(billingStripeClient)
 
+		// Lets a checkout replace a stored subscription id whose Stripe
+		// subscription has ended. Nil client: a stored id is never replaced.
+		dispatcher.WithSubscriptionGetter(billingStripeClient)
+
 		webhookH := webhooks.NewStripeHandler(webhooks.StripeHandlerConfig{
 			DB:     conn,
 			Secret: cfg.StripeBillingWebhookSecret,

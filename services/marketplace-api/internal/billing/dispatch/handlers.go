@@ -23,8 +23,10 @@ import (
 //     billing_currency, and has_default_payment_method for a keep-store
 //     session) — safe to write directly because billing_currency is guarded
 //     by COALESCE (first-write wins, §4.2.1 currency lock) and a different
-//     existing stripe_subscription_id is never overwritten.
-//  2. statemachine.Transition(signup → trialing) — routes status through the
+//     existing stripe_subscription_id is overwritten only when its Stripe
+//     subscription has ended.
+//  2. statemachine.Transition(signup → trialing, or expired/store_closed →
+//     active for a paid keep-store reopen) — routes status through the
 //     same CAS+audit path every other status mutation uses. Replay-safe:
 //     ErrCASConflict and ErrInvalidTransition are swallowed as no-ops.
 //
@@ -35,10 +37,11 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 	var e struct {
 		Data struct {
 			Object struct {
-				Subscription string `json:"subscription"`
-				Customer     string `json:"customer"`
-				Currency     string `json:"currency"`
-				Metadata     struct {
+				Subscription  string `json:"subscription"`
+				Customer      string `json:"customer"`
+				Currency      string `json:"currency"`
+				PaymentStatus string `json:"payment_status"`
+				Metadata      struct {
 					Plan      string `json:"plan"`
 					Period    string `json:"period"`
 					KeepStore string `json:"keep_store"`
@@ -64,38 +67,53 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 
 	// Stage 1: non-status columns. Raw UPDATE is safe — billing_currency is
 	// locked first-write-wins via COALESCE. stripe_subscription_id is only
-	// written when empty or already this value: a checkout must never orphan
-	// a different live subscription the row already points at. A keep-store
-	// checkout collected a card, so it also records card-on-file and the
-	// chosen billing period.
-	res := tx.WithContext(ctx).Exec(
-		`UPDATE store_subscriptions
+	// written when empty, already this value, or `dead` (a stored id whose
+	// Stripe subscription has ended): a checkout must never orphan a
+	// different live subscription the row already points at. A keep-store
+	// checkout collected a card for Studio, so it also records card-on-file,
+	// the plan and the chosen billing period.
+	update := func(dead string) *gorm.DB {
+		return tx.WithContext(ctx).Exec(
+			`UPDATE store_subscriptions
          SET stripe_subscription_id     = ?,
              billing_currency           = COALESCE(billing_currency, ?),
              has_default_payment_method = has_default_payment_method OR ?,
+             plan                       = CASE WHEN ? THEN ? ELSE plan END,
              subscription_period        = COALESCE(?, subscription_period),
              updated_at                 = ?
          WHERE stripe_customer_id = ?
-           AND (stripe_subscription_id IS NULL OR stripe_subscription_id = '' OR stripe_subscription_id = ?)`,
-		obj.Subscription, currency, keepStore, period, time.Now(), obj.Customer, obj.Subscription,
-	)
+           AND (stripe_subscription_id IS NULL OR stripe_subscription_id = '' OR stripe_subscription_id IN (?, ?))`,
+			obj.Subscription, currency, keepStore, keepStore, subscription.PlanStudio, period, time.Now(),
+			obj.Customer, obj.Subscription, dead,
+		)
+	}
+	res := update("")
 	if res.Error != nil {
 		return fmt.Errorf("dispatch: checkout update: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {
-		var n int64
-		if err := tx.WithContext(ctx).Model(&subscription.StoreSubscription{}).
-			Where("stripe_customer_id = ?", obj.Customer).Count(&n).Error; err != nil {
+		var existing subscription.StoreSubscription
+		if err := tx.WithContext(ctx).Where("stripe_customer_id = ?", obj.Customer).First(&existing).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("dispatch: no subscription for customer")
+			}
 			return fmt.Errorf("dispatch: checkout lookup: %w", err)
 		}
-		if n == 0 {
-			return errors.New("dispatch: no subscription for customer")
+		if dead := d.deadSubscriptionID(ctx, existing.StripeSubscriptionID); dead != "" {
+			res = update(dead)
+			if res.Error != nil {
+				return fmt.Errorf("dispatch: checkout update: %w", res.Error)
+			}
 		}
-		// Row holds a different subscription. Retrying cannot fix that, so
-		// log for an operator and ack the event.
-		slog.Default().Error("dispatch: checkout.session.completed refused to replace an existing, different stripe_subscription_id",
-			"customer", obj.Customer, "event_subscription", obj.Subscription)
-		return nil
+		if res.RowsAffected == 0 {
+			// Row holds a different, live (or unreadable) subscription.
+			// Retrying cannot fix that, so log for an operator and ack the
+			// event. `event` is a stable key for log-based alerting.
+			slog.Default().Error("dispatch: checkout.session.completed refused to replace an existing, different stripe_subscription_id",
+				"event", "checkout_subscription_overwrite_refused",
+				"customer", obj.Customer, "event_subscription", obj.Subscription)
+			return nil
+		}
 	}
 
 	if keepStore {
@@ -118,7 +136,16 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 	if err := tx.WithContext(ctx).Where("stripe_customer_id = ?", obj.Customer).First(&sub).Error; err != nil {
 		return fmt.Errorf("dispatch: reload after update: %w", err)
 	}
-	if sub.Status != subscription.StatusSignup {
+	to := subscription.StatusTrialing
+	switch {
+	case sub.Status == subscription.StatusSignup:
+	case keepStore && obj.PaymentStatus == "paid" &&
+		(sub.Status == subscription.StatusExpired || sub.Status == subscription.StatusStoreClosed):
+		// Reopen: Checkout charged at once, and invoice.paid may already have
+		// been processed — while the row had no subscription id, so it could
+		// not activate the store. Do it here.
+		to = subscription.StatusActive
+	default:
 		// Already past signup (replay or out-of-order event). No transition needed.
 		return nil
 	}
@@ -128,8 +155,8 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 		Emitter:  d.emitter,
 		TenantID: sub.TenantID,
 		StoreID:  sub.StoreID,
-		From:     subscription.StatusSignup,
-		To:       subscription.StatusTrialing,
+		From:     sub.Status,
+		To:       to,
 		Actor:    "system:webhook:stripe",
 		Reason:   "checkout.session.completed",
 	})
@@ -137,6 +164,25 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 		return nil
 	}
 	return err
+}
+
+// deadSubscriptionID returns id when its Stripe subscription has ended
+// (canceled or incomplete_expired) and so may be replaced; "" when it is live,
+// unset, or cannot be read — a failed read keeps the refusal.
+func (d *Dispatcher) deadSubscriptionID(ctx context.Context, id *string) string {
+	if d.subs == nil || id == nil || *id == "" {
+		return ""
+	}
+	s, err := d.subs.GetSubscription(ctx, *id)
+	if err != nil {
+		slog.Default().Warn("dispatch: could not read the stored Stripe subscription; keeping it",
+			"subscription", *id, "err", err.Error())
+		return ""
+	}
+	if s.Status == "canceled" || s.Status == "incomplete_expired" {
+		return *id
+	}
+	return ""
 }
 
 // HandleCheckoutSessionCompletedForTesting exposes the checkout handler

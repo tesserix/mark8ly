@@ -31,7 +31,10 @@ async function forward(request: Request, { params }: Ctx): Promise<Response> {
   });
   if (res.status === 204) return new Response(null, { status: 204 });
   const body = await res.text();
-  return new Response(body, { status: res.status, headers: { "Content-Type": "application/json" } });
+  const out: Record<string, string> = { "Content-Type": "application/json" };
+  const retryAfter = res.headers.get("Retry-After");
+  if (retryAfter) out["Retry-After"] = retryAfter;
+  return new Response(body, { status: res.status, headers: out });
 }
 
 export const GET = forward;

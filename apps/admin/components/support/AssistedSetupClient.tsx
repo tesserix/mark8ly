@@ -31,22 +31,47 @@ type Job = UploadJob;
 const CONCURRENCY = 6;
 
 function RetentionNotice() {
+  const [open, setOpen] = useState(false);
   return (
-    <section aria-labelledby="retention-h" className="rounded-lg border border-border-subtle bg-[color:var(--moss-700)]/5 p-5">
-      <h2 id="retention-h" className="font-serif text-lg font-medium text-foreground">
-        What happens to the files you share
-      </h2>
-      <ol className="mt-3 space-y-2 text-sm text-foreground-secondary">
-        <li><strong>While your request is open:</strong> only the Mark8ly pre-sales and support team can download your files, to set up your store.</li>
-        <li><strong>When setup is marked complete:</strong> team access ends automatically.</li>
-        <li><strong>Next {RETAIN_DAYS} days:</strong> your files are kept in case we need to re-check the setup with you.</li>
-        <li><strong>Following {ARCHIVE_DAYS} days:</strong> they are archived, hidden from you and from the team.</li>
-        <li><strong>After that:</strong> everything is permanently deleted. Drafts you never send are deleted after {RETAIN_DAYS} days of inactivity.</li>
-      </ol>
-      <p className="mt-3 text-xs text-foreground-tertiary">
-        Do not include payment or bank details, card numbers, passwords or API keys. You set up payments and shipping yourself.
+    <section aria-label="File retention" className="rounded-lg border border-border-subtle bg-[color:var(--moss-700)]/5 p-4 text-sm">
+      <p className="text-foreground">
+        Your files are deleted {RETAIN_DAYS + ARCHIVE_DAYS} days after setup is complete.{" "}
+        <button type="button" aria-expanded={open} aria-controls="retention-details" onClick={() => setOpen((v) => !v)} className="text-[color:var(--moss-700)] underline">
+          Details
+        </button>
       </p>
+      {open && (
+        <ol id="retention-details" className="mt-3 list-decimal space-y-1 pl-5 text-foreground-secondary">
+          <li>While your request is open, only the Mark8ly pre-sales and support team can download your files, to set up your store.</li>
+          <li>When setup is marked complete, team access ends.</li>
+          <li>Your files are then kept for {RETAIN_DAYS} days, in case we need to re-check the setup with you.</li>
+          <li>They are archived for the following {ARCHIVE_DAYS} days, hidden from you and from the team, then permanently deleted.</li>
+          <li>Drafts you never send are deleted after {RETAIN_DAYS} days of inactivity.</li>
+        </ol>
+      )}
+      <p className="mt-2 text-xs text-foreground-tertiary">Do not include payment or bank details, card numbers, passwords or API keys.</p>
     </section>
+  );
+}
+
+const STEPS = ["Sent", "Accepted · setting up your store", "Complete"] as const;
+const STEP_INDEX = { requested: 0, in_progress: 1, completed: 2 } as const;
+
+function Progress({ current }: { current: number }) {
+  return (
+    <ol aria-label="Request progress" className="flex flex-col gap-2 text-sm sm:flex-row sm:gap-6">
+      {STEPS.map((label, i) => (
+        <li
+          key={label}
+          aria-current={i === current ? "step" : undefined}
+          className={i === current ? "font-medium text-foreground" : i < current ? "text-foreground-secondary" : "text-foreground-tertiary"}
+        >
+          <span aria-hidden>{i < current ? "✓ " : i === current ? "● " : "○ "}</span>
+          {label}
+          {i < current && <span className="sr-only"> (done)</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -208,44 +233,26 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   const busy = jobs.some((j) => j.state === "queued" || j.state === "uploading" || j.state === "retrying" || j.state === "finalizing");
 
   if (!open) {
-    const when = (d?: string) => (d ? new Date(d).toLocaleDateString() : "");
+    const day = (d?: string) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "");
+    const full = (d?: string) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+    const step = STEP_INDEX[req.status as keyof typeof STEP_INDEX] ?? 0;
+    const status =
+      req.status === "completed"
+        ? `Complete ${day(req.completed_at)} · ${req.files_deleted ? "files deleted" : `files deleted by ${full(req.files_removed_at)}`}`
+        : req.status === "in_progress"
+          ? `Sent ${day(req.requested_at)} · in progress`
+          : `Sent ${day(req.requested_at)} · waiting for our team to accept`;
     return (
       <div className="space-y-6">
-        {sent && (
-          <div role="status" className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-            <span aria-hidden className="mt-0.5 text-lg leading-none">✓</span>
-            <span><strong>Request sent.</strong> Our pre-sales and support team has been notified and will accept it shortly. You do not need to do anything else.</span>
-          </div>
-        )}
-        <section className="rounded-lg border border-border-subtle p-5">
-          {req.status === "completed" ? (
-            <>
-              <h2 className="font-serif text-lg font-medium text-foreground">Your assisted setup is complete</h2>
-              <p className="mt-2 text-sm text-foreground-secondary">
-                Completed on {when(req.completed_at)}. The team&apos;s access to your files has ended.{" "}
-                {req.files_deleted
-                  ? "Your uploaded files have been permanently deleted."
-                  : req.files_archived
-                    ? `Your files are archived and will be permanently deleted on ${when(req.files_removed_at)}.`
-                    : `Your files will be archived and permanently deleted by ${when(req.files_removed_at)}.`}
-              </p>
-            </>
-          ) : (
-            <>
-              <h2 className="font-serif text-lg font-medium text-foreground">
-                {req.status === "in_progress" ? "Our team accepted your request and is setting up your store" : "Waiting for our team to accept your request"}
-              </h2>
-              <p className="mt-2 text-sm text-foreground-secondary">
-                Sent on {when(req.requested_at)}. The request stays here until our team accepts and completes it. You will not need to do anything else. Your files can no longer be changed.
-              </p>
-            </>
-          )}
+        <section className="space-y-3 rounded-lg border border-border-subtle p-5">
+          <Progress current={step} />
+          <p role={sent ? "status" : undefined} className="text-sm text-foreground">{status}</p>
           {req.id && (
-            <p className="mt-3 text-sm text-foreground-secondary">
+            <p className="text-xs text-foreground-tertiary">
               Request ID <code className="select-all break-all">{req.id}</code>
             </p>
           )}
-          <p className="mt-3 text-sm text-foreground-secondary">
+          <p className="text-sm text-foreground-secondary">
             Assisted setup is available once per store. For anything else, <Link href="/support/platform" className="text-[color:var(--moss-700)] underline">contact Support</Link>.
           </p>
         </section>
@@ -259,8 +266,8 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
       <RetentionNotice />
 
       <section aria-labelledby="s1">
-        <h2 id="s1" className="font-serif text-lg font-medium text-foreground">1. Download the workbook and fill it in</h2>
-        <p className="mt-1 text-sm text-foreground-secondary">One Excel file with a tab for each part of your catalogue. Open the Start here tab first. It also works in Google Sheets.</p>
+        <h2 id="s1" className="font-serif text-lg font-medium text-foreground">1. Download the workbook</h2>
+        <p className="mt-1 text-sm text-foreground-secondary">Start with the Start here tab. Works in Google Sheets too.</p>
         <ul className="mt-3 divide-y divide-border-subtle rounded-lg border border-border-subtle">
           {TEMPLATE_FILES.map((t) => (
             <li key={t.file} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
@@ -272,16 +279,16 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
       </section>
 
       <section aria-labelledby="s2">
-        <h2 id="s2" className="font-serif text-lg font-medium text-foreground">2. Upload your filled workbook</h2>
-        <p className="mt-1 text-sm text-foreground-secondary">Your filled workbook (.xlsx, or .csv files if you prefer), up to 10 MB each.</p>
+        <h2 id="s2" className="font-serif text-lg font-medium text-foreground">2. Upload your workbook</h2>
+        <p className="mt-1 text-sm text-foreground-secondary">.xlsx or .csv, up to 10 MB each.</p>
         <input ref={dataInput} type="file" multiple accept=".csv,.xlsx" hidden onChange={(e) => { void runUploads(planDataFiles(Array.from(e.target.files ?? []))); e.target.value = ""; }} />
         <button type="button" disabled={!editable || busy} onClick={() => dataInput.current?.click()} className="mt-3 rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Choose workbook</button>
       </section>
 
       <section aria-labelledby="s3">
-        <h2 id="s3" className="font-serif text-lg font-medium text-foreground">3. Upload your images folder</h2>
+        <h2 id="s3" className="font-serif text-lg font-medium text-foreground">3. Upload your photos folder</h2>
         <p className="mt-1 text-sm text-foreground-secondary">
-          Pick one folder containing <code>products/&lt;product-handle&gt;/1.jpg</code>, <code>categories/&lt;category-handle&gt;.jpg</code>, <code>brand/logo.png</code> and <code>storefront/hero-1.jpg</code>. jpg, png, webp or gif, up to 15 MB each.
+          One folder: <code>products/&lt;handle&gt;/1.jpg</code>, <code>categories/&lt;handle&gt;.jpg</code>, <code>brand/logo.png</code>, <code>storefront/hero-1.jpg</code>. jpg, png, webp or gif, up to 15 MB each.
         </p>
         <input ref={imageInput} type="file" multiple hidden {...({ webkitdirectory: "" } as Record<string, string>)} onChange={(e) => { void runUploads(planImageFiles(Array.from(e.target.files ?? []))); e.target.value = ""; }} />
         <button type="button" disabled={!editable || busy} onClick={() => imageInput.current?.click()} className="mt-3 rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Choose images folder</button>
@@ -311,7 +318,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
       )}
 
       <section aria-labelledby="s5" className="space-y-3">
-        <h2 id="s5" className="font-serif text-lg font-medium text-foreground">4. Send to the Mark8ly team</h2>
+        <h2 id="s5" className="font-serif text-lg font-medium text-foreground">4. Send to our team</h2>
         <label className="block text-sm">
           <span className="text-foreground-secondary">Anything we should know? (optional)</span>
           <textarea value={note} maxLength={MAX_NOTE_CHARS} onChange={(e) => setNote(e.target.value)} rows={3} className="mt-1 w-full rounded border border-border-subtle p-2" />
@@ -320,7 +327,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />
           <span>{CONSENT_TEXT}</span>
         </label>
-        <p className="text-xs text-foreground-tertiary">You can send one request per store. After you send it, files cannot be changed.</p>
+        <p className="text-xs text-foreground-tertiary">One request per store. Files cannot be changed after sending.</p>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <button type="button" disabled={!editable || !consent || busy || submitting || (uploaded.length === 0 && note.trim() === "")} onClick={() => void submit()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
           {submitting ? "Sending…" : "Send request"}

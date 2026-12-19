@@ -16,7 +16,7 @@ export default async function AssistedSetupPage() {
     <AdminPage
       eyebrow="Support"
       title="Get help setting up your store"
-      description="Share your catalogue and images and our team will create and configure your store for you. You set up payments and shipping yourself."
+      description="Send us your catalogue and photos — we'll set up your store. You set up payments and shipping."
       readOnlyNotice={!editable && role ? <ReadOnlyNotice role={role} /> : undefined}
     >
       {currentStore ? (

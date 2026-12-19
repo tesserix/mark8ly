@@ -402,3 +402,24 @@ func TestManualDeliveryQuotesMerchantOptionsForLegacyCarrierStoreWithoutCallingC
 	require.Equal(t, "100.00", data[0]["price"])
 	require.Empty(t, r.carrier.calls)
 }
+
+// The carrier's checkout countries come from the store country's
+// supported_countries.shipping_carriers row, not a hard-coded list, so ShipStation shows for IE and NZ stores.
+func TestGetOptions_CarrierCountriesFollowSupportedCountriesRow(t *testing.T) {
+	r := setupOwnRig(t)
+	e := r.router(t, true)
+	get := func() []map[string]any {
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/options", nil))
+		return ratesData(t, rec)
+	}
+	data := get()
+	require.Len(t, data, 1)
+	require.Equal(t, "delhivery", data[0]["carrier"])
+	require.Equal(t, []any{r.store.CountryCode}, data[0]["supported_countries"], "row lists delhivery, so the store country is offered")
+
+	require.NoError(t, r.db.Exec(`UPDATE supported_countries SET shipping_carriers = '{}' WHERE country_code = 'SO'`).Error)
+	data = get()
+	require.Len(t, data, 1)
+	require.Empty(t, data[0]["supported_countries"], "carrier no longer listed for the country")
+}

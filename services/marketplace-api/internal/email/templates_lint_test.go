@@ -38,6 +38,9 @@ func TestBillingTemplates_NoMissingVariables(t *testing.T) {
 		"change":       "Stripe was connected",
 		"changed_by":   "sam@example.com",
 		"settings_url": "https://acme-admin.mark8ly.com/settings/payments",
+		// The keys merchantmail.AssistedSetupMailer sends.
+		"review_url":      "https://acme-admin.mark8ly.com/support/assisted-setup",
+		"auto_approve_on": "8 December 2026",
 	}
 
 	for _, key := range billingTemplateKeys {

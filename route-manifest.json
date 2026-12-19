@@ -139,6 +139,8 @@
         "POST /api/v1/admin/stores/:storeId/api-keys/:keyId/rotate",
         "POST /api/v1/admin/stores/:storeId/app-credentials/apple",
         "POST /api/v1/admin/stores/:storeId/app-credentials/google",
+        "POST /api/v1/admin/stores/:storeId/assisted-onboarding/approve",
+        "POST /api/v1/admin/stores/:storeId/assisted-onboarding/request-changes",
         "POST /api/v1/admin/stores/:storeId/assisted-onboarding/submit",
         "POST /api/v1/admin/stores/:storeId/assisted-onboarding/uploads",
         "POST /api/v1/admin/stores/:storeId/assisted-onboarding/uploads/:fileId/complete",

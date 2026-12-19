@@ -44,3 +44,9 @@ func TestOnlyNewOrdersAreMailed(t *testing.T) {
 	var nilMailer *NewOrderMailer
 	nilMailer.MailNotification(context.Background(), &notification.Notification{Type: notification.TypeNewOrder, ResourceID: &id})
 }
+
+func TestAssistedSetupMailerNeedsAClient(t *testing.T) {
+	if NewAssistedSetupMailer(nil, nil, "", nil) != nil {
+		t.Fatal("no mail client should give no mailer")
+	}
+}

@@ -33,6 +33,8 @@ func sampleVars() map[string]any {
 		"change":             "Stripe was connected",
 		"changed_by":         "sam@example.com",
 		"settings_url":       "https://acme-admin.mark8ly.com/settings/payments",
+		"review_url":         "https://acme-admin.mark8ly.com/support/assisted-setup",
+		"auto_approve_on":    "8 December 2026",
 	}
 }
 
@@ -41,8 +43,8 @@ func TestRegisterFallbacks_EveryKeyRenders(t *testing.T) {
 	email.RegisterFallbacks(loader)
 
 	keys := email.BillingTemplateKeys()
-	if len(keys) != 18 {
-		t.Fatalf("BillingTemplateKeys() has %d keys, want 18", len(keys))
+	if len(keys) != 20 {
+		t.Fatalf("BillingTemplateKeys() has %d keys, want 20", len(keys))
 	}
 
 	for _, key := range keys {
@@ -183,5 +185,36 @@ func TestTrialStartedBilled_LinksToBillingOnlyWithURL(t *testing.T) {
 	}
 	if strings.Contains(r.HTMLBody, `href=""`) || strings.Contains(r.HTMLBody, "Go to Billing") {
 		t.Errorf("emitted a broken or empty CTA")
+	}
+}
+
+var assistedSetupTemplates = []email.TemplateID{email.TemplateAssistedSetupReviewReady, email.TemplateAssistedSetupAutoApproved}
+
+// Owner review mail is short: at most three sentences, and one CTA to the assisted setup page.
+func TestAssistedSetupTemplates_ShortWithReviewLink(t *testing.T) {
+	loader := emailtemplates.NewLoader(nil)
+	email.RegisterFallbacks(loader)
+	for _, id := range assistedSetupTemplates {
+		r, err := loader.Render(context.Background(), string(id), sampleVars())
+		if err != nil {
+			t.Fatalf("Render(%s): %v", id, err)
+		}
+		if !strings.Contains(r.HTMLBody, `href="https://acme-admin.mark8ly.com/support/assisted-setup"`) {
+			t.Errorf("%s: html lacks the assisted setup link", id)
+		}
+		lines := strings.Split(strings.TrimSpace(r.TextBody), "\n\n")
+		body := strings.Join(lines[1:len(lines)-2], " ") // drop the heading, the link and the sign-off
+		if n := strings.Count(body, ". ") + strings.Count(body, "? ") + strings.Count(body, "! ") + 1; n > 3 {
+			t.Errorf("%s: %d sentences, want at most 3: %q", id, n, body)
+		}
+		vars := sampleVars()
+		vars["review_url"] = ""
+		r, err = loader.Render(context.Background(), string(id), vars)
+		if err != nil {
+			t.Fatalf("Render(%s): %v", id, err)
+		}
+		if strings.Contains(r.HTMLBody, `href=""`) {
+			t.Errorf("%s: emitted an empty CTA", id)
+		}
 	}
 }

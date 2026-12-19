@@ -1273,7 +1273,8 @@ func main() {
 					notifier = assistedonboarding.NewSlackNotifier(post, stage)
 				}
 			}
-			assistedSvc = assistedonboarding.NewService(assistedonboarding.NewRepository(conn), store, notifier, log)
+			assistedSvc = assistedonboarding.NewService(assistedonboarding.NewRepository(conn), store, notifier, log).
+				WithOwnerMail(merchantmail.NewAssistedSetupMailer(conn, billingEmailClient, cfg.AdminBaseURLTemplate, log))
 			assistedHandler = admin.NewAssistedOnboardingHandler(assistedSvc, log)
 		} else {
 			log.Warn("assisted onboarding: no private bucket configured, feature disabled")
@@ -2438,7 +2439,7 @@ func main() {
 	if assistedSvc != nil && cfg.RunWorkers && (m == mode.Admin || m == mode.Both) {
 		go assistedSvc.RunNoticeWorker(workerCtx)
 		_ = assistedSvc.StartRetentionWorker(workerCtx, 6*time.Hour)
-		log.Info("assisted onboarding: retention worker started (6h interval)")
+		log.Info("assisted onboarding: retention and auto-approve worker started (6h interval)")
 	}
 
 	// Loyalty point expiry worker — runs daily, admin/both modes only.

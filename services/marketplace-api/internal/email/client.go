@@ -70,6 +70,10 @@ const (
 	// TemplatePaymentSettingsChanged tells the account owner that someone on
 	// the team changed where customer payments go.
 	TemplatePaymentSettingsChanged TemplateID = "payment_settings_changed"
+	// Assisted setup owner review (#1440): staff finished the setup, and an
+	// unanswered review was approved after seven days.
+	TemplateAssistedSetupReviewReady  TemplateID = "assisted_setup_review_ready"
+	TemplateAssistedSetupAutoApproved TemplateID = "assisted_setup_auto_approved"
 )
 
 // Client is the narrow interface every caller uses.

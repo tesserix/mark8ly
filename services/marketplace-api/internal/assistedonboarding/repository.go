@@ -2,10 +2,12 @@ package assistedonboarding
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -47,6 +49,10 @@ type Repository interface {
 	StoreInfo(ctx context.Context, storeID string) (StoreInfo, error)
 	List(ctx context.Context, status string, limit, offset int) ([]Summary, int64, error)
 	UpdateStaff(ctx context.Context, id, from, to, staffNote, assignee string) (bool, error)
+	// Review applies an owner decision from ready_for_review with its audit row; an empty actor is the system.
+	// change appends a note and must keep the request within MaxChangeRounds. False means the state moved on.
+	Review(ctx context.Context, req Request, to string, change *ChangeRequest, actor string, at time.Time) (bool, error)
+	DueForAutoApprove(ctx context.Context, reviewRequestedBefore time.Time, limit int) ([]Request, error)
 }
 
 type gormRepository struct{ db *gorm.DB }
@@ -85,7 +91,7 @@ func (r *gormRepository) GetByID(ctx context.Context, id string) (*Request, erro
 }
 
 func (r *gormRepository) GetOrCreateDraft(ctx context.Context, tenantID, storeID, userID string) (*Request, error) {
-	req := Request{TenantID: tenantID, StoreID: storeID, RequestedBy: userID, Status: StatusDraft}
+	req := Request{TenantID: tenantID, StoreID: storeID, RequestedBy: userID, Status: StatusDraft, ChangeRequests: []ChangeRequest{}}
 	err := r.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&req).Error
 	if err != nil {
 		return nil, fmt.Errorf("assistedonboarding: create draft: %w", err)
@@ -215,8 +221,8 @@ func (r *gormRepository) List(ctx context.Context, status string, limit, offset 
 func (r *gormRepository) UpdateStaff(ctx context.Context, id, from, to, staffNote, assignee string) (bool, error) {
 	now := time.Now().UTC()
 	fields := map[string]any{"status": to, "staff_note": staffNote, "assignee": assignee, "updated_at": now}
-	if to == StatusCompleted {
-		fields["completed_at"] = now
+	if to == StatusReadyForReview {
+		fields["review_requested_at"] = now
 	}
 	res := r.db.WithContext(ctx).Model(&Request{}).Where("id = ? AND status = ?", id, from).Updates(fields)
 	if res.Error != nil {
@@ -267,4 +273,59 @@ func (r *gormRepository) MarkPurged(ctx context.Context, requestID string, at ti
 
 func (r *gormRepository) DeleteDraft(ctx context.Context, requestID string) error {
 	return r.db.WithContext(ctx).Where("id = ? AND status = ?", requestID, StatusDraft).Delete(&Request{}).Error
+}
+
+var reviewActions = map[string]string{
+	StatusCompleted:        "assisted_onboarding.approved",
+	StatusChangesRequested: "assisted_onboarding.changes_requested",
+}
+
+func (r *gormRepository) Review(ctx context.Context, req Request, to string, change *ChangeRequest, actor string, at time.Time) (bool, error) {
+	action, ok := reviewActions[to]
+	if !ok {
+		return false, fmt.Errorf("assistedonboarding: review to %q", to)
+	}
+	actorType := "user"
+	var actorID *string // audit_logs.actor_user_id is a UUID; other identities stay out of it
+	if _, err := uuid.Parse(actor); err == nil {
+		actorID = &actor
+	}
+	if actor == "" {
+		actorType, action = "system", "assisted_onboarding.auto_approved"
+	}
+	var applied bool
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		q := tx.Model(&Request{}).Where("id = ? AND tenant_id = ? AND store_id = ? AND status = ?",
+			req.ID, req.TenantID, req.StoreID, StatusReadyForReview)
+		fields := map[string]any{"status": to, "updated_at": at}
+		if to == StatusCompleted {
+			fields["completed_at"] = at
+		}
+		if change != nil {
+			q = q.Where("jsonb_array_length(change_requests) < ?", MaxChangeRounds)
+			item, err := json.Marshal([]ChangeRequest{*change})
+			if err != nil {
+				return err
+			}
+			fields["change_requests"] = gorm.Expr("change_requests || ?::jsonb", string(item))
+		}
+		res := q.Updates(fields)
+		if res.Error != nil || res.RowsAffected != 1 {
+			return res.Error
+		}
+		applied = true
+		// The note stays on the request only, as the merchant note does on submission.
+		return tx.Exec(`INSERT INTO audit_logs(tenant_id, store_id, actor_type, actor_user_id, action, resource_type, resource_id, metadata, created_at)
+			VALUES (?, ?, ?, ?::uuid, ?, 'assisted_onboarding_request', ?, jsonb_build_object('from', ?::text, 'to', ?::text, 'change_round',
+			        (SELECT jsonb_array_length(change_requests) FROM assisted_onboarding_requests WHERE id = ?)), ?)`,
+			req.TenantID, req.StoreID, actorType, actorID, action, req.ID, StatusReadyForReview, to, req.ID, at).Error
+	})
+	if err != nil {
+		return false, fmt.Errorf("assistedonboarding: review: %w", err)
+	}
+	return applied, nil
+}
+
+func (r *gormRepository) DueForAutoApprove(ctx context.Context, before time.Time, limit int) ([]Request, error) {
+	return r.due(ctx, "status = 'ready_for_review' AND review_requested_at <= ?", before, limit)
 }

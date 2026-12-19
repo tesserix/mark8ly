@@ -1,0 +1,540 @@
+{
+  "version": "2026-12",
+  "sheets": {
+    "Categories": {
+      "api": "POST categories",
+      "columns": [
+        {
+          "header": "Category code *",
+          "required": true,
+          "help": "Short lowercase code: letters, digits and dashes, e.g. shirts. Used to link products to this category."
+        },
+        {
+          "header": "Category name *",
+          "required": true,
+          "help": "What shoppers see, e.g. Shirts."
+        },
+        {
+          "header": "Parent category code",
+          "required": false,
+          "help": "Leave blank for a top-level category. Otherwise pick the parent from the list."
+        },
+        {
+          "header": "Description",
+          "required": false,
+          "help": "Optional short description."
+        },
+        {
+          "header": "Image file name",
+          "required": false,
+          "help": "Optional. File name of the category image, e.g. shirts.jpg, placed in the images/categories folder."
+        }
+      ]
+    },
+    "Products": {
+      "api": "POST products (one product per Product code, one variant per row)",
+      "columns": [
+        {
+          "header": "Product code *",
+          "required": true,
+          "help": "Short lowercase code for the product, e.g. blue-shirt. Repeat it on every row (variant) of the same product."
+        },
+        {
+          "header": "Product title *",
+          "required": true,
+          "help": "Repeat on every row of the same product."
+        },
+        {
+          "header": "Description",
+          "required": false,
+          "help": "Repeat on every row of the same product."
+        },
+        {
+          "header": "Category *",
+          "required": true,
+          "help": "Pick from the list. The list comes from the Categories tab."
+        },
+        {
+          "header": "Status *",
+          "required": true,
+          "help": "active = on sale, draft = hidden."
+        },
+        {
+          "header": "Brand / vendor",
+          "required": false,
+          "help": "Optional."
+        },
+        {
+          "header": "Tags",
+          "required": false,
+          "help": "Optional. Separate with semicolons, e.g. summer;linen."
+        },
+        {
+          "header": "Option 1 name",
+          "required": false,
+          "help": "e.g. Size. Leave blank if the product has no variants."
+        },
+        {
+          "header": "Option 1 value",
+          "required": false,
+          "help": "e.g. M."
+        },
+        {
+          "header": "Option 2 name",
+          "required": false,
+          "help": "e.g. Colour. Optional."
+        },
+        {
+          "header": "Option 2 value",
+          "required": false,
+          "help": "e.g. Blue."
+        },
+        {
+          "header": "SKU *",
+          "required": true,
+          "help": "A unique stock code for this variant. Every row needs its own SKU."
+        },
+        {
+          "header": "Price *",
+          "required": true,
+          "help": "Selling price, numbers only, no currency symbol."
+        },
+        {
+          "header": "Compare-at price",
+          "required": false,
+          "help": "Optional. Original price shown struck through."
+        },
+        {
+          "header": "Cost per item",
+          "required": false,
+          "help": "Optional. What it costs you. Never shown to shoppers."
+        },
+        {
+          "header": "Weight (grams)",
+          "required": false,
+          "help": "Optional, whole number."
+        },
+        {
+          "header": "Barcode",
+          "required": false,
+          "help": "Optional."
+        }
+      ]
+    },
+    "Warehouses": {
+      "api": "POST warehouses",
+      "columns": [
+        {
+          "header": "Warehouse name *",
+          "required": true,
+          "help": "Any name you will recognise, e.g. Main warehouse."
+        },
+        {
+          "header": "Address line 1 *",
+          "required": true,
+          "help": "Where you ship from."
+        },
+        {
+          "header": "Address line 2",
+          "required": false,
+          "help": "Optional."
+        },
+        {
+          "header": "City *",
+          "required": true,
+          "help": ""
+        },
+        {
+          "header": "State / region",
+          "required": false,
+          "help": ""
+        },
+        {
+          "header": "Postcode *",
+          "required": true,
+          "help": ""
+        },
+        {
+          "header": "Country code *",
+          "required": true,
+          "help": "Two letters, e.g. AU, IN, US."
+        },
+        {
+          "header": "Contact name",
+          "required": false,
+          "help": "Optional."
+        },
+        {
+          "header": "Contact phone",
+          "required": false,
+          "help": "Optional."
+        }
+      ]
+    },
+    "Stock": {
+      "api": "per-variant stock at a warehouse",
+      "columns": [
+        {
+          "header": "SKU *",
+          "required": true,
+          "help": "Pick from the list. The list comes from the Products tab."
+        },
+        {
+          "header": "Warehouse *",
+          "required": true,
+          "help": "Pick from the list. The list comes from the Warehouses tab."
+        },
+        {
+          "header": "Quantity on hand *",
+          "required": true,
+          "help": "Whole number, 0 or more."
+        }
+      ]
+    },
+    "Discounts": {
+      "api": "POST coupons",
+      "columns": [
+        {
+          "header": "Discount code *",
+          "required": true,
+          "help": "What shoppers type at checkout, e.g. WELCOME10."
+        },
+        {
+          "header": "Type *",
+          "required": true,
+          "help": "percentage or fixed amount."
+        },
+        {
+          "header": "Value *",
+          "required": true,
+          "help": "10 means 10% or 10 off, depending on Type."
+        },
+        {
+          "header": "Applies to *",
+          "required": true,
+          "help": "everything, one category or one product."
+        },
+        {
+          "header": "Category or product code",
+          "required": false,
+          "help": "Only if Applies to is category or product. Type the code."
+        },
+        {
+          "header": "Minimum purchase",
+          "required": false,
+          "help": "Optional."
+        },
+        {
+          "header": "Starts on",
+          "required": false,
+          "help": "Optional date, e.g. 2027-01-01."
+        },
+        {
+          "header": "Ends on",
+          "required": false,
+          "help": "Optional date."
+        },
+        {
+          "header": "Usage limit",
+          "required": false,
+          "help": "Optional. Total times it can be used."
+        }
+      ]
+    },
+    "Policies": {
+      "api": "PUT branding (return_policy)",
+      "columns": [
+        {
+          "header": "Policy *",
+          "required": true,
+          "help": "Pick from the list. Today a store has one policy: its return policy."
+        },
+        {
+          "header": "Policy text *",
+          "required": true,
+          "help": "Plain text, no HTML, up to 8,000 characters. Shown on your storefront at /policies/returns and linked from the footer."
+        }
+      ]
+    },
+    "Storefront": {
+      "api": "PUT branding; images via POST branding/upload-url (kind logo|favicon|hero|aside)",
+      "columns": [
+        "Group",
+        "Setting",
+        "Your value",
+        "Help",
+        "Field name"
+      ],
+      "settings": [
+        {
+          "group": "Identity",
+          "setting": "Logo file",
+          "field": "logo_url",
+          "kind": "file",
+          "help": "File under images/brand/, e.g. brand/logo.png. png, jpg, webp or svg."
+        },
+        {
+          "group": "Identity",
+          "setting": "Favicon file",
+          "field": "favicon_url",
+          "kind": "file",
+          "help": "Small square icon under images/brand/, e.g. brand/favicon.png."
+        },
+        {
+          "group": "Identity",
+          "setting": "Tagline",
+          "field": "tagline",
+          "kind": "text:200",
+          "help": "One short line under your store name. Up to 200 characters."
+        },
+        {
+          "group": "Identity",
+          "setting": "Support email",
+          "field": "support_email",
+          "kind": "text:255",
+          "help": "Where customers write to you. Shown on the storefront."
+        },
+        {
+          "group": "Announcement bar",
+          "setting": "Show the announcement bar",
+          "field": "announcement_active",
+          "kind": "yesno",
+          "help": "yes or no."
+        },
+        {
+          "group": "Announcement bar",
+          "setting": "Announcement text",
+          "field": "announcement_text",
+          "kind": "text:300",
+          "help": "Up to 300 characters."
+        },
+        {
+          "group": "Announcement bar",
+          "setting": "Announcement link",
+          "field": "announcement_link",
+          "kind": "url",
+          "help": "Optional. Starts with https:// or /."
+        },
+        {
+          "group": "Announcement bar",
+          "setting": "Announcement colour",
+          "field": "announcement_bg",
+          "kind": "hex",
+          "help": "Optional colour as #RRGGBB."
+        },
+        {
+          "group": "Theme",
+          "setting": "Page background colour",
+          "field": "color_background",
+          "kind": "hex",
+          "help": "Colour as #RRGGBB."
+        },
+        {
+          "group": "Theme",
+          "setting": "Text colour",
+          "field": "color_text",
+          "kind": "hex",
+          "help": "Colour as #RRGGBB. Keep it readable against the background."
+        },
+        {
+          "group": "Theme",
+          "setting": "Accent colour",
+          "field": "color_accent",
+          "kind": "hex",
+          "help": "Colour as #RRGGBB."
+        },
+        {
+          "group": "Theme",
+          "setting": "Button colour",
+          "field": "color_button_bg",
+          "kind": "hex",
+          "help": "Colour as #RRGGBB."
+        },
+        {
+          "group": "Theme",
+          "setting": "Button text colour",
+          "field": "color_button_text",
+          "kind": "hex",
+          "help": "Colour as #RRGGBB."
+        },
+        {
+          "group": "Theme",
+          "setting": "Heading font",
+          "field": "heading_font",
+          "kind": "list:fonts",
+          "help": "Pick from the list."
+        },
+        {
+          "group": "Theme",
+          "setting": "Body font",
+          "field": "body_font",
+          "kind": "list:fonts",
+          "help": "Pick from the list."
+        },
+        {
+          "group": "Theme",
+          "setting": "Layout",
+          "field": "layout_variant",
+          "kind": "list:layouts",
+          "help": "Pick from the list."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Show the hero banner",
+          "field": "hero.enabled",
+          "kind": "yesno",
+          "help": "yes or no."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Hero image file",
+          "field": "hero.image_url",
+          "kind": "file",
+          "help": "File under images/storefront/, e.g. storefront/hero-1.jpg. jpg, png or webp, no SVG."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Small heading above the title",
+          "field": "hero.eyebrow",
+          "kind": "text:80",
+          "help": "Up to 80 characters."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Hero title",
+          "field": "hero.heading",
+          "kind": "text:200",
+          "help": "Up to 200 characters."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Hero subtitle",
+          "field": "hero.subheading",
+          "kind": "text:400",
+          "help": "Up to 400 characters."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Main button label",
+          "field": "hero.cta_label",
+          "kind": "text:60",
+          "help": "Up to 60 characters."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Main button link",
+          "field": "hero.cta_url",
+          "kind": "url",
+          "help": "Starts with https:// or /."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Second button label",
+          "field": "hero.cta_secondary_label",
+          "kind": "text:60",
+          "help": "Optional. Up to 60 characters."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Second button link",
+          "field": "hero.cta_secondary_url",
+          "kind": "url",
+          "help": "Optional. Starts with https:// or /."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Side image file",
+          "field": "hero.aside_image_url",
+          "kind": "file",
+          "help": "Optional picture beside the hero, e.g. storefront/hero-aside.jpg."
+        },
+        {
+          "group": "Homepage hero banner",
+          "setting": "Side image description",
+          "field": "hero.aside_image_alt",
+          "kind": "text:200",
+          "help": "Describe the side image for screen readers."
+        },
+        {
+          "group": "Footer",
+          "setting": "Footer tagline",
+          "field": "footer_tagline",
+          "kind": "text:300",
+          "help": "Up to 300 characters."
+        },
+        {
+          "group": "Footer",
+          "setting": "Copyright line",
+          "field": "footer_copyright",
+          "kind": "text:200",
+          "help": "Up to 200 characters."
+        },
+        {
+          "group": "Footer",
+          "setting": "Instagram link",
+          "field": "social_instagram",
+          "kind": "url",
+          "help": "Full https:// link."
+        },
+        {
+          "group": "Footer",
+          "setting": "Facebook link",
+          "field": "social_facebook",
+          "kind": "url",
+          "help": "Full https:// link."
+        },
+        {
+          "group": "Footer",
+          "setting": "X (Twitter) link",
+          "field": "social_twitter",
+          "kind": "url",
+          "help": "Full https:// link."
+        },
+        {
+          "group": "Footer",
+          "setting": "TikTok link",
+          "field": "social_tiktok",
+          "kind": "url",
+          "help": "Full https:// link."
+        },
+        {
+          "group": "Footer",
+          "setting": "YouTube link",
+          "field": "social_youtube",
+          "kind": "url",
+          "help": "Full https:// link."
+        },
+        {
+          "group": "Search and sharing",
+          "setting": "Page title pattern",
+          "field": "seo_title_template",
+          "kind": "text:200",
+          "help": "Use %s where the page name goes, e.g. %s | Acme Apparel."
+        },
+        {
+          "group": "Search and sharing",
+          "setting": "Default description",
+          "field": "seo_default_description",
+          "kind": "text:300",
+          "help": "Shown in search results. Up to 300 characters."
+        },
+        {
+          "group": "Search and sharing",
+          "setting": "Twitter / X handle",
+          "field": "seo_twitter_handle",
+          "kind": "text:50",
+          "help": "Like @acmeapparel."
+        },
+        {
+          "group": "Search and sharing",
+          "setting": "AI crawlers",
+          "field": "seo_ai_policy",
+          "kind": "list:ai",
+          "help": "allow, deny, or training-only-denied."
+        }
+      ],
+      "dotted_fields": "hero.* fields are nested under homepage_content.hero",
+      "not_covered": "Homepage content blocks, footer link columns, extra pages, custom CSS, SEO code snippets and the image watermark are not in this workbook; ask the team if you need them."
+    }
+  }
+}

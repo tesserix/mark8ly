@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { revision } from './dev-migration-task.mjs';
+import { revision } from './migration-task.mjs';
 
 const account = '737498657979';
 const cluster = 'mark8ly-development-ClusterCluster-fixture';
@@ -28,4 +28,16 @@ test('rejects foreign task, image, mutable tag, and changed command or secret', 
   assert.throws(() => revision(definition, 'mark8ly-production-ClusterCluster-fixture', task, image));
   for (const change of [{command:['other']}, {secrets:[]}, {entryPoint:['other']}])
     assert.throws(() => revision({...definition, containerDefinitions:[{...definition.containerDefinitions[0], ...change}]}, cluster, task, image));
+});
+
+test('production uses its own migration floor and refuses cross-stage inputs', () => {
+  const prodCluster = 'mark8ly-production-ClusterCluster-fixture';
+  const prodImage = image.replace(account, '838547582458');
+  const prod = JSON.parse(JSON.stringify(definition).replaceAll(account, '838547582458').replaceAll('development','production'));
+  const next = revision(prod, prodCluster, task, prodImage, 'production');
+  assert.deepEqual(next.containerDefinitions[0].environment, [{name:'MIGRATION_MIN_VERSION',value:'207'}]);
+  assert.throws(() => revision(prod, prodCluster, task, image, 'production'));
+  assert.throws(() => revision(prod, prodCluster, task, prodImage, 'development'));
+  prod.containerDefinitions[0].secrets = definition.containerDefinitions[0].secrets;
+  assert.throws(() => revision(prod, prodCluster, task, prodImage, 'production'));
 });

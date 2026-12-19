@@ -271,7 +271,7 @@ export function ShippingSettingsClient({
         {editable ? (
           <ShippingConfigForm
             provider={carrier}
-            easyshipMode={supported.easyship_mode}
+            easyshipMode={supported.easyship_mode} easyshipLivePilot={supported.easyship_live_pilot}
             existing={cfg}
             warehouses={warehouses}
           />
@@ -286,7 +286,7 @@ export function ShippingSettingsClient({
 
   const easyship = configByCarrier.get("easyship");
   if (supported.easyship_mode && supported.shipping_carriers.includes("easyship")) {
-    const mode = supported.easyship_mode === "test" ? "Test mode" : "Live mode";
+    const mode = (easyship?.mode ?? supported.easyship_mode) === "test" ? "Test mode" : "Live mode";
     const state = !easyship
       ? "Connect your account to show courier prices at checkout."
       : easyship.enabled
@@ -298,7 +298,7 @@ export function ShippingSettingsClient({
       summary: mode + " · " + state,
       status: easyship?.enabled ? "done" : "optional",
       body: easyship ? carrierCard("easyship") : editable ? (
-        <ShippingConfigForm provider="easyship" easyshipMode={supported.easyship_mode} warehouses={warehouses} />
+        <ShippingConfigForm provider="easyship" easyshipMode={supported.easyship_mode} easyshipLivePilot={supported.easyship_live_pilot} warehouses={warehouses} />
       ) : (
         <p className="text-sm text-foreground-secondary">Ask a store owner or admin to connect Easyship.</p>
       ),

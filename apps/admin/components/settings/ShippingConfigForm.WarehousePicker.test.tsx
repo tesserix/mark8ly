@@ -214,3 +214,14 @@ it.each(["test", "live"] as const)("enables a new Easyship connection in %s mode
   await saveForm(user);
   expect(saveShippingConfig.mock.calls[0][1]).toMatchObject({mode, is_active: true});
 });
+
+it("requires a separate credential when switching the demo store to live Easyship", async () => {
+  const user = userEvent.setup();
+  render(<ShippingConfigForm provider="easyship" easyshipMode="test" easyshipLivePilot existing={{mode:"test", enabled:true} as ShippingConfig} warehouses={[warehouse()]} />);
+  await user.type(screen.getByLabelText("Easyship sandbox token"), "sandbox-example");
+  await user.click(screen.getByRole("checkbox", {name:/Use live Easyship/}));
+  expect(screen.getByLabelText("Easyship production token")).toHaveValue("");
+  expect(screen.getByRole("button", {name:"Save configuration"})).toBeDisabled();
+  await saveForm(user);
+  expect(saveShippingConfig.mock.calls[0][1]).toMatchObject({mode:"live"});
+});

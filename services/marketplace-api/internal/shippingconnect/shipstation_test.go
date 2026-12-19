@@ -39,3 +39,26 @@ func TestEasyshipProvisioner(t *testing.T) {
 	require.False(t, carriersecrets.EasyshipReferenceMatches(ref, in.TenantID, in.TenantID))
 	require.False(t, carriersecrets.StationReferenceMatches(ref, in.TenantID, in.StoreID))
 }
+
+func TestEasyshipLivePilot(t *testing.T) {
+	const tenant = "a8734fc0-79af-4cfd-8649-1a326dee1ca3"
+	const store = "7b34fdba-71aa-4585-879c-1a6fa45022e6"
+	const other = "11111111-1111-4111-8111-111111111111"
+	for _, tc := range []struct {
+		tenant, store string
+		allowed       bool
+	}{{other, store, false}, {tenant, other, false}, {tenant, store, true}} {
+		api := &parameterAPI{}
+		p := StationWriter{Target: carriersecrets.Development, Easyship: api}
+		in := Input{Easyship: true, TenantID: tc.tenant, StoreID: tc.store, GrantID: other, APIKey: "prod_" + "synthetic"}
+		require.Equal(t, tc.allowed, p.Connect(t.Context(), in).Status == "ready")
+		if !tc.allowed {
+			require.Nil(t, api.input)
+		} else {
+			require.Contains(t, aws.ToString(api.input.Name), "/development/tenants/"+tenant+"/shipping/"+store+"/easyship/")
+		}
+		p.Target = carriersecrets.Production
+		in.APIKey = "sand_" + "synthetic"
+		require.Equal(t, "invalid_request", p.Connect(t.Context(), in).Error)
+	}
+}

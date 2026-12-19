@@ -22,7 +22,7 @@ func (h *ShippingSettingsHandler) prepareEasyship(c *gin.Context, store *stores.
 	if h.stationConnector == nil || h.stationTarget.Account() == "" {
 		return fail(503, "Easyship setup is unavailable.")
 	}
-	if req.Mode != h.stationTarget.Mode() || req.SecretKey != "" || req.PublishWarehouse {
+	if !h.stationTarget.AllowsEasyship(store.TenantID, store.ID, req.Mode) || req.SecretKey != "" || req.PublishWarehouse {
 		return fail(400, "Use the Easyship access token for this environment.")
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 22*time.Second)

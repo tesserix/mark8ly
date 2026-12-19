@@ -6,6 +6,16 @@ order: 5
 
 Use a development store to check a shipping quote, a test payment and an unpaid Easyship shipment. You need store owner or admin access, an Easyship account and a test payment gateway. Keep the production token out of this test.
 
+## New Demo Store live test
+
+Only New Demo Store on development can switch modes. Other development stores use the sandbox. Production stores connect their own live accounts.
+
+1. Create a separate Easyship API connection for this test. Grant rates and shipment read and write access only. Keep the sandbox token available in your secure account.
+2. Check your real pickup location, item category, packed dimensions and weight. Open **Settings → Shipping → Easyship → Edit**. Select **Use live Easyship for New Demo Store**, paste the separate production token in the password field and save.
+3. At checkout, choose a real Easyship quote with a test payment. Confirm the service, currency, fee and tax. Use only an approved recipient and address.
+4. Send the paid test order once. Match its M8- reference in **Easyship → Shipments → To Ship**. Leave it unpaid. Do not buy postage or schedule a pickup.
+5. To return to the sandbox, clear the live checkbox and re-enter the sandbox token. Export orders only in the mode used at checkout.
+
 ## Where can I ship from?
 
 Easyship offers pre-negotiated services in Australia, Belgium, Canada, France, Germany, Hong Kong, the Netherlands, New Zealand, Singapore, the United Kingdom and the United States.

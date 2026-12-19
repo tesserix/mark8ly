@@ -1255,7 +1255,9 @@ func main() {
 			WithSecretStore(carrierSecretStore).
 			// Registers the store's Stripe webhook on save so a merchant
 			// can receive payment updates before accepting checkout.
-			WithStripeWebhookProvisioner(stripewebhook.New(), cfg.PublicAPIBaseURL)
+			WithStripeWebhookProvisioner(stripewebhook.New(), cfg.PublicAPIBaseURL).
+			// Admins may change payments too, so the owner hears about every change.
+			WithOwnerAlerts(billingEmailClient, cfg.AdminBaseURLTemplate)
 		// The OAuth redirect lands on the canonical admin host of this stage's
 		// base domain (WEBAUTHN_RP_ID is that base on every AWS stage).
 		if cfg.StripeConnectEnabled() && cfg.WebAuthnRPID != "" {

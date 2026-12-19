@@ -60,8 +60,9 @@ var billingSubjects = map[TemplateID]string{
 	TemplateMigrationFastPathApproved: `Your migration request for {{.store_name}} is approved`,
 	TemplateMigrationFastPathRejected: `We could not approve the migration request for {{.store_name}}`,
 
-	TemplateSubscriptionCancelled: `Your {{.store_name}} plan is cancelled{{if .ends_on}} from {{.ends_on}}{{end}}`,
-	TemplateNewOrder:              `New order {{.order_number}} on {{.store_name}}`,
+	TemplateSubscriptionCancelled:  `Your {{.store_name}} plan is cancelled{{if .ends_on}} from {{.ends_on}}{{end}}`,
+	TemplateNewOrder:               `New order {{.order_number}} on {{.store_name}}`,
+	TemplatePaymentSettingsChanged: `Payment settings changed on {{.store_name}}`,
 }
 
 // --- HTML fragments -------------------------------------------------
@@ -160,6 +161,11 @@ var billingHTMLFragments = map[TemplateID]string{
 <p><strong>{{.store_name}}</strong> received order <strong>{{.order_number}}</strong>{{if .order_total}} for <strong>{{.order_total}}</strong>{{end}}.</p>
 <p>Open it to pack and ship it.</p>
 {{if .order_url}}` + ctaOpen + `{{.order_url}}` + ctaMid + `View the order` + ctaClose + `{{end}}`,
+
+	TemplatePaymentSettingsChanged: `<h1 ` + h1 + `>Your payment settings changed</h1>
+<p>{{.change}} on <strong>{{.store_name}}</strong>{{if .changed_by}} by {{.changed_by}}{{end}}.</p>
+<p>This decides where your customers' payments go. If you did not expect it, check Settings → Payments and your team list now.</p>
+{{if .settings_url}}` + ctaOpen + `{{.settings_url}}` + ctaMid + `Review payment settings` + ctaClose + `{{end}}`,
 }
 
 // --- text fragments -------------------------------------------------
@@ -314,6 +320,16 @@ Mark8ly`,
 Open it to pack and ship it.{{if .order_url}}
 
 View the order: {{.order_url}}{{end}}
+
+Mark8ly`,
+
+	TemplatePaymentSettingsChanged: `Your payment settings changed
+
+{{.change}} on {{.store_name}}{{if .changed_by}} by {{.changed_by}}{{end}}.
+
+This decides where your customers' payments go. If you did not expect it, check Settings → Payments and your team list now.{{if .settings_url}}
+
+Review payment settings: {{.settings_url}}{{end}}
 
 Mark8ly`,
 }

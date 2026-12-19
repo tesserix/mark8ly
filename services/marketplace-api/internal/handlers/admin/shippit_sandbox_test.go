@@ -37,7 +37,7 @@ func TestShippitSandboxRequiresExactTenantStoreAndWarehouseConfiguration(t *test
 	}
 }
 
-func TestShippitSandboxRouteRequiresOwner(t *testing.T) {
+func TestShippitSandboxRouteRequiresAdmin(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, role := range []authz.Role{authz.RoleOwner, authz.RoleAdmin, authz.RoleStaff, authz.RoleViewer} {
 		t.Run(string(role), func(t *testing.T) {
@@ -53,7 +53,7 @@ func TestShippitSandboxRouteRequiresOwner(t *testing.T) {
 			req.Header.Set("Content-Type", "application/json")
 			out := httptest.NewRecorder()
 			r.ServeHTTP(out, req)
-			if role == authz.RoleOwner {
+			if role == authz.RoleOwner || role == authz.RoleAdmin {
 				require.Equal(t, http.StatusServiceUnavailable, out.Code, out.Body.String())
 			} else {
 				require.Equal(t, http.StatusNotFound, out.Code, out.Body.String())

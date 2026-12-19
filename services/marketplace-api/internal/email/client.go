@@ -67,6 +67,9 @@ const (
 	// date access ends.
 	TemplateNewOrder              TemplateID = "merchant_new_order"
 	TemplateSubscriptionCancelled TemplateID = "subscription_cancelled"
+	// TemplatePaymentSettingsChanged tells the account owner that someone on
+	// the team changed where customer payments go.
+	TemplatePaymentSettingsChanged TemplateID = "payment_settings_changed"
 )
 
 // Client is the narrow interface every caller uses.

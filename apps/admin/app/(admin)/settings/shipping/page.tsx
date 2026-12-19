@@ -57,7 +57,7 @@ export default async function ShippingSettingsPage() {
           storeId={currentStore.id}
           userId={userId}
           tenantId={tenantId}
-          owner={role === "owner"}
+          owner={editable}
           editable={editable}
           storeCountry={(currentStore.country_code ?? "").toUpperCase()}
         />

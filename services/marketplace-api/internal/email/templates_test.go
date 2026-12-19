@@ -30,6 +30,9 @@ func sampleVars() map[string]any {
 		"order_number":       "ORD-1042",
 		"order_total":        "AUD 48.00",
 		"order_url":          "https://acme-admin.mark8ly.com/orders/1",
+		"change":             "Stripe was connected",
+		"changed_by":         "sam@example.com",
+		"settings_url":       "https://acme-admin.mark8ly.com/settings/payments",
 	}
 }
 
@@ -38,8 +41,8 @@ func TestRegisterFallbacks_EveryKeyRenders(t *testing.T) {
 	email.RegisterFallbacks(loader)
 
 	keys := email.BillingTemplateKeys()
-	if len(keys) != 17 {
-		t.Fatalf("BillingTemplateKeys() has %d keys, want 17", len(keys))
+	if len(keys) != 18 {
+		t.Fatalf("BillingTemplateKeys() has %d keys, want 18", len(keys))
 	}
 
 	for _, key := range keys {

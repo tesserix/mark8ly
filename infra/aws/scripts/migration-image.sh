@@ -2,7 +2,10 @@
 # Build the same ARM64 runtime as SST before the full update. Never publish
 # a mutable tag as the input to the migration tasks.
 set -euo pipefail
-test "$STAGE" = development && test "$ACCOUNT" = 737498657979 || exit 1
+case "$STAGE:$ACCOUNT" in
+  development:737498657979|production:838547582458) ;;
+  *) exit 1 ;;
+esac
 test "$AWS_REGION" = ap-south-1
 test "$(aws sts get-caller-identity --query Account --output text)" = "$ACCOUNT"
 test "$(git rev-parse HEAD)" = "$DEPLOYMENT_SHA"

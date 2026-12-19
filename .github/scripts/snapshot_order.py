@@ -5,8 +5,8 @@ import subprocess
 import tempfile
 
 KEY = "app/mark8ly/production.json"
-BROKEN = "L9t42GfTScUul6qcXo3HNxIV99G5Fa9_"
-REFERENCE = "YIg8NiySTFp8dg.nRhxrrxOZOZCC_Lnp"
+BROKEN = "XgBiterOhqPKBr9hYzS75zit8mDPiT18"
+REFERENCE = "o7IHJiQTcmWbEyKDuVtdMA6XazonrwMx"
 
 
 def reorder(reference, current):
@@ -62,7 +62,7 @@ def repair():
         if len(resources) != 366 or not all(r["urn"].startswith("urn:pulumi:production::mark8ly::") for r in resources):
             raise ValueError("unexpected stack")
         # Keep the immutable original version and a second, private copy.
-        backup = "mark8ly/deploy-diagnostics/production/50512635214-1/before-order-repair.json"
+        backup = "mark8ly/deploy-diagnostics/production/50512635214-2/before-order-repair.json"
         aws("s3api", "put-object", "--bucket", bucket, "--key", backup, "--if-none-match", "*",
             "--body", str(Path(temp) / "original"))
         path = Path(temp) / "ordered"

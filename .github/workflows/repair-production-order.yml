@@ -28,6 +28,6 @@ jobs:
               {"Effect":"Allow","Action":["s3:GetObject","s3:GetObjectVersion","s3:PutObject"],
                "Resource":"arn:aws:s3:::sst-state-atsmomkcmkhe/app/mark8ly/production.json"},
               {"Effect":"Allow","Action":"s3:PutObject",
-               "Resource":"arn:aws:s3:::sst-state-atsmomkcmkhe/mark8ly/deploy-diagnostics/production/50512635214-1/before-order-repair.json"}
+               "Resource":"arn:aws:s3:::sst-state-atsmomkcmkhe/mark8ly/deploy-diagnostics/production/50512635214-2/before-order-repair.json"}
             ]}
       - run: python3 .github/scripts/snapshot_order.py

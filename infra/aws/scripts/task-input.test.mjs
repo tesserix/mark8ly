@@ -17,7 +17,7 @@ test('AWS CLI sends registration input to a fake ECS endpoint and removes it', {
   });
   try {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    const script = fileURLToPath(new URL('./register-dev-task.sh', import.meta.url));
+    const script = fileURLToPath(new URL('./register-migration-task.sh', import.meta.url));
     const options = {
       env: {PATH: process.env.PATH, TMPDIR: dir, AWS_EC2_METADATA_DISABLED: 'true', AWS_REGION: 'ap-south-1',
         AWS_CONFIG_FILE: '/dev/null', AWS_SHARED_CREDENTIALS_FILE: '/dev/null'},

@@ -63,8 +63,11 @@ class MigrateFirstTests(unittest.TestCase):
     # rewrite before running migrations, or it uses the pre-rotation password.
     def test_migrate_first_refreshes_the_migrator_database_url(self):
         source = (ROOT / ".github/workflows/deploy-aws.yml").read_text()
-        line = next(l for l in source.splitlines() if l.strip().startswith("tasks=MarketplaceMigrate"))
-        self.assertIn("MarketplaceMigratorUrl", line.split("=", 1)[1].split(","))
+        block = source.split('Migrating before the rollout:', 1)[1].split('# On first adoption', 1)[0]
+        self.assertNotIn('--target', block)
+        self.assertLess(block.index('node "$tools/migrator-url.mjs"'), block.index('bash "$tools/run-migrations.sh"'))
+        self.assertIn('ref: ${{ github.workflow_sha }}', source)
+        self.assertIn('ref: ${{ env.DEPLOYMENT_SHA }}', source)
 
 
 if __name__ == "__main__":

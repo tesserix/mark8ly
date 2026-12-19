@@ -62,6 +62,9 @@ func (r *OrphanResolver) RunOnce(ctx context.Context) error {
 			}
 			if newCount >= r.cfg.MaxRetries {
 				_ = r.cfg.Repo.FlagManualReview(ctx, r.cfg.DB, e.EventID, "retry cap exceeded")
+				// Counted by the ManualReview alarm (infra/aws/scripts/log-alarms.mjs).
+				slog.Default().Error("orphan: event flagged for manual review",
+					"event_id", e.EventID, "event_type", e.EventType, "retry_count", newCount)
 			}
 		}
 	}

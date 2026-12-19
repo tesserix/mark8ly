@@ -32,14 +32,22 @@ type ChangePlanOrchestratorForTest = ChangePlanOrchestrator
 
 // ChangePlanHandler exposes merchant-initiated plan change + preflight endpoints.
 type ChangePlanHandler struct {
-	orch   ChangePlanOrchestrator
-	logger *slog.Logger
+	orch      ChangePlanOrchestrator
+	customers StripeCustomerEnsurer
+	logger    *slog.Logger
 }
 
 // NewChangePlanHandler constructs a ChangePlanHandler. The orch parameter
 // accepts the concrete *planchange.Orchestrator in production and a fake in tests.
 func NewChangePlanHandler(orch ChangePlanOrchestrator, logger *slog.Logger) *ChangePlanHandler {
 	return &ChangePlanHandler{orch: orch, logger: logger}
+}
+
+// WithCustomerEnsurer lets the first plan change mint the Stripe customer a
+// signup row deliberately lacks (#827); without it every trial upgrade 500s.
+func (h *ChangePlanHandler) WithCustomerEnsurer(e StripeCustomerEnsurer) *ChangePlanHandler {
+	h.customers = e
+	return h
 }
 
 type changePlanRequest struct {
@@ -72,6 +80,16 @@ func (h *ChangePlanHandler) ChangePlan(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		RespondErr(c, apperrors.ValidationFailed("body", err.Error()), h.logger)
 		return
+	}
+
+	// Same as the card-add path: a failure is logged, not returned, so the
+	// orchestrator still gives the merchant-facing answer.
+	if h.customers != nil {
+		if _, err := h.customers.EnsureStripeCustomer(c.Request.Context(),
+			tenantID, storeID, c.GetString("user_email"), ""); err != nil && h.logger != nil {
+			h.logger.Error("change_plan: could not attach a stripe customer",
+				"store_id", storeID, "tenant_id", tenantID, "err", err)
+		}
 	}
 
 	actor := "user:" + c.GetString("user_id")

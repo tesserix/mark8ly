@@ -45,6 +45,9 @@ func TestCreateCheckoutSession_PassesCurrencyAndIdempotency(t *testing.T) {
 	require.Equal(t, "1", seen.Get("line_items[0][quantity]"))
 	require.Contains(t, sess.IdempotencyKey, "checkout:store-1:starter:monthly:")
 	require.Equal(t, "store-1", seen.Get("subscription_data[metadata][store_id]"))
+	// invoice.paid reads these to name the plan before checkout completes.
+	require.Equal(t, "starter", seen.Get("subscription_data[metadata][mark8ly_plan]"))
+	require.Equal(t, "monthly", seen.Get("subscription_data[metadata][mark8ly_period]"))
 }
 
 func checkoutForm(t *testing.T, in billingstripe.CheckoutInput) url.Values {

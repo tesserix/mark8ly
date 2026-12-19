@@ -219,7 +219,7 @@ func TestDispatch_InvoicePaid_StampsFirstChargeAt_ClearsHostedURL(t *testing.T) 
 		HostedInvoiceURL: &hostedURL,
 	}).Error)
 
-	payload := []byte(`{"id":"evt_paid","type":"invoice.paid","data":{"object":{"customer":"cus_paid"}}}`)
+	payload := []byte(`{"id":"evt_paid","type":"invoice.paid","data":{"object":{"amount_paid":1900,"customer":"cus_paid"}}}`)
 	d := dispatch.New(nil)
 	require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 		EventID: "evt_paid", EventType: "invoice.paid", Payload: payload,
@@ -249,7 +249,7 @@ func TestDispatch_InvoicePaid_FirstChargeAtIdempotent_SecondEventDoesNotAdvance(
 
 	d := dispatch.New(nil)
 	dispatch1 := func(evtID string) {
-		payload := []byte(`{"id":"` + evtID + `","type":"invoice.paid","data":{"object":{"customer":"cus_paid2"}}}`)
+		payload := []byte(`{"id":"` + evtID + `","type":"invoice.paid","data":{"object":{"amount_paid":1900,"customer":"cus_paid2"}}}`)
 		require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 			EventID: evtID, EventType: "invoice.paid", Payload: payload,
 		}))
@@ -407,7 +407,7 @@ func TestDispatch_InvoicePaid_FirstChargeEmitsTrialBilledEmail(t *testing.T) {
 
 	rec := &dispatchEmailRecorder{}
 	d := dispatch.New(nil).WithEmail(rec).WithDB(db)
-	payload := []byte(`{"id":"evt_first","type":"invoice.paid","data":{"object":{"customer":"cus_first_charge"}}}`)
+	payload := []byte(`{"id":"evt_first","type":"invoice.paid","data":{"object":{"amount_paid":1900,"customer":"cus_first_charge"}}}`)
 	require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 		EventID: "evt_first", EventType: "invoice.paid", Payload: payload,
 	}))
@@ -416,7 +416,7 @@ func TestDispatch_InvoicePaid_FirstChargeEmitsTrialBilledEmail(t *testing.T) {
 	require.Equal(t, email.TemplateTrialStartedBilled, rec.templates[0])
 
 	// Second invoice.paid must NOT re-emit the email — first_charge_at is now non-nil.
-	payload2 := []byte(`{"id":"evt_second","type":"invoice.paid","data":{"object":{"customer":"cus_first_charge"}}}`)
+	payload2 := []byte(`{"id":"evt_second","type":"invoice.paid","data":{"object":{"amount_paid":1900,"customer":"cus_first_charge"}}}`)
 	require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 		EventID: "evt_second", EventType: "invoice.paid", Payload: payload2,
 	}))
@@ -440,7 +440,7 @@ func TestDispatch_InvoicePaid_NoEmailClientStillProcesses(t *testing.T) {
 	}).Error)
 
 	d := dispatch.New(nil) // no WithEmail call
-	payload := []byte(`{"id":"evt_noemail","type":"invoice.paid","data":{"object":{"customer":"cus_no_email"}}}`)
+	payload := []byte(`{"id":"evt_noemail","type":"invoice.paid","data":{"object":{"amount_paid":1900,"customer":"cus_no_email"}}}`)
 	require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 		EventID: "evt_noemail", EventType: "invoice.paid", Payload: payload,
 	}))
@@ -507,7 +507,7 @@ func runInvoicePaidFirstCharge(t *testing.T, client email.Client, addr *string) 
 
 	d := dispatch.New(nil).WithEmail(client).WithDB(db)
 	eventID := "evt_" + uuid.NewString()[:12]
-	payload := []byte(`{"id":"` + eventID + `","type":"invoice.paid","data":{"object":{"customer":"` + customerID + `"}}}`)
+	payload := []byte(`{"id":"` + eventID + `","type":"invoice.paid","data":{"object":{"amount_paid":1900,"customer":"` + customerID + `"}}}`)
 	err = d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 		EventID: eventID, EventType: "invoice.paid", Payload: payload,
 	})

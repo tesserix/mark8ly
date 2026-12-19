@@ -9,6 +9,7 @@ package subscription
 
 import (
 	"context"
+	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -26,4 +27,21 @@ func StoreNameFor(ctx context.Context, db *gorm.DB, storeID uuid.UUID) string {
 		return "your store"
 	}
 	return name
+}
+
+// BillingURL returns the store's Settings -> Billing URL built from
+// adminURLTemplate (ADMIN_BASE_URL_TEMPLATE, with a "{slug}" placeholder), or
+// "" when the template or the store's slug is unavailable — the email then
+// omits its CTA. Never returns an error, for the same reason as StoreNameFor.
+func BillingURL(ctx context.Context, db *gorm.DB, adminURLTemplate string, tenantID, storeID uuid.UUID) string {
+	if adminURLTemplate == "" {
+		return ""
+	}
+	var slug string
+	if err := db.WithContext(ctx).
+		Raw(`SELECT slug FROM stores WHERE id = ? AND tenant_id = ?`, storeID, tenantID).
+		Scan(&slug).Error; err != nil || slug == "" {
+		return ""
+	}
+	return strings.ReplaceAll(adminURLTemplate, "{slug}", slug) + "/settings/billing"
 }

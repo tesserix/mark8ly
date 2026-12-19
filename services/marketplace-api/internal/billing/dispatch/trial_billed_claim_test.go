@@ -70,7 +70,7 @@ func dispatchInvoicePaid(t *testing.T, d *dispatch.Dispatcher, db *gorm.DB, cust
 func dispatchInvoicePaidOn(t *testing.T, ctx context.Context, d *dispatch.Dispatcher, db *gorm.DB, customerID string) error {
 	t.Helper()
 	eventID := "evt_" + uuid.NewString()[:12]
-	payload := []byte(`{"id":"` + eventID + `","type":"invoice.paid","data":{"object":{"customer":"` + customerID + `"}}}`)
+	payload := []byte(`{"id":"` + eventID + `","type":"invoice.paid","data":{"object":{"amount_paid":1900,"customer":"` + customerID + `"}}}`)
 	return d.Dispatch(ctx, db, webhookevents.StripeWebhookEvent{
 		EventID: eventID, EventType: "invoice.paid", Payload: payload,
 	})
@@ -233,7 +233,7 @@ func TestInvoicePaid_TrialBilled_RolledBackWebhookStillDeliversOnRetry(t *testin
 	ctx, pending := postcommit.WithDeferredSends(context.Background())
 	errLaterStage := errors.New("a later stage of the chain failed")
 	eventID := "evt_" + uuid.NewString()[:12]
-	payload := []byte(`{"id":"` + eventID + `","type":"invoice.paid","data":{"object":{"customer":"` + customerID + `"}}}`)
+	payload := []byte(`{"id":"` + eventID + `","type":"invoice.paid","data":{"object":{"amount_paid":1900,"customer":"` + customerID + `"}}}`)
 	err := subscription.WithAdvisoryLock(ctx, db, sub.StoreID, func(tx *gorm.DB) error {
 		if derr := d.Dispatch(ctx, tx, webhookevents.StripeWebhookEvent{
 			EventID: eventID, EventType: "invoice.paid", Payload: payload,
@@ -266,7 +266,7 @@ func TestInvoicePaid_TrialBilled_RolledBackWebhookStillDeliversOnRetry(t *testin
 	// Attempt 2: Stripe retries. This one commits and drains.
 	ctx2, deferred2 := postcommit.WithDeferredSends(context.Background())
 	eventID2 := "evt_" + uuid.NewString()[:12]
-	payload2 := []byte(`{"id":"` + eventID2 + `","type":"invoice.paid","data":{"object":{"customer":"` + customerID + `"}}}`)
+	payload2 := []byte(`{"id":"` + eventID2 + `","type":"invoice.paid","data":{"object":{"amount_paid":1900,"customer":"` + customerID + `"}}}`)
 	require.NoError(t, subscription.WithAdvisoryLock(ctx2, db, sub.StoreID, func(tx *gorm.DB) error {
 		return d.Dispatch(ctx2, tx, webhookevents.StripeWebhookEvent{
 			EventID: eventID2, EventType: "invoice.paid", Payload: payload2,

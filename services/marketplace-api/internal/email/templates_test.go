@@ -154,3 +154,34 @@ func TestTrialNoPMTemplates_OmitCTAWithoutBillingURL(t *testing.T) {
 		}
 	}
 }
+
+func TestTrialStartedBilled_LinksToBillingOnlyWithURL(t *testing.T) {
+	loader := emailtemplates.NewLoader(nil)
+	email.RegisterFallbacks(loader)
+	const url = "https://the-bondi-store-admin.example.test/settings/billing"
+
+	vars := sampleVars()
+	vars["plan"], vars["period"], vars["billing_url"] = "Studio", "annually", url
+	r, err := loader.Render(context.Background(), string(email.TemplateTrialStartedBilled), vars)
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	if !strings.Contains(r.HTMLBody, `href="`+url+`"`) || !strings.Contains(r.HTMLBody, "Go to Billing") {
+		t.Errorf("html lacks the Go to Billing CTA")
+	}
+	if !strings.Contains(r.TextBody, "Go to Billing: "+url) {
+		t.Errorf("text lacks the billing link")
+	}
+	if !strings.Contains(r.Subject, "Your Studio plan") || !strings.Contains(r.TextBody, "billed annually") {
+		t.Errorf("subject/body do not carry the display name and period: %q", r.Subject)
+	}
+
+	vars["billing_url"] = ""
+	r, err = loader.Render(context.Background(), string(email.TemplateTrialStartedBilled), vars)
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	if strings.Contains(r.HTMLBody, `href=""`) || strings.Contains(r.HTMLBody, "Go to Billing") {
+		t.Errorf("emitted a broken or empty CTA")
+	}
+}

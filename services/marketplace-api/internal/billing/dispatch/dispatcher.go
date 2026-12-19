@@ -68,10 +68,13 @@ type Dispatcher struct {
 	// subs reads a Stripe subscription so checkout.session.completed can
 	// tell a dead stored subscription id from a live one. Nil-safe: without
 	// it a different stored id is never replaced.
-	subs     SubscriptionGetter
-	skip     SkipCounter // nil-safe: skipped-send counting is optional
-	sent     SentCounter // nil-safe: delivered-send counting is optional
-	handlers map[string]Handler
+	subs SubscriptionGetter
+	// adminURLTemplate is ADMIN_BASE_URL_TEMPLATE ("{slug}" placeholder);
+	// it builds the billed email's "Go to Billing" link. Empty omits it.
+	adminURLTemplate string
+	skip             SkipCounter // nil-safe: skipped-send counting is optional
+	sent             SentCounter // nil-safe: delivered-send counting is optional
+	handlers         map[string]Handler
 }
 
 // New returns a Dispatcher with all P2/P3 handlers wired. em may be nil for
@@ -262,6 +265,13 @@ func (d *Dispatcher) WithSkipCounter(c SkipCounter) *Dispatcher {
 // Optional.
 func (d *Dispatcher) WithSentCounter(c SentCounter) *Dispatcher {
 	d.sent = c
+	return d
+}
+
+// WithAdminURLTemplate sets the admin base URL template used to link the
+// trial-billed email to Settings -> Billing. Empty omits the link.
+func (d *Dispatcher) WithAdminURLTemplate(tmpl string) *Dispatcher {
+	d.adminURLTemplate = tmpl
 	return d
 }
 

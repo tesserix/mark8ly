@@ -57,9 +57,14 @@ func CreateCheckoutSession(ctx context.Context, c *Client, in CheckoutInput) (*C
 		"period":    in.Period,
 	}
 	params.SubscriptionData = &sdk.CheckoutSessionCreateSubscriptionDataParams{
+		// mark8ly_plan / mark8ly_period match CreateSubscription's keys; the
+		// invoice carries them, so invoice.paid can name the plan even when
+		// it lands before checkout.session.completed.
 		Metadata: map[string]string{
-			"store_id":  in.StoreID,
-			"tenant_id": in.TenantID,
+			"store_id":       in.StoreID,
+			"tenant_id":      in.TenantID,
+			"mark8ly_plan":   in.Plan,
+			"mark8ly_period": in.Period,
 		},
 	}
 

@@ -340,7 +340,8 @@ func (d *Dispatcher) handleSubscriptionDeleted(ctx context.Context, tx *gorm.DB,
 // customer.subscription.updated path.
 //
 // First-charge detection: if first_charge_at was nil before the COALESCE
-// update, this invoice is the first successful charge — meaning the trial
+// update and the invoice moved money (amount_paid > 0 — the $0 trial-start
+// invoice does not count), this invoice is the first successful charge — meaning the trial
 // has just transitioned to a paid plan. We emit a TemplateTrialStartedBilled
 // confirmation email so the merchant knows their selected plan is now active.
 // The confirmation is suppressed when plan is still 'trial' — see
@@ -369,60 +370,79 @@ func (d *Dispatcher) handleInvoicePaid(ctx context.Context, tx *gorm.DB, raw []b
 		}
 		return fmt.Errorf("dispatch: invoice.paid lookup: %w", err)
 	}
-	wasFirstCharge := sub.FirstChargeAt == nil
-
-	res := tx.WithContext(ctx).Exec(`
-		UPDATE store_subscriptions
-		SET first_charge_at    = COALESCE(first_charge_at, now()),
-		    hosted_invoice_url = NULL,
-		    updated_at         = now()
-		WHERE stripe_customer_id = ?`,
-		customer,
-	)
-	if res.Error != nil {
-		return fmt.Errorf("dispatch: invoice.paid update: %w", res.Error)
-	}
-
-	if wasFirstCharge && d.emailCl != nil {
-		d.sendTrialBilled(ctx, tx, sub)
-	}
-	return d.activateOnPaidInvoice(ctx, tx, raw, sub)
-}
-
-// activateOnPaidInvoice moves a trialing, expired or store_closed row to
-// active on a real payment for the store's own plan subscription. The $0
-// invoice Stripe sends when a trial starts, and app add-on invoices (no
-// subscription, or another one), leave status alone.
-func (d *Dispatcher) activateOnPaidInvoice(ctx context.Context, tx *gorm.DB, raw []byte, sub subscription.StoreSubscription) error {
-	switch sub.Status {
-	case subscription.StatusTrialing, subscription.StatusExpired, subscription.StatusStoreClosed:
-	default:
-		return nil
-	}
 	var ev struct {
 		Data struct {
-			Object struct {
-				// basil (the pinned API version) moved the invoice's
-				// subscription under parent; the top-level field is the
-				// legacy shape older events still carry.
-				Parent *struct {
-					SubscriptionDetails *struct {
-						Subscription string `json:"subscription"`
-					} `json:"subscription_details"`
-				} `json:"parent"`
-				Subscription string `json:"subscription"`
-				AmountPaid   int64  `json:"amount_paid"`
-			} `json:"object"`
+			Object paidInvoice `json:"object"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &ev); err != nil {
 		return fmt.Errorf("dispatch: invoice.paid decode: %w", err)
 	}
 	inv := ev.Data.Object
-	invoiceSub := inv.Subscription
-	if inv.Parent != nil && inv.Parent.SubscriptionDetails != nil && inv.Parent.SubscriptionDetails.Subscription != "" {
-		invoiceSub = inv.Parent.SubscriptionDetails.Subscription
+	// Stripe pays a $0 invoice the moment a trial subscription is created.
+	// That is not a charge: it must not stamp first_charge_at or send the
+	// "first payment went through" email.
+	charged := inv.AmountPaid > 0
+	wasFirstCharge := sub.FirstChargeAt == nil
+
+	res := tx.WithContext(ctx).Exec(`
+		UPDATE store_subscriptions
+		SET first_charge_at    = COALESCE(first_charge_at, CASE WHEN ? THEN now() END),
+		    hosted_invoice_url = NULL,
+		    updated_at         = now()
+		WHERE stripe_customer_id = ?`,
+		charged, customer,
+	)
+	if res.Error != nil {
+		return fmt.Errorf("dispatch: invoice.paid update: %w", res.Error)
 	}
+
+	if charged && wasFirstCharge && d.emailCl != nil {
+		d.sendTrialBilled(ctx, tx, sub, inv.subscriptionMetadata())
+	}
+	return d.activateOnPaidInvoice(ctx, tx, inv, sub)
+}
+
+// paidInvoice is the slice of an invoice.paid payload the handlers read.
+type paidInvoice struct {
+	// basil (the pinned API version) moved the invoice's subscription — and
+	// the subscription's metadata — under parent; the top-level field is the
+	// legacy shape older events still carry.
+	Parent *struct {
+		SubscriptionDetails *struct {
+			Subscription string            `json:"subscription"`
+			Metadata     map[string]string `json:"metadata"`
+		} `json:"subscription_details"`
+	} `json:"parent"`
+	Subscription string `json:"subscription"`
+	AmountPaid   int64  `json:"amount_paid"`
+}
+
+func (inv paidInvoice) subscriptionID() string {
+	if inv.Parent != nil && inv.Parent.SubscriptionDetails != nil && inv.Parent.SubscriptionDetails.Subscription != "" {
+		return inv.Parent.SubscriptionDetails.Subscription
+	}
+	return inv.Subscription
+}
+
+func (inv paidInvoice) subscriptionMetadata() map[string]string {
+	if inv.Parent != nil && inv.Parent.SubscriptionDetails != nil {
+		return inv.Parent.SubscriptionDetails.Metadata
+	}
+	return nil
+}
+
+// activateOnPaidInvoice moves a trialing, expired or store_closed row to
+// active on a real payment for the store's own plan subscription. The $0
+// invoice Stripe sends when a trial starts, and app add-on invoices (no
+// subscription, or another one), leave status alone.
+func (d *Dispatcher) activateOnPaidInvoice(ctx context.Context, tx *gorm.DB, inv paidInvoice, sub subscription.StoreSubscription) error {
+	switch sub.Status {
+	case subscription.StatusTrialing, subscription.StatusExpired, subscription.StatusStoreClosed:
+	default:
+		return nil
+	}
+	invoiceSub := inv.subscriptionID()
 	if inv.AmountPaid <= 0 || invoiceSub == "" ||
 		sub.StripeSubscriptionID == nil || *sub.StripeSubscriptionID != invoiceSub {
 		return nil
@@ -474,8 +494,21 @@ const trialBilledPeriodKey = "first_charge"
 //
 // Without d.db there is no claim store, and no way to make this at-most-once,
 // so the send is skipped rather than risked.
-func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subscription.StoreSubscription) {
+func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subscription.StoreSubscription, subMeta map[string]string) {
 	log := slog.Default()
+
+	// A paid keep-store reopen can deliver invoice.paid before
+	// checkout.session.completed has recorded the plan, so the row still
+	// says trial. The subscription's own metadata (stamped at creation by
+	// Checkout and CreateSubscription) names what was bought; use it only
+	// then — after a later plan change the row is the truth, not metadata.
+	plan, period := sub.Plan, sub.SubscriptionPeriod
+	if plan == subscription.PlanTrial && subMeta["mark8ly_plan"] != "" {
+		plan = subscription.SubscriptionPlan(subMeta["mark8ly_plan"])
+		if p := subscription.SubscriptionPeriod(subMeta["mark8ly_period"]); p == subscription.PeriodMonthly || p == subscription.PeriodAnnual {
+			period = p
+		}
+	}
 
 	// The template says "your <plan> plan is active ... billed monthly". A
 	// subscription is bootstrapped on plan='trial' and only advanced by
@@ -489,7 +522,7 @@ func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subsc
 	// so there is nothing to deduplicate, and burning the
 	// one-per-subscription slot here would permanently suppress a correct
 	// confirmation if the plan is resolved before a later event lands.
-	if sub.Plan == subscription.PlanTrial {
+	if plan == subscription.PlanTrial {
 		log.Warn("dispatch: trial-billed email skipped — plan still 'trial' at first charge; no plan was ever recorded for this subscription",
 			"store_id", sub.StoreID.String(),
 			"tenant_id", sub.TenantID.String(),
@@ -513,11 +546,12 @@ func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subsc
 	// tx is dead once it commits, so the store name cannot be looked up from
 	// the deferred closure.
 	data := map[string]any{
-		"store_id":   sub.StoreID.String(),
-		"tenant_id":  sub.TenantID.String(),
-		"store_name": subscription.StoreNameFor(ctx, tx, sub.StoreID),
-		"plan":       string(sub.Plan),
-		"period":     string(sub.SubscriptionPeriod),
+		"store_id":    sub.StoreID.String(),
+		"tenant_id":   sub.TenantID.String(),
+		"store_name":  subscription.StoreNameFor(ctx, tx, sub.StoreID),
+		"plan":        planDisplayName(plan),
+		"period":      billedPeriod(period),
+		"billing_url": subscription.BillingURL(ctx, tx, d.adminURLTemplate, sub.TenantID, sub.StoreID),
 	}
 
 	// send claims the one-per-subscription slot and then makes the provider
@@ -631,6 +665,22 @@ func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subsc
 			"reason", email.SkipReason(sendErr),
 			"err", sendErr.Error())
 	}
+}
+
+// planDisplayName is the plan as the email names it: "studio" -> "Studio".
+func planDisplayName(p subscription.SubscriptionPlan) string {
+	if p == "" {
+		return ""
+	}
+	return strings.ToUpper(string(p[:1])) + string(p[1:])
+}
+
+// billedPeriod completes the email's "billed ..." sentence.
+func billedPeriod(p subscription.SubscriptionPeriod) string {
+	if p == subscription.PeriodAnnual {
+		return "annually"
+	}
+	return "monthly"
 }
 
 // countSkip increments the skipped-emails counter when one is wired.

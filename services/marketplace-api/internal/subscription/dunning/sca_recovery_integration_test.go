@@ -145,7 +145,8 @@ func TestSCARecovery_WebhookPaymentActionRequired_SCAReminders_InvoicePaidClears
 	paidPayload, err := json.Marshal(map[string]any{
 		"data": map[string]any{
 			"object": map[string]any{
-				"customer": stripeCustomerID,
+				"customer":    stripeCustomerID,
+				"amount_paid": 1900, // a real charge; a $0 invoice does not stamp first_charge_at
 			},
 		},
 	})

@@ -112,7 +112,8 @@ var billingHTMLFragments = map[TemplateID]string{
 
 	TemplateTrialStartedBilled: `<h1 ` + h1 + `>Your {{.plan}} plan is active</h1>
 <p>Thank you — the first payment for <strong>{{.store_name}}</strong> went through and your <strong>{{.plan}}</strong> plan is now active, billed {{.period}}.</p>
-<p>Your receipt is in your billing settings.</p>`,
+<p>Your receipt is in your billing settings.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
 
 	TemplateTrialExpired: `<h1 ` + h1 + `>Your trial has ended</h1>
 <p>The free trial for <strong>{{.store_name}}</strong> ended today. No payment method was added, so the store is not on a paid plan and the storefront has stopped serving customers.</p>
@@ -276,6 +277,9 @@ Mark8ly`,
 Thank you — the first payment for {{.store_name}} went through and your {{.plan}} plan is now active, billed {{.period}}.
 
 Your receipt is in your billing settings.
+{{if .billing_url}}
+Go to Billing: {{.billing_url}}
+{{end}}
 
 Mark8ly`,
 

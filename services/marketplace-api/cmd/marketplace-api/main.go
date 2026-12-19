@@ -2630,7 +2630,8 @@ func main() {
 		dispatcher.WithEmail(dispatcherEmailClient).
 			WithDB(conn).
 			WithSkipCounter(dispatchSkipCounter{metrics.BillingEmailsSkippedTotal}).
-			WithSentCounter(dispatchSentCounter{metrics.BillingEmailsSentTotal})
+			WithSentCounter(dispatchSentCounter{metrics.BillingEmailsSentTotal}).
+			WithAdminURLTemplate(cfg.AdminBaseURLTemplate)
 
 		// P7 §19.2: annotate B2B invoices with the reverse-charge clause on
 		// invoice.finalized for validated tax IDs in reverse-charge jurisdictions.

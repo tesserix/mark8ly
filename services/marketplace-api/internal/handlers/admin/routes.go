@@ -295,10 +295,10 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 			assisted := storeRoute.Group("/assisted-onboarding", deps.AuthzMiddleware.RequireTenantRelation(authz.AssistedOnboardingRole))
 			{
 				assisted.GET("", deps.AssistedOnboarding.Get)
-				assisted.POST("/uploads", deps.AssistedOnboarding.PrepareUpload)
-				assisted.POST("/uploads/:fileId/complete", deps.AssistedOnboarding.CompleteUpload)
-				assisted.DELETE("/files/:fileId", deps.AssistedOnboarding.RemoveFile)
-				assisted.POST("/submit", deps.AssistedOnboarding.Submit)
+				assisted.POST("/uploads", ratelimit.AssistedUploadPerTenant(), deps.AssistedOnboarding.PrepareUpload)
+				assisted.POST("/uploads/:fileId/complete", ratelimit.AssistedUploadPerTenant(), deps.AssistedOnboarding.CompleteUpload)
+				assisted.DELETE("/files/:fileId", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.RemoveFile)
+				assisted.POST("/submit", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.Submit)
 			}
 		}
 		categories := storeRoute.Group("/categories")

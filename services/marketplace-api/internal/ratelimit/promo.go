@@ -25,3 +25,25 @@ func PromoPerTenant() gin.HandlerFunc {
 		return strings.ToLower(strings.TrimSpace(c.GetString("tenant_id")))
 	})
 }
+
+// assistedPerTenant keys an assisted-onboarding limiter on the tenant so one store cannot flood storage or the support queue.
+func assistedPerTenant(prefix string, perHour float64, burst int) gin.HandlerFunc {
+	return buildKeyedLimiter(prefix, perHour/3600.0, burst, func(c *gin.Context) string {
+		return strings.ToLower(strings.TrimSpace(c.GetString("tenant_id")))
+	})
+}
+
+// AssistedUploadPerTenant bounds upload preparation and completion: a 200 burst, 1500 an hour (the per-request file cap).
+func AssistedUploadPerTenant() gin.HandlerFunc {
+	return assistedPerTenant("assisted:upload:tenant:", 1500, 200)
+}
+
+// AssistedMutatePerTenant bounds file removals: a 50 burst, 600 an hour.
+func AssistedMutatePerTenant() gin.HandlerFunc {
+	return assistedPerTenant("assisted:mutate:tenant:", 600, 50)
+}
+
+// AssistedSubmitPerTenant bounds submits: a 3 burst, 6 an hour.
+func AssistedSubmitPerTenant() gin.HandlerFunc {
+	return assistedPerTenant("assisted:submit:tenant:", 6, 3)
+}

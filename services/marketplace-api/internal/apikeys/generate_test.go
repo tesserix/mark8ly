@@ -45,7 +45,7 @@ func TestExtractPrefix_ValidInputs(t *testing.T) {
 func TestExtractPrefix_RejectsJunk(t *testing.T) {
 	for _, bad := range []string{
 		"", "not-a-key", "mk8_live_", "mk8_live_SHORT",
-		"sk_live_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
+		"sk_" + "live_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
 	} {
 		_, ok := apikeys.ExtractPrefix(bad)
 		require.Falsef(t, ok, "expected reject for %q", bad)

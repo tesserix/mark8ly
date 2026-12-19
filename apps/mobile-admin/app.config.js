@@ -7,13 +7,14 @@ const USE_DEMO_AUTH = process.env.EXPO_PUBLIC_AUTH_BACKEND === 'demo';
 
 // The Google Sign-In config plugin needs the iOS URL scheme at CONFIG time
 // (during prebuild), before any EXPO_PUBLIC_* runtime env exists. Deriving it
-// from the committed GoogleService-Info.plist (REVERSED_CLIENT_ID) keeps
+// from GoogleService-Info.plist (CI writes it from a secret) (REVERSED_CLIENT_ID) keeps
 // `expo config` / EAS cloud builds working WITHOUT relying on a gitignored
 // .env.local — which the cloud never has. Falls back to the env override.
 function iosUrlSchemeFromPlist() {
   try {
     const plist = fs.readFileSync(
-      path.join(__dirname, 'GoogleService-Info.plist'),
+      process.env.GOOGLE_SERVICES_PLIST ||
+        path.join(__dirname, 'GoogleService-Info.plist'),
       'utf8',
     );
     const m = plist.match(

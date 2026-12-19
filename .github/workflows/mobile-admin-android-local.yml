@@ -55,6 +55,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Write Firebase client config
+        env:
+          GOOGLE_SERVICES_JSON_B: ${{ secrets.MOBILE_ADMIN_GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICE_INFO_PLIST_B: ${{ secrets.MOBILE_ADMIN_GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          printf '%s' "$GOOGLE_SERVICES_JSON_B" > apps/mobile-admin/google-services.json
+          printf '%s' "$GOOGLE_SERVICE_INFO_PLIST_B" > apps/mobile-admin/GoogleService-Info.plist
+
       - name: Build APK
         working-directory: apps/mobile-admin
         env:

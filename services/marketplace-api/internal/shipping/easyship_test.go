@@ -137,3 +137,27 @@ func TestEasyshipLiveRefusesSandboxOrderBeforeLookup(t *testing.T) {
 	_, err = e.ExportOrder(t.Context(), PaidOrder{ShipmentRequest: ShipmentRequest{OrderID: id, Service: EncodeSelection("easyship", id, "Express")}})
 	require.Error(t, err)
 }
+
+func TestEasyshipLookupNeverCreatesShipment(t *testing.T) {
+	id := "11111111-1111-4111-8111-111111111111"
+	service := EncodeSelection("easyship", id, "Express")
+	response := `{"shipments":[]}`
+	e, err := NewEasyship("sand_"+"synthetic", "test", rocketTransport(func(r *http.Request) (int, string) {
+		require.Equal(t, http.MethodGet, r.Method)
+		require.Equal(t, "M8-"+id, r.URL.Query().Get("platform_order_number"))
+		return 200, response
+	}))
+	require.NoError(t, err)
+	result, err := e.LookupOrder(t.Context(), id, service)
+	require.NoError(t, err)
+	require.Empty(t, result.ID)
+	response = `{"shipments":[{"easyship_shipment_id":"ES123","order_data":{"platform_order_number":"wrong"}}]}`
+	_, err = e.LookupOrder(t.Context(), id, service)
+	require.Error(t, err)
+	response = `{"shipments":[{"easyship_shipment_id":"ES123","order_data":{"platform_order_number":"M8-` + id + `"},"shipment_state":"created","label_state":"generated","pickup_state":"not_requested"}]}`
+	result, err = e.LookupOrder(t.Context(), id, service)
+	require.NoError(t, err)
+	require.Equal(t, "ES123", result.ID)
+	require.Contains(t, result.Status, "Label: generated")
+	require.Contains(t, result.Status, "Pickup: not requested")
+}

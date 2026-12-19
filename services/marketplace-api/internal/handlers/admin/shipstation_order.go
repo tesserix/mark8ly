@@ -18,14 +18,19 @@ import (
 // ExportStationOrder sends one confirmed manual delivery order to the store's
 // ShipStation account. Pausing checkout rates does not disable explicit exports.
 func (h *ShipmentsHandler) ExportStationOrder(c *gin.Context) {
-	h.exportPaidOrder(c, "shipengine", "own")
+	h.exportPaidOrder(c, "shipengine", "own", false)
 }
 
 func (h *ShipmentsHandler) ExportEasyshipOrder(c *gin.Context) {
-	h.exportPaidOrder(c, "easyship", "easyship")
+	h.exportPaidOrder(c, "easyship", "easyship", false)
 }
 
-func (h *ShipmentsHandler) exportPaidOrder(c *gin.Context, provider, choice string) {
+func (h *ShipmentsHandler) LookupEasyshipOrder(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	h.exportPaidOrder(c, "easyship", "easyship", true)
+}
+
+func (h *ShipmentsHandler) exportPaidOrder(c *gin.Context, provider, choice string, lookup bool) {
 	if automatedDeliveryDisabled(c, h.manualDelivery) {
 		return
 	}
@@ -42,7 +47,11 @@ func (h *ShipmentsHandler) exportPaidOrder(c *gin.Context, provider, choice stri
 	// Serialize lookup and creation across retries from different admin sessions.
 	err = h.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var o order.Order
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND store_id=? AND tenant_id=? AND deleted_at IS NULL", id, storeID, tenant).First(&o).Error; err != nil {
+		orderQuery := tx
+		if !lookup {
+			orderQuery = tx.Clauses(clause.Locking{Strength: "UPDATE"})
+		}
+		if err := orderQuery.Where("id=? AND store_id=? AND tenant_id=? AND deleted_at IS NULL", id, storeID, tenant).First(&o).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				code = 404
 			}
@@ -71,6 +80,10 @@ func (h *ShipmentsHandler) exportPaidOrder(c *gin.Context, provider, choice stri
 			}
 			return err
 		}
+		if provider == "easyship" && !cfg.Enabled {
+			code = 409
+			return errors.New("Easyship is paused")
+		}
 		matches := carriersecrets.StationReferenceMatches(cfg.APIKey, tenant, storeID)
 		if provider == "easyship" {
 			matches = carriersecrets.EasyshipReferenceMatches(cfg.APIKey, tenant, storeID) && o.ShippingService != nil
@@ -78,6 +91,26 @@ func (h *ShipmentsHandler) exportPaidOrder(c *gin.Context, provider, choice stri
 		if cfg.WarehouseID == nil || !matches {
 			code = 422
 			return errors.New("missing connection")
+		}
+		key, secret, err := h.resolveCarrierCreds(ctx, &cfg)
+		if err != nil {
+			return err
+		}
+		carrier, err := shipping.NewCarrier(cfg.Provider, key, secret, cfg.Mode)
+		if err != nil {
+			return err
+		}
+		if lookup {
+			easy, ok := carrier.(*shipping.Easyship)
+			if !ok || o.ShippingService == nil {
+				code = 422
+				return errors.New("missing Easyship service")
+			}
+			result, err = easy.LookupOrder(ctx, id.String(), *o.ShippingService)
+			if err != nil {
+				code = 502
+			}
+			return err
 		}
 		if _, err := h.warehouseRepo.LiveForStore(ctx, tx, cfg.WarehouseID.String(), storeID); err != nil {
 			code = 422
@@ -122,14 +155,6 @@ func (h *ShipmentsHandler) exportPaidOrder(c *gin.Context, provider, choice stri
 		prices := make([]decimal.Decimal, len(items))
 		for i, item := range items {
 			prices[i] = item.UnitPrice
-		}
-		key, secret, err := h.resolveCarrierCreds(ctx, &cfg)
-		if err != nil {
-			return err
-		}
-		carrier, err := shipping.NewCarrier(cfg.Provider, key, secret, cfg.Mode)
-		if err != nil {
-			return err
 		}
 		exporter, ok := carrier.(interface {
 			ExportOrder(context.Context, shipping.PaidOrder) (shipping.StationOrder, error)

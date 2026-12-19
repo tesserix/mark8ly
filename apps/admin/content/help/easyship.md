@@ -77,6 +77,9 @@ Under **Sandbox → Access Token**, copy the token for this connection. The sand
 
 ## 6. Export and verify the shipment
 
+Only an owner or admin can check or send a confirmed, paid, unfulfilled Easyship order while Easyship is active for that store. Choose **Check Easyship status** to refresh the shipment ID, label and pickup information without sending the order again. Sandbox shipments can be checked here even if the regular Easyship dashboard is empty.
+
+
 1. On that order, select **Send paid order to Easyship** once. This shares the order items and delivery details with Easyship. It does not buy postage, schedule pickup or mark the order shipped.
 2. Check for a shipment ID and the reference that starts with `M8-`. The reference uses the internal order ID. Copy the shipment ID before leaving the page. The order reference stays visible after reload so you can look up the shipment without sending it again.
 3. If the sandbox exposes a matching record, compare the reference, courier, destination, contents and weight. Sample responses can differ from live shipments. A response alone cannot establish that the shipment is visible in the production dashboard.

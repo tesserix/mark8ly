@@ -243,9 +243,10 @@ export async function recordOutsideRefundAction(
   return { ok: true };
 }
 
-export async function exportStationOrder(storeId: string, orderId: string, easyship = false) {
+export async function exportStationOrder(storeId: string, orderId: string, easyship = false, operation: "send" | "lookup" = "send") {
   const { currentStore, userId, tenantId, role } = await getServerSessionContext();
   if ((role !== "owner" && role !== "admin") || !currentStore || currentStore.id !== storeId ||
       !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(orderId)) return null;
-  return sendStationOrder(storeId, orderId, { userId, tenantId }, easyship);
+  if (operation !== "send" && operation !== "lookup") return null;
+  return sendStationOrder(storeId, orderId, { userId, tenantId }, easyship, operation);
 }

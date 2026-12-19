@@ -11,17 +11,22 @@ export function ShipStationExport({ storeId, orderId, easyship = false }: { stor
   const unconfirmed = `Couldn’t confirm the export. Check ${provider} for ${easyship ? "M8-" + orderId : "this order number"} before retrying.`;
   const [pending, start] = useTransition();
 
-  function send() {
+  function send(lookup = false) {
+    const failure = lookup ? "Could not check Easyship. No shipment was sent." : unconfirmed;
     start(async () => {
       setError(null);
-      setResult(null);
+      if (!lookup) setResult(null);
       try {
-        const order = easyship ? await exportStationOrder(storeId, orderId, true) : await exportStationOrder(storeId, orderId);
-        if (!order) setError(unconfirmed);
+        const order = lookup
+          ? await exportStationOrder(storeId, orderId, true, "lookup")
+          : easyship
+            ? await exportStationOrder(storeId, orderId, true)
+            : await exportStationOrder(storeId, orderId);
+        if (!order) setError(failure);
         else if ("restricted" in order) setError("Your ShipStation plan does not include order export. Check API access in ShipStation.");
         else setResult(order);
       } catch {
-        setError(unconfirmed);
+        setError(failure);
       }
     });
   }
@@ -36,12 +41,18 @@ export function ShipStationExport({ storeId, orderId, easyship = false }: { stor
           Easyship order reference <code>M8-{orderId}</code>. If you already sent this order, look up the reference in Easyship before retrying.
         </p>
       )}
-      <button type="button" disabled={pending} onClick={send}
+      {easyship && (
+        <button type="button" disabled={pending} onClick={() => send(true)}
+          className="mr-2 rounded-md border border-border-subtle px-4 py-2 font-medium disabled:opacity-50">
+          {pending ? "Checking Easyship…" : "Check Easyship status"}
+        </button>
+      )}
+      {(!easyship || !result?.shipment_id) && <button type="button" disabled={pending} onClick={() => send()}
         className="rounded-md border border-border-subtle px-4 py-2 font-medium disabled:opacity-50">
-        {pending ? `Checking ${provider}…` : result ? "Check or resend order" : `Send paid order to ${provider}`}
-      </button>
+        {pending ? `Checking ${provider}…` : result && !easyship ? "Check or resend order" : `Send paid order to ${provider}`}
+      </button>}
       {error && <p role="alert">{error}</p>}
-      {result && <p role="status">{result.shipment_number} · {result.shipment_id} · {result.shipment_status}</p>}
+      {result && <p role="status">{result.shipment_number} {result.shipment_id && <>· {result.shipment_id}</>} · {result.shipment_status}</p>}
     </section>
   );
 }

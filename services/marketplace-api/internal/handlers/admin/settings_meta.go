@@ -18,6 +18,7 @@ import (
 // SettingsMetaHandler serves read-only settings metadata (supported providers,
 // carriers, and tax strategy) for the store's country.
 type SettingsMetaHandler struct {
+	easyshipMode   string
 	manualDelivery bool
 	shippitStoreID string
 	countryRepo    country.Repository
@@ -27,6 +28,13 @@ type SettingsMetaHandler struct {
 // NewSettingsMetaHandler constructs a SettingsMetaHandler.
 func NewSettingsMetaHandler(countryRepo country.Repository, logger *slog.Logger) *SettingsMetaHandler {
 	return &SettingsMetaHandler{countryRepo: countryRepo, logger: logger}
+}
+
+func (h *SettingsMetaHandler) WithEasyship(enabled bool, mode string) *SettingsMetaHandler {
+	if enabled {
+		h.easyshipMode = mode
+	}
+	return h
 }
 
 func (h *SettingsMetaHandler) WithShippitManualSetup(enabled bool, storeID string) *SettingsMetaHandler {
@@ -41,6 +49,7 @@ func (h *SettingsMetaHandler) WithShippitManualSetup(enabled bool, storeID strin
 // supportedProvidersResponse is the wire DTO for the admin supported-providers
 // endpoint. PaymentProviders/ShippingCarriers are always non-nil arrays.
 type supportedProvidersResponse struct {
+	EasyshipMode       string   `json:"easyship_mode,omitempty"`
 	ManualDelivery     bool     `json:"manual_delivery"`
 	ShippitManualSetup bool     `json:"shippit_manual_setup"`
 	CountryCode        string   `json:"country_code"`
@@ -101,6 +110,12 @@ func (h *SettingsMetaHandler) GetSupportedProviders(c *gin.Context) {
 	}
 	if resp.PaymentProviders == nil {
 		resp.PaymentProviders = []string{}
+	}
+	if !h.manualDelivery && h.easyshipMode != "" {
+		resp.EasyshipMode = h.easyshipMode
+		if !containsProvider(resp.ShippingCarriers, "easyship") {
+			resp.ShippingCarriers = append(resp.ShippingCarriers, "easyship")
+		}
 	}
 	if resp.ShippingCarriers == nil {
 		resp.ShippingCarriers = []string{}

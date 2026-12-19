@@ -128,7 +128,7 @@ export default $config({
     const shippitSandbox = shippitSandboxDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-sandbox.json`, "utf8")), {region, account});
     const { stationAccess, provisionerEnvironment } = await import("./scripts/shipstation.mjs");
     const station = stationAccess(stage, {region, account});
-    const stationRead = station ? [{ actions: ["sts:AssumeRole"], resources: [station.readerRole, station.stripe.readerRole] }] : [];
+    const stationRead = station ? [{ actions: ["sts:AssumeRole"], resources: [station.readerRole, station.easyship.readerRole, station.stripe.readerRole] }] : [];
     const { shippitManualDeployment } = await import("./scripts/shippit-manual.mjs");
  const shippitManual = shippitManualDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-manual.json`, "utf8")), {region, account});
 
@@ -944,7 +944,7 @@ export default $config({
         STAGE: stage, PROVIDER: "shipstation", WRITER_ROLE: station.writerRole,
         AWS_LWA_PORT: "8091", AWS_LWA_READINESS_CHECK_PATH: "/health",
       },
-      permissions: [{ actions: ["sts:AssumeRole"], resources: [station.writerRole, station.stripe.writerRole] }],
+      permissions: [{ actions: ["sts:AssumeRole"], resources: [station.writerRole, station.easyship.writerRole, station.stripe.writerRole] }],
     }) : undefined;
 
     const marketplaceBin = goBundle("marketplace-api", "../../services/marketplace-api", "./cmd/marketplace-api");
@@ -1017,6 +1017,8 @@ export default $config({
       for (const [id, name, principals, policy] of [
         ["StripeSandboxCredentialWriter", `stripe-${station.stripe.mode}-writer`, [stationWriter.nodes.role.arn], station.stripe.writer],
         ["StripeSandboxCredentialReader", `stripe-${station.stripe.mode}-reader`, [marketplaceAdmin.nodes.role.arn, marketplaceStorefront.nodes.role.arn, backend.nodes.taskRole.arn], station.stripe.reader],
+        ["EasyshipCredentialWriter", "easyship-writer", [stationWriter.nodes.role.arn], station.easyship.writer],
+        ["EasyshipCredentialReader", "easyship-reader", [marketplaceAdmin.nodes.role.arn, marketplaceStorefront.nodes.role.arn, backend.nodes.taskRole.arn], station.easyship.reader],
         ["ShipStationCredentialWriter", "shipstation-writer", [stationWriter.nodes.role.arn], station.writer],
         ["ShipStationCredentialReader", "shipstation-reader", [marketplaceAdmin.nodes.role.arn, marketplaceStorefront.nodes.role.arn, backend.nodes.taskRole.arn], station.reader],
       ] as const) {

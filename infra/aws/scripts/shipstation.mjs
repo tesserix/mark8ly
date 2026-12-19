@@ -7,6 +7,8 @@ export function stationAccess(stage, { account, region }) {
     throw new Error("Unexpected merchant credential target");
   const resource = `arn:aws:ssm:${region}:${account}:parameter/mark8ly/${stage}/tenants/*/shipping/*/shipstation/*/api-key`;
   const role = `arn:aws:iam::${account}:role/mark8ly-${stage}-shipstation-`;
+  const easyshipResource = resource.replace("/shipstation/", "/easyship/");
+  const easyshipRole = role.replace("-shipstation-", "-easyship-");
   const stripeResources = ["api_key", "webhook_secret"].map(field =>
     `arn:aws:ssm:${region}:${account}:parameter/mark8ly/${stage}/tenants/*/payment/*/stripe/${mode}/*/${field}`);
   const stripeRole = `arn:aws:iam::${account}:role/mark8ly-${stage}-stripe-${mode}-`;
@@ -15,6 +17,12 @@ export function stationAccess(stage, { account, region }) {
     Statement: [{ Effect: "Allow", Action: [action], Resource: paths, ...condition }],
   });
   return {
+    easyship: {
+      readerRole: easyshipRole + "reader",
+      writerRole: easyshipRole + "writer",
+      reader: policy("ssm:GetParameter", {}, easyshipResource),
+      writer: policy("ssm:PutParameter", { Condition: { Bool: { "ssm:Overwrite": "false" } } }, easyshipResource),
+    },
     stripe: {
       mode,
       readerRole: stripeRole + "reader",

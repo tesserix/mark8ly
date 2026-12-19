@@ -315,7 +315,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		free := h.cartReachesFreeShipping(ctx, store.ID, req.Items, settings.FreeShippingMin)
 		result := []shippingRateResponse{}
 		for _, o := range settings.Options {
-			if !o.Enabled {
+			if !o.Enabled || !strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode) {
 				continue
 			}
 			price := o.Price
@@ -350,11 +350,6 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		return
 	}
 
-	if len(sc.ShippingCarriers) == 0 && !h.managed.Supports(store.CountryCode) {
-		c.JSON(http.StatusOK, gin.H{"data": ownRates})
-		return
-	}
-
 	configs, err := loadCarrierConnections(ctx, h.db, h.managed, store.ID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "Unable to load shipping connections."})
@@ -363,6 +358,9 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 	result := ownRates
 	successes, attempts := 0, 0
 	for _, cfg := range configs {
+		if !strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode) && cfg.Provider != "easyship" {
+			continue
+		}
 		if !eligibleShippingConnection(cfg.Provider, sc.ShippingCarriers) {
 			continue
 		}
@@ -456,6 +454,8 @@ func (h *ShippingRatesHandler) quoteConnection(ctx context.Context, store *store
 			h.logger.Info("shipping_rates: split-origin quote unavailable, using single origin",
 				"store_id", store.ID, "reason", gErr.Error())
 		}
+	} else if len(groups) > 1 && cfg.Provider == "easyship" {
+		return nil, nil
 	} else if len(groups) > 1 {
 		toAddr := shipping.Address{
 			Line1:       req.ShipTo.Line1,
@@ -486,7 +486,7 @@ func (h *ShippingRatesHandler) quoteConnection(ctx context.Context, store *store
 				Service:       shipping.EncodeSelection(cfg.Provider, r.CarrierID, r.Service),
 				ServiceName:   strings.ReplaceAll(r.Service, "_", " "),
 				Provider:      cfg.Provider,
-				Simulation:    shipping.IsSimulatedProvider(cfg.Provider),
+				Simulation:    shipping.IsSimulatedProvider(cfg.Provider) || (cfg.Provider == "easyship" && cfg.Mode == "test"),
 				Carrier:       r.Carrier,
 				Price:         carrierRatePrice(r.Price, cfg.HandlingFee, free).StringFixed(2),
 				CurrencyCode:  r.CurrencyCode,
@@ -548,7 +548,7 @@ func (h *ShippingRatesHandler) quoteConnection(ctx context.Context, store *store
 			Service:       shipping.EncodeSelection(cfg.Provider, r.CarrierID, r.Service),
 			ServiceName:   strings.ReplaceAll(r.Service, "_", " "),
 			Provider:      cfg.Provider,
-			Simulation:    shipping.IsSimulatedProvider(cfg.Provider),
+			Simulation:    shipping.IsSimulatedProvider(cfg.Provider) || (cfg.Provider == "easyship" && cfg.Mode == "test"),
 			Carrier:       r.Carrier,
 			Price:         carrierRatePrice(r.Price, cfg.HandlingFee, free).StringFixed(2),
 			CurrencyCode:  r.CurrencyCode,

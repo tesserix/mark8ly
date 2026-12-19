@@ -69,7 +69,8 @@ export default async function OrderDetailPage({ params }: PageProps) {
     tenantId,
   });
   const manualDelivery = delivery?.manual_delivery ?? true;
-  const ownDelivery = manualDelivery || order.shipping_carrier === "own";
+  const easyship = order.shipping_carrier === "easyship";
+  const ownDelivery = manualDelivery || easyship || order.shipping_carrier === "own";
   const canShip = order.status !== "cancelled" && (
     order.payment_status === "paid" || order.payment_status === "partially_refunded" ||
     (order.payment_status === "pending" && Number(order.grand_total) === 0)
@@ -153,6 +154,9 @@ export default async function OrderDetailPage({ params }: PageProps) {
               ) : ownDelivery ? (
                 delivery ? (
                   <WriteControls route="/orders/[id]">
+                    {easyship && role === "owner" && !manualDelivery && !shipment && order.status === "confirmed" && order.payment_status === "paid" && (
+                      <ShipStationExport easyship key={order.id} storeId={currentStore.id} orderId={order.id} />
+                    )}
                     {canExport && <ShipStationExport key={order.id} storeId={currentStore.id} orderId={order.id} />}
                     <MarkShippedPanel
                       key={`${currentStore.id}:${order.id}`}

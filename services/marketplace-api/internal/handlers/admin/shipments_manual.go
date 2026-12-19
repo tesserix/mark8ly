@@ -139,7 +139,7 @@ func (h *ShipmentsHandler) CreateManual(c *gin.Context) {
 			}
 			return err
 		}
-		if !h.manualDelivery && (o.ShippingCarrier == nil || *o.ShippingCarrier != ownCarrier) {
+		if !h.manualDelivery && (o.ShippingCarrier == nil || (*o.ShippingCarrier != ownCarrier && *o.ShippingCarrier != "easyship")) {
 			return errNotOwnDelivery
 		}
 		if !canCreateShipment(o) {

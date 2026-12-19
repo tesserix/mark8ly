@@ -150,10 +150,10 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
           ) : (
             <>
               <h2 className="font-serif text-lg font-medium text-foreground">
-                {req.status === "in_progress" ? "Our team is setting up your store" : "Request received"}
+                {req.status === "in_progress" ? "Our team accepted your request and is setting up your store" : "Waiting for our team to accept your request"}
               </h2>
               <p className="mt-2 text-sm text-foreground-secondary">
-                Sent on {when(req.requested_at)}. You will not need to do anything else. Your files can no longer be changed.
+                Sent on {when(req.requested_at)}. The request stays here until our team accepts and completes it. You will not need to do anything else. Your files can no longer be changed.
               </p>
             </>
           )}

@@ -5,6 +5,7 @@ package dispatch_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"testing"
@@ -19,11 +20,14 @@ import (
 	"github.com/mark8ly/marketplace-api/pkg/testdb"
 )
 
-type fakeDefaulter struct{ calls []string }
+type fakeDefaulter struct {
+	calls []string
+	err   error
+}
 
 func (f *fakeDefaulter) SetDefaultPaymentMethodFromSubscription(_ context.Context, customerID, subscriptionID string) error {
 	f.calls = append(f.calls, customerID+"|"+subscriptionID)
-	return nil
+	return f.err
 }
 
 func seedKeepStoreRow(t *testing.T, db *gorm.DB, customerID string, subID *string) uuid.UUID {
@@ -101,7 +105,8 @@ func TestCheckoutCompleted_Replay_IsNoOp(t *testing.T) {
 	db := testdb.NewDB(t, "store_subscriptions", "stripe_webhook_events")
 	storeID := seedKeepStoreRow(t, db, "cus_test_aaaa", nil)
 
-	d := dispatch.New(nil).WithCustomerDefaulterForTest(&fakeDefaulter{})
+	fake := &fakeDefaulter{}
+	d := dispatch.New(nil).WithCustomerDefaulterForTest(fake)
 	ev := keepStoreEvent("cus_test_aaaa", "sub_test_new")
 	require.NoError(t, d.Dispatch(context.Background(), db, ev))
 	first := reloadByStore(t, db, storeID)
@@ -113,4 +118,24 @@ func TestCheckoutCompleted_Replay_IsNoOp(t *testing.T) {
 	require.Equal(t, first.HasDefaultPaymentMethod, second.HasDefaultPaymentMethod)
 	require.Equal(t, first.Status, second.Status)
 	require.Equal(t, first.BillingCurrency, second.BillingCurrency)
+	require.Len(t, fake.calls, 2, "defaulter runs once per delivery")
+}
+
+// A defaulter failure must fail the event so the webhook transaction rolls
+// back and Stripe redelivers it: customer.updated would otherwise reset
+// has_default_payment_method to false with no retry.
+func TestCheckoutCompleted_KeepStore_DefaulterErrorIsReturned(t *testing.T) {
+	db := testdb.NewDB(t, "store_subscriptions", "stripe_webhook_events")
+	storeID := seedKeepStoreRow(t, db, "cus_test_aaaa", nil)
+
+	stripeDown := errors.New("stripe is down")
+	d := dispatch.New(nil).WithCustomerDefaulterForTest(&fakeDefaulter{err: stripeDown})
+	err := db.Transaction(func(tx *gorm.DB) error {
+		return d.Dispatch(context.Background(), tx, keepStoreEvent("cus_test_aaaa", "sub_test_new"))
+	})
+	require.ErrorIs(t, err, stripeDown)
+
+	got := reloadByStore(t, db, storeID)
+	require.Nil(t, got.StripeSubscriptionID, "rolled back: subscription id not committed")
+	require.False(t, got.HasDefaultPaymentMethod, "rolled back: card-on-file not committed")
 }

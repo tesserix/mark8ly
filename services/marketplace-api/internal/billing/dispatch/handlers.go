@@ -91,12 +91,17 @@ func (d *Dispatcher) handleCheckoutSessionCompleted(ctx context.Context, tx *gor
 		return nil
 	}
 
-	if keepStore && d.defaulter != nil {
-		// Logged, not returned: a Stripe failure here must not make the
-		// webhook retry forever, and the row already records the card.
-		if err := d.defaulter.SetDefaultPaymentMethodFromSubscription(ctx, obj.Customer, obj.Subscription); err != nil {
-			slog.Default().Error("dispatch: keep-store checkout could not set the customer's default payment method",
-				"customer", obj.Customer, "subscription", obj.Subscription, "err", err)
+	if keepStore {
+		// customer.updated mirrors has_default_payment_method from the
+		// customer's invoice default, which subscription-mode Checkout does
+		// not set. A failure here is returned so the transaction rolls back
+		// and Stripe redelivers; otherwise the flag could be reset to false
+		// with no retry. Replays are safe (the update is idempotent).
+		if d.defaulter == nil {
+			slog.Default().Error("dispatch: keep-store checkout completed but no CustomerDefaulter is wired; the customer's default payment method was not set",
+				"customer", obj.Customer, "subscription", obj.Subscription)
+		} else if err := d.defaulter.SetDefaultPaymentMethodFromSubscription(ctx, obj.Customer, obj.Subscription); err != nil {
+			return fmt.Errorf("dispatch: keep-store set default payment method: %w", err)
 		}
 	}
 

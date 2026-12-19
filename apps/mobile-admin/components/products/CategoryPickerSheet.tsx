@@ -3,7 +3,7 @@ import { View, Pressable, ActivityIndicator, Alert, StyleSheet } from "react-nat
 import { BottomSheetModal, BottomSheetFlatList as GorhomBottomSheetFlatList } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
 import { Check, Plus } from "lucide-react-native";
-import { Text, SearchField, EmptyState, FieldInput } from "@/components/ui";
+import { Text, SearchField, EmptyState, FieldInput, SheetNavSpacer } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { ApiError } from "@repo/mobile-shared/api/client";
 import type { Category, CategoryRef } from "@repo/mobile-shared/api/schemas/categories";
@@ -272,6 +272,7 @@ export const CategoryPickerSheet = forwardRef<CategoryPickerSheetHandle, Categor
               }}
             />
           )}
+          <SheetNavSpacer />
         </View>
       </BottomSheetModal>
     );

@@ -36,6 +36,11 @@ const styles = StyleSheet.create({
   base: {
     backgroundColor: theme.colors.elevated,
     borderRadius: controlShape.card,
+    // Android: clip children to the rounded shape. GroupedList's square,
+    // opaque rows paint over the 12dp corners and erase the outline there,
+    // which reads as faded corners. Card has no elevation, so clipping costs
+    // no shadow. iOS keeps its unclipped card.
+    ...(IS_MATERIAL ? { overflow: "hidden" as const } : null),
   },
   // Android: Material 3's outlined card (1dp outline-variant, 12dp corners).
   outline: IS_MATERIAL

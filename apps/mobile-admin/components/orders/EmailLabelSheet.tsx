@@ -14,7 +14,7 @@ import {
   BottomSheetScrollView,
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
-import { Text, FieldInput, SheetActions, SheetActionButton } from "@/components/ui";
+import { Text, FieldInput, SheetActions, SheetActionButton, SheetNavSpacer } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { sheetChrome } from "@/lib/material";
 
@@ -193,6 +193,7 @@ export const EmailLabelSheet = forwardRef<EmailLabelSheetHandle, EmailLabelSheet
               busy={isSubmitting}
             />
           </SheetActions>
+          <SheetNavSpacer />
         </ScrollBody>
       </BottomSheetModal>
     );

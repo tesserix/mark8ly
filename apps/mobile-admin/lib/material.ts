@@ -121,6 +121,13 @@ export const sheetChrome: {
         backgroundColor: m3Colors.onSurfaceVariant,
         opacity: 0.4,
       },
-      handleStyle: { paddingTop: 16, paddingBottom: 8 },
+      // 12 + 4 + 8 = 24dp: gorhom's default handle height, which every
+      // sheet's snap-point budget assumes (SHEET_HANDLE_HEIGHT). The old 16dp
+      // top made the handle 28dp, so content-sized sheets came up 4dp short
+      // and their last row/button slid under the system navigation bar.
+      handleStyle: { paddingTop: 12, paddingBottom: 8 },
     })
   : {};
+
+/** Height of the sheet's drag-handle area that snap-point budgets reserve (dp). */
+export const SHEET_HANDLE_HEIGHT = 24;

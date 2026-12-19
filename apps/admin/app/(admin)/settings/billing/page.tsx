@@ -29,7 +29,7 @@ export default async function BillingPage() {
       description={copy.description}
     >
       {currentStore ? (
-        <BillingClient storeId={currentStore.id} />
+        <BillingClient storeId={currentStore.id} storeName={currentStore.name} />
       ) : (
         <p className="text-sm text-[var(--danger)]">
           No store found. Please create a store before managing billing.

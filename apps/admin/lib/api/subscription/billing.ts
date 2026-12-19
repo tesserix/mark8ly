@@ -9,11 +9,13 @@ import { ApiError, apiClient } from '@/lib/api/client'
 import {
   subscriptionResponseSchema,
   portalResponseSchema,
+  keepStoreResponseSchema,
   listInvoicesResponseSchema,
   toCurrentPlan,
   type CurrentPlan,
   type Invoice,
   type PortalResponse,
+  type KeepStoreResponse,
 } from './schemas/billing'
 
 /**
@@ -82,4 +84,25 @@ export async function openPortal(storeId: string): Promise<PortalResponse> {
     { return_url: returnUrl },
   )
   return portalResponseSchema.parse(raw)
+}
+
+/**
+ * Start the keep-your-store flow: Stripe Checkout (card now, first charge at
+ * trial end) or, when a Stripe subscription already exists, the portal.
+ * The caller redirects to the returned URL.
+ */
+export async function startKeepStore(
+  storeId: string,
+  period: 'monthly' | 'annual',
+): Promise<KeepStoreResponse> {
+  const base =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/settings/billing`
+      : '/settings/billing'
+
+  const raw = await apiClient.post<unknown>(
+    `/api/admin/stores/${storeId}/subscription/keep-store`,
+    { period, success_url: `${base}?keep_store=done`, cancel_url: base },
+  )
+  return keepStoreResponseSchema.parse(raw)
 }

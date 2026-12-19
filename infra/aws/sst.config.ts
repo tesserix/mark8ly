@@ -723,7 +723,9 @@ export default $config({
     // the compiled catalog (its supported fallback).
     // Subscribe and cancel (#1318). Production only: cancellation reaches Stripe and the period
     // dates are saved at subscribe time; off, both answer 503 billing_writes_disabled.
-    const billingWritesEnv: Record<string, string> = prod ? { BILLING_WRITES_ENABLED: "true" } : {};
+    // On in development too: dev bills the Stripe test account, so merchants can test
+    // adding a card (keep-store) and plan changes end to end without real charges.
+    const billingWritesEnv: Record<string, string> = { BILLING_WRITES_ENABLED: "true" };
     const catalogEnv: Record<string, string> = tesserixUrl
       ? {
           CONSOLE_CATALOG_URL: `${tesserixUrl}/v1/plan-catalog`,

@@ -59,12 +59,36 @@ type Notifier interface {
 	Notify(ctx context.Context, n Notice) error
 }
 
+// Owner emails about the review.
+const (
+	MailReviewReady  = "review_ready"
+	MailAutoApproved = "auto_approved"
+)
+
+// OwnerMailer emails the store owner. Best effort: it logs its own failures.
+type OwnerMailer interface {
+	MailOwner(ctx context.Context, kind string, r Request)
+}
+
 type Service struct {
 	repo     Repository
 	store    ObjectStore
 	notifier Notifier
+	mailer   OwnerMailer
 	log      *slog.Logger
 	now      func() time.Time
+}
+
+// WithOwnerMail emails the owner when a setup is ready for review or auto-approved.
+func (s *Service) WithOwnerMail(m OwnerMailer) *Service {
+	s.mailer = m
+	return s
+}
+
+func (s *Service) mailOwner(ctx context.Context, kind string, r *Request) {
+	if s.mailer != nil && r != nil {
+		s.mailer.MailOwner(ctx, kind, *r)
+	}
 }
 
 // NewService builds the service; notifier may be nil when Slack is not configured.
@@ -354,9 +378,11 @@ func (s *Service) DownloadURL(ctx context.Context, requestID, fileID string) (*D
 	return &Download{Request: *req, File: *f, URL: url, ExpiresAt: exp}, nil
 }
 
+// Staff never complete a request: the owner approves it, or it is approved after AutoApproveDays.
 var staffTransitions = map[string][]string{
-	StatusRequested:  {StatusInProgress, StatusCompleted},
-	StatusInProgress: {StatusCompleted, StatusRequested},
+	StatusRequested:        {StatusInProgress, StatusReadyForReview},
+	StatusInProgress:       {StatusReadyForReview, StatusRequested},
+	StatusChangesRequested: {StatusInProgress, StatusReadyForReview},
 }
 
 // SetStatus applies a staff transition together with the note and assignee.
@@ -380,20 +406,98 @@ func (s *Service) SetStatus(ctx context.Context, id, to, staffNote, assignee str
 	if !ok {
 		return nil, apperrors.InvalidTransition("assisted_onboarding", req.Status, to)
 	}
-	return s.repo.GetByID(ctx, id)
+	out, err := s.repo.GetByID(ctx, id)
+	if err == nil && to == StatusReadyForReview {
+		s.mailOwner(ctx, MailReviewReady, out)
+	}
+	return out, err
+}
+
+// reviewable loads the store's request for its owner; it must be awaiting review.
+func (s *Service) reviewable(ctx context.Context, tenantID, storeID string) (*Request, error) {
+	req, err := s.repo.GetByStore(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.TenantID != tenantID || req.StoreID != storeID {
+		return nil, apperrors.NotFound("assisted_onboarding")
+	}
+	if req.Status != StatusReadyForReview {
+		return nil, apperrors.InvalidTransition("assisted_onboarding", req.Status, StatusCompleted)
+	}
+	return req, nil
+}
+
+// Approve completes the request for its owner: staff file access ends and retention starts.
+func (s *Service) Approve(ctx context.Context, tenantID, storeID, userID string) (*Request, error) {
+	req, err := s.reviewable(ctx, tenantID, storeID)
+	if err != nil {
+		return nil, err
+	}
+	return s.review(ctx, *req, StatusCompleted, nil, userID)
+}
+
+// RequestChanges sends the setup back to staff with the owner's note, at most MaxChangeRounds times.
+func (s *Service) RequestChanges(ctx context.Context, tenantID, storeID, userID, note string) (*Request, error) {
+	note = strings.TrimSpace(note)
+	if note == "" || utf8.RuneCountInString(note) > MaxChangeNoteRunes {
+		return nil, apperrors.ValidationFailed("note", fmt.Sprintf("describe the changes in 1 to %d characters", MaxChangeNoteRunes))
+	}
+	req, err := s.reviewable(ctx, tenantID, storeID)
+	if err != nil {
+		return nil, err
+	}
+	if len(req.ChangeRequests) >= MaxChangeRounds {
+		return nil, apperrors.ChangeRoundsExhausted(MaxChangeRounds)
+	}
+	return s.review(ctx, *req, StatusChangesRequested, &ChangeRequest{Note: note, At: s.now().UTC()}, userID)
+}
+
+// review applies an owner (or, with an empty actor, system) decision; a lost race reports the current state.
+func (s *Service) review(ctx context.Context, req Request, to string, change *ChangeRequest, actor string) (*Request, error) {
+	ok, err := s.repo.Review(ctx, req, to, change, actor, s.now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		current, err := s.repo.GetByID(ctx, req.ID)
+		if err != nil {
+			return nil, err
+		}
+		if change != nil && current.Status == StatusReadyForReview && len(current.ChangeRequests) >= MaxChangeRounds {
+			return nil, apperrors.ChangeRoundsExhausted(MaxChangeRounds)
+		}
+		return nil, apperrors.InvalidTransition("assisted_onboarding", current.Status, to)
+	}
+	return s.repo.GetByID(ctx, req.ID)
 }
 
 // RetentionResult counts what one retention pass did.
-type RetentionResult struct{ Archived, Purged, DraftsRemoved int }
+type RetentionResult struct{ AutoApproved, Archived, Purged, DraftsRemoved int }
 
 const retentionBatch = 100
 
-// RunRetention archives completed requests after RetainDays and deletes their
+// RunRetention approves reviews left unanswered for AutoApproveDays, archives completed requests after RetainDays and deletes their
 // files ArchiveDays later; abandoned drafts go after RetainDays of inactivity.
 func (s *Service) RunRetention(ctx context.Context) (RetentionResult, error) {
 	var out RetentionResult
 	now := s.now().UTC()
 	day := 24 * time.Hour
+
+	waiting, err := s.repo.DueForAutoApprove(ctx, now.Add(-AutoApproveDays*day), retentionBatch)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range waiting {
+		done, err := s.review(ctx, r, StatusCompleted, nil, "")
+		if err != nil {
+			// The owner answered meanwhile; their decision stands.
+			s.log.Warn("assisted onboarding: auto-approve skipped", "request_id", r.ID, "err", err)
+			continue
+		}
+		out.AutoApproved++
+		s.mailOwner(ctx, MailAutoApproved, done)
+	}
 
 	due, err := s.repo.DueForArchive(ctx, now.Add(-RetainDays*day), retentionBatch)
 	if err != nil {
@@ -466,7 +570,7 @@ func (s *Service) StartRetentionWorker(ctx context.Context, every time.Duration)
 			if res, err := s.RunRetention(ctx); err != nil {
 				s.log.Error("assisted onboarding: retention pass failed", "err", err)
 			} else if res != (RetentionResult{}) {
-				s.log.Info("assisted onboarding: retention pass", "archived", res.Archived, "purged", res.Purged, "drafts_removed", res.DraftsRemoved)
+				s.log.Info("assisted onboarding: retention pass", "auto_approved", res.AutoApproved, "archived", res.Archived, "purged", res.Purged, "drafts_removed", res.DraftsRemoved)
 			}
 			select {
 			case <-ctx.Done():

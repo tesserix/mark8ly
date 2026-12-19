@@ -63,6 +63,9 @@ var billingSubjects = map[TemplateID]string{
 	TemplateSubscriptionCancelled:  `Your {{.store_name}} plan is cancelled{{if .ends_on}} from {{.ends_on}}{{end}}`,
 	TemplateNewOrder:               `New order {{.order_number}} on {{.store_name}}`,
 	TemplatePaymentSettingsChanged: `Payment settings changed on {{.store_name}}`,
+
+	TemplateAssistedSetupReviewReady:  `{{.store_name}} is ready for your review`,
+	TemplateAssistedSetupAutoApproved: `We approved the setup of {{.store_name}}`,
 }
 
 // --- HTML fragments -------------------------------------------------
@@ -172,6 +175,14 @@ var billingHTMLFragments = map[TemplateID]string{
 <p>{{.change}} on <strong>{{.store_name}}</strong>{{if .changed_by}} by {{.changed_by}}{{end}}.</p>
 <p>This decides where your customers' payments go. If you did not expect it, check Settings → Payments and your team list now.</p>
 {{if .settings_url}}` + ctaOpen + `{{.settings_url}}` + ctaMid + `Review payment settings` + ctaClose + `{{end}}`,
+
+	TemplateAssistedSetupReviewReady: `<h1 ` + h1 + `>Your store is ready for review</h1>
+<p>We have finished setting up <strong>{{.store_name}}</strong>. Approve it, or tell us what to change. If we do not hear from you by {{.auto_approve_on}}, we approve it for you.</p>
+{{if .review_url}}` + ctaOpen + `{{.review_url}}` + ctaMid + `Review your store` + ctaClose + `{{end}}`,
+
+	TemplateAssistedSetupAutoApproved: `<h1 ` + h1 + `>We approved your setup automatically</h1>
+<p>The setup of <strong>{{.store_name}}</strong> waited 7 days for your review, so we approved it. Our team no longer has access to your files, and support can help with any change.</p>
+{{if .review_url}}` + ctaOpen + `{{.review_url}}` + ctaMid + `View assisted setup` + ctaClose + `{{end}}`,
 }
 
 // --- text fragments -------------------------------------------------
@@ -354,6 +365,22 @@ Mark8ly`,
 This decides where your customers' payments go. If you did not expect it, check Settings → Payments and your team list now.{{if .settings_url}}
 
 Review payment settings: {{.settings_url}}{{end}}
+
+Mark8ly`,
+
+	TemplateAssistedSetupReviewReady: `Your store is ready for review
+
+We have finished setting up {{.store_name}}. Approve it, or tell us what to change. If we do not hear from you by {{.auto_approve_on}}, we approve it for you.
+
+{{if .review_url}}Review your store: {{.review_url}}{{end}}
+
+Mark8ly`,
+
+	TemplateAssistedSetupAutoApproved: `We approved your setup automatically
+
+The setup of {{.store_name}} waited 7 days for your review, so we approved it. Our team no longer has access to your files, and support can help with any change.
+
+{{if .review_url}}View assisted setup: {{.review_url}}{{end}}
 
 Mark8ly`,
 }

@@ -83,6 +83,10 @@ const (
 	// holds the name. Archived rows do not collide (000122's partial unique
 	// index), so reusing an archived name is not this error.
 	CodeWarehouseNameTaken Code = "warehouse_name_taken"
+
+	// CodeChangeRoundsExhausted — the owner has used every assisted-setup
+	// change request; they can still approve or contact support.
+	CodeChangeRoundsExhausted Code = "change_rounds_exhausted"
 )
 
 // Error is the marketplace-api envelope. Satisfies the error interface.
@@ -161,6 +165,8 @@ var (
 	ErrCampaignNoRecipients = &Error{Code: CodeCampaignNoRecipients}
 	ErrCampaignSchedulePast = &Error{Code: CodeCampaignSchedulePast}
 	ErrSegmentInUse         = &Error{Code: CodeSegmentInUse}
+
+	ErrChangeRoundsExhausted = &Error{Code: CodeChangeRoundsExhausted}
 )
 
 // Is makes errors.Is(err, sentinel) match when the codes are equal,
@@ -197,7 +203,7 @@ var knownCodes = []Code{
 	CodeCampaignNotFound, CodeCampaignNotDraft, CodeCampaignNotSending,
 	CodeCampaignNotPaused, CodeSegmentNotFound, CodeSegmentInvalidRules,
 	CodeCampaignNoRecipients, CodeCampaignSchedulePast, CodeSegmentInUse,
-	CodeWarehouseNameTaken,
+	CodeWarehouseNameTaken, CodeChangeRoundsExhausted,
 }
 
 // IsKnownCode reports whether the given code string is one of the
@@ -228,6 +234,11 @@ func New(code Code, msg string) *Error { return &Error{Code: code, Message: msg}
 
 func Wrap(code Code, msg string, err error) *Error {
 	return &Error{Code: code, Message: msg, wrapped: err}
+}
+
+func ChangeRoundsExhausted(max int) *Error {
+	return &Error{Code: CodeChangeRoundsExhausted,
+		Message: fmt.Sprintf("all %d change requests are used; approve the setup or contact support", max)}
 }
 
 func ValidationFailed(field, msg string) *Error {

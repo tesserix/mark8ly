@@ -8,8 +8,26 @@ const (
 	StatusDraft      = "draft"
 	StatusRequested  = "requested"
 	StatusInProgress = "in_progress"
-	StatusCompleted  = "completed"
+	// StatusReadyForReview waits for the owner to approve or ask for changes.
+	StatusReadyForReview = "ready_for_review"
+	// StatusChangesRequested is back with staff, who keep file access.
+	StatusChangesRequested = "changes_requested"
+	StatusCompleted        = "completed"
 )
+
+// Owner review rules: two rounds of changes, then approve or contact support;
+// an unanswered review is approved automatically.
+const (
+	MaxChangeRounds    = 2
+	MaxChangeNoteRunes = 500
+	AutoApproveDays    = 7
+)
+
+// ChangeRequest is one owner note asking staff for changes.
+type ChangeRequest struct {
+	Note string    `json:"note"`
+	At   time.Time `json:"at"`
+}
 
 // Request is one store's single assistance request.
 type Request struct {
@@ -28,13 +46,25 @@ type Request struct {
 	ConsentBy       string     `gorm:"column:consent_by;not null;default:''" json:"consent_by"`
 	ConsentVersion  string     `gorm:"column:consent_version;not null;default:''" json:"consent_version"`
 	CompletedAt     *time.Time `gorm:"column:completed_at" json:"completed_at,omitempty"`
-	ArchivedAt      *time.Time `gorm:"column:archived_at" json:"archived_at,omitempty"`
-	PurgedAt        *time.Time `gorm:"column:purged_at" json:"purged_at,omitempty"`
-	CreatedAt       time.Time  `gorm:"column:created_at;not null;default:now()" json:"created_at"`
-	UpdatedAt       time.Time  `gorm:"column:updated_at;not null;default:now()" json:"updated_at"`
+	// ReviewRequestedAt is when staff last sent the setup for the owner's review.
+	ReviewRequestedAt *time.Time      `gorm:"column:review_requested_at" json:"review_requested_at,omitempty"`
+	ChangeRequests    []ChangeRequest `gorm:"column:change_requests;type:jsonb;serializer:json;not null;default:'[]'" json:"change_requests"`
+	ArchivedAt        *time.Time      `gorm:"column:archived_at" json:"archived_at,omitempty"`
+	PurgedAt          *time.Time      `gorm:"column:purged_at" json:"purged_at,omitempty"`
+	CreatedAt         time.Time       `gorm:"column:created_at;not null;default:now()" json:"created_at"`
+	UpdatedAt         time.Time       `gorm:"column:updated_at;not null;default:now()" json:"updated_at"`
 }
 
 func (Request) TableName() string { return "assisted_onboarding_requests" }
+
+// AutoApproveAt is when an unanswered review completes by itself; nil outside review.
+func (r *Request) AutoApproveAt() *time.Time {
+	if r.Status != StatusReadyForReview || r.ReviewRequestedAt == nil {
+		return nil
+	}
+	at := r.ReviewRequestedAt.AddDate(0, 0, AutoApproveDays)
+	return &at
+}
 
 // File is one object the merchant uploaded, addressed by its relative path.
 type File struct {

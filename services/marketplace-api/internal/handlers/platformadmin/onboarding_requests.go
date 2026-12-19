@@ -123,6 +123,9 @@ func (h *OnboardingRequestsHandler) Get(c *gin.Context) {
 		"completed_at": rfc3339(r.CompletedAt), "files_archived": r.ArchivedAt != nil, "files_deleted": r.PurgedAt != nil,
 		"access_revoked": r.Status == "completed", "requested_at": rfc3339(r.RequestedAt),
 		"slack_notified": r.SlackNotifiedAt != nil, "files": files,
+		"review_requested_at": rfc3339(r.ReviewRequestedAt), "auto_approve_at": rfc3339(r.AutoApproveAt()),
+		"change_requests":    append([]assistedonboarding.ChangeRequest{}, r.ChangeRequests...),
+		"change_rounds_used": len(r.ChangeRequests), "change_rounds_allowed": assistedonboarding.MaxChangeRounds,
 	}})
 }
 

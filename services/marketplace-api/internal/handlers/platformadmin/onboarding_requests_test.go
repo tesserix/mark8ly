@@ -38,9 +38,11 @@ func (s *stubOnboardingSvc) Detail(_ context.Context, id string) (*assistedonboa
 		return nil, nil, apperrors.NotFound("assisted_onboarding")
 	}
 	now := time.Now()
+	sent := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	return &assistedonboarding.View{
-		Request: &assistedonboarding.Request{ID: id, TenantID: assistTenant, StoreID: assistStore, Status: "requested", MerchantNote: "hi"},
-		Files:   []assistedonboarding.File{{ID: "f1", RelativePath: "data/products.csv", ContentType: "text/csv", UploadedAt: &now}},
+		Request: &assistedonboarding.Request{ID: id, TenantID: assistTenant, StoreID: assistStore, Status: "ready_for_review", MerchantNote: "hi",
+			ReviewRequestedAt: &sent, ChangeRequests: []assistedonboarding.ChangeRequest{{Note: "Fix the logo", At: sent.Add(-time.Hour)}}},
+		Files: []assistedonboarding.File{{ID: "f1", RelativePath: "data/products.csv", ContentType: "text/csv", UploadedAt: &now}},
 	}, &assistedonboarding.StoreInfo{Name: "Acme", Slug: "acme", CountryCode: "AU"}, nil
 }
 
@@ -82,6 +84,11 @@ func TestOnboardingRequests_ListAndDetail(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), "data/products.csv")
 	require.NotContains(t, rec.Body.String(), "storage_key", "bucket keys must never reach the console")
+	require.Contains(t, rec.Body.String(), `"change_requests":[{"note":"Fix the logo","at":"2026-12-01T08:00:00Z"}]`)
+	require.Contains(t, rec.Body.String(), `"change_rounds_used":1`)
+	require.Contains(t, rec.Body.String(), `"change_rounds_allowed":2`)
+	require.Contains(t, rec.Body.String(), `"review_requested_at":"2026-12-01T09:00:00Z"`)
+	require.Contains(t, rec.Body.String(), `"auto_approve_at":"2026-12-08T09:00:00Z"`)
 
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/missing", nil))

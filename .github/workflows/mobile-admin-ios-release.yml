@@ -45,7 +45,7 @@ jobs:
     # `diag/xcode-log-visibility` on tesserix-workflows is this ref plus steps
     # that pin the build dir and keep that log — point here at it for a
     # `submit=false` run when picking the question back up.
-    uses: tesserix/tesserix-workflows/.github/workflows/expo-ios-release.yml@v2.3.0
+    uses: tesserix/tesserix-workflows/.github/workflows/expo-ios-release.yml@v2.4.0
     with:
       working_directory: apps/mobile-admin
       # Root, not apps/mobile-admin: this is an npm-workspaces monorepo with a
@@ -55,6 +55,10 @@ jobs:
       # Keep the local Expo build on the same LTS as the web gates.
       # Node 22 failed to load Expo config plugins and could hang Metro.
       node_version: "26"
+      # Apple requires the iOS 27 SDK for uploads from April 2027 (ITMS-90725).
+      # GitHub serves Xcode 27 on the xcode-27 label, not macos-*.
+      runner: xcode-27
+      xcode_version: "27.2"
       profile: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'production' }}
       # The callee only submits the profile named here. Name the chosen
       # store profile so a dev-testflight build reaches TestFlight too; for

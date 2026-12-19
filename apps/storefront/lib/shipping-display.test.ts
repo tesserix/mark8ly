@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  isFreeRate,
+  isFreeRate, prettyCarrier,
   isOwnDelivery,
   rateEstimate,
   rateLabel,
@@ -104,4 +104,11 @@ it("shows the duties warning only on international Easyship rates", async () => 
   expect(deliveryNote({provider:"easyship",international:true})).toMatch(/Import duties/);
   expect(deliveryNote({provider:"easyship"})).toBeNull();
   expect(deliveryNote({provider:"own",international:true})).toBeNull();
+});
+
+it("names manual delivery in mixed checkout and distinguishes free from invalid prices", () => {
+  expect(prettyCarrier("own")).toBe("Store delivery");
+  expect(isFreeRate({price:"0.00"})).toBe(true);
+  expect(isFreeRate({price:"0.01"})).toBe(false);
+  expect(isFreeRate({price:"0oops"})).toBe(false);
 });

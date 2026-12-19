@@ -9,14 +9,12 @@ import { useRouter } from "next/navigation";
 import type {
   Courier,
   DeliverySettings,
-  ShippingMode,
 } from "@/lib/api/delivery-api";
 import { useToast } from "@/components/feedback/Toaster";
 import {
   createCourier,
   deleteCourier,
   saveDeliveryOptions,
-  setShippingMode,
   updateCourier,
 } from "@/app/(admin)/settings/shipping/delivery-actions";
 
@@ -42,86 +40,6 @@ function ErrorBox({ message }: { message: string | null }) {
         </div>
       )}
     </div>
-  );
-}
-
-// ── Mode switch ──────────────────────────────────────────────────────────
-
-export function ModeSwitch({
-  hasShipEngine = false,
-  mode,
-  editable,
-}: {
-  mode: ShippingMode;
-  hasShipEngine?: boolean;
-  editable: boolean;
-}) {
-  const router = useRouter();
-  const { toast } = useToast();
-  const [pending, startTransition] = useTransition();
-
-  function choose(next: ShippingMode) {
-    if (next === mode) return;
-    startTransition(async () => {
-      const r = await setShippingMode(next);
-      if (!r.ok) {
-        toast.error("Couldn't change delivery mode", r.message);
-        return;
-      }
-      toast.success(
-        next === "own" ? "Switched to your own delivery" : "Switched to Mark8ly couriers",
-      );
-      router.refresh();
-    });
-  }
-
-  return (
-    <fieldset className="space-y-3" disabled={!editable || pending}>
-      <legend className="mb-1 font-serif text-lg text-[color:var(--ink-900)]">
-        How do you ship?
-      </legend>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {(
-          [
-            [
-              "carrier",
-              hasShipEngine ? "ShipEngine and connected couriers" : "Mark8ly couriers",
-              "Live rates, shipping labels and tracking from Mark8ly and any carrier account you connect.",
-            ],
-            [
-              "own",
-              hasShipEngine ? "Manual delivery and ShipEngine" : "Own delivery",
-              "You set the prices, choose your couriers and add tracking on each order.",
-            ],
-          ] as const
-        ).map(([value, label, description]) => (
-          <div
-            key={value}
-            className="rounded-lg border border-[color:var(--ink-900)]/10 p-4 has-[:checked]:border-[color:var(--ink-900)] has-[:checked]:bg-[color:var(--paper-200)]"
-          >
-            <label className="flex items-center gap-2 text-sm font-medium text-[color:var(--ink-900)]">
-              <input
-                type="radio"
-                name="shipping-mode"
-                checked={mode === value}
-                aria-describedby={`shipping-mode-${value}-d`}
-                onChange={() => choose(value)}
-              />
-              {label}
-            </label>
-            <p
-              id={`shipping-mode-${value}-d`}
-              className="mt-1 pl-6 text-sm text-[color:var(--ink-900)]/60"
-            >
-              {description}
-            </p>
-          </div>
-        ))}
-      </div>
-      <p className="text-xs text-[color:var(--ink-900)]/50">
-        Switching keeps both setups — nothing you&rsquo;ve configured is deleted.
-      </p>
-    </fieldset>
   );
 }
 
@@ -196,6 +114,10 @@ function OptionsEditor({
       <h3 id="own-options-h" className="font-serif text-lg text-[color:var(--ink-900)]">
         Delivery options
       </h3>
+      <p className="text-sm text-foreground-secondary">
+        Turn on each option you want shoppers to see. Enter a flat fee or 0 for free delivery.
+        Add an estimate to help shoppers compare options.
+      </p>
       {rows.map((r, i) => (
         <div
           key={r.id ?? i}
@@ -244,13 +166,17 @@ function OptionsEditor({
         Add option
       </button>
 
-      <div className="max-w-xs">
+      <div className="max-w-lg">
         <label htmlFor="free-min" className={labelClass}>
-          Free shipping over (leave blank for none)
+          Free shipping minimum (optional)
         </label>
-        <input id="free-min" className={inputClass} inputMode="decimal" value={freeMin}
+        <input id="free-min" aria-describedby="free-min-help" className={inputClass} inputMode="decimal" value={freeMin}
           disabled={!editable || pending}
           onChange={(e) => { setFreeMin(e.target.value); setError(null); }} />
+        <p id="free-min-help" className="mt-2 text-sm text-foreground-secondary">
+          All enabled manual options are free when the item subtotal reaches this amount.
+          Leave blank or enter 0 to keep each option’s price. Courier rates are separate.
+        </p>
       </div>
 
       <ErrorBox message={error} />
@@ -401,18 +327,18 @@ function CouriersEditor({
 }
 
 export function OwnDeliverySettings({
-  hasEasyship = false,
+  hasActiveCourier = false,
   settings,
   editable,
 }: {
   settings: DeliverySettings;
   editable: boolean;
-  hasEasyship?: boolean;
+  hasActiveCourier?: boolean;
 }) {
   const enabledCount = settings.options.filter((o) => o.enabled).length;
   return (
     <div className="space-y-8">
-      {enabledCount === 0 && !hasEasyship && (
+      {enabledCount === 0 && !hasActiveCourier && (
         <div
           role="status"
           className="rounded-md border border-[color:var(--signal,#B7410E)]/25 bg-[color:var(--signal,#B7410E)]/[0.04] px-4 py-3 text-sm text-[color:var(--ink-900)]"

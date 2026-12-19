@@ -19,7 +19,7 @@ vi.mock("@/components/feedback/Toaster", () => ({
 import { ShippingSettingsClient } from "./ShippingSettingsClient";
 
 describe("ShippingSettingsClient", () => {
-  it("shows the mode switch even when no carriers are supported", () => {
+  it("keeps manual setup available even when no carriers are supported", () => {
     render(
       <ShippingSettingsClient
         supported={
@@ -41,7 +41,7 @@ describe("ShippingSettingsClient", () => {
         }}
       />,
     );
-    expect(screen.getByLabelText("Own delivery")).toBeInTheDocument();
+    expect(screen.getByText("Your delivery options")).toBeInTheDocument();
     expect(
       screen.getByText(/No shipping carriers are currently available/),
     ).toBeInTheDocument();
@@ -184,8 +184,8 @@ it("offers managed ShipEngine and manual delivery without changing the saved mod
       }
     />,
   );
-  expect(screen.getByRole("radio", { name: /^ShipEngine/ })).not.toBeChecked();
-  expect(screen.getByRole("radio", { name: /Manual delivery/ })).toBeChecked();
+  expect(screen.getByText("Your delivery options")).toBeInTheDocument();
+  expect(screen.queryByRole("radio")).toBeNull();
   expect(
     screen.getByText(/Simulation · No real shipments/),
   ).toBeInTheDocument();
@@ -284,7 +284,7 @@ describe("step-by-step delivery setup", () => {
     expect(shipsFrom.open).toBe(false);
   });
 
-  it("shows the own-delivery step only in own mode and opens it when no option is on", () => {
+  it("shows the own-delivery step in both modes and opens it when no option is on", () => {
     const { rerender } = render(
       <ShippingSettingsClient
         supported={supported}
@@ -295,7 +295,7 @@ describe("step-by-step delivery setup", () => {
         delivery={{ mode: "carrier", free_shipping_min: null, options: [], couriers: [] }}
       />,
     );
-    expect(screen.queryByText("Your delivery options")).not.toBeInTheDocument();
+    expect(screen.getByText("Your delivery options")).toBeInTheDocument();
     rerender(
       <ShippingSettingsClient
         supported={supported}
@@ -322,10 +322,8 @@ describe("step-by-step delivery setup", () => {
         delivery={{ mode: "carrier", free_shipping_min: null, options: [], couriers: [] }}
       />,
     );
-    expect(screen.getByRole("radio", { name: "Own delivery" })).toHaveAccessibleDescription(
-      /choose your couriers/,
-    );
-    expect(screen.getByRole("radio", { name: "Mark8ly couriers" })).toBeChecked();
+    expect(screen.getByText(/alongside enabled couriers/i)).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 });
 

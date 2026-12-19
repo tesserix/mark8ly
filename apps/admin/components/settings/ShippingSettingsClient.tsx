@@ -1,6 +1,6 @@
 "use client";
 
-// ShippingSettingsClient — pick how the store ships, then follow the numbered
+// ShippingSettingsClient — configure delivery options and couriers in the numbered
 // setup steps. Carrier cards come from supported_countries via the
 // supported-providers API.
 
@@ -17,7 +17,7 @@ import { ShippitConnection } from "./ShippitConnection";
 import { ProviderCard } from "./ProviderCard";
 import { ShippingConfigForm } from "./ShippingConfigForm";
 import type { DeliverySettings } from "@/lib/api/delivery-api";
-import { ModeSwitch, OwnDeliverySettings } from "./OwnDeliverySettings";
+import { OwnDeliverySettings } from "./OwnDeliverySettings";
 import { SetupStep, firstOpenStep, type StepStatus } from "./SetupStep";
 import { readinessFor } from "@/lib/settings/shipping-readiness";
 import { removeShippingConfig } from "@/app/(admin)/settings/shipping/actions";
@@ -121,6 +121,22 @@ export function ShippingSettingsClient({
       ),
     },
   ];
+  const activeCourier = configs.some((c) => c.enabled);
+  if (delivery) {
+    const threshold = Number(delivery.free_shipping_min);
+    const freeAt = threshold > 0
+      ? " Free from " + threshold.toFixed(2) + " " + supported.currency_code + "."
+      : "";
+    steps.push({
+      key: "own",
+      title: "Your delivery options",
+      summary: enabledOptions > 0
+        ? (enabledOptions === 1 ? "1 manual option on." : enabledOptions + " manual options on.") + freeAt
+        : "Set a domestic delivery fee or offer free delivery.",
+      status: enabledOptions > 0 ? "done" : activeCourier ? "optional" : "todo",
+      body: <OwnDeliverySettings settings={delivery} editable={editable} hasActiveCourier={activeCourier} />,
+    });
+  }
   if (showManaged) {
     steps.push({
       key: "mark8ly",
@@ -154,7 +170,7 @@ export function ShippingSettingsClient({
                       </summary>
                       <ol className="mt-2 list-decimal space-y-1 pl-5">
                         <li>Check the Indian pickup warehouse and its six-digit PIN under Ships from.</li>
-                        <li>Choose connected couriers under Your delivery options. At checkout, use a weighted product, an Indian address and INR. Select a simulated Shiprocket rate.</li>
+                        <li>At checkout, use a weighted product, an Indian address and INR. Select a simulated Shiprocket rate.</li>
                         <li>Open the test order in Orders, generate a watermarked label and refresh tracking. No real pickup or postage is booked.</li>
                       </ol>
                       {owner && editable && (
@@ -321,33 +337,18 @@ export function ShippingSettingsClient({
       ),
     });
   }
-  if (delivery?.mode === "own") {
-    steps.push({
-      key: "own",
-      title: "Your delivery options",
-      summary:
-        enabledOptions > 0
-          ? "Prices and couriers buyers and your team see."
-          : easyship?.enabled
-            ? "Add a local delivery price alongside Easyship rates."
-            : "Add a delivery option or connect a courier for checkout.",
-      status: enabledOptions > 0 ? "done" : easyship?.enabled ? "optional" : "todo",
-      body: <OwnDeliverySettings settings={delivery} editable={editable} hasEasyship={easyship?.enabled} />,
-    });
-  }
   const openIndex = firstOpenStep(steps.map((s) => s.status));
 
   return (
     <div className="space-y-8">
-      {delivery && (
-        <ModeSwitch
-          mode={delivery.mode}
-          editable={editable}
-          hasShipEngine={managed.some(({ provider }) =>
-            ["mark8ly_shipengine", "mark8ly_mock_shipengine"].includes(provider),
-          )}
-        />
-      )}
+      <div className="space-y-2">
+        <h3 className="font-serif text-lg text-foreground">Delivery at checkout</h3>
+        <p className="text-sm text-foreground-secondary">
+          Shoppers can choose your manual delivery options alongside enabled couriers.
+          Manual prices apply within your store country. Courier prices depend on the parcel and destination.
+        </p>
+        {!delivery && <p role="alert">Delivery options could not be loaded. Refresh this page to try again.</p>}
+      </div>
       <div className="space-y-3">
         <h3 className="font-serif text-lg text-foreground">
           Set up, step by step

@@ -11,13 +11,8 @@ export const CONSENT_TEXT =
   "I confirm I am allowed to share these files, and I give the Mark8ly pre-sales and support team permission to view and download them to set up my store. I understand they are kept for 30 days after setup is completed, archived for 30 more days, and then permanently deleted.";
 
 export const TEMPLATE_FILES = [
-  { file: "1-categories.csv", label: "Categories", hint: "Category tree and category images" },
-  { file: "2-products.csv", label: "Products", hint: "Titles, descriptions, status, category" },
-  { file: "3-variants-pricing.csv", label: "Variants, SKUs, prices and costs", hint: "One row per SKU" },
-  { file: "4-discounts.csv", label: "Discounts", hint: "Optional discount codes" },
-  { file: "5-warehouses.csv", label: "Warehouses", hint: "Where you ship from" },
-  { file: "6-stock.csv", label: "Opening stock", hint: "Quantity per SKU and warehouse" },
-  { file: "README.txt", label: "Read me first", hint: "Rules, image folders, data retention" },
+  { file: "mark8ly-onboarding-template.xlsx", label: "Blank workbook", hint: "Fill this in: categories, products, SKUs, prices, warehouses, stock and discounts, with drop-downs and instructions" },
+  { file: "mark8ly-onboarding-example.xlsx", label: "Filled example", hint: "A finished sample to copy from. Do not upload it" },
 ] as const;
 
 export type AssistedStatus = "none" | "draft" | "requested" | "in_progress" | "completed";

@@ -10,8 +10,8 @@ const file = (name: string, size = 10, rel?: string) => {
 
 describe("planDataFiles", () => {
   it("accepts csv and xlsx under data/", () => {
-    const r = planDataFiles([file("2-products.csv"), file("all.xlsx")]);
-    expect(r.ok.map((p) => p.path)).toEqual(["data/2-products.csv", "data/all.xlsx"]);
+    const r = planDataFiles([file("products.csv"), file("all.xlsx")]);
+    expect(r.ok.map((p) => p.path)).toEqual(["data/products.csv", "data/all.xlsx"]);
   });
   it("rejects other types, empty and oversized files", () => {
     const r = planDataFiles([file("run.exe"), file("e.csv", 0), file("big.csv", 11 * 1024 * 1024)]);

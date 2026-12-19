@@ -390,6 +390,9 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 
 				// Shipments — shipping label creation + retrieval.
 				if deps.ShipmentsHandler != nil {
+					orders.POST("/:id/easyship",
+						deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
+						deps.ShipmentsHandler.ExportEasyshipOrder)
 					orders.POST("/:id/shipstation",
 						deps.AuthzMiddleware.RequireTenantRelation(authz.RoleOwner),
 						deps.ShipmentsHandler.ExportStationOrder)

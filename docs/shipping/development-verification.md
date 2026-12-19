@@ -3,6 +3,8 @@
 Verified locally on 2026-12-13 on `feat/managed-shipping`. These results cover
 provider-contract simulations; they do not establish live carrier acceptance.
 
+See the [19 December ShipStation validation report](shipstation-validation.md) for payment, export, notification checks and the remaining fulfillment issue.
+
 ## ShipStation API V2 checks on 2026-12-18
 
 Local HTTP tests cover carrier discovery, fee totals, label purchase, returns,

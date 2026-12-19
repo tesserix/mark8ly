@@ -18,6 +18,14 @@ import (
 // ExportStationOrder sends one confirmed manual delivery order to the store's
 // ShipStation account. Pausing checkout rates does not disable explicit exports.
 func (h *ShipmentsHandler) ExportStationOrder(c *gin.Context) {
+	h.exportPaidOrder(c, "shipengine", "own")
+}
+
+func (h *ShipmentsHandler) ExportEasyshipOrder(c *gin.Context) {
+	h.exportPaidOrder(c, "easyship", "easyship")
+}
+
+func (h *ShipmentsHandler) exportPaidOrder(c *gin.Context, provider, choice string) {
 	if automatedDeliveryDisabled(c, h.manualDelivery) {
 		return
 	}
@@ -40,7 +48,7 @@ func (h *ShipmentsHandler) ExportStationOrder(c *gin.Context) {
 			}
 			return err
 		}
-		if o.ShippingCarrier == nil || *o.ShippingCarrier != "own" || o.PaymentStatus != "paid" || o.Status != "confirmed" || o.FulfillmentStatus != "unfulfilled" {
+		if o.ShippingCarrier == nil || *o.ShippingCarrier != choice || o.PaymentStatus != "paid" || o.Status != "confirmed" || o.FulfillmentStatus != "unfulfilled" {
 			code = 409
 			return errors.New("order not eligible")
 		}
@@ -53,13 +61,21 @@ func (h *ShipmentsHandler) ExportStationOrder(c *gin.Context) {
 			return errors.New("shipment exists")
 		}
 		var cfg shipping.CarrierConfig
-		if err := tx.Where("store_id=? AND tenant_id=? AND provider='shipengine' AND mode='live'", storeID, tenant).First(&cfg).Error; err != nil {
+		query := tx.Where("store_id=? AND tenant_id=? AND provider=?", storeID, tenant, provider)
+		if provider == "shipengine" {
+			query = query.Where("mode='live'")
+		}
+		if err := query.First(&cfg).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				code = 422
 			}
 			return err
 		}
-		if cfg.WarehouseID == nil || !carriersecrets.StationReferenceMatches(cfg.APIKey, tenant, storeID) {
+		matches := carriersecrets.StationReferenceMatches(cfg.APIKey, tenant, storeID)
+		if provider == "easyship" {
+			matches = carriersecrets.EasyshipReferenceMatches(cfg.APIKey, tenant, storeID) && o.ShippingService != nil
+		}
+		if cfg.WarehouseID == nil || !matches {
 			code = 422
 			return errors.New("missing connection")
 		}
@@ -78,6 +94,10 @@ func (h *ShipmentsHandler) ExportStationOrder(c *gin.Context) {
 		scoped := *h
 		scoped.db = tx
 		pickup := scoped.resolvePickupAddress(ctx, &cfg)
+		if provider == "easyship" && (pickup.Email == "" || pickup.Phone == "") {
+			code = 422
+			return errors.New("missing pickup contact")
+		}
 		if pickup.Line1 == "" || pickup.CountryCode == "" || len(items) == 0 {
 			code = 422
 			return errors.New("missing order details")
@@ -95,13 +115,19 @@ func (h *ShipmentsHandler) ExportStationOrder(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		station, ok := carrier.(*shipping.ShipStationV2Carrier)
+		exporter, ok := carrier.(interface {
+			ExportOrder(context.Context, shipping.PaidOrder) (shipping.StationOrder, error)
+		})
 		if !ok {
 			return errors.New("invalid carrier")
 		}
-		result, err = station.ExportOrder(ctx, shipping.PaidOrder{ShipmentRequest: shipping.ShipmentRequest{OrderID: id.String(), FromAddress: from, ToAddress: to, Items: parcels, CurrencyCode: o.CurrencyCode}, Number: o.OrderNumber, AmountPaid: o.GrandTotal,
+		input := shipping.PaidOrder{ShipmentRequest: shipping.ShipmentRequest{OrderID: id.String(), FromAddress: from, ToAddress: to, Items: parcels, CurrencyCode: o.CurrencyCode}, Number: o.OrderNumber, AmountPaid: o.GrandTotal,
 			ShippingPaid: o.ShippingTotal, TaxPaid: o.TaxTotal, UnitPrices: prices,
-		})
+		}
+		if provider == "easyship" {
+			input.Service = *o.ShippingService
+		}
+		result, err = exporter.ExportOrder(ctx, input)
 		if err != nil {
 			code = 502
 		}
@@ -112,7 +138,7 @@ func (h *ShipmentsHandler) ExportStationOrder(c *gin.Context) {
 			c.JSON(422, gin.H{"error": "shipstation_plan_restricted"})
 			return
 		}
-		c.JSON(code, gin.H{"error": "ShipStation export could not be confirmed."})
+		c.JSON(code, gin.H{"error": "Shipping export could not be confirmed."})
 		return
 	}
 	c.JSON(200, gin.H{"data": result})

@@ -460,8 +460,8 @@ export interface StationOrder {
   shipment_status: string;
 }
 
-export async function sendStationOrder(storeId: string, orderId: string, session: SessionHeaders): Promise<StationOrder | { restricted: true } | null> {
-  const url = `${MARKETPLACE_API_URL}/api/v1/admin/stores/${storeId}/orders/${orderId}/shipstation`;
+export async function sendStationOrder(storeId: string, orderId: string, session: SessionHeaders, easyship = false): Promise<StationOrder | { restricted: true } | null> {
+  const url = `${MARKETPLACE_API_URL}/api/v1/admin/stores/${storeId}/orders/${orderId}/${easyship ? "easyship" : "shipstation"}`;
   const res = await fetch(url, { method: "POST", cache: "no-store", headers: commonHeaders(session) });
   if (res.status === 422 && (await res.json()).error === "shipstation_plan_restricted") {
     return { restricted: true };

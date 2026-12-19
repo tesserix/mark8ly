@@ -11,6 +11,11 @@ describe("UploadProgress", () => {
     expect(screen.getByText("50%")).toBeTruthy();
   });
 
+  it("shows retry attempts", () => {
+    render(<UploadProgress jobs={[job({ state: "retrying", attempt: 3 })]} />);
+    expect(screen.getByText(/Retrying \(attempt 3\)/)).toBeTruthy();
+  });
+
   it("shows a success summary when all done", () => {
     render(<UploadProgress jobs={[job({ state: "done" })]} />);
     expect(screen.getByText(/1 file uploaded successfully/)).toBeTruthy();

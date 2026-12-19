@@ -33,9 +33,9 @@ func assistedPerTenant(prefix string, perHour float64, burst int) gin.HandlerFun
 	})
 }
 
-// AssistedUploadPerTenant bounds upload preparation and completion: a 200 burst, 1500 an hour (the per-request file cap).
+// AssistedUploadPerTenant bounds upload prepare and complete (two calls a file): a 400 burst, 4000 an hour covers the file cap plus retries.
 func AssistedUploadPerTenant() gin.HandlerFunc {
-	return assistedPerTenant("assisted:upload:tenant:", 1500, 200)
+	return assistedPerTenant("assisted:upload:tenant:", 4000, 400)
 }
 
 // AssistedMutatePerTenant bounds file removals: a 50 burst, 600 an hour.

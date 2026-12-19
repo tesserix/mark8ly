@@ -6,7 +6,8 @@ export type UploadJob = {
   path: string;
   size: number;
   loaded: number;
-  state: "queued" | "uploading" | "finalizing" | "done" | "failed";
+  state: "queued" | "uploading" | "retrying" | "finalizing" | "done" | "failed";
+  attempt?: number;
   error?: string;
 };
 
@@ -25,6 +26,7 @@ function StateLabel({ job }: { job: UploadJob }) {
   if (job.state === "done") return <span className="text-emerald-700">✓ Uploaded</span>;
   if (job.state === "failed") return <span className="text-red-700">Failed</span>;
   if (job.state === "finalizing") return <span className="text-foreground-secondary">Finishing…</span>;
+  if (job.state === "retrying") return <span className="text-amber-700">Retrying (attempt {job.attempt})…</span>;
   if (job.state === "queued") return <span className="text-foreground-tertiary">Waiting</span>;
   return <span className="text-foreground-secondary">{pct(job.loaded, job.size)}%</span>;
 }
@@ -36,7 +38,7 @@ export function UploadProgress({ jobs, onRetry, onDismiss }: { jobs: UploadJob[]
   const loaded = jobs.reduce((n, j) => n + (j.state === "done" ? j.size : Math.min(j.loaded, j.size)), 0);
   const done = jobs.filter((j) => j.state === "done").length;
   const failed = jobs.filter((j) => j.state === "failed");
-  const running = jobs.some((j) => j.state === "queued" || j.state === "uploading" || j.state === "finalizing");
+  const running = jobs.some((j) => j.state === "queued" || j.state === "uploading" || j.state === "retrying" || j.state === "finalizing");
   const allDone = !running && failed.length === 0;
   const overall = pct(loaded, total);
 

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { UploadProgress, type UploadJob } from "@/components/ui/UploadProgress";
 import { putWithProgress } from "@/lib/putWithProgress";
+import { UploadError, parseRetryAfter, withRetry } from "@/lib/uploadRetry";
 import {
   ARCHIVE_DAYS,
   CONSENT_TEXT,
@@ -27,7 +28,7 @@ interface Props {
 
 type Job = UploadJob;
 
-const CONCURRENCY = 4;
+const CONCURRENCY = 6;
 
 function RetentionNotice() {
   return (
@@ -49,15 +50,24 @@ function RetentionNotice() {
   );
 }
 
-async function api<T>(storeId: string, path: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; message: string }> {
-  const res = await fetch(`/api/admin/stores/${storeId}/assisted-onboarding${path}`, {
-    ...init,
-    headers: { "Content-Type": "application/json" },
-  });
+type ApiResult<T> = { ok: true; data: T } | { ok: false; message: string; status: number; retryAfterMs: number };
+
+async function api<T>(storeId: string, path: string, init?: RequestInit): Promise<ApiResult<T>> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/admin/stores/${storeId}/assisted-onboarding${path}`, { ...init, headers: { "Content-Type": "application/json" } });
+  } catch {
+    return { ok: false, message: "Network error. Please check your connection.", status: 0, retryAfterMs: 0 };
+  }
   if (res.status === 204) return { ok: true, data: undefined as T };
   const body = await res.json().catch(() => null);
-  if (!res.ok) return { ok: false, message: body?.message ?? "Something went wrong. Please try again." };
+  if (!res.ok) return { ok: false, message: body?.message ?? "Something went wrong. Please try again.", status: res.status, retryAfterMs: parseRetryAfter(res.headers.get("Retry-After")) };
   return { ok: true, data: (body?.data ?? body) as T };
+}
+
+function unwrap<T>(r: ApiResult<T>): T {
+  if (r.ok) return r.data;
+  throw new UploadError(r.message, r.status, r.retryAfterMs);
 }
 
 export function AssistedSetupClient({ storeId, editable }: Props) {
@@ -83,24 +93,48 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  const uploading = jobs.some((j) => j.state !== "done" && j.state !== "failed");
+  useEffect(() => {
+    if (!uploading) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [uploading]);
+
   const setJob = (path: string, patch: Partial<Job>) =>
     setJobs((all) => all.map((j) => (j.path === path ? { ...j, ...patch } : j)));
 
+  // Rate-limit hits pause every worker, so retries do not pile onto an already throttled tenant.
+  const pausedUntil = useRef(0);
+
   async function uploadOne(p: PlannedFile) {
-    setJob(p.path, { state: "uploading", loaded: 0, error: undefined });
-    const prep = await api<{ file: { id: string }; upload_url: string }>(storeId, "/uploads", {
-      method: "POST",
-      body: JSON.stringify({ path: p.path, content_type: p.contentType, size_bytes: p.file.size }),
-    });
-    if (!prep.ok) return setJob(p.path, { state: "failed", error: prep.message });
+    setJob(p.path, { state: "uploading", loaded: 0, error: undefined, attempt: 1 });
     try {
-      await putWithProgress(prep.data.upload_url, p.file, p.contentType, (loaded) => setJob(p.path, { loaded }));
+      await withRetry(
+        async (attempt) => {
+          const wait = pausedUntil.current - Date.now();
+          if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+          setJob(p.path, { state: "uploading", loaded: 0, attempt });
+          // Each attempt re-prepares: the path upsert is idempotent and yields a fresh signed URL.
+          const prep = unwrap(await api<{ file: { id: string }; upload_url: string }>(storeId, "/uploads", {
+            method: "POST",
+            body: JSON.stringify({ path: p.path, content_type: p.contentType, size_bytes: p.file.size }),
+          }));
+          await putWithProgress(prep.upload_url, p.file, p.contentType, (loaded) => setJob(p.path, { loaded }));
+          setJob(p.path, { state: "finalizing", loaded: p.file.size });
+          unwrap(await api(storeId, `/uploads/${prep.file.id}/complete`, { method: "POST", body: "{}" }));
+        },
+        {
+          onRetry: (attempt, err, waitMs) => {
+            if (err.status === 429) pausedUntil.current = Math.max(pausedUntil.current, Date.now() + waitMs);
+            setJob(p.path, { state: "retrying", attempt, loaded: 0 });
+          },
+        },
+      );
+      setJob(p.path, { state: "done", loaded: p.file.size });
     } catch (e) {
-      return setJob(p.path, { state: "failed", error: e instanceof Error ? e.message : "Upload failed" });
+      setJob(p.path, { state: "failed", error: e instanceof Error ? e.message : "Upload failed" });
     }
-    setJob(p.path, { state: "finalizing", loaded: p.file.size });
-    const done = await api(storeId, `/uploads/${prep.data.file.id}/complete`, { method: "POST", body: "{}" });
-    setJob(p.path, done.ok ? { state: "done" } : { state: "failed", error: done.message });
   }
 
   async function runQueue(files: PlannedFile[]) {
@@ -171,7 +205,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
 
   const open = req.status === "none" || req.status === "draft";
   const uploaded = req.files.filter((f) => f.uploaded_at);
-  const busy = jobs.some((j) => j.state === "queued" || j.state === "uploading" || j.state === "finalizing");
+  const busy = jobs.some((j) => j.state === "queued" || j.state === "uploading" || j.state === "retrying" || j.state === "finalizing");
 
   if (!open) {
     const when = (d?: string) => (d ? new Date(d).toLocaleDateString() : "");

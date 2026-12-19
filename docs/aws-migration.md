@@ -38,7 +38,7 @@ remove mark8ly from GKE → mobile sign-in on Cognito.
 2. **Address autocomplete (Geoapify)**: wired in #1212 (`geoapify/api-key`, source
    `kv/mark8ly/app/mark8ly-geoapify-api-key`). Was not wired on AWS: `GEOAPIFY_API_KEY` is read by the
    storefront and admin Next.js servers but not set. Add it (copy from OpenBao) on both stages.
-3. **Sentry**: nothing to wire (mobile-only; the API reads `SENTRY_DSN` but never uses it).
+3. **Sentry**: off until a stage turns it on; see [runbooks/sentry.md](runbooks/sentry.md).
    **Break-glass login: dropped** on AWS (decided 2026-12-08); its OpenBao entries retire with GKE.
 4. Dropped on purpose (no AWS consumer): Zitadel credentials (the Tesserix platform-token and
    console catalog clients included), GIP keys, OAuth client of the old flow, platform-admin

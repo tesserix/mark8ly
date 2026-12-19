@@ -66,9 +66,18 @@ func EasyshipParcels(ctx context.Context, db *gorm.DB, storeID, currency, mode s
 		}
 		ids[i] = line.VariantID
 	}
+	// The product editor saves category links. Without a primary category,
+	// only one active link is unambiguous enough for customs declarations.
 	var rows []easyshipVariant
 	err := db.WithContext(ctx).Table("product_variants v").
-		Select("v.id,p.title,v.sku,v.price,v.currency_code AS currency,v.weight_grams AS weight,v.length_cm AS length,v.width_cm AS width,v.height_cm AS height,c.slug AS category").
+		Select("v.id,p.title,v.sku,v.price,v.currency_code AS currency,v.weight_grams AS weight,v.length_cm AS length,v.width_cm AS width,v.height_cm AS height, "+
+			`CASE WHEN p.primary_category_id IS NOT NULL THEN c.slug ELSE (
+            SELECT CASE WHEN COUNT(*) = 1 THEN MIN(linked.slug) END
+            FROM product_categories pc
+            JOIN categories linked ON linked.id = pc.category_id
+            WHERE pc.product_id = p.id AND linked.store_id = p.store_id
+              AND linked.deleted_at IS NULL AND linked.is_active
+        ) END AS category`).
 		Joins("JOIN products p ON p.id=v.product_id AND p.store_id=v.store_id AND p.deleted_at IS NULL").
 		Joins("LEFT JOIN categories c ON c.id=p.primary_category_id AND c.store_id=p.store_id AND c.deleted_at IS NULL").
 		Where("v.store_id=? AND v.deleted_at IS NULL AND v.id IN ?", storeID, ids).Scan(&rows).Error

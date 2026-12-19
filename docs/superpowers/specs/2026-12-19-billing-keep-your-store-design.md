@@ -115,8 +115,9 @@ immediately, since there is no trial left to defer to.
      read-only, so it ships with the card, not after it.
 2. **One Stripe subscription per store, enforced.** Before creating anything,
    check the row's `stripe_subscription_id`. If one exists (for example from a
-   card-less `POST /billing/subscription`), attach the card to it rather than
-   creating a second subscription. The checkout webhook must not overwrite a
+   card-less `POST /billing/subscription`), send the merchant to the Stripe
+   billing portal to add the card to that customer (the subscription bills the
+   customer's default card) rather than creating a second subscription. The checkout webhook must not overwrite a
    different existing subscription id. Dev has no such rows today (checked 19
    Dec); production is checked read-only before release, and any found are
    handled by the attach path, not a cleanup script.
@@ -128,12 +129,11 @@ immediately, since there is no trial left to defer to.
    currency at signup if `billing_currency` is empty; once set it is locked,
    as today. Remove the checkout adapter's empty-`PriceID` TODO in
    `cmd/marketplace-api/main.go` as part of this.
-4. **"Card on file" means a subscription with a payment method.** The card's
-   states, the banner and the no-card reminder emails key off "has a Stripe
-   subscription whose default payment method is set", not the customer-level
-   `has_default_payment_method` flag. The checkout success handler also sets
-   the card as the customer's default, so the Stripe portal and the existing
-   flag agree.
+4. **"Card on file" stays `has_default_payment_method`, kept correct.** The
+   flag only changed on `customer.updated`, so a Checkout card would never set
+   it. The checkout success handler now sets the card as the customer's
+   default and sets the flag, so the card's states, the banner and the no-card
+   reminder emails all read the one existing flag.
 
 ## Left to the builder
 

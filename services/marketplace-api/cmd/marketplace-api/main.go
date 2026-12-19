@@ -1256,8 +1256,13 @@ func main() {
 		var assistedHandler *admin.AssistedOnboardingHandler
 		if store, ok := privateArtworkUploader.(assistedonboarding.ObjectStore); ok && privateMediaBucket != "" {
 			var notifier assistedonboarding.Notifier
-			if cfg.AssistedOnboardingSlackWebhookURL != "" {
-				if post, perr := slack.NewPoster(cfg.AssistedOnboardingSlackWebhookURL, nil); perr != nil {
+			// Defaults to the support-channel notices webhook production already provides.
+			hook := cfg.AssistedOnboardingSlackWebhookURL
+			if hook == "" {
+				hook = os.Getenv("SLACK_WEBHOOK_URL")
+			}
+			if hook != "" {
+				if post, perr := slack.NewPoster(hook, nil); perr != nil {
 					log.Error("assisted onboarding: slack webhook invalid, notices disabled", "err", perr)
 				} else {
 					notifier = assistedonboarding.NewSlackNotifier(post)

@@ -95,7 +95,7 @@ afterEach(() => {
 
 describe("order mutations", () => {
   it("invalidates the dashboard as well as the orders list on confirm", async () => {
-    const { result } = renderHook(() => useConfirmOrder(), { wrapper });
+    const { result } = await renderHook(() => useConfirmOrder(), { wrapper });
     result.current.mutate({ id: "o1" });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -135,7 +135,7 @@ describe("order mutations", () => {
       });
     };
 
-    const { result } = renderHook(
+    const { result } = await renderHook(
       () => ({
         dashboard: useQuery({ queryKey: ["dashboard"], queryFn }),
         confirm: useConfirmOrder(),
@@ -144,7 +144,7 @@ describe("order mutations", () => {
     );
     await waitFor(() => expect(result.current.dashboard.isSuccess).toBe(true));
 
-    act(() => {
+    await act(() => {
       result.current.confirm.mutate({ id: "o1" });
     });
     // Waits on `isSuccess`, NOT on `!isPending` — an un-started mutation is
@@ -165,7 +165,7 @@ describe("order mutations", () => {
   });
 
   it("invalidates the dashboard on cancel", async () => {
-    const { result } = renderHook(() => useCancelOrder(), { wrapper });
+    const { result } = await renderHook(() => useCancelOrder(), { wrapper });
     result.current.mutate({ id: "o1", reason: "Out of stock" });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -177,7 +177,7 @@ describe("review mutations", () => {
   // stats.pending_reviews lives on the dashboard payload and drives the
   // queue's "See all N pending reviews" row.
   it("invalidates the dashboard alongside the review list and detail", async () => {
-    const { result } = renderHook(() => useApproveReview(), { wrapper });
+    const { result } = await renderHook(() => useApproveReview(), { wrapper });
     result.current.mutate("r1");
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -194,7 +194,7 @@ describe("product status mutations", () => {
   // the list stops refetching itself and a merchant's Activate silently does
   // nothing visible.
   it("invalidates the products list prefix and the product detail", async () => {
-    const { result } = renderHook(() => useSetProductStatus(), { wrapper });
+    const { result } = await renderHook(() => useSetProductStatus(), { wrapper });
     result.current.mutate({ id: "p1", status: "active" });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -208,7 +208,7 @@ describe("product status mutations", () => {
   // deleted_at and inventory quantity and never reads `p.status`
   // (dashboard.go:145-163). A status change moves nothing on it.
   it("does NOT invalidate the dashboard — no block on it reads product status", async () => {
-    const { result } = renderHook(() => useSetProductStatus(), { wrapper });
+    const { result } = await renderHook(() => useSetProductStatus(), { wrapper });
     result.current.mutate({ id: "p1", status: "archived" });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -230,7 +230,7 @@ describe("product status mutations", () => {
       });
     };
 
-    const { result } = renderHook(
+    const { result } = await renderHook(
       () => ({
         list: useQuery({ queryKey: ["products", undefined, undefined], queryFn }),
         setStatus: useSetProductStatus(),
@@ -239,7 +239,7 @@ describe("product status mutations", () => {
     );
     await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
 
-    act(() => {
+    await act(() => {
       result.current.setStatus.mutate({ id: "p1", status: "active" });
     });
     await waitFor(() => expect(result.current.setStatus.isSuccess).toBe(true));
@@ -277,7 +277,7 @@ describe("product status mutations", () => {
       });
     });
 
-    const { result } = renderHook(
+    const { result } = await renderHook(
       () => ({
         list: useProducts(),
         setStatus: useSetProductStatus(),
@@ -289,13 +289,13 @@ describe("product status mutations", () => {
 
     // The merchant scrolls to page 2 — the exact position a mutation fired
     // from THAT row must not disturb.
-    act(() => {
+    await act(() => {
       result.current.list.fetchNextPage();
     });
     await waitFor(() => expect(result.current.list.data?.pages).toHaveLength(2));
 
     // A status change on the row the merchant is looking at, on page 2.
-    act(() => {
+    await act(() => {
       result.current.setStatus.mutate({ id: "p2", status: "active" });
     });
     await waitFor(() => expect(result.current.setStatus.isSuccess).toBe(true));
@@ -320,7 +320,7 @@ describe("product variant mutations (editor)", () => {
   // file's docstring) already invalidated both; this brings the editor's hook
   // to the same shape.
   it("invalidates the products list prefix as well as the product detail", async () => {
-    const { result } = renderHook(() => useUpdateVariant(), { wrapper });
+    const { result } = await renderHook(() => useUpdateVariant(), { wrapper });
     result.current.mutate({ productId: "p1", variantId: "v1", body: { price: 999 } });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -344,7 +344,7 @@ describe("product variant mutations (editor)", () => {
       });
     });
 
-    const { result } = renderHook(
+    const { result } = await renderHook(
       () => ({
         list: useProducts(),
         updateVariant: useUpdateVariant(),
@@ -354,14 +354,14 @@ describe("product variant mutations (editor)", () => {
     await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
     expect(result.current.list.data?.pages).toHaveLength(1);
 
-    act(() => {
+    await act(() => {
       result.current.list.fetchNextPage();
     });
     await waitFor(() => expect(result.current.list.data?.pages).toHaveLength(2));
 
     // A variant price edit, from the editor, on a product the merchant
     // reached via page 2.
-    act(() => {
+    await act(() => {
       result.current.updateVariant.mutate({ productId: "p2", variantId: "v1", body: { price: 500 } });
     });
     await waitFor(() => expect(result.current.updateVariant.isSuccess).toBe(true));
@@ -375,7 +375,7 @@ describe("product variant mutations (editor)", () => {
 
 describe("ticket mutations", () => {
   it("does NOT invalidate the dashboard — it carries nothing about tickets", async () => {
-    const { result } = renderHook(() => useUpdateTicketStatus(), { wrapper });
+    const { result } = await renderHook(() => useUpdateTicketStatus(), { wrapper });
     result.current.mutate({ id: "t1", status: "closed" });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 

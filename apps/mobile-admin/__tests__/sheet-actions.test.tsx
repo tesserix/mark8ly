@@ -50,12 +50,12 @@ function setFontScale(fontScale: number) {
     .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
 }
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(async () => jest.restoreAllMocks());
 
 describe("SheetActionButton", () => {
-  it("never pins a fixed height — the box has to grow with the label", () => {
+  it("never pins a fixed height — the box has to grow with the label", async () => {
     setFontScale(AX_SCALE);
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <SheetActionButton label="Issue Refund" tone="ink" onPress={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByLabelText("Issue Refund").props.style);
@@ -63,48 +63,48 @@ describe("SheetActionButton", () => {
     expect(style.minHeight).toBe(SHEET_BUTTON_MIN_HEIGHT * AX_SCALE);
   });
 
-  it("scales its floor with the font scale rather than holding 48", () => {
+  it("scales its floor with the font scale rather than holding 48", async () => {
     setFontScale(1);
-    const small = render(<SheetActionButton label="Issue Refund" onPress={jest.fn()} />);
+    const small = await render(<SheetActionButton label="Issue Refund" onPress={jest.fn()} />);
     expect(StyleSheet.flatten(small.getByLabelText("Issue Refund").props.style).minHeight).toBe(
       SHEET_BUTTON_MIN_HEIGHT,
     );
-    small.unmount();
+    await small.unmount();
 
     setFontScale(1.6);
-    const large = render(<SheetActionButton label="Issue Refund" onPress={jest.fn()} />);
+    const large = await render(<SheetActionButton label="Issue Refund" onPress={jest.fn()} />);
     expect(
       StyleSheet.flatten(large.getByLabelText("Issue Refund").props.style).minHeight,
     ).toBeGreaterThan(SHEET_BUTTON_MIN_HEIGHT);
   });
 
-  it("leaves the label unclamped — a truncated label is the bug, not the fix", () => {
+  it("leaves the label unclamped — a truncated label is the bug, not the fix", async () => {
     setFontScale(AX_SCALE);
-    const { getByText } = render(
+    const { getByText } = await render(
       <SheetActionButton label="Block Customer" tone="danger" onPress={jest.fn()} />,
     );
     // `numberOfLines` would reintroduce the exact truncation being fixed.
     expect(getByText("Block Customer").props.numberOfLines).toBeUndefined();
   });
 
-  it("drops the half-width `flex: 1` once the pair stacks", () => {
+  it("drops the half-width `flex: 1` once the pair stacks", async () => {
     // `flex: 1` in a COLUMN resolves against an indefinite main size — a
     // separate Yoga foot-gun, so it belongs only to the row.
     setFontScale(1);
-    const row = render(<SheetActionButton label="Cancel Order" onPress={jest.fn()} />);
+    const row = await render(<SheetActionButton label="Cancel Order" onPress={jest.fn()} />);
     expect(StyleSheet.flatten(row.getByLabelText("Cancel Order").props.style).flex).toBe(1);
-    row.unmount();
+    await row.unmount();
 
     setFontScale(AX_SCALE);
-    const stacked = render(<SheetActionButton label="Cancel Order" onPress={jest.fn()} />);
+    const stacked = await render(<SheetActionButton label="Cancel Order" onPress={jest.fn()} />);
     expect(StyleSheet.flatten(stacked.getByLabelText("Cancel Order").props.style).flex).toBeUndefined();
   });
 });
 
 describe("SheetActions", () => {
-  it("sits the pair side by side at normal text sizes", () => {
+  it("sits the pair side by side at normal text sizes", async () => {
     setFontScale(1);
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <SheetActions testID="pair">
         <SheetActionButton label="Cancel" onPress={jest.fn()} />
       </SheetActions>,
@@ -112,9 +112,9 @@ describe("SheetActions", () => {
     expect(StyleSheet.flatten(getByTestId("pair").props.style).flexDirection).toBe("row");
   });
 
-  it("stacks the pair once half the sheet can no longer hold a submit label", () => {
+  it("stacks the pair once half the sheet can no longer hold a submit label", async () => {
     setFontScale(SHEET_ACTIONS_STACK_SCALE + 0.05);
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <SheetActions testID="pair">
         <SheetActionButton label="Cancel" onPress={jest.fn()} />
       </SheetActions>,
@@ -136,9 +136,9 @@ const SHEETS: Array<{
   {
     name: "RefundSheet",
     submitLabel: "Issue refund",
-    render: () => {
+    render: async () => {
       const ref = createRef<RefundSheetHandle>();
-      const utils = render(
+      const utils = await render(
         <RefundSheet
           ref={ref}
           onSubmit={jest.fn()}
@@ -149,38 +149,38 @@ const SHEETS: Array<{
           hasShipment
         />,
       );
-      act(() => ref.current?.present());
+      await act(async () => ref.current?.present());
       return utils;
     },
   },
   {
     name: "CancelReasonSheet",
     submitLabel: "Cancel order",
-    render: () => {
+    render: async () => {
       const ref = createRef<CancelReasonSheetHandle>();
-      const utils = render(
+      const utils = await render(
         <CancelReasonSheet ref={ref} onSubmit={jest.fn()} hasShipment carrier="delhivery" />,
       );
-      act(() => ref.current?.present());
+      await act(async () => ref.current?.present());
       return utils;
     },
   },
   {
     name: "EmailLabelSheet",
     submitLabel: "Send label",
-    render: () => {
+    render: async () => {
       const ref = createRef<EmailLabelSheetHandle>();
-      const utils = render(<EmailLabelSheet ref={ref} onSubmit={jest.fn()} />);
-      act(() => ref.current?.present());
+      const utils = await render(<EmailLabelSheet ref={ref} onSubmit={jest.fn()} />);
+      await act(async () => ref.current?.present());
       return utils;
     },
   },
   {
     name: "BlockReasonSheet",
     submitLabel: "Block customer",
-    render: () => {
+    render: async () => {
       const ref = createRef<BlockReasonSheetHandle>();
-      const utils = render(
+      const utils = await render(
         <BlockReasonSheet
           ref={ref}
           customerLabel="Ada Lovelace"
@@ -190,16 +190,16 @@ const SHEETS: Array<{
           onDismiss={jest.fn()}
         />,
       );
-      act(() => ref.current?.present());
+      await act(async () => ref.current?.present());
       return utils;
     },
   },
 ];
 
 describe.each(SHEETS)("$name at accessibility text size", ({ submitLabel, render: mount }) => {
-  it(`gives "${submitLabel}" a growable box instead of a fixed 48pt one`, () => {
+  it(`gives "${submitLabel}" a growable box instead of a fixed 48pt one`, async () => {
     setFontScale(AX_SCALE);
-    const { getByLabelText } = mount();
+    const { getByLabelText } = await mount();
     const style = StyleSheet.flatten(getByLabelText(submitLabel).props.style) as {
       height?: number;
       minHeight?: number;

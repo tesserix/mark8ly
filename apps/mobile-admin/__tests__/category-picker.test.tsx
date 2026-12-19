@@ -55,23 +55,23 @@ describe("sortCategoryTree", () => {
 describe("CategoryPicker", () => {
   const CATS = [cat("c1", "Swimwear"), cat("c2", "Bikinis", "c1")];
 
-  it("emits the full desired id set when one is added", () => {
+  it("emits the full desired id set when one is added", async () => {
     const onChange = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <CategoryPicker
         categories={CATS as never}
         selected={[{ id: "c1", name: "Swimwear", slug: "swimwear" }]}
         onChange={onChange}
       />,
     );
-    fireEvent.press(getByLabelText("Bikinis"));
+    await fireEvent.press(getByLabelText("Bikinis"));
     // Replace semantics: send the whole set, not a delta.
     expect(onChange).toHaveBeenCalledWith(["c1", "c2"]);
   });
 
-  it("emits the remaining set when one is removed", () => {
+  it("emits the remaining set when one is removed", async () => {
     const onChange = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <CategoryPicker
         categories={CATS as never}
         selected={[
@@ -81,28 +81,28 @@ describe("CategoryPicker", () => {
         onChange={onChange}
       />,
     );
-    fireEvent.press(getByLabelText("Bikinis"));
+    await fireEvent.press(getByLabelText("Bikinis"));
     expect(onChange).toHaveBeenCalledWith(["c1"]);
   });
 
-  it("emits an empty array when the last category is removed", () => {
+  it("emits an empty array when the last category is removed", async () => {
     const onChange = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <CategoryPicker
         categories={CATS as never}
         selected={[{ id: "c1", name: "Swimwear", slug: "swimwear" }]}
         onChange={onChange}
       />,
     );
-    fireEvent.press(getByLabelText("Swimwear"));
+    await fireEvent.press(getByLabelText("Swimwear"));
     expect(onChange).toHaveBeenCalledWith([]);
   });
 
-  it("emits in tree render order even when the incoming selection is out of order", () => {
+  it("emits in tree render order even when the incoming selection is out of order", async () => {
     // c1 is a root, c2 its child, c3 another root → tree order is [c1, c2, c3].
     const treeCats = [cat("c1", "Swimwear"), cat("c2", "Bikinis", "c1"), cat("c3", "Towels")];
     const onChange = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <CategoryPicker
         categories={treeCats as never}
         // Deliberately reversed vs. tree order. A `[...next]` (Set-insertion)
@@ -114,14 +114,14 @@ describe("CategoryPicker", () => {
         onChange={onChange}
       />,
     );
-    fireEvent.press(getByLabelText("Towels"));
+    await fireEvent.press(getByLabelText("Towels"));
     // Must be tree order, not the order ids entered the Set.
     expect(onChange).toHaveBeenCalledWith(["c1", "c2", "c3"]);
   });
 
-  it("renders gracefully with an empty categories array", () => {
+  it("renders gracefully with an empty categories array", async () => {
     const onChange = jest.fn();
-    const { queryByRole } = render(
+    const { queryByRole } = await render(
       <CategoryPicker categories={[]} selected={[]} onChange={onChange} />,
     );
     expect(queryByRole("checkbox")).toBeNull();

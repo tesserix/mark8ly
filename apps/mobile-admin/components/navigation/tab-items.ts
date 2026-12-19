@@ -37,8 +37,9 @@ export interface TabRoute {
 export interface TabBarProps {
   state: { index: number; routes: TabRoute[] };
   descriptors: Record<string, { options: { title?: string } }>;
-  navigation: {
+  emitter: {
     emit: (event: { type: "tabPress"; target: string; canPreventDefault: true }) => { defaultPrevented: boolean };
-    navigate: (name: string) => void;
   };
+  // Takes a route KEY, not a name (expo-router 58).
+  navigateToTab: (routeKey: string) => void;
 }

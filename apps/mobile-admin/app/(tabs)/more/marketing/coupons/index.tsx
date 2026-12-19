@@ -339,14 +339,14 @@ export default function CouponsScreen() {
             onEndReached={handleEndReached}
             onEndReachedThreshold={0.5}
             refreshControl={
-              <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={theme.colors.text} />
+              <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={theme.colors.text} />
             }
             ListFooterComponent={
               isFetchingNextPage ? (
                 <View style={styles.footer}>
                   <ActivityIndicator size="small" color={theme.colors.text} />
                 </View>
-              ) : null
+              ) : undefined
             }
             ListEmptyComponent={
               <EmptyState

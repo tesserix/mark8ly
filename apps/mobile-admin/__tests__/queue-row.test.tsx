@@ -32,40 +32,40 @@ function baseItem(over: Partial<Extract<QueueItem, { kind: "item" }>> = {}): Que
 }
 
 describe("QueueRow — content", () => {
-  it("renders primary, secondary, amount and badge", () => {
-    const { getByText } = render(<QueueRow item={baseItem()} onPress={jest.fn()} />);
+  it("renders primary, secondary, amount and badge", async () => {
+    const { getByText } = await render(<QueueRow item={baseItem()} onPress={jest.fn()} />);
     expect(getByText("Priya Shah")).toBeTruthy();
     expect(getByText("Order #1001")).toBeTruthy();
     expect(getByText("$42.00")).toBeTruthy();
     expect(getByText("Pending")).toBeTruthy();
   });
 
-  it("calls onPress when the row is pressed", () => {
+  it("calls onPress when the row is pressed", async () => {
     const onPress = jest.fn();
-    const { getByTestId } = render(<QueueRow item={baseItem()} onPress={onPress} />);
-    fireEvent.press(getByTestId("queue-row-o-1"));
+    const { getByTestId } = await render(<QueueRow item={baseItem()} onPress={onPress} />);
+    await fireEvent.press(getByTestId("queue-row-o-1"));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("QueueRow — thumbnail vs monogram", () => {
-  it("renders a Thumb image when imageUrl is present", () => {
-    const { getByTestId, queryByTestId } = render(
+  it("renders a Thumb image when imageUrl is present", async () => {
+    const { getByTestId, queryByTestId } = await render(
       <QueueRow item={baseItem({ imageUrl: "https://cdn.example/p.jpg" })} onPress={jest.fn()} />,
     );
     expect(getByTestId("queue-row-o-1-thumb")).toBeTruthy();
     expect(queryByTestId("queue-row-o-1-monogram")).toBeNull();
   });
 
-  it("renders a customer monogram disc for an order with no imageUrl", () => {
-    const { getByTestId, getByText } = render(
+  it("renders a customer monogram disc for an order with no imageUrl", async () => {
+    const { getByTestId, getByText } = await render(
       <QueueRow item={baseItem({ imageUrl: undefined, primary: "Priya Shah" })} onPress={jest.fn()} />,
     );
     expect(getByTestId("queue-row-o-1-monogram")).toBeTruthy();
     expect(getByText("P")).toBeTruthy();
   });
 
-  it("renders a customer monogram disc for a review with no imageUrl", () => {
+  it("renders a customer monogram disc for a review with no imageUrl", async () => {
     const item = baseItem({
       id: "r-1",
       type: "review",
@@ -74,12 +74,12 @@ describe("QueueRow — thumbnail vs monogram", () => {
       badgeTone: "muted",
       badgeLabel: "New review",
     });
-    const { getByTestId, getByText } = render(<QueueRow item={item} onPress={jest.fn()} />);
+    const { getByTestId, getByText } = await render(<QueueRow item={item} onPress={jest.fn()} />);
     expect(getByTestId("queue-row-r-1-monogram")).toBeTruthy();
     expect(getByText("S")).toBeTruthy();
   });
 
-  it("renders a customer monogram disc for a ticket with no imageUrl", () => {
+  it("renders a customer monogram disc for a ticket with no imageUrl", async () => {
     const item = baseItem({
       id: "t-1",
       type: "ticket",
@@ -88,12 +88,12 @@ describe("QueueRow — thumbnail vs monogram", () => {
       badgeTone: "muted",
       badgeLabel: "Open",
     });
-    const { getByTestId, getByText } = render(<QueueRow item={item} onPress={jest.fn()} />);
+    const { getByTestId, getByText } = await render(<QueueRow item={item} onPress={jest.fn()} />);
     expect(getByTestId("queue-row-t-1-monogram")).toBeTruthy();
     expect(getByText("J")).toBeTruthy();
   });
 
-  it("renders the Thumb PRODUCT placeholder (not a customer monogram) for low stock — there is no customer", () => {
+  it("renders the Thumb PRODUCT placeholder (not a customer monogram) for low stock — there is no customer", async () => {
     const item = baseItem({
       id: "v-1",
       type: "stock",
@@ -103,13 +103,13 @@ describe("QueueRow — thumbnail vs monogram", () => {
       badgeTone: "danger",
       badgeLabel: "Low stock",
     });
-    const { getByTestId, queryByTestId } = render(<QueueRow item={item} onPress={jest.fn()} />);
+    const { getByTestId, queryByTestId } = await render(<QueueRow item={item} onPress={jest.fn()} />);
     expect(getByTestId("queue-row-v-1-thumb")).toBeTruthy();
     expect(queryByTestId("queue-row-v-1-monogram")).toBeNull();
   });
 
-  it("sizes the monogram tile identically to the 60pt Thumb list size", () => {
-    const { getByTestId } = render(
+  it("sizes the monogram tile identically to the 60pt Thumb list size", async () => {
+    const { getByTestId } = await render(
       <QueueRow item={baseItem({ imageUrl: undefined })} onPress={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByTestId("queue-row-o-1-monogram").props.style);
@@ -123,8 +123,8 @@ describe("QueueRow — thumbnail vs monogram", () => {
   // `image_url` rendered a square between circles. Fixed on the Monogram;
   // Thumb is the shape the rest of the app's lists already use, so it is NOT
   // the thing that moves.
-  it("gives the monogram Thumb's rounded-rect radius, not a circle", () => {
-    const { getByTestId } = render(
+  it("gives the monogram Thumb's rounded-rect radius, not a circle", async () => {
+    const { getByTestId } = await render(
       <QueueRow item={baseItem({ imageUrl: undefined })} onPress={jest.fn()} />,
     );
     const monogram = StyleSheet.flatten(
@@ -134,14 +134,14 @@ describe("QueueRow — thumbnail vs monogram", () => {
     expect(monogram.borderRadius).not.toBe(theme.thumb.list / 2);
   });
 
-  it("renders the monogram and the Thumb at the same radius inside one list", () => {
-    const withPhoto = render(
+  it("renders the monogram and the Thumb at the same radius inside one list", async () => {
+    const withPhoto = await render(
       <QueueRow
         item={baseItem({ id: "o-2", imageUrl: "https://cdn.example/p.jpg" })}
         onPress={jest.fn()}
       />,
     );
-    const withoutPhoto = render(
+    const withoutPhoto = await render(
       <QueueRow item={baseItem({ imageUrl: undefined })} onPress={jest.fn()} />,
     );
     const thumbRadius = StyleSheet.flatten(
@@ -162,8 +162,8 @@ describe("QueueRow — thumbnail vs monogram", () => {
   // device screenshot does), but it does lock in the two properties that
   // make the on-device fix possible: a border exists, and it is NOT the
   // same token as the fill it would otherwise vanish against.
-  it("rings the monogram disc with a border distinct from its own fill (stays visible when the row's pressed background matches the fill)", () => {
-    const { getByTestId } = render(
+  it("rings the monogram disc with a border distinct from its own fill (stays visible when the row's pressed background matches the fill)", async () => {
+    const { getByTestId } = await render(
       <QueueRow item={baseItem({ imageUrl: undefined })} onPress={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByTestId("queue-row-o-1-monogram").props.style);
@@ -187,8 +187,8 @@ describe("QueueRow — 'See all' row", () => {
     onPressRoute: "/(tabs)/orders",
   };
 
-  it("renders only the primary text — no thumb, no monogram, no badge, no amount", () => {
-    const { getByText, queryByTestId, queryByText } = render(
+  it("renders only the primary text — no thumb, no monogram, no badge, no amount", async () => {
+    const { getByText, queryByTestId, queryByText } = await render(
       <QueueRow item={seeAllItem} onPress={jest.fn()} />,
     );
     expect(getByText("See all 9 pending orders")).toBeTruthy();
@@ -197,10 +197,10 @@ describe("QueueRow — 'See all' row", () => {
     expect(queryByText("Pending")).toBeNull();
   });
 
-  it("calls onPress when pressed", () => {
+  it("calls onPress when pressed", async () => {
     const onPress = jest.fn();
-    const { getByTestId } = render(<QueueRow item={seeAllItem} onPress={onPress} />);
-    fireEvent.press(getByTestId("queue-row-see-all-order"));
+    const { getByTestId } = await render(<QueueRow item={seeAllItem} onPress={onPress} />);
+    await fireEvent.press(getByTestId("queue-row-see-all-order"));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
@@ -213,8 +213,8 @@ describe("QueueRow — 'See all' row", () => {
   // Asserted on the utility class, not a flattened style: NativeWind compiles
   // classNames natively and does not resolve them to RN style objects under
   // jest, so a `style.color` assertion would pass vacuously for both.
-  it("renders the 'See all' label in ink, never in the moss accent", () => {
-    const { getByText } = render(<QueueRow item={seeAllItem} onPress={jest.fn()} />);
+  it("renders the 'See all' label in ink, never in the moss accent", async () => {
+    const { getByText } = await render(<QueueRow item={seeAllItem} onPress={jest.fn()} />);
     const className = getByText("See all 9 pending orders").props.className as string;
     expect(className).toMatch(/\btext-ink\b/);
     expect(className).not.toMatch(/\btext-moss\b/);
@@ -232,9 +232,9 @@ describe("QueueRow — row kind discriminant", () => {
   // all (see the `@ts-expect-error` compile-time guard in queue.test.ts).
   // This test locks in the runtime half: `kind`, not `badgeTone`, drives
   // the layout choice.
-  it("renders the full item layout for kind:'item' even though badgeTone alone used to be the discriminator", () => {
+  it("renders the full item layout for kind:'item' even though badgeTone alone used to be the discriminator", async () => {
     const item = baseItem({ amount: "$142.00", imageUrl: "https://cdn.example/p.jpg" });
-    const { getByText, getByTestId, queryByText } = render(
+    const { getByText, getByTestId, queryByText } = await render(
       <QueueRow item={item} onPress={jest.fn()} />,
     );
     expect(getByText("Priya Shah")).toBeTruthy();
@@ -246,14 +246,14 @@ describe("QueueRow — row kind discriminant", () => {
 });
 
 describe("QueueRow — native row density", () => {
-  it("renders a two-line item row at the 88pt double-line height", () => {
-    const { getByTestId } = render(<QueueRow item={baseItem()} onPress={jest.fn()} />);
+  it("renders a two-line item row at the 88pt double-line height", async () => {
+    const { getByTestId } = await render(<QueueRow item={baseItem()} onPress={jest.fn()} />);
     const style = StyleSheet.flatten(getByTestId("queue-row-o-1").props.style);
     expect(style.minHeight).toBe(theme.row.minHeightDouble);
     expect(style.paddingHorizontal).toBe(theme.row.paddingH);
   });
 
-  it("renders a 'See all' row at the 64pt single-line height", () => {
+  it("renders a 'See all' row at the 64pt single-line height", async () => {
     const item: QueueItem = {
       kind: "seeAll",
       id: "see-all-stock",
@@ -262,13 +262,13 @@ describe("QueueRow — native row density", () => {
       secondary: "",
       onPressRoute: "/(tabs)/products",
     };
-    const { getByTestId } = render(<QueueRow item={item} onPress={jest.fn()} />);
+    const { getByTestId } = await render(<QueueRow item={item} onPress={jest.fn()} />);
     const style = StyleSheet.flatten(getByTestId("queue-row-see-all-stock").props.style);
     expect(style.minHeight).toBe(theme.row.minHeightSingle);
   });
 
-  it("does not apply an opacity press style (the NativeWind function-style landmine class)", () => {
-    const { getByTestId } = render(<QueueRow item={baseItem()} onPress={jest.fn()} />);
+  it("does not apply an opacity press style (the NativeWind function-style landmine class)", async () => {
+    const { getByTestId } = await render(<QueueRow item={baseItem()} onPress={jest.fn()} />);
     const style = StyleSheet.flatten(getByTestId("queue-row-o-1").props.style);
     expect(style.opacity).toBeUndefined();
   });

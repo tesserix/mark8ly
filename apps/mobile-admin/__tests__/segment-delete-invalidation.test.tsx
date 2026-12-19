@@ -54,7 +54,7 @@ function invalidatedKeys(): unknown[][] {
 
 describe("segment delete", () => {
   it("invalidates the campaigns list as well as the segments list", async () => {
-    const { result } = renderHook(() => useDeleteSegment(), { wrapper });
+    const { result } = await renderHook(() => useDeleteSegment(), { wrapper });
     result.current.mutate("seg-lapsed");
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -69,7 +69,7 @@ describe("segment delete", () => {
   // detail is ["segments", "detail", id], so an exact key would refresh
   // neither.
   it("invalidates by PREFIX so both the list and every detail are covered", async () => {
-    const { result } = renderHook(() => useDeleteSegment(), { wrapper });
+    const { result } = await renderHook(() => useDeleteSegment(), { wrapper });
     result.current.mutate("seg-lapsed");
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 

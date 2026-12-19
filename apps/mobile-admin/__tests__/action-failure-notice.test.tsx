@@ -31,15 +31,15 @@ beforeEach(() => {
 });
 
 describe("ActionFailureNotice — presence", () => {
-  it("renders nothing at all when there is no failure", () => {
-    const { queryByTestId } = render(
+  it("renders nothing at all when there is no failure", async () => {
+    const { queryByTestId } = await render(
       <ActionFailureNotice failure={null} onDismiss={jest.fn()} />,
     );
     expect(queryByTestId("action-failure-notice")).toBeNull();
   });
 
-  it("shows both what failed and why", () => {
-    const { getByText } = render(
+  it("shows both what failed and why", async () => {
+    const { getByText } = await render(
       <ActionFailureNotice failure={failure} onDismiss={jest.fn()} />,
     );
     expect(getByText("Couldn't delete this segment")).toBeTruthy();
@@ -53,9 +53,9 @@ describe("ActionFailureNotice — announced, not merely shown", () => {
   // The person a silent failure hurts most is the one who cannot see a
   // transient strip at all. Showing it without announcing it would leave
   // them exactly where they started.
-  it("announces the failure to a screen reader", () => {
+  it("announces the failure to a screen reader", async () => {
     const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
-    render(<ActionFailureNotice failure={failure} onDismiss={jest.fn()} />);
+    await render(<ActionFailureNotice failure={failure} onDismiss={jest.fn()} />);
     expect(announce).toHaveBeenCalledWith(
       "Couldn't delete this segment. segment is still used by 3 campaigns and cannot be deleted.",
     );
@@ -64,29 +64,29 @@ describe("ActionFailureNotice — announced, not merely shown", () => {
   // A merchant who fires the same failing action twice must hear it twice.
   // Keying the announcement on the message text alone would swallow the
   // second one, because the text is identical.
-  it("re-announces an IDENTICAL message when it happens again", () => {
+  it("re-announces an IDENTICAL message when it happens again", async () => {
     const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
-    const { rerender } = render(
+    const { rerender } = await render(
       <ActionFailureNotice failure={failure} onDismiss={jest.fn()} />,
     );
     expect(announce).toHaveBeenCalledTimes(1);
-    rerender(
+    await rerender(
       <ActionFailureNotice failure={{ ...failure, key: 2 }} onDismiss={jest.fn()} />,
     );
     expect(announce).toHaveBeenCalledTimes(2);
   });
 
-  it("does not re-announce on an unrelated re-render", () => {
+  it("does not re-announce on an unrelated re-render", async () => {
     const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
-    const { rerender } = render(
+    const { rerender } = await render(
       <ActionFailureNotice failure={failure} onDismiss={jest.fn()} />,
     );
-    rerender(<ActionFailureNotice failure={failure} onDismiss={jest.fn()} />);
+    await rerender(<ActionFailureNotice failure={failure} onDismiss={jest.fn()} />);
     expect(announce).toHaveBeenCalledTimes(1);
   });
 
-  it("carries an assertive live region and an alert role", () => {
-    const { getByTestId } = render(
+  it("carries an assertive live region and an alert role", async () => {
+    const { getByTestId } = await render(
       <ActionFailureNotice failure={failure} onDismiss={jest.fn()} />,
     );
     const copy = getByTestId("action-failure-copy");
@@ -96,22 +96,22 @@ describe("ActionFailureNotice — announced, not merely shown", () => {
 });
 
 describe("ActionFailureNotice — dismissal", () => {
-  it("offers a labelled dismiss control", () => {
+  it("offers a labelled dismiss control", async () => {
     const onDismiss = jest.fn();
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <ActionFailureNotice failure={failure} onDismiss={onDismiss} />,
     );
     const button = getByTestId("action-failure-dismiss");
     expect(button.props.accessibilityLabel).toBe("Dismiss");
     expect(button.props.accessibilityRole).toBe("button");
-    fireEvent.press(button);
+    await fireEvent.press(button);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   // 44pt as a REAL box, not a hit-slop promise: the strip floats over a
   // scrolling list and a 20pt glyph is not a target a thumb can find.
-  it("gives the dismiss control a real 44pt box", () => {
-    const { getByTestId } = render(
+  it("gives the dismiss control a real 44pt box", async () => {
+    const { getByTestId } = await render(
       <ActionFailureNotice failure={failure} onDismiss={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByTestId("action-failure-dismiss").props.style);
@@ -124,8 +124,8 @@ describe("ActionFailureNotice — it must not fight the dock", () => {
   // The floating Ink dock is position:"absolute", 64pt, sitting at
   // insets.bottom + DOCK_BOTTOM_GAP. A bottom-anchored strip that ignores it
   // lands underneath a control the merchant needs to leave the screen.
-  it("sits clear of the floating dock", () => {
-    const { getByTestId } = render(
+  it("sits clear of the floating dock", async () => {
+    const { getByTestId } = await render(
       <ActionFailureNotice failure={failure} onDismiss={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByTestId("action-failure-notice").props.style);
@@ -161,8 +161,8 @@ describe("ActionFailureNotice — a message in a fixed box is the bug", () => {
   // square is the accessibility floor rather than a clipping risk.
   const COPY_BOXES = ["action-failure-notice", "action-failure-card", "action-failure-copy"];
 
-  it.each(COPY_BOXES)("pins no height on %s", (testID) => {
-    const { getByTestId } = render(<ActionFailureNotice failure={TALL} onDismiss={jest.fn()} />);
+  it.each(COPY_BOXES)("pins no height on %s", async (testID) => {
+    const { getByTestId } = await render(<ActionFailureNotice failure={TALL} onDismiss={jest.fn()} />);
     const style = StyleSheet.flatten(getByTestId(testID).props.style);
     expect(style.height).toBeUndefined();
     expect(style.maxHeight).toBeUndefined();
@@ -170,8 +170,8 @@ describe("ActionFailureNotice — a message in a fixed box is the bug", () => {
 
   it.each(["action-failure-title", "action-failure-detail"])(
     "never truncates %s to a line count",
-    (testID) => {
-      const { getByTestId } = render(
+    async (testID) => {
+      const { getByTestId } = await render(
         <ActionFailureNotice failure={TALL} onDismiss={jest.fn()} />,
       );
       expect(getByTestId(testID).props.numberOfLines).toBeUndefined();
@@ -181,16 +181,16 @@ describe("ActionFailureNotice — a message in a fixed box is the bug", () => {
   // The copy has to be able to take the whole width the dismiss button
   // doesn't. Without this the strip renders its title on one word per line
   // at an accessibility size.
-  it("lets the copy claim the remaining width", () => {
-    const { getByTestId } = render(<ActionFailureNotice failure={TALL} onDismiss={jest.fn()} />);
+  it("lets the copy claim the remaining width", async () => {
+    const { getByTestId } = await render(<ActionFailureNotice failure={TALL} onDismiss={jest.fn()} />);
     expect(StyleSheet.flatten(getByTestId("action-failure-copy").props.style).flex).toBe(1);
   });
 });
 
 describe("ActionFailureNotice — motion", () => {
-  it("does not animate when the merchant has asked for reduced motion", () => {
+  it("does not animate when the merchant has asked for reduced motion", async () => {
     (useReducedMotion as jest.Mock).mockReturnValue(true);
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <ActionFailureNotice failure={failure} onDismiss={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByTestId("action-failure-notice").props.style);

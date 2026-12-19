@@ -58,15 +58,13 @@ const DESCRIPTORS = {
   "more-1": { options: { title: "More" } },
 };
 
-function renderDock(activeIndex = 0) {
-  return render(
+async function renderDock(activeIndex = 0) {
+  return await render(
     <Dock
       state={{ index: activeIndex, routes: ROUTES }}
       descriptors={DESCRIPTORS}
-      navigation={{
-        emit: () => ({ defaultPrevented: false }),
-        navigate: jest.fn(),
-      }}
+      emitter={{ emit: () => ({ defaultPrevented: false }) }}
+      navigateToTab={jest.fn()}
     />,
   );
 }
@@ -87,8 +85,8 @@ function renderDock(activeIndex = 0) {
  * up to match `MAX_FONT_SCALE`, puts the truncation straight back.
  */
 describe("Dock — labels cap their own font scale rather than truncating", () => {
-  it("caps every label tighter than the app-wide cap", () => {
-    const { getByText } = renderDock();
+  it("caps every label tighter than the app-wide cap", async () => {
+    const { getByText } = await renderDock();
 
     for (const label of ["Home", "Orders", "Products", "Customers", "More"]) {
       const node = getByText(label);
@@ -97,25 +95,25 @@ describe("Dock — labels cap their own font scale rather than truncating", () =
     }
   });
 
-  it("caps the ACTIVE label too — it renders from a separate branch", () => {
+  it("caps the ACTIVE label too — it renders from a separate branch", async () => {
     // Home active in the first render, Customers active here: the component
     // has two distinct JSX branches for active vs. inactive tabs, and an
     // earlier version of this fix could easily have been applied to only one.
-    const { getByText } = renderDock(3);
+    const { getByText } = await renderDock(3);
     expect(getByText("Customers").props.maxFontSizeMultiplier).toBe(1.4);
     expect(getByText("Home").props.maxFontSizeMultiplier).toBe(1.4);
   });
 
-  it("still lets labels grow — the cap is a bound, not a freeze", () => {
-    const { getByText } = renderDock();
+  it("still lets labels grow — the cap is a bound, not a freeze", async () => {
+    const { getByText } = await renderDock();
     expect(getByText("Customers").props.maxFontSizeMultiplier).toBeGreaterThan(1);
     // `allowFontScaling` is left alone entirely; disabling scaling outright
     // would fail WCAG rather than bound it.
     expect(getByText("Customers").props.allowFontScaling).not.toBe(false);
   });
 
-  it("keeps every label to one line so a capped label still cannot wrap", () => {
-    const { getByText } = renderDock();
+  it("keeps every label to one line so a capped label still cannot wrap", async () => {
+    const { getByText } = await renderDock();
     for (const label of ["Home", "Orders", "Products", "Customers", "More"]) {
       expect(getByText(label).props.numberOfLines).toBe(1);
     }

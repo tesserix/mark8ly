@@ -18,10 +18,11 @@ import {
 } from "@gorhom/bottom-sheet";
 import { TextInput } from "react-native";
 import { FieldInput } from "@/components/ui/FieldInput";
+import { queryAllByType } from "../test-utils/composite";
 
 describe("FieldInput picks the input its surroundings require", () => {
-  it("uses gorhom's BottomSheetTextInput inside a sheet", () => {
-    const { UNSAFE_queryAllByType } = render(
+  it("uses gorhom's BottomSheetTextInput inside a sheet", async () => {
+    const { container: unsafeContainer } = await render(
       <BottomSheetModal>
         <FieldInput label="Reason" placeholder="Why are you blocking them?" />
       </BottomSheetModal>,
@@ -29,18 +30,18 @@ describe("FieldInput picks the input its surroundings require", () => {
 
     // Without the swap this is 0 and the plain TextInput below is 1 — the
     // device bug exactly, and the assertion that fails without the fix.
-    expect(UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(1);
+    expect(queryAllByType(unsafeContainer, BottomSheetTextInput)).toHaveLength(1);
   });
 
-  it("uses a plain TextInput on an ordinary screen", () => {
-    const { UNSAFE_queryAllByType } = render(
+  it("uses a plain TextInput on an ordinary screen", async () => {
+    const { container: unsafeContainer } = await render(
       <FieldInput label="Title" placeholder="Product title" />,
     );
 
     // The unsafe overload of useBottomSheetInternal must return null rather
     // than throw here — FieldInput is used on ordinary form screens too, and
     // a throw would take out every product form.
-    expect(UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(0);
-    expect(UNSAFE_queryAllByType(TextInput).length).toBeGreaterThanOrEqual(1);
+    expect(queryAllByType(unsafeContainer, BottomSheetTextInput)).toHaveLength(0);
+    expect(queryAllByType(unsafeContainer, TextInput).length).toBeGreaterThanOrEqual(1);
   });
 });

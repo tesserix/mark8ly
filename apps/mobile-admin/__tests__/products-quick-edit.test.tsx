@@ -120,6 +120,7 @@ import {
 import { validateVariantValue } from "@/components/products/VariantValueSheet";
 import { theme } from "@/lib/theme";
 import type { Product, ProductVariant } from "@repo/mobile-shared/api/types";
+import { composite } from "../test-utils/composite";
 
 function variant(over: Partial<ProductVariant> = {}): ProductVariant {
   return {
@@ -210,18 +211,18 @@ beforeEach(() => {
   mockProducts = [ZERO, SINGLE, MULTI];
 });
 
-function longPress(getByTestId: (id: string) => unknown, id: string) {
-  fireEvent(getByTestId(`product-row-${id}`) as never, "longPress");
+async function longPress(getByTestId: (id: string) => unknown, id: string) {
+  await fireEvent(getByTestId(`product-row-${id}`) as never, "longPress");
 }
 
 /** Long-press a row and take the named action off the menu. */
-function menuAction(root: ReturnType<typeof render>, id: string, key: string) {
-  longPress(root.getByTestId, id);
-  fireEvent.press(root.getByTestId(`action-sheet-item-${key}`));
+async function menuAction(root: Awaited<ReturnType<typeof render>>, id: string, key: string) {
+  await longPress(root.getByTestId, id);
+  await fireEvent.press(root.getByTestId(`action-sheet-item-${key}`));
 }
 
-function productRow(root: ReturnType<typeof render>, id: string) {
-  return root.UNSAFE_root
+function productRow(root: Awaited<ReturnType<typeof render>>, id: string) {
+  return composite(root.container)
     .findAllByType(ProductRow)
     .find((n) => (n.props as { product: Product }).product.id === id);
 }
@@ -312,20 +313,20 @@ describe("Products menu — six items, always", () => {
   // `snapPoints` memoises on `items.length`. A menu that has six items on a
   // multi-variant product and four on a variant-less one resizes under the
   // merchant's thumb between two rows of the same list.
-  it("renders the same six items whatever the product's variants", () => {
-    const root = render(<ProductsScreen />);
+  it("renders the same six items whatever the product's variants", async () => {
+    const root = await render(<ProductsScreen />);
     for (const id of ["p-zero", "p-single", "p-multi"]) {
-      longPress(root.getByTestId, id);
+      await longPress(root.getByTestId, id);
       expect(root.getAllByTestId(/^action-sheet-item-/)).toHaveLength(6);
       for (const key of KEYS) expect(root.getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
       // Close it before the next row, or the assertion above counts two menus.
-      fireEvent.press(root.getByTestId("action-sheet-item-edit"));
+      await fireEvent.press(root.getByTestId("action-sheet-item-edit"));
     }
   });
 
-  it("disables both new items on a product with no variants rather than dropping them", () => {
-    const root = render(<ProductsScreen />);
-    longPress(root.getByTestId, "p-zero");
+  it("disables both new items on a product with no variants rather than dropping them", async () => {
+    const root = await render(<ProductsScreen />);
+    await longPress(root.getByTestId, "p-zero");
     expect(root.getByTestId("action-sheet-item-price").props.accessibilityState.disabled).toBe(
       true,
     );
@@ -334,17 +335,17 @@ describe("Products menu — six items, always", () => {
     );
   });
 
-  it("opens nothing when a disabled item is pressed", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-zero", "price");
+  it("opens nothing when a disabled item is pressed", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-zero", "price");
     expect(root.queryByTestId("variant-value-input")).toBeNull();
     expect(root.queryAllByTestId(/^action-sheet-item-variant-/)).toHaveLength(0);
     expect(mockQuickEdit).not.toHaveBeenCalled();
   });
 
-  it("leaves both items live on a product that has variants", () => {
-    const root = render(<ProductsScreen />);
-    longPress(root.getByTestId, "p-single");
+  it("leaves both items live on a product that has variants", async () => {
+    const root = await render(<ProductsScreen />);
+    await longPress(root.getByTestId, "p-single");
     expect(
       root.getByTestId("action-sheet-item-price").props.accessibilityState.disabled,
     ).toBeFalsy();
@@ -389,17 +390,17 @@ describe("Products menu — six items, always", () => {
 // --- variant resolution -------------------------------------------------
 
 describe("Products — variant resolution", () => {
-  it("skips the picker entirely for a single-variant product", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-single", "price");
+  it("skips the picker entirely for a single-variant product", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-single", "price");
 
     expect(root.queryAllByTestId(/^action-sheet-item-variant-/)).toHaveLength(0);
     expect(root.getByTestId("variant-value-input").props.value).toBe("89");
   });
 
-  it("asks which variant first on a multi-variant product", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-multi", "stock");
+  it("asks which variant first on a multi-variant product", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-multi", "stock");
 
     // The picker, and NOT the numeric sheet — the merchant has not yet said
     // which of the three they mean.
@@ -407,9 +408,9 @@ describe("Products — variant resolution", () => {
     expect(root.queryByTestId("variant-value-input")).toBeNull();
   });
 
-  it("names each variant in the picker, in position order", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-multi", "stock");
+  it("names each variant in the picker, in position order", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-multi", "stock");
 
     const labels = root
       .queryAllByTestId(/^action-sheet-item-variant-/)
@@ -432,9 +433,9 @@ describe("Products — variant resolution", () => {
    * variant. On a product whose variants have no option values the rows are
    * bare SKUs, so there was nothing to choose between at all.
    */
-  it("shows each variant's current stock when adjusting stock", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-multi", "stock");
+  it("shows each variant's current stock when adjusting stock", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-multi", "stock");
 
     const details = root
       .queryAllByTestId(/^action-sheet-detail-variant-/)
@@ -444,9 +445,9 @@ describe("Products — variant resolution", () => {
     expect(details).toEqual(["9 in stock", "0 in stock", "2 in stock"]);
   });
 
-  it("shows each variant's current price when editing price", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-multi", "price");
+  it("shows each variant's current price when editing price", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-multi", "price");
 
     const details = root
       .queryAllByTestId(/^action-sheet-detail-variant-/)
@@ -454,9 +455,9 @@ describe("Products — variant resolution", () => {
     expect(details).toEqual(["$25.00", "$27.50", "$30.00"]);
   });
 
-  it("keeps the value on its OWN line, never appended to the name", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-multi", "stock");
+  it("keeps the value on its OWN line, never appended to the name", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-multi", "stock");
     // The label is still exactly the variant's name — a suffix would be the
     // first thing an ellipsis ate on a narrow device at AX text sizes.
     expect(variantLabel(MULTI.variants[0]!)).toBe("Blue / L · CAP-BL-L");
@@ -524,10 +525,10 @@ describe("Products — variant resolution", () => {
     );
   });
 
-  it("opens the numeric sheet on the variant that was chosen", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-multi", "stock");
-    fireEvent.press(root.getByTestId("action-sheet-item-variant-v-sand-m"));
+  it("opens the numeric sheet on the variant that was chosen", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-multi", "stock");
+    await fireEvent.press(root.getByTestId("action-sheet-item-variant-v-sand-m"));
 
     // Sand / M's own quantity — 0, the value most easily lost to a
     // truthiness check on the way to the field.
@@ -539,8 +540,8 @@ describe("Products — variant resolution", () => {
 // --- the numeric sheet --------------------------------------------------
 
 describe("Products — the numeric sheet", () => {
-  function openPrice(root: ReturnType<typeof render>) {
-    menuAction(root, "p-single", "price");
+  async function openPrice(root: Awaited<ReturnType<typeof render>>) {
+    await menuAction(root, "p-single", "price");
   }
 
   /**
@@ -551,27 +552,27 @@ describe("Products — the numeric sheet", () => {
    * this field is focused by `autoFocus` during mount. The controlled
    * `selection` is what actually selects, so that is what is asserted.
    */
-  it("pre-fills the current value and selects it so it can be overtyped", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
+  it("pre-fills the current value and selects it so it can be overtyped", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
     const input = root.getByTestId("variant-value-input");
     expect(input.props.value).toBe("89");
     expect(input.props.autoFocus).toBe(true);
     expect(input.props.selection).toEqual({ start: 0, end: 2 });
   });
 
-  it("releases the selection the moment the merchant types", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "9");
+  it("releases the selection the moment the merchant types", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "9");
     // A `selection` pinned across edits fights the keyboard for the caret.
     expect(root.getByTestId("variant-value-input").props.selection).toBeUndefined();
   });
 
-  it("releases the selection when the merchant moves the caret themselves", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
-    fireEvent(root.getByTestId("variant-value-input"), "selectionChange", {
+  it("releases the selection when the merchant moves the caret themselves", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
+    await fireEvent(root.getByTestId("variant-value-input"), "selectionChange", {
       nativeEvent: { selection: { start: 1, end: 1 } },
     });
     expect(root.getByTestId("variant-value-input").props.selection).toBeUndefined();
@@ -580,10 +581,10 @@ describe("Products — the numeric sheet", () => {
   // The programmatic full-select echoes back through onSelectionChange with
   // exactly the values it just set; treating that echo as the merchant
   // moving the caret would cancel the selection it had only just made.
-  it("does not mistake its own select-all echo for a caret move", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
-    fireEvent(root.getByTestId("variant-value-input"), "selectionChange", {
+  it("does not mistake its own select-all echo for a caret move", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
+    await fireEvent(root.getByTestId("variant-value-input"), "selectionChange", {
       nativeEvent: { selection: { start: 0, end: 2 } },
     });
     expect(root.getByTestId("variant-value-input").props.selection).toEqual({
@@ -592,42 +593,42 @@ describe("Products — the numeric sheet", () => {
     });
   });
 
-  it("selects the whole of a longer value too", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-multi", "price");
-    fireEvent.press(root.getByTestId("action-sheet-item-variant-v-sand-m"));
+  it("selects the whole of a longer value too", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-multi", "price");
+    await fireEvent.press(root.getByTestId("action-sheet-item-variant-v-sand-m"));
     const input = root.getByTestId("variant-value-input");
     expect(input.props.value).toBe("27.5");
     expect(input.props.selection).toEqual({ start: 0, end: 4 });
   });
 
-  it("uses the keypad that matches the field", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
+  it("uses the keypad that matches the field", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
     expect(root.getByTestId("variant-value-input").props.keyboardType).toBe("decimal-pad");
 
-    fireEvent.press(root.getByTestId("variant-value-dismiss"));
-    menuAction(root, "p-single", "stock");
+    await fireEvent.press(root.getByTestId("variant-value-dismiss"));
+    await menuAction(root, "p-single", "stock");
     expect(root.getByTestId("variant-value-input").props.keyboardType).toBe("number-pad");
   });
 
-  it("refuses to submit an unchanged value", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
+  it("refuses to submit an unchanged value", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
     expect(root.getByTestId("variant-value-submit").props.accessibilityState.disabled).toBe(true);
   });
 
-  it("refuses to submit an empty field", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "");
+  it("refuses to submit an empty field", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "");
     expect(root.getByTestId("variant-value-submit").props.accessibilityState.disabled).toBe(true);
   });
 
-  it("arms submit once the value actually changes", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
+  it("arms submit once the value actually changes", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
     expect(
       root.getByTestId("variant-value-submit").props.accessibilityState.disabled,
     ).toBeFalsy();
@@ -636,34 +637,34 @@ describe("Products — the numeric sheet", () => {
   // Refused IN THE HAND, with no request. The server would refuse it too, but
   // a round trip to learn what the client already knew is a failure of the
   // client.
-  it("rejects a negative price inline and sends nothing", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "-5");
+  it("rejects a negative price inline and sends nothing", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "-5");
 
     expect(root.getByTestId("variant-value-error")).toHaveTextContent(/negative/i);
-    fireEvent.press(root.getByTestId("variant-value-submit"));
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
     expect(mockQuickEdit).not.toHaveBeenCalled();
     // And the sheet stays open on the value the merchant typed, so it can be
     // corrected rather than retyped from scratch.
     expect(root.getByTestId("variant-value-input").props.value).toBe("-5");
   });
 
-  it("rejects a negative stock count inline and sends nothing", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-single", "stock");
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "-2");
+  it("rejects a negative stock count inline and sends nothing", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-single", "stock");
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "-2");
 
     expect(root.getByTestId("variant-value-error")).toHaveTextContent(/negative/i);
-    fireEvent.press(root.getByTestId("variant-value-submit"));
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
     expect(mockQuickEdit).not.toHaveBeenCalled();
   });
 
-  it("sends ONLY the field the merchant changed", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
-    fireEvent.press(root.getByTestId("variant-value-submit"));
+  it("sends ONLY the field the merchant changed", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
 
     expect(mockQuickEdit).toHaveBeenCalledTimes(1);
     expect(mockQuickEdit.mock.calls[0]![0]).toEqual({
@@ -674,12 +675,12 @@ describe("Products — the numeric sheet", () => {
     });
   });
 
-  it("sends the stock quantity as a number, on the chosen variant", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-multi", "stock");
-    fireEvent.press(root.getByTestId("action-sheet-item-variant-v-blue-l"));
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "18");
-    fireEvent.press(root.getByTestId("variant-value-submit"));
+  it("sends the stock quantity as a number, on the chosen variant", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-multi", "stock");
+    await fireEvent.press(root.getByTestId("action-sheet-item-variant-v-blue-l"));
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "18");
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
 
     expect(mockQuickEdit.mock.calls[0]![0]).toEqual({
       productId: "p-multi",
@@ -689,12 +690,12 @@ describe("Products — the numeric sheet", () => {
     });
   });
 
-  it("closes itself once the edit lands", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
-    fireEvent.press(root.getByTestId("variant-value-submit"));
-    act(() => (mockQuickEdit.mock.calls[0]![1].onSuccess as () => void)());
+  it("closes itself once the edit lands", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
+    await act(() => (mockQuickEdit.mock.calls[0]![1].onSuccess as () => void)());
 
     expect(root.queryByTestId("variant-value-input")).toBeNull();
   });
@@ -703,12 +704,12 @@ describe("Products — the numeric sheet", () => {
   // invalidated ["products"] query refetches. Asserting the row DIDN'T move
   // is what stops someone adding a local overlay and re-importing the
   // Dashboard's watermark bug.
-  it("does not repaint the row itself — the refetch is the authority", () => {
-    const root = render(<ProductsScreen />);
-    openPrice(root);
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
-    fireEvent.press(root.getByTestId("variant-value-submit"));
-    act(() => (mockQuickEdit.mock.calls[0]![1].onSuccess as () => void)());
+  it("does not repaint the row itself — the refetch is the authority", async () => {
+    const root = await render(<ProductsScreen />);
+    await openPrice(root);
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
+    await act(() => (mockQuickEdit.mock.calls[0]![1].onSuccess as () => void)());
 
     expect(root.getByTestId("product-row-p-single").props.accessibilityLabel).toContain("89");
   });
@@ -722,16 +723,16 @@ describe("Products — sheet state hygiene", () => {
    * left its target pinned, so opening on a DIFFERENT row showed the previous
    * row's context. It cannot be caught by a single-row test.
    */
-  it("clears its target when backed out of without submitting", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-single", "price");
+  it("clears its target when backed out of without submitting", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-single", "price");
     expect(root.getByTestId("variant-value-input").props.value).toBe("89");
 
-    fireEvent.press(root.getByTestId("variant-value-dismiss"));
+    await fireEvent.press(root.getByTestId("variant-value-dismiss"));
     expect(root.queryByTestId("variant-value-input")).toBeNull();
 
-    menuAction(root, "p-multi", "stock");
-    fireEvent.press(root.getByTestId("action-sheet-item-variant-v-blue-s"));
+    await menuAction(root, "p-multi", "stock");
+    await fireEvent.press(root.getByTestId("action-sheet-item-variant-v-blue-s"));
     expect(root.getByTestId("variant-value-input").props.value).toBe("9");
     expect(root.getByTestId("variant-value-context")).toHaveTextContent(/Manly Cap/);
   });
@@ -739,12 +740,12 @@ describe("Products — sheet state hygiene", () => {
   // The picker is a step, not a layer: once it has been answered it must be
   // gone. Three live variant rows left mounted underneath the numeric sheet
   // are three targets a stray tap can re-aim it at mid-edit.
-  it("retires the picker as soon as it has been answered", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-multi", "stock");
+  it("retires the picker as soon as it has been answered", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-multi", "stock");
     expect(root.queryAllByTestId(/^action-sheet-item-variant-/)).toHaveLength(3);
 
-    fireEvent.press(root.getByTestId("action-sheet-item-variant-v-blue-s"));
+    await fireEvent.press(root.getByTestId("action-sheet-item-variant-v-blue-s"));
     expect(root.queryAllByTestId(/^action-sheet-item-variant-/)).toHaveLength(0);
     expect(root.getByTestId("variant-value-input")).toBeTruthy();
   });
@@ -755,12 +756,12 @@ describe("Products — sheet state hygiene", () => {
    * subsequent sheet, on a different product, for the life of the screen.
    * This is the test that fails if someone "simplifies" the local state away.
    */
-  it("does not carry a failure into the next sheet", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-single", "price");
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
-    fireEvent.press(root.getByTestId("variant-value-submit"));
-    act(() =>
+  it("does not carry a failure into the next sheet", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-single", "price");
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
+    await act(() =>
       (mockQuickEdit.mock.calls[0]![1].onError as (e: unknown) => void)(new Error("nope")),
     );
 
@@ -769,26 +770,26 @@ describe("Products — sheet state hygiene", () => {
     expect(root.getByTestId("variant-value-submit-error")).toBeTruthy();
     expect(root.getByTestId("variant-value-input").props.value).toBe("94.25");
 
-    fireEvent.press(root.getByTestId("variant-value-dismiss"));
-    menuAction(root, "p-multi", "price");
-    fireEvent.press(root.getByTestId("action-sheet-item-variant-v-blue-s"));
+    await fireEvent.press(root.getByTestId("variant-value-dismiss"));
+    await menuAction(root, "p-multi", "price");
+    await fireEvent.press(root.getByTestId("action-sheet-item-variant-v-blue-s"));
     expect(root.queryByTestId("variant-value-submit-error")).toBeNull();
   });
 
   // A retry starts clean. Leaving the previous attempt's reason on screen
   // while the new one is in flight reads as though the retry has already
   // failed, on the one surface where the merchant is waiting for an answer.
-  it("retires the reason the moment the merchant retries", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-single", "price");
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
-    fireEvent.press(root.getByTestId("variant-value-submit"));
-    act(() =>
+  it("retires the reason the moment the merchant retries", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-single", "price");
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
+    await act(() =>
       (mockQuickEdit.mock.calls[0]![1].onError as (e: unknown) => void)(new Error("nope")),
     );
     expect(root.getByTestId("variant-value-submit-error")).toBeTruthy();
 
-    fireEvent.press(root.getByTestId("variant-value-submit"));
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
     expect(root.queryByTestId("variant-value-submit-error")).toBeNull();
   });
 });
@@ -796,51 +797,51 @@ describe("Products — sheet state hygiene", () => {
 // --- the busy guard and the failure notice ------------------------------
 
 describe("Products — quick edit under the busy guard", () => {
-  function submitPrice(root: ReturnType<typeof render>) {
-    menuAction(root, "p-single", "price");
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
-    fireEvent.press(root.getByTestId("variant-value-submit"));
+  async function submitPrice(root: Awaited<ReturnType<typeof render>>) {
+    await menuAction(root, "p-single", "price");
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "94.25");
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
   }
 
-  it("suppresses the row's long-press while its own edit is in flight", () => {
-    const root = render(<ProductsScreen />);
-    submitPrice(root);
-    expect(productRow(root, "p-single")?.props.onLongPress).toBeUndefined();
+  it("suppresses the row's long-press while its own edit is in flight", async () => {
+    const root = await render(<ProductsScreen />);
+    await submitPrice(root);
+    expect(await productRow(root, "p-single")?.props.onLongPress).toBeUndefined();
     // A different row is untouched — the guard is per row.
-    expect(productRow(root, "p-multi")?.props.onLongPress).toBeDefined();
+    expect(await productRow(root, "p-multi")?.props.onLongPress).toBeDefined();
   });
 
-  it("re-arms the row once the edit settles", () => {
-    const root = render(<ProductsScreen />);
-    submitPrice(root);
-    act(() => (mockQuickEdit.mock.calls[0]![1].onSuccess as () => void)());
-    expect(productRow(root, "p-single")?.props.onLongPress).toBeDefined();
+  it("re-arms the row once the edit settles", async () => {
+    const root = await render(<ProductsScreen />);
+    await submitPrice(root);
+    await act(() => (mockQuickEdit.mock.calls[0]![1].onSuccess as () => void)());
+    expect(await productRow(root, "p-single")?.props.onLongPress).toBeDefined();
   });
 
-  it("re-arms it on failure too, so a failed edit is retryable", () => {
-    const root = render(<ProductsScreen />);
-    submitPrice(root);
-    act(() => (mockQuickEdit.mock.calls[0]![1].onError as (e: unknown) => void)(new Error("x")));
-    expect(productRow(root, "p-single")?.props.onLongPress).toBeDefined();
+  it("re-arms it on failure too, so a failed edit is retryable", async () => {
+    const root = await render(<ProductsScreen />);
+    await submitPrice(root);
+    await act(() => (mockQuickEdit.mock.calls[0]![1].onError as (e: unknown) => void)(new Error("x")));
+    expect(await productRow(root, "p-single")?.props.onLongPress).toBeDefined();
   });
 
   // Task 14: a failure is EXPLAINED, not only felt. The action label is what
   // turns a bare haptic into a sentence naming what the merchant tried.
-  it("names the action on the screen's failure notice", () => {
-    const root = render(<ProductsScreen />);
-    submitPrice(root);
-    act(() => (mockQuickEdit.mock.calls[0]![1].onError as (e: unknown) => void)(new Error("x")));
+  it("names the action on the screen's failure notice", async () => {
+    const root = await render(<ProductsScreen />);
+    await submitPrice(root);
+    await act(() => (mockQuickEdit.mock.calls[0]![1].onError as (e: unknown) => void)(new Error("x")));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't update this price",
     );
   });
 
-  it("names the stock action distinctly", () => {
-    const root = render(<ProductsScreen />);
-    menuAction(root, "p-single", "stock");
-    fireEvent.changeText(root.getByTestId("variant-value-input"), "18");
-    fireEvent.press(root.getByTestId("variant-value-submit"));
-    act(() => (mockQuickEdit.mock.calls[0]![1].onError as (e: unknown) => void)(new Error("x")));
+  it("names the stock action distinctly", async () => {
+    const root = await render(<ProductsScreen />);
+    await menuAction(root, "p-single", "stock");
+    await fireEvent.changeText(root.getByTestId("variant-value-input"), "18");
+    await fireEvent.press(root.getByTestId("variant-value-submit"));
+    await act(() => (mockQuickEdit.mock.calls[0]![1].onError as (e: unknown) => void)(new Error("x")));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't update this stock level",
     );

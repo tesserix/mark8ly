@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import type { ScrollView } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useReducedMotion } from "react-native-reanimated";
 
@@ -15,7 +15,7 @@ export type CreatedBannerSection = "photos" | "options" | "variants";
  * screen under its pinned line-count regression test
  * (__tests__/product-detail-sections.test.tsx).
  */
-export function useCreatedBanner(created: string | undefined, scrollRef: RefObject<ScrollView | null>) {
+export function useCreatedBanner(created: string | undefined, scrollRef: RefObject<ScrollViewInstance | null>) {
   const [dismissed, setDismissed] = useState(false);
   const hasFiredLandingHaptic = useRef(false);
   const sectionOffsets = useRef<Partial<Record<CreatedBannerSection, number>>>({});

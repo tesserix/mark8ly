@@ -115,26 +115,26 @@ describe("OptionBuilderSheet — chip reduced motion", () => {
     reanimated.useReducedMotion.mockReturnValue(false);
   });
 
-  function renderWithOneChip() {
+  async function renderWithOneChip() {
     const ref = createRef<OptionBuilderSheetHandle>();
-    const utils = render(<OptionBuilderSheet ref={ref} onSubmit={jest.fn()} />);
-    fireEvent.changeText(utils.getByLabelText("Add a value"), "Small");
-    fireEvent(utils.getByLabelText("Add a value"), "submitEditing");
+    const utils = await render(<OptionBuilderSheet ref={ref} onSubmit={jest.fn()} />);
+    await fireEvent.changeText(utils.getByLabelText("Add a value"), "Small");
+    await fireEvent(utils.getByLabelText("Add a value"), "submitEditing");
     return utils;
   }
 
-  it("passes undefined (instant) entering/exiting/layout on a chip when reduced motion is enabled", () => {
+  it("passes undefined (instant) entering/exiting/layout on a chip when reduced motion is enabled", async () => {
     reanimated.useReducedMotion.mockReturnValue(true);
-    const { getByTestId } = renderWithOneChip();
+    const { getByTestId } = await renderWithOneChip();
     const chip = getByTestId("option-chip-Small");
     expect(chip.props.entering).toBeUndefined();
     expect(chip.props.exiting).toBeUndefined();
     expect(chip.props.layout).toBeUndefined();
   });
 
-  it("passes real entering/exiting/layout animations on a chip when reduced motion is off", () => {
+  it("passes real entering/exiting/layout animations on a chip when reduced motion is off", async () => {
     reanimated.useReducedMotion.mockReturnValue(false);
-    const { getByTestId } = renderWithOneChip();
+    const { getByTestId } = await renderWithOneChip();
     const chip = getByTestId("option-chip-Small");
     expect(chip.props.entering).toBeDefined();
     expect(chip.props.exiting).toBeDefined();

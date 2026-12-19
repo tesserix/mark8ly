@@ -16,12 +16,15 @@ try {
 } catch {
   throw new Error("Invalid Android configuration");
 }
-if (config?.client?.length !== 1 ||
-    config.client[0]?.client_info?.android_client_info?.package_name !== 'com.mark8ly.admin' ||
-    !config.client[0]?.api_key?.[0]?.current_key ||
+// A Firebase download lists every Android app in the project; keep only ours.
+const ours = (config?.client ?? []).filter(
+  (c) => c?.client_info?.android_client_info?.package_name === 'com.mark8ly.admin',
+);
+if (ours.length !== 1 || !ours[0]?.api_key?.[0]?.current_key ||
     !config.project_info?.project_number || config.private_key) {
-  throw new Error('Expected only the Mark8ly Android Firebase client');
+  throw new Error('Expected exactly one Mark8ly Android Firebase client');
 }
+config.client = ours;
 fs.writeFileSync(process.argv[2], JSON.stringify(config));
 NODE
 unset MOBILE_ADMIN_GOOGLE_SERVICES_JSON

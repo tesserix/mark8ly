@@ -144,6 +144,7 @@ import {
   type RowActions,
 } from "../test-utils/swipe-convention";
 import type { Ticket } from "@repo/mobile-shared/api/types";
+import { composite } from "../test-utils/composite";
 
 function ticket(over: Partial<Ticket> = {}): Ticket {
   return {
@@ -181,8 +182,8 @@ beforeEach(() => {
   mockIsLoading = false;
 });
 
-function longPress(getByTestId: (id: string) => unknown, id: string) {
-  fireEvent(getByTestId(`ticket-row-${id}`) as never, "longPress");
+async function longPress(getByTestId: (id: string) => unknown, id: string) {
+  await fireEvent(getByTestId(`ticket-row-${id}`) as never, "longPress");
 }
 
 function ticketRows(root: Root) {
@@ -210,35 +211,35 @@ function closeConfirmButton(spy: jest.SpyInstance) {
 }
 
 describe("Tickets — header", () => {
-  it("titles the screen with the editorial collapsing header", () => {
-    const { getAllByText } = render(<TicketsScreen />);
+  it("titles the screen with the editorial collapsing header", async () => {
+    const { getAllByText } = await render(<TicketsScreen />);
     expect(getAllByText("Tickets").length).toBeGreaterThan(0);
     expect(getAllByText("SUPPORT").length).toBeGreaterThan(0);
   });
 
-  it("keeps a back affordance, in its own nav row", () => {
-    const { getByTestId } = render(<TicketsScreen />);
+  it("keeps a back affordance, in its own nav row", async () => {
+    const { getByTestId } = await render(<TicketsScreen />);
     expect(getByTestId("collapsing-header-nav-row")).toBeTruthy();
     expect(getByTestId("collapsing-header-leading")).toBeTruthy();
   });
 
-  it("goes back when the chevron is tapped", () => {
-    const { getByLabelText } = render(<TicketsScreen />);
-    fireEvent.press(getByLabelText("Go back"));
+  it("goes back when the chevron is tapped", async () => {
+    const { getByLabelText } = await render(<TicketsScreen />);
+    await fireEvent.press(getByLabelText("Go back"));
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
   // The Plus moved from `BackHeader.rightSlot` to `CollapsingHeader.rightSlot`
   // and must survive the move — raising a ticket is the only write path on
   // this screen that is not a status change.
-  it("keeps the new-ticket button reachable in the right slot", () => {
-    const { getByLabelText } = render(<TicketsScreen />);
-    fireEvent.press(getByLabelText("New ticket"));
+  it("keeps the new-ticket button reachable in the right slot", async () => {
+    const { getByLabelText } = await render(<TicketsScreen />);
+    await fireEvent.press(getByLabelText("New ticket"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/settings/tickets/new");
   });
 
-  it("drives the header from the list's own scroll offset", () => {
-    const { getByTestId } = render(<TicketsScreen />);
+  it("drives the header from the list's own scroll offset", async () => {
+    const { getByTestId } = await render(<TicketsScreen />);
     const list = getByTestId("tickets-list");
     expect(list.props.onScroll).toBeTruthy();
     expect(list.props.scrollEventThrottle).toBe(16);
@@ -247,8 +248,8 @@ describe("Tickets — header", () => {
 });
 
 describe("Tickets — swipe", () => {
-  it("puts Close on the trailing edge in the NEUTRAL tone, with nothing leading", () => {
-    const row = swipeRow(render(<TicketsScreen />).UNSAFE_root, "swipe-t-open")
+  it("puts Close on the trailing edge in the NEUTRAL tone, with nothing leading", async () => {
+    const row = await swipeRow(composite((await render(<TicketsScreen />)).container), "swipe-t-open")
       ?.props as RowActions;
     // §3 gives tickets no constructive swipe: there is no action on this
     // screen that ADDS anything, so the leading edge stays unarmed.
@@ -259,14 +260,14 @@ describe("Tickets — swipe", () => {
 
   // The row that proves the app-wide invariant test isn't merely "trailing
   // means danger". Closing a resolved ticket is a normal outcome.
-  it("does not paint Close as destructive on the swipe", () => {
-    const row = swipeRow(render(<TicketsScreen />).UNSAFE_root, "swipe-t-open")
+  it("does not paint Close as destructive on the swipe", async () => {
+    const row = await swipeRow(composite((await render(<TicketsScreen />)).container), "swipe-t-open")
       ?.props as RowActions;
     expect(row.trailingActions?.[0].tone).not.toBe(DESTRUCTIVE_TONE);
   });
 
-  it("paints Close in the neutral sink, not oxblood", () => {
-    const { getByTestId } = render(<TicketsScreen />);
+  it("paints Close in the neutral sink, not oxblood", async () => {
+    const { getByTestId } = await render(<TicketsScreen />);
     const close = StyleSheet.flatten(getByTestId("swipe-t-open-action-close").props.style);
     expect(close.backgroundColor).toBe(theme.colors.sink);
     expect(close.backgroundColor).not.toBe(theme.colors.danger);
@@ -274,28 +275,28 @@ describe("Tickets — swipe", () => {
 
   // 🔴 The load-bearing gate. Closing a closed ticket is an HTTP 409, and
   // there is no way back — so the gesture is not merely inert, it is ABSENT.
-  it("mounts NO SwipeRow on a closed ticket", () => {
-    const { UNSAFE_root } = render(<TicketsScreen />);
-    expect(swipeRow(UNSAFE_root, "swipe-t-closed")).toBeUndefined();
+  it("mounts NO SwipeRow on a closed ticket", async () => {
+    const { container: unsafeContainer } = await render(<TicketsScreen />);
+    expect(swipeRow(composite(unsafeContainer), "swipe-t-closed")).toBeUndefined();
   });
 
-  it("holds the app-wide swipe convention", () => {
-    assertSwipeConvention(render(<TicketsScreen />).UNSAFE_root);
+  it("holds the app-wide swipe convention", async () => {
+    await assertSwipeConvention(composite((await render(<TicketsScreen />)).container));
   });
 
-  it("never opts any action into full-swipe auto-fire", () => {
-    assertNoAutoFire(render(<TicketsScreen />).UNSAFE_root);
+  it("never opts any action into full-swipe auto-fire", async () => {
+    await assertNoAutoFire(composite((await render(<TicketsScreen />)).container));
   });
 
-  it("does not fire the mutation until the confirm is accepted", () => {
+  it("does not fire the mutation until the confirm is accepted", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByTestId } = render(<TicketsScreen />);
+    const { getByTestId } = await render(<TicketsScreen />);
 
-    fireEvent.press(getByTestId("swipe-t-open-action-close"));
+    await fireEvent.press(getByTestId("swipe-t-open-action-close"));
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(mockUpdateStatus).not.toHaveBeenCalled();
 
-    act(() => closeConfirmButton(alertSpy)?.onPress?.());
+    await act(() => closeConfirmButton(alertSpy)?.onPress?.());
     expect(mockUpdateStatus).toHaveBeenCalledTimes(1);
     expect(mockUpdateStatus.mock.calls[0][0]).toEqual({ id: "t-open", status: "closed" });
     alertSpy.mockRestore();
@@ -303,10 +304,10 @@ describe("Tickets — swipe", () => {
 
   // Cancelling must be inert — it carries no onPress at all, so there is
   // nothing that could fire even by accident.
-  it("does nothing at all when the confirm is cancelled", () => {
+  it("does nothing at all when the confirm is cancelled", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByTestId } = render(<TicketsScreen />);
-    fireEvent.press(getByTestId("swipe-t-open-action-close"));
+    const { getByTestId } = await render(<TicketsScreen />);
+    await fireEvent.press(getByTestId("swipe-t-open-action-close"));
 
     const buttons = alertSpy.mock.calls[0][2] as {
       text: string;
@@ -322,10 +323,10 @@ describe("Tickets — swipe", () => {
 
   // The copy is the only place the merchant is told this is one-way. If it
   // ever softens, the confirm stops earning the extra tap it costs.
-  it("tells the merchant closing cannot be undone", () => {
+  it("tells the merchant closing cannot be undone", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByTestId } = render(<TicketsScreen />);
-    fireEvent.press(getByTestId("swipe-t-open-action-close"));
+    const { getByTestId } = await render(<TicketsScreen />);
+    await fireEvent.press(getByTestId("swipe-t-open-action-close"));
     expect(alertSpy.mock.calls[0][1]).toMatch(/reopen|undone|permanent/i);
     expect(alertSpy.mock.calls[0][1]).toContain("SUP-1001");
     alertSpy.mockRestore();
@@ -338,29 +339,29 @@ describe("Tickets — long-press menu", () => {
   // `snapPoints` memoises on `items.length`, so a dropped item resizes the
   // sheet under the merchant's thumb. Assign is CUT — there is no assignee
   // model and no route. Two items.
-  it("always renders two items so the sheet never resizes", () => {
-    const { getByTestId, getAllByTestId, queryAllByTestId } = render(<TicketsScreen />);
+  it("always renders two items so the sheet never resizes", async () => {
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await render(<TicketsScreen />);
 
-    longPress(getByTestId, "t-open");
+    await longPress(getByTestId, "t-open");
     expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(2);
     for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
 
-    fireEvent.press(getByTestId("action-sheet-item-reply"));
+    await fireEvent.press(getByTestId("action-sheet-item-reply"));
     expect(queryAllByTestId(/^action-sheet-item-/)).toHaveLength(0);
     // Same two on the CLOSED ticket, where one of them is illegal.
-    longPress(getByTestId, "t-closed");
+    await longPress(getByTestId, "t-closed");
     expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(2);
     for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
   });
 
   // 🔴 The other half of the 409 gate. A closed ticket keeps the item —
   // dropping it would resize the sheet — but it cannot be fired.
-  it("disables Close in the sheet on a closed ticket rather than dropping it", () => {
+  it("disables Close in the sheet on a closed ticket rather than dropping it", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByTestId } = render(<TicketsScreen />);
-    longPress(getByTestId, "t-closed");
+    const { getByTestId } = await render(<TicketsScreen />);
+    await longPress(getByTestId, "t-closed");
     expect(getByTestId("action-sheet-item-close").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(getByTestId("action-sheet-item-close"));
+    await fireEvent.press(getByTestId("action-sheet-item-close"));
     // Neither the confirm NOR the mutation — a disabled item must not even
     // reach the Alert.
     expect(alertSpy).not.toHaveBeenCalled();
@@ -370,95 +371,95 @@ describe("Tickets — long-press menu", () => {
 
   // In the sheet there is no side to carry meaning, so the tone does the
   // work the trailing edge does on the row: this is the one-way action.
-  it("paints Close as the destructive item in the sheet", () => {
-    const { getByTestId } = render(<TicketsScreen />);
-    longPress(getByTestId, "t-open");
+  it("paints Close as the destructive item in the sheet", async () => {
+    const { getByTestId } = await render(<TicketsScreen />);
+    await longPress(getByTestId, "t-open");
     const closeItem = within(getByTestId("action-sheet-item-close")).getByText("Close");
     expect(StyleSheet.flatten(closeItem.props.style).color).toBe(theme.colors.danger);
     const replyItem = within(getByTestId("action-sheet-item-reply")).getByText("Reply");
     expect(StyleSheet.flatten(replyItem.props.style)?.color).not.toBe(theme.colors.danger);
   });
 
-  it("confirms Close from the menu too", () => {
+  it("confirms Close from the menu too", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByTestId } = render(<TicketsScreen />);
-    longPress(getByTestId, "t-open");
-    fireEvent.press(getByTestId("action-sheet-item-close"));
+    const { getByTestId } = await render(<TicketsScreen />);
+    await longPress(getByTestId, "t-open");
+    await fireEvent.press(getByTestId("action-sheet-item-close"));
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(mockUpdateStatus).not.toHaveBeenCalled();
 
-    act(() => closeConfirmButton(alertSpy)?.onPress?.());
+    await act(() => closeConfirmButton(alertSpy)?.onPress?.());
     expect(mockUpdateStatus.mock.calls[0][0]).toEqual({ id: "t-open", status: "closed" });
     alertSpy.mockRestore();
   });
 
-  it("Reply opens the ticket detail, where the reply box lives", () => {
-    const { getByTestId } = render(<TicketsScreen />);
-    longPress(getByTestId, "t-open");
-    fireEvent.press(getByTestId("action-sheet-item-reply"));
+  it("Reply opens the ticket detail, where the reply box lives", async () => {
+    const { getByTestId } = await render(<TicketsScreen />);
+    await longPress(getByTestId, "t-open");
+    await fireEvent.press(getByTestId("action-sheet-item-reply"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/settings/tickets/t-open");
   });
 });
 
 describe("Tickets — no optimistic hide", () => {
-  function closeOpenTicket(getByTestId: (id: string) => never) {
+  async function closeOpenTicket(getByTestId: (id: string) => never) {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    fireEvent.press(getByTestId("swipe-t-open-action-close"));
-    act(() => closeConfirmButton(alertSpy)?.onPress?.());
+    await fireEvent.press(getByTestId("swipe-t-open-action-close"));
+    await act(async () => closeConfirmButton(alertSpy)?.onPress?.());
     alertSpy.mockRestore();
   }
 
-  it("leaves the row on screen after Close", () => {
-    const { getByTestId } = render(<TicketsScreen />);
-    closeOpenTicket(getByTestId as never);
+  it("leaves the row on screen after Close", async () => {
+    const { getByTestId } = await render(<TicketsScreen />);
+    await closeOpenTicket(getByTestId as never);
     expect(getByTestId("ticket-row-t-open")).toBeTruthy();
   });
 
-  it("suppresses BOTH the swipe and the long-press while that row's request is open", () => {
-    const { getByTestId, queryByTestId, UNSAFE_root } = render(<TicketsScreen />);
-    closeOpenTicket(getByTestId as never);
+  it("suppresses BOTH the swipe and the long-press while that row's request is open", async () => {
+    const { getByTestId, queryByTestId, container: unsafeContainer } = await render(<TicketsScreen />);
+    await closeOpenTicket(getByTestId as never);
 
-    expect(swipeRow(UNSAFE_root, "swipe-t-open")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-t-open")?.props.enabled).toBe(false);
     // Asserted DIRECTLY on the prop — `SwipeRow.enabled` does not reach
     // `onLongPress`, which is the whole reason both are named separately.
-    expect(ticketRow(UNSAFE_root, "t-open")?.props.onLongPress).toBeUndefined();
-    longPress(getByTestId, "t-open");
+    expect(ticketRow(composite(unsafeContainer), "t-open")?.props.onLongPress).toBeUndefined();
+    await longPress(getByTestId, "t-open");
     expect(queryByTestId("action-sheet-item-close")).toBeNull();
 
     // A DIFFERENT row is untouched — the guard is per row.
-    expect(ticketRow(UNSAFE_root, "t-closed")?.props.onLongPress).toBeDefined();
-    longPress(getByTestId, "t-closed");
+    expect(ticketRow(composite(unsafeContainer), "t-closed")?.props.onLongPress).toBeDefined();
+    await longPress(getByTestId, "t-closed");
     expect(getByTestId("action-sheet-item-close")).toBeTruthy();
   });
 
-  it("re-enables the row once the mutation settles", () => {
-    const { getByTestId, UNSAFE_root } = render(<TicketsScreen />);
-    closeOpenTicket(getByTestId as never);
-    act(() => (mockUpdateStatus.mock.calls[0][1].onSuccess as () => void)());
+  it("re-enables the row once the mutation settles", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<TicketsScreen />);
+    await closeOpenTicket(getByTestId as never);
+    await act(() => (mockUpdateStatus.mock.calls[0][1].onSuccess as () => void)());
 
-    expect(swipeRow(UNSAFE_root, "swipe-t-open")?.props.enabled).not.toBe(false);
-    expect(ticketRow(UNSAFE_root, "t-open")?.props.onLongPress).toBeDefined();
+    expect(swipeRow(composite(unsafeContainer), "swipe-t-open")?.props.enabled).not.toBe(false);
+    expect(ticketRow(composite(unsafeContainer), "t-open")?.props.onLongPress).toBeDefined();
   });
 
-  it("releases a row on failure too, so a failed close is retryable", () => {
-    const { getByTestId, UNSAFE_root } = render(<TicketsScreen />);
-    closeOpenTicket(getByTestId as never);
-    expect(swipeRow(UNSAFE_root, "swipe-t-open")?.props.enabled).toBe(false);
+  it("releases a row on failure too, so a failed close is retryable", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<TicketsScreen />);
+    await closeOpenTicket(getByTestId as never);
+    expect(swipeRow(composite(unsafeContainer), "swipe-t-open")?.props.enabled).toBe(false);
 
-    act(() =>
+    await act(() =>
       (mockUpdateStatus.mock.calls[0][1].onError as (e: Error) => void)(new Error("409")),
     );
-    expect(swipeRow(UNSAFE_root, "swipe-t-open")?.props.enabled).not.toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-t-open")?.props.enabled).not.toBe(false);
   });
 
-  it("fires the success and failure haptics exactly once each", () => {
-    const { getByTestId } = render(<TicketsScreen />);
-    closeOpenTicket(getByTestId as never);
-    act(() => (mockUpdateStatus.mock.calls[0][1].onSuccess as () => void)());
+  it("fires the success and failure haptics exactly once each", async () => {
+    const { getByTestId } = await render(<TicketsScreen />);
+    await closeOpenTicket(getByTestId as never);
+    await act(() => (mockUpdateStatus.mock.calls[0][1].onSuccess as () => void)());
     expect(adminHaptics.actionSucceeded).toHaveBeenCalledTimes(1);
 
-    closeOpenTicket(getByTestId as never);
-    act(() => (mockUpdateStatus.mock.calls[1][1].onError as (e: Error) => void)(new Error("x")));
+    await closeOpenTicket(getByTestId as never);
+    await act(() => (mockUpdateStatus.mock.calls[1][1].onError as (e: Error) => void)(new Error("x")));
     expect(adminHaptics.actionFailed).toHaveBeenCalledTimes(1);
   });
 });
@@ -479,28 +480,28 @@ describe("Tickets — surfacing a failed close", () => {
     return err;
   }
 
-  function failClose(root: ReturnType<typeof render>, error: unknown) {
+  async function failClose(root: Awaited<ReturnType<typeof render>>, error: unknown) {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    fireEvent.press(root.getByTestId("swipe-t-open-action-close"));
-    act(() => closeConfirmButton(alertSpy)?.onPress?.());
+    await fireEvent.press(root.getByTestId("swipe-t-open-action-close"));
+    await act(() => closeConfirmButton(alertSpy)?.onPress?.());
     alertSpy.mockRestore();
-    act(() =>
+    await act(() =>
       (mockUpdateStatus.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error),
     );
   }
 
-  it("says nothing at all until something fails", () => {
-    const root = render(<TicketsScreen />);
+  it("says nothing at all until something fails", async () => {
+    const root = await render(<TicketsScreen />);
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    fireEvent.press(root.getByTestId("swipe-t-open-action-close"));
-    act(() => closeConfirmButton(alertSpy)?.onPress?.());
+    await fireEvent.press(root.getByTestId("swipe-t-open-action-close"));
+    await act(() => closeConfirmButton(alertSpy)?.onPress?.());
     alertSpy.mockRestore();
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
-  it("names the action the merchant actually took", () => {
-    const root = render(<TicketsScreen />);
-    failClose(root, new TypeError("Network request failed"));
+  it("names the action the merchant actually took", async () => {
+    const root = await render(<TicketsScreen />);
+    await failClose(root, new TypeError("Network request failed"));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't close this ticket",
     );
@@ -508,9 +509,9 @@ describe("Tickets — surfacing a failed close", () => {
 
   // The 409 this screen's whole gate exists to avoid. If the gate is ever
   // bypassed the merchant at least reads the server's own account of it.
-  it("prefers the server's own words on a refused transition", () => {
-    const root = render(<TicketsScreen />);
-    failClose(root, apiError(409, "invalid_transition", "cannot transition from closed to closed"));
+  it("prefers the server's own words on a refused transition", async () => {
+    const root = await render(<TicketsScreen />);
+    await failClose(root, apiError(409, "invalid_transition", "cannot transition from closed to closed"));
     expect(root.getByTestId("action-failure-detail")).toHaveTextContent(
       /cannot transition from closed to closed/,
     );
@@ -518,23 +519,23 @@ describe("Tickets — surfacing a failed close", () => {
 });
 
 describe("Tickets — filters and rows", () => {
-  it("renders the full filter set as pill chips", () => {
-    const { getByTestId } = render(<TicketsScreen />);
+  it("renders the full filter set as pill chips", async () => {
+    const { getByTestId } = await render(<TicketsScreen />);
     for (const key of ["all", "open", "resolved", "closed"]) {
       expect(getByTestId(`filter-chip-${key}`)).toBeTruthy();
     }
   });
 
-  it("asks the backend for status=closed when that chip is tapped", () => {
-    const { getByTestId } = render(<TicketsScreen />);
+  it("asks the backend for status=closed when that chip is tapped", async () => {
+    const { getByTestId } = await render(<TicketsScreen />);
     mockListCalls.length = 0;
-    fireEvent.press(getByTestId("filter-chip-closed-target"));
+    await fireEvent.press(getByTestId("filter-chip-closed-target"));
     expect(mockListCalls).toContainEqual({ status: "closed" });
   });
 
-  it("opens the ticket on tap", () => {
-    const { getByTestId } = render(<TicketsScreen />);
-    fireEvent.press(getByTestId("ticket-row-t-open"));
+  it("opens the ticket on tap", async () => {
+    const { getByTestId } = await render(<TicketsScreen />);
+    await fireEvent.press(getByTestId("ticket-row-t-open"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/more/settings/tickets/t-open");
   });
 });

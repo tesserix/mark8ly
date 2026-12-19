@@ -146,6 +146,7 @@ import {
   type RowActions,
 } from "../test-utils/swipe-convention";
 import type { Review } from "@repo/mobile-shared/api/types";
+import { composite } from "../test-utils/composite";
 
 function review(over: Partial<Review> = {}): Review {
   return {
@@ -185,8 +186,8 @@ beforeEach(() => {
 });
 
 /** Opens the long-press menu on a given row. */
-function longPress(getByTestId: (id: string) => unknown, id: string) {
-  fireEvent(getByTestId(`review-row-${id}`) as never, "longPress");
+async function longPress(getByTestId: (id: string) => unknown, id: string) {
+  await fireEvent(getByTestId(`review-row-${id}`) as never, "longPress");
 }
 
 /** Every mounted `ReviewRow`, so its props can be read directly. */
@@ -207,8 +208,8 @@ function reviewRow(root: Root, id: string) {
 }
 
 describe("Reviews — header", () => {
-  it("titles the screen with the editorial collapsing header", () => {
-    const { getAllByText } = render(<ReviewsScreen />);
+  it("titles the screen with the editorial collapsing header", async () => {
+    const { getAllByText } = await render(<ReviewsScreen />);
     // CollapsingHeader mounts both the expanded and the collapsed layer.
     expect(getAllByText("Reviews").length).toBeGreaterThan(0);
     expect(getAllByText("CUSTOMERS").length).toBeGreaterThan(0);
@@ -217,20 +218,20 @@ describe("Reviews — header", () => {
   // Reviews is a NESTED route reached from Customers' header link, so unlike
   // the tab roots it MUST keep a back affordance — and the chevron gets its
   // own nav row so the eyebrow, title, chips and rows all share gutter 20.
-  it("keeps a back affordance, in its own nav row", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
+  it("keeps a back affordance, in its own nav row", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
     expect(getByTestId("collapsing-header-nav-row")).toBeTruthy();
     expect(getByTestId("collapsing-header-leading")).toBeTruthy();
   });
 
-  it("goes back when the chevron is tapped", () => {
-    const { getByLabelText } = render(<ReviewsScreen />);
-    fireEvent.press(getByLabelText("Go back"));
+  it("goes back when the chevron is tapped", async () => {
+    const { getByLabelText } = await render(<ReviewsScreen />);
+    await fireEvent.press(getByLabelText("Go back"));
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
-  it("drives the header from the list's own scroll offset", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
+  it("drives the header from the list's own scroll offset", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
     const list = getByTestId("reviews-list");
     expect(list.props.onScroll).toBeTruthy();
     expect(list.props.scrollEventThrottle).toBe(16);
@@ -241,16 +242,16 @@ describe("Reviews — header", () => {
 });
 
 describe("Reviews — swipe", () => {
-  it("offers Approve on the LEADING edge for a pending review, in the accent tone", () => {
-    const { UNSAFE_root } = render(<ReviewsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-rv1")?.props as RowActions;
+  it("offers Approve on the LEADING edge for a pending review, in the accent tone", async () => {
+    const { container: unsafeContainer } = await render(<ReviewsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-rv1")?.props as RowActions;
     expect(row.leadingActions).toHaveLength(1);
     expect(row.leadingActions?.[0]).toMatchObject({ key: "approve", tone: CONSTRUCTIVE_TONE });
   });
 
-  it("offers Reject on the TRAILING edge for a pending review, in the danger tone", () => {
-    const { UNSAFE_root } = render(<ReviewsScreen />);
-    const row = swipeRow(UNSAFE_root, "swipe-rv1")?.props as RowActions;
+  it("offers Reject on the TRAILING edge for a pending review, in the danger tone", async () => {
+    const { container: unsafeContainer } = await render(<ReviewsScreen />);
+    const row = swipeRow(composite(unsafeContainer), "swipe-rv1")?.props as RowActions;
     expect(row.trailingActions).toHaveLength(1);
     expect(row.trailingActions?.[0]).toMatchObject({ key: "reject", tone: DESTRUCTIVE_TONE });
   });
@@ -258,37 +259,37 @@ describe("Reviews — swipe", () => {
   // The gate the APPROVED/REJECTED fixtures exist for: no `SwipeRow` AT ALL,
   // matching Orders' terminal-status rule. Not "an empty action array" — the
   // whole gesture container is absent, so nothing is armed to be dragged.
-  it("mounts NO SwipeRow on an already-approved review", () => {
-    const { UNSAFE_root } = render(<ReviewsScreen />);
-    expect(swipeRow(UNSAFE_root, "swipe-rv2")).toBeUndefined();
+  it("mounts NO SwipeRow on an already-approved review", async () => {
+    const { container: unsafeContainer } = await render(<ReviewsScreen />);
+    expect(swipeRow(composite(unsafeContainer), "swipe-rv2")).toBeUndefined();
   });
 
-  it("mounts NO SwipeRow on an already-rejected review", () => {
-    const { UNSAFE_root } = render(<ReviewsScreen />);
-    expect(swipeRow(UNSAFE_root, "swipe-rv3")).toBeUndefined();
+  it("mounts NO SwipeRow on an already-rejected review", async () => {
+    const { container: unsafeContainer } = await render(<ReviewsScreen />);
+    expect(swipeRow(composite(unsafeContainer), "swipe-rv3")).toBeUndefined();
   });
 
-  it("holds the app-wide swipe convention on every row", () => {
-    assertSwipeConvention(render(<ReviewsScreen />).UNSAFE_root);
+  it("holds the app-wide swipe convention on every row", async () => {
+    await assertSwipeConvention(composite((await render(<ReviewsScreen />)).container));
   });
 
-  it("never opts any action into full-swipe auto-fire", () => {
-    assertNoAutoFire(render(<ReviewsScreen />).UNSAFE_root);
+  it("never opts any action into full-swipe auto-fire", async () => {
+    await assertNoAutoFire(composite((await render(<ReviewsScreen />)).container));
   });
 
   // Tone → paint, so a tone swap is caught at the pixel and not only at the
   // prop. Moss is this screen's ONE accent and it is spent on Approve.
-  it("paints Approve moss and Reject danger", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
+  it("paints Approve moss and Reject danger", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
     const approve = StyleSheet.flatten(getByTestId("swipe-rv1-action-approve").props.style);
     const reject = StyleSheet.flatten(getByTestId("swipe-rv1-action-reject").props.style);
     expect(approve.backgroundColor).toBe(theme.colors.accent);
     expect(reject.backgroundColor).toBe(theme.colors.danger);
   });
 
-  it("Approve moderates the review directly — the POST needs no body", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
-    fireEvent.press(getByTestId("swipe-rv1-action-approve"));
+  it("Approve moderates the review directly — the POST needs no body", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
+    await fireEvent.press(getByTestId("swipe-rv1-action-approve"));
     expect(mockApprove).toHaveBeenCalledTimes(1);
     expect(mockApprove.mock.calls[0][0]).toBe("rv1");
   });
@@ -302,9 +303,9 @@ describe("Reviews — swipe", () => {
    * about how final it is — the same distinction Products' neutral "Set to
    * draft" makes from the other side.
    */
-  it("Reject moderates directly too — the danger tone is not a confirm", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
-    fireEvent.press(getByTestId("swipe-rv1-action-reject"));
+  it("Reject moderates directly too — the danger tone is not a confirm", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
+    await fireEvent.press(getByTestId("swipe-rv1-action-reject"));
     expect(mockReject).toHaveBeenCalledTimes(1);
     expect(mockReject.mock.calls[0][0]).toBe("rv1");
   });
@@ -316,56 +317,56 @@ describe("Reviews — long-press menu", () => {
   // `snapPoints` memoises on `items.length`, so a dropped item resizes the
   // sheet under the merchant's thumb. Illegal actions are DISABLED, never
   // dropped. Report is CUT — no endpoint exists for it.
-  it("always renders three items so the sheet never resizes", () => {
-    const { getByTestId, getAllByTestId, queryAllByTestId } = render(<ReviewsScreen />);
+  it("always renders three items so the sheet never resizes", async () => {
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await render(<ReviewsScreen />);
 
-    longPress(getByTestId, "rv1");
+    await longPress(getByTestId, "rv1");
     expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(3);
     for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
 
     // The same three on a state where one of them is illegal.
-    fireEvent.press(getByTestId("action-sheet-item-reply"));
+    await fireEvent.press(getByTestId("action-sheet-item-reply"));
     expect(queryAllByTestId(/^action-sheet-item-/)).toHaveLength(0);
-    longPress(getByTestId, "rv2");
+    await longPress(getByTestId, "rv2");
     expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(3);
     for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
   });
 
-  it("offers no Report item — no endpoint exists for it", () => {
-    const { getByTestId, queryByText } = render(<ReviewsScreen />);
-    longPress(getByTestId, "rv1");
+  it("offers no Report item — no endpoint exists for it", async () => {
+    const { getByTestId, queryByText } = await render(<ReviewsScreen />);
+    await longPress(getByTestId, "rv1");
     expect(queryByText(/report/i)).toBeNull();
   });
 
-  it("disables Approve on an already-approved review rather than dropping it", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
-    longPress(getByTestId, "rv2");
+  it("disables Approve on an already-approved review rather than dropping it", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
+    await longPress(getByTestId, "rv2");
     expect(getByTestId("action-sheet-item-approve").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(getByTestId("action-sheet-item-approve"));
+    await fireEvent.press(getByTestId("action-sheet-item-approve"));
     expect(mockApprove).not.toHaveBeenCalled();
   });
 
-  it("disables Reject on an already-rejected review rather than dropping it", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
-    longPress(getByTestId, "rv3");
+  it("disables Reject on an already-rejected review rather than dropping it", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
+    await longPress(getByTestId, "rv3");
     expect(getByTestId("action-sheet-item-reject").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(getByTestId("action-sheet-item-reject"));
+    await fireEvent.press(getByTestId("action-sheet-item-reject"));
     expect(mockReject).not.toHaveBeenCalled();
   });
 
   // A rejected review can still be approved, and vice versa — that is the
   // whole reason neither action is behind a confirm.
-  it("can still approve a rejected review from the menu", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
-    longPress(getByTestId, "rv3");
-    fireEvent.press(getByTestId("action-sheet-item-approve"));
+  it("can still approve a rejected review from the menu", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
+    await longPress(getByTestId, "rv3");
+    await fireEvent.press(getByTestId("action-sheet-item-approve"));
     expect(mockApprove.mock.calls[0][0]).toBe("rv3");
   });
 
-  it("Reply opens the review detail, where the reply box lives", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
-    longPress(getByTestId, "rv1");
-    fireEvent.press(getByTestId("action-sheet-item-reply"));
+  it("Reply opens the review detail, where the reply box lives", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
+    await longPress(getByTestId, "rv1");
+    await fireEvent.press(getByTestId("action-sheet-item-reply"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/customers/reviews/rv1");
   });
 
@@ -377,9 +378,9 @@ describe("Reviews — long-press menu", () => {
   // so a global text query finds two nodes and throws before it asserts
   // anything. That collision is specific to this screen — Products' menu-only
   // "Archive" has no swipe twin.
-  it("paints Reject as the destructive item, not merely labels it", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
-    longPress(getByTestId, "rv1");
+  it("paints Reject as the destructive item, not merely labels it", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
+    await longPress(getByTestId, "rv1");
     const rejectItem = within(getByTestId("action-sheet-item-reject")).getByText("Reject");
     expect(StyleSheet.flatten(rejectItem.props.style).color).toBe(theme.colors.danger);
     // Discriminating: a sibling in the same sheet is NOT painted danger.
@@ -392,58 +393,58 @@ describe("Reviews — no optimistic hide", () => {
   // `useApproveReview`/`useRejectReview` invalidate ["reviews"], which
   // prefix-matches this screen's own ["reviews", status] key — the list
   // refetches itself and is the authority on its own contents.
-  it("leaves the row on screen after Approve", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
-    fireEvent.press(getByTestId("swipe-rv1-action-approve"));
+  it("leaves the row on screen after Approve", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
+    await fireEvent.press(getByTestId("swipe-rv1-action-approve"));
     expect(getByTestId("review-row-rv1")).toBeTruthy();
   });
 
-  it("suppresses BOTH the swipe and the long-press while that row's request is open", () => {
-    const { getByTestId, queryByTestId, UNSAFE_root } = render(<ReviewsScreen />);
-    fireEvent.press(getByTestId("swipe-rv1-action-approve"));
+  it("suppresses BOTH the swipe and the long-press while that row's request is open", async () => {
+    const { getByTestId, queryByTestId, container: unsafeContainer } = await render(<ReviewsScreen />);
+    await fireEvent.press(getByTestId("swipe-rv1-action-approve"));
 
-    expect(swipeRow(UNSAFE_root, "swipe-rv1")?.props.enabled).toBe(false);
+    expect(swipeRow(composite(unsafeContainer), "swipe-rv1")?.props.enabled).toBe(false);
     // The long-press half asserted DIRECTLY on the prop — `SwipeRow.enabled`
     // does not reach `onLongPress`, which is the whole reason both controls
     // are named separately.
-    expect(reviewRow(UNSAFE_root, "rv1")?.props.onLongPress).toBeUndefined();
-    longPress(getByTestId, "rv1");
+    expect(reviewRow(composite(unsafeContainer), "rv1")?.props.onLongPress).toBeUndefined();
+    await longPress(getByTestId, "rv1");
     expect(queryByTestId("action-sheet-item-approve")).toBeNull();
 
     // A DIFFERENT row is untouched — the guard is per row.
-    expect(reviewRow(UNSAFE_root, "rv2")?.props.onLongPress).toBeDefined();
-    longPress(getByTestId, "rv2");
+    expect(reviewRow(composite(unsafeContainer), "rv2")?.props.onLongPress).toBeDefined();
+    await longPress(getByTestId, "rv2");
     expect(getByTestId("action-sheet-item-approve")).toBeTruthy();
   });
 
-  it("re-enables the row once the mutation settles", () => {
-    const { getByTestId, UNSAFE_root } = render(<ReviewsScreen />);
-    fireEvent.press(getByTestId("swipe-rv1-action-approve"));
-    act(() => (mockApprove.mock.calls[0][1].onSuccess as () => void)());
+  it("re-enables the row once the mutation settles", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<ReviewsScreen />);
+    await fireEvent.press(getByTestId("swipe-rv1-action-approve"));
+    await act(() => (mockApprove.mock.calls[0][1].onSuccess as () => void)());
 
-    expect(swipeRow(UNSAFE_root, "swipe-rv1")?.props.enabled).not.toBe(false);
-    expect(reviewRow(UNSAFE_root, "rv1")?.props.onLongPress).toBeDefined();
+    expect(swipeRow(composite(unsafeContainer), "swipe-rv1")?.props.enabled).not.toBe(false);
+    expect(reviewRow(composite(unsafeContainer), "rv1")?.props.onLongPress).toBeDefined();
   });
 
-  it("releases a row on failure too, so a failed action is retryable", () => {
-    const { getByTestId, UNSAFE_root } = render(<ReviewsScreen />);
-    fireEvent.press(getByTestId("swipe-rv1-action-reject"));
-    expect(swipeRow(UNSAFE_root, "swipe-rv1")?.props.enabled).toBe(false);
+  it("releases a row on failure too, so a failed action is retryable", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<ReviewsScreen />);
+    await fireEvent.press(getByTestId("swipe-rv1-action-reject"));
+    expect(swipeRow(composite(unsafeContainer), "swipe-rv1")?.props.enabled).toBe(false);
 
-    act(() => (mockReject.mock.calls[0][1].onError as (e: Error) => void)(new Error("500")));
-    expect(swipeRow(UNSAFE_root, "swipe-rv1")?.props.enabled).not.toBe(false);
+    await act(() => (mockReject.mock.calls[0][1].onError as (e: Error) => void)(new Error("500")));
+    expect(swipeRow(composite(unsafeContainer), "swipe-rv1")?.props.enabled).not.toBe(false);
   });
 
   // `settleCallbacks` owns the haptics — the screen must not fire its own, or
   // every action buzzes twice.
-  it("fires the success and failure haptics exactly once each", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
-    fireEvent.press(getByTestId("swipe-rv1-action-approve"));
-    act(() => (mockApprove.mock.calls[0][1].onSuccess as () => void)());
+  it("fires the success and failure haptics exactly once each", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
+    await fireEvent.press(getByTestId("swipe-rv1-action-approve"));
+    await act(() => (mockApprove.mock.calls[0][1].onSuccess as () => void)());
     expect(adminHaptics.actionSucceeded).toHaveBeenCalledTimes(1);
 
-    fireEvent.press(getByTestId("swipe-rv1-action-reject"));
-    act(() => (mockReject.mock.calls[0][1].onError as (e: Error) => void)(new Error("x")));
+    await fireEvent.press(getByTestId("swipe-rv1-action-reject"));
+    await act(() => (mockReject.mock.calls[0][1].onError as (e: Error) => void)(new Error("x")));
     expect(adminHaptics.actionFailed).toHaveBeenCalledTimes(1);
   });
 });
@@ -457,61 +458,61 @@ describe("Reviews — no optimistic hide", () => {
  * every other assertion in this file passed anyway.
  */
 describe("Reviews — surfacing a failed moderation", () => {
-  function failApprove(root: ReturnType<typeof render>, error: unknown) {
-    fireEvent.press(root.getByTestId("swipe-rv1-action-approve"));
-    act(() => (mockApprove.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
+  async function failApprove(root: Awaited<ReturnType<typeof render>>, error: unknown) {
+    await fireEvent.press(root.getByTestId("swipe-rv1-action-approve"));
+    await act(() => (mockApprove.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
   }
 
-  it("says nothing at all until something fails", () => {
-    const root = render(<ReviewsScreen />);
-    fireEvent.press(root.getByTestId("swipe-rv1-action-approve"));
+  it("says nothing at all until something fails", async () => {
+    const root = await render(<ReviewsScreen />);
+    await fireEvent.press(root.getByTestId("swipe-rv1-action-approve"));
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
-  it("names the action the merchant actually took", () => {
-    const root = render(<ReviewsScreen />);
-    failApprove(root, new TypeError("Network request failed"));
+  it("names the action the merchant actually took", async () => {
+    const root = await render(<ReviewsScreen />);
+    await failApprove(root, new TypeError("Network request failed"));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't approve this review",
     );
   });
 
-  it("names Reject when the reject path is the one that failed", () => {
-    const root = render(<ReviewsScreen />);
-    fireEvent.press(root.getByTestId("swipe-rv1-action-reject"));
-    act(() => (mockReject.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(new Error("x")));
+  it("names Reject when the reject path is the one that failed", async () => {
+    const root = await render(<ReviewsScreen />);
+    await fireEvent.press(root.getByTestId("swipe-rv1-action-reject"));
+    await act(() => (mockReject.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(new Error("x")));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't reject this review",
     );
   });
 
-  it("clears itself when a later action succeeds", () => {
-    const root = render(<ReviewsScreen />);
-    failApprove(root, new Error("x"));
-    fireEvent.press(root.getByTestId("swipe-rv1-action-reject"));
-    act(() => (mockReject.mock.calls.at(-1)?.[1].onSuccess as () => void)());
+  it("clears itself when a later action succeeds", async () => {
+    const root = await render(<ReviewsScreen />);
+    await failApprove(root, new Error("x"));
+    await fireEvent.press(root.getByTestId("swipe-rv1-action-reject"));
+    await act(() => (mockReject.mock.calls.at(-1)?.[1].onSuccess as () => void)());
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 });
 
 describe("Reviews — filters and rows", () => {
-  it("renders the full filter set as pill chips", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
+  it("renders the full filter set as pill chips", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
     for (const key of ["all", "pending", "approved", "rejected"]) {
       expect(getByTestId(`filter-chip-${key}`)).toBeTruthy();
     }
   });
 
-  it("asks the backend for status=pending when that chip is tapped", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
+  it("asks the backend for status=pending when that chip is tapped", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
     mockListCalls.length = 0;
-    fireEvent.press(getByTestId("filter-chip-pending-target"));
+    await fireEvent.press(getByTestId("filter-chip-pending-target"));
     expect(mockListCalls).toContainEqual({ status: "pending" });
   });
 
-  it("opens the review on tap", () => {
-    const { getByTestId } = render(<ReviewsScreen />);
-    fireEvent.press(getByTestId("review-row-rv1"));
+  it("opens the review on tap", async () => {
+    const { getByTestId } = await render(<ReviewsScreen />);
+    await fireEvent.press(getByTestId("review-row-rv1"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/customers/reviews/rv1");
   });
 });

@@ -43,8 +43,8 @@ import { Text } from "react-native";
 import { SectionDisclosure } from "@/components/products/SectionDisclosure";
 
 describe("SectionDisclosure", () => {
-  it("does not render the body when collapsed", () => {
-    const { queryByText } = render(
+  it("does not render the body when collapsed", async () => {
+    const { queryByText } = await render(
       <SectionDisclosure title="Shipping & dimensions">
         <Text>Weight</Text>
       </SectionDisclosure>,
@@ -52,8 +52,8 @@ describe("SectionDisclosure", () => {
     expect(queryByText("Weight")).toBeNull();
   });
 
-  it("renders the body immediately when defaultOpen is set", () => {
-    const { getByText } = render(
+  it("renders the body immediately when defaultOpen is set", async () => {
+    const { getByText } = await render(
       <SectionDisclosure title="Shipping & dimensions" defaultOpen>
         <Text>Weight</Text>
       </SectionDisclosure>,
@@ -61,8 +61,8 @@ describe("SectionDisclosure", () => {
     expect(getByText("Weight")).toBeTruthy();
   });
 
-  it("expands on tap and flips accessibilityState.expanded", () => {
-    const { getByRole, queryByText, getByText } = render(
+  it("expands on tap and flips accessibilityState.expanded", async () => {
+    const { getByRole, queryByText, getByText } = await render(
       <SectionDisclosure title="Shipping & dimensions">
         <Text>Weight</Text>
       </SectionDisclosure>,
@@ -71,19 +71,19 @@ describe("SectionDisclosure", () => {
     expect(header.props.accessibilityState.expanded).toBe(false);
     expect(queryByText("Weight")).toBeNull();
 
-    fireEvent.press(header);
+    await fireEvent.press(header);
 
     expect(header.props.accessibilityState.expanded).toBe(true);
     expect(getByText("Weight")).toBeTruthy();
   });
 
-  it("collapses again on a second tap — body unmounts", () => {
-    const { getByRole, queryByText } = render(
+  it("collapses again on a second tap — body unmounts", async () => {
+    const { getByRole, queryByText } = await render(
       <SectionDisclosure title="Shipping & dimensions" defaultOpen>
         <Text>Weight</Text>
       </SectionDisclosure>,
     );
-    fireEvent.press(getByRole("button"));
+    await fireEvent.press(getByRole("button"));
     expect(queryByText("Weight")).toBeNull();
   });
 });
@@ -97,9 +97,9 @@ describe("SectionDisclosure — reduced motion", () => {
     reanimated.useReducedMotion.mockReturnValue(false);
   });
 
-  it("passes an undefined (instant) entering animation when reduced motion is enabled", () => {
+  it("passes an undefined (instant) entering animation when reduced motion is enabled", async () => {
     reanimated.useReducedMotion.mockReturnValue(true);
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <SectionDisclosure title="Shipping & dimensions" defaultOpen>
         <Text>Weight</Text>
       </SectionDisclosure>,
@@ -107,9 +107,9 @@ describe("SectionDisclosure — reduced motion", () => {
     expect(getByTestId("section-disclosure-body").props.entering).toBeUndefined();
   });
 
-  it("passes a real entering animation when reduced motion is off", () => {
+  it("passes a real entering animation when reduced motion is off", async () => {
     reanimated.useReducedMotion.mockReturnValue(false);
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <SectionDisclosure title="Shipping & dimensions" defaultOpen>
         <Text>Weight</Text>
       </SectionDisclosure>,

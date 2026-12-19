@@ -26,8 +26,8 @@ const product = {
 } as unknown as Product;
 
 describe('list row density', () => {
-  it('renders ProductRow at the two-line native height', () => {
-    const { getByTestId } = render(
+  it('renders ProductRow at the two-line native height', async () => {
+    const { getByTestId } = await render(
       <ProductRow product={product} onPress={() => {}} />,
     );
     const style = StyleSheet.flatten(getByTestId('product-row-p1').props.style);
@@ -35,8 +35,8 @@ describe('list row density', () => {
     expect(style.paddingHorizontal).toBe(theme.row.paddingH);
   });
 
-  it('does not apply an opacity press style', () => {
-    const { getByTestId } = render(
+  it('does not apply an opacity press style', async () => {
+    const { getByTestId } = await render(
       <ProductRow product={product} onPress={() => {}} />,
     );
     const style = StyleSheet.flatten(getByTestId('product-row-p1').props.style);

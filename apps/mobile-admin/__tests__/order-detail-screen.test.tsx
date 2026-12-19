@@ -166,13 +166,13 @@ const FIXTURES = {
   cancelled: { ...BASE, status: "cancelled", payment_status: "unpaid" },
 } as const;
 
-function renderOrder(order: Record<string, unknown>): RenderResult {
+async function renderOrder(order: Record<string, unknown>): Promise<RenderResult> {
   mockOrder = order;
-  return render(<OrderDetailScreen />);
+  return await render(<OrderDetailScreen />);
 }
 
-function openOverflow(utils: RenderResult) {
-  fireEvent.press(utils.getByLabelText("More order actions"));
+async function openOverflow(utils: RenderResult) {
+  await fireEvent.press(utils.getByLabelText("More order actions"));
   return utils;
 }
 
@@ -216,19 +216,19 @@ afterEach(() => {
 });
 
 describe("Order detail — sticky action bar", () => {
-  it("shows Confirm order as the primary on a pending order", () => {
-    const { getByLabelText, queryByTestId } = renderOrder(FIXTURES.pending);
+  it("shows Confirm order as the primary on a pending order", async () => {
+    const { getByLabelText, queryByTestId } = await renderOrder(FIXTURES.pending);
     expect(getByLabelText("Confirm order")).toBeTruthy();
     expect(queryByTestId("order-terminal-caption")).toBeNull();
   });
 
-  it("shows Mark fulfilled as the primary on a confirmed order", () => {
-    const { getByLabelText } = renderOrder(FIXTURES.confirmed);
+  it("shows Mark fulfilled as the primary on a confirmed order", async () => {
+    const { getByLabelText } = await renderOrder(FIXTURES.confirmed);
     expect(getByLabelText("Mark fulfilled")).toBeTruthy();
   });
 
-  it("shows a non-interactive terminal caption on a cancelled order", () => {
-    const { getByTestId, queryByTestId, getByText } = renderOrder(FIXTURES.cancelled);
+  it("shows a non-interactive terminal caption on a cancelled order", async () => {
+    const { getByTestId, queryByTestId, getByText } = await renderOrder(FIXTURES.cancelled);
     expect(getByText("Order cancelled")).toBeTruthy();
     // A caption, NOT a disabled button — a disabled button still announces as
     // a button and invites a tap that can never do anything.
@@ -238,16 +238,17 @@ describe("Order detail — sticky action bar", () => {
     expect(queryByTestId("order-primary-action")).toBeNull();
   });
 
-  it("shows the fulfilled caption on a fulfilled order", () => {
-    const { getByText } = renderOrder(FIXTURES.fulfilled);
+  it("shows the fulfilled caption on a fulfilled order", async () => {
+    const { getByText } = await renderOrder(FIXTURES.fulfilled);
     expect(getByText("Order fulfilled")).toBeTruthy();
   });
 
-  it("keeps the bar's box identical across pending / confirmed / fulfilled / cancelled", () => {
+  it("keeps the bar's box identical across pending / confirmed / fulfilled / cancelled", async () => {
     // The reason the caption exists at all: a bar that collapses when no
     // action is legal reflows the whole screen under the merchant's thumb.
-    const boxes = (["pending", "confirmed", "fulfilled", "cancelled"] as const).map((state) => {
-      const utils = renderOrder(FIXTURES[state]);
+    const boxes: { barMinHeight: unknown; barPaddingV: unknown; slot: unknown }[] = [];
+    for (const state of ["pending", "confirmed", "fulfilled", "cancelled"] as const) {
+      const utils = await renderOrder(FIXTURES[state]);
       const bar = StyleSheet.flatten(utils.getByTestId("order-action-bar").props.style);
       const slot = StyleSheet.flatten(
         (
@@ -255,17 +256,17 @@ describe("Order detail — sticky action bar", () => {
           utils.getByTestId("order-terminal-caption")
         ).props.style,
       );
-      utils.unmount();
-      return { barMinHeight: bar.minHeight, barPaddingV: bar.paddingVertical, slot: slot.minHeight };
-    });
+      await utils.unmount();
+      boxes.push({ barMinHeight: bar.minHeight, barPaddingV: bar.paddingVertical, slot: slot.minHeight });
+    }
 
     expect(new Set(boxes.map((b) => b.barMinHeight)).size).toBe(1);
     expect(new Set(boxes.map((b) => b.barPaddingV)).size).toBe(1);
     expect(new Set(boxes.map((b) => b.slot)).size).toBe(1);
   });
 
-  it("sits the bar above the floating dock and never pins a fixed height", () => {
-    const { getByTestId } = renderOrder(FIXTURES.pending);
+  it("sits the bar above the floating dock and never pins a fixed height", async () => {
+    const { getByTestId } = await renderOrder(FIXTURES.pending);
     const style = StyleSheet.flatten(getByTestId("order-action-bar").props.style);
     const { DOCK_HEIGHT, DOCK_BOTTOM_GAP } = require("@/components/navigation/dock-metrics");
     // `useDockClearance()` is deliberately NOT used here — it sizes clearance
@@ -274,10 +275,10 @@ describe("Order detail — sticky action bar", () => {
     expect(style.height).toBeUndefined();
   });
 
-  it("no longer renders the inline action button stack", () => {
+  it("no longer renders the inline action button stack", async () => {
     // If the old block survived alongside the bar the screen would have two
     // Confirm buttons.
-    const { getAllByLabelText } = renderOrder(FIXTURES.pending);
+    const { getAllByLabelText } = await renderOrder(FIXTURES.pending);
     expect(getAllByLabelText("Confirm order")).toHaveLength(1);
     // The two Documents buttons moved into the overflow menu — exactly one
     // control each, and it is the menu row, not a card button.
@@ -286,10 +287,10 @@ describe("Order detail — sticky action bar", () => {
     expect(getAllByLabelText("Email receipt")).toHaveLength(1);
   });
 
-  it("fires the three-way confirm Alert from the primary rather than a sheet", () => {
+  it("fires the three-way confirm Alert from the primary rather than a sheet", async () => {
     const spy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const { getByLabelText } = renderOrder(FIXTURES.pending);
-    fireEvent.press(getByLabelText("Confirm order"));
+    const { getByLabelText } = await renderOrder(FIXTURES.pending);
+    await fireEvent.press(getByLabelText("Confirm order"));
     expect(spy).toHaveBeenCalled();
     // Cancel / Confirm / Confirm & mark paid — a real business distinction
     // that belongs on the primary action.
@@ -303,50 +304,50 @@ describe("Order detail — overflow menu", () => {
 
   it.each(["pending", "confirmed", "fulfilled", "cancelled"] as const)(
     "renders exactly four overflow items on a %s order",
-    (state) => {
-      const utils = openOverflow(renderOrder(FIXTURES[state]));
+    async (state) => {
+      const utils = await openOverflow(await renderOrder(FIXTURES[state]));
       for (const label of LABELS) expect(utils.getByText(label)).toBeTruthy();
     },
   );
 
-  it("disables Refund on an unpaid order rather than dropping it", () => {
-    const utils = openOverflow(renderOrder(FIXTURES.pending));
+  it("disables Refund on an unpaid order rather than dropping it", async () => {
+    const utils = await openOverflow(await renderOrder(FIXTURES.pending));
     // Present — a greyed row says the action exists; a missing one says
     // nothing, and it would also resize the sheet's snap point.
     expect(utils.getByText("Refund")).toBeTruthy();
     expect(disabledOf(utils, "refund")).toBe(true);
-    fireEvent.press(utils.getByText("Refund"));
+    await fireEvent.press(utils.getByText("Refund"));
     expect(mockRefundPresent).not.toHaveBeenCalled();
   });
 
-  it("disables Cancel on a fulfilled order", () => {
-    const utils = openOverflow(renderOrder(FIXTURES.fulfilled));
+  it("disables Cancel on a fulfilled order", async () => {
+    const utils = await openOverflow(await renderOrder(FIXTURES.fulfilled));
     expect(utils.getByText("Cancel order")).toBeTruthy();
     expect(disabledOf(utils, "cancel")).toBe(true);
-    fireEvent.press(utils.getByText("Cancel order"));
+    await fireEvent.press(utils.getByText("Cancel order"));
     expect(mockCancel).not.toHaveBeenCalled();
     expect(mockCancelPresent).not.toHaveBeenCalled();
   });
 
-  it("opens CancelReasonSheet rather than firing cancel (reason is REQUIRED)", () => {
-    const utils = openOverflow(renderOrder(FIXTURES.pending));
-    fireEvent.press(utils.getByText("Cancel order"));
+  it("opens CancelReasonSheet rather than firing cancel (reason is REQUIRED)", async () => {
+    const utils = await openOverflow(await renderOrder(FIXTURES.pending));
+    await fireEvent.press(utils.getByText("Cancel order"));
     expect(mockCancelPresent).toHaveBeenCalledTimes(1);
     expect(mockCancel).not.toHaveBeenCalled();
   });
 
-  it("opens RefundSheet rather than firing refund (refund_request_id is enforced)", () => {
-    const utils = openOverflow(renderOrder(FIXTURES.confirmed));
-    fireEvent.press(utils.getByText("Refund"));
+  it("opens RefundSheet rather than firing refund (refund_request_id is enforced)", async () => {
+    const utils = await openOverflow(await renderOrder(FIXTURES.confirmed));
+    await fireEvent.press(utils.getByText("Refund"));
     expect(mockRefundPresent).toHaveBeenCalledTimes(1);
     expect(mockRefund).not.toHaveBeenCalled();
   });
 
-  it("fires the invoice and receipt sends straight from the menu", () => {
-    const utils = openOverflow(renderOrder(FIXTURES.confirmed));
-    fireEvent.press(utils.getByText("Email invoice"));
+  it("fires the invoice and receipt sends straight from the menu", async () => {
+    const utils = await openOverflow(await renderOrder(FIXTURES.confirmed));
+    await fireEvent.press(utils.getByText("Email invoice"));
     expect(mockEmailInvoice).toHaveBeenCalled();
-    fireEvent.press(utils.getByText("Email receipt"));
+    await fireEvent.press(utils.getByText("Email receipt"));
     expect(mockEmailReceipt).toHaveBeenCalled();
   });
 });
@@ -357,15 +358,15 @@ describe("Order detail — overflow menu", () => {
 // `onError`/`onSuccess`, wired to the same `useActionFailure` +
 // `ActionFailureNotice` pair every other screen in this app uses.
 describe("Order detail — confirm/fulfil failure surface", () => {
-  it("reports a failed Confirm", () => {
+  it("reports a failed Confirm", async () => {
     const spy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const utils = renderOrder(FIXTURES.pending);
-    fireEvent.press(utils.getByLabelText("Confirm order"));
+    const utils = await renderOrder(FIXTURES.pending);
+    await fireEvent.press(utils.getByLabelText("Confirm order"));
     pressAlertButton(spy, "Confirm");
     expect(mockConfirm).toHaveBeenCalledTimes(1);
     expect(mockConfirm.mock.calls[0]![0]).toMatchObject({ id: "o1" });
 
-    act(() => mutationCallbacks(mockConfirm).onError(new Error("boom")));
+    await act(() => mutationCallbacks(mockConfirm).onError(new Error("boom")));
 
     expect(utils.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't confirm this order",
@@ -377,10 +378,10 @@ describe("Order detail — confirm/fulfil failure surface", () => {
   // A distinct `mutate` call from plain Confirm — Task 18's brief flags this
   // as a separate bug if missed, since it is a second bare call site, not a
   // second code path through the first one.
-  it("reports a failed Confirm & mark paid", () => {
+  it("reports a failed Confirm & mark paid", async () => {
     const spy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const utils = renderOrder(FIXTURES.pending);
-    fireEvent.press(utils.getByLabelText("Confirm order"));
+    const utils = await renderOrder(FIXTURES.pending);
+    await fireEvent.press(utils.getByLabelText("Confirm order"));
     pressAlertButton(spy, "Confirm & mark paid");
     expect(mockConfirm).toHaveBeenCalledTimes(1);
     expect(mockConfirm.mock.calls[0]![0]).toMatchObject({
@@ -388,7 +389,7 @@ describe("Order detail — confirm/fulfil failure surface", () => {
       body: { payment_status: "paid" },
     });
 
-    act(() => mutationCallbacks(mockConfirm).onError(new Error("boom")));
+    await act(() => mutationCallbacks(mockConfirm).onError(new Error("boom")));
 
     expect(utils.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't confirm this order",
@@ -396,15 +397,15 @@ describe("Order detail — confirm/fulfil failure surface", () => {
     spy.mockRestore();
   });
 
-  it("reports a failed Fulfil", () => {
+  it("reports a failed Fulfil", async () => {
     const spy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const utils = renderOrder(FIXTURES.confirmed);
-    fireEvent.press(utils.getByLabelText("Mark fulfilled"));
+    const utils = await renderOrder(FIXTURES.confirmed);
+    await fireEvent.press(utils.getByLabelText("Mark fulfilled"));
     pressAlertButton(spy, "Fulfill");
     expect(mockFulfill).toHaveBeenCalledTimes(1);
     expect(mockFulfill.mock.calls[0]![0]).toBe("o1");
 
-    act(() => mutationCallbacks(mockFulfill).onError(new Error("boom")));
+    await act(() => mutationCallbacks(mockFulfill).onError(new Error("boom")));
 
     expect(utils.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't fulfil this order",
@@ -413,18 +414,18 @@ describe("Order detail — confirm/fulfil failure surface", () => {
     spy.mockRestore();
   });
 
-  it("clears the notice on a later success", () => {
+  it("clears the notice on a later success", async () => {
     const spy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const utils = renderOrder(FIXTURES.pending);
+    const utils = await renderOrder(FIXTURES.pending);
 
-    fireEvent.press(utils.getByLabelText("Confirm order"));
+    await fireEvent.press(utils.getByLabelText("Confirm order"));
     pressAlertButton(spy, "Confirm");
-    act(() => mutationCallbacks(mockConfirm, 0).onError(new Error("boom")));
+    await act(() => mutationCallbacks(mockConfirm, 0).onError(new Error("boom")));
     expect(utils.queryByTestId("action-failure-notice")).toBeTruthy();
 
-    fireEvent.press(utils.getByLabelText("Confirm order"));
+    await fireEvent.press(utils.getByLabelText("Confirm order"));
     pressAlertButton(spy, "Confirm");
-    act(() => mutationCallbacks(mockConfirm, 1).onSuccess());
+    await act(() => mutationCallbacks(mockConfirm, 1).onSuccess());
 
     expect(utils.queryByTestId("action-failure-notice")).toBeNull();
     expect(adminHaptics.actionSucceeded).toHaveBeenCalled();
@@ -435,12 +436,12 @@ describe("Order detail — confirm/fulfil failure surface", () => {
   // `ActionFailureNotice`'s default anchoring (`useDockClearance()`) knows
   // nothing about. Assert the relationship, not a number — a test that pins
   // today's arithmetic passes on a wrong answer tomorrow.
-  it("keeps the failure strip clear of the sticky action bar", () => {
+  it("keeps the failure strip clear of the sticky action bar", async () => {
     const spy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const utils = renderOrder(FIXTURES.pending);
-    fireEvent.press(utils.getByLabelText("Confirm order"));
+    const utils = await renderOrder(FIXTURES.pending);
+    await fireEvent.press(utils.getByLabelText("Confirm order"));
     pressAlertButton(spy, "Confirm");
-    act(() => mutationCallbacks(mockConfirm).onError(new Error("boom")));
+    await act(() => mutationCallbacks(mockConfirm).onError(new Error("boom")));
 
     const barStyle = StyleSheet.flatten(utils.getByTestId("order-action-bar").props.style);
     const noticeStyle = StyleSheet.flatten(utils.getByTestId("action-failure-notice").props.style);
@@ -452,13 +453,13 @@ describe("Order detail — confirm/fulfil failure surface", () => {
 });
 
 describe("Order detail — cancel/refund haptics", () => {
-  it("calls actionFailed when cancel fails", () => {
-    renderOrder(FIXTURES.pending);
+  it("calls actionFailed when cancel fails", async () => {
+    await renderOrder(FIXTURES.pending);
 
     // The component passes handleCancelSubmit to the sheet as onSubmit.
     // Simulate the sheet calling it, which triggers the mutation.
     if (!capturedCancelOnSubmit) throw new Error("Sheet onSubmit not captured");
-    act(() => {
+    await act(() => {
       capturedCancelOnSubmit!("test reason");
     });
 
@@ -467,19 +468,19 @@ describe("Order detail — cancel/refund haptics", () => {
     expect(mockCancel).toHaveBeenCalledWith({ id: "o1", reason: "test reason" }, expect.any(Object));
 
     // Trigger the error callback to invoke the haptics
-    act(() => {
+    await act(() => {
       mutationCallbacks(mockCancel).onError(new Error("boom"));
     });
 
     expect(adminHaptics.actionFailed).toHaveBeenCalled();
   });
 
-  it("calls actionSucceeded when cancel succeeds", () => {
-    renderOrder(FIXTURES.pending);
+  it("calls actionSucceeded when cancel succeeds", async () => {
+    await renderOrder(FIXTURES.pending);
 
     // Simulate the sheet calling handleCancelSubmit
     if (!capturedCancelOnSubmit) throw new Error("Sheet onSubmit not captured");
-    act(() => {
+    await act(() => {
       capturedCancelOnSubmit!("test reason");
     });
 
@@ -487,20 +488,20 @@ describe("Order detail — cancel/refund haptics", () => {
     expect(mockCancel).toHaveBeenCalledTimes(1);
 
     // Trigger the success callback to invoke the haptics
-    act(() => {
+    await act(() => {
       mutationCallbacks(mockCancel).onSuccess();
     });
 
     expect(adminHaptics.actionSucceeded).toHaveBeenCalled();
   });
 
-  it("calls actionFailed when refund fails", () => {
-    renderOrder(FIXTURES.confirmed);
+  it("calls actionFailed when refund fails", async () => {
+    await renderOrder(FIXTURES.confirmed);
 
     // The component passes handleRefundSubmit to the sheet as onSubmit.
     // Simulate the sheet calling it, which triggers the mutation.
     if (!capturedRefundOnSubmit) throw new Error("Sheet onSubmit not captured");
-    act(() => {
+    await act(() => {
       capturedRefundOnSubmit!({ amount: 50, refundRequestId: "req-123" });
     });
 
@@ -512,19 +513,19 @@ describe("Order detail — cancel/refund haptics", () => {
     );
 
     // Trigger the error callback to invoke the haptics
-    act(() => {
+    await act(() => {
       mutationCallbacks(mockRefund).onError(new Error("boom"));
     });
 
     expect(adminHaptics.actionFailed).toHaveBeenCalled();
   });
 
-  it("calls actionSucceeded when refund succeeds", () => {
-    renderOrder(FIXTURES.confirmed);
+  it("calls actionSucceeded when refund succeeds", async () => {
+    await renderOrder(FIXTURES.confirmed);
 
     // Simulate the sheet calling handleRefundSubmit
     if (!capturedRefundOnSubmit) throw new Error("Sheet onSubmit not captured");
-    act(() => {
+    await act(() => {
       capturedRefundOnSubmit!({ amount: 50, refundRequestId: "req-123" });
     });
 
@@ -532,7 +533,7 @@ describe("Order detail — cancel/refund haptics", () => {
     expect(mockRefund).toHaveBeenCalledTimes(1);
 
     // Trigger the success callback to invoke the haptics
-    act(() => {
+    await act(() => {
       mutationCallbacks(mockRefund).onSuccess();
     });
 

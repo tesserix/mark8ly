@@ -23,16 +23,16 @@ function contrastRatio(fg: string, bg: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-function badgeStyle(tone: StatusTone) {
-  const { getByLabelText } = render(<StatusBadge label="Sample" tone={tone} />);
+async function badgeStyle(tone: StatusTone) {
+  const { getByLabelText } = await render(<StatusBadge label="Sample" tone={tone} />);
   return StyleSheet.flatten(getByLabelText("Status: Sample").props.style) as {
     backgroundColor?: string;
     borderWidth?: number;
   };
 }
 
-function labelColor(tone: StatusTone): string {
-  const { getByText } = render(<StatusBadge label="Sample" tone={tone} />);
+async function labelColor(tone: StatusTone): Promise<string> {
+  const { getByText } = await render(<StatusBadge label="Sample" tone={tone} />);
   return (StyleSheet.flatten(getByText("Sample").props.style) as { color: string }).color;
 }
 
@@ -44,22 +44,22 @@ describe("StatusBadge — the four status tones share one tint construction", ()
   // view's attention budget from the one intended accent.
   const TINT_TONES: StatusTone[] = ["success", "warning", "danger", "muted"];
 
-  it.each(TINT_TONES)("gives %s a filled tint field and no border", (tone) => {
-    const style = badgeStyle(tone);
+  it.each(TINT_TONES)("gives %s a filled tint field and no border", async (tone) => {
+    const style = await badgeStyle(tone);
     expect(style.backgroundColor).toBeTruthy();
     expect(style.backgroundColor).not.toBe("transparent");
     expect(style.borderWidth).toBe(0);
   });
 
-  it("paints danger as oxblood on the blood tint, not white on solid crimson", () => {
-    expect(badgeStyle("danger").backgroundColor).toBe(theme.colors.dangerTint);
-    expect(labelColor("danger")).toBe(theme.colors.danger);
-    expect(labelColor("danger")).not.toBe(theme.colors.inverse);
+  it("paints danger as oxblood on the blood tint, not white on solid crimson", async () => {
+    expect((await badgeStyle("danger")).backgroundColor).toBe(theme.colors.dangerTint);
+    expect(await labelColor("danger")).toBe(theme.colors.danger);
+    expect(await labelColor("danger")).not.toBe(theme.colors.inverse);
   });
 
-  it("paints muted as tertiary ink on the sink surface, not a transparent chip", () => {
-    expect(badgeStyle("muted").backgroundColor).toBe(theme.colors.sink);
-    expect(labelColor("muted")).toBe(theme.colors.textTertiary);
+  it("paints muted as tertiary ink on the sink surface, not a transparent chip", async () => {
+    expect((await badgeStyle("muted")).backgroundColor).toBe(theme.colors.sink);
+    expect(await labelColor("muted")).toBe(theme.colors.textTertiary);
   });
 });
 
@@ -72,13 +72,13 @@ describe("StatusBadge — WCAG AA contrast, computed not eyeballed", () => {
     ["muted", theme.colors.textTertiary, theme.colors.sink],
   ];
 
-  it.each(PAIRS)("clears 4.5:1 for %s", (tone, fg, bg) => {
+  it.each(PAIRS)("clears 4.5:1 for %s", async (tone, fg, bg) => {
     // Guards against the pair being read off a moved/renamed token and
     // silently resolving to undefined.
     expect(fg).toMatch(/^#[0-9A-Fa-f]{6}$/);
     expect(bg).toMatch(/^#[0-9A-Fa-f]{6}$/);
-    expect(labelColor(tone)).toBe(fg);
-    expect(badgeStyle(tone).backgroundColor).toBe(bg);
+    expect(await labelColor(tone)).toBe(fg);
+    expect((await badgeStyle(tone)).backgroundColor).toBe(bg);
     expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
 });

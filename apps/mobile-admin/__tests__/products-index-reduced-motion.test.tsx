@@ -99,15 +99,15 @@ describe("ProductsScreen — list crossfade reduced motion", () => {
     reanimated.useReducedMotion.mockReturnValue(false);
   });
 
-  it("passes an undefined (instant) entering animation on the list wrapper when reduced motion is enabled", () => {
+  it("passes an undefined (instant) entering animation on the list wrapper when reduced motion is enabled", async () => {
     reanimated.useReducedMotion.mockReturnValue(true);
-    const { getByTestId } = render(<ProductsScreen />);
+    const { getByTestId } = await render(<ProductsScreen />);
     expect(getByTestId("products-list-wrap").props.entering).toBeUndefined();
   });
 
-  it("passes a real entering animation on the list wrapper when reduced motion is off", () => {
+  it("passes a real entering animation on the list wrapper when reduced motion is off", async () => {
     reanimated.useReducedMotion.mockReturnValue(false);
-    const { getByTestId } = render(<ProductsScreen />);
+    const { getByTestId } = await render(<ProductsScreen />);
     expect(getByTestId("products-list-wrap").props.entering).toBeDefined();
   });
 });

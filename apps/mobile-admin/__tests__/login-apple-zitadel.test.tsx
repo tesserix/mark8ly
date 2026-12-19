@@ -45,16 +45,16 @@ beforeEach(() => {
   mockSignInWithApple.mockReset();
 });
 
-function pressApple() {
-  const view = render(<LoginScreen />);
-  fireEvent.press(view.getByTestId('provider-apple'));
+async function pressApple() {
+  const view = await render(<LoginScreen />);
+  await fireEvent.press(view.getByTestId('provider-apple'));
   return view;
 }
 
 it('signs in with the native Apple sheet', async () => {
   mockSignInWithApple.mockResolvedValue({ kind: 'signed_in', email: 'a@b.test', tenantId: 't-1' });
 
-  pressApple();
+  await pressApple();
 
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(tabs)'));
   expect(mockSignInWithApple).toHaveBeenCalledWith(
@@ -71,7 +71,7 @@ it('routes an emailed step-up to /otp, like the Google path', async () => {
     pendingToken: 'sealed',
   });
 
-  pressApple();
+  await pressApple();
 
   await waitFor(() =>
     expect(mockPush).toHaveBeenCalledWith({
@@ -90,7 +90,7 @@ it('routes an authenticator step-up to /totp', async () => {
     pendingToken: 'sealed',
   });
 
-  pressApple();
+  await pressApple();
 
   await waitFor(() =>
     expect(mockPush).toHaveBeenCalledWith({
@@ -108,28 +108,28 @@ it('names Apple, not Google, when the Apple sign-in fails', async () => {
     new ZitadelAuthError('apple_sign_in_failed', 'server copy that is never rendered'),
   );
 
-  const view = pressApple();
+  const view = await pressApple();
 
   const msg = await view.findByText(/Couldn't sign you in with Apple/i);
   expect(msg).toBeTruthy();
-  expect(view.queryByText(/with Google/i)).toBeNull();
+  expect(await view.queryByText(/with Google/i)).toBeNull();
 });
 
 it('names Apple in the unverified-email refusal too', async () => {
   mockSignInWithApple.mockRejectedValue(new ZitadelAuthError('email_not_verified', ''));
 
-  const view = pressApple();
+  const view = await pressApple();
 
   await view.findByText(/Apple hasn't verified that email address/i);
-  expect(view.queryByText(/Google hasn't verified/i)).toBeNull();
+  expect(await view.queryByText(/Google hasn't verified/i)).toBeNull();
 });
 
 // Dismissing the browser sheet is a decision, not a failure.
 it('stays silent when the merchant cancels', async () => {
   mockSignInWithApple.mockRejectedValue(new ZitadelAuthError('cancelled', ''));
 
-  const view = pressApple();
+  const view = await pressApple();
 
   await waitFor(() => expect(mockSignInWithApple).toHaveBeenCalled());
-  expect(view.queryByRole('alert')).toBeNull();
+  expect(await view.queryByRole('alert')).toBeNull();
 });

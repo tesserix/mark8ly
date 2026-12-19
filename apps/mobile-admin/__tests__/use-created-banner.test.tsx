@@ -12,7 +12,7 @@ jest.mock("react-native-reanimated", () => ({
 }));
 
 import { renderHook, act } from "@testing-library/react-native";
-import type { ScrollView } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 import { useCreatedBanner } from "@/lib/hooks/use-created-banner";
 
 describe("useCreatedBanner — jumpTo honors reduced motion", () => {
@@ -24,25 +24,25 @@ describe("useCreatedBanner — jumpTo honors reduced motion", () => {
     reanimated.useReducedMotion.mockReturnValue(false);
   });
 
-  it("scrolls animated when reduced motion is off", () => {
+  it("scrolls animated when reduced motion is off", async () => {
     const scrollTo = jest.fn();
-    const scrollRef = { current: { scrollTo } } as unknown as React.RefObject<ScrollView | null>;
-    const { result } = renderHook(() => useCreatedBanner("1", scrollRef));
+    const scrollRef = { current: { scrollTo } } as unknown as React.RefObject<ScrollViewInstance | null>;
+    const { result } = await renderHook(() => useCreatedBanner("1", scrollRef));
 
-    act(() => result.current.registerSectionOffset("photos", 100));
-    act(() => result.current.jumpTo("photos"));
+    await act(() => result.current.registerSectionOffset("photos", 100));
+    await act(() => result.current.jumpTo("photos"));
 
     expect(scrollTo).toHaveBeenCalledWith({ y: 84, animated: true });
   });
 
-  it("scrolls WITHOUT animation when reduced motion is enabled", () => {
+  it("scrolls WITHOUT animation when reduced motion is enabled", async () => {
     reanimated.useReducedMotion.mockReturnValue(true);
     const scrollTo = jest.fn();
-    const scrollRef = { current: { scrollTo } } as unknown as React.RefObject<ScrollView | null>;
-    const { result } = renderHook(() => useCreatedBanner("1", scrollRef));
+    const scrollRef = { current: { scrollTo } } as unknown as React.RefObject<ScrollViewInstance | null>;
+    const { result } = await renderHook(() => useCreatedBanner("1", scrollRef));
 
-    act(() => result.current.registerSectionOffset("variants", 200));
-    act(() => result.current.jumpTo("variants"));
+    await act(() => result.current.registerSectionOffset("variants", 200));
+    await act(() => result.current.jumpTo("variants"));
 
     expect(scrollTo).toHaveBeenCalledWith({ y: 184, animated: false });
   });

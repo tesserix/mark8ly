@@ -586,7 +586,7 @@ export default function OrdersScreen() {
               <View style={styles.footer}>
                 <ActivityIndicator size="small" color={theme.colors.text} />
               </View>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <EmptyState

@@ -81,14 +81,14 @@ afterEach(() => {
 });
 
 describe("NewProductScreen — submission body", () => {
-  it("submits title/price/status/variant with the derived SKU when SKU is left blank", () => {
-    const { getByLabelText, getByText } = render(<NewProductScreen />);
+  it("submits title/price/status/variant with the derived SKU when SKU is left blank", async () => {
+    const { getByLabelText, getByText } = await render(<NewProductScreen />);
 
-    fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
-    fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
-    fireEvent.changeText(getByLabelText("Stock"), "10");
+    await fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
+    await fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
+    await fireEvent.changeText(getByLabelText("Stock"), "10");
 
-    fireEvent.press(getByText("Create product"));
+    await fireEvent.press(getByText("Create product"));
 
     expect(mockCreateMutate).toHaveBeenCalledTimes(1);
     const [body] = mockCreateMutate.mock.calls[0]!;
@@ -108,39 +108,39 @@ describe("NewProductScreen — submission body", () => {
     });
   });
 
-  it("uses the entered SKU when one is provided, and honours the Active status toggle", () => {
-    const { getByLabelText, getByText } = render(<NewProductScreen />);
+  it("uses the entered SKU when one is provided, and honours the Active status toggle", async () => {
+    const { getByLabelText, getByText } = await render(<NewProductScreen />);
 
-    fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
-    fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
-    fireEvent.changeText(getByLabelText("SKU"), "MUG-001");
-    fireEvent.press(getByText("Active"));
+    await fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
+    await fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
+    await fireEvent.changeText(getByLabelText("SKU"), "MUG-001");
+    await fireEvent.press(getByText("Active"));
 
-    fireEvent.press(getByText("Create product"));
+    await fireEvent.press(getByText("Create product"));
 
     const [body] = mockCreateMutate.mock.calls[0]!;
     expect(body.status).toBe("active");
     expect(body.variants[0].sku).toBe("MUG-001");
   });
 
-  it("defaults stock to 0 when left blank", () => {
-    const { getByLabelText, getByText } = render(<NewProductScreen />);
-    fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
-    fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
+  it("defaults stock to 0 when left blank", async () => {
+    const { getByLabelText, getByText } = await render(<NewProductScreen />);
+    await fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
+    await fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
 
-    fireEvent.press(getByText("Create product"));
+    await fireEvent.press(getByText("Create product"));
 
     const [body] = mockCreateMutate.mock.calls[0]!;
     expect(body.variants[0].inventory_quantity).toBe(0);
   });
 
-  it("'Save as draft' forces status to draft regardless of the segmented control", () => {
-    const { getByLabelText, getByText } = render(<NewProductScreen />);
-    fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
-    fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
-    fireEvent.press(getByText("Active"));
+  it("'Save as draft' forces status to draft regardless of the segmented control", async () => {
+    const { getByLabelText, getByText } = await render(<NewProductScreen />);
+    await fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
+    await fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
+    await fireEvent.press(getByText("Active"));
 
-    fireEvent.press(getByText("Save as draft"));
+    await fireEvent.press(getByText("Save as draft"));
 
     const [body] = mockCreateMutate.mock.calls[0]!;
     expect(body.status).toBe("draft");
@@ -148,49 +148,49 @@ describe("NewProductScreen — submission body", () => {
 });
 
 describe("NewProductScreen — inline validation", () => {
-  it("blocks submission and shows an inline error when title is empty — no Alert", () => {
-    const { getByLabelText, getByText, queryByText } = render(<NewProductScreen />);
-    fireEvent.changeText(getByLabelText("Price (AUD)"), "10");
+  it("blocks submission and shows an inline error when title is empty — no Alert", async () => {
+    const { getByLabelText, getByText, queryByText } = await render(<NewProductScreen />);
+    await fireEvent.changeText(getByLabelText("Price (AUD)"), "10");
 
-    fireEvent.press(getByText("Create product"));
+    await fireEvent.press(getByText("Create product"));
 
     expect(mockCreateMutate).not.toHaveBeenCalled();
     expect(Alert.alert).not.toHaveBeenCalled();
     expect(queryByText("Title is required.")).toBeTruthy();
   });
 
-  it("blocks submission and shows an inline error when price is negative — no Alert", () => {
-    const { getByLabelText, getByText, queryByText } = render(<NewProductScreen />);
-    fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
-    fireEvent.changeText(getByLabelText("Price (AUD)"), "-5");
+  it("blocks submission and shows an inline error when price is negative — no Alert", async () => {
+    const { getByLabelText, getByText, queryByText } = await render(<NewProductScreen />);
+    await fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
+    await fireEvent.changeText(getByLabelText("Price (AUD)"), "-5");
 
-    fireEvent.press(getByText("Create product"));
+    await fireEvent.press(getByText("Create product"));
 
     expect(mockCreateMutate).not.toHaveBeenCalled();
     expect(Alert.alert).not.toHaveBeenCalled();
     expect(queryByText("Enter a valid, non-negative price.")).toBeTruthy();
   });
 
-  it("blocks submission when price is blank", () => {
-    const { getByLabelText, getByText } = render(<NewProductScreen />);
-    fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
+  it("blocks submission when price is blank", async () => {
+    const { getByLabelText, getByText } = await render(<NewProductScreen />);
+    await fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
 
-    fireEvent.press(getByText("Create product"));
+    await fireEvent.press(getByText("Create product"));
 
     expect(mockCreateMutate).not.toHaveBeenCalled();
   });
 });
 
 describe("NewProductScreen — hand-off on success", () => {
-  it("replaces to the edit screen with the new id and created=1 when no category was picked", () => {
+  it("replaces to the edit screen with the new id and created=1 when no category was picked", async () => {
     mockCreateMutate.mockImplementation((_body, opts) => {
       opts.onSuccess(FAKE_PRODUCT);
     });
-    const { getByLabelText, getByText } = render(<NewProductScreen />);
-    fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
-    fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
+    const { getByLabelText, getByText } = await render(<NewProductScreen />);
+    await fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
+    await fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
 
-    fireEvent.press(getByText("Create product"));
+    await fireEvent.press(getByText("Create product"));
 
     expect(mockUpdateMutate).not.toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith({
@@ -199,21 +199,21 @@ describe("NewProductScreen — hand-off on success", () => {
     });
   });
 
-  it("surfaces a create failure via Alert and does not navigate", () => {
+  it("surfaces a create failure via Alert and does not navigate", async () => {
     mockCreateMutate.mockImplementation((_body, opts) => {
       opts.onError(new Error("network down"));
     });
-    const { getByLabelText, getByText } = render(<NewProductScreen />);
-    fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
-    fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
+    const { getByLabelText, getByText } = await render(<NewProductScreen />);
+    await fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
+    await fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
 
-    fireEvent.press(getByText("Create product"));
+    await fireEvent.press(getByText("Create product"));
 
     expect(Alert.alert).toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it("fires the category PATCH before replacing when a category was selected, then replaces on its success", () => {
+  it("fires the category PATCH before replacing when a category was selected, then replaces on its success", async () => {
     mockCreateMutate.mockImplementation((_body, opts) => {
       opts.onSuccess(FAKE_PRODUCT);
     });
@@ -221,18 +221,18 @@ describe("NewProductScreen — hand-off on success", () => {
       opts.onSuccess();
     });
 
-    const { getByLabelText, getByText } = render(<NewProductScreen />);
-    fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
-    fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
+    const { getByLabelText, getByText } = await render(<NewProductScreen />);
+    await fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
+    await fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
 
     // Select "Ceramics" in the (real, unmocked-at-this-level) CategoryField ->
     // CategoryPickerSheet tree, then commit with Done — the sheet mock above
     // renders the sheet's content unconditionally, so these rows are already
     // in the tree without needing to "open" anything.
-    fireEvent.press(getByLabelText("Ceramics"));
-    fireEvent.press(getByLabelText("Done"));
+    await fireEvent.press(getByLabelText("Ceramics"));
+    await fireEvent.press(getByLabelText("Done"));
 
-    fireEvent.press(getByText("Create product"));
+    await fireEvent.press(getByText("Create product"));
 
     expect(mockCreateMutate).toHaveBeenCalledTimes(1);
     expect(mockUpdateMutate).toHaveBeenCalledTimes(1);
@@ -244,7 +244,7 @@ describe("NewProductScreen — hand-off on success", () => {
     });
   });
 
-  it("still replaces to edit, with an alert, when the follow-up category PATCH fails", () => {
+  it("still replaces to edit, with an alert, when the follow-up category PATCH fails", async () => {
     mockCreateMutate.mockImplementation((_body, opts) => {
       opts.onSuccess(FAKE_PRODUCT);
     });
@@ -252,13 +252,13 @@ describe("NewProductScreen — hand-off on success", () => {
       opts.onError(new Error("categories failed"));
     });
 
-    const { getByLabelText, getByText } = render(<NewProductScreen />);
-    fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
-    fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
-    fireEvent.press(getByLabelText("Ceramics"));
-    fireEvent.press(getByLabelText("Done"));
+    const { getByLabelText, getByText } = await render(<NewProductScreen />);
+    await fireEvent.changeText(getByLabelText("Title"), "Ceramic Mug");
+    await fireEvent.changeText(getByLabelText("Price (AUD)"), "24.50");
+    await fireEvent.press(getByLabelText("Ceramics"));
+    await fireEvent.press(getByLabelText("Done"));
 
-    fireEvent.press(getByText("Create product"));
+    await fireEvent.press(getByText("Create product"));
 
     expect(mockUpdateMutate).toHaveBeenCalledTimes(1);
     expect(Alert.alert).toHaveBeenCalled();
@@ -345,23 +345,23 @@ describe("NewProductScreen — safe-area top inset differs by platform (B6)", ()
     return found;
   }
 
-  function renderWithNotch() {
-    return render(
+  async function renderWithNotch() {
+    return await render(
       <SafeAreaProvider initialMetrics={METRICS}>
         <NewProductScreen />
       </SafeAreaProvider>,
     );
   }
 
-  it("pads the top by the status-bar inset on Android, where the modal is full-screen", () => {
+  it("pads the top by the status-bar inset on Android, where the modal is full-screen", async () => {
     Platform.OS = "android";
-    const { toJSON } = renderWithNotch();
+    const { toJSON } = await renderWithNotch();
     expect(screenRootPaddingTop(toJSON())).toBe(NOTCH_TOP);
   });
 
-  it("still skips the inset on iOS, where the modal card already sits below the notch", () => {
+  it("still skips the inset on iOS, where the modal card already sits below the notch", async () => {
     Platform.OS = "ios";
-    const { toJSON } = renderWithNotch();
+    const { toJSON } = await renderWithNotch();
     expect(screenRootPaddingTop(toJSON())).toBeUndefined();
   });
 });

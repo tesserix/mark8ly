@@ -105,60 +105,60 @@ describe("toOptionRequestBodies", () => {
 });
 
 describe("OptionsEditor", () => {
-  it("emits the COMPLETE desired option set when a value is added", () => {
+  it("emits the COMPLETE desired option set when a value is added", async () => {
     const onChange = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <OptionsEditor options={RESPONSE_OPTIONS as never} onChange={onChange} onAddOption={() => {}} />,
     );
     const input = getByLabelText("Add a value to Size");
-    fireEvent.changeText(input, "L");
-    fireEvent(input, "submitEditing");
+    await fireEvent.changeText(input, "L");
+    await fireEvent(input, "submitEditing");
     expect(onChange).toHaveBeenCalledWith([{ name: "Size", values: ["S", "M", "L"] }]);
   });
 
-  it("emits the set without the removed value", () => {
+  it("emits the set without the removed value", async () => {
     const onChange = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <OptionsEditor options={RESPONSE_OPTIONS as never} onChange={onChange} onAddOption={() => {}} />,
     );
-    fireEvent.press(getByLabelText("Remove M from Size"));
+    await fireEvent.press(getByLabelText("Remove M from Size"));
     expect(onChange).toHaveBeenCalledWith([{ name: "Size", values: ["S"] }]);
   });
 
-  it("ignores a blank value rather than sending an empty string", () => {
+  it("ignores a blank value rather than sending an empty string", async () => {
     const onChange = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <OptionsEditor options={RESPONSE_OPTIONS as never} onChange={onChange} onAddOption={() => {}} />,
     );
     const input = getByLabelText("Add a value to Size");
-    fireEvent.changeText(input, "   ");
-    fireEvent(input, "submitEditing");
+    await fireEvent.changeText(input, "   ");
+    await fireEvent(input, "submitEditing");
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("ignores a duplicate value — the backend keys variants off the tuple", () => {
+  it("ignores a duplicate value — the backend keys variants off the tuple", async () => {
     const onChange = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <OptionsEditor options={RESPONSE_OPTIONS as never} onChange={onChange} onAddOption={() => {}} />,
     );
     const input = getByLabelText("Add a value to Size");
-    fireEvent.changeText(input, "S");
-    fireEvent(input, "submitEditing");
+    await fireEvent.changeText(input, "S");
+    await fireEvent(input, "submitEditing");
     expect(onChange).not.toHaveBeenCalled();
   });
 });
 
 describe("OptionsEditor empty state", () => {
-  it("shows guidance and an add-option affordance when there are no options", () => {
-    const { getByText, getByLabelText } = render(
+  it("shows guidance and an add-option affordance when there are no options", async () => {
+    const { getByText, getByLabelText } = await render(
       <OptionsEditor options={[]} onChange={() => {}} onAddOption={() => {}} />,
     );
     expect(getByText(/one variant/i)).toBeTruthy();
     expect(getByLabelText("Add an option")).toBeTruthy();
   });
 
-  it("still shows the add-option affordance once an option already exists", () => {
-    const { getByLabelText, queryByText } = render(
+  it("still shows the add-option affordance once an option already exists", async () => {
+    const { getByLabelText, queryByText } = await render(
       <OptionsEditor options={RESPONSE_OPTIONS as never} onChange={() => {}} onAddOption={() => {}} />,
     );
     expect(getByLabelText("Add an option")).toBeTruthy();

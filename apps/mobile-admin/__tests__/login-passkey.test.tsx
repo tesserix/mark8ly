@@ -46,22 +46,22 @@ beforeEach(() => {
   supported.mockReturnValue(true);
 });
 
-it('login shows the passkey button when supported', () => {
-  const view = render(<LoginScreen />);
+it('login shows the passkey button when supported', async () => {
+  const view = await render(<LoginScreen />);
   expect(view.getByLabelText('Sign in with a passkey')).toBeTruthy();
 });
 
-it('hides the passkey button when the device has no passkey support', () => {
+it('hides the passkey button when the device has no passkey support', async () => {
   supported.mockReturnValue(false);
-  const view = render(<LoginScreen />);
+  const view = await render(<LoginScreen />);
   expect(view.queryByLabelText('Sign in with a passkey')).toBeNull();
 });
 
 it('signs in with a passkey without arming the offer', async () => {
   mockPasskeySignIn.mockResolvedValue({ kind: 'signed_in', email: 'a@b.test', tenantId: 't-1' });
 
-  const view = render(<LoginScreen />);
-  fireEvent.press(view.getByLabelText('Sign in with a passkey'));
+  const view = await render(<LoginScreen />);
+  await fireEvent.press(view.getByLabelText('Sign in with a passkey'));
 
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(tabs)'));
   expect(mockPasskeySignIn).toHaveBeenCalledWith(expect.stringMatching(/ios|android/), expect.any(Function), expect.any(Function));
@@ -72,8 +72,8 @@ it('signs in with a passkey without arming the offer', async () => {
 it('stays silent when the passkey sheet is cancelled', async () => {
   mockPasskeySignIn.mockRejectedValue(new ZitadelAuthError('cancelled', ''));
 
-  const view = render(<LoginScreen />);
-  fireEvent.press(view.getByLabelText('Sign in with a passkey'));
+  const view = await render(<LoginScreen />);
+  await fireEvent.press(view.getByLabelText('Sign in with a passkey'));
 
   await waitFor(() => expect(mockPasskeySignIn).toHaveBeenCalled());
   expect(view.queryByRole('alert')).toBeNull();
@@ -83,8 +83,8 @@ it('stays silent when the passkey sheet is cancelled', async () => {
 it('arms the offer after a password sign-in', async () => {
   mockSignIn.mockResolvedValue({ kind: 'signed_in', email: 'a@b.test', tenantId: 't-1' });
 
-  const view = render(<LoginScreen />);
-  fireEvent.press(view.getByLabelText('Sign in'));
+  const view = await render(<LoginScreen />);
+  await fireEvent.press(view.getByLabelText('Sign in'));
 
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(tabs)'));
   expect(mockArm).toHaveBeenCalled();
@@ -95,8 +95,8 @@ it.each(['invalid_credentials', 'challenge_expired', 'verification_failed'])(
   async (code) => {
     mockPasskeySignIn.mockRejectedValue(new ZitadelAuthError(code, ''));
 
-    const view = render(<LoginScreen />);
-    fireEvent.press(view.getByLabelText('Sign in with a passkey'));
+    const view = await render(<LoginScreen />);
+    await fireEvent.press(view.getByLabelText('Sign in with a passkey'));
 
     await view.findByText("Couldn't sign you in with that passkey. Try again or use your password.");
   },
@@ -105,8 +105,8 @@ it.each(['invalid_credentials', 'challenge_expired', 'verification_failed'])(
 it('names no provider when a passkey account is disabled', async () => {
   mockPasskeySignIn.mockRejectedValue(new ZitadelAuthError('account_disabled', ''));
 
-  const view = render(<LoginScreen />);
-  fireEvent.press(view.getByLabelText('Sign in with a passkey'));
+  const view = await render(<LoginScreen />);
+  await fireEvent.press(view.getByLabelText('Sign in with a passkey'));
 
   await view.findByText('This account is disabled. Contact support.');
   expect(view.queryByText(/Google|Apple/)).toBeNull();
@@ -117,8 +117,8 @@ it('names no provider when a passkey account is disabled', async () => {
 it.each(['invalid_request', 'origin_not_allowed'])('hides the passkey button when begin is refused (%s)', async (code) => {
   mockPasskeySignIn.mockRejectedValue(new ZitadelAuthError(code, 'Something was missing from the request. Try again.'));
 
-  const view = render(<LoginScreen />);
-  fireEvent.press(view.getByLabelText('Sign in with a passkey'));
+  const view = await render(<LoginScreen />);
+  await fireEvent.press(view.getByLabelText('Sign in with a passkey'));
 
   await act(async () => {});
   expect(mockPasskeySignIn).toHaveBeenCalled();

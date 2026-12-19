@@ -1,4 +1,5 @@
-import type { render } from "@testing-library/react-native";
+import type { CompositeNode } from "./composite";
+import { composite } from "./composite";
 
 /**
  * The app-wide swipe convention, as a reusable assertion.
@@ -34,7 +35,7 @@ import type { render } from "@testing-library/react-native";
 export const CONSTRUCTIVE_TONE = "accent";
 export const DESTRUCTIVE_TONE = "danger";
 
-export type Root = ReturnType<typeof render>["UNSAFE_root"];
+export type Root = CompositeNode;
 
 export interface RowActions {
   leadingActions?: { key: string; tone: string; autoFireOnFullSwipe?: boolean }[];

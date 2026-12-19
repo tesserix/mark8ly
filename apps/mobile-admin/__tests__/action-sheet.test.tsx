@@ -141,6 +141,7 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { MAX_FONT_SCALE } from "@/components/ui/Text";
 import { adminHaptics } from "@repo/mobile-shared/haptics/feedback";
 import { theme } from "@/lib/theme";
+import { getByType, queryByType } from "../test-utils/composite";
 
 // `@gorhom/bottom-sheet`'s real types don't declare `__mockSpies` (it only
 // exists on this suite's local mock above), so it's read via `require`
@@ -237,8 +238,8 @@ describe("ActionSheet", () => {
     jest.clearAllMocks();
   });
 
-  it("renders every item's label", () => {
-    const { getByText } = render(
+  it("renders every item's label", async () => {
+    const { getByText } = await render(
       <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
     );
     expect(getByText("Fulfil order")).toBeTruthy();
@@ -247,8 +248,8 @@ describe("ActionSheet", () => {
     expect(getByText("Cancel order")).toBeTruthy();
   });
 
-  it("renders an optional title", () => {
-    const { getByText } = render(
+  it("renders an optional title", async () => {
+    const { getByText } = await render(
       <ActionSheet title="Order #1042" items={items()} visible onDismiss={jest.fn()} />,
     );
     expect(getByText("Order #1042")).toBeTruthy();
@@ -258,33 +259,33 @@ describe("ActionSheet", () => {
   // string ("Order #1042") that was never passed in — it would pass just as
   // well against a broken implementation that always renders a hardcoded
   // title (e.g. "Menu"), since that string would never match "Order #1042"
-  // either. `UNSAFE_queryByType(Eyebrow)` asserts the title block itself
+  // either. `queryByType(unsafeContainer, Eyebrow)` asserts the title block itself
   // never mounts, regardless of what text it would contain.
-  it("omits the title block when none is given", () => {
-    const { UNSAFE_queryByType } = render(
+  it("omits the title block when none is given", async () => {
+    const { container: unsafeContainer } = await render(
       <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
     );
-    expect(UNSAFE_queryByType(Eyebrow)).toBeNull();
+    expect(queryByType(unsafeContainer, Eyebrow)).toBeNull();
   });
 
-  it("fires the tapped item's own onPress handler, not the others", () => {
+  it("fires the tapped item's own onPress handler, not the others", async () => {
     const list = items();
-    const { getByText } = render(
+    const { getByText } = await render(
       <ActionSheet items={list} visible onDismiss={jest.fn()} />,
     );
-    fireEvent.press(getByText("Refund"));
+    await fireEvent.press(getByText("Refund"));
     expect(list[2].onPress).toHaveBeenCalledTimes(1);
     expect(list[0].onPress).not.toHaveBeenCalled();
     expect(list[1].onPress).not.toHaveBeenCalled();
     expect(list[3].onPress).not.toHaveBeenCalled();
   });
 
-  it("dismisses after an item is tapped", () => {
+  it("dismisses after an item is tapped", async () => {
     const onDismiss = jest.fn();
-    const { getByText } = render(
+    const { getByText } = await render(
       <ActionSheet items={items()} visible onDismiss={onDismiss} />,
     );
-    fireEvent.press(getByText("Fulfil order"));
+    await fireEvent.press(getByText("Fulfil order"));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
@@ -298,17 +299,17 @@ describe("ActionSheet", () => {
   // `onDismiss`. Fails on the pre-fix code (2 calls); passes on the fix
   // (1 call) because `handlePress` now only calls `modalRef.current?.dismiss()`
   // and `onDismiss` is sourced solely from the mock's own callback.
-  it("fires onDismiss exactly once per row tap, through the full visible round-trip", () => {
+  it("fires onDismiss exactly once per row tap, through the full visible round-trip", async () => {
     const onDismissSpy = jest.fn();
-    const { getByText } = render(
+    const { getByText } = await render(
       <ControlledActionSheet items={items()} onDismissSpy={onDismissSpy} />,
     );
-    fireEvent.press(getByText("Fulfil order"));
+    await fireEvent.press(getByText("Fulfil order"));
     expect(onDismissSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("renders a danger-tone item's label in theme.colors.danger", () => {
-    const { getByText } = render(
+  it("renders a danger-tone item's label in theme.colors.danger", async () => {
+    const { getByText } = await render(
       <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByText("Cancel order").props.style);
@@ -320,8 +321,8 @@ describe("ActionSheet", () => {
   // preset's `text-ink` nativewind class purely so this test could read
   // `style.color`) — it now leaves `color` undefined so the design token
   // wins. `style.color` is therefore undefined here, not `theme.colors.text`.
-  it("leaves a default-tone item's label on the design token, not an inline danger colour", () => {
-    const { getByText } = render(
+  it("leaves a default-tone item's label on the design token, not an inline danger colour", async () => {
+    const { getByText } = await render(
       <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByText("Fulfil order").props.style) ?? {};
@@ -335,8 +336,8 @@ describe("ActionSheet", () => {
   // assumes holds for a ONE-line label only, and deleting `numberOfLines`
   // leaves every other assertion in this file green while a long label at a
   // raised text size silently doubles the row.
-  it("keeps every item label on ONE line, which is what the 64pt row box assumes", () => {
-    const { getByText } = render(
+  it("keeps every item label on ONE line, which is what the 64pt row box assumes", async () => {
+    const { getByText } = await render(
       <ActionSheet
         items={items([{ label: "Email the shipping label to the customer" }])}
         visible
@@ -351,26 +352,26 @@ describe("ActionSheet", () => {
   // theme.spacing.xl floor for devices that report none — the "floor at
   // handle + padding" test below exercises the SNAP POINT, not the padding
   // that is actually applied to the content.
-  it("floors the content's bottom padding at the gutter and clears a real home-indicator inset", () => {
-    const { UNSAFE_getByType, rerender } = render(
+  it("floors the content's bottom padding at the gutter and clears a real home-indicator inset", async () => {
+    const { rerender, container: unsafeContainer } = await render(
       <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
     );
     const flat = (node: { props: { contentContainerStyle?: unknown } }) =>
-      StyleSheet.flatten(node.props.contentContainerStyle) as { paddingBottom?: number };
+      StyleSheet.flatten(node.props.contentContainerStyle as never) as { paddingBottom?: number };
     // Default mock insets are all 0 → the floor applies.
-    expect(flat(UNSAFE_getByType(ScrollBody)).paddingBottom).toBe(theme.spacing.xl);
+    expect(flat(getByType(unsafeContainer, ScrollBody)).paddingBottom).toBe(theme.spacing.xl);
 
     mockUseSafeAreaInsets.mockReturnValue({ top: 0, bottom: 34, left: 0, right: 0 });
-    rerender(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
-    expect(flat(UNSAFE_getByType(ScrollBody)).paddingBottom).toBe(34);
+    await rerender(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
+    expect(flat(getByType(unsafeContainer, ScrollBody)).paddingBottom).toBe(34);
     // Restored to the official mock's all-zero default rather than
     // mockReset(), which would strip the implementation and leave every
     // later test in this file reading `undefined` insets.
     mockUseSafeAreaInsets.mockReturnValue({ top: 0, bottom: 0, left: 0, right: 0 });
   });
 
-  it("gives every row a real 64pt minHeight box, not hitSlop", () => {
-    const { getByTestId } = render(
+  it("gives every row a real 64pt minHeight box, not hitSlop", async () => {
+    const { getByTestId } = await render(
       <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
     );
     const style = StyleSheet.flatten(getByTestId("action-sheet-item-fulfil").props.style);
@@ -382,9 +383,9 @@ describe("ActionSheet", () => {
   // in the tree, which would pass even if it rendered outside its row (or
   // inside a different one). `within` scopes the query to the item's own
   // row testID and to that row also containing its label.
-  it("renders each item's icon alongside its label, inside its own row", () => {
+  it("renders each item's icon alongside its label, inside its own row", async () => {
     const list = items([{ icon: <RNText testID="fulfil-icon">icon</RNText> }]);
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <ActionSheet items={list} visible onDismiss={jest.fn()} />,
     );
     const row = within(getByTestId("action-sheet-item-fulfil"));
@@ -392,34 +393,34 @@ describe("ActionSheet", () => {
     expect(row.getByText("Fulfil order")).toBeTruthy();
   });
 
-  it("fires adminHaptics.menuOpen once when the sheet opens", () => {
-    const { rerender } = render(
+  it("fires adminHaptics.menuOpen once when the sheet opens", async () => {
+    const { rerender } = await render(
       <ActionSheet items={items()} visible={false} onDismiss={jest.fn()} />,
     );
     expect(adminHaptics.menuOpen).not.toHaveBeenCalled();
 
-    rerender(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
+    await rerender(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
     expect(adminHaptics.menuOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("does not re-fire adminHaptics.menuOpen on a re-render while still visible", () => {
-    const { rerender } = render(
+  it("does not re-fire adminHaptics.menuOpen on a re-render while still visible", async () => {
+    const { rerender } = await render(
       <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
     );
     expect(adminHaptics.menuOpen).toHaveBeenCalledTimes(1);
 
-    rerender(<ActionSheet title="Order #1042" items={items()} visible onDismiss={jest.fn()} />);
+    await rerender(<ActionSheet title="Order #1042" items={items()} visible onDismiss={jest.fn()} />);
     expect(adminHaptics.menuOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("fires adminHaptics.menuOpen again on a close-then-reopen cycle", () => {
-    const { rerender } = render(
+  it("fires adminHaptics.menuOpen again on a close-then-reopen cycle", async () => {
+    const { rerender } = await render(
       <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
     );
     expect(adminHaptics.menuOpen).toHaveBeenCalledTimes(1);
 
-    rerender(<ActionSheet items={items()} visible={false} onDismiss={jest.fn()} />);
-    rerender(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
+    await rerender(<ActionSheet items={items()} visible={false} onDismiss={jest.fn()} />);
+    await rerender(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
     expect(adminHaptics.menuOpen).toHaveBeenCalledTimes(2);
   });
 
@@ -430,30 +431,30 @@ describe("ActionSheet", () => {
   // mock (above) actually gates rendering on presented state, so each of
   // these three fails against the corresponding deleted line.
   describe("open/close state", () => {
-    it("renders no items while visible is false", () => {
-      const { queryByText } = render(
+    it("renders no items while visible is false", async () => {
+      const { queryByText } = await render(
         <ActionSheet items={items()} visible={false} onDismiss={jest.fn()} />,
       );
       expect(queryByText("Fulfil order")).toBeNull();
     });
 
-    it("presents the sheet on the false→true edge", () => {
-      const { queryByText, rerender } = render(
+    it("presents the sheet on the false→true edge", async () => {
+      const { queryByText, rerender } = await render(
         <ActionSheet items={items()} visible={false} onDismiss={jest.fn()} />,
       );
       expect(queryByText("Fulfil order")).toBeNull();
 
-      rerender(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
+      await rerender(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
       expect(queryByText("Fulfil order")).toBeTruthy();
     });
 
-    it("dismisses the sheet on the true→false edge", () => {
-      const { queryByText, rerender } = render(
+    it("dismisses the sheet on the true→false edge", async () => {
+      const { queryByText, rerender } = await render(
         <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
       );
       expect(queryByText("Fulfil order")).toBeTruthy();
 
-      rerender(<ActionSheet items={items()} visible={false} onDismiss={jest.fn()} />);
+      await rerender(<ActionSheet items={items()} visible={false} onDismiss={jest.fn()} />);
       expect(queryByText("Fulfil order")).toBeNull();
     });
   });
@@ -461,8 +462,8 @@ describe("ActionSheet", () => {
   // ALSO FIX: items={[]} used to be unguarded and would present a 44pt
   // handle-only sheet with nothing in it. The guard skips presenting (and
   // the open haptic) entirely when there's nothing to show.
-  it("does not present or fire the open haptic when items is empty", () => {
-    const { queryByTestId } = render(
+  it("does not present or fire the open haptic when items is empty", async () => {
+    const { queryByTestId } = await render(
       <ActionSheet items={[]} visible onDismiss={jest.fn()} />,
     );
     expect(adminHaptics.menuOpen).not.toHaveBeenCalled();
@@ -479,19 +480,19 @@ describe("ActionSheet", () => {
   // calling the `onDismiss` prop, so by the time the effect re-runs on the
   // resulting re-render, its guard already sees `wasVisible.current === false`
   // and skips the redundant call.
-  it("calls the modal's dismiss() exactly once per close cycle, and a reopen after a gesture-close still presents", () => {
+  it("calls the modal's dismiss() exactly once per close cycle, and a reopen after a gesture-close still presents", async () => {
     const list = items();
-    const { getByText, queryByText, rerender } = render(
+    const { getByText, queryByText, rerender } = await render(
       <ReopenableActionSheet items={list} reopenAt={0} />,
     );
     expect(mockSpies.presentSpy).toHaveBeenCalledTimes(1);
 
-    fireEvent.press(getByText("Fulfil order"));
+    await fireEvent.press(getByText("Fulfil order"));
     expect(mockSpies.dismissSpy).toHaveBeenCalledTimes(1);
     expect(queryByText("Fulfil order")).toBeNull();
 
     // Reopen: the same round-trip a subsequent long-press would drive.
-    rerender(<ReopenableActionSheet items={items()} reopenAt={1} />);
+    await rerender(<ReopenableActionSheet items={items()} reopenAt={1} />);
     expect(mockSpies.presentSpy).toHaveBeenCalledTimes(2);
     expect(getByText("Fulfil order")).toBeTruthy();
   });
@@ -501,15 +502,15 @@ describe("ActionSheet", () => {
   // invoked the `backdropComponent` render prop. This suite's mock (above)
   // now actually calls it, so these assert on the real rendered element.
   describe("backdrop", () => {
-    it("renders while the sheet is presented", () => {
-      const { getByTestId } = render(
+    it("renders while the sheet is presented", async () => {
+      const { getByTestId } = await render(
         <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
       );
       expect(getByTestId("action-sheet-backdrop")).toBeTruthy();
     });
 
-    it("is a flat opaque-ink scrim, not translucent white or a blur", () => {
-      const { getByTestId } = render(
+    it("is a flat opaque-ink scrim, not translucent white or a blur", async () => {
+      const { getByTestId } = await render(
         <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
       );
       const style = StyleSheet.flatten(getByTestId("action-sheet-backdrop").props.style);
@@ -518,8 +519,8 @@ describe("ActionSheet", () => {
       expect(style.backgroundColor).not.toMatch(/rgba\(\s*255,\s*255,\s*255/);
     });
 
-    it('carries pressBehavior="close" so a tap outside the sheet dismisses it', () => {
-      const { getByTestId } = render(
+    it('carries pressBehavior="close" so a tap outside the sheet dismisses it', async () => {
+      const { getByTestId } = await render(
         <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
       );
       expect(getByTestId("action-sheet-backdrop").props.pressBehavior).toBe("close");
@@ -532,16 +533,16 @@ describe("ActionSheet", () => {
   // `BottomSheetScrollView`, and the computed height carries a floor so a
   // degenerate `windowHeight` can no longer drive it to (or below) zero.
   describe("computed sheet height", () => {
-    it("renders content inside BottomSheetScrollView, not a plain View, so clamped rows stay reachable", () => {
-      const { UNSAFE_queryByType } = render(
+    it("renders content inside BottomSheetScrollView, not a plain View, so clamped rows stay reachable", async () => {
+      const { container: unsafeContainer } = await render(
         <ActionSheet items={manyItems(20)} visible onDismiss={jest.fn()} />,
       );
-      expect(UNSAFE_queryByType(ScrollBody)).toBeTruthy();
+      expect(queryByType(unsafeContainer, ScrollBody)).toBeTruthy();
     });
 
-    it("clamps the snap-point height below the naive per-row sum for a long item list", () => {
+    it("clamps the snap-point height below the naive per-row sum for a long item list", async () => {
       const count = 30;
-      render(<ActionSheet items={manyItems(count)} visible onDismiss={jest.fn()} />);
+      await render(<ActionSheet items={manyItems(count)} visible onDismiss={jest.fn()} />);
       const naiveHeight = count * theme.row.minHeightSingle;
       const [computed] = mockSpies.snapPointsSpy.mock.calls[
         mockSpies.snapPointsSpy.mock.calls.length - 1
@@ -566,36 +567,36 @@ describe("ActionSheet", () => {
      * inside a menu that gives no hint it scrolls.
      */
     describe("title block", () => {
-      it("clamps the title to one line, so arbitrary caller text cannot wrap past its budget", () => {
-        const { getByText } = render(
+      it("clamps the title to one line, so arbitrary caller text cannot wrap past its budget", async () => {
+        const { getByText } = await render(
           <ActionSheet title={LONG_TITLE} items={items()} visible onDismiss={jest.fn()} />,
         );
         expect(getByText(LONG_TITLE).props.numberOfLines).toBe(1);
       });
 
-      it("budgets a long title at exactly the same height as a short one", () => {
-        render(<ActionSheet title="Order #1042" items={items()} visible onDismiss={jest.fn()} />);
+      it("budgets a long title at exactly the same height as a short one", async () => {
+        await render(<ActionSheet title="Order #1042" items={items()} visible onDismiss={jest.fn()} />);
         const short = lastSnapPoint();
 
-        render(<ActionSheet title={LONG_TITLE} items={items()} visible onDismiss={jest.fn()} />);
+        await render(<ActionSheet title={LONG_TITLE} items={items()} visible onDismiss={jest.fn()} />);
         expect(lastSnapPoint()).toBe(short);
       });
 
       // The other half of the same contract: the block must be reserved at
       // all. A budget that ignored the title would also be "the same for a
       // long title as a short one".
-      it("reserves the title block in the budget, not only in the render", () => {
-        render(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
+      it("reserves the title block in the budget, not only in the render", async () => {
+        await render(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
         const untitled = lastSnapPoint();
 
-        render(<ActionSheet title={LONG_TITLE} items={items()} visible onDismiss={jest.fn()} />);
+        await render(<ActionSheet title={LONG_TITLE} items={items()} visible onDismiss={jest.fn()} />);
         expect(lastSnapPoint()).toBeGreaterThan(untitled);
       });
     });
 
-    it("floors the snap-point height at handle height + bottom padding when maxHeight goes negative", () => {
+    it("floors the snap-point height at handle height + bottom padding when maxHeight goes negative", async () => {
       mockUseSafeAreaInsets.mockReturnValueOnce({ top: 100000, bottom: 0, left: 0, right: 0 });
-      render(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
+      await render(<ActionSheet items={items()} visible onDismiss={jest.fn()} />);
       const [computed] = mockSpies.snapPointsSpy.mock.calls[
         mockSpies.snapPointsSpy.mock.calls.length - 1
       ][0] as number[];
@@ -610,13 +611,13 @@ describe("ActionSheet", () => {
   // sheet stayed presented (just shrunk to an empty body behind its
   // backdrop). The guard is now symmetric: `(!visible || !hasItems) &&
   // wasVisible.current`.
-  it("dismisses the sheet if items empties out while it stays visible", () => {
-    const { rerender, queryByTestId } = render(
+  it("dismisses the sheet if items empties out while it stays visible", async () => {
+    const { rerender, queryByTestId } = await render(
       <ActionSheet items={items()} visible onDismiss={jest.fn()} />,
     );
     expect(queryByTestId("action-sheet-backdrop")).toBeTruthy();
 
-    rerender(<ActionSheet items={[]} visible onDismiss={jest.fn()} />);
+    await rerender(<ActionSheet items={[]} visible onDismiss={jest.fn()} />);
     expect(queryByTestId("action-sheet-backdrop")).toBeNull();
   });
 });
@@ -638,22 +639,22 @@ describe("ActionSheet", () => {
  * VoiceOver); this is a pass-through, not a reimplementation.
  */
 describe("ActionSheet — disabled items", () => {
-  it("does not fire onPress for a disabled item", () => {
+  it("does not fire onPress for a disabled item", async () => {
     const onPress = jest.fn();
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <ActionSheet
         items={[{ key: "fulfil", label: "Fulfil order", disabled: true, onPress }]}
         visible
         onDismiss={jest.fn()}
       />,
     );
-    fireEvent.press(getByTestId("action-sheet-item-fulfil"));
+    await fireEvent.press(getByTestId("action-sheet-item-fulfil"));
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it("still fires onPress for an enabled sibling", () => {
+  it("still fires onPress for an enabled sibling", async () => {
     const onPress = jest.fn();
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <ActionSheet
         items={[
           { key: "fulfil", label: "Fulfil order", disabled: true, onPress: jest.fn() },
@@ -663,12 +664,12 @@ describe("ActionSheet — disabled items", () => {
         onDismiss={jest.fn()}
       />,
     );
-    fireEvent.press(getByTestId("action-sheet-item-cancel"));
+    await fireEvent.press(getByTestId("action-sheet-item-cancel"));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it("announces a disabled item as disabled", () => {
-    const { getByTestId } = render(
+  it("announces a disabled item as disabled", async () => {
+    const { getByTestId } = await render(
       <ActionSheet
         items={[{ key: "fulfil", label: "Fulfil order", disabled: true, onPress: jest.fn() }]}
         visible
@@ -678,8 +679,8 @@ describe("ActionSheet — disabled items", () => {
     expect(getByTestId("action-sheet-item-fulfil").props.accessibilityState.disabled).toBe(true);
   });
 
-  it("keeps a disabled item in the list, so the sheet height never changes", () => {
-    const { getByTestId } = render(
+  it("keeps a disabled item in the list, so the sheet height never changes", async () => {
+    const { getByTestId } = await render(
       <ActionSheet
         items={[
           { key: "fulfil", label: "Fulfil order", disabled: true, onPress: jest.fn() },

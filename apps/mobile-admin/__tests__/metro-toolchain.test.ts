@@ -8,10 +8,10 @@ const APP_ROOT = path.resolve(__dirname, "..");
 function resolveToolchain(): {
   babelTransformerPath: string;
   innerTransformerPath: string;
-  hermesParser: string;
+  flowParser: string;
   expectedBabelTransformerPath: string;
   expectedInnerTransformerPath: string;
-  expectedHermesParser: string;
+  expectedFlowParser: string;
   reactNativeRoot: string;
 } {
   const probe = `
@@ -25,12 +25,13 @@ function resolveToolchain(): {
     process.stdout.write(JSON.stringify({
       babelTransformerPath,
       innerTransformerPath: t.cssInterop_transformerPath || cfg.transformerPath,
-      hermesParser: require.resolve('hermes-parser/package.json', {
+      // SDK 58's transformSync parses React Native's Flow sources with flow-parser.
+      flowParser: require.resolve('flow-parser/package.json', {
         paths: [path.dirname(babelTransformerPath)],
       }),
       expectedBabelTransformerPath: expoRequire.resolve('@expo/metro-config/babel-transformer'),
       expectedInnerTransformerPath: sdkMetro.unstable_transformerPath,
-      expectedHermesParser: expoRequire.resolve('hermes-parser/package.json'),
+      expectedFlowParser: createRequire(expoRequire.resolve('@expo/metro-config/package.json')).resolve('flow-parser/package.json'),
       reactNativeRoot: path.dirname(require.resolve('react-native/package.json')),
     }));
   `;
@@ -67,15 +68,15 @@ describe("metro toolchain resolution", () => {
     "src/private/components/virtualview/VirtualView.js",
     "Libraries/NativeComponent/ViewConfigIgnore.js",
   ])(
-    "parses React Native source %s with this SDK's Hermes parser",
+    "parses React Native source %s with this SDK's Flow parser",
     (source) => {
-      expect(toolchain.hermesParser).toBe(toolchain.expectedHermesParser);
+      expect(toolchain.flowParser).toBe(toolchain.expectedFlowParser);
       const file = path.join(toolchain.reactNativeRoot, source);
       const probe = `
       const fs = require('fs');
-      require(${JSON.stringify(path.dirname(toolchain.hermesParser))}).parse(
+      require(${JSON.stringify(path.dirname(toolchain.flowParser))}).parse(
         fs.readFileSync(${JSON.stringify(file)}, 'utf8'),
-        { babel: true, flow: 'all', sourceType: 'module' },
+        { babel: true, reactRuntimeTarget: '19', sourceType: 'module' },
       );
     `;
       expect(() =>

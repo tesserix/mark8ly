@@ -62,47 +62,46 @@ function makeProps(activeIndex: number) {
       descriptors: Object.fromEntries(
         routes.map((r) => [r.key, { options: { title: r.name } }]),
       ),
-      navigation: {
-        emit: () => ({ defaultPrevented: false }),
-        navigate,
-      },
+      emitter: { emit: () => ({ defaultPrevented: false }) },
+      navigateToTab: navigate,
     } as unknown as DockProps,
   };
 }
 
 describe("Dock", () => {
-  it("navigates when pressing a tab that is NOT active", () => {
+  it("navigates when pressing a tab that is NOT active", async () => {
     const { navigate, props } = makeProps(0);
-    const { getByLabelText } = render(<Dock {...props} />);
+    const { getByLabelText } = await render(<Dock {...props} />);
 
-    fireEvent.press(getByLabelText("more"));
+    await fireEvent.press(getByLabelText("more"));
 
-    expect(navigate).toHaveBeenCalledWith("more");
+    expect(navigate).toHaveBeenCalledWith("more-1");
   });
 
-  it("still navigates when pressing the tab that IS active", () => {
+  it("still navigates when pressing the tab that IS active", async () => {
     // index 4 is `more`. Before the fix this assertion failed with zero calls,
     // which is exactly the state that stranded the device: the dock believed
     // More was selected, so pressing More did nothing at all.
     const { navigate, props } = makeProps(4);
-    const { getByLabelText } = render(<Dock {...props} />);
+    const { getByLabelText } = await render(<Dock {...props} />);
 
-    fireEvent.press(getByLabelText("more"));
+    await fireEvent.press(getByLabelText("more"));
 
-    expect(navigate).toHaveBeenCalledWith("more");
+    expect(navigate).toHaveBeenCalledWith("more-1");
   });
 
-  it("respects a listener that prevents the default tab press", () => {
+  it("respects a listener that prevents the default tab press", async () => {
     const navigate = jest.fn();
     const routes = [{ key: "more-1", name: "more" }];
     const props = {
       state: { index: 0, routes },
       descriptors: { "more-1": { options: { title: "more" } } },
-      navigation: { emit: () => ({ defaultPrevented: true }), navigate },
+      emitter: { emit: () => ({ defaultPrevented: true }) },
+      navigateToTab: navigate,
     } as unknown as DockProps;
 
-    const { getByLabelText } = render(<Dock {...props} />);
-    fireEvent.press(getByLabelText("more"));
+    const { getByLabelText } = await render(<Dock {...props} />);
+    await fireEvent.press(getByLabelText("more"));
 
     expect(navigate).not.toHaveBeenCalled();
   });

@@ -58,7 +58,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 }
 
 async function requestAndSettle() {
-  const { result } = renderHook(() => useApiClient(), { wrapper });
+  const { result } = await renderHook(() => useApiClient(), { wrapper });
   await result.current.getTenant("/stores").catch(() => undefined);
   await waitFor(() => expect(mockSignOut).toHaveBeenCalled());
 }

@@ -11,6 +11,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { GroupedList } from "@/components/ui/GroupedList";
 import { GroupedRow } from "@/components/ui/GroupedRow";
 import { theme } from "@/lib/theme";
+import { composite } from "../test-utils/composite";
 
 function setFontScale(fontScale: number) {
   jest.spyOn(Dimensions, "get").mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
@@ -19,8 +20,8 @@ function setFontScale(fontScale: number) {
 afterEach(() => jest.restoreAllMocks());
 
 describe("GroupedList", () => {
-  it("renders a labelled section as eyebrow + card + inset hairlines between rows", () => {
-    const { getByText, getAllByTestId } = render(
+  it("renders a labelled section as eyebrow + card + inset hairlines between rows", async () => {
+    const { getByText, getAllByTestId } = await render(
       <GroupedList
         sections={[
           {
@@ -40,8 +41,8 @@ describe("GroupedList", () => {
     expect(getByText("Team")).toBeTruthy();
   });
 
-  it("renders no hairline above the first row or below the last", () => {
-    const { UNSAFE_root } = render(
+  it("renders no hairline above the first row or below the last", async () => {
+    const { container: unsafeContainer } = await render(
       <GroupedList
         sections={[
           {
@@ -59,7 +60,7 @@ describe("GroupedList", () => {
     // A Hairline renders a bare View whose height is theme.hairline (0.5).
     // With 3 rows there must be exactly 2 dividers — between 1-2 and 2-3,
     // never leading or trailing.
-    const hairlines = UNSAFE_root.findAll(
+    const hairlines = composite(unsafeContainer).findAll(
       (node) =>
         node.type === View &&
         StyleSheet.flatten(node.props.style)?.height === theme.hairline,
@@ -72,23 +73,23 @@ describe("GroupedList", () => {
     });
   });
 
-  it("renders an unlabelled section without an empty eyebrow box", () => {
-    const { queryByText, UNSAFE_root } = render(
+  it("renders an unlabelled section without an empty eyebrow box", async () => {
+    const { queryByText, container: unsafeContainer } = await render(
       <GroupedList
         sections={[{ key: "s1", rows: [<GroupedRow key="a" label="Push notifications" />] }]}
       />,
     );
     // No section label means no eyebrow-preset text node at all — not an
     // eyebrow rendered with empty string.
-    const eyebrowTexts = UNSAFE_root.findAll(
+    const eyebrowTexts = composite(unsafeContainer).findAll(
       (node) => node.type === RNText && node.props.className?.includes("text-eyebrow"),
     );
     expect(eyebrowTexts).toHaveLength(0);
     expect(queryByText("")).toBeNull();
   });
 
-  it("renders an optional footer caption below the card", () => {
-    const { getByText } = render(
+  it("renders an optional footer caption below the card", async () => {
+    const { getByText } = await render(
       <GroupedList
         sections={[
           {
@@ -105,8 +106,8 @@ describe("GroupedList", () => {
 });
 
 describe("GroupedRow", () => {
-  it("renders an interactive row at the 64pt single-line height", () => {
-    const { getByTestId } = render(
+  it("renders an interactive row at the 64pt single-line height", async () => {
+    const { getByTestId } = await render(
       <GroupedRow label="Branding" onPress={jest.fn()} testID="row" />,
     );
     const style = StyleSheet.flatten(getByTestId("row").props.style);
@@ -114,9 +115,9 @@ describe("GroupedRow", () => {
     expect(style.height).toBeUndefined();
   });
 
-  it("renders a row with NO onPress as a non-interactive View, not a disabled button", () => {
+  it("renders a row with NO onPress as a non-interactive View, not a disabled button", async () => {
     const onPress = jest.fn();
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <GroupedRow label="Name" value="Jane Merchant" testID="row" />,
     );
     const row = getByTestId("row");
@@ -124,15 +125,15 @@ describe("GroupedRow", () => {
     expect(row.props.accessibilityState?.disabled).not.toBe(true);
     // No onPress at all was ever wired up — nothing to fire.
     expect(row.props.onPress).toBeUndefined();
-    fireEvent.press(row);
+    await fireEvent.press(row);
     expect(onPress).not.toHaveBeenCalled();
   });
 
   // The controller addendum's headline trap: "identical metrics" for the
   // non-interactive variant means `minHeight`, never `height` — a fixed
   // height holding scalable text is this app's single most repeated defect.
-  it("gives the non-interactive row a minHeight floor, never a fixed height", () => {
-    const { getByTestId } = render(<GroupedRow label="Name" value="Jane" testID="row" />);
+  it("gives the non-interactive row a minHeight floor, never a fixed height", async () => {
+    const { getByTestId } = await render(<GroupedRow label="Name" value="Jane" testID="row" />);
     const style = StyleSheet.flatten(getByTestId("row").props.style);
     expect(style.minHeight).toBe(theme.row.minHeightSingle);
     expect(style.height).toBeUndefined();
@@ -144,47 +145,47 @@ describe("GroupedRow", () => {
   // accessibility text sizes. A `numberOfLines={1}` here would silently
   // ellipsize labels like "Notification settings" instead of letting them
   // wrap, which is this app's most repeated defect class in a subtler form.
-  it("never clamps the label to a single line", () => {
-    const { getByText } = render(
+  it("never clamps the label to a single line", async () => {
+    const { getByText } = await render(
       <GroupedRow label="Notification settings" onPress={jest.fn()} />,
     );
     expect(getByText("Notification settings").props.numberOfLines).toBeUndefined();
   });
 
-  it("defaults the chevron on when onPress is set and off when it is not", () => {
-    const withPress = render(<GroupedRow label="Team" onPress={jest.fn()} testID="row" />);
+  it("defaults the chevron on when onPress is set and off when it is not", async () => {
+    const withPress = await render(<GroupedRow label="Team" onPress={jest.fn()} testID="row" />);
     expect(withPress.queryByTestId("row-chevron")).toBeTruthy();
-    withPress.unmount();
+    await withPress.unmount();
 
-    const withoutPress = render(<GroupedRow label="Name" value="Jane" testID="row" />);
+    const withoutPress = await render(<GroupedRow label="Name" value="Jane" testID="row" />);
     expect(withoutPress.queryByTestId("row-chevron")).toBeNull();
   });
 
-  it("lets a caller force the chevron off on an interactive row", () => {
-    const { queryByTestId } = render(
+  it("lets a caller force the chevron off on an interactive row", async () => {
+    const { queryByTestId } = await render(
       <GroupedRow label="Team" onPress={jest.fn()} chevron={false} testID="row" />,
     );
     expect(queryByTestId("row-chevron")).toBeNull();
   });
 
-  it("passes a plain ARRAY style, never a function", () => {
-    const interactive = render(<GroupedRow label="Team" onPress={jest.fn()} testID="row" />);
+  it("passes a plain ARRAY style, never a function", async () => {
+    const interactive = await render(<GroupedRow label="Team" onPress={jest.fn()} testID="row" />);
     expect(typeof interactive.getByTestId("row").props.style).not.toBe("function");
-    interactive.unmount();
+    await interactive.unmount();
 
-    const nonInteractive = render(<GroupedRow label="Name" value="Jane" testID="row" />);
+    const nonInteractive = await render(<GroupedRow label="Name" value="Jane" testID="row" />);
     expect(typeof nonInteractive.getByTestId("row").props.style).not.toBe("function");
   });
 
-  it("renders a crimson count pill via `badge`, separate from `trailing`", () => {
-    const { getByText } = render(
+  it("renders a crimson count pill via `badge`, separate from `trailing`", async () => {
+    const { getByText } = await render(
       <GroupedRow label="Notifications" onPress={jest.fn()} badge="3" />,
     );
     expect(getByText("3")).toBeTruthy();
   });
 
-  it("threads a custom accessibilityRole through for link-style rows (Legal)", () => {
-    const { getByTestId } = render(
+  it("threads a custom accessibilityRole through for link-style rows (Legal)", async () => {
+    const { getByTestId } = await render(
       <GroupedRow
         label="Privacy Policy"
         onPress={jest.fn()}
@@ -196,9 +197,9 @@ describe("GroupedRow", () => {
   });
 
   describe("label + value at raised font scale", () => {
-    it("sits value on the same line at fontScale 1", () => {
+    it("sits value on the same line at fontScale 1", async () => {
       setFontScale(1);
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <GroupedRow label="Email" value="jane@example.com" testID="row" />,
       );
       // At rest, value renders as its own node alongside the label — not
@@ -207,9 +208,9 @@ describe("GroupedRow", () => {
       expect(getByTestId("row-value-inline").props.children).toBe("jane@example.com");
     });
 
-    it("stacks value beneath the label once the SheetActions-style threshold is passed", () => {
+    it("stacks value beneath the label once the SheetActions-style threshold is passed", async () => {
       setFontScale(1.5);
-      const { queryByTestId, getByTestId } = render(
+      const { queryByTestId, getByTestId } = await render(
         <GroupedRow label="Email" value="jane@example.com" testID="row" />,
       );
       expect(queryByTestId("row-value-inline")).toBeNull();

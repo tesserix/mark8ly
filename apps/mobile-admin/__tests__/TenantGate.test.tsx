@@ -57,11 +57,11 @@ beforeEach(() => {
 });
 
 describe('TenantGate — error states', () => {
-  it('shows the access-denied copy with no Retry button on a 403', () => {
+  it('shows the access-denied copy with no Retry button on a 403', async () => {
     const refetch = jest.fn();
     mockResolverState({ error: new ApiError(403, 'forbidden', 'Forbidden'), refetch });
 
-    const { getByText, queryByLabelText } = render(
+    const { getByText, queryByLabelText } = await render(
       <TenantGate>
         <></>
       </TenantGate>,
@@ -74,11 +74,11 @@ describe('TenantGate — error states', () => {
     expect(queryByLabelText('Retry')).toBeNull();
   });
 
-  it('shows the connection-error copy with a working Retry button on a non-403 error', () => {
+  it('shows the connection-error copy with a working Retry button on a non-403 error', async () => {
     const refetch = jest.fn();
     mockResolverState({ error: new Error('Network request failed'), refetch });
 
-    const { getByText, getByLabelText } = render(
+    const { getByText, getByLabelText } = await render(
       <TenantGate>
         <></>
       </TenantGate>,
@@ -89,15 +89,15 @@ describe('TenantGate — error states', () => {
 
     const retryButton = getByLabelText('Retry');
     expect(retryButton).toBeTruthy();
-    fireEvent.press(retryButton);
+    await fireEvent.press(retryButton);
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('treats a non-403 ApiError the same as a generic error — Retry offered', () => {
+  it('treats a non-403 ApiError the same as a generic error — Retry offered', async () => {
     const refetch = jest.fn();
     mockResolverState({ error: new ApiError(500, 'server_error', 'Server error'), refetch });
 
-    const { getByText, getByLabelText } = render(
+    const { getByText, getByLabelText } = await render(
       <TenantGate>
         <></>
       </TenantGate>,

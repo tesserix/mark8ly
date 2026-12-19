@@ -11,17 +11,17 @@ import { theme } from "@/lib/theme";
 import { BODY_FONT_FAMILY } from "@/lib/fonts";
 
 describe("SearchField", () => {
-  it("renders its value and reports changes", () => {
+  it("renders its value and reports changes", async () => {
     const onChangeText = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <SearchField value="" onChangeText={onChangeText} placeholder="Search" />,
     );
-    fireEvent.changeText(getByLabelText("Search"), "hat");
+    await fireEvent.changeText(getByLabelText("Search"), "hat");
     expect(onChangeText).toHaveBeenCalledWith("hat");
   });
 
-  it("renders input text in the SAME family <Text preset=\"body\"> renders through — not theme.fonts.sans, the OS system font (task 10)", () => {
-    const { getByLabelText } = render(
+  it("renders input text in the SAME family <Text preset=\"body\"> renders through — not theme.fonts.sans, the OS system font (task 10)", async () => {
+    const { getByLabelText } = await render(
       <SearchField value="" onChangeText={() => {}} placeholder="Search" />,
     );
     const style = StyleSheet.flatten(getByLabelText("Search").props.style);

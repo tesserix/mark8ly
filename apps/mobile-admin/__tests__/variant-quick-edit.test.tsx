@@ -83,7 +83,7 @@ describe("variantPatchBody", () => {
 
 describe("useQuickEditVariant", () => {
   it("PATCHes only the field being changed", async () => {
-    const { result } = renderHook(() => useQuickEditVariant(), { wrapper });
+    const { result } = await renderHook(() => useQuickEditVariant(), { wrapper });
     result.current.mutate({
       productId: "p1",
       variantId: "v1",
@@ -99,7 +99,7 @@ describe("useQuickEditVariant", () => {
   });
 
   it("PATCHes stock without touching the price", async () => {
-    const { result } = renderHook(() => useQuickEditVariant(), { wrapper });
+    const { result } = await renderHook(() => useQuickEditVariant(), { wrapper });
     result.current.mutate({
       productId: "p1",
       variantId: "v1",
@@ -118,7 +118,7 @@ describe("useQuickEditVariant", () => {
   // ["product", id] is NOT under that prefix, so the detail screen needs its
   // own line.
   it("invalidates the products list prefix and the product detail", async () => {
-    const { result } = renderHook(() => useQuickEditVariant(), { wrapper });
+    const { result } = await renderHook(() => useQuickEditVariant(), { wrapper });
     result.current.mutate({ productId: "p1", variantId: "v1", field: "price", value: 1 });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -132,7 +132,7 @@ describe("useQuickEditVariant", () => {
   // single variant PATCH the merchant is watching. A third invalidation here
   // would be a refetch of the heaviest payload in the app for nothing.
   it("invalidates exactly those two keys — no speculative third", async () => {
-    const { result } = renderHook(() => useQuickEditVariant(), { wrapper });
+    const { result } = await renderHook(() => useQuickEditVariant(), { wrapper });
     result.current.mutate({ productId: "p1", variantId: "v1", field: "price", value: 1 });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 

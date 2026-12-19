@@ -41,7 +41,8 @@ jest.mock("react-native-reanimated", () => {
 
 import { Dimensions, StyleSheet, Text as RNText } from "react-native";
 import { act, fireEvent, render, within } from "@testing-library/react-native";
-import type { ReactTestInstance } from "react-test-renderer";
+import type { RenderResult as RNTLRenderResult } from "@testing-library/react-native";
+type ReactTestInstance = RNTLRenderResult["container"];
 import type { SharedValue } from "react-native-reanimated";
 import {
   COLLAPSE_DISTANCE,
@@ -159,16 +160,16 @@ function leftInsetOf(node: ReactTestInstance): number {
 }
 
 describe("CollapsingHeader", () => {
-  it("renders fully expanded at scroll offset 0", () => {
-    const { getByTestId } = render(
+  it("renders fully expanded at scroll offset 0", async () => {
+    const { getByTestId } = await render(
       <CollapsingHeader title="Orders" scrollY={sharedValue(0)} />,
     );
     expect(opacityOf(getByTestId("collapsing-header-expanded"))).toBe(1);
     expect(opacityOf(getByTestId("collapsing-header-collapsed"))).toBe(0);
   });
 
-  it("renders fully collapsed at scroll offset >= 64", () => {
-    const { getByTestId } = render(
+  it("renders fully collapsed at scroll offset >= 64", async () => {
+    const { getByTestId } = await render(
       <CollapsingHeader title="Orders" scrollY={sharedValue(64)} />,
     );
     expect(opacityOf(getByTestId("collapsing-header-collapsed"))).toBe(1);
@@ -185,8 +186,8 @@ describe("CollapsingHeader", () => {
    * retuned without rewriting the test; 0.5 (the old linear behaviour) fails
    * it, which is the point.
    */
-  it("never shows both title layers at once", () => {
-    const { getByTestId } = render(
+  it("never shows both title layers at once", async () => {
+    const { getByTestId } = await render(
       <CollapsingHeader title="Orders" scrollY={sharedValue(COLLAPSE_DISTANCE / 2)} />,
     );
     const expanded = opacityOf(getByTestId("collapsing-header-expanded")) ?? 0;
@@ -197,8 +198,8 @@ describe("CollapsingHeader", () => {
     expect(expanded + collapsed).toBeGreaterThan(0);
   });
 
-  it("renders the title in both the expanded and collapsed layers", () => {
-    const { getAllByText } = render(
+  it("renders the title in both the expanded and collapsed layers", async () => {
+    const { getAllByText } = await render(
       <CollapsingHeader title="Orders" scrollY={sharedValue(32)} />,
     );
     // Both layers are always mounted (cross-faded via opacity, not
@@ -252,8 +253,8 @@ describe("CollapsingHeader", () => {
       },
     );
 
-    it("sizes the rendered container from the subtitle's presence, not just the font scale", () => {
-      const withSubtitle = render(
+    it("sizes the rendered container from the subtitle's presence, not just the font scale", async () => {
+      const withSubtitle = await render(
         <CollapsingHeader
           title="Northside Coffee Roasters"
           eyebrow="Monday, 27 July"
@@ -261,7 +262,7 @@ describe("CollapsingHeader", () => {
           scrollY={sharedValue(0)}
         />,
       );
-      const withoutSubtitle = render(
+      const withoutSubtitle = await render(
         <CollapsingHeader
           title="Northside Coffee Roasters"
           eyebrow="Monday, 27 July"
@@ -291,10 +292,10 @@ describe("CollapsingHeader", () => {
       expect(headerHeightsFor(0.85)).toEqual(headerHeightsFor(1));
     });
 
-    it("sizes the rendered container from the device font scale, not a fixed 96", () => {
+    it("sizes the rendered container from the device font scale, not a fixed 96", async () => {
       // jest-expo reports fontScale 2, so this render also proves the hook is
       // actually read rather than defaulted to 1.
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <CollapsingHeader title="Bondi Supply" eyebrow="Monday, 27 July" scrollY={sharedValue(0)} />,
       );
       const { fontScale } = Dimensions.get("window");
@@ -305,8 +306,8 @@ describe("CollapsingHeader", () => {
       expect(heightOf(getByTestId("collapsing-header"))).not.toBe(96);
     });
 
-    it("caps every line at MAX_FONT_SCALE", () => {
-      const { getByTestId } = render(
+    it("caps every line at MAX_FONT_SCALE", async () => {
+      const { getByTestId } = await render(
         <CollapsingHeader
           title="Northside Coffee Roasters"
           eyebrow="Monday, 27 July"
@@ -318,7 +319,7 @@ describe("CollapsingHeader", () => {
         // Host "Text" nodes, matched by tag rather than by the RN component
         // reference — the repo has two @types/react copies and the class
         // identity doesn't typecheck across them.
-        const texts = getByTestId(layer).findAll((n) => String(n.type) === "Text");
+        const texts = getByTestId(layer).queryAll((n) => String(n.type) === "Text");
         expect(texts.length).toBeGreaterThan(0);
         for (const t of texts) {
           expect(t.props.maxFontSizeMultiplier).toBe(MAX_FONT_SCALE);
@@ -338,9 +339,9 @@ describe("CollapsingHeader", () => {
      * `Bondi Bea…`. Loss of content at 200% resize is exactly what WCAG 2.1
      * SC 1.4.4 forbids. Two lines fit (18 + 4 + 72 = 94 < 96).
      */
-    it("lets the EXPANDED title wrap rather than truncating a real shop name", () => {
+    it("lets the EXPANDED title wrap rather than truncating a real shop name", async () => {
       const TITLE = "Northside Coffee Roasters";
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <CollapsingHeader
           title={TITLE}
           eyebrow="Monday, 27 July"
@@ -370,9 +371,9 @@ describe("CollapsingHeader", () => {
      * The bar's HEIGHT was never the problem (it grew to ~112pt at the capped
      * 2×, ascenders intact) — the title had one line and a scaled serif.
      */
-    it("lets the COLLAPSED title wrap rather than truncating a real shop name", () => {
+    it("lets the COLLAPSED title wrap rather than truncating a real shop name", async () => {
       const TITLE = "Northside Coffee Roasters";
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <CollapsingHeader
           title={TITLE}
           eyebrow="Monday, 27 July"
@@ -438,9 +439,9 @@ describe("CollapsingHeader", () => {
      * The seed is the MAXIMUM allowance so a wrapping title never flashes
      * clipped, so the observable transition here is the shrink to one line.
      */
-    it("resizes the rendered collapsed bar from the title's measured line count", () => {
+    it("resizes the rendered collapsed bar from the title's measured line count", async () => {
       const TITLE = "Northside Coffee Roasters & Bakehouse";
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <CollapsingHeader title={TITLE} scrollY={sharedValue(64)} />,
       );
       const { fontScale } = Dimensions.get("window");
@@ -453,14 +454,14 @@ describe("CollapsingHeader", () => {
         headerHeightsFor(fontScale, false, COLLAPSED_TITLE_LINES).collapsed,
       );
 
-      act(() => {
+      await act(() => {
         collapsedTitle.props.onTextLayout({ nativeEvent: { lines: [{}] } });
       });
       expect(heightOf(getByTestId("collapsing-header"))).toBe(
         headerHeightsFor(fontScale, false, 1).collapsed,
       );
 
-      act(() => {
+      await act(() => {
         collapsedTitle.props.onTextLayout({ nativeEvent: { lines: [{}, {}] } });
       });
       expect(heightOf(getByTestId("collapsing-header"))).toBe(
@@ -488,15 +489,15 @@ describe("CollapsingHeader", () => {
    * bar past the expanded one), so the remaining room is horizontal.
    */
   describe("shrink-to-fit floor", () => {
-    it("lets BOTH title layers shrink rather than ellipsise, down to a shared floor", () => {
+    it("lets BOTH title layers shrink rather than ellipsise, down to a shared floor", async () => {
       const TITLE = "Northside Coffee Roasters & Bakehouse";
       const expanded = within(
-        render(<CollapsingHeader title={TITLE} scrollY={sharedValue(0)} />).getByTestId(
+        (await render(<CollapsingHeader title={TITLE} scrollY={sharedValue(0)} />)).getByTestId(
           "collapsing-header-expanded",
         ),
       ).getByText(TITLE);
       const collapsed = within(
-        render(<CollapsingHeader title={TITLE} scrollY={sharedValue(64)} />).getByTestId(
+        (await render(<CollapsingHeader title={TITLE} scrollY={sharedValue(64)} />)).getByTestId(
           "collapsing-header-collapsed",
         ),
       ).getByText(TITLE);
@@ -542,9 +543,9 @@ describe("CollapsingHeader", () => {
      * null" the instant the header collapsed. The measurement must ignore a
      * payload it cannot read, and must not resize the box off one.
      */
-    it("ignores an onTextLayout payload with no line measurement", () => {
+    it("ignores an onTextLayout payload with no line measurement", async () => {
       const TITLE = "Northside Coffee Roasters & Bakehouse";
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <CollapsingHeader title={TITLE} scrollY={sharedValue(64)} />,
       );
       const { fontScale } = Dimensions.get("window");
@@ -552,18 +553,18 @@ describe("CollapsingHeader", () => {
         TITLE,
       );
 
-      act(() => {
+      await act(() => {
         collapsedTitle.props.onTextLayout({ nativeEvent: { lines: [{}] } });
       });
       const settled = headerHeightsFor(fontScale, false, 1).collapsed;
       expect(heightOf(getByTestId("collapsing-header"))).toBe(settled);
 
       for (const nativeEvent of [null, undefined, {}, { lines: null }, { lines: [] }]) {
-        expect(() => {
-          act(() => {
+        await expect(
+          act(async () => {
             collapsedTitle.props.onTextLayout({ nativeEvent });
-          });
-        }).not.toThrow();
+          }),
+        ).resolves.toBeUndefined();
         // …and the unreadable pass must not move the box either.
         expect(heightOf(getByTestId("collapsing-header"))).toBe(settled);
       }
@@ -580,16 +581,16 @@ describe("CollapsingHeader", () => {
     // style: NativeWind compiles classNames natively and does not resolve
     // them to RN style objects under jest, so `textTransform` is undefined in
     // this environment for BOTH presets and would pass vacuously.
-    it("defaults to the uppercase small-caps eyebrow", () => {
-      const { getByText } = render(
+    it("defaults to the uppercase small-caps eyebrow", async () => {
+      const { getByText } = await render(
         <CollapsingHeader title="Orders" eyebrow="Today" scrollY={sharedValue(0)} />,
       );
       expect(getByText("Today").props.className).toContain("uppercase");
       expect(getByText("Today").props.className).toContain("text-eyebrow");
     });
 
-    it("renders the eyebrow in sentence case when the caption preset is asked for", () => {
-      const { getByText } = render(
+    it("renders the eyebrow in sentence case when the caption preset is asked for", async () => {
+      const { getByText } = await render(
         <CollapsingHeader
           title="Bondi Supply"
           eyebrow="Monday, 27 July"
@@ -612,20 +613,20 @@ describe("CollapsingHeader", () => {
       reanimated.useReducedMotion.mockReturnValue(false);
     });
 
-    it("snaps straight to the collapsed state at any non-zero offset, with no partial interpolation", () => {
+    it("snaps straight to the collapsed state at any non-zero offset, with no partial interpolation", async () => {
       reanimated.useReducedMotion.mockReturnValue(true);
       // 10px is well short of the 64px collapse distance — under normal
       // interpolation this would be ~16% collapsed, not fully collapsed.
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <CollapsingHeader title="Orders" scrollY={sharedValue(10)} />,
       );
       expect(opacityOf(getByTestId("collapsing-header-collapsed"))).toBe(1);
       expect(opacityOf(getByTestId("collapsing-header-expanded"))).toBe(0);
     });
 
-    it("stays expanded at offset 0 even with reduced motion on", () => {
+    it("stays expanded at offset 0 even with reduced motion on", async () => {
       reanimated.useReducedMotion.mockReturnValue(true);
-      const { getByTestId } = render(
+      const { getByTestId } = await render(
         <CollapsingHeader title="Orders" scrollY={sharedValue(0)} />,
       );
       expect(opacityOf(getByTestId("collapsing-header-expanded"))).toBe(1);
@@ -644,8 +645,8 @@ describe("CollapsingHeader", () => {
    * this.
    */
   describe("rightSlot", () => {
-    it("shrinks the trailing slot rather than the title, and floors it at the touch target", () => {
-      const { getByTestId } = render(
+    it("shrinks the trailing slot rather than the title, and floors it at the touch target", async () => {
+      const { getByTestId } = await render(
         <CollapsingHeader
           title="Inbox"
           eyebrow="Orders"
@@ -673,32 +674,32 @@ describe("CollapsingHeader", () => {
  * stay bit-identical — hence the default case below is asserted first.
  */
 describe("CollapsingHeader — back affordance", () => {
-  it("renders no back control by default (bit-identical for existing callers)", () => {
-    const { queryByLabelText } = render(
+  it("renders no back control by default (bit-identical for existing callers)", async () => {
+    const { queryByLabelText } = await render(
       <CollapsingHeader title="Inbox" scrollY={sharedValue(0)} />,
     );
     expect(queryByLabelText("Go back")).toBeNull();
   });
 
-  it("renders a back control in BOTH states when onBack is supplied", () => {
+  it("renders a back control in BOTH states when onBack is supplied", async () => {
     const onBack = jest.fn();
-    const expanded = render(
+    const expanded = await render(
       <CollapsingHeader title="Coupons" onBack={onBack} scrollY={sharedValue(0)} />,
     );
     expect(expanded.getByLabelText("Go back")).toBeTruthy();
-    expanded.unmount();
-    const collapsed = render(
+    await expanded.unmount();
+    const collapsed = await render(
       <CollapsingHeader title="Coupons" onBack={onBack} scrollY={sharedValue(200)} />,
     );
     expect(collapsed.getByLabelText("Go back")).toBeTruthy();
   });
 
-  it("fires onBack", () => {
+  it("fires onBack", async () => {
     const onBack = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <CollapsingHeader title="Coupons" onBack={onBack} scrollY={sharedValue(0)} />,
     );
-    fireEvent.press(getByLabelText("Go back"));
+    await fireEvent.press(getByLabelText("Go back"));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
@@ -713,8 +714,8 @@ describe("CollapsingHeader — back affordance", () => {
    * started at 20pt. The ruling: the chevron gets its own nav row above the
    * editorial block in the expanded state — iOS's own large-title convention.
    */
-  it("starts the expanded eyebrow and title at the list gutter, not indented past the back control", () => {
-    const { getByTestId } = render(
+  it("starts the expanded eyebrow and title at the list gutter, not indented past the back control", async () => {
+    const { getByTestId } = await render(
       <CollapsingHeader
         title="Gift cards"
         eyebrow="MARKETING"
@@ -731,8 +732,8 @@ describe("CollapsingHeader — back affordance", () => {
    * and must not move. There the chevron genuinely IS on the title's line, so
    * the inline indent is the standard iOS compact-bar look.
    */
-  it("keeps the collapsed title inline behind the back control, at the nav-bar indent", () => {
-    const { getByTestId } = render(
+  it("keeps the collapsed title inline behind the back control, at the nav-bar indent", async () => {
+    const { getByTestId } = await render(
       <CollapsingHeader
         title="Gift cards"
         eyebrow="MARKETING"
@@ -748,8 +749,8 @@ describe("CollapsingHeader — back affordance", () => {
 
   // Both layers of a header with NO leading control sit at the plain gutter,
   // before and after this change — the tab-root callers are untouched.
-  it("leaves both layers at the gutter when there is no leading control", () => {
-    const { getByTestId } = render(
+  it("leaves both layers at the gutter when there is no leading control", async () => {
+    const { getByTestId } = await render(
       <CollapsingHeader title="Inbox" eyebrow="ORDERS" scrollY={sharedValue(0)} />,
     );
     expect(leftInsetOf(getByTestId("collapsing-header-expanded"))).toBe(theme.spacing.xl);
@@ -845,8 +846,8 @@ describe("CollapsingHeader — back affordance", () => {
      * row. Asserting all three against `navRowHeightFor` is what makes that
      * impossible to half-fix.
      */
-    it("gives a text-bearing rightSlot a band that fits it, alongside a back control", () => {
-      const { getByTestId } = render(
+    it("gives a text-bearing rightSlot a band that fits it, alongside a back control", async () => {
+      const { getByTestId } = await render(
         <CollapsingHeader
           title="Gift cards"
           eyebrow="MARKETING"
@@ -875,30 +876,30 @@ describe("CollapsingHeader — back affordance", () => {
       );
     });
 
-    it("sizes the rendered container off the nav row, in the expanded state only", () => {
+    it("sizes the rendered container off the nav row, in the expanded state only", async () => {
       const { fontScale } = Dimensions.get("window");
 
-      const plainExpanded = render(<CollapsingHeader title="Coupons" scrollY={sharedValue(0)} />);
+      const plainExpanded = await render(<CollapsingHeader title="Coupons" scrollY={sharedValue(0)} />);
       expect(heightOf(plainExpanded.getByTestId("collapsing-header"))).toBe(
         headerHeightsFor(fontScale, false, 1).expanded,
       );
-      plainExpanded.unmount();
+      await plainExpanded.unmount();
 
-      const backExpanded = render(
+      const backExpanded = await render(
         <CollapsingHeader title="Coupons" onBack={jest.fn()} scrollY={sharedValue(0)} />,
       );
       expect(heightOf(backExpanded.getByTestId("collapsing-header"))).toBe(
         headerHeightsFor(fontScale, false, 1, true).expanded,
       );
-      backExpanded.unmount();
+      await backExpanded.unmount();
 
-      const plainCollapsed = render(
+      const plainCollapsed = await render(
         <CollapsingHeader title="Coupons" scrollY={sharedValue(200)} />,
       );
       const plainCollapsedHeight = heightOf(plainCollapsed.getByTestId("collapsing-header"));
-      plainCollapsed.unmount();
+      await plainCollapsed.unmount();
 
-      const backCollapsed = render(
+      const backCollapsed = await render(
         <CollapsingHeader title="Coupons" onBack={jest.fn()} scrollY={sharedValue(200)} />,
       );
       expect(heightOf(backCollapsed.getByTestId("collapsing-header"))).toBe(plainCollapsedHeight);
@@ -908,8 +909,8 @@ describe("CollapsingHeader — back affordance", () => {
       expect(backCollapsed.getAllByText("Coupons")).toHaveLength(2);
     });
 
-    it("keeps the expanded editorial block clear of the nav row it now sits under", () => {
-      const { getByTestId } = render(
+    it("keeps the expanded editorial block clear of the nav row it now sits under", async () => {
+      const { getByTestId } = await render(
         <CollapsingHeader
           title="Gift cards"
           eyebrow="MARKETING"
@@ -930,8 +931,8 @@ describe("CollapsingHeader — back affordance", () => {
   });
 
   describe("leadingSlot", () => {
-    it("renders an arbitrary leading control when no onBack is given", () => {
-      const { getByText, queryByLabelText } = render(
+    it("renders an arbitrary leading control when no onBack is given", async () => {
+      const { getByText, queryByLabelText } = await render(
         <CollapsingHeader
           title="Coupons"
           leadingSlot={<RNText>Close</RNText>}
@@ -952,8 +953,8 @@ describe("CollapsingHeader — back affordance", () => {
      * accessibility size takes the title column's width to zero — exactly
      * what shipped once on Orders' "Inbox".
      */
-    it("shrinks the leading slot rather than the title, and floors it at the touch target", () => {
-      const { getByTestId } = render(
+    it("shrinks the leading slot rather than the title, and floors it at the touch target", async () => {
+      const { getByTestId } = await render(
         <CollapsingHeader
           title="Coupons"
           leadingSlot={<RNText maxFontSizeMultiplier={MAX_FONT_SCALE}>Close</RNText>}
@@ -970,8 +971,8 @@ describe("CollapsingHeader — back affordance", () => {
     // Documented precedence, asserted: `onBack` is the common case and the
     // one the rollout uses, so a screen that accidentally passes both gets
     // the back chevron rather than two stacked leading controls.
-    it("is ignored when onBack is set", () => {
-      const { getByLabelText, queryByText } = render(
+    it("is ignored when onBack is set", async () => {
+      const { getByLabelText, queryByText } = await render(
         <CollapsingHeader
           title="Coupons"
           onBack={jest.fn()}

@@ -7,32 +7,32 @@ import { BODY_FONT_FAMILY } from "@/lib/fonts";
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 
 describe("FieldInput", () => {
-  it("renders its label and value and reports changes", () => {
+  it("renders its label and value and reports changes", async () => {
     const onChangeText = jest.fn();
-    const { getByLabelText, getByText } = render(
+    const { getByLabelText, getByText } = await render(
       <FieldInput label="Title" value="Hat" onChangeText={onChangeText} accessibilityLabel="Title" />,
     );
     expect(getByText("Title")).toBeTruthy();
-    fireEvent.changeText(getByLabelText("Title"), "Cap");
+    await fireEvent.changeText(getByLabelText("Title"), "Cap");
     expect(onChangeText).toHaveBeenCalledWith("Cap");
   });
 
-  it("fires onBlur", () => {
+  it("fires onBlur", async () => {
     const onBlur = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText } = await render(
       <FieldInput value="x" onChangeText={() => {}} onBlur={onBlur} accessibilityLabel="F" />,
     );
-    fireEvent(getByLabelText("F"), "blur");
+    await fireEvent(getByLabelText("F"), "blur");
     expect(onBlur).toHaveBeenCalled();
   });
 
-  it("FieldLabel renders caption text", () => {
-    const { getByText } = render(<FieldLabel label="SKU" />);
+  it("FieldLabel renders caption text", async () => {
+    const { getByText } = await render(<FieldLabel label="SKU" />);
     expect(getByText("SKU")).toBeTruthy();
   });
 
-  it("renders input text at the app's 17pt body baseline in the SAME family <Text preset=\"body\"> renders through — not theme.fonts.sans, the OS system font (task 10)", () => {
-    const { getByLabelText } = render(
+  it("renders input text at the app's 17pt body baseline in the SAME family <Text preset=\"body\"> renders through — not theme.fonts.sans, the OS system font (task 10)", async () => {
+    const { getByLabelText } = await render(
       <FieldInput value="x" onChangeText={() => {}} accessibilityLabel="F" />,
     );
     const style = StyleSheet.flatten(getByLabelText("F").props.style);
@@ -44,8 +44,8 @@ describe("FieldInput", () => {
     expect(style.lineHeight).toBe(theme.text.body.lineHeight);
   });
 
-  it("keeps the box's 44pt minHeight — already on the baseline, not a defect this pass fixes (task 10)", () => {
-    const { getByLabelText } = render(
+  it("keeps the box's 44pt minHeight — already on the baseline, not a defect this pass fixes (task 10)", async () => {
+    const { getByLabelText } = await render(
       <FieldInput value="x" onChangeText={() => {}} accessibilityLabel="F" />,
     );
     const style = StyleSheet.flatten(getByLabelText("F").props.style);

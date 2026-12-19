@@ -144,6 +144,7 @@ import { CustomerRow } from "@/components/CustomerRow";
 import { theme } from "@/lib/theme";
 import { swipeRows, type Root } from "../test-utils/swipe-convention";
 import type { Customer } from "@repo/mobile-shared/api/types";
+import { composite } from "../test-utils/composite";
 
 function customer(over: Partial<Customer> = {}): Customer {
   return {
@@ -191,13 +192,13 @@ const NOPHONE = customer({
 
 let openURL: jest.SpyInstance;
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
   mockListCalls.length = 0;
   mockCustomers = [NAMED, NONAME, BLOCKED, NOPHONE];
   mockIsError = false;
   mockIsLoading = false;
-  openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+  openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true as never);
 });
 
 afterEach(() => {
@@ -205,8 +206,8 @@ afterEach(() => {
 });
 
 /** Opens the long-press menu on a given row. */
-function longPress(getByTestId: (id: string) => unknown, id: string) {
-  fireEvent(getByTestId(`customer-row-${id}`) as never, "longPress");
+async function longPress(getByTestId: (id: string) => unknown, id: string) {
+  await fireEvent(getByTestId(`customer-row-${id}`) as never, "longPress");
 }
 
 /** Every mounted `CustomerRow`, so its props can be read directly. */
@@ -227,8 +228,8 @@ function customerRow(root: Root, id: string) {
 }
 
 describe("Customers — header", () => {
-  it("titles the screen with the editorial collapsing header", () => {
-    const { getAllByText } = render(<CustomersScreen />);
+  it("titles the screen with the editorial collapsing header", async () => {
+    const { getAllByText } = await render(<CustomersScreen />);
     // CollapsingHeader mounts both the expanded and the collapsed layer.
     expect(getAllByText("Customers").length).toBeGreaterThan(0);
     expect(getAllByText("PEOPLE").length).toBeGreaterThan(0);
@@ -236,14 +237,14 @@ describe("Customers — header", () => {
 
   // Customers is a TAB ROOT: no `onBack`, no `leadingSlot`, therefore no nav
   // row and geometry identical to the other tab-root callers.
-  it("renders no back affordance and therefore no nav row", () => {
-    const { queryByTestId } = render(<CustomersScreen />);
+  it("renders no back affordance and therefore no nav row", async () => {
+    const { queryByTestId } = await render(<CustomersScreen />);
     expect(queryByTestId("collapsing-header-nav-row")).toBeNull();
     expect(queryByTestId("collapsing-header-leading")).toBeNull();
   });
 
-  it("drives the header from the list's own scroll offset", () => {
-    const { getByTestId } = render(<CustomersScreen />);
+  it("drives the header from the list's own scroll offset", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
     const list = getByTestId("customers-list");
     expect(list.props.onScroll).toBeTruthy();
     expect(list.props.scrollEventThrottle).toBe(16);
@@ -254,9 +255,9 @@ describe("Customers — header", () => {
     expect(list.props.ListHeaderComponent).toBeFalsy();
   });
 
-  it("keeps the Reviews link reachable from the header", () => {
-    const { getByLabelText } = render(<CustomersScreen />);
-    fireEvent.press(getByLabelText("View customer reviews"));
+  it("keeps the Reviews link reachable from the header", async () => {
+    const { getByLabelText } = await render(<CustomersScreen />);
+    await fireEvent.press(getByLabelText("View customer reviews"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/customers/reviews");
   });
 });
@@ -267,89 +268,89 @@ describe("Customers — long-press menu", () => {
   // `snapPoints` memoises on `items.length`, so a dropped item resizes the
   // sheet under the merchant's thumb. Illegal actions are DISABLED, never
   // dropped.
-  it("renders exactly four items on every customer shape", () => {
-    const { getByTestId, getAllByTestId, queryAllByTestId } = render(<CustomersScreen />);
+  it("renders exactly four items on every customer shape", async () => {
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await render(<CustomersScreen />);
 
     for (const id of ["c-named", "c-noname", "c-blocked"]) {
-      longPress(getByTestId, id);
+      await longPress(getByTestId, id);
       expect(getAllByTestId(/^action-sheet-item-/)).toHaveLength(4);
       for (const key of KEYS) expect(getByTestId(`action-sheet-item-${key}`)).toBeTruthy();
       // Close it before the next shape — `ActionSheet` only re-presents on a
       // false→true edge.
-      fireEvent.press(getByTestId("action-sheet-item-email"));
+      await fireEvent.press(getByTestId("action-sheet-item-email"));
       expect(queryAllByTestId(/^action-sheet-item-/)).toHaveLength(0);
     }
   });
 
-  it("disables Call when the customer has no phone, rather than dropping it", () => {
-    const { getByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-noname");
+  it("disables Call when the customer has no phone, rather than dropping it", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-noname");
     expect(getByTestId("action-sheet-item-call").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(getByTestId("action-sheet-item-call"));
+    await fireEvent.press(getByTestId("action-sheet-item-call"));
     expect(openURL).not.toHaveBeenCalled();
   });
 
   // The gate keys on the PHONE, not on "has no name" — a fixture set without
   // a named-but-phoneless customer cannot tell the two apart.
-  it("disables Call for a NAMED customer who simply has no phone", () => {
-    const { getByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-nophone");
+  it("disables Call for a NAMED customer who simply has no phone", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-nophone");
     expect(getByTestId("action-sheet-item-call").props.accessibilityState.disabled).toBe(true);
   });
 
-  it("opens tel: with the phone number when Call is enabled", () => {
-    const { getByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-named");
+  it("opens tel: with the phone number when Call is enabled", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-named");
     expect(getByTestId("action-sheet-item-call").props.accessibilityState.disabled).toBe(false);
-    fireEvent.press(getByTestId("action-sheet-item-call"));
+    await fireEvent.press(getByTestId("action-sheet-item-call"));
     // Spaces and punctuation stripped: `tel:(02) 9999 8888` is not a URL any
     // dialler accepts, and the merchant's own address book format is not the
     // app's to assume.
     expect(openURL).toHaveBeenCalledWith("tel:0299998888");
   });
 
-  it("opens mailto: for every customer — email is the one field they all have", () => {
-    const { getByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-noname");
+  it("opens mailto: for every customer — email is the one field they all have", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-noname");
     expect(getByTestId("action-sheet-item-email").props.accessibilityState.disabled).toBe(false);
-    fireEvent.press(getByTestId("action-sheet-item-email"));
+    await fireEvent.press(getByTestId("action-sheet-item-email"));
     expect(openURL).toHaveBeenCalledWith("mailto:mahesh.sangawar@gmail.com");
   });
 
-  it("disables Block on an already-blocked customer and enables Unblock", () => {
-    const { getByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-blocked");
+  it("disables Block on an already-blocked customer and enables Unblock", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-blocked");
     expect(getByTestId("action-sheet-item-block").props.accessibilityState.disabled).toBe(true);
     expect(getByTestId("action-sheet-item-unblock").props.accessibilityState.disabled).toBe(
       false,
     );
   });
 
-  it("disables Unblock on a customer who is not blocked", () => {
-    const { getByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-named");
+  it("disables Unblock on a customer who is not blocked", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-named");
     expect(getByTestId("action-sheet-item-unblock").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(getByTestId("action-sheet-item-unblock"));
+    await fireEvent.press(getByTestId("action-sheet-item-unblock"));
     expect(mockUnblock).not.toHaveBeenCalled();
   });
 
   // The action with a REQUIRED reason must never reach the API without one.
-  it("opens the reason sheet for Block and does NOT call the mutation on tap", () => {
-    const { getByTestId, getByLabelText } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-named");
-    fireEvent.press(getByTestId("action-sheet-item-block"));
+  it("opens the reason sheet for Block and does NOT call the mutation on tap", async () => {
+    const { getByTestId, getByLabelText } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-named");
+    await fireEvent.press(getByTestId("action-sheet-item-block"));
     expect(mockBlock).not.toHaveBeenCalled();
     // The sheet is armed and waiting for the reason.
     expect(getByTestId("block-sheet-customer")).toHaveTextContent("Ada Lovelace");
     expect(getByLabelText("Block customer").props.accessibilityState.disabled).toBe(true);
   });
 
-  it("sends the typed reason with the block once it is submitted", () => {
-    const { getByTestId, getByLabelText } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-named");
-    fireEvent.press(getByTestId("action-sheet-item-block"));
-    fireEvent.changeText(getByLabelText("Block reason"), "Repeated chargebacks");
-    fireEvent.press(getByLabelText("Block customer"));
+  it("sends the typed reason with the block once it is submitted", async () => {
+    const { getByTestId, getByLabelText } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-named");
+    await fireEvent.press(getByTestId("action-sheet-item-block"));
+    await fireEvent.changeText(getByLabelText("Block reason"), "Repeated chargebacks");
+    await fireEvent.press(getByLabelText("Block customer"));
     expect(mockBlock).toHaveBeenCalledTimes(1);
     expect(mockBlock.mock.calls[0][0]).toEqual({
       id: "c-named",
@@ -357,19 +358,19 @@ describe("Customers — long-press menu", () => {
     });
   });
 
-  it("fires Unblock directly (no body, idempotent)", () => {
-    const { getByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-blocked");
-    fireEvent.press(getByTestId("action-sheet-item-unblock"));
+  it("fires Unblock directly (no body, idempotent)", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-blocked");
+    await fireEvent.press(getByTestId("action-sheet-item-unblock"));
     expect(mockUnblock).toHaveBeenCalledTimes(1);
     expect(mockUnblock.mock.calls[0][0]).toBe("c-blocked");
   });
 
   // Tone → paint, so a tone swap is caught at the pixel and not only at the
   // prop. Block is the one destructive item here.
-  it("paints Block as the destructive item, not merely labels it", () => {
-    const { getByText, getByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-named");
+  it("paints Block as the destructive item, not merely labels it", async () => {
+    const { getByText, getByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-named");
     expect(StyleSheet.flatten(getByText("Block").props.style).color).toBe(theme.colors.danger);
     // Discriminating: a sibling in the same sheet is NOT painted danger.
     expect(StyleSheet.flatten(getByText("Email").props.style)?.color).not.toBe(
@@ -381,20 +382,20 @@ describe("Customers — long-press menu", () => {
   // no-name customer the title IS the email and there is no subtitle, so
   // asserting against a NAMED customer alone would pass against the exact
   // duplicate-email bug `customer-identity` was written to fix.
-  it("titles the sheet with the customer identity, not a duplicated email", () => {
-    const { getByTestId, getAllByText } = render(<CustomersScreen />);
+  it("titles the sheet with the customer identity, not a duplicated email", async () => {
+    const { getByTestId, getAllByText } = await render(<CustomersScreen />);
 
     // The row alone renders the email once (no subtitle for a no-name
     // customer). Opening the menu must add exactly one more — the title.
     const rowOnly = getAllByText("mahesh.sangawar@gmail.com").length;
-    longPress(getByTestId, "c-noname");
+    await longPress(getByTestId, "c-noname");
     expect(getAllByText("mahesh.sangawar@gmail.com")).toHaveLength(rowOnly + 1);
 
-    fireEvent.press(getByTestId("action-sheet-item-email"));
+    await fireEvent.press(getByTestId("action-sheet-item-email"));
     // A named customer is titled by their NAME; their email stays off the
     // sheet entirely.
     const beforeNamed = getAllByText("Ada Lovelace").length;
-    longPress(getByTestId, "c-named");
+    await longPress(getByTestId, "c-named");
     expect(getAllByText("Ada Lovelace")).toHaveLength(beforeNamed + 1);
   });
 });
@@ -406,65 +407,65 @@ describe("Customers — no swipe", () => {
    * constructive pair worth arming a row for. Asserted rather than assumed:
    * a later task adding a `SwipeRow` here has to justify it against this.
    */
-  it("mounts no SwipeRow on any row", () => {
-    const { UNSAFE_root } = render(<CustomersScreen />);
-    expect(swipeRows(UNSAFE_root)).toHaveLength(0);
+  it("mounts no SwipeRow on any row", async () => {
+    const { container: unsafeContainer } = await render(<CustomersScreen />);
+    expect(swipeRows(composite(unsafeContainer))).toHaveLength(0);
   });
 });
 
 describe("Customers — in-flight rows", () => {
-  it("suppresses long-press while that customer's own request is open", () => {
-    const { getByTestId, queryByTestId, UNSAFE_root } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-blocked");
-    fireEvent.press(getByTestId("action-sheet-item-unblock"));
+  it("suppresses long-press while that customer's own request is open", async () => {
+    const { getByTestId, queryByTestId, container: unsafeContainer } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-blocked");
+    await fireEvent.press(getByTestId("action-sheet-item-unblock"));
 
-    expect(customerRow(UNSAFE_root, "c-blocked")?.props.onLongPress).toBeUndefined();
-    longPress(getByTestId, "c-blocked");
+    expect(customerRow(composite(unsafeContainer), "c-blocked")?.props.onLongPress).toBeUndefined();
+    await longPress(getByTestId, "c-blocked");
     expect(queryByTestId("action-sheet-item-unblock")).toBeNull();
 
     // A DIFFERENT row is untouched — the guard is per row.
-    expect(customerRow(UNSAFE_root, "c-named")?.props.onLongPress).toBeDefined();
-    longPress(getByTestId, "c-named");
+    expect(customerRow(composite(unsafeContainer), "c-named")?.props.onLongPress).toBeDefined();
+    await longPress(getByTestId, "c-named");
     expect(getByTestId("action-sheet-item-block")).toBeTruthy();
   });
 
-  it("re-arms the row once the mutation settles", () => {
-    const { getByTestId, UNSAFE_root } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-blocked");
-    fireEvent.press(getByTestId("action-sheet-item-unblock"));
-    act(() => (mockUnblock.mock.calls[0][1].onSuccess as () => void)());
-    expect(customerRow(UNSAFE_root, "c-blocked")?.props.onLongPress).toBeDefined();
+  it("re-arms the row once the mutation settles", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-blocked");
+    await fireEvent.press(getByTestId("action-sheet-item-unblock"));
+    await act(() => (mockUnblock.mock.calls[0][1].onSuccess as () => void)());
+    expect(customerRow(composite(unsafeContainer), "c-blocked")?.props.onLongPress).toBeDefined();
   });
 
-  it("releases the row on failure too, so a failed action is retryable", () => {
-    const { getByTestId, UNSAFE_root } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-blocked");
-    fireEvent.press(getByTestId("action-sheet-item-unblock"));
-    act(() => (mockUnblock.mock.calls[0][1].onError as () => void)());
-    expect(customerRow(UNSAFE_root, "c-blocked")?.props.onLongPress).toBeDefined();
+  it("releases the row on failure too, so a failed action is retryable", async () => {
+    const { getByTestId, container: unsafeContainer } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-blocked");
+    await fireEvent.press(getByTestId("action-sheet-item-unblock"));
+    await act(() => (mockUnblock.mock.calls[0][1].onError as () => void)());
+    expect(customerRow(composite(unsafeContainer), "c-blocked")?.props.onLongPress).toBeDefined();
   });
 
   // `settleCallbacks` owns the haptics — the screen must not fire its own, or
   // every action buzzes twice.
-  it("fires the success and failure haptics exactly once each", () => {
-    const { getByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-blocked");
-    fireEvent.press(getByTestId("action-sheet-item-unblock"));
-    act(() => (mockUnblock.mock.calls[0][1].onSuccess as () => void)());
+  it("fires the success and failure haptics exactly once each", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-blocked");
+    await fireEvent.press(getByTestId("action-sheet-item-unblock"));
+    await act(() => (mockUnblock.mock.calls[0][1].onSuccess as () => void)());
     expect(adminHaptics.actionSucceeded).toHaveBeenCalledTimes(1);
 
-    longPress(getByTestId, "c-blocked");
-    fireEvent.press(getByTestId("action-sheet-item-unblock"));
-    act(() => (mockUnblock.mock.calls[1][1].onError as () => void)());
+    await longPress(getByTestId, "c-blocked");
+    await fireEvent.press(getByTestId("action-sheet-item-unblock"));
+    await act(() => (mockUnblock.mock.calls[1][1].onError as () => void)());
     expect(adminHaptics.actionFailed).toHaveBeenCalledTimes(1);
   });
 
   // No optimistic hide: `useBlockCustomer`/`useUnblockCustomer` invalidate
   // ["customers"], so the refetch is authoritative about this list's contents.
-  it("leaves the row on screen after Unblock", () => {
-    const { getByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-blocked");
-    fireEvent.press(getByTestId("action-sheet-item-unblock"));
+  it("leaves the row on screen after Unblock", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-blocked");
+    await fireEvent.press(getByTestId("action-sheet-item-unblock"));
     expect(getByTestId("customer-row-c-blocked")).toBeTruthy();
   });
 });
@@ -478,40 +479,40 @@ describe("Customers — in-flight rows", () => {
  * customer the merchant explicitly walked away from.
  */
 describe("Customers — the block target does not outlive its sheet", () => {
-  it("leaves nothing armed after a dismiss-without-submit", () => {
-    const { getByTestId, getByLabelText, queryByTestId } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-named");
-    fireEvent.press(getByTestId("action-sheet-item-block"));
+  it("leaves nothing armed after a dismiss-without-submit", async () => {
+    const { getByTestId, getByLabelText, queryByTestId } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-named");
+    await fireEvent.press(getByTestId("action-sheet-item-block"));
     expect(queryByTestId("block-sheet-customer")).not.toBeNull();
 
-    fireEvent.press(getByLabelText("Cancel"));
+    await fireEvent.press(getByLabelText("Cancel"));
     // The identity line is gone with the target.
     expect(queryByTestId("block-sheet-customer")).toBeNull();
   });
 
-  it("does not block the backed-out customer if the mounted submit is driven", () => {
-    const { getByTestId, getByLabelText } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-named");
-    fireEvent.press(getByTestId("action-sheet-item-block"));
-    fireEvent.press(getByLabelText("Cancel"));
+  it("does not block the backed-out customer if the mounted submit is driven", async () => {
+    const { getByTestId, getByLabelText } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-named");
+    await fireEvent.press(getByTestId("action-sheet-item-block"));
+    await fireEvent.press(getByLabelText("Cancel"));
 
-    fireEvent.changeText(getByLabelText("Block reason"), "leftover");
-    fireEvent.press(getByLabelText("Block customer"));
+    await fireEvent.changeText(getByLabelText("Block reason"), "leftover");
+    await fireEvent.press(getByLabelText("Block customer"));
     expect(mockBlock).not.toHaveBeenCalled();
   });
 
-  it("names B, not A, when Block is opened on a second customer", () => {
-    const { getByTestId, getByLabelText } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-named");
-    fireEvent.press(getByTestId("action-sheet-item-block"));
-    fireEvent.press(getByLabelText("Cancel"));
+  it("names B, not A, when Block is opened on a second customer", async () => {
+    const { getByTestId, getByLabelText } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-named");
+    await fireEvent.press(getByTestId("action-sheet-item-block"));
+    await fireEvent.press(getByLabelText("Cancel"));
 
-    longPress(getByTestId, "c-nophone");
-    fireEvent.press(getByTestId("action-sheet-item-block"));
+    await longPress(getByTestId, "c-nophone");
+    await fireEvent.press(getByTestId("action-sheet-item-block"));
     expect(getByTestId("block-sheet-customer")).toHaveTextContent("Alan Turing");
 
-    fireEvent.changeText(getByLabelText("Block reason"), "Fraud");
-    fireEvent.press(getByLabelText("Block customer"));
+    await fireEvent.changeText(getByLabelText("Block reason"), "Fraud");
+    await fireEvent.press(getByLabelText("Block customer"));
     expect(mockBlock.mock.calls[0][0]).toEqual({ id: "c-nophone", reason: "Fraud" });
   });
 });
@@ -519,39 +520,39 @@ describe("Customers — the block target does not outlive its sheet", () => {
 describe("Customers — the block error does not leak between customers", () => {
   const ERROR_COPY = "Couldn't block this customer. Try again.";
 
-  it("shows no error on first open, despite a sticky mutation error", () => {
-    const { getByTestId, queryByText } = render(<CustomersScreen />);
-    longPress(getByTestId, "c-named");
-    fireEvent.press(getByTestId("action-sheet-item-block"));
+  it("shows no error on first open, despite a sticky mutation error", async () => {
+    const { getByTestId, queryByText } = await render(<CustomersScreen />);
+    await longPress(getByTestId, "c-named");
+    await fireEvent.press(getByTestId("action-sheet-item-block"));
     expect(queryByText(ERROR_COPY)).toBeNull();
   });
 
-  it("keeps the sheet open on failure and clears the error for the NEXT customer", () => {
-    const { getByTestId, getByLabelText, getByText, queryByText } = render(<CustomersScreen />);
+  it("keeps the sheet open on failure and clears the error for the NEXT customer", async () => {
+    const { getByTestId, getByLabelText, getByText, queryByText } = await render(<CustomersScreen />);
 
-    longPress(getByTestId, "c-named");
-    fireEvent.press(getByTestId("action-sheet-item-block"));
-    fireEvent.changeText(getByLabelText("Block reason"), "Fraud");
-    fireEvent.press(getByLabelText("Block customer"));
-    act(() => (mockBlock.mock.calls[0][1].onError as () => void)());
+    await longPress(getByTestId, "c-named");
+    await fireEvent.press(getByTestId("action-sheet-item-block"));
+    await fireEvent.changeText(getByLabelText("Block reason"), "Fraud");
+    await fireEvent.press(getByLabelText("Block customer"));
+    await act(() => (mockBlock.mock.calls[0][1].onError as () => void)());
     expect(getByText(ERROR_COPY)).toBeTruthy();
 
-    fireEvent.press(getByLabelText("Cancel"));
-    longPress(getByTestId, "c-nophone");
-    fireEvent.press(getByTestId("action-sheet-item-block"));
+    await fireEvent.press(getByLabelText("Cancel"));
+    await longPress(getByTestId, "c-nophone");
+    await fireEvent.press(getByTestId("action-sheet-item-block"));
     expect(queryByText(ERROR_COPY)).toBeNull();
   });
 });
 
 describe("Customers — rows", () => {
-  it("opens the customer on tap", () => {
-    const { getByTestId } = render(<CustomersScreen />);
-    fireEvent.press(getByTestId("customer-row-c-named"));
+  it("opens the customer on tap", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
+    await fireEvent.press(getByTestId("customer-row-c-named"));
     expect(mockPush).toHaveBeenCalledWith("/(tabs)/customers/c-named");
   });
 
-  it("tells a screen-reader user the row has more actions", () => {
-    const { getByTestId } = render(<CustomersScreen />);
+  it("tells a screen-reader user the row has more actions", async () => {
+    const { getByTestId } = await render(<CustomersScreen />);
     expect(getByTestId("customer-row-c-named").props.accessibilityHint).toBe(
       "Long press for more actions",
     );
@@ -579,63 +580,63 @@ describe("Customers — surfacing a failed unblock", () => {
     return err;
   }
 
-  function failUnblock(root: ReturnType<typeof render>, error: unknown) {
-    longPress(root.getByTestId, "c-blocked");
-    fireEvent.press(root.getByTestId("action-sheet-item-unblock"));
-    act(() => (mockUnblock.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
+  async function failUnblock(root: Awaited<ReturnType<typeof render>>, error: unknown) {
+    await longPress(root.getByTestId, "c-blocked");
+    await fireEvent.press(root.getByTestId("action-sheet-item-unblock"));
+    await act(() => (mockUnblock.mock.calls.at(-1)?.[1].onError as (e: unknown) => void)(error));
   }
 
-  it("says nothing until something fails", () => {
-    const root = render(<CustomersScreen />);
-    longPress(root.getByTestId, "c-blocked");
-    fireEvent.press(root.getByTestId("action-sheet-item-unblock"));
+  it("says nothing until something fails", async () => {
+    const root = await render(<CustomersScreen />);
+    await longPress(root.getByTestId, "c-blocked");
+    await fireEvent.press(root.getByTestId("action-sheet-item-unblock"));
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
   // The whole point: this row looks unchanged either way, so the message IS
   // the difference between success and failure on this screen.
-  it("makes a failed unblock visibly different from a successful one", () => {
-    const root = render(<CustomersScreen />);
-    failUnblock(root, new TypeError("Network request failed"));
+  it("makes a failed unblock visibly different from a successful one", async () => {
+    const root = await render(<CustomersScreen />);
+    await failUnblock(root, new TypeError("Network request failed"));
     expect(root.getByTestId("action-failure-title")).toHaveTextContent(
       "Couldn't unblock this customer",
     );
   });
 
-  it("distinguishes an unreachable server from a refusal", () => {
-    const offline = render(<CustomersScreen />);
-    failUnblock(offline, new TypeError("Network request failed"));
+  it("distinguishes an unreachable server from a refusal", async () => {
+    const offline = await render(<CustomersScreen />);
+    await failUnblock(offline, new TypeError("Network request failed"));
     expect(offline.getByTestId("action-failure-detail")).toHaveTextContent(/reach the server/i);
 
-    const refused = render(<CustomersScreen />);
-    failUnblock(refused, apiError(403, "forbidden", "Forbidden"));
+    const refused = await render(<CustomersScreen />);
+    await failUnblock(refused, await apiError(403, "forbidden", "Forbidden"));
     expect(refused.getByTestId("action-failure-detail")).toHaveTextContent(/permission/i);
   });
 
-  it("keeps two failures down to one readable message", () => {
-    const root = render(<CustomersScreen />);
-    failUnblock(root, new Error("x"));
-    failUnblock(root, new Error("x"));
+  it("keeps two failures down to one readable message", async () => {
+    const root = await render(<CustomersScreen />);
+    await failUnblock(root, new Error("x"));
+    await failUnblock(root, new Error("x"));
     expect(root.getAllByTestId("action-failure-notice")).toHaveLength(1);
   });
 
-  it("clears itself on dismiss", () => {
-    const root = render(<CustomersScreen />);
-    failUnblock(root, new Error("x"));
-    fireEvent.press(root.getByTestId("action-failure-dismiss"));
+  it("clears itself on dismiss", async () => {
+    const root = await render(<CustomersScreen />);
+    await failUnblock(root, new Error("x"));
+    await fireEvent.press(root.getByTestId("action-failure-dismiss"));
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 
   // The BLOCK path keeps its own inline sheet error, which sits beside the
   // reason the merchant typed. It must not also raise the floating strip, or
   // the same failure is reported twice — once behind the open sheet.
-  it("leaves the block sheet's own inline error to the sheet", () => {
-    const root = render(<CustomersScreen />);
-    longPress(root.getByTestId, "c-named");
-    fireEvent.press(root.getByTestId("action-sheet-item-block"));
-    fireEvent.changeText(root.getByLabelText("Block reason"), "Fraud");
-    fireEvent.press(root.getByLabelText("Block customer"));
-    act(() => (mockBlock.mock.calls.at(-1)?.[1].onError as () => void)());
+  it("leaves the block sheet's own inline error to the sheet", async () => {
+    const root = await render(<CustomersScreen />);
+    await longPress(root.getByTestId, "c-named");
+    await fireEvent.press(root.getByTestId("action-sheet-item-block"));
+    await fireEvent.changeText(root.getByLabelText("Block reason"), "Fraud");
+    await fireEvent.press(root.getByLabelText("Block customer"));
+    await act(() => (mockBlock.mock.calls.at(-1)?.[1].onError as () => void)());
     expect(root.queryByTestId("action-failure-notice")).toBeNull();
   });
 });

@@ -186,6 +186,7 @@ import {
   type EmailLabelSheetHandle,
 } from "@/components/orders/EmailLabelSheet";
 import { theme } from "@/lib/theme";
+import { composite } from "../test-utils/composite";
 
 // Same TS2786 duplicate-`@types/react` dodge the sheets themselves use for
 // `BottomSheetScrollView`, whose real type is incompatible with
@@ -206,7 +207,7 @@ interface PresentableHandle {
 interface SheetCase {
   name: string;
   /** Fills the sheet in so its submit is armed, then presses it. */
-  submit: (utils: ReturnType<typeof render>) => void;
+  submit: (utils: Awaited<ReturnType<typeof render>>) => Promise<void>;
   render: (args: {
     isSubmitting: boolean;
     onSubmit: jest.Mock;
@@ -218,9 +219,9 @@ interface SheetCase {
 const cases: SheetCase[] = [
   {
     name: "BlockReasonSheet",
-    submit: ({ getByLabelText }) => {
-      fireEvent.changeText(getByLabelText("Block reason"), "Repeated chargebacks");
-      fireEvent.press(getByLabelText("Block customer"));
+    submit: async ({ getByLabelText }) => {
+      await fireEvent.changeText(getByLabelText("Block reason"), "Repeated chargebacks");
+      await fireEvent.press(getByLabelText("Block customer"));
     },
     render: ({ isSubmitting, onSubmit, onDismiss, ref }) => (
       <BlockReasonSheet
@@ -235,9 +236,9 @@ const cases: SheetCase[] = [
   },
   {
     name: "CancelReasonSheet",
-    submit: ({ getByLabelText }) => {
-      fireEvent.changeText(getByLabelText("Cancellation reason"), "Duplicate order");
-      fireEvent.press(getByLabelText("Cancel order"));
+    submit: async ({ getByLabelText }) => {
+      await fireEvent.changeText(getByLabelText("Cancellation reason"), "Duplicate order");
+      await fireEvent.press(getByLabelText("Cancel order"));
     },
     render: ({ isSubmitting, onSubmit, onDismiss, ref }) => (
       <CancelReasonSheet
@@ -253,8 +254,8 @@ const cases: SheetCase[] = [
   },
   {
     name: "RefundSheet",
-    submit: ({ getByLabelText }) => {
-      fireEvent.press(getByLabelText("Issue refund"));
+    submit: async ({ getByLabelText }) => {
+      await fireEvent.press(getByLabelText("Issue refund"));
     },
     render: ({ isSubmitting, onSubmit, onDismiss, ref }) => (
       <RefundSheet
@@ -271,9 +272,9 @@ const cases: SheetCase[] = [
   },
   {
     name: "EmailLabelSheet",
-    submit: ({ getByLabelText }) => {
-      fireEvent.changeText(getByLabelText("Recipient email"), "warehouse@example.com");
-      fireEvent.press(getByLabelText("Send label"));
+    submit: async ({ getByLabelText }) => {
+      await fireEvent.changeText(getByLabelText("Recipient email"), "warehouse@example.com");
+      await fireEvent.press(getByLabelText("Send label"));
     },
     render: ({ isSubmitting, onSubmit, onDismiss, ref }) => (
       <EmailLabelSheet
@@ -287,12 +288,12 @@ const cases: SheetCase[] = [
 ];
 
 describe.each(cases)("$name", ({ submit, render: renderSheet }) => {
-  function open(isSubmitting = false) {
+  async function open(isSubmitting = false) {
     const onSubmit = jest.fn();
     const onDismiss = jest.fn();
     const ref = createRef<PresentableHandle>();
-    const utils = render(renderSheet({ isSubmitting, onSubmit, onDismiss, ref }));
-    act(() => ref.current?.present());
+    const utils = await render(renderSheet({ isSubmitting, onSubmit, onDismiss, ref }));
+    await act(async () => ref.current?.present());
     return { ...utils, onSubmit, onDismiss, ref };
   }
 
@@ -305,16 +306,16 @@ describe.each(cases)("$name", ({ submit, render: renderSheet }) => {
    * Asserted on the SCROLL CONTAINER rather than on pixels because the
    * clipping is invisible above the fold — which is exactly why this shipped.
    */
-  it("puts the body in a scroll container so both actions stay reachable at any text size", () => {
-    const { UNSAFE_root } = open();
+  it("puts the body in a scroll container so both actions stay reachable at any text size", async () => {
+    const { container: unsafeContainer } = await open();
     // By TYPE, not testID: the mocked scroll view renders as a bare fragment,
     // so there is no host node to query — but the element and its props are
     // still in the tree.
-    const bodies = UNSAFE_root.findAllByType(ScrollBody);
+    const bodies = composite(unsafeContainer).findAllByType(ScrollBody);
     expect(bodies).toHaveLength(1);
 
     const style = StyleSheet.flatten(
-      (bodies[0].props as { contentContainerStyle?: unknown }).contentContainerStyle,
+      (bodies[0].props as { contentContainerStyle?: unknown }).contentContainerStyle as never,
     ) as { flex?: number; padding?: number; paddingBottom?: number } | undefined;
     // A flexed CONTENT container pins the content to the viewport height,
     // which is the very thing that clipped the buttons — the fix is worthless
@@ -331,8 +332,8 @@ describe.each(cases)("$name", ({ submit, render: renderSheet }) => {
    * container is `pointerEvents: "box-none"`), so a mis-tap over the list
    * behind it navigates away and discards what was typed.
    */
-  it("shields the screen behind it with a flat ink scrim", () => {
-    const { getByTestId } = open();
+  it("shields the screen behind it with a flat ink scrim", async () => {
+    const { getByTestId } = await open();
     const scrim = getByTestId("sheet-backdrop");
     const style = StyleSheet.flatten(scrim.props.style) as
       | { backgroundColor?: string }
@@ -343,9 +344,9 @@ describe.each(cases)("$name", ({ submit, render: renderSheet }) => {
     expect(style?.backgroundColor).toBe(theme.colors.overlay);
   });
 
-  it("closes on a backdrop tap without submitting anything", () => {
-    const { getByTestId, onDismiss, onSubmit } = open();
-    fireEvent.press(getByTestId("sheet-backdrop"));
+  it("closes on a backdrop tap without submitting anything", async () => {
+    const { getByTestId, onDismiss, onSubmit } = await open();
+    await fireEvent.press(getByTestId("sheet-backdrop"));
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(onSubmit).not.toHaveBeenCalled();
   });
@@ -356,31 +357,31 @@ describe.each(cases)("$name", ({ submit, render: renderSheet }) => {
    * that and land the mutation's settle handlers on a sheet whose target the
    * parent has already released.
    */
-  it("leaves the backdrop inert while a submit is in flight", () => {
-    const { getByTestId, onDismiss } = open(true);
-    fireEvent.press(getByTestId("sheet-backdrop"));
+  it("leaves the backdrop inert while a submit is in flight", async () => {
+    const { getByTestId, onDismiss } = await open(true);
+    await fireEvent.press(getByTestId("sheet-backdrop"));
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
-  it("cannot be swiped away while a submit is in flight", () => {
-    const { getByTestId, onDismiss } = open(true);
-    fireEvent.press(getByTestId("sheet-pan-down"));
+  it("cannot be swiped away while a submit is in flight", async () => {
+    const { getByTestId, onDismiss } = await open(true);
+    await fireEvent.press(getByTestId("sheet-pan-down"));
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
   // The gate above must be a gate, not a permanent lock: at rest the swipe is
   // still the fastest way out of the sheet.
-  it("can still be swiped away at rest", () => {
-    const { getByTestId, onDismiss } = open();
-    fireEvent.press(getByTestId("sheet-pan-down"));
+  it("can still be swiped away at rest", async () => {
+    const { getByTestId, onDismiss } = await open();
+    await fireEvent.press(getByTestId("sheet-pan-down"));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   // Layout and dismissal only — the submit contract each sheet already owns
   // is unchanged, and this asserts nothing was disturbed on the way past it.
-  it("still reaches its own submit", () => {
-    const utils = open();
-    submit(utils);
+  it("still reaches its own submit", async () => {
+    const utils = await open();
+    await submit(utils);
     expect(utils.onSubmit).toHaveBeenCalledTimes(1);
   });
 });

@@ -8,6 +8,7 @@ import {
   Alert,
   ActivityIndicator,
   StyleSheet,
+  type ScrollViewInstance,
 } from "react-native";
 import { Switch } from "@/components/ui/Switch";
 import { Package } from "lucide-react-native";
@@ -85,7 +86,7 @@ export default function ProductDetailScreen() {
   // it resolves a plain array — press state is tracked explicitly instead.
   const [savePressed, setSavePressed] = useState(false);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const { show: showCreatedBanner, dismiss: dismissCreatedBanner, registerSectionOffset, jumpTo } =
     useCreatedBanner(created, scrollViewRef);
 

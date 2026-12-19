@@ -449,6 +449,12 @@ export default $config({
       // Without the list, development would mail real customers.
       if (!emailAllowlist) throw new Error("development needs dev-recipients.json or DEV_RECIPIENTS: it is the mail allowlist");
     }
+    // MarketplaceAdmin reads the allowlist from SSM: inline (~200 bytes) it pushed that Lambda's
+    // environment past AWS's 4 KB once BILLING_WRITES_ENABLED was added. Not secret.
+    const emailAllowlistParam = emailAllowlist
+      ? new aws.ssm.Parameter("EmailRecipientAllowlist", { name: `${ssmPrefix}/email/recipient-allowlist`, type: "String", value: emailAllowlist })
+      : undefined;
+    if (emailAllowlistParam) adminRuntimeDependencies.push(emailAllowlistParam);
     // SES only sends from a verified identity, and each stage's account verifies its own domain.
     // Resend has mark8ly.com only, so a development fallback through Resend is refused.
     const sender = `noreply@${base}`;
@@ -975,8 +981,15 @@ export default $config({
       "MarketplaceAdmin",
       marketplaceBin,
       8087,
-      { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...provisionerEnvironment(process.env.MARK8LY_DEPLOY_PASS, stationWriter, shippitProvisioner), ...billingWritesEnv, MODE: "admin" },
-      { ...marketplaceSecrets, ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}) },
+      {
+        ...(({ EMAIL_RECIPIENT_ALLOWLIST: _inlineAllowlist, ...rest }) => (emailAllowlistParam ? rest : { ...rest, EMAIL_RECIPIENT_ALLOWLIST: _inlineAllowlist }))(lambdaEnv),
+        ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...provisionerEnvironment(process.env.MARK8LY_DEPLOY_PASS, stationWriter, shippitProvisioner), ...billingWritesEnv, MODE: "admin",
+      },
+      {
+        ...marketplaceSecrets,
+        ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}),
+        ...(emailAllowlistParam ? { EMAIL_RECIPIENT_ALLOWLIST: "email/recipient-allowlist" } : {}),
+      },
       { role: TESSERIX_CALLERS.marketplaceAdmin },
     );
     {

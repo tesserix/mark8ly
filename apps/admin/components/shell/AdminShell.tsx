@@ -153,7 +153,6 @@ const navigation: NavSection[] = [
       // Pages have moved into the Branding → Pages tab.
       { group: "Store", label: "Branding", href: "/settings/themes" },
       { group: "Store", label: "Domains", href: "/settings/domains" },
-      { group: "Store", label: "Assisted setup", href: "/settings/assisted-setup" },
       { group: "Selling", label: "Payments", href: "/settings/payments" },
       { group: "Selling", label: "Shipping", href: "/settings/shipping" },
       { group: "Selling", label: "In-store sales", href: "/settings/in-store" },
@@ -173,6 +172,7 @@ const navigation: NavSection[] = [
     icon: HelpCircle,
     children: [
       { label: "Tickets", href: "/support/tickets" },
+      { label: "Assisted setup", href: "/support/assisted-setup" },
       { label: "Help Center", href: "/support/help" },
       ...(publicConfig.platformSupportEnabled
         ? [{ label: "Platform support", href: "/support/platform" }]
@@ -685,8 +685,8 @@ function getPageTitle(pathname: string | null): {
   if (pathname.startsWith("/settings/testimonial")) {
     return { eyebrow: "Account", title: "Your testimonial" };
   }
-  if (pathname.startsWith("/settings/assisted-setup")) {
-    return { eyebrow: "Store", title: "Assisted setup" };
+  if (pathname.startsWith("/support/assisted-setup")) {
+    return { eyebrow: "Support", title: "Assisted setup" };
   }
   if (pathname.startsWith("/settings/domains")) {
     return { eyebrow: "Settings", title: "Custom Domains" };

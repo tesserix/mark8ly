@@ -102,17 +102,25 @@ func (r *fakeRepo) MarkUploaded(_ context.Context, rid, id string, size, maxTota
 	return true, nil
 }
 func (r *fakeRepo) DeleteFile(_ context.Context, _, id string) error { delete(r.files, id); return nil }
-func (r *fakeRepo) Submit(_ context.Context, id, note, v, by string, at time.Time) (bool, error) {
+func (r *fakeRepo) Submit(_ context.Context, req Request, note, v, by string, at time.Time) (bool, error) {
 	for _, q := range r.reqs {
-		if q.ID == id && q.Status == StatusDraft {
+		if q.ID == req.ID && q.TenantID == req.TenantID && q.StoreID == req.StoreID && q.Status == StatusDraft {
+			q.ConsentBy, q.ConsentVersion = by, ConsentVersion
 			q.Status, q.MerchantNote, q.RequestedAt = StatusRequested, note, &at
 			return true, nil
 		}
 	}
 	return false, nil
 }
-func (r *fakeRepo) MarkSlackNotified(context.Context, string, time.Time) error {
-	r.notified = true
+func (r *fakeRepo) ClaimNotice(ctx context.Context, id string) (*Notice, error) {
+	if r.notified || id == "" {
+		return nil, nil
+	}
+	files, _ := r.ListFiles(ctx, id)
+	return &Notice{RequestID: id, DataFiles: len(files)}, nil
+}
+func (r *fakeRepo) FinishNotice(_ context.Context, _ Notice, delivered bool) error {
+	r.notified = delivered
 	return nil
 }
 func (r *fakeRepo) StoreInfo(context.Context, string) (StoreInfo, error) {
@@ -429,4 +437,35 @@ func TestCompleteRefusedWhenRealSizesExceedTheRequestCap(t *testing.T) {
 		}
 	}
 	require.NotNil(t, last)
+}
+
+func TestSubmitRetryReturnsOriginalOnlyForSameOwnerAndPayload(t *testing.T) {
+	s, _, _, n := setup()
+	ctx := context.Background()
+	first, err := s.Submit(ctx, "t1", "s1", "u1", "help", true)
+	require.NoError(t, err)
+	replay, err := s.Submit(ctx, "t1", "s1", "u1", " help ", true)
+	require.NoError(t, err)
+	require.Equal(t, first.ID, replay.ID)
+	require.Len(t, n.calls, 1)
+	_, err = s.Submit(ctx, "t1", "s1", "u2", "help", true)
+	require.ErrorIs(t, err, apperrors.ErrInvalidTransition)
+	_, err = s.Submit(ctx, "t2", "s1", "u1", "help", true)
+	require.ErrorIs(t, err, apperrors.ErrNotFound)
+	_, err = s.Submit(ctx, "t1", "s1", "u1", "help", false)
+	require.Error(t, err)
+}
+
+func TestSlackNoticeLinksAndAccessRules(t *testing.T) {
+	var message, key string
+	post := func(_ context.Context, k, m string) error { message, key = m, k; return nil }
+	n := NewSlackNotifier(post, "production")
+	require.NoError(t, n.Notify(context.Background(), Notice{TenantID: "tenant", StoreID: "store", RequestID: "req", DataFiles: 6, ImageFiles: 10}))
+	require.Contains(t, key, "tenant")
+	require.Contains(t, message, "https://console.tesserix.app/mark8ly/onboarding-assistance/req")
+	require.Contains(t, message, "30 days")
+	require.Contains(t, message, "Payments")
+	require.NoError(t, NewSlackNotifier(post, "development").Notify(context.Background(), Notice{RequestID: "req"}))
+	require.Contains(t, message, "/req?environment=development")
+	require.Contains(t, message, "development")
 }

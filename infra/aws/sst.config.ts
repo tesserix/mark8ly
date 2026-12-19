@@ -40,15 +40,6 @@ const TESSERIX_CALLERS = {
   backendTask: "mark8ly-production-backend-task",
 };
 
-// Tesserix platform-api (console operators) calls MarketplaceAdmin's platform routes over IAM:
-// its pinned role signs the request and sends the operator's Cognito access token. Production
-// only; the Go code (platformauth) reads these as PLATFORM_* env vars on that one function.
-const TESSERIX_FEDERATION = {
-  callerRoleArn: "arn:aws:iam::916521377677:role/tesserix-platform-api",
-  issuer: "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_HNHkFDM1t",
-  clientId: "h9m4eev3qhsjr3kgamlv20aim",
-};
-
 export default $config({
   app(input) {
     const stage = input?.stage ?? "";
@@ -112,6 +103,8 @@ export default $config({
     });
     const { buildVersion } = await import("../../scripts/cli-release/version.mjs");
     const { readFileSync } = await import("node:fs");
+    // Non-secret identity pins shared with the restricted development verifier.
+    const TESSERIX_FEDERATION = JSON.parse(readFileSync(`${$cli.paths.root}/../../packages/platformauth/console-identity.json`, "utf8"));
     const releaseRevision = (await import("node:child_process")).execFileSync("git", ["describe", "--always", "--dirty", "--abbrev=40"], { encoding: "utf8" }).trim();
     const cliProtocol = JSON.parse(readFileSync(`${$cli.paths.root}/../../cli/internal/command/protocol.json`, "utf8"));
     const cliChannel = prod ? "production" : "development";
@@ -739,6 +732,11 @@ export default $config({
         }
       : {};
 
+    // Opt in only after provisioning the development support webhook. Only
+    // the worker needs access. A missing configured secret must fail deployment.
+    const assistanceSecret = !prod && process.env.DEV_ASSISTED_NOTICES === "true"
+      ? await aws.secretsmanager.getSecret({ name: "/mark8ly/development/slack/assisted-onboarding" })
+      : undefined;
     const backend = new sst.aws.Service("Backend", {
       cluster,
       // The workers container runs in admin mode: domain SSL checks and the white-label cron.
@@ -780,6 +778,7 @@ export default $config({
             ...billingWritesEnv,
             MODE: "admin",
             RUN_WORKERS: "true",
+            ASSISTED_ONBOARDING_STAGE: stage,
             MAIL_EVENTS_QUEUE_URL: mailEventsQueue.url,
             // GKE ran tracking sync (2 min), refund sweep (5 min) and stock-hold sweep (hourly)
             // as CronJobs; this one task runs them instead. Keep the task count at one.
@@ -792,7 +791,10 @@ export default $config({
             MARKETPLACE_API_URL: "http://localhost:8087",
             AUTH_BFF_URL: "http://localhost:8087",
           },
-          ssm: asTaskSsm(marketplaceSecrets),
+          ssm: asTaskSsm({
+            ...marketplaceSecrets,
+            ...(assistanceSecret ? { ASSISTED_ONBOARDING_SLACK_WEBHOOK_URL: assistanceSecret.arn } : {}),
+          }),
         },
       ],
     }, { dependsOn: shippingConfigDependencies });
@@ -811,6 +813,8 @@ export default $config({
       architecture: "arm64",
       image: maintenanceImage,
       command: ["/usr/local/bin/migrate", "up"],
+      // Production already runs 207. Fail closed before applying pending migrations.
+      ...(prod ? { environment: { MIGRATION_MIN_VERSION: "207" } } : {}),
       ssm: { DATABASE_URL: migratorParam.arn },
     });
     new sst.aws.Task("PlatformMigrate", {
@@ -915,7 +919,7 @@ export default $config({
           TRUSTED_PROXY_CIDRS: "127.0.0.1/32,::1/128",
           TRUSTED_VIEWER_IP_HEADER: "true",
           AWS_LWA_READINESS_CHECK_PATH: "/health",
-          ...lambdaSsm(ssmPrefix, secrets, shippitManual.enabled),
+          ...lambdaSsm(ssmPrefix, secrets, shippitManual.enabled || name === "MarketplaceAdmin"),
         },
         permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
         ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
@@ -958,13 +962,11 @@ export default $config({
     };
     // Federation env goes on this function only (never lambdaEnv/marketplaceEnv): the Go code refuses
     // to start with the role set outside Lambda, and the ECS backend serves the same routes over HTTP.
-    const federationEnv: Record<string, string> = prod
-      ? {
-          PLATFORM_FEDERATION_ROLE_ARN: TESSERIX_FEDERATION.callerRoleArn,
-          PLATFORM_COGNITO_ISSUER: TESSERIX_FEDERATION.issuer,
-          PLATFORM_COGNITO_CLIENT_ID: TESSERIX_FEDERATION.clientId,
-        }
-      : {};
+    const federationEnv: Record<string, string> = prod ? {
+      PLATFORM_FEDERATION_ROLE_ARN: TESSERIX_FEDERATION.callerRoleArn,
+      PLATFORM_COGNITO_ISSUER: TESSERIX_FEDERATION.issuer,
+      PLATFORM_COGNITO_CLIENT_ID: TESSERIX_FEDERATION.clientId,
+    } : { DEV_ASSISTANCE: "1" };
     // Do not rename this function: a new name replaces it and its URL, which leaves the sites unbuilt
     // at `sst diff` and breaks the targeted migration deploy. Tesserix references its generated ARN.
     const marketplaceAdmin = api(
@@ -975,7 +977,7 @@ export default $config({
       { ...marketplaceSecrets, ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}) },
       { role: TESSERIX_CALLERS.marketplaceAdmin },
     );
-    if (prod) {
+    {
       // Resource-policy half of the cross-account call, same conditions as tesserix-home's
       // crossAccountUrlGrants: InvokeFunction only via the URL, so the role cannot hand the Invoke
       // API a made-up function-URL event.

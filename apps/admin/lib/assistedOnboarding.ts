@@ -26,6 +26,7 @@ export interface AssistedFile {
 }
 
 export interface AssistedRequest {
+  id?: string;
   status: AssistedStatus;
   note: string;
   requested_at?: string;

@@ -3554,7 +3554,7 @@
     ]
   },
   "assistedSubmitBody": {
-    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:122",
+    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:123",
     "fields": [
       {
         "name": "note",
@@ -3571,7 +3571,7 @@
     ]
   },
   "assistedUploadBody": {
-    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:77",
+    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:78",
     "fields": [
       {
         "name": "path",

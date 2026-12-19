@@ -2,6 +2,7 @@ package platformauth
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -86,10 +87,11 @@ type IAMConfig struct {
 
 // IAMAuth identifies platform-api and the operator it acts for.
 type IAMAuth struct {
-	callerRoleARN string
-	clientID      string
-	verifier      *oidc.IDTokenVerifier
-	machineGETs   []string
+	onboardingOnly bool
+	callerRoleARN  string
+	clientID       string
+	verifier       *oidc.IDTokenVerifier
+	machineGETs    []string
 }
 
 var (
@@ -125,6 +127,12 @@ func NewIAMAuth(ctx context.Context, cfg IAMConfig) (*IAMAuth, error) {
 	}, nil
 }
 
+// These public identifiers are shared with SST to keep the Lambda environment
+// below 4 KiB. This does not include credentials or key material.
+//
+//go:embed console-identity.json
+var consoleIdentity []byte
+
 // IAMAuthFromEnv builds the IAMAuth from PLATFORM_FEDERATION_ROLE_ARN,
 // PLATFORM_COGNITO_ISSUER and PLATFORM_COGNITO_CLIENT_ID. An unset role
 // returns (nil, nil): the surface is not configured and refuses everything. A role without both Cognito
@@ -132,6 +140,20 @@ func NewIAMAuth(ctx context.Context, cfg IAMConfig) (*IAMAuth, error) {
 // is a role set outside Lambda: see the SECURITY comment above.
 func IAMAuthFromEnv(ctx context.Context) (*IAMAuth, error) {
 	role := strings.TrimSpace(os.Getenv(EnvFederationRoleARN))
+	if os.Getenv("DEV_ASSISTANCE") == "1" {
+		if role != "" || !strings.HasPrefix(os.Getenv("AWS_LAMBDA_FUNCTION_NAME"), "mark8ly-development-MarketplaceAdminFunction-") {
+			return nil, errors.New("platformauth: development assistance requires an isolated development admin Lambda")
+		}
+		var pins struct{ CallerRoleARN, Issuer, ClientID string }
+		if err := json.Unmarshal(consoleIdentity, &pins); err != nil {
+			return nil, err
+		}
+		iam, err := NewIAMAuth(ctx, IAMConfig{CallerRoleARN: pins.CallerRoleARN, Issuer: pins.Issuer, ClientID: pins.ClientID})
+		if err != nil {
+			return nil, err
+		}
+		return iam.OnboardingOnly(), nil
+	}
 	if role == "" {
 		return nil, nil
 	}
@@ -144,6 +166,24 @@ func IAMAuthFromEnv(ctx context.Context) (*IAMAuth, error) {
 		ClientID:      strings.TrimSpace(os.Getenv(EnvCognitoClientID)),
 		MachineGETs:   DefaultMachineGETs,
 	})
+}
+
+// OnboardingOnly restricts development federation to human operators working
+// on the marketplace assistance queue. Other platform surfaces remain closed.
+func (a IAMAuth) OnboardingOnly() *IAMAuth {
+	a.onboardingOnly = true
+	a.machineGETs = nil
+	return &a
+}
+
+func onboardingCapability(method, path string) string {
+	switch CapabilityKey(method, path) {
+	case "GET " + MountPrefix + "/admin/onboarding-requests", "GET " + MountPrefix + "/admin/onboarding-requests/:id":
+		return "support"
+	case "GET " + MountPrefix + "/admin/onboarding-requests/:id/files/:fileId/download", "POST " + MountPrefix + "/admin/onboarding-requests/:id/status":
+		return "respond"
+	}
+	return ""
 }
 
 // identify authenticates an IAM request and returns the operator and
@@ -174,6 +214,10 @@ func (a *IAMAuth) identify(c *gin.Context, requestContext string, logger *slog.L
 	sub, caps, err := a.verifyOperator(c.Request.Context(), raw)
 	if err != nil {
 		reject(c, logger, "operator token: "+err.Error())
+		return "", "", false
+	}
+	if a.onboardingOnly && (capability == "" || capability != onboardingCapability(c.Request.Method, c.FullPath()) || !slices.Contains(caps, "platform")) {
+		abort(c, http.StatusForbidden, "capability_insufficient", "development assistance access required")
 		return "", "", false
 	}
 	// The header names what the caller asks for; the token bounds it, so a

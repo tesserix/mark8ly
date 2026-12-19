@@ -30,6 +30,7 @@ type assistedFileResponse struct {
 }
 
 type assistedRequestResponse struct {
+	ID          string     `json:"id,omitempty"`
 	Status      string     `json:"status"`
 	Note        string     `json:"note"`
 	RequestedAt *time.Time `json:"requested_at,omitempty"`
@@ -47,7 +48,7 @@ func toAssistedFile(f assistedonboarding.File) assistedFileResponse {
 
 func toAssistedRequest(req *assistedonboarding.Request, files []assistedonboarding.File) assistedRequestResponse {
 	out := assistedRequestResponse{
-		Status: req.Status, Note: req.MerchantNote, RequestedAt: req.RequestedAt, CompletedAt: req.CompletedAt,
+		ID: req.ID, Status: req.Status, Note: req.MerchantNote, RequestedAt: req.RequestedAt, CompletedAt: req.CompletedAt,
 		FilesArchived: req.ArchivedAt != nil, FilesDeleted: req.PurgedAt != nil, Files: []assistedFileResponse{},
 	}
 	if req.CompletedAt != nil {

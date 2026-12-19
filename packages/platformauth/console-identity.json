@@ -1,0 +1,5 @@
+{
+  "callerRoleArn": "arn:aws:iam::916521377677:role/tesserix-platform-api",
+  "issuer": "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_HNHkFDM1t",
+  "clientId": "h9m4eev3qhsjr3kgamlv20aim"
+}

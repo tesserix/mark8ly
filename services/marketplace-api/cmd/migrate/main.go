@@ -39,8 +39,19 @@ func main() {
 
 	switch os.Args[1] {
 	case "up":
+		minimum := os.Getenv("MIGRATION_MIN_VERSION")
+		if minimum != "" {
+			floor, err := strconv.ParseUint(minimum, 10, 32)
+			if err != nil {
+				fail("invalid MIGRATION_MIN_VERSION")
+			}
+			verifySchema(mig, uint(floor))
+		}
 		if err := mig.Up(); err != nil {
 			fail("up: %v", err)
+		}
+		if minimum != "" {
+			verifySchema(mig, marketplaceapi.ExpectedSchemaVersion)
 		}
 		fmt.Println("migrations applied")
 	case "down":
@@ -75,4 +86,22 @@ func usage() {
 func fail(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, format+"\n", args...)
 	os.Exit(1)
+}
+
+func verifySchema(mig *migrate.Migrator, minimum uint) {
+	version, dirty, err := mig.Version()
+	if err != nil {
+		fail("schema verification: %v", err)
+	}
+	fmt.Printf("version=%d dirty=%v\n", version, dirty)
+	if err := checkMigrationRange(version, dirty, minimum, marketplaceapi.ExpectedSchemaVersion); err != nil {
+		fail("%v", err)
+	}
+}
+
+func checkMigrationRange(version uint, dirty bool, minimum, maximum uint) error {
+	if dirty || version < minimum || version > maximum {
+		return fmt.Errorf("expected a clean schema between %d and %d, got %d dirty=%v", minimum, maximum, version, dirty)
+	}
+	return nil
 }

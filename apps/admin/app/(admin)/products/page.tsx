@@ -5,9 +5,11 @@ import { SafeLink } from "@/components/SafeLink";
 import { Plus } from "lucide-react";
 
 import { getServerSessionContext } from "@/lib/auth/serverSession";
+import { canView } from "@/lib/auth/page-access";
 import {
   listProducts,
   listCategories,
+  fetchAssistedStatus,
   type ListProductsQuery,
   type AdminStore,
 } from "@/lib/api/marketplace-api";
@@ -71,6 +73,10 @@ export default async function ProductsPage({
   };
   const hasActiveFilters = !!query.status || !!query.search;
   const isEmpty = products.length === 0;
+  const assistedStatus =
+    isEmpty && !hasActiveFilters && canView(role, "/support/assisted-setup")
+      ? await fetchAssistedStatus(currentStore.id, { userId, tenantId })
+      : null;
 
   const buildHref = (page: number) => {
     const p = new URLSearchParams();
@@ -130,6 +136,7 @@ export default async function ProductsPage({
         <ProductsListEmpty
           variant={hasActiveFilters ? "no-matches" : "no-products"}
           clearFiltersHref={hasActiveFilters ? "/products" : undefined}
+          assistedStatus={assistedStatus ?? undefined}
         />
       ) : (
         <>

@@ -8,11 +8,11 @@ export const MAX_DATA_BYTES = 10 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 export const CONSENT_TEXT =
-  "I confirm I am allowed to share these files, and I give the Mark8ly pre-sales and support team permission to view and download them to set up my store. I understand they are kept for 30 days after setup is completed, archived for 30 more days, and then permanently deleted.";
+  "I'm allowed to share these files, and I give the Mark8ly pre-sales and support team permission to view and download them to set up my store. I understand they are kept 30 days after setup is completed, archived 30 more days, then permanently deleted.";
 
 export const TEMPLATE_FILES = [
-  { file: "mark8ly-onboarding-template.xlsx", label: "Blank workbook", hint: "Fill this in: categories, products, SKUs, prices, warehouses, stock and discounts, with drop-downs and instructions" },
-  { file: "mark8ly-onboarding-example.xlsx", label: "Filled example", hint: "A finished sample to copy from. Do not upload it" },
+  { file: "mark8ly-onboarding-template.xlsx", label: "Blank workbook", hint: "Fill this in" },
+  { file: "mark8ly-onboarding-example.xlsx", label: "Filled example", hint: "A sample to copy from. Do not upload it" },
 ] as const;
 
 export type AssistedStatus = "none" | "draft" | "requested" | "in_progress" | "completed";
@@ -115,4 +115,12 @@ export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Dashboard card: until the store has products, or during its first RETAIN_DAYS days. */
+export function showDashboardAssistedCard(a: { hasProduct: boolean; createdAt?: string; now?: Date }): boolean {
+  if (!a.hasProduct) return true;
+  const created = a.createdAt ? Date.parse(a.createdAt) : NaN;
+  if (Number.isNaN(created)) return false;
+  return (a.now ?? new Date()).getTime() - created < RETAIN_DAYS * 86_400_000;
 }

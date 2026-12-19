@@ -740,7 +740,9 @@ export default $config({
     // the compiled catalog (its supported fallback).
     // Subscribe and cancel (#1318). Production only: cancellation reaches Stripe and the period
     // dates are saved at subscribe time; off, both answer 503 billing_writes_disabled.
-    const billingWritesEnv: Record<string, string> = prod ? { BILLING_WRITES_ENABLED: "true" } : {};
+    // On in development too: dev bills the Stripe test account, so merchants can test
+    // adding a card (keep-store) and plan changes end to end without real charges.
+    const billingWritesEnv: Record<string, string> = { BILLING_WRITES_ENABLED: "true" };
     const catalogEnv: Record<string, string> = tesserixUrl
       ? {
           CONSOLE_CATALOG_URL: `${tesserixUrl}/v1/plan-catalog`,
@@ -1371,6 +1373,37 @@ export default $config({
         { id: "total", expression: "SUM(METRICS())", label: "mark8ly Lambda errors", returnData: true },
       ],
     });
+    // Payment, webhook and billing failures: metric filters on the API's JSON log lines, summed
+    // over both API functions and the Backend task. Messages: scripts/log-alarms.mjs. What to do
+    // when one fires: docs/runbooks/alarms.md.
+    const { LOG_ALARMS, filterPattern } = await import("./scripts/log-alarms.mjs");
+    const apiLogGroups: Record<string, $util.Output<string>> = {
+      Admin: marketplaceAdmin.nodes.logGroup.apply((g) => g!.name),
+      Storefront: marketplaceStorefront.nodes.logGroup.apply((g) => g!.name),
+      Backend: backend.nodes.taskDefinition.containerDefinitions.apply(
+        (defs): string => JSON.parse(defs).find((c: { name: string }) => c.name === "marketplace-workers").logConfiguration.options["awslogs-group"],
+      ),
+    };
+    const opsNamespace = `mark8ly/${stage}`;
+    for (const a of LOG_ALARMS) {
+      for (const [source, logGroupName] of Object.entries(apiLogGroups)) {
+        new aws.cloudwatch.LogMetricFilter(`${a.metric}${source}`, {
+          logGroupName,
+          pattern: filterPattern(a.messages),
+          metricTransformation: { name: a.metric, namespace: opsNamespace, value: "1", unit: "Count" },
+        });
+      }
+      alarm(a.metric, a.description, {
+        namespace: opsNamespace,
+        metricName: a.metric,
+        statistic: "Sum",
+        comparisonOperator: "GreaterThanOrEqualToThreshold",
+        threshold: a.threshold,
+        period: a.period,
+        evaluationPeriods: 1,
+        treatMissingData: "notBreaching",
+      });
+    }
     // Production only. Development's Backend sleeps at zero tasks (dev-sleep.yml), and its
     // database is shared with other products, so its alarms belong to aws-foundation.
     if (prod) {

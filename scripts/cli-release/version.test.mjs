@@ -42,3 +42,29 @@ test("first production starts at 1.0.0, later sources increment patch, retries r
     "1.0.0",
   );
 });
+
+test("production lookup requests compact metadata and handles multiple pages", async () => {
+  const { publishedVersions } = await import("./version.mjs");
+  const releases = publishedVersions((command, args) => {
+    assert.equal(command, "gh");
+    assert.ok(args.includes("--paginate"));
+    assert.ok(args.includes("--jq"));
+    assert.match(args.at(-1), /tag_name, target_commitish/);
+    return (
+      '{"tag_name":"v1.2.4","target_commitish":"main"}\n' +
+      '{"tag_name":"v1.2.3","target_commitish":"' +
+      sha +
+      '"}\n'
+    );
+  });
+  assert.equal(nextProductionVersion("1.0.0-dev", releases, sha), "1.2.3");
+  assert.equal(
+    nextProductionVersion(
+      "1.0.0-dev",
+      publishedVersions(() => ""),
+      sha,
+    ),
+    "1.0.0",
+  );
+  assert.throws(() => publishedVersions(() => "{broken"));
+});

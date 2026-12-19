@@ -39,6 +39,25 @@ export function buildVersion(base, revision, channel, productionVersion) {
   return productionVersion;
 }
 
+// Keep release assets and descriptions out of the child process output buffer.
+export function publishedVersions(run = execFileSync) {
+  const lines = run(
+    "gh",
+    [
+      "api",
+      "repos/tesserix/mark8ly/releases",
+      "--paginate",
+      "--jq",
+      ".[] | select(.prerelease == false and .draft == false) | {tag_name, target_commitish}",
+    ],
+    { encoding: "utf8" },
+  );
+  return lines
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
 export function nextProductionVersion(base, releases, revision) {
   base = baseVersion(base);
   const published = releases.filter(
@@ -68,14 +87,7 @@ if (
   if (channel === "next-production") {
     if (!/^[a-f0-9]{40}$/.test(revision ?? ""))
       throw new Error("Expected full source revision");
-    const pages = JSON.parse(
-      execFileSync(
-        "gh",
-        ["api", "repos/tesserix/mark8ly/releases", "--paginate", "--slurp"],
-        { encoding: "utf8" },
-      ),
-    );
-    console.log(nextProductionVersion(version, pages.flat(), revision));
+    console.log(nextProductionVersion(version, publishedVersions(), revision));
   } else
     console.log(buildVersion(version, revision, channel, productionVersion));
 }

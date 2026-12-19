@@ -155,10 +155,10 @@ func loadOwnOrder(t *testing.T, db *gorm.DB, storeID string) ownOrderRow {
 	return o
 }
 
-func TestGetRates_OwnModeReturnsOnlyEnabledOwnOptions(t *testing.T) {
+func TestGetRates_ManualOnlyReturnsOnlyEnabledOwnOptions(t *testing.T) {
 	r := setupOwnRig(t)
 	std, _ := r.seedOwnOptions(t, r.store, nil)
-	r.setMode(t, r.store, "own")
+	r.dsvc.WithManualDelivery(true)
 
 	data := ratesData(t, ownPost(t, r.router(t, true), "/rates", rateRequestBody(r.variantID, 1)))
 	require.Len(t, data, 1)
@@ -168,33 +168,32 @@ func TestGetRates_OwnModeReturnsOnlyEnabledOwnOptions(t *testing.T) {
 	require.Equal(t, "2-3 days", data[0]["estimate"])
 	require.Equal(t, "100.00", data[0]["price"])
 	require.Equal(t, "USD", data[0]["currency_code"])
-	require.Zero(t, r.carrier.callCount(), "own mode must never call a carrier")
+	require.Zero(t, r.carrier.callCount(), "manual-only deployments must never call a carrier")
 }
 
-func TestGetRates_OwnModeNoEnabledOptionsIsEmpty(t *testing.T) {
+func TestGetRates_ManualOnlyNoEnabledOptionsIsEmpty(t *testing.T) {
 	r := setupOwnRig(t)
-	r.setMode(t, r.store, "own")
+	r.dsvc.WithManualDelivery(true)
 	require.Empty(t, ratesData(t, ownPost(t, r.router(t, true), "/rates", rateRequestBody(r.variantID, 1))))
 
-	// Delivery service not wired: own mode is "no options", never a carrier quote.
-	r.seedOwnOptions(t, r.store, nil)
-	require.Empty(t, ratesData(t, ownPost(t, r.router(t, false), "/rates", rateRequestBody(r.variantID, 1))))
 	require.Zero(t, r.carrier.callCount())
 }
 
-func TestGetRates_CarrierModeIgnoresOwnOptions(t *testing.T) {
+func TestGetRates_CarrierModeOffersManualAndCourierOptions(t *testing.T) {
 	r := setupOwnRig(t)
 	r.seedOwnOptions(t, r.store, nil)
 
 	data := ratesData(t, ownPost(t, r.router(t, true), "/rates", rateRequestBody(r.variantID, 1)))
-	require.Len(t, data, 1)
-	connection, _, service, decodeErr := shipping.DecodeSelection(data[0]["service"].(string))
+	require.Len(t, data, 2)
+	require.Equal(t, "own", data[0]["carrier"])
+	require.Equal(t, "100.00", data[0]["price"])
+	connection, _, service, decodeErr := shipping.DecodeSelection(data[1]["service"].(string))
 	require.NoError(t, decodeErr)
 	require.Equal(t, "delhivery", connection)
 	require.Equal(t, "Standard", service)
-	require.Equal(t, "delhivery", data[0]["carrier"])
-	require.Equal(t, "5.00", data[0]["price"])
-	_, hasName := data[0]["name"]
+	require.Equal(t, "delhivery", data[1]["carrier"])
+	require.Equal(t, "5.00", data[1]["price"])
+	_, hasName := data[1]["name"]
 	require.False(t, hasName, "carrier rows carry no own-option name")
 }
 
@@ -212,7 +211,8 @@ func TestGetRates_OwnModeFreeShippingThreshold(t *testing.T) {
 		want string
 	}{{9, "100.00"}, {10, "0.00"}, {14, "0.00"}} {
 		data := ratesData(t, ownPost(t, e, "/rates", rateRequestBody(r.variantID, tc.qty)))
-		require.Len(t, data, 1)
+		require.Len(t, data, 2)
+		require.Equal(t, "5.00", data[1]["price"], "manual threshold must not waive courier fees")
 		require.Equal(t, tc.want, data[0]["price"], "qty %d", tc.qty)
 	}
 
@@ -284,10 +284,7 @@ func TestHugeExponentAmountsAreRefusedQuickly(t *testing.T) {
 	require.Equal(t, "100.00", ratesData(t, timed("/rates", body))[0]["price"])
 }
 
-// Checkout's pre-address hint reads /shipping-options. An own-mode store
-// must be described by its enabled options, never by a carrier config it
-// still has on file.
-func TestGetOptions_OwnModeListsOwnOptionsNotCarriers(t *testing.T) {
+func TestGetOptions_ListsManualAndCarrierInBothModes(t *testing.T) {
 	r := setupOwnRig(t)
 	r.seedOwnOptions(t, r.store, nil)
 	e := r.router(t, true)
@@ -298,12 +295,14 @@ func TestGetOptions_OwnModeListsOwnOptionsNotCarriers(t *testing.T) {
 	}
 
 	data := get()
-	require.Len(t, data, 1)
-	require.Equal(t, "delhivery", data[0]["carrier"], "carrier mode is unchanged")
+	require.Len(t, data, 2)
+	require.Equal(t, "own", data[0]["carrier"])
+	require.Equal(t, "delhivery", data[1]["carrier"])
 
 	r.setMode(t, r.store, "own")
 	data = get()
-	require.Len(t, data, 1)
+	require.Len(t, data, 2)
+	require.Equal(t, "delhivery", data[1]["carrier"])
 	require.Equal(t, "own", data[0]["carrier"])
 	require.Equal(t, []any{"Standard"}, data[0]["services"], "enabled options only")
 	require.Equal(t, []any{r.store.CountryCode}, data[0]["supported_countries"])
@@ -369,7 +368,7 @@ func TestCheckout_RejectsForgedOwnService(t *testing.T) {
 			return "own:" + id
 		}},
 		{"malformed id", "own", true, func(*ownRig) string { return "own:not-a-uuid" }},
-		{"own option in carrier mode", "carrier", true, func(r *ownRig) string { return "own:" + r.standardID }},
+		{"disabled in carrier mode", "carrier", true, func(r *ownRig) string { return "own:" + r.expressID }},
 		{"carrier service in own mode", "own", true, func(*ownRig) string { return "standard" }},
 		{"delivery not wired", "own", false, func(r *ownRig) string { return "own:" + r.standardID }},
 	}
@@ -422,4 +421,43 @@ func TestGetOptions_CarrierCountriesFollowSupportedCountriesRow(t *testing.T) {
 	data = get()
 	require.Len(t, data, 1)
 	require.Empty(t, data[0]["supported_countries"], "carrier no longer listed for the country")
+}
+
+func TestManualPriceInCarrierCheckout(t *testing.T) {
+	for _, tc := range []struct {
+		name, price, want string
+		qty               int
+	}{
+		{"below", "7.95", "7.95", 9}, {"exact", "7.95", "0.00", 10}, {"above", "7.95", "0.00", 11}, {"always free", "0", "0.00", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := setupOwnRig(t)
+			opts, err := r.dsvc.ReplaceOptions(t.Context(), r.store.TenantID, r.store.ID, []delivery.OptionInput{{Name: "Standard", Price: ownDec(tc.price), Enabled: true}}, ownDec("100"))
+			require.NoError(t, err)
+			e := r.router(t, true)
+			rates := ratesData(t, ownPost(t, e, "/rates", rateRequestBody(r.variantID, tc.qty)))
+			require.Len(t, rates, 2)
+			require.Equal(t, tc.want, rates[0]["price"])
+			require.Equal(t, "5.00", rates[1]["price"])
+			body := ownCheckoutBody(r.variantID, "own:"+opts[0].ID, tc.qty)
+			body["shipping_total"] = "0.01"
+			body["subtotal"] = "9999.00"
+			rec := ownPost(t, e, "/checkout", body)
+			require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+			require.Equal(t, tc.want, loadOwnOrder(t, r.db, r.store.ID).ShippingTotal.StringFixed(2))
+		})
+	}
+}
+
+func TestManualOptionCannotBeUsedAbroad(t *testing.T) {
+	r := setupOwnRig(t)
+	id, _ := r.seedOwnOptions(t, r.store, ownDec("10"))
+	e := r.router(t, true)
+	quote := rateRequestBody(r.variantID, 1)
+	quote["ship_to"].(map[string]any)["country_code"] = "NZ"
+	require.Empty(t, ratesData(t, ownPost(t, e, "/rates", quote)))
+	body := ownCheckoutBody(r.variantID, "own:"+id, 1)
+	body["shipping_address"].(map[string]any)["country_code"] = "NZ"
+	require.Equal(t, http.StatusBadRequest, ownPost(t, e, "/checkout", body).Code)
+	require.Zero(t, r.carrier.callCount())
 }

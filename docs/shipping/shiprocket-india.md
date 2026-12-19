@@ -5,7 +5,7 @@ The development pilot uses a simulated Shiprocket connection. It runs the shippi
 ## Try it in development
 
 1. Open an Indian store using INR. Under **Settings → Shipping → Ships from**, check that the default warehouse has an Indian address, a six-digit PIN and a phone number. The Australian New Demo Store is intentionally ineligible.
-2. Under **Mark8ly shipping**, expand **Shiprocket · India domestic simulation**. Under **Your delivery options**, select **ShipEngine and connected couriers** or **Mark8ly couriers**, whichever appears. Stores with a real ShipStation account suppress simulated checkout rates.
+2. Under **Mark8ly shipping**, expand **Shiprocket · India domestic simulation**. Keep manual options enabled alongside the simulation. Stores with a real ShipStation account suppress simulated checkout rates.
 3. On the storefront, add a physical product with a positive weight. Use synthetic recipient details and a domestic address. Choose **Simulation · Shiprocket** and a courier service. Confirm the price and pay using a test method.
 4. Open the paid order under **Orders**. Keep the service selected at checkout. Generate a label and check the PDF watermark and simulated tracking number.
 5. Refresh tracking. The simulated sequence progresses from pending to in transit, out for delivery and delivered at one-minute intervals. To check cancellation, use another pending shipment before the first minute ends.

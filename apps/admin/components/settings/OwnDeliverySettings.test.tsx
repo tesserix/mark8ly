@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 
 import type { DeliverySettings } from "@/lib/api/delivery-api";
 
-const setShippingMode = vi.fn();
 const saveDeliveryOptions = vi.fn();
 const createCourier = vi.fn();
 const updateCourier = vi.fn();
@@ -12,7 +11,6 @@ const deleteCourier = vi.fn();
 const refresh = vi.fn();
 
 vi.mock("@/app/(admin)/settings/shipping/delivery-actions", () => ({
-  setShippingMode: (...a: unknown[]) => setShippingMode(...a),
   saveDeliveryOptions: (...a: unknown[]) => saveDeliveryOptions(...a),
   createCourier: (...a: unknown[]) => createCourier(...a),
   updateCourier: (...a: unknown[]) => updateCourier(...a),
@@ -23,7 +21,7 @@ vi.mock("@/components/feedback/Toaster", () => ({
   useToast: () => ({ toast: { success: vi.fn(), error: vi.fn() } }),
 }));
 
-import { ModeSwitch, OwnDeliverySettings } from "./OwnDeliverySettings";
+import { OwnDeliverySettings } from "./OwnDeliverySettings";
 
 function settings(o: Partial<DeliverySettings> = {}): DeliverySettings {
   return { mode: "own", free_shipping_min: null, options: [], couriers: [], ...o };
@@ -34,19 +32,8 @@ const opt = (i: number, enabled = true) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  setShippingMode.mockResolvedValue({ ok: true });
   saveDeliveryOptions.mockResolvedValue({ ok: true });
   createCourier.mockResolvedValue({ ok: true });
-});
-
-describe("ModeSwitch", () => {
-  it("shows the current mode and saves Own immediately", async () => {
-    const user = userEvent.setup();
-    render(<ModeSwitch mode="carrier" editable />);
-    expect(screen.getByLabelText("Mark8ly couriers")).toBeChecked();
-    await user.click(screen.getByLabelText("Own delivery"));
-    expect(setShippingMode).toHaveBeenCalledWith("own");
-  });
 });
 
 describe("OwnDeliverySettings", () => {
@@ -125,4 +112,15 @@ describe("OwnDeliverySettings", () => {
       screen.getByText("Buyers can't check out until at least one option is on."),
     ).toBeInTheDocument();
   });
+});
+
+it("saves a zero fee and a separate threshold without forcing a paid rate", async () => {
+  const user = userEvent.setup();
+  render(<OwnDeliverySettings settings={settings()} editable />);
+  await user.type(screen.getByLabelText("Option 1 price"), "0");
+  await user.type(screen.getByLabelText(/Free shipping minimum/), "100");
+  await user.click(screen.getByRole("button", { name: "Save options" }));
+  await waitFor(() => expect(saveDeliveryOptions).toHaveBeenCalledWith(
+    [expect.objectContaining({ price: "0", enabled: true })], "100",
+  ));
 });

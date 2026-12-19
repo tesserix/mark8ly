@@ -35,8 +35,8 @@ func NewShippingOptionsHandler(db *gorm.DB, logger *slog.Logger) *ShippingOption
 	return &ShippingOptionsHandler{db: db, logger: logger}
 }
 
-// WithDelivery wires the own-delivery settings so an own-mode store is
-// described by its own options, not by carrier configs it no longer uses.
+// WithDelivery lists the store’s enabled domestic delivery options
+// alongside eligible courier accounts.
 func (h *ShippingOptionsHandler) WithDelivery(svc *delivery.Service) *ShippingOptionsHandler {
 	h.delivery = svc
 	return h
@@ -88,25 +88,21 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		if h.logger != nil {
 			h.logger.Error("shipping_options: delivery settings lookup failed", "store_id", store.ID, "err", err)
 		}
-		c.JSON(http.StatusOK, gin.H{"data": []shippingOptionResponse{}})
+		c.JSON(http.StatusOK, gin.H{"data": ownOptions})
 		return
 	}
-	if settings.Mode == ownMode {
-		names := []string{}
-		for _, o := range settings.Options {
-			if o.Enabled {
-				names = append(names, o.Name)
-			}
+	names := []string{}
+	for _, o := range settings.Options {
+		if o.Enabled {
+			names = append(names, o.Name)
 		}
-		out := []shippingOptionResponse{}
-		if len(names) > 0 {
-			out = append(out, shippingOptionResponse{Carrier: ownCarrier, Services: names, SupportedCountries: []string{storeCountry}})
-		}
-		if settings.ManualDelivery {
-			c.JSON(http.StatusOK, gin.H{"data": out})
-			return
-		}
-		ownOptions = out
+	}
+	if len(names) > 0 {
+		ownOptions = append(ownOptions, shippingOptionResponse{Carrier: ownCarrier, Services: names, SupportedCountries: []string{storeCountry}})
+	}
+	if settings.ManualDelivery {
+		c.JSON(http.StatusOK, gin.H{"data": ownOptions})
+		return
 	}
 
 	// Pull every active carrier config for this store. We project the
@@ -119,7 +115,7 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 			h.logger.Error("shipping_options: query failed",
 				"store_id", store.ID, "err", err)
 		}
-		c.JSON(http.StatusOK, gin.H{"data": []shippingOptionResponse{}})
+		c.JSON(http.StatusOK, gin.H{"data": ownOptions})
 		return
 	}
 
@@ -136,11 +132,7 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 	}
 
 	out := ownOptions
-	managed := h.managed.Supports(store.CountryCode)
 	for _, cfg := range cfgs {
-		if !offerConnection(settings, managed, cfg.Provider) {
-			continue
-		}
 		services := serviceLevelsByCarrier[shipping.AdapterProvider(cfg.Provider)]
 		if services == nil {
 			services = []string{"standard"}

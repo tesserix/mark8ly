@@ -1068,10 +1068,8 @@ type shippingChoice struct {
 	OptionName, OptionEstimate *string
 }
 
-// calculateShipping prices the buyer's shipping_service by the store's
-// shipping mode. Own mode: only an enabled "own:<id>" option of this store,
-// at the seller's price, re-read here. Carrier mode: an "own:" value is
-// refused, anything else takes the carrier path unchanged.
+// Manual prices come from the current store's enabled options. An active
+// carrier is independently selectable unless the deployment is manual-only.
 func (h *CheckoutExtHandler) calculateShipping(
 	ctx context.Context,
 	store *stores.Store,
@@ -1087,17 +1085,14 @@ func (h *CheckoutExtHandler) calculateShipping(
 	if isOwn && !strings.EqualFold(store.CountryCode, req.ShippingAddress.CountryCode) && req.ShippingAddress.CountryCode != "" {
 		return decimal.Zero, shippingChoice{}, unavailable
 	}
-	if settings.ManualDelivery && !isOwn {
-		return decimal.Zero, shippingChoice{}, unavailable
-	}
-	if settings.Mode != ownMode || (strings.HasPrefix(req.ShippingService, "ship:v1:") && !isOwn) {
-		if isOwn {
+	if !isOwn {
+		if settings.ManualDelivery || (settings.Mode == ownMode && !strings.HasPrefix(req.ShippingService, "ship:v1:")) {
 			return decimal.Zero, shippingChoice{}, unavailable
 		}
 		price, carrier, err := h.calculateCarrierShipping(ctx, store, sc, req, settings)
 		return price, shippingChoice{Carrier: carrier}, err
 	}
-	if !isOwn || h.delivery == nil {
+	if h.delivery == nil {
 		return decimal.Zero, shippingChoice{}, unavailable
 	}
 	opt, err := h.delivery.EnabledOption(ctx, store.ID, optionID)
@@ -1139,11 +1134,7 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	var cfg carrierConfigRow
 	found := false
 	eligible := []carrierConfigRow{}
-	managed := h.managed.Supports(store.CountryCode)
 	for _, candidate := range configs {
-		if !offerConnection(settings, managed, candidate.Provider) {
-			continue
-		}
 		if candidate.Provider == "easyship" && selectedConnection != "easyship" {
 			continue
 		}
@@ -1163,6 +1154,11 @@ func (h *CheckoutExtHandler) calculateCarrierShipping(
 	}
 	if !found {
 		if len(configs) == 0 && len(sc.ShippingCarriers) == 0 && !h.managed.Supports(store.CountryCode) && selectedConnection == "" {
+			for _, option := range settings.Options {
+				if option.Enabled {
+					return decimal.Zero, "", apperrors.ValidationFailed("shipping_service", "select a delivery option")
+				}
+			}
 			return decimal.Zero, "", nil
 		}
 		return decimal.Zero, "", fmt.Errorf("select an available shipping service")

@@ -31,6 +31,11 @@ export function ShipStationExport({ storeId, orderId, easyship = false }: { stor
       {easyship ? (
         <p>Send the items and delivery details to Easyship without buying postage. Review the service, package and customs details in Easyship before buying a label. Record tracking below after dispatch.</p>
       ) : <p>Send the items, payment total and delivery details to ShipStation. This won’t buy postage or mark the order shipped.</p>}
+      {easyship && !result && (
+        <p className="break-words">
+          Easyship order reference <code>M8-{orderId}</code>. If you already sent this order, look up the reference in Easyship before retrying.
+        </p>
+      )}
       <button type="button" disabled={pending} onClick={send}
         className="rounded-md border border-border-subtle px-4 py-2 font-medium disabled:opacity-50">
         {pending ? `Checking ${provider}…` : result ? "Check or resend order" : `Send paid order to ${provider}`}

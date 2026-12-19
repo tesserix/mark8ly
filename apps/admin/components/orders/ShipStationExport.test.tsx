@@ -36,3 +36,10 @@ it("sends an Easyship draft only on merchant request", async () => {
   expect(exportStationOrder).toHaveBeenCalledWith("store", "order", true);
   expect(await screen.findByRole("status")).toHaveTextContent("ES123");
 });
+
+it("shows a stable Easyship lookup reference after reload without sending", () => {
+  vi.mocked(exportStationOrder).mockClear();
+  render(<ShipStationExport easyship storeId="store" orderId="abc" />);
+  expect(screen.getByText("M8-abc")).toBeVisible();
+  expect(exportStationOrder).not.toHaveBeenCalled();
+});

@@ -157,19 +157,20 @@ export function ShippingConfigForm({
           Credentials
         </legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="API key" htmlFor={`${provider}-api-key`}>
+          <Field label={easyship ? (mode === "test" ? "Easyship sandbox token" : "Easyship production token") : "API key"} htmlFor={`${provider}-api-key`}>
             <input
               id={`${provider}-api-key`}
               type="password"
               autoComplete="off"
               value={apiKey}
               onChange={(e) => { setReadiness(undefined); setApiKey(e.target.value); setSuccess(false); }}
-              placeholder={existing ? "Enter new key to replace" : "API key"}
+              placeholder={existing ? "Enter new key to replace" : easyship ? (mode === "test" ? "sand_…" : "prod_…") : "API key"}
               required={!existing}
               disabled={pending}
               aria-describedby={
                 [
                   provider === "shipengine" && "shipstation-key-help",
+                  easyship && "easyship-key-help",
                   existing?.api_key && `${provider}-api-key-hint`,
                 ].filter(Boolean).join(" ") || undefined
               }
@@ -198,10 +199,19 @@ export function ShippingConfigForm({
             )}
           </Field>
           {easyship && (
-            <div className="space-y-2 text-sm text-foreground-secondary">
-              <p>In <a className="underline" target="_blank" rel="noopener noreferrer" href="https://app.easyship.com/api-connections">Easyship APIs &amp; Webhooks</a>, create a connection for this store. Enable advanced rates (public.rate:read) and shipment read and write access.</p>
-              <p>{mode === "test" ? "Use the sandbox token (sand_). Rates are examples." : "Use the production token (prod_). Rate checks count toward your API allowance."}</p>
-              <p>Saving checks a sample rate. Active connections offer international delivery wherever your couriers return a rate. Export paid orders to Easyship to review customs and buy postage, then record tracking here.</p>
+            <div id="easyship-key-help" className="space-y-2 text-sm text-foreground-secondary">
+              <p className="font-medium text-foreground">
+                {mode === "test" ? "Test mode · Sample rates only" : "Live mode · Customers will see real rates"}
+              </p>
+              <ol className="list-decimal space-y-1 pl-5">
+                <li>Open <a className="underline" target="_blank" rel="noopener noreferrer" href="https://app.easyship.com/api-connections">Easyship APIs &amp; Webhooks</a> and select or create a connection for this store.</li>
+                <li>Under <strong>{mode === "test" ? "Sandbox" : "Production"}</strong>, enable Rates and shipment read and write access.</li>
+                <li>Paste the token starting with <code>{mode === "test" ? "sand_" : "prod_"}</code>. Confirm your pickup warehouse below.</li>
+              </ol>
+              <p>Saving checks a sample rate. {mode === "live" && "This counts toward your API allowance. "}You buy postage in Easyship.</p>
+              <Link className="inline-block underline" href="/support/help/easyship" target="_blank" rel="noopener noreferrer">
+                Connect Easyship and test one order
+              </Link>
             </div>
           )}
           {!station && !easyship && <Field label="Secret key" htmlFor={`${provider}-secret-key`}>
@@ -489,7 +499,11 @@ export function ShippingConfigForm({
       )}
       {success && (
         <div role="status" className="animate-in fade-in duration-300 rounded-md border border-[color:var(--moss-700)]/20 bg-[color:var(--moss-700)]/5 px-4 py-2.5 text-sm text-[color:var(--moss-700)]">
-          Configuration saved.
+          {easyship
+            ? isActive
+              ? "Easyship connected. Enter a delivery address at checkout to check available rates."
+              : "Easyship paused. Your token is saved and shoppers will no longer see these rates."
+            : "Configuration saved."}
         </div>
       )}
 
@@ -499,7 +513,7 @@ export function ShippingConfigForm({
           disabled={pending || ((station || easyship) && warehouses.length === 0) || (!apiKey.trim() && !existing)}
           className="rounded-md bg-[color:var(--ink-900)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
         >
-          {pending ? "Saving..." : "Save configuration"}
+          {pending ? "Saving..." : easyship && !existing ? "Connect Easyship" : "Save configuration"}
         </button>
       </div>
     </form>

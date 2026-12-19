@@ -64,4 +64,6 @@ Check the order confirmation and merchant new-order alert after payment. For tra
 
 If an email is missing, check the recipient, spam folder and notification preferences. Compare the carrier's scans with the order timeline. Record the order number, missing event and time for support. Avoid rebooking postage to trigger an email.
 
+For paid Easyship orders, follow [Connect Easyship and test one order](/support/help/easyship) to check the export reference and avoid duplicate shipments.
+
 Follow [Configuring Shipping](/support/help/shipping) for the checkout, ShipStation and delivery checks.

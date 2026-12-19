@@ -8,12 +8,7 @@ Use **Settings → Shipping** to choose where you deliver, what shoppers pay and
 
 ## Connect Easyship
 
-1. As store owner, choose carrier rates in **Settings → Shipping**. Add a pickup warehouse in your store country with a phone number and email. Check product weights and packed dimensions.
-2. In [Easyship APIs & Webhooks](https://app.easyship.com/api-connections), create a separate API connection for the store. Enable advanced rates (`public.rate:read`), shipment lookup (`public.shipment:read`) and shipment creation (`public.shipment:write`). Check your plan and API allowance first.
-3. Open **Easyship**, select the warehouse and paste the matching token. Development uses sandbox examples. Production uses live quotes. Saving checks rate access with a sample parcel. Leave the key blank on later edits to keep it.
-4. Enable **Active** when ready to offer domestic and international delivery. Test the destinations you plan to serve. Couriers, addresses, parcel details and account eligibility determine which services appear. Prices use the store currency. Import duties can be payable separately. Split warehouse orders need another delivery method.
-5. For a confirmed, paid Easyship order, choose **Send paid order to Easyship**. This creates an unpaid shipment. If the result is uncertain, search Easyship for the displayed reference before retrying. Review the selected courier, package, customs values, origin and tariff codes in Easyship. Buy the label there and arrange handover.
-6. After dispatch, record the courier and tracking number on the Mark8ly order. Manage cancellations and label refunds in Easyship. Tracking updates are manual.
+Follow [Connect Easyship and test one order](/support/help/easyship) to create an API connection, check sandbox permissions, quote delivery at checkout and export an unpaid shipment. The guide explains how to verify the result before buying postage.
 
 ## Shipping zones
 

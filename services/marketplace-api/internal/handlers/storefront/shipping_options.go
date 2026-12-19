@@ -91,7 +91,7 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 
 	ownOptions := []shippingOptionResponse{}
 	// Own delivery: one "own" entry naming the enabled options (the same
-	// names /shipping-rates already returns), never a carrier.
+	// names /shipping-rates already returns), alongside eligible connections.
 	settings, err := deliverySettings(ctx, h.delivery, store)
 	if err != nil {
 		if h.logger != nil {
@@ -111,7 +111,7 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		if len(names) > 0 {
 			out = append(out, shippingOptionResponse{Carrier: ownCarrier, Services: names, SupportedCountries: []string{storeCountry}})
 		}
-		if settings.ManualDelivery || !h.managed.Supports(store.CountryCode) {
+		if settings.ManualDelivery {
 			c.JSON(http.StatusOK, gin.H{"data": out})
 			return
 		}
@@ -133,17 +133,16 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 	}
 
 	out := ownOptions
+	managed := h.managed.Supports(store.CountryCode)
 	for _, cfg := range cfgs {
+		if !offerConnection(settings, managed, cfg.Provider) {
+			continue
+		}
 		services := serviceLevelsByCarrier[shipping.AdapterProvider(cfg.Provider)]
 		if services == nil {
 			services = []string{"standard"}
 		}
-		// Restrict the advertised destinations to the merchant's own
-		// store country — v1 only supports intra-country shipping
-		// (admin has no per-store ship-to-countries setting yet).
-		// Result: storefront's checkout locks the buyer's country to
-		// the store's country instead of letting them pick any of the
-		// carrier's regional capabilities.
+		// Easyship checks destination eligibility when it quotes the address.
 		countries := []string{}
 		if cfg.Provider == "easyship" {
 			countries = shipping.EasyshipCountries()

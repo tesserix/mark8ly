@@ -40,11 +40,11 @@ beforeEach(() => {
 // The submit button stays disabled until a NEW config has credentials, so
 // every save path here types one first.
 async function saveForm(user: ReturnType<typeof userEvent.setup>) {
-  const apiKey = screen.queryByLabelText(/api key/i);
+  const apiKey = screen.queryByLabelText(/api key|Easyship .* token/i);
   if (apiKey && (apiKey as HTMLInputElement).value === "") {
     await user.type(apiKey, "test-token-1234");
   }
-  await user.click(screen.getByRole("button", { name: /save configuration/i }));
+  await user.click(screen.getByRole("button", { name: /save configuration|connect easyship/i }));
 }
 
 // The form has several selects (mode, pickup window). Only ever assert on
@@ -203,5 +203,14 @@ it("checks ShipStation without saving or publishing, then allows explicit public
 it("offers Easyship account instructions without a second secret", () => {
   render(<ShippingConfigForm provider="easyship" warehouses={[warehouse()]} />);
   expect(screen.getByRole("link", {name:"Easyship APIs & Webhooks"})).toHaveAttribute("href","https://app.easyship.com/api-connections");
+  expect(screen.getByRole("link", { name: "Connect Easyship and test one order" })).toHaveAttribute("href", "/support/help/easyship");
   expect(screen.queryByLabelText("Secret key")).toBeNull();
+});
+
+it.each(["test", "live"] as const)("enables a new Easyship connection in %s mode", async (mode) => {
+  const user = userEvent.setup();
+  render(<ShippingConfigForm provider="easyship" easyshipMode={mode} warehouses={[warehouse()]} />);
+  expect(screen.getByRole("checkbox", {name: /Active/})).toBeChecked();
+  await saveForm(user);
+  expect(saveShippingConfig.mock.calls[0][1]).toMatchObject({mode, is_active: true});
 });

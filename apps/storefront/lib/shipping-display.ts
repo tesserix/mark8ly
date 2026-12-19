@@ -18,6 +18,12 @@ export function humanizeService(service: string): string {
   );
 }
 
+export function deliveryNote(rate: {provider?: string; international?: boolean}) {
+  return rate.provider === "easyship" && rate.international
+    ? "Import duties may apply separately."
+    : null;
+}
+
 export function rateLabel(rate: {
   service: string;
   name?: string;

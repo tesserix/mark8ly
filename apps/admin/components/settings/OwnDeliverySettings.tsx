@@ -401,16 +401,18 @@ function CouriersEditor({
 }
 
 export function OwnDeliverySettings({
+  hasEasyship = false,
   settings,
   editable,
 }: {
   settings: DeliverySettings;
   editable: boolean;
+  hasEasyship?: boolean;
 }) {
   const enabledCount = settings.options.filter((o) => o.enabled).length;
   return (
     <div className="space-y-8">
-      {enabledCount === 0 && (
+      {enabledCount === 0 && !hasEasyship && (
         <div
           role="status"
           className="rounded-md border border-[color:var(--signal,#B7410E)]/25 bg-[color:var(--signal,#B7410E)]/[0.04] px-4 py-3 text-sm text-[color:var(--ink-900)]"

@@ -54,7 +54,7 @@ func (h *ShippingSettingsHandler) prepareEasyship(c *gin.Context, store *stores.
 	origin := shipping.Address{Line1: wh.Line1, Line2: wh.Line2, Region: wh.Region, City: wh.City, PostalCode: wh.PostalCode, CountryCode: wh.CountryCode}
 	// An empty list is valid for export-only couriers. This verifies access,
 	// without promising any particular domestic or international service.
-	_, err = carrier.GetRates(ctx, shipping.RateRequest{FromAddress: origin, ToAddress: origin, CurrencyCode: store.CurrencyCode, Items: []shipping.ParcelItem{{WeightGrams: 500, Quantity: 1, LengthCM: 10, WidthCM: 10, HeightCM: 10}}})
+	_, err = carrier.GetRates(ctx, shipping.RateRequest{FromAddress: origin, ToAddress: origin, CurrencyCode: store.CurrencyCode, Items: []shipping.ParcelItem{{Title: "Sample vase", EasyshipCategory: "home_decor", DeclaredUnitPrice: "10", WeightGrams: 500, Quantity: 1, LengthCM: 10, WidthCM: 10, HeightCM: 10}}})
 	if err != nil {
 		return fail(422, "Could not verify Easyship. Check the warehouse address, token, plan and advanced rate permission.")
 	}

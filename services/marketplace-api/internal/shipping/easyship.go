@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/go-playground/validator/v10"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 	"golang.org/x/text/language"
@@ -64,6 +65,28 @@ func (*Easyship) GetTracking(context.Context, string) (*Tracking, error) { retur
 func (*Easyship) CancelShipment(context.Context, string) error           { return errDashboard }
 
 func (e *Easyship) request(ctx context.Context, path string, payload, out any) error {
+	err := e.requestOnce(ctx, path, payload, out)
+	if !errors.Is(err, errEasyshipLimited) || path == "/shipments" {
+		return err
+	}
+	if err = easyshipWait(ctx); err != nil {
+		return err
+	}
+	return e.requestOnce(ctx, path, payload, out)
+}
+
+var errEasyshipLimited = errors.New("Easyship rate limit reached")
+
+func easyshipWait(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(1100 * time.Millisecond):
+		return nil
+	}
+}
+
+func (e *Easyship) requestOnce(ctx context.Context, path string, payload, out any) error {
 	method := http.MethodGet
 	var body io.Reader
 	if payload != nil {
@@ -80,21 +103,31 @@ func (e *Easyship) request(ctx context.Context, path string, payload, out any) e
 	}
 	req.Header.Set("Authorization", "Bearer "+e.token)
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
 	res, err := e.client.Do(req)
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return context.DeadlineExceeded
+		}
 		return errEasyship
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusTooManyRequests {
+		return errEasyshipLimited
+	}
 	if res.StatusCode == 401 || res.StatusCode == 403 {
 		return ErrCarrierAuthentication
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return errEasyship
+		return fmt.Errorf("%w: HTTP %d", errEasyship, res.StatusCode)
 	}
 	const limit = 2 << 20
 	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	if err != nil || len(data) > limit || json.Unmarshal(data, out) != nil {
-		return errEasyship
+	if err != nil || len(data) > limit {
+		return fmt.Errorf("%w: response read", errEasyship)
+	}
+	if err = json.Unmarshal(data, out); err != nil {
+		return fmt.Errorf("%w: response format %T", errEasyship, err)
 	}
 	return nil
 }
@@ -109,22 +142,32 @@ func easyAddress(a Address, contact bool) map[string]string {
 	return v
 }
 
-func easyParcel(items []ParcelItem) (map[string]any, error) {
+func easyParcel(items []ParcelItem, currency string) (map[string]any, error) {
 	if len(items) == 0 {
 		return nil, errEasyship
 	}
+	contents := make([]map[string]any, 0, len(items))
 	weight := 0
 	var length, width, height float64
 	for _, it := range items {
 		if it.Quantity < 1 || it.Quantity > 100000 || it.WeightGrams <= 0 || it.WeightGrams > 10000000 {
 			return nil, errEasyship
 		}
+		value, err := decimal.NewFromString(it.DeclaredUnitPrice)
+		if err != nil || !value.IsPositive() || it.Title == "" || it.EasyshipCategory == "" || it.LengthCM <= 0 || it.WidthCM <= 0 || it.HeightCM <= 0 {
+			return nil, errEasyship
+		}
+		item := map[string]any{"description": it.Title, "category": it.EasyshipCategory, "quantity": it.Quantity, "actual_weight": it.WeightGrams, "declared_currency": currency, "declared_customs_value": json.Number(value.String())}
+		if it.SKU != "" {
+			item["sku"] = it.SKU
+		}
+		contents = append(contents, item)
 		weight += it.WeightGrams * it.Quantity
 		length = max(length, it.LengthCM)
 		width = max(width, it.WidthCM)
 		height += it.HeightCM * float64(it.Quantity)
 	}
-	p := map[string]any{"total_actual_weight": weight}
+	p := map[string]any{"total_actual_weight": weight, "items": contents}
 	if length > 0 && width > 0 && height > 0 {
 		p["box"] = map[string]float64{"length": length, "width": width, "height": height}
 	}
@@ -136,7 +179,7 @@ func (e *Easyship) GetRates(ctx context.Context, in RateRequest) ([]Rate, error)
 	if !slices.Contains(easyshipDestinations(), strings.ToUpper(in.FromAddress.CountryCode)) || !slices.Contains(easyshipDestinations(), strings.ToUpper(in.ToAddress.CountryCode)) {
 		return nil, errEasyship
 	}
-	p, err := easyParcel(in.Items)
+	p, err := easyParcel(in.Items, in.CurrencyCode)
 	if err != nil {
 		return nil, err
 	}
@@ -195,23 +238,25 @@ func (e *Easyship) ExportOrder(ctx context.Context, in PaidOrder) (StationOrder,
 		}
 		return StationOrder{ID: d.ID, Number: ref, Status: "Already in Easyship"}, nil
 	}
-	p, err := easyParcel(in.Items)
+	items := slices.Clone(in.Items)
+	for i := range items {
+		items[i].DeclaredUnitPrice = in.UnitPrices[i].String()
+	}
+	p, err := easyParcel(items, in.CurrencyCode)
 	if err != nil {
 		return result, err
 	}
-	var contents []map[string]any
-	for i, it := range in.Items {
-		if in.UnitPrices[i].IsNegative() {
-			return result, errEasyship
-		}
-		contents = append(contents, map[string]any{"description": it.Title, "sku": it.SKU, "quantity": it.Quantity, "actual_weight": it.WeightGrams, "declared_currency": in.CurrencyCode, "declared_customs_value": json.Number(in.UnitPrices[i].String())})
-	}
-	p["items"] = contents
 	origin := easyAddress(in.FromAddress, true)
 	origin["company_name"] = in.FromAddress.Name
 	payload := map[string]any{"origin_address": origin, "destination_address": easyAddress(in.ToAddress, true), "parcels": []any{p},
 		"order_data":        map[string]string{"platform_name": "Mark8ly", "platform_order_number": ref},
 		"shipping_settings": map[string]any{"units": easyUnits(), "buy_label": false}, "courier_settings": map[string]string{"courier_service_id": service}}
+	// Space the sandbox lookup and creation. Never replay a shipment POST.
+	if strings.HasPrefix(e.token, "sand_") {
+		if err = easyshipWait(ctx); err != nil {
+			return result, err
+		}
+	}
 	var created struct{ Shipment easyDraft }
 	if err = e.request(ctx, "/shipments", payload, &created); err != nil {
 		return result, err

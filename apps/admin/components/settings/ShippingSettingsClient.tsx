@@ -81,7 +81,7 @@ export function ShippingSettingsClient({
     supported.shippit_manual_setup === true && storeCountry.toUpperCase() === "AU";
   // The guided setup is the only entry point, even with stale carrier metadata.
   const carriers = supported.shipping_carriers.filter(
-    (carrier) => carrier !== "shippit" && carrier !== "shiprocket",
+    (carrier) => carrier !== "shippit" && carrier !== "shiprocket" && carrier !== "easyship",
   );
   const managed = configs.filter(
     (config) => {
@@ -99,7 +99,7 @@ export function ShippingSettingsClient({
     (config) => readinessFor(config, warehouses.length).length > 0,
   );
   const ownCarrierConfigured =
-    configs.some((c) => !managed.includes(c)) || configByCarrier.has("shippit");
+    configs.some((c) => c.provider !== "easyship" && !managed.includes(c)) || configByCarrier.has("shippit");
 
   const steps: StepDef[] = [
     {
@@ -199,104 +199,128 @@ export function ShippingSettingsClient({
       ),
     });
   }
-  steps.push({
-    key: "partners",
-    title: "Your delivery partners",
-    summary: "Connect your own carrier account to use your own rates.",
-    status: ownCarrierConfigured ? "done" : "optional",
-    body: (
-      <div className="space-y-3">
-        <p className="text-sm text-foreground-secondary">
-          Connect a supported carrier account to use your own rates. For other
-          couriers, add a name and tracking link under your own delivery
-          options.
-        </p>
-        {!showShippit && carriers.length === 0 && (
+  function carrierCard(carrier: string) {
+    const cfg = configByCarrier.get(carrier);
+    const configured = Boolean(cfg);
+    // Only shown once credentials exist; an unconfigured card already
+    // says so through its own Add-credentials state.
+    const blockers = configured
+      ? readinessFor(cfg, warehouses.length)
+      : [];
+
+    return (
+      <ProviderCard
+        key={carrier}
+        providerName={carrier}
+        isActive={cfg?.enabled ?? false}
+        maskedKey={cfg?.api_key ?? ""}
+        mode={cfg?.mode ?? "test"}
+        configured={configured}
+        onRemove={
+          configured
+            ? async () => {
+                if (!editable) return;
+                // Surface the failure rather than refreshing over it:
+                // this DELETE was 401 for months and looked like a no-op.
+                const result = await removeShippingConfig(carrier);
+                if (!result.ok) {
+                  return { ok: false, message: result.message };
+                }
+                router.refresh();
+                return { ok: true };
+              }
+            : undefined
+        }
+        banner={
+          blockers.length > 0 ? (
+            <div
+              role="status"
+              className="mb-5 space-y-2 rounded-md border border-[color:var(--signal,#B7410E)]/25 bg-[color:var(--signal,#B7410E)]/[0.04] px-4 py-3"
+            >
+              <p className="text-sm font-medium text-foreground">
+                This carrier isn&rsquo;t quoting rates yet
+              </p>
+              <ul className="space-y-1 text-sm text-foreground-secondary">
+                {blockers.map((b) => (
+                  <li key={b.code} className="flex gap-2">
+                    <span aria-hidden="true">&middot;</span>
+                    <span>{b.message}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null
+        }
+      >
+        {editable ? (
+          <ShippingConfigForm
+            provider={carrier}
+            easyshipMode={supported.easyship_mode}
+            existing={cfg}
+            warehouses={warehouses}
+          />
+        ) : (
           <p className="text-sm text-foreground-tertiary">
-            No shipping carriers are currently available for{" "}
-            {supported.country_name} ({supported.country_code}).
+            You do not have permission to edit this configuration.
           </p>
         )}
-        {showShippit && (
-          <ShippitConnection
-            key={warehouses.map((wh) => wh.id).join(",")}
-            warehouses={warehouses}
-            editable={editable}
-            available
-            existing={configByCarrier.get("shippit")}
-          />
-        )}
-        {carriers.map((carrier) => {
-          const cfg = configByCarrier.get(carrier);
-          const configured = Boolean(cfg);
-          // Only shown once credentials exist; an unconfigured card already
-          // says so through its own Add-credentials state.
-          const blockers = configured
-            ? readinessFor(cfg, warehouses.length)
-            : [];
+      </ProviderCard>
+    );
+  }
 
-          return (
-            <ProviderCard
-              key={carrier}
-              providerName={carrier}
-              isActive={cfg?.enabled ?? false}
-              maskedKey={cfg?.api_key ?? ""}
-              mode={cfg?.mode ?? "test"}
-              configured={configured}
-              onRemove={
-                configured
-                  ? async () => {
-                      if (!editable) return;
-                      // Surface the failure rather than refreshing over it:
-                      // this DELETE was 401 for months and looked like a no-op.
-                      const result = await removeShippingConfig(carrier);
-                      if (!result.ok) {
-                        return { ok: false, message: result.message };
-                      }
-                      router.refresh();
-                      return { ok: true };
-                    }
-                  : undefined
-              }
-              banner={
-                blockers.length > 0 ? (
-                  <div
-                    role="status"
-                    className="mb-5 space-y-2 rounded-md border border-[color:var(--signal,#B7410E)]/25 bg-[color:var(--signal,#B7410E)]/[0.04] px-4 py-3"
-                  >
-                    <p className="text-sm font-medium text-foreground">
-                      This carrier isn&rsquo;t quoting rates yet
-                    </p>
-                    <ul className="space-y-1 text-sm text-foreground-secondary">
-                      {blockers.map((b) => (
-                        <li key={b.code} className="flex gap-2">
-                          <span aria-hidden="true">&middot;</span>
-                          <span>{b.message}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null
-              }
-            >
-              {editable ? (
-                <ShippingConfigForm
-                  provider={carrier}
-                  easyshipMode={supported.easyship_mode}
-                  existing={cfg}
-                  warehouses={warehouses}
-                />
-              ) : (
-                <p className="text-sm text-foreground-tertiary">
-                  You do not have permission to edit this configuration.
-                </p>
-              )}
-            </ProviderCard>
-          );
-        })}
-      </div>
-    ),
-  });
+  const easyship = configByCarrier.get("easyship");
+  if (supported.easyship_mode && supported.shipping_carriers.includes("easyship")) {
+    const mode = supported.easyship_mode === "test" ? "Test mode" : "Live mode";
+    const state = !easyship
+      ? "Connect your account to show courier prices at checkout."
+      : easyship.enabled
+        ? "Active. Shoppers can choose a courier wherever rates are available."
+        : "Paused. Edit your connection to resume checkout rates.";
+    steps.push({
+      key: "easyship",
+      title: "Easyship",
+      summary: mode + " · " + state,
+      status: easyship?.enabled ? "done" : "optional",
+      body: easyship ? carrierCard("easyship") : editable ? (
+        <ShippingConfigForm provider="easyship" easyshipMode={supported.easyship_mode} warehouses={warehouses} />
+      ) : (
+        <p className="text-sm text-foreground-secondary">Ask a store owner or admin to connect Easyship.</p>
+      ),
+    });
+  }
+  if (showShippit || carriers.length > 0 || !supported.easyship_mode) {
+    steps.push({
+      key: "partners",
+      title: "Your delivery partners",
+      summary: "Connect your own carrier account to use your own rates.",
+      status: ownCarrierConfigured ? "done" : "optional",
+      body: (
+        <div className="space-y-3">
+          <p className="text-sm text-foreground-secondary">
+            Connect a supported carrier account to use your own rates. For other
+            couriers, add a name and tracking link under your own delivery
+            options.
+          </p>
+          {!showShippit && carriers.length === 0 && (
+            <p className="text-sm text-foreground-tertiary">
+              No shipping carriers are currently available for{" "}
+              {supported.country_name} ({supported.country_code}).
+            </p>
+          )}
+          {showShippit && (
+            <ShippitConnection
+              key={warehouses.map((wh) => wh.id).join(",")}
+              warehouses={warehouses}
+              editable={editable}
+              available
+              existing={configByCarrier.get("shippit")}
+            />
+          )}
+          {carriers.map(carrierCard)}
+        </div>
+      ),
+    });
+  }
   if (delivery?.mode === "own") {
     steps.push({
       key: "own",
@@ -304,9 +328,11 @@ export function ShippingSettingsClient({
       summary:
         enabledOptions > 0
           ? "Prices and couriers buyers and your team see."
-          : "Buyers can't check out until at least one option is on.",
-      status: enabledOptions > 0 ? "done" : "todo",
-      body: <OwnDeliverySettings settings={delivery} editable={editable} />,
+          : easyship?.enabled
+            ? "Add a local delivery price alongside Easyship rates."
+            : "Add a delivery option or connect a courier for checkout.",
+      status: enabledOptions > 0 ? "done" : easyship?.enabled ? "optional" : "todo",
+      body: <OwnDeliverySettings settings={delivery} editable={editable} hasEasyship={easyship?.enabled} />,
     });
   }
   const openIndex = firstOpenStep(steps.map((s) => s.status));

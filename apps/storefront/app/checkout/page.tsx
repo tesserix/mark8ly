@@ -7,7 +7,7 @@
 // the order via the extended checkout endpoint. On success redirects
 // to /orders/[id].
 
-import { isFreeRate, isOwnDelivery, prettyCarrier, rateEstimate, rateLabel } from "@/lib/shipping-display";
+import { deliveryNote, isFreeRate, isOwnDelivery, prettyCarrier, rateEstimate, rateLabel } from "@/lib/shipping-display";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ProductImage } from "@/components/ProductImage";
@@ -354,12 +354,18 @@ export default function CheckoutPage() {
     isAddressFilled(address) &&
     savedAddresses.length < 5;
 
-  // Fetch shipping rates when address is filled
+  // A change to contact details alone must not discard the chosen service.
+  const readyToQuote = isAddressFilled(address) && items.length > 0;
+  const [quoteAttempt, setQuoteAttempt] = useState(0);
+  const destination = useMemo(() => ({
+    line1: address.line1.trim(),
+    city: address.city.trim(),
+    region: address.region.trim() || undefined,
+    postal_code: address.postal_code.trim() || undefined,
+    country_code: address.country_code.trim().toUpperCase(),
+  }), [address.line1, address.city, address.region, address.postal_code, address.country_code]);
+
   const fetchRates = useCallback(async (signal: AbortSignal) => {
-    if (!isAddressFilled(address) || items.length === 0) return;
-    setLoadingRates(true);
-    setShippingRates([]);
-    setSelectedShipping("");
     const rates = await fetchShippingRates(storeSlug, {
       items: items.map((i) => ({
         product_id: i.productId,
@@ -373,13 +379,7 @@ export default function CheckoutPage() {
         width_cm: i.widthCm,
         height_cm: i.heightCm,
       })),
-      ship_to: {
-        line1: address.line1.trim(),
-        city: address.city.trim(),
-        region: address.region.trim() || undefined,
-        postal_code: address.postal_code.trim() || undefined,
-        country_code: address.country_code.trim().toUpperCase(),
-      },
+      ship_to: destination,
     });
     if (signal.aborted) return;
     setShippingRates(rates);
@@ -392,10 +392,13 @@ export default function CheckoutPage() {
     // guess, and a wrong one costs you the difference on every order"
     // comment above warns about. Including it re-creates fetchRates when
     // the options land, and the debounced effect below re-quotes.
-  }, [address, items, storeSlug, fallbackWeightGrams]);
+  }, [destination, items, storeSlug, fallbackWeightGrams]);
 
   useEffect(() => {
-    if (isAddressFilled(address)) {
+    setSelectedShipping("");
+    setShippingRates((current) => current.length ? [] : current);
+    setLoadingRates(readyToQuote);
+    if (readyToQuote) {
       const controller = new AbortController();
       const timer = setTimeout(() => fetchRates(controller.signal), 400);
       return () => {
@@ -403,7 +406,7 @@ export default function CheckoutPage() {
         clearTimeout(timer);
       };
     }
-  }, [address, fetchRates]);
+  }, [readyToQuote, fetchRates, quoteAttempt]);
 
   // Fetch a tax preview whenever the buyer's address + items + selected
   // shipping rate are known. Re-runs on shippingTotal change so the GST
@@ -851,7 +854,7 @@ export default function CheckoutPage() {
                       />
                     </div>
                     <p
-                      className="text-sm text-[color:var(--storefront-text,var(--ink-900))]"
+                      className="shrink-0 whitespace-nowrap text-sm font-semibold text-[color:var(--storefront-text,var(--ink-900))]"
                       style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}
                     >
                       {formatPrice(lineTotal, item.currencyCode)}
@@ -1067,10 +1070,13 @@ export default function CheckoutPage() {
               Loading shipping rates...
             </p>
           ) : shippingRates.length === 0 ? (
-            <NoShippingFallback
-              options={shippingOptions}
-              country={address.country_code}
-            />
+            <div>
+              <NoShippingFallback options={shippingOptions} country={address.country_code} />
+              <button type="button" className="mt-3 rounded-md border px-4 py-2 text-sm font-medium"
+                onClick={() => setQuoteAttempt((attempt) => attempt + 1)}>
+                Check rates again
+              </button>
+            </div>
           ) : (
             <fieldset className="mt-4">
               <legend className="sr-only">Select a shipping method</legend>
@@ -1078,7 +1084,7 @@ export default function CheckoutPage() {
                 {shippingRates.map((rate) => (
                   <label
                     key={rate.service}
-                    className={`flex cursor-pointer items-center justify-between rounded-md border px-4 py-3 transition-colors duration-150 ${
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-md border px-4 py-3 focus-within:ring-2 transition-colors duration-150 ${
                       selectedShipping === rate.service
                         ? "border-[color:var(--storefront-accent,var(--moss-700))] bg-[color:var(--storefront-accent,var(--moss-700))]/5"
                         : "border-[color:var(--storefront-text,var(--ink-900))]/15 hover:border-[color:var(--storefront-text,var(--ink-900))]/30"
@@ -1099,12 +1105,12 @@ export default function CheckoutPage() {
                         </p>
                         <p className="text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-50">
                           {rateEstimate(rate) ?? "Delivery estimate unavailable"}
-                          {rate.provider === "easyship" && " · Import duties may apply separately."}
+                          {deliveryNote(rate) && <span className="block">{deliveryNote(rate)}</span>}
                         </p>
                       </div>
                     </div>
                     <span
-                      className="text-sm text-[color:var(--storefront-text,var(--ink-900))]"
+                      className="shrink-0 whitespace-nowrap text-sm font-semibold text-[color:var(--storefront-text,var(--ink-900))]"
                       style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}
                     >
                       {isFreeRate(rate) ? "Free" : formatPrice(Number.parseFloat(rate.price), rate.currency_code)}

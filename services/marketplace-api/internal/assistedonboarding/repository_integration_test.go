@@ -31,7 +31,9 @@ func TestRepository_DraftUploadSubmitAndQueue(t *testing.T) {
 		StorageKey: assistedonboarding.StorageKey(tenantID, req.ID, "data/products.csv")}
 	require.NoError(t, repo.UpsertFile(ctx, &f))
 	require.NotEmpty(t, f.ID)
-	require.NoError(t, repo.MarkUploaded(ctx, f.ID, 42))
+	ok, err := repo.MarkUploaded(ctx, req.ID, f.ID, 42, assistedonboarding.MaxTotalBytes)
+	require.NoError(t, err)
+	require.True(t, ok)
 
 	// Re-uploading the same path reopens the same row rather than duplicating it.
 	re := assistedonboarding.File{RequestID: req.ID, RelativePath: "data/products.csv", ContentType: "text/csv", StorageKey: f.StorageKey}
@@ -41,7 +43,15 @@ func TestRepository_DraftUploadSubmitAndQueue(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, files, 1)
 	require.Nil(t, files[0].UploadedAt, "a replaced object is not uploaded until completed again")
-	require.NoError(t, repo.MarkUploaded(ctx, f.ID, 42))
+	ok, err = repo.MarkUploaded(ctx, req.ID, f.ID, 42, assistedonboarding.MaxTotalBytes)
+	require.NoError(t, err)
+	require.True(t, ok)
+	ok, err = repo.MarkUploaded(ctx, req.ID, f.ID, 42, 41)
+	require.NoError(t, err)
+	require.False(t, ok, "a write that would exceed the request total must not apply")
+	ok, err = repo.MarkUploaded(ctx, req.ID, f.ID, 42, assistedonboarding.MaxTotalBytes)
+	require.NoError(t, err)
+	require.True(t, ok)
 
 	n, bytes, err := repo.FileTotals(ctx, req.ID)
 	require.NoError(t, err)
@@ -54,7 +64,7 @@ func TestRepository_DraftUploadSubmitAndQueue(t *testing.T) {
 		require.NotEqual(t, req.ID, r.ID, "drafts are private to the merchant")
 	}
 
-	ok, err := repo.Submit(ctx, req.ID, "help please", assistedonboarding.TemplateVersion, "user-1", time.Now())
+	ok, err = repo.Submit(ctx, req.ID, "help please", assistedonboarding.TemplateVersion, "user-1", time.Now())
 	require.NoError(t, err)
 	require.True(t, ok)
 	ok, err = repo.Submit(ctx, req.ID, "twice", assistedonboarding.TemplateVersion, "user-1", time.Now())

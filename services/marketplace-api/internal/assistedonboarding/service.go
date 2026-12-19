@@ -169,16 +169,15 @@ func (s *Service) CompleteUpload(ctx context.Context, tenantID, storeID, fileID 
 		_ = s.repo.DeleteFile(ctx, req.ID, f.ID)
 		return nil, apperrors.PayloadTooLarge(f.RelativePath, attrs.Size)
 	}
-	// The real size may exceed what was declared; re-check the request total with it.
-	if _, total, terr := s.repo.FileTotals(ctx, req.ID); terr != nil {
-		return nil, terr
-	} else if total-f.SizeBytes+attrs.Size > MaxTotalBytes {
+	// Atomic with the total check: the real size may exceed what was declared.
+	fits, err := s.repo.MarkUploaded(ctx, req.ID, f.ID, attrs.Size, MaxTotalBytes)
+	if err != nil {
+		return nil, err
+	}
+	if !fits {
 		s.deleteBlob(ctx, f.StorageKey)
 		_ = s.repo.DeleteFile(ctx, req.ID, f.ID)
 		return nil, apperrors.PayloadTooLarge(f.RelativePath, attrs.Size)
-	}
-	if err := s.repo.MarkUploaded(ctx, f.ID, attrs.Size); err != nil {
-		return nil, err
 	}
 	f.SizeBytes = attrs.Size
 	return f, nil

@@ -28,7 +28,8 @@ type Repository interface {
 	FileTotals(ctx context.Context, requestID string) (count int, bytes int64, err error)
 	UpsertFile(ctx context.Context, f *File) error
 	GetFile(ctx context.Context, requestID, fileID string) (*File, error)
-	MarkUploaded(ctx context.Context, fileID string, size int64) error
+	// MarkUploaded records the real size atomically; false means it would push the request past maxTotal.
+	MarkUploaded(ctx context.Context, requestID, fileID string, size, maxTotal int64) (bool, error)
 	DeleteFile(ctx context.Context, requestID, fileID string) error
 	// Submit moves draft to requested; false means it was no longer a draft.
 	Submit(ctx context.Context, requestID, note, templateVersion, consentBy string, at time.Time) (bool, error)
@@ -137,13 +138,24 @@ func (r *gormRepository) GetFile(ctx context.Context, requestID, fileID string) 
 	return &f, nil
 }
 
-func (r *gormRepository) MarkUploaded(ctx context.Context, fileID string, size int64) error {
-	err := r.db.WithContext(ctx).Model(&File{}).Where("id = ?", fileID).
-		Updates(map[string]any{"size_bytes": size, "uploaded_at": time.Now().UTC()}).Error
+func (r *gormRepository) MarkUploaded(ctx context.Context, requestID, fileID string, size, maxTotal int64) (bool, error) {
+	var ok bool
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Serialises completions of one request so the total check and the write cannot interleave.
+		if err := tx.Exec(`SELECT 1 FROM assisted_onboarding_requests WHERE id = ? FOR UPDATE`, requestID).Error; err != nil {
+			return err
+		}
+		res := tx.Exec(`UPDATE assisted_onboarding_files SET size_bytes = ?, uploaded_at = now()
+			WHERE id = ? AND request_id = ?
+			  AND (SELECT COALESCE(SUM(size_bytes), 0) FROM assisted_onboarding_files WHERE request_id = ? AND id <> ?) + ? <= ?`,
+			size, fileID, requestID, requestID, fileID, size, maxTotal)
+		ok = res.RowsAffected == 1
+		return res.Error
+	})
 	if err != nil {
-		return fmt.Errorf("assistedonboarding: mark uploaded: %w", err)
+		return false, fmt.Errorf("assistedonboarding: mark uploaded: %w", err)
 	}
-	return nil
+	return ok, nil
 }
 
 func (r *gormRepository) DeleteFile(ctx context.Context, requestID, fileID string) error {

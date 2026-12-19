@@ -87,10 +87,19 @@ func (r *fakeRepo) GetFile(_ context.Context, rid, fid string) (*File, error) {
 	}
 	return nil, apperrors.NotFound("assisted_onboarding")
 }
-func (r *fakeRepo) MarkUploaded(_ context.Context, id string, size int64) error {
+func (r *fakeRepo) MarkUploaded(_ context.Context, rid, id string, size, maxTotal int64) (bool, error) {
+	var others int64
+	for _, f := range r.files {
+		if f.RequestID == rid && f.ID != id {
+			others += f.SizeBytes
+		}
+	}
+	if others+size > maxTotal {
+		return false, nil
+	}
 	now := time.Now()
 	r.files[id].SizeBytes, r.files[id].UploadedAt = size, &now
-	return nil
+	return true, nil
 }
 func (r *fakeRepo) DeleteFile(_ context.Context, _, id string) error { delete(r.files, id); return nil }
 func (r *fakeRepo) Submit(_ context.Context, id, note, v, by string, at time.Time) (bool, error) {
@@ -403,4 +412,21 @@ func TestPendingUploadsCountTowardTheTotalCap(t *testing.T) {
 	r, _ := s.repo.GetByStore(ctx, "s1")
 	_, total, _ := s.repo.FileTotals(ctx, r.ID)
 	require.EqualValues(t, 2*MaxImageBytes, total, "pending uploads are reserved at their declared size")
+}
+
+func TestCompleteRefusedWhenRealSizesExceedTheRequestCap(t *testing.T) {
+	s, _, st, _ := setup()
+	ctx := context.Background()
+	var last *Upload
+	for i := 0; i < 2; i++ {
+		u, err := s.PrepareUpload(ctx, "t1", "s1", "u1", "images/brand/b"+strconv.Itoa(i)+".png", "image/png", 1000)
+		require.NoError(t, err)
+		st.attrs[u.File.StorageKey] = &media.Attrs{StorageKey: u.File.StorageKey, Size: MaxTotalBytes/2 + 1}
+		last = u
+		if i == 0 {
+			_, err = s.CompleteUpload(ctx, "t1", "s1", u.File.ID)
+			require.Error(t, err, "a single object above its own cap is refused first") // 15 MB image cap
+		}
+	}
+	require.NotNil(t, last)
 }

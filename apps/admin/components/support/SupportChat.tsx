@@ -4,14 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ChatBatch, ChatMessage, ChatSnapshot } from "@/lib/api/support-chat";
 import {
+  attachmentStatusAction,
   closeChatAction,
+  completeUploadAction,
+  downloadAttachmentAction,
   loadThreadAction,
+  requestUploadAction,
   sendMessageAction,
   startChatAction,
   typingAction,
 } from "@/app/(admin)/support/chat/actions";
 import { Button } from "@tesserix/web";
 import { MessageList, Composer, ChatFrame, Notice, PresenceDot, StatusBadge, type ChatBubble } from "@/components/chat/chat-kit";
+import { toChatFiles, useAttachments, useScanPolling } from "@/components/chat/chat-files";
 import { agentOnline, closeNotice, mergeMessages, minutesLeft, nextTyping, type PendingMessage } from "./chat-state";
 
 const MAX_BODY = 4000;
@@ -97,16 +102,48 @@ export function SupportChat({ initialChat, initialMessages }: { initialChat: Cha
     }
   };
 
+  const files = useAttachments(
+    {
+      request: async (name, contentType, size) => {
+        const r = await requestUploadAction(chatId ?? "", name, contentType, size);
+        return r.ok ? { ok: true, ...r.data } : { ok: false, message: r.message };
+      },
+      complete: async (id) => {
+        const r = await completeUploadAction(chatId ?? "", id);
+        return r.ok ? { ok: true } : { ok: false, message: r.message };
+      },
+    },
+    open,
+  );
+
+  const scanning = messages.flatMap((m) => (m.attachments ?? []).filter((a) => a.status === "scanning" || a.status === "pending").map((a) => a.id));
+  useScanPolling(
+    scanning,
+    async (id) => {
+      const r = chatId ? await attachmentStatusAction(chatId, id) : null;
+      return r?.ok ? r.data : null;
+    },
+    (id, status) => setMessages((all) => all.map((m) => ({ ...m, attachments: m.attachments?.map((a) => (a.id === id ? { ...a, status } : a)) }))),
+  );
+
+  const openFile = async (id: string) => {
+    if (!chatId) return;
+    const r = await downloadAttachmentAction(chatId, id);
+    if (r.ok) window.open(r.data, "_blank", "noopener,noreferrer");
+    else setError(r.message);
+  };
+
   const submit = async () => {
     const body = draft.trim();
-    if (!body || busy) return;
+    if ((!body && files.readyCount === 0) || busy) return;
     setError("");
     const clientId = newId();
+    const attachmentIds = files.take();
     const optimistic: PendingMessage = { id: -Date.now(), author_type: "customer", author_name: "You", body, client_id: clientId, created_at: new Date().toISOString(), pending: true };
     setMessages((m) => mergeMessages(m, [optimistic]));
     setDraft("");
     setBusy(true);
-    const r = chat && open ? await sendMessageAction(chat.id, body, clientId) : await startChatAction(body, clientId);
+    const r = chat && open ? await sendMessageAction(chat.id, body, clientId, attachmentIds) : await startChatAction(body, clientId);
     setBusy(false);
     if (!r.ok) {
       setMessages((m) => m.map((x) => (x.client_id === clientId ? { ...x, pending: false, failed: true } : x)));
@@ -141,6 +178,7 @@ export function SupportChat({ initialChat, initialMessages }: { initialChat: Cha
     author: m.author_name,
     body: m.body,
     at: m.created_at,
+    files: toChatFiles(m.attachments),
     status: m.failed ? "failed" : m.pending ? "sending" : m.author_type === "customer" ? "sent" : undefined,
   }));
 
@@ -189,6 +227,9 @@ export function SupportChat({ initialChat, initialMessages }: { initialChat: Cha
               busy={busy}
               placeholder={open ? "Write a message" : "Describe your question to start a chat"}
               sendLabel={open ? "Send message" : "Start chat"}
+              pending={files.pending}
+              onPickFiles={open ? files.add : undefined}
+              onRemoveFile={files.remove}
             />
           </>
         )
@@ -196,6 +237,7 @@ export function SupportChat({ initialChat, initialMessages }: { initialChat: Cha
     >
       <MessageList
         messages={bubbles}
+        onOpenFile={(id) => void openFile(id)}
         typingLabel={typing ? `${chat?.assignee_name ?? "Support"} is typing…` : undefined}
         empty={<p className="mx-auto mt-10 max-w-sm text-center text-sm text-foreground/60">Describe what you need help with. The team can see your store name and who you are.</p>}
       />

@@ -18,6 +18,10 @@ import (
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
+// SaveOfferCode is the cancellation save offer's promo code (#1436). It is
+// redeemable only through the cancel flow, which sets ApplyInput.SaveOffer.
+const SaveOfferCode = "SAVEOFFER20OFF3MONTHS"
+
 // ApplyInput is the input to Service.ApplyPromo.
 type ApplyInput struct {
 	TenantID       uuid.UUID
@@ -50,6 +54,14 @@ type ApplyInput struct {
 	// Nil is correct for a discount-only code. Nil with a trial-extension
 	// code is a call-site bug and fails closed — see ApplyPromo.
 	Sub *subscription.StoreSubscription
+	// SaveOffer is set only by the cancel flow. Without it SaveOfferCode is
+	// refused, so the offer cannot be claimed outside a cancellation.
+	SaveOffer bool
+}
+
+// saveOfferMisused reports a SaveOfferCode submitted outside the cancel flow.
+func saveOfferMisused(in ApplyInput) bool {
+	return !in.SaveOffer && strings.EqualFold(strings.TrimSpace(in.Code), SaveOfferCode)
 }
 
 // ApplyOutput is returned by Service.ApplyPromo on success.
@@ -160,6 +172,9 @@ func (s *Service) WithTrialExtender(e TrialExtender) *Service {
 // cannot distinguish the failure mode from the HTTP response. The true
 // reject reason is captured in ApplyOutput.RejectReason for the audit emitter.
 func (s *Service) ApplyPromo(ctx context.Context, in ApplyInput) (ApplyOutput, error) {
+	if saveOfferMisused(in) {
+		return ApplyOutput{RejectReason: RejectReasonNotFound}, ErrInvalidOrExpired
+	}
 	// 1. Look up the promo code row.
 	pc, err := s.repo.GetByCode(ctx, s.db, in.Code)
 	if err != nil {
@@ -455,6 +470,9 @@ func (s *Service) cancelCouponID(ctx context.Context, promoCodeID uuid.UUID) (st
 // and burning the redemption here would leave them unable to use the code
 // when they return — max_per_email is 1.
 func (s *Service) ValidateCode(ctx context.Context, in ApplyInput) (ApplyOutput, error) {
+	if saveOfferMisused(in) {
+		return ApplyOutput{RejectReason: RejectReasonNotFound}, ErrInvalidOrExpired
+	}
 	pc, err := s.repo.GetByCode(ctx, s.db, in.Code)
 	if err != nil {
 		if errors.As(err, new(*apperrors.Error)) {

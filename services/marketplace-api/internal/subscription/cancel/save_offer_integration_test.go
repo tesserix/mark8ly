@@ -186,3 +186,28 @@ func TestRestore_CardlessTrialAfterItEnded_IsRefused(t *testing.T) {
 	assert.Equal(t, subscription.StatusCancelScheduled, got.Status)
 	require.NotNil(t, got.CurrentPeriodEnd, "left for FinalizeCron to close")
 }
+
+// The real promo service refuses the save-offer code unless the cancel flow
+// marks the call (promo.ApplyInput.SaveOffer). This proves the flow still
+// redeems it end to end.
+func TestSaveOffer_RedeemsThroughTheRealPromoService(t *testing.T) {
+	db := saveOfferDB(t)
+	codeID := seedSaveOfferCode(t, db, 2000, 3)
+	row := seedCancellableSub(t, db, subscription.StatusActive, stringPtr("sub_test_real_promo"))
+	require.NoError(t, db.Model(&subscription.StoreSubscription{}).Where("id = ?", row.ID).
+		Updates(map[string]any{"billing_currency": "usd", "email": "merchant@example.com"}).Error)
+	p := promo.NewService(db, promo.NewRepository(), nil, slog.Default())
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default()).
+		WithPromo(p).WithStripe(&recordingCanceller{})
+
+	out, err := svc.Cancel(context.Background(), cancel.Input{
+		TenantID: row.TenantID, StoreID: row.StoreID, Actor: "user:" + uuid.NewString(), AcceptSaveOffer: true,
+	})
+	require.NoError(t, err)
+	assert.Contains(t, out.SaveOfferMsg, "20%")
+
+	var n int64
+	require.NoError(t, db.Model(&promo.Redemption{}).
+		Where("promo_code_id = ? AND store_id = ?", codeID, row.StoreID).Count(&n).Error)
+	assert.EqualValues(t, 1, n, "the cancel flow must redeem the save offer")
+}

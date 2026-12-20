@@ -24,7 +24,7 @@ import (
 // tesserix-home promo catalog through internal/billing/consolepromo (#726),
 // so authoring this code is a console action. Until the row exists the offer
 // is not shown (SaveOffer reports it unavailable).
-const SaveOfferPromoCode = "SAVEOFFER20OFF3MONTHS"
+const SaveOfferPromoCode = promo.SaveOfferCode
 
 const saveOfferMsgReversalOnly = "Save offer accepted. Your subscription stays active and will not be cancelled."
 
@@ -161,7 +161,8 @@ func (s *Service) applySaveOfferDiscount(ctx context.Context, in Input, sub *sub
 		// changes nothing today. It is passed because promo decides that,
 		// not this call site: a code that grew a trial extension would
 		// otherwise fail closed here rather than be applied (#620).
-		Sub: sub,
+		Sub:       sub,
+		SaveOffer: true,
 	}
 
 	if _, err := s.promo.ValidateForSaveOffer(ctx, applyIn); err != nil {

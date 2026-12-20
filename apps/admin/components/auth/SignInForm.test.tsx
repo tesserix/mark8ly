@@ -228,6 +228,18 @@ describe("SignInForm — Google (NEXT_PUBLIC_GOOGLE_SIGNIN)", () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?x=1"));
   });
 
+  it("re-enables the form when the page is restored from the back/forward cache after leaving for Google", async () => {
+    startCognitoGoogleSignIn.mockResolvedValue({ ok: true, authUrl: "https://accounts.google.com/o/oauth2/v2/auth?x=1" });
+    render(<SignInForm />);
+    await userEvent.click(screen.getByRole("button", { name: /continue with google/i }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /opening google/i })).toBeDisabled());
+
+    fireEvent(window, Object.assign(new Event("pageshow"), { persisted: true }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /continue with google/i })).toBeEnabled());
+    expect(screen.getByRole("button", { name: /^sign in$/i })).toBeEnabled();
+  });
+
   it("shows a generic error and stays on the form when the start fails", async () => {
     startCognitoGoogleSignIn.mockResolvedValue({
       ok: false,

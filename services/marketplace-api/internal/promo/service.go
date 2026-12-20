@@ -384,8 +384,9 @@ func (s *Service) planTrialExtension(pc *PromoCode, in ApplyInput) (int, time.Ti
 }
 
 // CancelPromo removes this code's coupon from the Stripe subscription's
-// discounts and removes the local redemption record. Idempotent — if no
-// redemption exists, returns nil.
+// discounts and marks the local redemption cancelled. The row is kept so the
+// code stays used for this store and email. Idempotent — if no redemption
+// exists, returns nil.
 func (s *Service) CancelPromo(ctx context.Context, in CancelInput) error {
 	// Remove from Stripe first. Only this code's coupon goes: any other
 	// discount on the subscription is written back untouched.
@@ -405,9 +406,8 @@ func (s *Service) CancelPromo(ctx context.Context, in CancelInput) error {
 		}
 	}
 
-	// Remove local redemption record.
-	if err := s.repo.DeleteRedemptionByStore(ctx, s.db, in.PromoCodeID, in.StoreID); err != nil {
-		return fmt.Errorf("promo: cancel: delete redemption: %w", err)
+	if err := s.repo.CancelRedemptionByStore(ctx, s.db, in.PromoCodeID, in.StoreID); err != nil {
+		return fmt.Errorf("promo: cancel: cancel redemption: %w", err)
 	}
 	return nil
 }

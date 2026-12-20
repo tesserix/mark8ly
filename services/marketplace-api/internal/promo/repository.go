@@ -36,8 +36,14 @@ type Repository interface {
 	CreateRedemption(ctx context.Context, db *gorm.DB, r *Redemption) error
 
 	// DeleteRedemptionByStore removes the redemption for (promo_code_id, store_id).
-	// Used by CancelPromo. Returns nil if no row matched (idempotent).
+	// Only for rolling back an apply that delivered nothing. Returns nil if no
+	// row matched (idempotent).
 	DeleteRedemptionByStore(ctx context.Context, db *gorm.DB, promoCodeID, storeID uuid.UUID) error
+
+	// CancelRedemptionByStore marks the redemption for (promo_code_id,
+	// store_id) cancelled, keeping the row as a use. Used by CancelPromo.
+	// Returns nil if no row matched (idempotent).
+	CancelRedemptionByStore(ctx context.Context, db *gorm.DB, promoCodeID, storeID uuid.UUID) error
 }
 
 type gormRepository struct{}
@@ -119,6 +125,15 @@ func (gormRepository) DeleteRedemptionByStore(ctx context.Context, db *gorm.DB, 
 		Where("promo_code_id = ? AND store_id = ?", promoCodeID, storeID).
 		Delete(&Redemption{}).Error; err != nil {
 		return fmt.Errorf("promo: delete redemption: %w", err)
+	}
+	return nil
+}
+
+func (gormRepository) CancelRedemptionByStore(ctx context.Context, db *gorm.DB, promoCodeID, storeID uuid.UUID) error {
+	if err := db.WithContext(ctx).Model(&Redemption{}).
+		Where("promo_code_id = ? AND store_id = ? AND cancelled_at IS NULL", promoCodeID, storeID).
+		Update("cancelled_at", gorm.Expr("now()")).Error; err != nil {
+		return fmt.Errorf("promo: cancel redemption: %w", err)
 	}
 	return nil
 }

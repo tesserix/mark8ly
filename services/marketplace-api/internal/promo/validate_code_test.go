@@ -52,6 +52,10 @@ func (r *stubRepo) CreateRedemption(context.Context, *gorm.DB, *promo.Redemption
 	r.writeCalls++
 	return nil
 }
+func (r *stubRepo) CancelRedemptionByStore(context.Context, *gorm.DB, uuid.UUID, uuid.UUID) error {
+	r.writeCalls++
+	return nil
+}
 func (r *stubRepo) DeleteRedemptionByStore(context.Context, *gorm.DB, uuid.UUID, uuid.UUID) error {
 	r.writeCalls++
 	return nil

@@ -54,6 +54,7 @@ import { BannerStack } from "./banners/BannerStack";
 import { BillingGateFooter } from "./BillingGateFooter";
 import { ReadOnlyLock } from "./ReadOnlyLock";
 import { PlatformAnnouncementBanner } from "./banners/PlatformAnnouncementBanner";
+import { HelpLauncher } from "@/components/support/HelpLauncher";
 
 /**
  * AdminShell wraps every authenticated admin page with the sidebar +
@@ -304,6 +305,7 @@ function AdminShellFrame({
           </div>
         </main>
         {currentStoreId && <BillingGateFooter storeId={currentStoreId} />}
+        <HelpLauncher role={role} storeId={currentStoreId} />
       </SidebarInset>
     </>
   );

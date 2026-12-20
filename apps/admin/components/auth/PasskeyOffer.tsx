@@ -98,6 +98,7 @@ export function PasskeyOffer({ offered, host }: { offered: boolean; host: string
   return (
     <section
       aria-labelledby="passkey-offer-title"
+      data-passkey-offer
       className="fixed bottom-4 right-4 z-50 w-[calc(100%-2rem)] max-w-sm rounded-lg border border-border-subtle bg-background p-5 shadow-lg"
     >
       {phase === "added" || phase === "already" ? (

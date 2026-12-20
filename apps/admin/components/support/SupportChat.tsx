@@ -25,7 +25,15 @@ function newId(): string {
   return crypto.randomUUID();
 }
 
-export function SupportChat({ initialChat, initialMessages }: { initialChat: ChatSnapshot | null; initialMessages: ChatMessage[] }) {
+export function SupportChat({
+  initialChat,
+  initialMessages,
+  className = "h-[72vh] min-h-[30rem]",
+}: {
+  initialChat: ChatSnapshot | null;
+  initialMessages: ChatMessage[];
+  className?: string;
+}) {
   const [chat, setChat] = useState<ChatSnapshot | null>(initialChat);
   const [messages, setMessages] = useState<PendingMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
@@ -184,7 +192,7 @@ export function SupportChat({ initialChat, initialMessages }: { initialChat: Cha
 
   return (
     <ChatFrame
-      className="h-[72vh] min-h-[30rem]"
+      className={className}
       header={
         <>
           <div className="min-w-0">

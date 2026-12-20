@@ -1,6 +1,8 @@
 // Live support chat with the Tesserix team, over platform-api's IAM-only function URL (signed by installSignedFetch).
 // Identity (tenant, requester) always comes from the server session, never from the browser.
 
+import { batchView, messageView, snapshotView } from "./support-chat-view";
+
 export type ChatStatus = "queued" | "active" | "closed";
 export type CloseReason = "resolved" | "customer_closed" | "customer_timeout" | "abandoned";
 
@@ -106,7 +108,15 @@ async function call<T>(
   }
 }
 
-export const current = (who: ChatIdentity) => call<ChatThread>("GET", "/v1/customer-chats/current", who);
+function threadView({ chat, messages }: ChatThread): ChatThread {
+  return { chat: chat ? snapshotView(chat) : null, messages: (messages ?? []).map(m => messageView(m, chat?.id ?? "")) };
+}
+
+function project<T>(view: (value: T) => T) {
+  return (result: ChatResult<T>): ChatResult<T> => result.ok ? { ok: true, data: view(result.data) } : result;
+}
+
+export const current = (who: ChatIdentity) => call<ChatThread>("GET", "/v1/customer-chats/current", who).then(project(threadView));
 
 export const start = (
   who: ChatIdentity,
@@ -119,10 +129,10 @@ export const start = (
     requester_email: input.requesterEmail,
     body: input.body,
     client_id: input.clientId,
-  });
+  }).then(project<ThreadStart>(({ chat, message }) => ({ chat: snapshotView(chat), message: messageView(message, chat.id) })));
 
 export const send = (who: ChatIdentity, chatId: string, body: string, clientId: string, attachmentIds: string[] = []) =>
-  call<{ message: ChatMessage }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/messages`, who, { body, client_id: clientId, attachment_ids: attachmentIds });
+  call<{ message: ChatMessage }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/messages`, who, { body, client_id: clientId, attachment_ids: attachmentIds }).then(project<{ message: ChatMessage }>(({ message }) => ({ message: messageView(message, chatId) })));
 
 const files = (chatId: string) => `/v1/customer-chats/${encodeURIComponent(chatId)}/attachments`;
 
@@ -142,10 +152,10 @@ export const typing = (who: ChatIdentity, chatId: string, on: boolean) =>
   call<{ ok: true }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/typing`, who, { typing: on });
 
 export const close = (who: ChatIdentity, chatId: string) =>
-  call<{ chat: ChatSnapshot }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/close`, who, {});
+  call<{ chat: ChatSnapshot }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/close`, who, {}).then(project<{ chat: ChatSnapshot }>(({ chat }) => ({ chat: snapshotView(chat) })));
 
 export const events = (who: ChatIdentity, chatId: string, after: number, waitSeconds: number, signal?: AbortSignal) =>
-  call<ChatBatch>("GET", `/v1/customer-chats/${encodeURIComponent(chatId)}/events?after=${after}&wait=${waitSeconds}`, who, undefined, signal);
+  call<ChatBatch>("GET", `/v1/customer-chats/${encodeURIComponent(chatId)}/events?after=${after}&wait=${waitSeconds}`, who, undefined, signal).then(project<ChatBatch>(batch => batchView(batch, chatId)));
 
 export const thread = (who: ChatIdentity, chatId: string) =>
-  call<ChatThread>("GET", `/v1/customer-chats/${encodeURIComponent(chatId)}`, who);
+  call<ChatThread>("GET", `/v1/customer-chats/${encodeURIComponent(chatId)}`, who).then(project(threadView));

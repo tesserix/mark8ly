@@ -1,6 +1,8 @@
 package stripe
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"time"
 
@@ -39,8 +41,11 @@ func (c *Client) SetBaseURLForTesting(u string) {
 
 // --- Idempotency-Key generators (§17.8) -------------------------------------
 
-func CustomerIdempotencyKey(storeID string) string {
-	return "customer:" + storeID
+// CustomerIdempotencyKey is stable for a true retry and different once any
+// detail differs; a bare store key made Stripe refuse every changed retry.
+func CustomerIdempotencyKey(storeID, email, name, country string) string {
+	sum := sha256.Sum256([]byte(email + "\x00" + name + "\x00" + country))
+	return "customer:" + storeID + ":" + hex.EncodeToString(sum[:8])
 }
 
 func CheckoutIdempotencyKey(storeID, plan, period string, unixTs int64) string {

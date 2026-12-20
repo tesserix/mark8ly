@@ -398,7 +398,7 @@ func (d *Dispatcher) handleInvoicePaid(ctx context.Context, tx *gorm.DB, raw []b
 	}
 
 	if charged && wasFirstCharge && d.emailCl != nil {
-		d.sendTrialBilled(ctx, tx, sub, inv.subscriptionMetadata())
+		d.sendTrialBilled(ctx, tx, sub, inv.subscriptionMetadata(), inv.HostedInvoiceURL)
 	}
 	return d.activateOnPaidInvoice(ctx, tx, inv, sub)
 }
@@ -414,8 +414,9 @@ type paidInvoice struct {
 			Metadata     map[string]string `json:"metadata"`
 		} `json:"subscription_details"`
 	} `json:"parent"`
-	Subscription string `json:"subscription"`
-	AmountPaid   int64  `json:"amount_paid"`
+	Subscription     string `json:"subscription"`
+	AmountPaid       int64  `json:"amount_paid"`
+	HostedInvoiceURL string `json:"hosted_invoice_url"`
 }
 
 func (inv paidInvoice) subscriptionID() string {
@@ -494,7 +495,7 @@ const trialBilledPeriodKey = "first_charge"
 //
 // Without d.db there is no claim store, and no way to make this at-most-once,
 // so the send is skipped rather than risked.
-func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subscription.StoreSubscription, subMeta map[string]string) {
+func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subscription.StoreSubscription, subMeta map[string]string, invoiceURL string) {
 	log := slog.Default()
 
 	// A paid keep-store reopen can deliver invoice.paid before
@@ -552,6 +553,7 @@ func (d *Dispatcher) sendTrialBilled(ctx context.Context, tx *gorm.DB, sub subsc
 		"plan":        subscription.PlanDisplayName(plan),
 		"period":      billedPeriod(period),
 		"billing_url": subscription.BillingURL(ctx, tx, d.adminURLTemplate, sub.TenantID, sub.StoreID),
+		"invoice_url": invoiceURL,
 	}
 
 	// send claims the one-per-subscription slot and then makes the provider

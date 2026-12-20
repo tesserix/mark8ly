@@ -18,8 +18,7 @@ const (
 	// nudge merchants without a default payment method five times during
 	// the final 15 days of the 90-day trial. The "has_pm" template is a
 	// single heads-up the day before Stripe auto-bills the chosen plan.
-	TemplateTrialNoPMT15 TemplateID = "trial_no_pm_t15"
-	TemplateTrialNoPMT10 TemplateID = "trial_no_pm_t10"
+	TemplateTrialNoPMT14 TemplateID = "trial_no_pm_t14"
 	TemplateTrialNoPMT7  TemplateID = "trial_no_pm_t7"
 	TemplateTrialNoPMT3  TemplateID = "trial_no_pm_t3"
 	TemplateTrialNoPMT1  TemplateID = "trial_no_pm_t1"

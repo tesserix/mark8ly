@@ -45,8 +45,8 @@ export const subscriptionCopy = {
       expired: {
         heading: 'Your trial has ended',
         body:
-          'Your store is read-only. You can still view your orders, products ' +
-          'and customers, and export your data. Add a card to start selling again.',
+          'Your store is read-only and customers cannot place orders. You can still view ' +
+          'your orders, products and customers, and export your data. Set up payment to resume.',
       },
       storeClosed: {
         heading: 'Your store is closed',
@@ -364,6 +364,26 @@ export const subscriptionCopy = {
    * Correct: "Your trial ends 18 April. Add a payment method to continue."
    * Wrong:   "Trial ending soon! Don't lose access!"
    */
+  /** Escalating free-period notices driven by the server's billing_gate phase. */
+  gate: {
+    notice: {
+      heading: (days: number) => `Your free period ends in ${days} ${days === 1 ? 'day' : 'days'}`,
+      body: 'Set up payment to keep your store running without interruption. You can choose monthly or annual billing.',
+    },
+    warning: {
+      heading: (days: number) => `${days} ${days === 1 ? 'day' : 'days'} left \u2014 please set up payment`,
+      body: 'Add a payment method to avoid any disruption to your business.',
+    },
+    urgent: {
+      heading: (days: number) =>
+        days <= 1 ? 'Your store turns read-only tomorrow' : `Your store turns read-only in ${days} days`,
+      body: (date: string | null) =>
+        `${date ? `On ${date} your` : 'Your'} admin becomes read-only and customers will not be able to place orders until payment is set up.`,
+    },
+    cta: 'Set up payment',
+    footerCta: 'Set up payment',
+  },
+
   trial: {
     banner: {
       // Whole sentence = text + cta (the cta is the link). Never mention a plan name.

@@ -271,3 +271,5 @@ func TestSubscribe_NoCardOnFile_Refuses(t *testing.T) {
 	require.ErrorIs(t, err, trial.ErrPaymentMethodRequired)
 	assert.Zero(t, fake.lastTrialEnd, "no Stripe subscription may be created")
 }
+
+func fixedClock(t time.Time) func() time.Time { return func() time.Time { return t } }

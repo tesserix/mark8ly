@@ -8,6 +8,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/billing/gate"
 	"github.com/mark8ly/marketplace-api/internal/billing/trial"
 	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
@@ -31,17 +32,16 @@ type trialReminderTarget struct {
 
 // trialReminderTargets encodes the spec:
 //
-//   - No payment method on file: nudge the merchant 5 times during the final
-//     15 days, escalating in tone, asking them to add a card / pick a plan.
+//   - No payment method on file: four nudges (T-14, T-7, T-3, T-1) whose days
+//     are the gate phase boundaries, so each email lands as the banner escalates.
 //   - Has payment method on file: a single heads-up the day before Stripe
 //     auto-bills the chosen plan.
 //
 // Order is purely cosmetic; each target's idempotency slot is independent.
 var trialReminderTargets = []trialReminderTarget{
-	{"no_pm_t_minus_15", 15, email.TemplateTrialNoPMT15, false, "trial ends in 15 days; add a card"},
-	{"no_pm_t_minus_10", 10, email.TemplateTrialNoPMT10, false, "trial ends in 10 days; add a card"},
-	{"no_pm_t_minus_7", 7, email.TemplateTrialNoPMT7, false, "trial ends in 7 days; add a card"},
-	{"no_pm_t_minus_3", 3, email.TemplateTrialNoPMT3, false, "trial ends in 3 days; add a card"},
+	{"no_pm_t_minus_14", gate.NoticeDays, email.TemplateTrialNoPMT14, false, "free period ends in 14 days; set up payment"},
+	{"no_pm_t_minus_7", gate.WarningDays, email.TemplateTrialNoPMT7, false, "trial ends in 7 days; add a card"},
+	{"no_pm_t_minus_3", gate.UrgentDays, email.TemplateTrialNoPMT3, false, "trial ends in 3 days; add a card"},
 	{"no_pm_t_minus_1", 1, email.TemplateTrialNoPMT1, false, "trial ends tomorrow; final nudge"},
 	{"has_pm_t_minus_1", 1, email.TemplateTrialHasPMT1, true, "trial ends tomorrow; plan auto-starts"},
 }
@@ -52,7 +52,7 @@ var trialReminderTargets = []trialReminderTarget{
 // default payment method on file (mirrored onto store_subscriptions by the
 // customer.updated webhook handler — see migration 087):
 //
-//   - Without a card → T-15, T-10, T-7, T-3, T-1 nudges asking them to add
+//   - Without a card → T-14, T-7, T-3, T-1 nudges asking them to add
 //     billing details or pick a plan.
 //   - With a card    → T-1 heads-up before Stripe auto-bills the chosen plan.
 //

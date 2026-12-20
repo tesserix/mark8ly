@@ -39,8 +39,7 @@ func TestTrialReminders_SendsAtAllNoPMOffsets(t *testing.T) {
 	now := time.Now().UTC()
 
 	cases := []trialReminderCadenceCase{
-		{trial.TrialDays - 15, false, email.TemplateTrialNoPMT15, "no_pm_t15"},
-		{trial.TrialDays - 10, false, email.TemplateTrialNoPMT10, "no_pm_t10"},
+		{trial.TrialDays - 14, false, email.TemplateTrialNoPMT14, "no_pm_t14"},
 		{trial.TrialDays - 7, false, email.TemplateTrialNoPMT7, "no_pm_t7"},
 		{trial.TrialDays - 3, false, email.TemplateTrialNoPMT3, "no_pm_t3"},
 		{trial.TrialDays - 1, false, email.TemplateTrialNoPMT1, "no_pm_t1"},
@@ -419,7 +418,7 @@ func TestTrialReminders_BillingURL(t *testing.T) {
 			db := testdb.NewDB(t, "trial_reminders", "store_subscriptions")
 			now := time.Now().UTC()
 			created := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, time.UTC).
-				AddDate(0, 0, -(trial.TrialDays - 15))
+				AddDate(0, 0, -(trial.TrialDays - 14))
 			tenantID, storeID := uuid.New(), uuid.New()
 			seedStore(t, db, tenantID, storeID)
 			if err := db.Exec(`UPDATE stores SET slug = ? WHERE id = ?`, "the-bondi-store", storeID).Error; err != nil {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/mark8ly/marketplace-api/internal/billing/gate"
 	"github.com/mark8ly/marketplace-api/internal/billing/trial"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 )
@@ -120,5 +121,37 @@ func TestEnrichTrialBanner_ClampsDaysRemainingAtZero(t *testing.T) {
 
 	if resp.DaysRemainingInTrial == nil || *resp.DaysRemainingInTrial != 0 {
 		t.Fatalf("expected days_remaining clamped to 0, got %v", resp.DaysRemainingInTrial)
+	}
+}
+
+func TestEnrichBillingGate(t *testing.T) {
+	now := time.Date(2026, 5, 5, 12, 0, 0, 0, time.UTC)
+	trialing := subscription.StoreSubscription{
+		Status:    subscription.StatusTrialing,
+		CreatedAt: now.AddDate(0, 0, -(trial.TrialDays - 5)),
+	}
+	extended := now.AddDate(0, 0, 40)
+	extendedSub := trialing
+	extendedSub.TrialEndsAt = &extended
+	expired := subscription.StoreSubscription{Status: subscription.StatusExpired, CreatedAt: now.AddDate(0, 0, -100)}
+
+	cases := []struct {
+		name   string
+		sub    subscription.StoreSubscription
+		phase  gate.Phase
+		orders bool
+	}{
+		{"five days left warns", trialing, gate.PhaseWarning, true},
+		{"operator extension resets the clock", extendedSub, gate.PhaseOK, true},
+		{"expired is read only", expired, gate.PhaseReadOnly, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := SubscriptionResponse{}
+			enrichBillingGate(&resp, tc.sub, now)
+			if resp.BillingGate.Phase != tc.phase || resp.BillingGate.AcceptsOrders != tc.orders {
+				t.Fatalf("gate = %+v, want phase %s orders %v", resp.BillingGate, tc.phase, tc.orders)
+			}
+		})
 	}
 }

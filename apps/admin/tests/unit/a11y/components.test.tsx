@@ -335,10 +335,14 @@ describe('@a11y TrialBanner', () => {
 
   it('visible banner — no serious/critical violations', async () => {
     vi.mocked(useCurrentPlan).mockReturnValue({
-      data: { status: 'trialing', daysRemainingInTrial: 5, hasDefaultPaymentMethod: false },
+      data: {
+        status: 'trialing',
+        hasDefaultPaymentMethod: false,
+        billingGate: { phase: 'warning', days_left: 5, ends_at: '2027-01-02T00:00:00Z', accepts_orders: true },
+      },
     } as unknown as ReturnType<typeof useCurrentPlan>)
     const { container } = render(<TrialBanner storeId="store-1" />)
-    expect(container.textContent).toContain('Your trial ends in 5 days')
+    expect(container.textContent).toContain('5 days left')
     await assertNoSeriousCritical(container)
   })
 

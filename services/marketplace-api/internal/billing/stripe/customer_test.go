@@ -33,7 +33,7 @@ func TestCreateCustomer_SendsMetadataAndIdempotencyKey(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "cus_x", cu.ID)
-	require.Equal(t, "customer:store-1", seenKey)
+	require.Equal(t, billingstripe.CustomerIdempotencyKey("store-1", "a@b.com", "Acme", "US"), seenKey)
 	require.Equal(t, "store-1", seenForm.Get("metadata[store_id]"))
 	require.Equal(t, "tenant-1", seenForm.Get("metadata[tenant_id]"))
 	require.Equal(t, "US", seenForm.Get("address[country]"))

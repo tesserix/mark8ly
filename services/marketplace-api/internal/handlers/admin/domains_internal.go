@@ -8,8 +8,8 @@ package admin
 //   1. URL takes only the domain ID (no :storeId) — the super-admin UI
 //      doesn't carry a tenant-scoped session, so we resolve store_id
 //      from the row before calling the existing domain.Service methods.
-//   2. No tenant-relation auth check — istio AuthorizationPolicy on
-//      mark8ly-marketplace-api-admin gates this to ns/tesserix/sa/company.
+//   2. No tenant-relation auth check — the shared internal secret
+//      (X-Internal-Auth) is the only gate, so it is mandatory.
 //
 // Routes:
 //   POST /internal/domains/:id/verify
@@ -24,6 +24,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/auth"
 	"github.com/mark8ly/marketplace-api/internal/domain"
 )
 
@@ -39,7 +40,8 @@ func NewInternalDomainsHandler(svc *domain.Service, db *gorm.DB, logger *slog.Lo
 
 // Register mounts the routes on the supplied /internal group. Caller is
 // responsible for namespacing (e.g. r.Group("/internal")).
-func (h *InternalDomainsHandler) Register(g *gin.RouterGroup) {
+func (h *InternalDomainsHandler) Register(g *gin.RouterGroup, internalSecret string) {
+	g = g.Group("", auth.InternalSecretAuth(internalSecret))
 	g.POST("/domains/:id/verify", h.Verify)
 	g.POST("/domains/:id/refresh-status", h.RefreshStatus)
 }

@@ -6,6 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/mark8ly/marketplace-api/internal/auth"
+
 	apperrors "github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
@@ -21,8 +23,11 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// RegisterRoutes mounts the vendor routes on the given router group.
-func (h *Handler) RegisterRoutes(g *gin.RouterGroup) {
+// RegisterRoutes mounts the vendor routes on the given router group behind
+// the shared internal secret. The only caller is the in-process platform
+// (internal/platform/marketplaceapi.VendorClient), which sends X-Internal-Auth.
+func (h *Handler) RegisterRoutes(g *gin.RouterGroup, internalSecret string) {
+	g = g.Group("", auth.InternalSecretAuth(internalSecret))
 	g.POST("/tenants/:tenantID/ensure-self-vendor", h.ensureSelfVendor)
 	g.GET("/tenants/:tenantID/self-vendor", h.getSelfVendor)
 	g.GET("/vendors/:id", h.getByID)

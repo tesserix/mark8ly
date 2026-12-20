@@ -20,7 +20,7 @@ func TestHandler_EnsureSelfVendor_Creates(t *testing.T) {
 	h := NewHandler(svc)
 
 	r := gin.New()
-	h.RegisterRoutes(r.Group("/internal"))
+	h.RegisterRoutes(r.Group("/internal"), "test-internal-secret")
 
 	tenantID := "55555555-5555-5555-5555-555555555555"
 	body, _ := json.Marshal(map[string]string{"name": "Acme", "slug": "acme-" + tenantID})
@@ -28,6 +28,7 @@ func TestHandler_EnsureSelfVendor_Creates(t *testing.T) {
 		"/internal/tenants/"+tenantID+"/ensure-self-vendor",
 		bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Internal-Auth", "test-internal-secret")
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 
@@ -46,7 +47,7 @@ func TestHandler_EnsureSelfVendor_Idempotent(t *testing.T) {
 	h := NewHandler(svc)
 
 	r := gin.New()
-	h.RegisterRoutes(r.Group("/internal"))
+	h.RegisterRoutes(r.Group("/internal"), "")
 
 	tenantID := "66666666-6666-6666-6666-666666666666"
 	slug := "acme-" + tenantID
@@ -81,7 +82,7 @@ func TestHandler_EnsureSelfVendor_BadInput(t *testing.T) {
 	h := NewHandler(svc)
 
 	r := gin.New()
-	h.RegisterRoutes(r.Group("/internal"))
+	h.RegisterRoutes(r.Group("/internal"), "")
 
 	req := httptest.NewRequest(http.MethodPost,
 		"/internal/tenants/77777777-7777-7777-7777-777777777777/ensure-self-vendor",
@@ -106,7 +107,7 @@ func TestHandler_GetSelfVendor_NotFound(t *testing.T) {
 	h := NewHandler(svc)
 
 	r := gin.New()
-	h.RegisterRoutes(r.Group("/internal"))
+	h.RegisterRoutes(r.Group("/internal"), "")
 
 	req := httptest.NewRequest(http.MethodGet,
 		"/internal/tenants/88888888-8888-8888-8888-888888888888/self-vendor", nil)
@@ -122,7 +123,7 @@ func TestHandler_GetByID_NotFound(t *testing.T) {
 	h := NewHandler(svc)
 
 	r := gin.New()
-	h.RegisterRoutes(r.Group("/internal"))
+	h.RegisterRoutes(r.Group("/internal"), "")
 
 	req := httptest.NewRequest(http.MethodGet,
 		"/internal/vendors/99999999-9999-9999-9999-999999999999", nil)
@@ -138,7 +139,7 @@ func TestHandler_UpdateSelfVendor_OverwritesNameAndSlug(t *testing.T) {
 	h := NewHandler(svc)
 
 	r := gin.New()
-	h.RegisterRoutes(r.Group("/internal"))
+	h.RegisterRoutes(r.Group("/internal"), "")
 
 	tenantID := "cccccccc-cccc-cccc-cccc-cccccccccccc"
 
@@ -169,7 +170,7 @@ func TestHandler_UpdateSelfVendor_NotFound(t *testing.T) {
 	h := NewHandler(svc)
 
 	r := gin.New()
-	h.RegisterRoutes(r.Group("/internal"))
+	h.RegisterRoutes(r.Group("/internal"), "")
 
 	body, _ := json.Marshal(map[string]string{"name": "Acme", "slug": "acme"})
 	req := httptest.NewRequest(http.MethodPatch,

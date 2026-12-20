@@ -102,10 +102,9 @@ type updateTenantRequest struct {
 // gets confusing with trailing-slash/empty-string edge cases on
 // internal routes. A body field is explicit and easy to unit test.
 //
-// If the fga client is nil (dev without OpenFGA), the check is
-// SKIPPED with a warning — we do not fail closed because that would
-// block local settings edits whenever fga-seed is flaky. Never deploy
-// to prod with fga nil.
+// If the fga client is nil the edit cannot be authorised, so this fails
+// closed with 503, as getMe does. Startup exits without an authz client,
+// so a running server should never reach that branch.
 func (h *Handler) updateTenant(c *gin.Context) {
 	var req updateTenantRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -116,26 +115,31 @@ func (h *Handler) updateTenant(c *gin.Context) {
 		return
 	}
 	tenantID := c.Param("id")
-	if h.fga != nil {
-		if req.UID == "" {
-			c.JSON(http.StatusForbidden, gin.H{
-				"error":   "missing_uid",
-				"message": "authorization requires uid",
-			})
-			return
-		}
-		allowed, err := h.fga.Check(c.Request.Context(), req.UID, "can_edit_settings", tenantID)
-		if err != nil {
-			respondError(c, apperrors.Internal("authz_check_failed", "authorization check failed"))
-			return
-		}
-		if !allowed {
-			c.JSON(http.StatusForbidden, gin.H{
-				"error":   "forbidden",
-				"message": "you do not have permission to edit this store's settings",
-			})
-			return
-		}
+	if h.fga == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"error":   "authz_unavailable",
+			"message": "authorization is unavailable",
+		})
+		return
+	}
+	if req.UID == "" {
+		c.JSON(http.StatusForbidden, gin.H{
+			"error":   "missing_uid",
+			"message": "authorization requires uid",
+		})
+		return
+	}
+	allowed, err := h.fga.Check(c.Request.Context(), req.UID, "can_edit_settings", tenantID)
+	if err != nil {
+		respondError(c, apperrors.Internal("authz_check_failed", "authorization check failed"))
+		return
+	}
+	if !allowed {
+		c.JSON(http.StatusForbidden, gin.H{
+			"error":   "forbidden",
+			"message": "you do not have permission to edit this store's settings",
+		})
+		return
 	}
 	t, err := h.svc.Update(c.Request.Context(), tenantID, UpdateInput{Name: req.Name})
 	if err != nil {

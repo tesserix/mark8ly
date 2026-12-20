@@ -208,8 +208,22 @@ func Load() (*Config, error) {
 	cfg.ZitadelStaffRoleKey = strings.TrimSpace(cfg.ZitadelStaffRoleKey)
 	cfg.CognitoSellerPoolID = strings.TrimSpace(cfg.CognitoSellerPoolID)
 	cfg.CognitoSellerClientID = strings.TrimSpace(cfg.CognitoSellerClientID)
+	// Mirrors pkg/config Validate: an empty secret turns the /internal gate
+	// into a no-op, so only dev may run without one.
+	if cfg.Env != "dev" {
+		if cfg.InternalAuthSecret == "" {
+			return nil, fmt.Errorf("%w: INTERNAL_AUTH_SECRET", ErrInternalAuthSecretRequired)
+		}
+		if cfg.MarketplaceInternalAuthSecret == "" {
+			return nil, fmt.Errorf("%w: MARKETPLACE_INTERNAL_AUTH_SECRET", ErrInternalAuthSecretRequired)
+		}
+	}
 	return &cfg, nil
 }
+
+// ErrInternalAuthSecretRequired is returned by Load when ENV != "dev" and a
+// service-to-service secret is empty. Wrapped errors name the variable.
+var ErrInternalAuthSecretRequired = errors.New("internal auth secret must be set when ENV != \"dev\"")
 
 // ErrIdentityProviderInvalid is returned by ValidateIdentity. Wrapped errors
 // name the bad or missing variable, never a value.

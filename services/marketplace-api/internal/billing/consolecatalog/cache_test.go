@@ -6,8 +6,10 @@ package consolecatalog
 // thing that must not be tested approximately.
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -440,4 +442,17 @@ func TestCompiledCatalogCoversThePublishedCatalog(t *testing.T) {
 			require.Equal(t, mode, cat.Mode)
 		})
 	}
+}
+
+// The production logger replaces an error with its type, so a failed read
+// logged only "*fmt.wrapError" (#1403). The upstream status is logged as its
+// own field.
+func TestCacheFallbackLogsTheUpstreamStatus(t *testing.T) {
+	var buf bytes.Buffer
+	f := &fakeFetcher{err: &statusError{status: 403}}
+	c := NewCache(f, time.Minute, "live", slog.New(slog.NewJSONHandler(&buf, nil)))
+
+	res := c.Resolve(context.Background())
+	require.Equal(t, SourceCompiled, res.Source)
+	require.Contains(t, buf.String(), `"http_status":403`)
 }

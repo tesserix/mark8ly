@@ -2,9 +2,10 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Search } from "lucide-react";
+import { CornerDownLeft, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@tesserix/web";
 
+import { navigation } from "@/lib/admin-navigation";
 import type { TenantRole } from "@/lib/api/platform-api";
 import { createNavigationSearch, MAX_QUERY_LENGTH } from "@/lib/navigation-search";
 
@@ -89,12 +90,15 @@ function SearchPanel({
   const index = active < results.length ? active : 0;
 
   return (
-    <DialogContent showCloseButton className="top-[8dvh] max-h-[88dvh] translate-y-0 overflow-y-auto">
-      <DialogTitle>Search admin</DialogTitle>
+    <DialogContent
+      showCloseButton
+      className="top-[8dvh] w-[calc(100%-1.5rem)] max-w-xl max-h-[88dvh] translate-y-0 gap-0 overflow-y-auto rounded-2xl border-[var(--border-subtle)] p-0 shadow-xl"
+    >
+      <DialogTitle className="px-5 pt-5 pb-4 text-base font-semibold">Search admin</DialogTitle>
       <DialogDescription className="sr-only">
         Find a page. Use the arrow keys to select it and Enter to open it.
       </DialogDescription>
-      <div className="flex items-center gap-3 rounded-lg border border-border-subtle px-3 focus-within:ring-2 focus-within:ring-[var(--moss-700)]">
+      <label className="mx-5 flex cursor-text items-center gap-3 rounded-xl border border-[var(--border)] px-3.5 text-foreground-secondary focus-within:border-[var(--moss-600)] focus-within:ring-2 focus-within:ring-[var(--moss-100)]">
         <Search aria-hidden className="size-5 text-foreground-secondary" />
         <input
           autoFocus
@@ -104,8 +108,8 @@ function SearchPanel({
           aria-autocomplete="list"
           aria-controls={listId}
           aria-activedescendant={results.length ? listId + index : undefined}
-          placeholder="Try support, shipping or coupons"
-          className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none"
+          placeholder="Search pages and settings…"
+          className="h-12 min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-foreground outline-none focus-visible:[box-shadow:none]"
           value={query}
           maxLength={MAX_QUERY_LENGTH}
           onChange={(event) => {
@@ -127,8 +131,8 @@ function SearchPanel({
             }
           }}
         />
-      </div>
-      <p role="status" className="text-sm text-foreground-secondary">
+      </label>
+      <p role="status" className="px-5 pt-5 pb-2 text-xs font-medium text-foreground-secondary">
         {!query.trim()
           ? "Quick links"
           : !results.length
@@ -142,36 +146,50 @@ function SearchPanel({
         id={listId}
         role="listbox"
         aria-label="Admin pages"
-        className="max-h-[45dvh] overflow-y-auto"
+        className="mx-2.5 mb-3 max-h-[45dvh] overflow-y-auto"
       >
-        {results.map(({ href, label, section }, i) => (
-          <Link
-            key={href}
-            id={listId + i}
-            ref={index === i ? selected : undefined}
-            href={href}
-            prefetch={false}
-            tabIndex={-1}
-            role="option"
-            aria-selected={index === i}
-            onClick={close}
-            className="flex min-h-12 items-center justify-between gap-3 rounded-lg px-3 py-2 hover:bg-foreground/5 aria-selected:bg-foreground/10"
-          >
-            <span>
-              <span className="block text-sm font-medium">{label}</span>
-              {section && <span className="block text-xs text-foreground-secondary">{section}</span>}
-            </span>
-            <ArrowUpRight aria-hidden className="size-4 text-foreground-secondary" />
-          </Link>
-        ))}
+        {results.map(({ href, label, section }, i) => {
+          const parent = section.split(" › ")[0];
+          const Icon =
+            navigation.find((item) => item.label === parent || item.href === href)?.icon ?? Search;
+          return (
+            <Link
+              key={href}
+              id={listId + i}
+              ref={index === i ? selected : undefined}
+              href={href}
+              prefetch={false}
+              tabIndex={-1}
+              role="option"
+              aria-selected={index === i}
+              onClick={close}
+              className="flex min-h-12 items-center gap-3 rounded-lg px-3 py-2 hover:bg-[var(--paper-100)] aria-selected:bg-[var(--moss-100)] aria-selected:text-[var(--moss-800)]"
+            >
+              <Icon aria-hidden className="size-[18px] shrink-0 text-[var(--moss-700)]" />
+              <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+                <span className="text-sm font-medium">{label}</span>
+                {section && !label.endsWith(section) && (
+                  <span className="text-xs text-foreground-secondary">{section}</span>
+                )}
+              </span>
+              <CornerDownLeft aria-hidden className={index === i ? "size-4" : "invisible size-4"} />
+            </Link>
+          );
+        })}
       </div>
       <div
         aria-hidden
-        className="hidden gap-4 border-t border-border-subtle pt-3 text-xs text-foreground-secondary sm:flex"
+        className="hidden items-center gap-5 border-t border-[var(--border-subtle)] bg-[var(--paper-50)] px-5 py-3 text-xs text-foreground-secondary sm:flex [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-[var(--border)] [&_kbd]:bg-white [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-sans"
       >
-        <span>↑ ↓ Select</span>
-        <span>Enter Open</span>
-        <span>Esc Close</span>
+        <span>
+          <kbd>↑</kbd> <kbd>↓</kbd> Select
+        </span>
+        <span>
+          <kbd>Enter</kbd> Open
+        </span>
+        <span className="ml-auto">
+          <kbd>Esc</kbd> Close
+        </span>
       </div>
     </DialogContent>
   );

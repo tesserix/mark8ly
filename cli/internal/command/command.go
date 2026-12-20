@@ -211,17 +211,28 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 		}
 		return onboardCheck(file, images, prompt)
 	case "auth logout":
+		all := f.Bool("all", false, "")
 		if err := parse(f, args[2:]); err != nil {
 			return nil, err
 		}
 		if err := privateDir(dir, false); err != nil {
 			return nil, err
 		}
+		if active, err := load(dir); err == nil && !*all {
+			if err := forget(dir, active.Store.ID); err != nil {
+				return nil, err
+			}
+		}
+		if *all {
+			if err := forgetAll(dir); err != nil {
+				return nil, err
+			}
+		}
 		err := os.Remove(filepath.Join(dir, "session.json"))
 		if err != nil && !os.IsNotExist(err) {
 			return nil, err
 		}
-		return map[string]any{"logged_out": true, "remote_revoked": false}, nil
+		return map[string]any{"logged_out": true, "remote_revoked": false, "all": *all}, nil
 	case "auth status", "stores list", "stores use", "api get", "api request", "api upload", "api download", "api stream", "api import", "onboard apply":
 		var selector, admin, path *string
 		var method, file, productID, alt, kind, output, mapping, multipartManifest, imagesDir string
@@ -265,6 +276,13 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 		if err := parse(f, args[2:]); err != nil {
 			return nil, err
 		}
+		if selector != nil {
+			if cached, ok, err := switchTo(dir, *selector, time.Now().UTC()); err != nil {
+				return nil, err
+			} else if ok {
+				return public(cached), nil
+			}
+		}
 		s, err := load(dir)
 		if err != nil {
 			return nil, err
@@ -282,7 +300,7 @@ func run(ctx context.Context, args []string, in io.Reader, dir string, prompt io
 			return nil, err
 		}
 		if args[0] == "stores" && args[1] == "list" {
-			return map[string]any{"tenant_id": who.TenantID, "stores": available}, nil
+			return map[string]any{"tenant_id": who.TenantID, "stores": available, "sessions": sessionSummaries(dir, s.Store.ID, time.Now().UTC())}, nil
 		}
 		if selector != nil {
 			chosen, err := choose(available, *selector)

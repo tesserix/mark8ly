@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   const last = req.headers.get("last-event-id") ?? req.nextUrl.searchParams.get("after") ?? "-1";
   const after = Number.isSafeInteger(Number(last)) ? Number(last) : -1;
 
-  const result = await events({ tenantId: session.tenantId, userId: session.userId }, chatId, after, 20, req.signal);
+  const result = await events({ tenantId: session.tenantId, userId: session.userId }, chatId, after, 15, req.signal);
   if (!result.ok) {
     const status = result.status === 404 ? 404 : result.status === 501 ? 501 : 502;
     return NextResponse.json({ error: result.code }, { status });

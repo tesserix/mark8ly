@@ -308,6 +308,8 @@ export const subscriptionCopy = {
         'Something is wrong with this code on our side \u2014 it is not set up correctly. Contact us with the code and we will fix it.',
       trialNotExtendable:
         'This code adds days to a free trial, and yours has already ended or converted to a paid plan. The code itself is fine \u2014 contact us and we will see what we can do.',
+      discountAlreadyActive:
+        'Your subscription already has a discount, and only one can run at a time. You can use this code once the current discount has ended.',
     },
 
     /**

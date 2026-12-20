@@ -56,6 +56,9 @@ func (r *stubRepo) CancelRedemptionByStore(context.Context, *gorm.DB, uuid.UUID,
 	r.writeCalls++
 	return nil
 }
+func (r *stubRepo) HasActiveDiscount(context.Context, *gorm.DB, uuid.UUID, time.Time) (bool, error) {
+	return false, nil
+}
 func (r *stubRepo) DeleteRedemptionByStore(context.Context, *gorm.DB, uuid.UUID, uuid.UUID) error {
 	r.writeCalls++
 	return nil

@@ -69,6 +69,11 @@ const (
 	// subscription that does not exist yet (#620). The code is fine; only
 	// the moment is wrong. Set by the signup path, never by Validate.
 	RejectReasonRedeemInBilling ValidationRejectReason = "redeem_in_billing"
+	// RejectReasonDiscountAlreadyActive covers a discount code applied to a
+	// store that already holds an active discount. Discounts do not stack:
+	// each clears the price floor alone, two together need not. Set by the
+	// service, never by Validate.
+	RejectReasonDiscountAlreadyActive ValidationRejectReason = "discount_already_active"
 )
 
 // ValidationResult is returned by Validate. On success Accepted is true and

@@ -71,6 +71,9 @@ func (s *Service) saveOfferFor(ctx context.Context, sub *subscription.StoreSubsc
 	if _, err := repo.GetRedemptionByStore(ctx, s.db, pc.ID, sub.StoreID); !errors.As(err, new(*apperrors.Error)) {
 		return SaveOfferTerms{} // already redeemed (err == nil), or the lookup failed
 	}
+	if active, err := repo.HasActiveDiscount(ctx, s.db, sub.StoreID, time.Now().UTC()); err != nil || active {
+		return SaveOfferTerms{} // discounts do not stack
+	}
 	return SaveOfferTerms{Available: true, PercentOff: *pc.DiscountValue / 100, Months: *pc.MaxDurationMonths}
 }
 

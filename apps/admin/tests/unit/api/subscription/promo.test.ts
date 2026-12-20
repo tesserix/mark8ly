@@ -118,6 +118,13 @@ describe('applyPromo', () => {
     expect(err.reason).toBe('below_absolute_floor')
   })
 
+  it('422 discount_already_active — kept, not collapsed', async () => {
+    server.use(http.post(APPLY_PATH, () => rejection('discount_already_active')))
+
+    const err = await applyPromo(STORE_ID, 'SECONDCODE').catch((e) => e)
+    expect(err.reason).toBe('discount_already_active')
+  })
+
   it('422 with an unrecognised reason — falls back to invalid_or_expired', async () => {
     server.use(http.post(APPLY_PATH, () => rejection('reason_from_the_future')))
 
@@ -201,6 +208,7 @@ describe('promoRejectionMessage', () => {
     'annual_only',
     'below_absolute_floor',
     'trial_not_extendable',
+    'discount_already_active',
   ] as const)('%s never claims the code is invalid or expired', (reason) => {
     const message = promoRejectionMessage(reason, CTX).toLowerCase()
     expect(message).not.toContain('invalid')

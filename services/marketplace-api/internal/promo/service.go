@@ -214,6 +214,17 @@ func (s *Service) ApplyPromo(ctx context.Context, in ApplyInput) (ApplyOutput, e
 		return ApplyOutput{}, fmt.Errorf("promo: apply: check store redemption: %w", storeRedErr)
 	}
 
+	// 4a. One active discount per store.
+	if stacked, err := s.discountStacks(ctx, pc, in.StoreID); err != nil {
+		return ApplyOutput{}, fmt.Errorf("promo: apply: %w", err)
+	} else if stacked {
+		if metrics.Subscription != nil {
+			metrics.Subscription.PromoAppliedTotal.
+				WithLabelValues(string(in.Plan), in.Currency, string(RejectReasonDiscountAlreadyActive)).Inc()
+		}
+		return ApplyOutput{RejectReason: RejectReasonDiscountAlreadyActive}, ErrInvalidOrExpired
+	}
+
 	// 4b. Pre-flight the trial extension, BEFORE anything is written.
 	//
 	// The refusal has to happen here rather than at the Extend call below,
@@ -476,6 +487,12 @@ func (s *Service) ValidateCode(ctx context.Context, in ApplyInput) (ApplyOutput,
 		return ApplyOutput{RejectReason: result.RejectReason}, ErrInvalidOrExpired
 	}
 
+	if stacked, err := s.discountStacks(ctx, pc, in.StoreID); err != nil {
+		return ApplyOutput{}, fmt.Errorf("promo: validate code: %w", err)
+	} else if stacked {
+		return ApplyOutput{RejectReason: RejectReasonDiscountAlreadyActive}, ErrInvalidOrExpired
+	}
+
 	// The same trial pre-flight ApplyPromo runs, for the same reason it is a
 	// pre-flight there: "would this be accepted" and "apply it" must give the
 	// same answer, or a caller states an offer the redeem path then refuses.
@@ -491,6 +508,15 @@ func (s *Service) ValidateCode(ctx context.Context, in ApplyInput) (ApplyOutput,
 		PromoCodeID:    pc.ID,
 		EffectiveMinor: result.EffectiveMinor,
 	}, pc), nil
+}
+
+// discountStacks reports whether applying pc would give the store a second
+// active discount. A code with no discount (trial days only) never stacks.
+func (s *Service) discountStacks(ctx context.Context, pc *PromoCode, storeID uuid.UUID) (bool, error) {
+	if pc.DiscountType == nil {
+		return false, nil
+	}
+	return s.repo.HasActiveDiscount(ctx, s.db, storeID, time.Now().UTC())
 }
 
 // ValidateForSaveOffer is the cancel flow's name for ValidateCode. Kept as

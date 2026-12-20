@@ -95,6 +95,7 @@ export const PROMO_REJECT_REASONS = [
   'currency_not_covered',
   'unknown_discount_type',
   'trial_not_extendable',
+  'discount_already_active',
 ] as const
 
 export type PromoRejectReason = (typeof PROMO_REJECT_REASONS)[number]

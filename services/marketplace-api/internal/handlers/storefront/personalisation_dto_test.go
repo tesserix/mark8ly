@@ -111,7 +111,7 @@ func TestStorefrontProductResponse_OmitsPersonalisationWhenThereIsNone(t *testin
 	// storefront response is cached and served to anonymous traffic.
 	blob, err := json.Marshal(storefront.StorefrontProductResponse{})
 	require.NoError(t, err)
-	require.NotContains(t, string(blob), "personalisation")
+	require.NotContains(t, string(blob), `"personalisation":`)
 }
 
 // The 2D composite needs a mockup AND a rectangle to put the artwork in

@@ -69,7 +69,7 @@ export function ProductDetails({ product, storeSlug }: ProductDetailsProps) {
         )
       : null;
 
-  const inStock = selectedVariant?.in_stock ?? defaultVariant?.in_stock ?? true;
+  const inStock = selectedVariant?.in_stock ?? product.variants.some((v) => v.in_stock);
   const lowStock = selectedVariant?.low_stock ?? false;
 
   return (

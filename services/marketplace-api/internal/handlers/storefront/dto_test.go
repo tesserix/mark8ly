@@ -158,3 +158,14 @@ func TestToStorefrontProductResponse_OmitsAuditFields(t *testing.T) {
 		}
 	}
 }
+
+func TestProductCardPersonalisationFlag(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		a := makeAggregate(nil)
+		a.Product.HasPersonalisation = enabled
+		out := storefront.ToStorefrontProductResponse(a, nil, nil)
+		if out.HasPersonalisation != enabled || len(out.Personalisation) != 0 {
+			t.Fatalf("expected personalisation flag %v without field payload", enabled)
+		}
+	}
+}

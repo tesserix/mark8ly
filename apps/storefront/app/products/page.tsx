@@ -21,8 +21,7 @@ import { StorefrontNav } from "@/components/StorefrontNav";
 import { ProductSearchInput } from "@/components/ProductSearchInput";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { Pagination } from "@/components/Pagination";
-import { ProductCardMedia } from "@/components/ProductCardMedia";
-import { StatusChip, type StatusTone } from "@/components/ui/StatusChip";
+import { ProductCard } from "@/components/ProductCard";
 
 export const dynamic = "force-dynamic";
 
@@ -92,12 +91,12 @@ export default async function StoreProductsPage({ searchParams }: PageProps) {
                 ? (
                     <span>
                       No matches for &quot;{search}&quot;.{" "}
-                      <a
+                      <Link
                         href="/products"
                         className="text-[color:var(--storefront-accent,var(--moss-700))] underline underline-offset-2 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--storefront-accent,var(--moss-700))]"
                       >
                         Clear search
-                      </a>
+                      </Link>
                     </span>
                   )
                 : "No products yet — check back soon."
@@ -135,55 +134,10 @@ export default async function StoreProductsPage({ searchParams }: PageProps) {
 function ProductGrid({ products }: { products: StorefrontProduct[] }) {
   return (
     <ul className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-      {products.map((p) => (
-        <ProductCard key={p.id} product={p} />
+      {products.map((p, i) => (
+        <ProductCard key={p.id} product={p} priority={i === 0} />
       ))}
     </ul>
-  );
-}
-
-function ProductCard({ product }: { product: StorefrontProduct }) {
-  const min = formatPrice(product.price_range.min, product.price_range.currency_code);
-  const max = formatPrice(product.price_range.max, product.price_range.currency_code);
-  const isRange = product.price_range.min !== product.price_range.max;
-  const anyInStock = product.variants.some((v) => v.in_stock);
-  const anyLowStock = product.variants.some((v) => v.in_stock && v.low_stock);
-  const stockLabel = !anyInStock
-    ? { text: "Out of stock", tone: "danger" as const }
-    : anyLowStock
-      ? { text: "Low stock", tone: "warn" as const }
-      : { text: "In stock", tone: "ok" as const };
-  return (
-    <li>
-      <Link
-        href={`/products/${encodeURIComponent(product.handle)}`}
-        className="group block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--storefront-accent,var(--moss-700))]"
-      >
-        <ProductCardMedia media={product.media} alt={product.title} />
-        <div className="mt-4 flex items-start justify-between gap-3">
-          <h2 className="font-[family-name:var(--storefront-heading-font,var(--font-source-serif))] text-lg text-[color:var(--storefront-text,var(--ink-900))] group-hover:underline">
-            {product.title}
-          </h2>
-          <span
-            className="text-sm text-[color:var(--storefront-text,var(--ink-900))] opacity-80"
-            style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}
-          >
-            {isRange ? `from ${min}` : min}
-          </span>
-        </div>
-        <StockBadge tone={stockLabel.tone} text={stockLabel.text} />
-      </Link>
-    </li>
-  );
-}
-
-function StockBadge({ tone, text }: { tone: "ok" | "warn" | "danger"; text: string }) {
-  const chipTone: StatusTone =
-    tone === "ok" ? "success" : tone === "warn" ? "warning" : "danger";
-  return (
-    <StatusChip tone={chipTone} withDot size="md" className="mt-2">
-      {text}
-    </StatusChip>
   );
 }
 
@@ -216,17 +170,4 @@ function NotFound({ slug }: { slug: string }) {
       </p>
     </main>
   );
-}
-
-function formatPrice(amount: string, currencyCode: string): string {
-  const n = Number.parseFloat(amount);
-  if (!Number.isFinite(n)) return `${currencyCode} ${amount}`;
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currencyCode,
-    }).format(n);
-  } catch {
-    return `${currencyCode} ${amount}`;
-  }
 }

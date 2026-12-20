@@ -322,6 +322,13 @@ func (r *gormRepository) ListAdmin(ctx context.Context, q ListAdminQuery) ([]Agg
 	return out, total, nil
 }
 
+// Cards only need to know whether to send the shopper to the detail form.
+const storefrontColumns = `products.*, EXISTS (
+	SELECT 1 FROM product_personalisation_fields f
+	WHERE f.product_id = products.id AND f.store_id = products.store_id
+	  AND f.tenant_id = products.tenant_id
+) AS has_personalisation`
+
 // ---------- ListPublished ----------
 
 // ListPublished is the storefront-visible query. It enforces
@@ -367,6 +374,7 @@ func (r *gormRepository) ListPublished(ctx context.Context, q ListPublishedQuery
 
 	var rows []Product
 	err := base.
+		Select(storefrontColumns).
 		Preload("Options").
 		Preload("Options.Values").
 		Preload("Variants").
@@ -421,6 +429,7 @@ func (r *gormRepository) ListPublishedBySlugs(ctx context.Context, storeID strin
 
 	var rows []Product
 	err := r.db.WithContext(ctx).
+		Select(storefrontColumns).
 		Preload("Options").
 		Preload("Options.Values").
 		Preload("Variants").
@@ -463,6 +472,7 @@ func (r *gormRepository) ListPublishedBySlugs(ctx context.Context, storeID strin
 func (r *gormRepository) GetPublishedByHandle(ctx context.Context, storeID, handle string) (*Aggregate, error) {
 	var p Product
 	err := r.db.WithContext(ctx).
+		Select(storefrontColumns).
 		Preload("Options").
 		Preload("Options.Values").
 		Preload("Variants").

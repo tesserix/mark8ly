@@ -9,6 +9,7 @@
 // (WCAG 2.2.2). All timers share a module-level ticker so a grid of
 // 8 product cards runs one interval, not eight.
 
+import Link from "next/link";
 import { ProductImage } from "@/components/ProductImage";
 import { memo, useState } from "react";
 import type { StorefrontMedia } from "@/lib/api/marketplace-api";
@@ -17,11 +18,13 @@ import { useCarouselRotation } from "@/lib/useCarouselRotation";
 interface Props {
   media: StorefrontMedia[];
   alt: string;
+  priority?: boolean;
+  href: string;
 }
 
 const INTERVAL_MS = 3000;
 
-function ProductCardMediaImpl({ media, alt }: Props) {
+function ProductCardMediaImpl({ media, alt, priority, href }: Props) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const { index, setIndex, prefersReducedMotion } = useCarouselRotation({
@@ -55,7 +58,7 @@ function ProductCardMediaImpl({ media, alt }: Props) {
           alt={m.alt ?? alt}
           fill
           sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-          priority={i === 0}
+          priority={priority && i === 0}
           className={[
             "object-contain transition-opacity duration-700 ease-in-out",
             i === index ? "opacity-100" : "opacity-0",
@@ -63,9 +66,10 @@ function ProductCardMediaImpl({ media, alt }: Props) {
         />
       ))}
 
+      <Link href={href} aria-label={alt} className="absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2" />
       {media.length > 1 && (
         <div
-          className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5"
+          className="absolute z-10 bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5"
           role="group"
           aria-label={prefersReducedMotion ? "Product images" : "Product images — select to view"}
         >
@@ -75,12 +79,7 @@ function ProductCardMediaImpl({ media, alt }: Props) {
               type="button"
               aria-label={`Show image ${i + 1} of ${media.length}`}
               aria-current={i === index ? "true" : undefined}
-              onClick={(e) => {
-                // Don't trigger the parent product link.
-                e.preventDefault();
-                e.stopPropagation();
-                setIndex(i);
-              }}
+              onClick={() => setIndex(i)}
               className={[
                 // Active/inactive width snaps rather than animating —
                 // width is a layout property, and a grid of 12 cards ×

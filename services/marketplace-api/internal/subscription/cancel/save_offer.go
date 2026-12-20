@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/billing/trial"
 
@@ -165,15 +166,37 @@ func (s *Service) applySaveOfferDiscount(ctx context.Context, in Input, sub *sub
 		SaveOffer: true,
 	}
 
-	if _, err := s.promo.ValidateForSaveOffer(ctx, applyIn); err != nil {
-		s.logger.Info("cancel: save-offer discount not available — reversal stands, no discount claimed",
-			"store_id", in.StoreID, "tenant_id", in.TenantID, "code", SaveOfferPromoCode, "err", err)
+	// The store lock serialises the one-active-discount check, the Stripe
+	// attach and the ledger insert against a concurrent apply-promo.
+	applied := false
+	run := func(*gorm.DB) error {
+		if _, err := s.promo.ValidateForSaveOffer(ctx, applyIn); err != nil {
+			s.logger.Info("cancel: save-offer discount not available — reversal stands, no discount claimed",
+				"store_id", in.StoreID, "tenant_id", in.TenantID, "code", SaveOfferPromoCode, "err", err)
+			return nil
+		}
+		if _, err := s.promo.ApplyPromo(ctx, applyIn); err != nil {
+			s.logger.Warn("cancel: save-offer discount failed to apply — reversal stands, no discount claimed",
+				"store_id", in.StoreID, "tenant_id", in.TenantID, "code", SaveOfferPromoCode, "err", err)
+			return nil
+		}
+		applied = true
+		return nil
+	}
+	var lockErr error
+	if s.db == nil {
+		// No database, so nothing to lock; saveOfferFor never offers the
+		// discount without one, so only unit tests reach this.
+		lockErr = run(nil)
+	} else {
+		lockErr = subscription.WithAdvisoryLock(ctx, s.db, in.StoreID, run)
+	}
+	if lockErr != nil {
+		s.logger.Warn("cancel: save-offer discount not attempted — store lock failed; reversal stands",
+			"store_id", in.StoreID, "tenant_id", in.TenantID, "err", lockErr)
 		return false
 	}
-
-	if _, err := s.promo.ApplyPromo(ctx, applyIn); err != nil {
-		s.logger.Warn("cancel: save-offer discount failed to apply — reversal stands, no discount claimed",
-			"store_id", in.StoreID, "tenant_id", in.TenantID, "code", SaveOfferPromoCode, "err", err)
+	if !applied {
 		return false
 	}
 

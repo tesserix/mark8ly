@@ -247,3 +247,48 @@ func TestPromoApply_RateLimiterIsActuallyWired(t *testing.T) {
 			w.Code, w.Body.String())
 	}
 }
+
+// The one-active-discount check, the Stripe attach and the ledger insert must
+// run under the store's advisory lock, or two concurrent applies both pass
+// the check. While the test holds the lock, the apply must wait for it.
+func TestPromoApply_SerialisedByStoreLock(t *testing.T) {
+	env := setupTestRouter(t)
+	storeID, tenantID := seedStoreRow(t, env.db, "")
+	userID := uuid.NewString()
+	env.fga.Grant(userID, authz.RoleOwner, tenantID)
+	seedPromoCode(t, env, "WINBACK20OFF6MONTHS", 2000)
+	seedSubscriptionForPromoTest(t, env.db, storeID, tenantID, "starter", "usd")
+
+	sid := uuid.MustParse(storeID)
+	locked, release := make(chan struct{}), make(chan struct{})
+	lockDone := make(chan error, 1)
+	go func() {
+		lockDone <- subscription.WithAdvisoryLock(context.Background(), env.db, sid, func(*gorm.DB) error {
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	<-locked
+
+	done := make(chan int, 1)
+	go func() {
+		w := request(t, env.router, http.MethodPost, promoApplyURL(storeID),
+			map[string]any{"code": "WINBACK20OFF6MONTHS"}, authHeaders(userID, tenantID))
+		done <- w.Code
+	}()
+
+	select {
+	case code := <-done:
+		close(release)
+		t.Fatalf("apply finished (%d) while the store lock was held — it is not serialised", code)
+	case <-time.After(500 * time.Millisecond):
+	}
+	close(release)
+	if err := <-lockDone; err != nil {
+		t.Fatalf("test lock: %v", err)
+	}
+	if code := <-done; code != http.StatusOK {
+		t.Fatalf("apply after the lock was released: got %d, want 200", code)
+	}
+}

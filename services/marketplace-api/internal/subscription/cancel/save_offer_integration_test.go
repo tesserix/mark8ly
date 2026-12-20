@@ -5,6 +5,7 @@ package cancel_test
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,13 +21,18 @@ import (
 )
 
 // okPromo applies whatever it is asked to and records the codes.
-type okPromo struct{ applied []string }
+type okPromo struct {
+	mu      sync.Mutex
+	applied []string
+}
 
 func (p *okPromo) ValidateForSaveOffer(context.Context, promo.ApplyInput) (promo.ApplyOutput, error) {
 	return promo.ApplyOutput{}, nil
 }
 
 func (p *okPromo) ApplyPromo(_ context.Context, in promo.ApplyInput) (promo.ApplyOutput, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	p.applied = append(p.applied, in.Code)
 	return promo.ApplyOutput{}, nil
 }
@@ -210,4 +216,44 @@ func TestSaveOffer_RedeemsThroughTheRealPromoService(t *testing.T) {
 	require.NoError(t, db.Model(&promo.Redemption{}).
 		Where("promo_code_id = ? AND store_id = ?", codeID, row.StoreID).Count(&n).Error)
 	assert.EqualValues(t, 1, n, "the cancel flow must redeem the save offer")
+}
+
+// The save-offer apply runs under the store's advisory lock, like the
+// merchant apply path, so the one-active-discount check cannot race.
+func TestSaveOffer_ApplyWaitsForTheStoreLock(t *testing.T) {
+	db := saveOfferDB(t)
+	seedSaveOfferCode(t, db, 2000, 3)
+	row := seedCancellableSub(t, db, subscription.StatusActive, stringPtr("sub_test_lock"))
+	p := &okPromo{}
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default()).
+		WithPromo(p).WithStripe(&recordingCanceller{})
+
+	locked, release := make(chan struct{}), make(chan struct{})
+	lockDone := make(chan error, 1)
+	go func() {
+		lockDone <- subscription.WithAdvisoryLock(context.Background(), db, row.StoreID, func(*gorm.DB) error {
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	<-locked
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := svc.Cancel(context.Background(), cancel.Input{
+			TenantID: row.TenantID, StoreID: row.StoreID, Actor: "user:" + uuid.NewString(), AcceptSaveOffer: true,
+		})
+		done <- err
+	}()
+
+	time.Sleep(500 * time.Millisecond)
+	p.mu.Lock()
+	early := len(p.applied)
+	p.mu.Unlock()
+	close(release)
+	require.NoError(t, <-lockDone)
+	require.NoError(t, <-done)
+	assert.Zero(t, early, "the save offer was applied while the store lock was held")
+	assert.Equal(t, []string{cancel.SaveOfferPromoCode}, p.applied)
 }

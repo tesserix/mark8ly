@@ -159,3 +159,30 @@ func TestRestore_CardlessTrial_ClearsTheCancellation(t *testing.T) {
 	assert.False(t, got.CancelAtPeriodEnd)
 	assert.Nil(t, got.CurrentPeriodEnd)
 }
+
+// A card-less trial that has already ended cannot be restored: there is no
+// card to bill, and restoring it used to land on `active`, which no cron
+// ever closes — a permanent free store.
+func TestRestore_CardlessTrialAfterItEnded_IsRefused(t *testing.T) {
+	db := saveOfferDB(t)
+	row := seedCancellableSub(t, db, subscription.StatusTrialing, nil)
+	ended := time.Now().Add(-time.Hour).UTC()
+	require.NoError(t, db.Model(&subscription.StoreSubscription{}).Where("id = ?", row.ID).
+		Update("trial_ends_at", ended).Error)
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default()).WithStripe(&recordingCanceller{})
+	ctx := context.Background()
+	actor := "user:" + uuid.NewString()
+	require.NoError(t, db.Model(&subscription.StoreSubscription{}).Where("id = ?", row.ID).
+		Updates(map[string]any{"status": subscription.StatusCancelScheduled, "current_period_end": ended}).Error)
+
+	for _, restoreOnly := range []bool{true, false} {
+		_, err := svc.Cancel(ctx, cancel.Input{
+			TenantID: row.TenantID, StoreID: row.StoreID, Actor: actor, AcceptSaveOffer: true, RestoreOnly: restoreOnly,
+		})
+		require.ErrorIs(t, err, cancel.ErrTrialEnded)
+	}
+	var got subscription.StoreSubscription
+	require.NoError(t, db.First(&got, "id = ?", row.ID).Error)
+	assert.Equal(t, subscription.StatusCancelScheduled, got.Status)
+	require.NotNil(t, got.CurrentPeriodEnd, "left for FinalizeCron to close")
+}

@@ -29,6 +29,10 @@ var ErrNotCancellable = errors.New("cancel: subscription not in a cancellable st
 // accepted and we're getting a duplicate submit).
 var ErrSaveOfferAlreadyAccepted = errors.New("cancel: save offer already accepted")
 
+// ErrTrialEnded refuses restoring a card-less trial whose trial has ended:
+// with no card there is nothing to bill, so it can only expire.
+var ErrTrialEnded = errors.New("cancel: trial has ended and there is no card to continue on")
+
 // Input describes a cancellation request.
 type Input struct {
 	TenantID        uuid.UUID
@@ -309,6 +313,9 @@ func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscripti
 	stripeSubID, billed, err := s.requireStripe(sub)
 	if err != nil {
 		return Output{}, err
+	}
+	if !billed && !trial.EndsAt(*sub).After(s.now()) {
+		return Output{}, ErrTrialEnded
 	}
 	var stripeStatus string
 	if billed {

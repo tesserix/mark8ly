@@ -112,6 +112,8 @@ func mapCancelErr(c *gin.Context, err error, logger *slog.Logger) {
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "not_cancellable", "message": err.Error()})
 	case errors.Is(err, ErrSaveOfferUnavailable):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "save_offer_unavailable"})
+	case errors.Is(err, ErrTrialEnded):
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "trial_ended", "message": "Your trial has ended. Add a card to keep your store."})
 	case errors.Is(err, ErrSaveOfferAlreadyAccepted):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "save_offer_already_accepted"})
 	case errors.Is(err, ErrStripeUnavailable), errors.Is(err, ErrStripeNotWired):

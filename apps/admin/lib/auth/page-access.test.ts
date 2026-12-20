@@ -123,6 +123,7 @@ describe("PAGE_ACCESS pin", () => {
       "/settings/pages": "staff/admin",
       "/settings/domains": "admin/owner",
       "/support/assisted-setup": "admin/admin",
+      "/support/chat": "viewer/viewer",
       "/settings/payments": "admin/admin",
       "/settings/shipping": "admin/admin",
       "/settings/in-store": "admin/admin",

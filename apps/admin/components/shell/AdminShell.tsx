@@ -609,6 +609,9 @@ function getPageTitle(pathname: string | null): {
   if (pathname.startsWith("/support/help")) {
     return { eyebrow: "Support", title: "Help Center" };
   }
+  if (pathname.startsWith("/support/chat")) {
+    return { eyebrow: "Support", title: "Live chat" };
+  }
   if (pathname.startsWith("/support/platform")) {
     return { eyebrow: "Support", title: "Platform support" };
   }

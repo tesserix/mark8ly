@@ -740,6 +740,8 @@ export default $config({
     const tesserixInvoke = prod
       ? [{ actions: ["lambda:InvokeFunctionUrl", "lambda:InvokeFunction"], resources: [TESSERIX_PLATFORM_API.functionArn] }]
       : [];
+    // Dev admin chats with the support team too (product-chat only): its role is pinned in every stage.
+    const platformInvoke = [{ actions: ["lambda:InvokeFunctionUrl", "lambda:InvokeFunction"], resources: [TESSERIX_PLATFORM_API.functionArn] }];
     const pinnedRole = (name: string) => (prod ? { role: (args: aws.iam.RoleArgs) => void (args.name = name) } : {});
     const tesserixUrl = prod ? TESSERIX_PLATFORM_API.url : "";
     // marketplace-api reads both catalogs when CONSOLE_CATALOG_URL is set; unset, prices come from
@@ -949,7 +951,7 @@ export default $config({
           AWS_LWA_READINESS_CHECK_PATH: "/health",
           ...lambdaSsm(ssmPrefix, secrets, shippitManual.enabled || name === "MarketplaceAdmin"),
         },
-        permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
+        permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? platformInvoke : [])],
         ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
       }, { dependsOn: adminRuntimeDependencies });
 
@@ -1121,11 +1123,11 @@ export default $config({
           ORIGIN_GUARD_REQUIRED: String(enforceOriginGuard),
           ...analytics,
           ...sentryWebEnv,
-          API_SIGV4_HOSTS: tesserix && tesserixUrl ? $interpolate`${apiHosts},${new URL(tesserixUrl).hostname}` : apiHosts,
+          API_SIGV4_HOSTS: tesserix ? $interpolate`${apiHosts},${new URL(TESSERIX_PLATFORM_API.url).hostname}` : apiHosts,
           ...asLambdaSsm({ ...secrets, ORIGIN_GUARD_SECRET: "origin-guard" }),
         },
         permissions: [...ssmRead({ ORIGIN_GUARD_SECRET: "origin-guard" }), ...(app === "onboarding" ? [quotaAccess] : []), ...invokeApis, ...(tesserix ? tesserixInvoke : []), ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
-        ...(tesserix && prod ? { transform: { server: (args: sst.aws.FunctionArgs) => void (args.transform = { ...args.transform, ...pinnedRole(tesserix.role) }) } } : {}),
+        ...(tesserix ? { transform: { server: (args: sst.aws.FunctionArgs) => void (args.transform = { ...args.transform, role: (r: aws.iam.RoleArgs) => void (r.name = tesserix.role) }) } } : {}),
       }, { dependsOn: [originSecret] });
 
     // One distribution owns *.<base>: CloudFront lets only one hold a wildcard alias, and admin
@@ -1262,6 +1264,8 @@ export default $config({
             // Platform support tickets and the announcements banner, through Tesserix platform-api.
             NEXT_PUBLIC_PLATFORM_SUPPORT_ENABLED: tesserixUrl ? "true" : "false",
             ...(tesserixUrl ? { TESSERIX_PLATFORM_API_URL: tesserixUrl } : {}),
+            // Live support chat with the Tesserix team; on in every stage, chats are tagged by the caller's role.
+            TESSERIX_SUPPORT_CHAT_URL: TESSERIX_PLATFORM_API.url,
             NEXT_PUBLIC_ADMIN_URL: `https://admin.${base}`,
             NEXT_PUBLIC_MARKETING_URL: `https://${base}`,
             // Shows "Connect with Stripe" in Settings → Payments (read at request time).
@@ -1278,7 +1282,7 @@ export default $config({
             SESSION_ENCRYPT_KEY: "auth/session-encrypt-key",
             GEOAPIFY_API_KEY: "geoapify/api-key",
           },
-          { role: TESSERIX_CALLERS.adminServer },
+          { role: `mark8ly-${stage}-admin-server` },
         )
       : undefined;
     const onboardingSite = site(

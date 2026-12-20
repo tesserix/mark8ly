@@ -126,6 +126,8 @@ export const PAGE_ACCESS: Record<string, PageAccess> = {
   // Static help articles
   "/support/help": { title: "Help Center", view: "viewer" },
   "/support/help/videos": { title: "How-to videos", view: "viewer" },
+  // live chat with the Tesserix team: tenant-scoped relay, any signed-in role
+  "/support/chat": { title: "Live chat", view: "viewer", edit: "viewer" },
   // tesserix platform tickets: service-to-service, tenant-scoped, no role check
   "/support/platform": { title: "Platform support", view: "viewer", edit: "viewer" },
 };

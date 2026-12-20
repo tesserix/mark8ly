@@ -256,6 +256,33 @@ func TestCancel_WithoutAStripeSubscriptionStaysLocal(t *testing.T) {
 	assert.Equal(t, string(subscription.StatusCancelScheduled), out.Status)
 }
 
+// TestCancel_TrialWithoutACard_EndsAtTheTrialEnd: a trial that never added a
+// card has no Stripe period, so the trial end is the period end. Leaving it
+// NULL let FinalizeCron close the store on its next tick while the merchant
+// was told they kept access until the trial ended.
+func TestCancel_TrialWithoutACard_EndsAtTheTrialEnd(t *testing.T) {
+	db := testdb.NewDB(t, "store_subscriptions", "stores")
+
+	row := seedCancellableSub(t, db, subscription.StatusTrialing, nil)
+	trialEnd := time.Now().Add(10 * 24 * time.Hour).UTC().Truncate(time.Second)
+	require.NoError(t, db.Model(&subscription.StoreSubscription{}).Where("id = ?", row.ID).
+		Update("trial_ends_at", trialEnd).Error)
+
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default()).WithStripe(&recordingCanceller{})
+	out, err := svc.Cancel(context.Background(), cancel.Input{
+		TenantID: row.TenantID,
+		StoreID:  row.StoreID,
+		Actor:    "user:" + uuid.NewString(),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, trialEnd.Format("2006-01-02T15:04:05Z"), out.CancelsAt)
+
+	var got subscription.StoreSubscription
+	require.NoError(t, db.First(&got, "id = ?", row.ID).Error)
+	require.NotNil(t, got.CurrentPeriodEnd, "a NULL period end is finalised on the next cron tick")
+	assert.True(t, got.CurrentPeriodEnd.Equal(trialEnd))
+}
+
 // TestCancel_WhileTrialing_StopsTheDeferredCharge is the §15/§17.2
 // contradiction, resolved.
 //

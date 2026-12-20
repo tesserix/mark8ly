@@ -14,6 +14,7 @@ import (
 
 	"github.com/mark8ly/marketplace-api/internal/audit"
 	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
+	"github.com/mark8ly/marketplace-api/internal/billing/trial"
 	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 	"github.com/mark8ly/marketplace-api/internal/subscription/statemachine"
@@ -204,6 +205,14 @@ func (s *Service) scheduleCancellation(ctx context.Context, in Input, sub *subsc
 			// the columns rather than failing a request that succeeded.
 			s.logger.Error("cancel: scheduled at stripe but the local period end could not be persisted",
 				"store_id", in.StoreID, "tenant_id", in.TenantID, "err", err)
+		}
+	} else if sub.Status == subscription.StatusTrialing && periodEnd == nil {
+		// A card-less trial has no Stripe period: it ends with the trial. A
+		// NULL period end would be finalised on FinalizeCron's next tick.
+		end := trial.EndsAt(*sub)
+		periodEnd = &end
+		if err := s.persistCancellationSchedule(ctx, in, periodEnd); err != nil {
+			return Output{}, fmt.Errorf("cancel: persist trial end: %w", err)
 		}
 	}
 

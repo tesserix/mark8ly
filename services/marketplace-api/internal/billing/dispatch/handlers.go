@@ -334,10 +334,9 @@ func (d *Dispatcher) handleSubscriptionDeleted(ctx context.Context, tx *gorm.DB,
 
 // handleInvoicePaid stamps first_charge_at (COALESCE — only the first paid
 // invoice wins) and clears hosted_invoice_url now that the SCA challenge is
-// resolved. A real payment on the plan subscription moves trialing, expired
-// and store_closed rows to active (activateOnPaidInvoice); other statuses are
-// left alone — payment_action_required is moved by P3's
-// customer.subscription.updated path.
+// resolved. A real payment on the plan subscription moves trialing,
+// past_due, payment_action_required, expired and store_closed rows to active
+// (activateOnPaidInvoice); other statuses are left alone.
 //
 // First-charge detection: if first_charge_at was nil before the COALESCE
 // update and the invoice moved money (amount_paid > 0 — the $0 trial-start
@@ -433,13 +432,17 @@ func (inv paidInvoice) subscriptionMetadata() map[string]string {
 	return nil
 }
 
-// activateOnPaidInvoice moves a trialing, expired or store_closed row to
-// active on a real payment for the store's own plan subscription. The $0
-// invoice Stripe sends when a trial starts, and app add-on invoices (no
-// subscription, or another one), leave status alone.
+// activateOnPaidInvoice moves a trialing, dunning (past_due,
+// payment_action_required), expired or store_closed row to active on a real
+// payment for the store's own plan subscription. Leaving past_due is what
+// stops the dunning emails and ladder, which select on that status; the
+// payment link is cleared by handleInvoicePaid. The $0 invoice Stripe sends
+// when a trial starts, and app add-on invoices (no subscription, or another
+// one), leave status alone.
 func (d *Dispatcher) activateOnPaidInvoice(ctx context.Context, tx *gorm.DB, inv paidInvoice, sub subscription.StoreSubscription) error {
 	switch sub.Status {
-	case subscription.StatusTrialing, subscription.StatusExpired, subscription.StatusStoreClosed:
+	case subscription.StatusTrialing, subscription.StatusPastDue, subscription.StatusPaymentActionRequired,
+		subscription.StatusExpired, subscription.StatusStoreClosed:
 	default:
 		return nil
 	}
@@ -685,7 +688,8 @@ func (d *Dispatcher) countSkip(reason string) {
 }
 
 // handleInvoicePaymentFailed routes invoice.payment_failed through the state
-// machine. Valid From states per §17.2: active, payment_action_required.
+// machine. Valid From states per §17.2: active, payment_action_required, and
+// trialing for a card trial whose first charge failed.
 // Idempotent replays where the status has already advanced are silently
 // dropped via ErrCASConflict.
 //
@@ -697,16 +701,17 @@ func (d *Dispatcher) countSkip(reason string) {
 // no SCA challenge" merchant reaches the two emails immediately preceding
 // suspension with no payment link at all.
 //
-// The write is unconditional and happens BEFORE the status transition, so a
-// replay (or an event arriving when the status has already advanced) still
+// For an invoice of the plan subscription the write happens BEFORE the
+// status transition, so a replay (or an event arriving when the status has
+// already advanced) still
 // refreshes the URL. An empty/absent field is left alone rather than blanking
 // a good URL; clearing on success stays where it belongs, in handleInvoicePaid.
 func (d *Dispatcher) handleInvoicePaymentFailed(ctx context.Context, tx *gorm.DB, raw []byte) error {
 	var e struct {
 		Data struct {
 			Object struct {
-				Customer         string `json:"customer"`
-				HostedInvoiceURL string `json:"hosted_invoice_url"`
+				Customer string `json:"customer"`
+				paidInvoice
 			} `json:"object"`
 		} `json:"data"`
 	}
@@ -718,7 +723,20 @@ func (d *Dispatcher) handleInvoicePaymentFailed(ctx context.Context, tx *gorm.DB
 		return errors.New("dispatch: invoice.payment_failed missing customer")
 	}
 
-	// Persist hosted_invoice_url unconditionally so the merchant can always
+	var sub subscription.StoreSubscription
+	if err := tx.WithContext(ctx).Where("stripe_customer_id = ?", customer).First(&sub).Error; err != nil {
+		return fmt.Errorf("dispatch: lookup subscription for %s: %w", customer, err)
+	}
+
+	// Only the store's own plan subscription starts dunning. A failed one-off
+	// add-on invoice (no subscription, or another one) must not suspend the
+	// store, nor replace the plan invoice's payment link.
+	if invoiceSub := e.Data.Object.subscriptionID(); invoiceSub == "" ||
+		sub.StripeSubscriptionID == nil || *sub.StripeSubscriptionID != invoiceSub {
+		return nil
+	}
+
+	// Persist hosted_invoice_url for every plan invoice so the merchant can always
 	// reach the Stripe-hosted payment page the dunning emails link to, even
 	// on event replay.
 	//
@@ -744,12 +762,11 @@ func (d *Dispatcher) handleInvoicePaymentFailed(ctx context.Context, tx *gorm.DB
 		}
 	}
 
-	var sub subscription.StoreSubscription
-	if err := tx.WithContext(ctx).Where("stripe_customer_id = ?", customer).First(&sub).Error; err != nil {
-		return fmt.Errorf("dispatch: lookup subscription for %s: %w", customer, err)
-	}
-
-	if sub.Status != subscription.StatusActive && sub.Status != subscription.StatusPaymentActionRequired {
+	// A card trial (trialing with a Stripe subscription) fails like active:
+	// its first charge at trial end, and the trial expiry cron skips it.
+	cardTrial := sub.Status == subscription.StatusTrialing &&
+		sub.StripeSubscriptionID != nil && *sub.StripeSubscriptionID != ""
+	if sub.Status != subscription.StatusActive && sub.Status != subscription.StatusPaymentActionRequired && !cardTrial {
 		// Already past_due or beyond — idempotent replay, no-op.
 		return nil
 	}
@@ -794,7 +811,7 @@ func (d *Dispatcher) handleInvoicePaymentActionRequired(ctx context.Context, tx 
 		return errors.New("dispatch: invoice.payment_action_required missing customer")
 	}
 
-	// Persist hosted_invoice_url unconditionally so the merchant can always
+	// Persist hosted_invoice_url for every plan invoice so the merchant can always
 	// reach the Stripe-hosted payment page, even on event replay.
 	//
 	// Deliberately NOT stamping updated_at here either — same reasoning as

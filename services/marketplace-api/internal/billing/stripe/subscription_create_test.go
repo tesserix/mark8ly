@@ -39,6 +39,7 @@ func TestCreateSubscription_SendsTrialEndAndIdempotencyKey(t *testing.T) {
 		Period:     "monthly",
 		CustomerID: "cus_123",
 		PriceID:    "price_starter_monthly_gbp",
+		Currency:   "gbp",
 		TrialEnd:   trialEnd,
 	})
 	require.NoError(t, err)
@@ -48,6 +49,7 @@ func TestCreateSubscription_SendsTrialEndAndIdempotencyKey(t *testing.T) {
 	require.Equal(t, "cus_123", seenForm.Get("customer"))
 	require.Equal(t, "price_starter_monthly_gbp", seenForm.Get("items[0][price]"))
 	require.Equal(t, "none", seenForm.Get("proration_behavior"))
+	require.Equal(t, "gbp", seenForm.Get("currency"), "a multi-currency price bills in the store's currency (#1436)")
 	require.Equal(t, strconv.FormatInt(trialEnd, 10), seenForm.Get("trial_end"))
 	require.Equal(t, "store_abc", seenForm.Get("metadata[mark8ly_store_id]"))
 	require.Equal(t, "starter", seenForm.Get("metadata[mark8ly_plan]"))

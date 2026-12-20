@@ -2,32 +2,81 @@ package cancel
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/billing/trial"
 
 	"github.com/mark8ly/marketplace-api/internal/promo"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
+	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
-// SaveOfferPromoCode is the promo code the cancellation save offer redeems.
+// SaveOfferPromoCode is the promo code the cancellation save offer redeems:
+// 20% off for 3 months, repeating (#1436).
 //
 // A promo_codes row whose code is exactly this string is what switches the
-// save-offer discount on. mark8ly does not mint codes: rows arrive from the
+// save offer on, and its discount_value and max_duration_months are the terms
+// the merchant is shown. mark8ly does not mint codes: rows arrive from the
 // tesserix-home promo catalog through internal/billing/consolepromo (#726),
-// so authoring this code is a console action. Until the row exists this path
-// is a deliberate no-op — the reversal still happens and the merchant is not
-// told about a discount that was not applied (#701).
-//
-// promo_codes now floors code length at 4 characters (migration 000131,
-// relaxed from 12 for console campaign codes such as "LAUNCH50"), so this
-// constant is comfortably provisionable at either bound.
-const SaveOfferPromoCode = "SAVEOFFER20OFF6MONTHS"
+// so authoring this code is a console action. Until the row exists the offer
+// is not shown (SaveOffer reports it unavailable).
+const SaveOfferPromoCode = promo.SaveOfferCode
 
-const (
-	saveOfferMsgDiscountApplied = "Save offer accepted. A 20% discount applies to your next billing cycle."
-	saveOfferMsgReversalOnly    = "Save offer accepted. Your subscription stays active and will not be cancelled."
-)
+const saveOfferMsgReversalOnly = "Save offer accepted. Your subscription stays active and will not be cancelled."
+
+// ErrSaveOfferUnavailable: the merchant accepted an offer this store does not
+// have (not a paying monthly store, already used, or no promo row).
+var ErrSaveOfferUnavailable = errors.New("cancel: save offer not available")
+
+// SaveOfferTerms is whether the store is offered the save discount, and its
+// terms as the promo row states them.
+type SaveOfferTerms struct {
+	Available  bool `json:"available"`
+	PercentOff int  `json:"percent_off,omitempty"`
+	Months     int  `json:"months,omitempty"`
+}
+
+// SaveOffer reports the save offer for a store: only a paying (active)
+// monthly subscription that has not redeemed it, and only while the promo row
+// exists with a percentage discount and a duration.
+func (s *Service) SaveOffer(ctx context.Context, tenantID, storeID uuid.UUID) (SaveOfferTerms, error) {
+	sub, err := s.repo.GetByStoreID(ctx, s.db, tenantID, storeID)
+	if err != nil {
+		return SaveOfferTerms{}, fmt.Errorf("cancel: find subscription: %w", err)
+	}
+	return s.saveOfferFor(ctx, sub, sub.Status), nil
+}
+
+// saveOfferFor evaluates the offer as if sub were in status. Lookup failures
+// mean no offer: a merchant is never shown terms that were not read.
+func (s *Service) saveOfferFor(ctx context.Context, sub *subscription.StoreSubscription, status subscription.SubscriptionStatus) SaveOfferTerms {
+	if sub == nil || s.db == nil || status != subscription.StatusActive ||
+		sub.SubscriptionPeriod != subscription.PeriodMonthly {
+		return SaveOfferTerms{}
+	}
+	repo := promo.NewRepository()
+	pc, err := repo.GetByCode(ctx, s.db, SaveOfferPromoCode)
+	if err != nil {
+		return SaveOfferTerms{}
+	}
+	if pc.DiscountType == nil || *pc.DiscountType != promo.DiscountTypePercentage ||
+		pc.DiscountValue == nil || *pc.DiscountValue <= 0 ||
+		pc.MaxDurationMonths == nil || *pc.MaxDurationMonths <= 0 {
+		return SaveOfferTerms{}
+	}
+	if _, err := repo.GetRedemptionByStore(ctx, s.db, pc.ID, sub.StoreID); !errors.As(err, new(*apperrors.Error)) {
+		return SaveOfferTerms{} // already redeemed (err == nil), or the lookup failed
+	}
+	if active, err := repo.HasActiveDiscount(ctx, s.db, sub.StoreID, time.Now().UTC()); err != nil || active {
+		return SaveOfferTerms{} // discounts do not stack
+	}
+	return SaveOfferTerms{Available: true, PercentOff: *pc.DiscountValue / 100, Months: *pc.MaxDurationMonths}
+}
 
 // PromoApplier is the narrow slice of promo.Service the save offer needs.
 // Declared here (rather than depending on *promo.Service) so the dependency is
@@ -53,10 +102,10 @@ func (s *Service) WithPromo(p PromoApplier) *Service {
 // SaveOfferMessage returns the merchant-facing message for an accepted save
 // offer. It claims the discount only when one was actually applied — the
 // merchant un-cancels in reliance on this sentence, so it must never describe a
-// discount that does not exist (#701).
-func SaveOfferMessage(discountApplied bool) string {
+// discount that does not exist (#701) — and states the promo row's terms.
+func SaveOfferMessage(terms SaveOfferTerms, discountApplied bool) string {
 	if discountApplied {
-		return saveOfferMsgDiscountApplied
+		return fmt.Sprintf("Save offer accepted. You get %d%% off for the next %d months.", terms.PercentOff, terms.Months)
 	}
 	return saveOfferMsgReversalOnly
 }
@@ -66,10 +115,10 @@ func SaveOfferMessage(discountApplied bool) string {
 // when the trial is still running. Whether the discount applied has no bearing
 // on the reversal, which has already been committed by the time this is
 // called.
-func saveOfferOutput(restored subscription.SubscriptionStatus, discountApplied bool) Output {
+func saveOfferOutput(restored subscription.SubscriptionStatus, terms SaveOfferTerms, discountApplied bool) Output {
 	return Output{
 		Status:       string(restored),
-		SaveOfferMsg: SaveOfferMessage(discountApplied),
+		SaveOfferMsg: SaveOfferMessage(terms, discountApplied),
 	}
 }
 
@@ -113,18 +162,41 @@ func (s *Service) applySaveOfferDiscount(ctx context.Context, in Input, sub *sub
 		// changes nothing today. It is passed because promo decides that,
 		// not this call site: a code that grew a trial extension would
 		// otherwise fail closed here rather than be applied (#620).
-		Sub: sub,
+		Sub:       sub,
+		SaveOffer: true,
 	}
 
-	if _, err := s.promo.ValidateForSaveOffer(ctx, applyIn); err != nil {
-		s.logger.Info("cancel: save-offer discount not available — reversal stands, no discount claimed",
-			"store_id", in.StoreID, "tenant_id", in.TenantID, "code", SaveOfferPromoCode, "err", err)
+	// The store lock serialises the one-active-discount check, the Stripe
+	// attach and the ledger insert against a concurrent apply-promo.
+	applied := false
+	run := func(*gorm.DB) error {
+		if _, err := s.promo.ValidateForSaveOffer(ctx, applyIn); err != nil {
+			s.logger.Info("cancel: save-offer discount not available — reversal stands, no discount claimed",
+				"store_id", in.StoreID, "tenant_id", in.TenantID, "code", SaveOfferPromoCode, "err", err)
+			return nil
+		}
+		if _, err := s.promo.ApplyPromo(ctx, applyIn); err != nil {
+			s.logger.Warn("cancel: save-offer discount failed to apply — reversal stands, no discount claimed",
+				"store_id", in.StoreID, "tenant_id", in.TenantID, "code", SaveOfferPromoCode, "err", err)
+			return nil
+		}
+		applied = true
+		return nil
+	}
+	var lockErr error
+	if s.db == nil {
+		// No database, so nothing to lock; saveOfferFor never offers the
+		// discount without one, so only unit tests reach this.
+		lockErr = run(nil)
+	} else {
+		lockErr = subscription.WithAdvisoryLock(ctx, s.db, in.StoreID, run)
+	}
+	if lockErr != nil {
+		s.logger.Warn("cancel: save-offer discount not attempted — store lock failed; reversal stands",
+			"store_id", in.StoreID, "tenant_id", in.TenantID, "err", lockErr)
 		return false
 	}
-
-	if _, err := s.promo.ApplyPromo(ctx, applyIn); err != nil {
-		s.logger.Warn("cancel: save-offer discount failed to apply — reversal stands, no discount claimed",
-			"store_id", in.StoreID, "tenant_id", in.TenantID, "code", SaveOfferPromoCode, "err", err)
+	if !applied {
 		return false
 	}
 

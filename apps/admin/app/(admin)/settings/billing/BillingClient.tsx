@@ -10,7 +10,7 @@ import {
   useCurrentPlan,
 } from '@/lib/api/subscription/hooks/useBilling'
 import { subscriptionCopy } from '@/lib/copy/subscription'
-import { KeepYourStoreCard } from './KeepYourStoreCard'
+import { KeepYourStoreCard, showsKeepYourStore } from './KeepYourStoreCard'
 import { PlanCard } from './PlanCard'
 import { InvoicesList } from './InvoicesList'
 import { PaymentMethodCard } from './PaymentMethodCard'
@@ -174,7 +174,8 @@ export function BillingClient({ storeId, storeName }: BillingClientProps) {
   return (
     <div className="space-y-10">
       <KeepYourStoreCard plan={plan} storeId={storeId} storeName={storeName} />
-      <PlanCard plan={plan} storeId={storeId} />
+      {/* KeepYourStoreCard already states the plan, trial date and cancel link. */}
+      {!showsKeepYourStore(plan) && <PlanCard plan={plan} storeId={storeId} />}
       <PaymentMethodCard plan={plan} storeId={storeId} />
       {/* Above the invoice history: a merchant arriving from the day-30
           win-back email (#727) came here to redeem a code, and the panel

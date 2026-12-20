@@ -166,6 +166,7 @@ vi.mock('@/lib/api/subscription/hooks/useDunning', () => ({
 vi.mock('@/lib/api/subscription/hooks/useCancellation', () => ({
   useRevertCancellation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
   useCancelSubscription: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useSaveOffer: vi.fn(() => ({ data: { available: true, percent_off: 20, months: 3 } })),
 }))
 
 // -- Pro contact hooks

@@ -159,7 +159,7 @@ func TestPriceIDFor_DevelopedTier_ResolvesByLookupKey(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seenURI = r.URL.RequestURI()
-		_, _ = w.Write([]byte(`{"data":[{"id":"price_starter_monthly_dev","lookup_key":"mark8ly_starter_monthly_developed_v1","active":true}]}`))
+		_, _ = w.Write([]byte(`{"data":[{"id":"price_starter_monthly_dev","currency":"usd","lookup_key":"mark8ly_starter_monthly_developed_v1","active":true}]}`))
 	}))
 	defer srv.Close()
 
@@ -186,7 +186,7 @@ func TestPriceIDFor_PPPTier_EncodesCurrentCurrency(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seenURI = r.URL.RequestURI()
-		_, _ = w.Write([]byte(`{"data":[{"id":"price_starter_monthly_ppp_inr","lookup_key":"mark8ly_starter_monthly_ppp_inr_v1","active":true}]}`))
+		_, _ = w.Write([]byte(`{"data":[{"id":"price_starter_monthly_ppp_inr","currency":"inr","lookup_key":"mark8ly_starter_monthly_ppp_inr_v1","active":true}]}`))
 	}))
 	defer srv.Close()
 
@@ -367,4 +367,36 @@ func TestUpdateSubscription_RejectsEmptyUpdate(t *testing.T) {
 	})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "price_id or trial_end required")
+}
+
+// #1436: every tier bills in the row's currency. A developed price whose
+// currency_options carry AUD resolves for an AUD store …
+func TestPriceIDFor_DevelopedTier_ResolvesWhenCurrencyOptionExists(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[{"id":"price_dev_aaaa","currency":"usd","unit_amount":1900,"active":true,"currency_options":{"aud":{"unit_amount":2900}}}]}`))
+	}))
+	defer srv.Close()
+	c := billingstripe.New("sk_test_x")
+	c.SetBaseURLForTesting(srv.URL)
+
+	id, err := billingstripe.PriceIDFor(context.Background(), c,
+		subscription.PlanStarter, subscription.PeriodMonthly, "aud", subscription.PriceTierDeveloped)
+	require.NoError(t, err)
+	require.Equal(t, "price_dev_aaaa", id)
+}
+
+// … and one without it is refused rather than billed in USD.
+func TestPriceIDFor_DevelopedTier_RefusesMissingCurrency(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[{"id":"price_dev_aaaa","currency":"usd","unit_amount":1900,"active":true}]}`))
+	}))
+	defer srv.Close()
+	c := billingstripe.New("sk_test_x")
+	c.SetBaseURLForTesting(srv.URL)
+
+	for _, cur := range []string{"aud", ""} {
+		_, err := billingstripe.PriceIDFor(context.Background(), c,
+			subscription.PlanStarter, subscription.PeriodMonthly, cur, subscription.PriceTierDeveloped)
+		require.ErrorIs(t, err, billingstripe.ErrCurrencyNotAvailable, "currency %q", cur)
+	}
 }

@@ -18,6 +18,10 @@ import (
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
+// SaveOfferCode is the cancellation save offer's promo code (#1436). It is
+// redeemable only through the cancel flow, which sets ApplyInput.SaveOffer.
+const SaveOfferCode = "SAVEOFFER20OFF3MONTHS"
+
 // ApplyInput is the input to Service.ApplyPromo.
 type ApplyInput struct {
 	TenantID       uuid.UUID
@@ -50,6 +54,14 @@ type ApplyInput struct {
 	// Nil is correct for a discount-only code. Nil with a trial-extension
 	// code is a call-site bug and fails closed — see ApplyPromo.
 	Sub *subscription.StoreSubscription
+	// SaveOffer is set only by the cancel flow. Without it SaveOfferCode is
+	// refused, so the offer cannot be claimed outside a cancellation.
+	SaveOffer bool
+}
+
+// saveOfferMisused reports a SaveOfferCode submitted outside the cancel flow.
+func saveOfferMisused(in ApplyInput) bool {
+	return !in.SaveOffer && strings.EqualFold(strings.TrimSpace(in.Code), SaveOfferCode)
 }
 
 // ApplyOutput is returned by Service.ApplyPromo on success.
@@ -160,6 +172,9 @@ func (s *Service) WithTrialExtender(e TrialExtender) *Service {
 // cannot distinguish the failure mode from the HTTP response. The true
 // reject reason is captured in ApplyOutput.RejectReason for the audit emitter.
 func (s *Service) ApplyPromo(ctx context.Context, in ApplyInput) (ApplyOutput, error) {
+	if saveOfferMisused(in) {
+		return ApplyOutput{RejectReason: RejectReasonNotFound}, ErrInvalidOrExpired
+	}
 	// 1. Look up the promo code row.
 	pc, err := s.repo.GetByCode(ctx, s.db, in.Code)
 	if err != nil {
@@ -212,6 +227,32 @@ func (s *Service) ApplyPromo(ctx context.Context, in ApplyInput) (ApplyOutput, e
 	}
 	if !errors.As(storeRedErr, new(*apperrors.Error)) {
 		return ApplyOutput{}, fmt.Errorf("promo: apply: check store redemption: %w", storeRedErr)
+	}
+
+	// 4a. One active discount per store.
+	if stacked, err := s.discountStacks(ctx, pc, in.StoreID); err != nil {
+		return ApplyOutput{}, fmt.Errorf("promo: apply: %w", err)
+	} else if stacked {
+		if metrics.Subscription != nil {
+			metrics.Subscription.PromoAppliedTotal.
+				WithLabelValues(string(in.Plan), in.Currency, string(RejectReasonDiscountAlreadyActive)).Inc()
+		}
+		return ApplyOutput{RejectReason: RejectReasonDiscountAlreadyActive}, ErrInvalidOrExpired
+	}
+	// The ledger's month count cannot see a "once" coupon (stored as one
+	// month) still waiting for a far-off first invoice; Stripe can.
+	if pc.DiscountType != nil && s.stripe != nil && in.StripeSubscriptionID != "" {
+		n, err := billingstripe.SubscriptionDiscountCount(ctx, s.stripe, in.StripeSubscriptionID)
+		if err != nil {
+			return ApplyOutput{}, fmt.Errorf("promo: apply: read stripe discounts: %w", err)
+		}
+		if n > 0 {
+			if metrics.Subscription != nil {
+				metrics.Subscription.PromoAppliedTotal.
+					WithLabelValues(string(in.Plan), in.Currency, string(RejectReasonDiscountAlreadyActive)).Inc()
+			}
+			return ApplyOutput{RejectReason: RejectReasonDiscountAlreadyActive}, ErrInvalidOrExpired
+		}
 	}
 
 	// 4b. Pre-flight the trial extension, BEFORE anything is written.
@@ -384,8 +425,9 @@ func (s *Service) planTrialExtension(pc *PromoCode, in ApplyInput) (int, time.Ti
 }
 
 // CancelPromo removes this code's coupon from the Stripe subscription's
-// discounts and removes the local redemption record. Idempotent — if no
-// redemption exists, returns nil.
+// discounts and marks the local redemption cancelled. The row is kept so the
+// code stays used for this store and email. Idempotent — if no redemption
+// exists, returns nil.
 func (s *Service) CancelPromo(ctx context.Context, in CancelInput) error {
 	// Remove from Stripe first. Only this code's coupon goes: any other
 	// discount on the subscription is written back untouched.
@@ -405,9 +447,8 @@ func (s *Service) CancelPromo(ctx context.Context, in CancelInput) error {
 		}
 	}
 
-	// Remove local redemption record.
-	if err := s.repo.DeleteRedemptionByStore(ctx, s.db, in.PromoCodeID, in.StoreID); err != nil {
-		return fmt.Errorf("promo: cancel: delete redemption: %w", err)
+	if err := s.repo.CancelRedemptionByStore(ctx, s.db, in.PromoCodeID, in.StoreID); err != nil {
+		return fmt.Errorf("promo: cancel: cancel redemption: %w", err)
 	}
 	return nil
 }
@@ -444,6 +485,9 @@ func (s *Service) cancelCouponID(ctx context.Context, promoCodeID uuid.UUID) (st
 // and burning the redemption here would leave them unable to use the code
 // when they return — max_per_email is 1.
 func (s *Service) ValidateCode(ctx context.Context, in ApplyInput) (ApplyOutput, error) {
+	if saveOfferMisused(in) {
+		return ApplyOutput{RejectReason: RejectReasonNotFound}, ErrInvalidOrExpired
+	}
 	pc, err := s.repo.GetByCode(ctx, s.db, in.Code)
 	if err != nil {
 		if errors.As(err, new(*apperrors.Error)) {
@@ -476,6 +520,12 @@ func (s *Service) ValidateCode(ctx context.Context, in ApplyInput) (ApplyOutput,
 		return ApplyOutput{RejectReason: result.RejectReason}, ErrInvalidOrExpired
 	}
 
+	if stacked, err := s.discountStacks(ctx, pc, in.StoreID); err != nil {
+		return ApplyOutput{}, fmt.Errorf("promo: validate code: %w", err)
+	} else if stacked {
+		return ApplyOutput{RejectReason: RejectReasonDiscountAlreadyActive}, ErrInvalidOrExpired
+	}
+
 	// The same trial pre-flight ApplyPromo runs, for the same reason it is a
 	// pre-flight there: "would this be accepted" and "apply it" must give the
 	// same answer, or a caller states an offer the redeem path then refuses.
@@ -491,6 +541,15 @@ func (s *Service) ValidateCode(ctx context.Context, in ApplyInput) (ApplyOutput,
 		PromoCodeID:    pc.ID,
 		EffectiveMinor: result.EffectiveMinor,
 	}, pc), nil
+}
+
+// discountStacks reports whether applying pc would give the store a second
+// active discount. A code with no discount (trial days only) never stacks.
+func (s *Service) discountStacks(ctx context.Context, pc *PromoCode, storeID uuid.UUID) (bool, error) {
+	if pc.DiscountType == nil {
+		return false, nil
+	}
+	return s.repo.HasActiveDiscount(ctx, s.db, storeID, time.Now().UTC())
 }
 
 // ValidateForSaveOffer is the cancel flow's name for ValidateCode. Kept as

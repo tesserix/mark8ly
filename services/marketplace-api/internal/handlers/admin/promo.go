@@ -129,21 +129,32 @@ func (h *PromoHandler) ApplyPromo(c *gin.Context) {
 
 	actor := "user:" + c.GetString("user_id")
 
-	out, applyErr := h.svc.ApplyPromo(c.Request.Context(), promo.ApplyInput{
-		TenantID:       tenantID,
-		StoreID:        storeID,
-		SubscriptionID: sub.ID,
-		Code:           req.Code,
-		MerchantEmail:  merchantEmail,
-		Plan:           sub.Plan,
-		Period:         sub.SubscriptionPeriod,
-		BasePriceMinor: promo.BasePriceMinorFor(
-			sub.Plan, sub.SubscriptionPeriod, sub.PriceTier, stringVal(sub.BillingCurrency)),
-		Currency:             stringVal(sub.BillingCurrency),
-		StripeSubscriptionID: stringVal(sub.StripeSubscriptionID),
-		Actor:                actor,
-		Sub:                  sub,
+	// The store lock serialises the one-active-discount check, the Stripe
+	// attach and the ledger insert against a concurrent apply.
+	var out promo.ApplyOutput
+	var applyErr error
+	lockErr := subscription.WithAdvisoryLock(c.Request.Context(), h.db, storeID, func(*gorm.DB) error {
+		out, applyErr = h.svc.ApplyPromo(c.Request.Context(), promo.ApplyInput{
+			TenantID:       tenantID,
+			StoreID:        storeID,
+			SubscriptionID: sub.ID,
+			Code:           req.Code,
+			MerchantEmail:  merchantEmail,
+			Plan:           sub.Plan,
+			Period:         sub.SubscriptionPeriod,
+			BasePriceMinor: promo.BasePriceMinorFor(
+				sub.Plan, sub.SubscriptionPeriod, sub.PriceTier, stringVal(sub.BillingCurrency)),
+			Currency:             stringVal(sub.BillingCurrency),
+			StripeSubscriptionID: stringVal(sub.StripeSubscriptionID),
+			Actor:                actor,
+			Sub:                  sub,
+		})
+		return nil
 	})
+	if lockErr != nil {
+		RespondErr(c, lockErr, h.logger)
+		return
+	}
 
 	// Emit audit regardless of success/failure (§23.1).
 	if h.emitter != nil {

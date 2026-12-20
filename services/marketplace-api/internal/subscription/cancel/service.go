@@ -13,6 +13,8 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/audit"
+	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
+	"github.com/mark8ly/marketplace-api/internal/billing/trial"
 	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 	"github.com/mark8ly/marketplace-api/internal/subscription/statemachine"
@@ -27,6 +29,10 @@ var ErrNotCancellable = errors.New("cancel: subscription not in a cancellable st
 // accepted and we're getting a duplicate submit).
 var ErrSaveOfferAlreadyAccepted = errors.New("cancel: save offer already accepted")
 
+// ErrTrialEnded refuses restoring a card-less trial whose trial has ended:
+// with no card there is nothing to bill, so it can only expire.
+var ErrTrialEnded = errors.New("cancel: trial has ended and there is no card to continue on")
+
 // Input describes a cancellation request.
 type Input struct {
 	TenantID        uuid.UUID
@@ -34,6 +40,9 @@ type Input struct {
 	Actor           string // "user:<uuid>"
 	SurveyReason    string // optional free-text from the exit survey; max 256 chars
 	AcceptSaveOffer bool   // true → revert cancel; false → schedule cancel at period end
+	// RestoreOnly, with AcceptSaveOffer, undoes a scheduled cancellation without
+	// the save-offer discount: the billing page's Restore button, not the offer.
+	RestoreOnly bool
 }
 
 // Output reports what happened.
@@ -110,7 +119,7 @@ func NewService(db *gorm.DB, repo subscription.Repository, emitter *audit.Emitte
 //   - AcceptSaveOffer=true AND status=cancel_scheduled → clear the schedule at
 //     Stripe, then transition back to where the subscription came from: active,
 //     or trialing while the trial is still running (see restoredStatus). The
-//     discount (20%-off-6-months) is prospective-only. It is attempted after the
+//     discount (SaveOfferPromoCode) is prospective-only. It is attempted after the
 //     transition via the optional promo dependency, and the response claims a
 //     discount only when one was actually applied (#701).
 //   - AcceptSaveOffer=false (or no offer presented) → set cancel_at_period_end
@@ -173,10 +182,18 @@ func (s *Service) scheduleCancellation(ctx context.Context, in Input, sub *subsc
 	periodEnd := sub.CurrentPeriodEnd
 	if billed {
 		state, err := s.stripe.CancelAtPeriodEnd(ctx, stripeSubID)
-		if err != nil {
-			s.logger.Error("cancel: stripe would not schedule the cancellation — local row untouched",
+		if errors.Is(err, ErrStripeSubscriptionGone) {
+			// Stripe already stopped billing (#1436): record the cancellation
+			// locally; access runs to the period already paid for.
+			s.logger.Warn("cancel: stripe subscription already cancelled — cancelling locally",
 				"store_id", in.StoreID, "tenant_id", in.TenantID,
 				"stripe_subscription_id", stripeSubID, "err", err)
+			state, err = StripeState{}, nil
+		}
+		if err != nil {
+			s.logger.Error("cancel: stripe would not schedule the cancellation — local row untouched",
+				append([]any{"store_id", in.StoreID, "tenant_id", in.TenantID,
+					"stripe_subscription_id", stripeSubID, "err", err}, stripeErrAttrs(err)...)...)
 			return Output{}, fmt.Errorf("%w: %v", ErrStripeUnavailable, err)
 		}
 		// Stripe owns the period end, and this response is the only place
@@ -195,6 +212,14 @@ func (s *Service) scheduleCancellation(ctx context.Context, in Input, sub *subsc
 			// the columns rather than failing a request that succeeded.
 			s.logger.Error("cancel: scheduled at stripe but the local period end could not be persisted",
 				"store_id", in.StoreID, "tenant_id", in.TenantID, "err", err)
+		}
+	} else if sub.Status == subscription.StatusTrialing && periodEnd == nil {
+		// A card-less trial has no Stripe period: it ends with the trial. A
+		// NULL period end would be finalised on FinalizeCron's next tick.
+		end := trial.EndsAt(*sub)
+		periodEnd = &end
+		if err := s.persistCancellationSchedule(ctx, in, periodEnd); err != nil {
+			return Output{}, fmt.Errorf("cancel: persist trial end: %w", err)
 		}
 	}
 
@@ -233,6 +258,17 @@ func (s *Service) scheduleCancellation(ctx context.Context, in Input, sub *subsc
 	}, nil
 }
 
+// stripeErrAttrs is the sanitised Stripe error as log fields (no message or
+// body, which may echo customer data).
+func stripeErrAttrs(err error) []any {
+	var apiErr *billingstripe.APIError
+	if !errors.As(err, &apiErr) {
+		return nil
+	}
+	return []any{"stripe_type", apiErr.Type, "stripe_code", apiErr.Code,
+		"stripe_status", apiErr.HTTPStatus, "stripe_request_id", apiErr.RequestID}
+}
+
 // persistCancellationSchedule mirrors what Stripe now holds onto the local
 // row, so FinalizeCron expires the subscription on the date the merchant was
 // told and not before.
@@ -254,6 +290,18 @@ func (s *Service) persistCancellationSchedule(ctx context.Context, in Input, per
 // The discount is best-effort: it is attempted only after the reversal has been
 // committed, and a failure downgrades the message rather than failing the call.
 func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscription.StoreSubscription) (Output, error) {
+	if sub.Status == subscription.StatusActive && !in.RestoreOnly {
+		// The wizard offers the discount before anything is cancelled: there
+		// is nothing to reverse, only the code to apply.
+		terms := s.saveOfferFor(ctx, sub, sub.Status)
+		if !terms.Available {
+			return Output{}, ErrSaveOfferUnavailable
+		}
+		applied := s.applySaveOfferDiscount(ctx, in, sub)
+		s.logger.Info("cancel: save offer accepted before cancelling",
+			"store_id", in.StoreID, "tenant_id", in.TenantID, "actor", in.Actor, "discount_applied", applied)
+		return saveOfferOutput(subscription.StatusActive, terms, applied), nil
+	}
 	if sub.Status != subscription.StatusCancelScheduled {
 		return Output{}, fmt.Errorf("%w: must be cancel_scheduled to accept save offer, got %s", ErrSaveOfferAlreadyAccepted, sub.Status)
 	}
@@ -265,6 +313,9 @@ func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscripti
 	stripeSubID, billed, err := s.requireStripe(sub)
 	if err != nil {
 		return Output{}, err
+	}
+	if !billed && !trial.EndsAt(*sub).After(s.now()) {
+		return Output{}, ErrTrialEnded
 	}
 	var stripeStatus string
 	if billed {
@@ -282,6 +333,14 @@ func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscripti
 			s.logger.Error("cancel: reversed at stripe but the local flag could not be cleared",
 				"store_id", in.StoreID, "tenant_id", in.TenantID, "err", err)
 		}
+	} else if err := s.clearCancellationSchedule(ctx, in); err != nil {
+		return Output{}, fmt.Errorf("cancel: clear local schedule: %w", err)
+	} else if err := s.db.WithContext(ctx).Model(&subscription.StoreSubscription{}).
+		Where("tenant_id = ? AND store_id = ?", in.TenantID, in.StoreID).
+		Update("current_period_end", nil).Error; err != nil {
+		// A card-less trial's period end was only the trial end stood in for
+		// the cancellation; the trial itself is dated by trial.EndsAt.
+		return Output{}, fmt.Errorf("cancel: clear stand-in period end: %w", err)
 	}
 
 	restored := restoredStatus(sub, stripeStatus, s.now())
@@ -293,15 +352,22 @@ func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscripti
 		From:     subscription.StatusCancelScheduled,
 		To:       restored,
 		Actor:    in.Actor,
-		Reason:   "save_offer_accepted",
+		Reason:   restoreReason(in),
 	})
 	if err != nil {
 		return Output{}, fmt.Errorf("cancel: save-offer transition: %w", err)
 	}
 
-	// The reversal is committed. Attempt the prospective-only discount; whether
-	// it lands only changes what we tell the merchant, never the reversal.
-	discountApplied := s.applySaveOfferDiscount(ctx, in, sub)
+	// The reversal is committed. Attempt the prospective-only discount, only
+	// where the offer applies (a paying monthly store, #1436); whether it
+	// lands only changes what we tell the merchant, never the reversal.
+	if in.RestoreOnly {
+		s.logger.Info("cancel: cancellation restored",
+			"store_id", in.StoreID, "tenant_id", in.TenantID, "actor", in.Actor, "restored_status", restored)
+		return Output{Status: string(restored)}, nil
+	}
+	terms := s.saveOfferFor(ctx, sub, restored)
+	discountApplied := terms.Available && s.applySaveOfferDiscount(ctx, in, sub)
 
 	s.logger.Info("cancel: save offer accepted",
 		"store_id", in.StoreID,
@@ -310,7 +376,7 @@ func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscripti
 		"restored_status", restored,
 		"discount_applied", discountApplied)
 
-	return saveOfferOutput(restored, discountApplied), nil
+	return saveOfferOutput(restored, terms, discountApplied), nil
 }
 
 // clearCancellationSchedule drops the local cancel_at_period_end flag after
@@ -354,4 +420,11 @@ func reasonLabel(source, survey string) string {
 		return source
 	}
 	return source + ": " + survey
+}
+
+func restoreReason(in Input) string {
+	if in.RestoreOnly {
+		return "restored"
+	}
+	return "save_offer_accepted"
 }

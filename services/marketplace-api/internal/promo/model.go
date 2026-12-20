@@ -77,6 +77,9 @@ type Redemption struct {
 	SubscriptionID uuid.UUID `gorm:"column:subscription_id;type:uuid;not null"`
 	Email          string    `gorm:"column:email;not null"`
 	RedeemedAt     time.Time `gorm:"column:redeemed_at;not null;default:now()"`
+	// CancelledAt is set when the merchant removed the promo. The row stays:
+	// it still counts as a use for the once-per-store and per-email limits.
+	CancelledAt *time.Time `gorm:"column:cancelled_at"`
 }
 
 // TableName returns the database table name for GORM.

@@ -56,6 +56,9 @@ var transitionTable = map[subscription.SubscriptionStatus]map[subscription.Subsc
 		// (cancel_at_period_end) this transition is exactly that path. The
 		// trialing → expired move above stays for trials that simply run out.
 		subscription.StatusCancelScheduled: {SeverityInfo, ActorUser, "§17.2 trialing → cancel_scheduled (merchant cancels during the trial)"},
+		// A card trial's first charge at trial end can fail while the row is
+		// still trialing; it enters dunning like a failed renewal.
+		subscription.StatusPastDue: {SeverityWarning, ActorSystem, "§17.2 trialing → past_due (invoice.payment_failed on the first charge)"},
 	},
 	subscription.StatusActive: {
 		subscription.StatusPastDue:               {SeverityWarning, ActorSystem, "§17.2 active → past_due (invoice.payment_failed)"},

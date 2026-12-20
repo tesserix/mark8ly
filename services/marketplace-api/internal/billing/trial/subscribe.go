@@ -184,6 +184,7 @@ func (s *Subscriber) subscribeInTx(ctx context.Context, tx *gorm.DB, in Subscrib
 		Period:     string(in.Period),
 		CustomerID: row.StripeCustomerID,
 		PriceID:    priceID,
+		Currency:   in.Currency,
 		TrialEnd:   trialEnd,
 	})
 	if err != nil {

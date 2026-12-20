@@ -84,6 +84,14 @@ async function parseErrorBody(res: Response): Promise<ErrorBody> {
   }
 }
 
+/**
+ * The server's own sentence for a failed request when it sent one
+ * (`message` in the error body), else `fallback`.
+ */
+export function serverMessage(err: unknown, fallback: string): string {
+  return err instanceof ApiError && err.message && err.message !== err.code ? err.message : fallback
+}
+
 async function handleResponse<T>(
   res: Response,
   onSubscriptionInactive?: (status: string) => void,

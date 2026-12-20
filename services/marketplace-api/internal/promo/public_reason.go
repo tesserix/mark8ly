@@ -51,6 +51,10 @@ const (
 	// invalid_or_expired would send someone holding a good code away from the
 	// field that would have taken it.
 	PublicReasonRedeemInBilling PublicRejectReason = "redeem_in_billing"
+
+	// PublicReasonDiscountAlreadyActive is a fact about the caller's own
+	// subscription: it already carries a discount.
+	PublicReasonDiscountAlreadyActive PublicRejectReason = "discount_already_active"
 )
 
 // PublicReasonFor maps an internal reason onto the one the client is told.
@@ -83,6 +87,8 @@ func PublicReasonFor(r ValidationRejectReason) PublicRejectReason {
 		return PublicReasonTrialNotExtendable
 	case RejectReasonRedeemInBilling:
 		return PublicReasonRedeemInBilling
+	case RejectReasonDiscountAlreadyActive:
+		return PublicReasonDiscountAlreadyActive
 	default:
 		return PublicReasonInvalidOrExpired
 	}

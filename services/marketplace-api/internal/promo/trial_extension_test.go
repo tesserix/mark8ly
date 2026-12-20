@@ -78,6 +78,12 @@ func (r *trialRepo) CreateRedemption(_ context.Context, _ *gorm.DB, red *promo.R
 	r.created = append(r.created, *red)
 	return nil
 }
+func (r *trialRepo) CancelRedemptionByStore(context.Context, *gorm.DB, uuid.UUID, uuid.UUID) error {
+	return nil
+}
+func (r *trialRepo) HasActiveDiscount(context.Context, *gorm.DB, uuid.UUID, time.Time) (bool, error) {
+	return false, nil
+}
 func (r *trialRepo) DeleteRedemptionByStore(context.Context, *gorm.DB, uuid.UUID, uuid.UUID) error {
 	r.deletes++
 	return nil

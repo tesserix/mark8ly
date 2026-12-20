@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -36,8 +37,19 @@ type Repository interface {
 	CreateRedemption(ctx context.Context, db *gorm.DB, r *Redemption) error
 
 	// DeleteRedemptionByStore removes the redemption for (promo_code_id, store_id).
-	// Used by CancelPromo. Returns nil if no row matched (idempotent).
+	// Only for rolling back an apply that delivered nothing. Returns nil if no
+	// row matched (idempotent).
 	DeleteRedemptionByStore(ctx context.Context, db *gorm.DB, promoCodeID, storeID uuid.UUID) error
+
+	// CancelRedemptionByStore marks the redemption for (promo_code_id,
+	// store_id) cancelled, keeping the row as a use. Used by CancelPromo.
+	// Returns nil if no row matched (idempotent).
+	CancelRedemptionByStore(ctx context.Context, db *gorm.DB, promoCodeID, storeID uuid.UUID) error
+
+	// HasActiveDiscount reports whether the store holds a discount redemption
+	// that is neither cancelled nor past its max_duration_months at now.
+	// Trial-extension-only codes are not discounts and never count.
+	HasActiveDiscount(ctx context.Context, db *gorm.DB, storeID uuid.UUID, now time.Time) (bool, error)
 }
 
 type gormRepository struct{}
@@ -121,4 +133,29 @@ func (gormRepository) DeleteRedemptionByStore(ctx context.Context, db *gorm.DB, 
 		return fmt.Errorf("promo: delete redemption: %w", err)
 	}
 	return nil
+}
+
+func (gormRepository) CancelRedemptionByStore(ctx context.Context, db *gorm.DB, promoCodeID, storeID uuid.UUID) error {
+	if err := db.WithContext(ctx).Model(&Redemption{}).
+		Where("promo_code_id = ? AND store_id = ? AND cancelled_at IS NULL", promoCodeID, storeID).
+		Update("cancelled_at", gorm.Expr("now()")).Error; err != nil {
+		return fmt.Errorf("promo: cancel redemption: %w", err)
+	}
+	return nil
+}
+
+func (gormRepository) HasActiveDiscount(ctx context.Context, db *gorm.DB, storeID uuid.UUID, now time.Time) (bool, error) {
+	var active bool
+	if err := db.WithContext(ctx).Raw(`
+		SELECT EXISTS (
+			SELECT 1 FROM promo_redemptions r
+			JOIN promo_codes p ON p.id = r.promo_code_id
+			WHERE r.store_id = ? AND r.cancelled_at IS NULL
+			  AND p.discount_type IS NOT NULL
+			  AND (p.max_duration_months IS NULL
+			       OR r.redeemed_at + make_interval(months => p.max_duration_months) > ?)
+		)`, storeID, now).Scan(&active).Error; err != nil {
+		return false, fmt.Errorf("promo: has active discount: %w", err)
+	}
+	return active, nil
 }

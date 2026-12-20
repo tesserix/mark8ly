@@ -215,6 +215,12 @@ func (s *Service) EnsureStripeCustomer(ctx context.Context, tenantID, storeID uu
 		// customer record is still unique per tenant/store.
 		email = fmt.Sprintf("billing+%s@mark8ly.local", storeID.String())
 	}
+	if name == "" && s.db != nil {
+		// Stripe prints this under "Bill to" on every invoice (#1436).
+		_ = s.db.WithContext(ctx).
+			Raw(`SELECT name FROM stores WHERE id = ? AND tenant_id = ?`, storeID, tenantID).
+			Scan(&name).Error
+	}
 	if name == "" {
 		name = storeID.String()
 	}

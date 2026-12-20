@@ -74,14 +74,22 @@ func TestSaveOfferPromoCode_SatisfiesLengthCheck(t *testing.T) {
 		"promo_codes CHECK (char_length(code) >= 12) — a shorter code cannot be provisioned")
 }
 
-// TestSaveOfferMessage_ClaimsDiscountOnlyWhenApplied is the core of #701: the
-// merchant must never be told a discount applies when none was applied.
-func TestSaveOfferMessage_ClaimsDiscountOnlyWhenApplied(t *testing.T) {
-	applied := SaveOfferMessage(true)
-	require.Contains(t, applied, "20%", "an applied discount must be stated")
+// #1436: the offer is 20% off for 3 months; the console code says so.
+func TestSaveOfferPromoCode_IsTheThreeMonthCode(t *testing.T) {
+	require.Equal(t, "SAVEOFFER20OFF3MONTHS", SaveOfferPromoCode)
+}
 
-	notApplied := SaveOfferMessage(false)
-	require.NotContains(t, notApplied, "20%")
+// TestSaveOfferMessage_ClaimsDiscountOnlyWhenApplied is the core of #701: the
+// merchant must never be told a discount applies when none was applied. The
+// terms stated are the promo row's, never a constant (#1436).
+func TestSaveOfferMessage_ClaimsDiscountOnlyWhenApplied(t *testing.T) {
+	terms := SaveOfferTerms{Available: true, PercentOff: 15, Months: 2}
+	applied := SaveOfferMessage(terms, true)
+	require.Contains(t, applied, "15%", "an applied discount must be stated")
+	require.Contains(t, applied, "2 months")
+
+	notApplied := SaveOfferMessage(terms, false)
+	require.NotContains(t, notApplied, "15%")
 	require.NotContains(t, strings.ToLower(notApplied), "discount",
 		"a discount that was not applied must not be claimed in any form")
 	require.NotEmpty(t, notApplied, "the reversal itself must still be confirmed")
@@ -96,16 +104,17 @@ func TestSaveOfferMessage_ClaimsDiscountOnlyWhenApplied(t *testing.T) {
 // before the first invoice drops the merchant out of the trial reminder and
 // expiry crons, which select on `trialing`.
 func TestSaveOfferOutput_NeverLooksCancelled(t *testing.T) {
+	terms := SaveOfferTerms{Available: true, PercentOff: 20, Months: 3}
 	for _, restored := range []subscription.SubscriptionStatus{
 		subscription.StatusActive,
 		subscription.StatusTrialing,
 	} {
 		for _, applied := range []bool{true, false} {
-			out := saveOfferOutput(restored, applied)
+			out := saveOfferOutput(restored, terms, applied)
 			require.Equal(t, string(restored), out.Status)
 			require.NotEqual(t, string(subscription.StatusCancelScheduled), out.Status)
 			require.Empty(t, out.CancelsAt, "an un-cancelled subscription has no cancellation date")
-			require.Equal(t, SaveOfferMessage(applied), out.SaveOfferMsg)
+			require.Equal(t, SaveOfferMessage(terms, applied), out.SaveOfferMsg)
 		}
 	}
 }

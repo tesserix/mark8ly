@@ -24,7 +24,7 @@ vi.mock('@/lib/api/subscription/billing', () => ({
   listInvoices: vi.fn(),
 }))
 
-import { KeepYourStoreCard } from '@/app/(admin)/settings/billing/KeepYourStoreCard'
+import { KeepYourStoreCard, showsKeepYourStore } from '@/app/(admin)/settings/billing/KeepYourStoreCard'
 import { ApiError } from '@/lib/api/client'
 import type { CurrentPlan } from '@/lib/api/subscription/schemas/billing'
 
@@ -127,6 +127,42 @@ describe('KeepYourStoreCard — trial, no card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add card' }))
     await waitFor(() => expect(mockToastError).toHaveBeenCalledWith(message))
   })
+
+  it("shows the server's message when the response carries one (#1436)", async () => {
+    mockStartKeepStore.mockRejectedValue(
+      new ApiError('billing_writes_disabled', 503, 'Subscription changes are temporarily unavailable.'),
+    )
+    renderCard(makePlan())
+    fireEvent.click(screen.getByRole('button', { name: 'Add card' }))
+    await waitFor(() =>
+      expect(mockToastError).toHaveBeenCalledWith('Subscription changes are temporarily unavailable.'),
+    )
+  })
+
+  it('offers a small Cancel trial link to a trialing store without a card (#1436)', () => {
+    renderCard(makePlan())
+    expect(screen.getByRole('link', { name: 'Cancel trial' })).toHaveAttribute('href', '/settings/billing/cancel')
+  })
+})
+
+describe('showsKeepYourStore (#1436)', () => {
+  it.each([
+    [{}, true],
+    [{ status: 'expired' }, true],
+    [{ status: 'active', hasDefaultPaymentMethod: true }, true],
+    [{ status: 'active', hasDefaultPaymentMethod: false }, false],
+    [{ status: 'cancel_scheduled', hasDefaultPaymentMethod: true }, false],
+    [{ status: 'cancel_scheduled', hasDefaultPaymentMethod: false, cancelAtPeriodEnd: true }, false],
+  ] as [Partial<CurrentPlan>, boolean][])('%o -> %s', (overrides, want) => {
+    expect(showsKeepYourStore(makePlan(overrides))).toBe(want)
+  })
+
+  // The API refuses keep-store with restore_first for a scheduled
+  // cancellation; the card must not offer "Add card" there at all.
+  it('renders nothing for a cancelled trial without a card', () => {
+    const { container } = renderCard(makePlan({ status: 'cancel_scheduled', cancelAtPeriodEnd: true }))
+    expect(container).toBeEmptyDOMElement()
+  })
 })
 
 describe('KeepYourStoreCard — trial ended', () => {
@@ -136,6 +172,7 @@ describe('KeepYourStoreCard — trial ended', () => {
     expect(screen.getByRole('button', { name: 'Add card' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Monthly' })).toBeInTheDocument()
     expect(screen.queryByText(/won't be charged/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Cancel trial' })).not.toBeInTheDocument()
   })
 })
 

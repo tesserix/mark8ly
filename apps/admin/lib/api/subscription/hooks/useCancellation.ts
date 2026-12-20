@@ -9,9 +9,9 @@
  */
 'use client'
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult } from '@tanstack/react-query'
-import { submitCancellation, revertCancellation } from '../cancellation'
+import { submitCancellation, revertCancellation, getSaveOffer } from '../cancellation'
 import type { CancelRequest, CancelResponse } from '../schemas/cancellation'
 
 /**
@@ -39,13 +39,23 @@ export function useSubmitCancellation(
  */
 export function useRevertCancellation(
   storeId: string,
+  opts: { restoreOnly?: boolean } = {},
 ): UseMutationResult<CancelResponse, Error, void> {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: () => revertCancellation(storeId),
+    mutationFn: () => revertCancellation(storeId, opts),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['subscription', storeId] })
     },
+  })
+}
+
+/** Whether this store is offered the save discount, and its terms. */
+export function useSaveOffer(storeId: string) {
+  return useQuery({
+    queryKey: ['subscription', storeId, 'save-offer'],
+    queryFn: () => getSaveOffer(storeId),
+    enabled: Boolean(storeId),
   })
 }

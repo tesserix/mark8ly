@@ -22,6 +22,9 @@ func TestValidTransitions_MatchSpecExactly(t *testing.T) {
 		// holds a card for the day-90 charge, so there has to be a way to
 		// stop it.
 		{subscription.StatusTrialing, subscription.StatusCancelScheduled},
+		// A card trial's first charge failing at trial end enters dunning
+		// exactly like a failed renewal.
+		{subscription.StatusTrialing, subscription.StatusPastDue},
 		{subscription.StatusActive, subscription.StatusPastDue},
 		{subscription.StatusActive, subscription.StatusPaymentActionRequired},
 		{subscription.StatusActive, subscription.StatusCancelScheduled},

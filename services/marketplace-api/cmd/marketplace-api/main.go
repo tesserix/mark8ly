@@ -1678,7 +1678,10 @@ func main() {
 			trialBillingHandler = admin.NewTrialBillingHandler(trialSubscriber, log).
 				WithCustomerEnsurer(subscriptionSvc)
 			keepStoreHandler = admin.NewKeepStoreHandler(
-				keepstore.New(subscriptionSvc, &keepstore.StripeAdapter{C: billingStripeClient}), log)
+				keepstore.New(subscriptionSvc, &keepstore.StripeAdapter{C: billingStripeClient}),
+				func(ctx context.Context, tenantID, storeID uuid.UUID) string {
+					return subscription.AdminOrigin(ctx, conn, cfg.AdminBaseURLTemplate, tenantID, storeID)
+				}, log)
 		}
 
 		// P10 — Promo-code engine (§7).

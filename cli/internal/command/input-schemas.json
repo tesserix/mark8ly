@@ -185,7 +185,7 @@
     ]
   },
   "AuditLogsHandler.parseFilterQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1023",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1026",
     "fields": [
       {
         "name": "user",
@@ -1793,7 +1793,7 @@
     ]
   },
   "KeepStoreRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/subscription_keep_store.go:35",
+    "source": "services/marketplace-api/internal/handlers/admin/subscription_keep_store.go:55",
     "fields": [
       {
         "name": "period",
@@ -1943,7 +1943,7 @@
     ]
   },
   "NotificationsHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1078",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1081",
     "fields": [
       {
         "name": "page",
@@ -2562,7 +2562,7 @@
     ]
   },
   "TicketsHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1056",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1059",
     "fields": [
       {
         "name": "page",
@@ -3651,7 +3651,7 @@
     ]
   },
   "cancelPromoRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/promo.go:226",
+    "source": "services/marketplace-api/internal/handlers/admin/promo.go:237",
     "fields": [
       {
         "name": "promo_code_id",
@@ -3771,7 +3771,7 @@
     ]
   },
   "parseRangeQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1039",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1042",
     "fields": [
       {
         "name": "range",

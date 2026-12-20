@@ -7,11 +7,14 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
 	"github.com/mark8ly/marketplace-api/internal/subscription/keepstore"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
@@ -22,13 +25,30 @@ type KeepStoreStarter interface {
 	Start(ctx context.Context, in keepstore.Input) (keepstore.Output, error)
 }
 
+// AdminOrigin returns the store's admin origin (ADMIN_BASE_URL_TEMPLATE with
+// its slug), or "" when unknown.
+type AdminOrigin func(ctx context.Context, tenantID, storeID uuid.UUID) string
+
 type KeepStoreHandler struct {
 	svc    KeepStoreStarter
+	origin AdminOrigin
 	logger *slog.Logger
 }
 
-func NewKeepStoreHandler(svc KeepStoreStarter, logger *slog.Logger) *KeepStoreHandler {
-	return &KeepStoreHandler{svc: svc, logger: logger}
+func NewKeepStoreHandler(svc KeepStoreStarter, origin AdminOrigin, logger *slog.Logger) *KeepStoreHandler {
+	return &KeepStoreHandler{svc: svc, origin: origin, logger: logger}
+}
+
+// onOrigin reports whether raw is an absolute URL on origin (same scheme and
+// host, no userinfo). Stripe redirects the merchant there, so anything else
+// would make this endpoint an open redirect.
+func onOrigin(raw, origin string) bool {
+	u, err := url.Parse(raw)
+	o, oerr := url.Parse(origin)
+	if err != nil || oerr != nil || o.Host == "" || u.User != nil {
+		return false
+	}
+	return strings.EqualFold(u.Scheme, o.Scheme) && strings.EqualFold(u.Host, o.Host)
 }
 
 // KeepStoreRequest is the body of POST .../subscription/keep-store.
@@ -58,6 +78,15 @@ func (h *KeepStoreHandler) Start(c *gin.Context) {
 		return
 	}
 
+	origin := ""
+	if h.origin != nil {
+		origin = h.origin(c.Request.Context(), tenantID, storeID)
+	}
+	if !onOrigin(req.SuccessURL, origin) || !onOrigin(req.CancelURL, origin) {
+		RespondErr(c, apperrors.ValidationFailed("success_url", "success_url and cancel_url must be on the store's admin site"), h.logger)
+		return
+	}
+
 	out, err := h.svc.Start(c.Request.Context(), keepstore.Input{
 		TenantID:   tenantID,
 		StoreID:    storeID,
@@ -70,6 +99,18 @@ func (h *KeepStoreHandler) Start(c *gin.Context) {
 	switch {
 	case errors.Is(err, keepstore.ErrBillingCurrencyMissing):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "billing_currency_missing"})
+		return
+	case errors.Is(err, billingstripe.ErrCurrencyNotAvailable):
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{
+			"error":   "currency_not_available",
+			"message": "Studio is not yet available in your store's currency. No charge has been made. Please contact support.",
+		})
+		return
+	case errors.Is(err, keepstore.ErrRestoreFirst):
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{
+			"error":   "restore_first",
+			"message": "Your subscription is scheduled to cancel. Please restore your subscription first.",
+		})
 		return
 	case errors.Is(err, keepstore.ErrNotEligible):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "not_eligible"})

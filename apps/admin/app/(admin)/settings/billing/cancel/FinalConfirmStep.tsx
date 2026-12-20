@@ -15,6 +15,7 @@ import { useToast } from '@/components/feedback/Toaster'
 import { cancellationCopy } from '@/lib/copy/cancellation'
 import { formatBillingDate } from '@/lib/format/date'
 import { trackEvent } from '@/lib/analytics'
+import { serverMessage } from '@/lib/api/client'
 
 const copy = cancellationCopy.finalStep
 
@@ -79,7 +80,7 @@ export function FinalConfirmStep({ storeId, reason, feedback }: FinalConfirmStep
         </h1>
 
         <p className="mb-6 text-sm text-[var(--ink-700)]">
-          {cancellationCopy.toastError}
+          {serverMessage(submit.error, cancellationCopy.toastError)}
         </p>
 
         <button

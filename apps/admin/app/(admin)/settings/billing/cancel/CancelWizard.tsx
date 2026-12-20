@@ -6,11 +6,13 @@
  * Steps: confirm → survey → save_offer (conditional) → final
  *
  * Eligibility for save_offer step:
- *   Show for reasons in SAVE_OFFER_ELIGIBLE_REASONS (§15.1).
- *   Skip for 'going_out_of_business' and 'switching_to'.
+ *   Show for reasons in SAVE_OFFER_ELIGIBLE_REASONS (§15.1), and only when the
+ *   API reports an offer for this store (paying monthly, not yet used, promo
+ *   code present). Skip for 'going_out_of_business' and 'switching_to'.
  */
 import { useReducer } from 'react'
 import { SAVE_OFFER_ELIGIBLE_REASONS } from '@/lib/copy/cancellation'
+import { useSaveOffer } from '@/lib/api/subscription/hooks/useCancellation'
 import { ConfirmStep } from './ConfirmStep'
 import { SurveyStep } from './SurveyStep'
 import { SaveOfferStep } from './SaveOfferStep'
@@ -30,7 +32,7 @@ interface WizardState {
 
 type WizardAction =
   | { type: 'ADVANCE_TO_SURVEY' }
-  | { type: 'ADVANCE_FROM_SURVEY'; reason: string; feedback: string }
+  | { type: 'ADVANCE_FROM_SURVEY'; reason: string; feedback: string; offerAvailable: boolean }
   | { type: 'ADVANCE_TO_FINAL' }
 
 function wizardReducer(state: WizardState, action: WizardAction): WizardState {
@@ -39,9 +41,10 @@ function wizardReducer(state: WizardState, action: WizardAction): WizardState {
       return { ...state, step: 'survey' }
 
     case 'ADVANCE_FROM_SURVEY': {
-      const nextStep = SAVE_OFFER_ELIGIBLE_REASONS.has(action.reason)
-        ? 'save_offer'
-        : 'final'
+      const nextStep =
+        action.offerAvailable && SAVE_OFFER_ELIGIBLE_REASONS.has(action.reason)
+          ? 'save_offer'
+          : 'final'
       return { ...state, step: nextStep, reason: action.reason, feedback: action.feedback }
     }
 
@@ -114,9 +117,11 @@ interface CancelWizardProps {
 
 export function CancelWizard({ storeId }: CancelWizardProps) {
   const [state, dispatch] = useReducer(wizardReducer, initialState)
+  const { data: offer } = useSaveOffer(storeId)
+  const offerAvailable = Boolean(offer?.available && offer.percent_off && offer.months)
 
   return (
-    <div className="mx-auto max-w-lg py-10">
+    <div className="max-w-lg py-10">
       <ProgressDots current={state.step} />
 
       {state.step === 'confirm' && (
@@ -129,14 +134,16 @@ export function CancelWizard({ storeId }: CancelWizardProps) {
       {state.step === 'survey' && (
         <SurveyStep
           onContinue={(reason, feedback) =>
-            dispatch({ type: 'ADVANCE_FROM_SURVEY', reason, feedback })
+            dispatch({ type: 'ADVANCE_FROM_SURVEY', reason, feedback, offerAvailable })
           }
         />
       )}
 
-      {state.step === 'save_offer' && (
+      {state.step === 'save_offer' && offer?.percent_off && offer.months && (
         <SaveOfferStep
           storeId={storeId}
+          percentOff={offer.percent_off}
+          months={offer.months}
           onDecline={() => dispatch({ type: 'ADVANCE_TO_FINAL' })}
         />
       )}

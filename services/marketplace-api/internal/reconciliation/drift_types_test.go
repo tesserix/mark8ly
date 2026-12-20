@@ -44,7 +44,7 @@ func (s *stripeStub) client(t *testing.T) *billingstripe.Client {
 		case r.URL.Path == "/v1/prices":
 			data := []map[string]any{}
 			if s.priceID != "" {
-				data = append(data, map[string]any{"id": s.priceID, "object": "price"})
+				data = append(data, map[string]any{"id": s.priceID, "object": "price", "currency": "usd"})
 			}
 			writeList(t, w, data)
 		case r.URL.Path == "/v1/subscriptions":

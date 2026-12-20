@@ -40,7 +40,7 @@ export const cancelResponseSchema = z.object({
    * "cancel_scheduled" — cancellation scheduled at period end.
    * "active"           — save offer accepted; subscription restored.
    */
-  status: z.enum(['cancel_scheduled', 'active']),
+  status: z.enum(['cancel_scheduled', 'active', 'trialing']),
   /**
    * RFC3339 of current_period_end.
    * Empty string ("") when the save offer was accepted and no cancellation
@@ -55,3 +55,16 @@ export const cancelResponseSchema = z.object({
 })
 
 export type CancelResponse = z.infer<typeof cancelResponseSchema>
+
+// ---------------------------------------------------------------------------
+// Save offer — GET /api/v1/admin/stores/:storeId/subscription/save-offer
+// ---------------------------------------------------------------------------
+
+/** Whether the cancel wizard offers the save discount, with the promo row's terms. */
+export const saveOfferSchema = z.object({
+  available: z.boolean(),
+  percent_off: z.number().int().positive().optional(),
+  months: z.number().int().positive().optional(),
+})
+
+export type SaveOffer = z.infer<typeof saveOfferSchema>

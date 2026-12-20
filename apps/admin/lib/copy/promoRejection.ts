@@ -51,6 +51,8 @@ export function promoRejectionMessage(
       return copy.unknownDiscountType
     case 'trial_not_extendable':
       return copy.trialNotExtendable
+    case 'discount_already_active':
+      return copy.discountAlreadyActive
   }
 }
 

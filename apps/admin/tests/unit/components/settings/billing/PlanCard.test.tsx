@@ -227,12 +227,12 @@ describe('PlanCard', () => {
       expect(note).toHaveAttribute('aria-live', 'polite')
     })
 
-    it('calls useRevertCancellation with storeId', async () => {
+    it('restores without the save offer', async () => {
       const { useRevertCancellation } = await import(
         '@/lib/api/subscription/hooks/useCancellation'
       )
       render(<PlanCard plan={cancelPlan} storeId={STORE_ID} />)
-      expect(useRevertCancellation).toHaveBeenCalledWith(STORE_ID)
+      expect(useRevertCancellation).toHaveBeenCalledWith(STORE_ID, { restoreOnly: true })
     })
 
     it('calls mutate when Restore subscription is clicked', () => {

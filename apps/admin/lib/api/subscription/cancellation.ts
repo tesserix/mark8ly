@@ -16,8 +16,10 @@ import { apiClient } from '@/lib/api/client'
 import {
   cancelRequestSchema,
   cancelResponseSchema,
+  saveOfferSchema,
   type CancelRequest,
   type CancelResponse,
+  type SaveOffer,
 } from './schemas/cancellation'
 
 const cancelPath = (storeId: string) =>
@@ -48,9 +50,20 @@ export async function submitCancellation(
  */
 export async function revertCancellation(
   storeId: string,
+  opts: { restoreOnly?: boolean } = {},
 ): Promise<CancelResponse> {
+  // restore_only undoes the cancellation without the save-offer discount.
   const raw = await apiClient.post<unknown>(cancelPath(storeId), {
     accept_save_offer: true,
+    ...(opts.restoreOnly ? { restore_only: true } : {}),
   })
   return cancelResponseSchema.parse(raw)
+}
+
+/** The save offer this store would get, and its real terms. */
+export async function getSaveOffer(storeId: string): Promise<SaveOffer> {
+  const raw = await apiClient.get<unknown>(
+    `/api/admin/stores/${storeId}/subscription/save-offer`,
+  )
+  return saveOfferSchema.parse(raw)
 }

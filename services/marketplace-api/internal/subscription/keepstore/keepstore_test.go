@@ -289,6 +289,19 @@ func TestStart_Active_NotEligible(t *testing.T) {
 	}
 }
 
+// A cancel_scheduled row still carries cancel_at_period_end and its old
+// period end; a new subscription here would bill while FinalizeCron closes
+// the store. The merchant must restore first.
+func TestStart_CancelScheduled_RestoreFirst(t *testing.T) {
+	row := trialRow()
+	row.Status = subscription.StatusCancelScheduled
+	svc, _, calls := setup(row)
+
+	_, err := svc.Start(context.Background(), input())
+	assert.True(t, errors.Is(err, keepstore.ErrRestoreFirst), "got %v", err)
+	assert.Equal(t, []string{"get"}, *calls, "no customer or Stripe call")
+}
+
 func TestStart_EnsuresCustomerFirst(t *testing.T) {
 	row := trialRow()
 	row.StripeCustomerID = ""

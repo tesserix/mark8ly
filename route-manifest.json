@@ -100,6 +100,7 @@
         "GET /api/v1/admin/stores/:storeId/subscription/change-plan/preflight",
         "GET /api/v1/admin/stores/:storeId/subscription/complete-action",
         "GET /api/v1/admin/stores/:storeId/subscription/invoices",
+        "GET /api/v1/admin/stores/:storeId/subscription/save-offer",
         "GET /api/v1/admin/stores/:storeId/tickets",
         "GET /api/v1/admin/stores/:storeId/tickets/:id",
         "GET /api/v1/admin/stores/:storeId/warehouses",

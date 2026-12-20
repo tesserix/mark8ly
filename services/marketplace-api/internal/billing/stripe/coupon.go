@@ -137,6 +137,19 @@ func putSubscriptionDiscounts(ctx context.Context, c *Client, subID string, disc
 	return nil
 }
 
+// SubscriptionDiscountCount returns how many discounts the subscription
+// carries, whatever coupon they came from.
+func SubscriptionDiscountCount(ctx context.Context, c *Client, subID string) (int, error) {
+	if subID == "" {
+		return 0, errors.New("stripe: SubscriptionDiscountCount: subscription id is required")
+	}
+	existing, err := subscriptionDiscounts(ctx, c, subID)
+	if err != nil {
+		return 0, err
+	}
+	return len(existing), nil
+}
+
 // AddSubscriptionDiscount adds couponID to a subscription's discounts,
 // preserving every discount already there — including a merchant's own promo.
 //

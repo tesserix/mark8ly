@@ -28,6 +28,9 @@ type cancelRequest struct {
 	// AcceptSaveOffer true triggers the save-offer reversal branch:
 	// cancel_scheduled → active, with a best-effort prospective discount.
 	AcceptSaveOffer bool `json:"accept_save_offer"`
+	// RestoreOnly with AcceptSaveOffer undoes the cancellation without the
+	// save-offer discount (the billing page's Restore button).
+	RestoreOnly bool `json:"restore_only"`
 }
 
 // Cancel handles POST /admin/stores/:storeId/subscription/cancel.
@@ -57,6 +60,7 @@ func (h *Handler) Cancel(c *gin.Context) {
 		Actor:           actor,
 		SurveyReason:    req.SurveyReason,
 		AcceptSaveOffer: req.AcceptSaveOffer,
+		RestoreOnly:     req.RestoreOnly,
 	})
 	if err != nil {
 		mapCancelErr(c, err, h.logger)
@@ -64,6 +68,27 @@ func (h *Handler) Cancel(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, out)
+}
+
+// SaveOffer handles GET /admin/stores/:storeId/subscription/save-offer: whether
+// the cancel wizard should offer the save discount, and its real terms.
+func (h *Handler) SaveOffer(c *gin.Context) {
+	storeID, err := uuid.Parse(c.Param("storeId"))
+	if err != nil {
+		respondValidationErr(c, apperrors.ValidationFailed("storeId", "invalid uuid"))
+		return
+	}
+	tenantID, err := uuid.Parse(c.GetString("tenant_id"))
+	if err != nil {
+		respondValidationErr(c, apperrors.ValidationFailed("tenant_id", "invalid uuid"))
+		return
+	}
+	terms, err := h.svc.SaveOffer(c.Request.Context(), tenantID, storeID)
+	if err != nil {
+		mapCancelErr(c, err, h.logger)
+		return
+	}
+	c.JSON(http.StatusOK, terms)
 }
 
 // respondValidationErr writes a 422 JSON error for input validation failures.
@@ -85,6 +110,10 @@ func mapCancelErr(c *gin.Context, err error, logger *slog.Logger) {
 	switch {
 	case errors.Is(err, ErrNotCancellable):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "not_cancellable", "message": err.Error()})
+	case errors.Is(err, ErrSaveOfferUnavailable):
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "save_offer_unavailable"})
+	case errors.Is(err, ErrTrialEnded):
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "trial_ended", "message": "Your trial has ended. Add a card to keep your store."})
 	case errors.Is(err, ErrSaveOfferAlreadyAccepted):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "save_offer_already_accepted"})
 	case errors.Is(err, ErrStripeUnavailable), errors.Is(err, ErrStripeNotWired):

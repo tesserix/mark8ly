@@ -64,46 +64,46 @@
     "method": "GET",
     "path": "branding",
     "description": "Read branding",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1104"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1107"
   },
   {
     "method": "GET",
     "path": "audit-logs",
     "description": "Read audit-logs",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1020",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1023",
     "query": "AuditLogsHandler.parseFilterQuery"
   },
   {
     "method": "GET",
     "path": "tickets",
     "description": "Read tickets",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1056",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1059",
     "query": "TicketsHandler.ListQuery"
   },
   {
     "method": "GET",
     "path": "notifications",
     "description": "Read notifications",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1078",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1081",
     "query": "NotificationsHandler.ListQuery"
   },
   {
     "method": "GET",
     "path": "notification-preferences",
     "description": "Read notification-preferences",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1092"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1095"
   },
   {
     "method": "GET",
     "path": "dashboard",
     "description": "Read dashboard",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1031"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1034"
   },
   {
     "method": "GET",
     "path": "dashboard/setup-progress",
     "description": "Read dashboard/setup-progress",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1047"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1050"
   },
   {
     "method": "GET",
@@ -129,7 +129,7 @@
     "method": "GET",
     "path": "pages",
     "description": "Read pages",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1125"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1128"
   },
   {
     "method": "GET",
@@ -210,7 +210,7 @@
     "method": "GET",
     "path": "notifications/unread-count",
     "description": "Read notifications/unread-count",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1081"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1084"
   },
   {
     "method": "GET",
@@ -265,7 +265,7 @@
     "method": "GET",
     "path": "tickets/:id",
     "description": "Read one tickets",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1062"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1065"
   },
   {
     "method": "GET",
@@ -283,7 +283,7 @@
     "method": "GET",
     "path": "pages/:id",
     "description": "Read one pages",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1131"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1134"
   },
   {
     "method": "GET",
@@ -302,28 +302,28 @@
     "method": "GET",
     "path": "dashboard/metrics/sales",
     "description": "Read sales metrics",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1036",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1039",
     "query": "parseRangeQuery"
   },
   {
     "method": "GET",
     "path": "dashboard/metrics/orders",
     "description": "Read orders metrics",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1037",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1040",
     "query": "parseRangeQuery"
   },
   {
     "method": "GET",
     "path": "dashboard/metrics/customers",
     "description": "Read customers metrics",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1038",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1041",
     "query": "parseRangeQuery"
   },
   {
     "method": "GET",
     "path": "dashboard/metrics/reviews",
     "description": "Read reviews metrics",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1039",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1042",
     "query": "parseRangeQuery"
   },
   {
@@ -468,7 +468,7 @@
       "support_email": "demo@example.test"
     },
     "input": "UpdateBrandingRequest",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1107"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1110"
   },
   {
     "method": "POST",
@@ -482,7 +482,7 @@
       "sort_order": 1
     },
     "input": "CreatePageRequest",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1128"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1131"
   },
   {
     "method": "PATCH",
@@ -493,7 +493,7 @@
       "published": true
     },
     "input": "UpdatePageRequest",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1134"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1137"
   },
   {
     "method": "POST",
@@ -611,7 +611,7 @@
     "path": "branding/upload-url",
     "description": "Authorize branding image upload (use upload --kind)",
     "input": "BrandingUploadURLRequest",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1110"
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1113"
   },
   {
     "method": "PUT",
@@ -1319,14 +1319,14 @@
     "method": "GET",
     "path": "in-store/catalog",
     "description": "deps.InStoreHandler.Catalog",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:977",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:980",
     "scope": "read"
   },
   {
     "method": "POST",
     "path": "in-store/quote",
     "description": "deps.InStoreHandler.Quote",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:978",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:981",
     "scope": "manage",
     "input": "InStoreQuoteRequest"
   },
@@ -1334,7 +1334,7 @@
     "method": "POST",
     "path": "in-store/sales",
     "description": "deps.InStoreHandler.RecordSale",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:979",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:982",
     "scope": "manage",
     "input": "InStoreSaleRequest"
   },
@@ -1342,21 +1342,21 @@
     "method": "GET",
     "path": "in-store/sales",
     "description": "deps.InStoreHandler.MySales",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:980",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:983",
     "scope": "read"
   },
   {
     "method": "GET",
     "path": "in-store/permissions",
     "description": "deps.InStoreHandler.Permissions",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:981",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:984",
     "scope": "read"
   },
   {
     "method": "POST",
     "path": "in-store/sales/:id/receipt",
     "description": "deps.InStoreHandler.Receipt",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:982",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:985",
     "scope": "manage",
     "input": "InStoreReceiptRequest"
   },
@@ -1364,7 +1364,7 @@
     "method": "POST",
     "path": "in-store/sales/:id/refund",
     "description": "deps.InStoreHandler.OutsideRefund",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:985",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:988",
     "scope": "manage",
     "input": "OutsideRefundRequest"
   },
@@ -1372,14 +1372,14 @@
     "method": "GET",
     "path": "in-store/settings",
     "description": "deps.InStoreHandler.Settings",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:989",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:992",
     "scope": "read"
   },
   {
     "method": "PUT",
     "path": "in-store/settings",
     "description": "deps.InStoreHandler.UpdateSettings",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:991",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:994",
     "scope": "manage",
     "input": "InStoreSettingsUpdate"
   },
@@ -1387,7 +1387,7 @@
     "method": "POST",
     "path": "billing/subscription",
     "description": "deps.TrialBillingHandler.Subscribe",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1000",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1003",
     "scope": "manage",
     "input": "trialSubscribeRequest"
   },
@@ -1395,14 +1395,14 @@
     "method": "POST",
     "path": "migration-fast-path/submit",
     "description": "deps.MigrationFastPathHandler.Submit",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1011",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1014",
     "scope": "manage"
   },
   {
     "method": "GET",
     "path": "audit-logs/export",
     "description": "deps.AuditLogsHandler.ExportCSV",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1023",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1026",
     "scope": "read",
     "transport": "download",
     "query": "AuditLogsHandler.parseFilterQuery"
@@ -1411,7 +1411,7 @@
     "method": "GET",
     "path": "dashboard/setup-progress/stream",
     "description": "deps.SetupProgressHandler.Stream",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1048",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1051",
     "scope": "read",
     "transport": "stream"
   },
@@ -1419,7 +1419,7 @@
     "method": "GET",
     "path": "dashboard/setup-progress/ws",
     "description": "deps.SetupProgressHandler.WS",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1049",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1052",
     "scope": "read",
     "transport": "websocket"
   },
@@ -1427,7 +1427,7 @@
     "method": "POST",
     "path": "tickets",
     "description": "deps.TicketsHandler.Create",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1059",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1062",
     "scope": "manage",
     "input": "CreateTicketRequest"
   },
@@ -1435,7 +1435,7 @@
     "method": "POST",
     "path": "tickets/:id/reply",
     "description": "deps.TicketsHandler.Reply",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1065",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1068",
     "scope": "manage",
     "input": "TicketReplyRequest"
   },
@@ -1443,7 +1443,7 @@
     "method": "PATCH",
     "path": "tickets/:id",
     "description": "deps.TicketsHandler.UpdateStatus",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1068",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1071",
     "scope": "manage",
     "input": "UpdateTicketStatusRequest"
   },
@@ -1451,21 +1451,21 @@
     "method": "PATCH",
     "path": "notifications/:id/read",
     "description": "deps.NotificationsHandler.MarkRead",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1084",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1087",
     "scope": "manage"
   },
   {
     "method": "PATCH",
     "path": "notifications/read-all",
     "description": "deps.NotificationsHandler.MarkAllRead",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1087",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1090",
     "scope": "manage"
   },
   {
     "method": "PATCH",
     "path": "notification-preferences",
     "description": "deps.NotificationsHandler.UpdatePreferences",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1095",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1098",
     "scope": "manage",
     "input": "UpdatePreferencesRequest"
   },
@@ -1473,21 +1473,21 @@
     "method": "DELETE",
     "path": "pages/:id",
     "description": "deps.PagesHandler.Delete",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1137",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1140",
     "scope": "manage"
   },
   {
     "method": "GET",
     "path": "webhooks",
     "description": "deps.WebhooksHandler.List",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1147",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1150",
     "scope": "read"
   },
   {
     "method": "POST",
     "path": "webhooks",
     "description": "deps.WebhooksHandler.Create",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1150",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1153",
     "scope": "manage",
     "input": "CreateWebhookRequest"
   },
@@ -1495,7 +1495,7 @@
     "method": "PATCH",
     "path": "webhooks/:id",
     "description": "deps.WebhooksHandler.Patch",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1153",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1156",
     "scope": "manage",
     "input": "PatchWebhookRequest"
   },
@@ -1503,28 +1503,28 @@
     "method": "DELETE",
     "path": "webhooks/:id",
     "description": "deps.WebhooksHandler.Delete",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1156",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1159",
     "scope": "manage"
   },
   {
     "method": "POST",
     "path": "webhooks/:id/test",
     "description": "deps.WebhooksHandler.TestSend",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1159",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1162",
     "scope": "manage"
   },
   {
     "method": "GET",
     "path": "webhooks/:id/deliveries",
     "description": "deps.WebhooksHandler.ListDeliveries",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1162",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1165",
     "scope": "read"
   },
   {
     "method": "POST",
     "path": "webhooks/:id/deliveries/:deliveryID/replay",
     "description": "deps.WebhooksHandler.ReplayDelivery",
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1165",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1168",
     "scope": "manage"
   },
   {
@@ -1747,5 +1747,12 @@
     "scope": "manage",
     "source": "services/marketplace-api/internal/handlers/admin/routes.go:304",
     "input": "assistedChangesBody"
+  },
+  {
+    "method": "GET",
+    "path": "subscription/save-offer",
+    "description": "deps.CancelHandler.SaveOffer",
+    "scope": "read",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:948"
   }
 ]

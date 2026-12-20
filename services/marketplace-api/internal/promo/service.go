@@ -239,6 +239,21 @@ func (s *Service) ApplyPromo(ctx context.Context, in ApplyInput) (ApplyOutput, e
 		}
 		return ApplyOutput{RejectReason: RejectReasonDiscountAlreadyActive}, ErrInvalidOrExpired
 	}
+	// The ledger's month count cannot see a "once" coupon (stored as one
+	// month) still waiting for a far-off first invoice; Stripe can.
+	if pc.DiscountType != nil && s.stripe != nil && in.StripeSubscriptionID != "" {
+		n, err := billingstripe.SubscriptionDiscountCount(ctx, s.stripe, in.StripeSubscriptionID)
+		if err != nil {
+			return ApplyOutput{}, fmt.Errorf("promo: apply: read stripe discounts: %w", err)
+		}
+		if n > 0 {
+			if metrics.Subscription != nil {
+				metrics.Subscription.PromoAppliedTotal.
+					WithLabelValues(string(in.Plan), in.Currency, string(RejectReasonDiscountAlreadyActive)).Inc()
+			}
+			return ApplyOutput{RejectReason: RejectReasonDiscountAlreadyActive}, ErrInvalidOrExpired
+		}
+	}
 
 	// 4b. Pre-flight the trial extension, BEFORE anything is written.
 	//

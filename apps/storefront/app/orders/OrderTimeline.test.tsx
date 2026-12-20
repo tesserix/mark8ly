@@ -21,3 +21,13 @@ it("refreshes Easyship when the local timeline has not changed and clears paused
   await act(() => vi.advanceTimersByTimeAsync(65000));
   expect(screen.queryByText("In transit")).toBeNull();
 });
+
+it("shows a Shippit status change even without a new timeline entry", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({data:{
+    timeline: [], shipment: {carrier:"shippit", tracking_number:"PPdemo", status:"in_transit"}
+  }})));
+  render(<OrderTimeline orderId="one" initialTimeline={[]} />);
+  await act(() => vi.advanceTimersByTimeAsync(6000));
+  expect(screen.getByText(/Status: in_transit/)).toBeTruthy();
+});

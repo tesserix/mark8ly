@@ -16,6 +16,9 @@ import (
 var shippitID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
 
 type shippitOrder struct {
+	Invoice        string `json:"retailer_invoice"`
+	Reference      string `json:"retailer_reference"`
+	State          string `json:"state"`
 	TrackingNumber string `json:"tracking_number"`
 	Status         string `json:"status"`
 	Courier        string `json:"courier_allocation"`
@@ -29,7 +32,25 @@ func (c *ShippitCarrier) order(ctx context.Context, id string) (shippitOrder, er
 	if !shippitID.MatchString(id) {
 		return out, errors.New("shippit: invalid shipment identifier")
 	}
-	if err := c.request(ctx, http.MethodGet, "/orders/"+id, nil, &out); err != nil {
+	data, err := c.rawRequest(ctx, http.MethodGet, "/orders/"+id, nil)
+	if err != nil {
+		return out, err
+	}
+	// GET /orders can return a bare order without a tracking number. Callers
+	// must verify the nested label, tracking response or stored references.
+	var raw struct {
+		shippitOrder
+		Response json.RawMessage `json:"response"`
+		Error    json.RawMessage `json:"error"`
+		Success  *bool           `json:"success"`
+	}
+	if json.Unmarshal(data, &raw) == nil && raw.Response == nil && raw.Error == nil && (raw.Success == nil || *raw.Success) && raw.State != "" && raw.Reference != "" && raw.Invoice != "" && raw.Courier != "" {
+		out = raw.shippitOrder
+		out.Status = out.State
+		if out.TrackingNumber == "" {
+			return out, nil
+		}
+	} else if err := decodeShippitResponse(data, &out); err != nil {
 		return out, err
 	}
 	if out.TrackingNumber != id {
@@ -38,8 +59,12 @@ func (c *ShippitCarrier) order(ctx context.Context, id string) (shippitOrder, er
 	return out, nil
 }
 func (c *ShippitCarrier) CancelShipment(ctx context.Context, id string) error {
-	if _, err := c.order(ctx, id); err != nil {
+	order, err := c.order(ctx, id)
+	if err != nil {
 		return err
+	}
+	if order.TrackingNumber != id {
+		return errors.New("shippit: cancellation requires verified tracking number")
 	}
 	var out shippitOrder
 	if err := c.request(ctx, http.MethodDelete, "/orders/"+id, nil, &out); err != nil {
@@ -117,7 +142,7 @@ func (c *ShippitCarrier) GetTracking(ctx context.Context, id string) (*Tracking,
 	}
 	sort.SliceStable(events, func(i, j int) bool { return events[i].Timestamp.Before(events[j].Timestamp) })
 	status := shippitStatus(order.Status)
-	if status == "" && len(events) > 0 {
+	if (status == "" || order.TrackingNumber == "") && len(events) > 0 {
 		status = events[len(events)-1].Status
 	}
 	if status == "" {
@@ -138,7 +163,7 @@ type shippitLabel struct {
 	} `json:"order"`
 }
 
-func (c *ShippitCarrier) label(ctx context.Context, id string) (string, error) {
+func (c *ShippitCarrier) label(ctx context.Context, id string, requireIdentity bool) (string, error) {
 	var out shippitLabel
 	if !shippitID.MatchString(id) {
 		return "", errors.New("shippit: invalid shipment identifier")
@@ -146,7 +171,7 @@ func (c *ShippitCarrier) label(ctx context.Context, id string) (string, error) {
 	if err := c.request(ctx, http.MethodGet, "/orders/"+id+"/label", nil, &out); err != nil {
 		return "", err
 	}
-	if out.Order.TrackingNumber != "" && out.Order.TrackingNumber != id {
+	if (requireIdentity || out.Order.TrackingNumber != "") && out.Order.TrackingNumber != id {
 		return "", errors.New("shippit: label identity mismatch")
 	}
 	target := out.QualifiedURL
@@ -164,7 +189,7 @@ func shippitDocumentURL(raw string) bool {
 		return false
 	}
 	switch u.Hostname() {
-	case "shippit-staging.s3.amazonaws.com", "shippit-web-staging.s3.amazonaws.com", "shippit.s3.ap-southeast-2.amazonaws.com":
+	case "shippit-web-staging.s3.ap-southeast-2.amazonaws.com", "shippit-staging.s3.amazonaws.com", "shippit-web-staging.s3.amazonaws.com", "shippit.s3.ap-southeast-2.amazonaws.com":
 		return strings.HasPrefix(u.Path, "/uploads/")
 	}
 	return false

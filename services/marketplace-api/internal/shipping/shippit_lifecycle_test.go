@@ -108,3 +108,40 @@ func TestShippitDamageAndLossAreExceptions(t *testing.T) {
 		require.Equal(t, "exception", shippitStatus(status))
 	}
 }
+
+func TestShippitRegionalStagingPDF(t *testing.T) {
+	const host = "shippit-web-staging.s3.ap-southeast-2.amazonaws.com"
+	c, _ := NewShippitCarrier("synthetic", "test", shippitTransportFunc(func(r *http.Request) (*http.Response, error) {
+		body := `{"response":{"tracking_number":"PPsynthetic","status":"ready_for_pickup"}}`
+		if r.URL.Host == host {
+			require.Empty(t, r.Header.Get("Authorization"))
+			body = "%PDF-fixture"
+		} else if strings.HasSuffix(r.URL.Path, "/label") {
+			body = `{"response":{"qualified_url":"https://` + host + `/uploads/label/demo.pdf","order":{"tracking_number":"PPsynthetic"}}}`
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	}))
+	data, _, err := c.FetchLabel(t.Context(), "PPsynthetic")
+	require.NoError(t, err)
+	require.Equal(t, "%PDF-fixture", string(data))
+	require.False(t, shippitDocumentURL("https://"+host+".example.org/uploads/label/demo.pdf"))
+}
+
+func TestShippitUnwrappedOrderUsesIdentifiedTracking(t *testing.T) {
+	for _, tracking := range []string{"PPsynthetic", "PPother"} {
+		c, _ := NewShippitCarrier("synthetic", "test", shippitTransportFunc(func(r *http.Request) (*http.Response, error) {
+			body := `{"state":"ready_for_pickup","courier_allocation":"AramexAuNz","retailer_invoice":"synthetic-order","retailer_reference":"synthetic-reference"}`
+			if strings.HasSuffix(r.URL.Path, "/tracking") {
+				body = `{"response":{"success":true,"tracking_number":"` + tracking + `","track":[{"date":"2026-12-20","timestamp":"12:01:02","status":"in_transit"}]}}`
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+		}))
+		got, err := c.GetTracking(t.Context(), "PPsynthetic")
+		if tracking == "PPother" {
+			require.Error(t, err)
+			continue
+		}
+		require.NoError(t, err)
+		require.Equal(t, "in_transit", got.Status)
+	}
+}

@@ -118,7 +118,7 @@ func (c *ShippitCarrier) CreateShipment(ctx context.Context, in ShipmentRequest)
 	}
 	if cmd.State == "booking" {
 		order, err := c.order(ctx, cmd.TrackingNumber)
-		if err != nil || order.ManifestID == 0 || order.Courier != courier || shippitStatus(order.Status) == "cancelled" {
+		if err != nil || (order.TrackingNumber == "" && (order.Invoice != in.OrderID || order.Reference != cmd.ID.String())) || order.ManifestID == 0 || order.Courier != courier || shippitStatus(order.Status) == "cancelled" {
 			return nil, errors.New("shippit: booking outcome unknown; reconciliation is required")
 		}
 		if err = c.journal.move(ctx, &cmd, "booked"); err != nil {
@@ -159,7 +159,7 @@ func (c *ShippitCarrier) CreateShipment(ctx context.Context, in ShipmentRequest)
 		}
 	}
 	if cmd.State == "created" {
-		if _, err = c.label(ctx, cmd.TrackingNumber); err != nil {
+		if _, err = c.label(ctx, cmd.TrackingNumber, false); err != nil {
 			return nil, fmt.Errorf("shippit: label not ready; retry the existing operation: %w", err)
 		}
 		if err = c.journal.move(ctx, &cmd, "labelled"); err != nil {
@@ -192,10 +192,11 @@ func (c *ShippitCarrier) CreateShipment(ctx context.Context, in ShipmentRequest)
 
 // FetchLabel refreshes expiring document links and downloads without forwarding the API key.
 func (c *ShippitCarrier) FetchLabel(ctx context.Context, id string) ([]byte, string, error) {
-	if _, err := c.order(ctx, id); err != nil {
+	order, err := c.order(ctx, id)
+	if err != nil {
 		return nil, "", err
 	}
-	target, err := c.label(ctx, id)
+	target, err := c.label(ctx, id, order.TrackingNumber == "")
 	if err != nil {
 		return nil, "", err
 	}

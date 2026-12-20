@@ -195,6 +195,23 @@ func (s *Service) Bootstrap(ctx context.Context, in BootstrapInput) (*StoreSubsc
 // Callers: the admin bootstrap CTA (after Bootstrap, so the trial has started
 // even when this half fails) and the card-add path, which cannot create a
 // Stripe subscription without one.
+// SetStripeCustomer records a replacement Stripe customer for the store, used
+// when the old one is locked to a different currency.
+func (s *Service) SetStripeCustomer(ctx context.Context, tenantID, storeID uuid.UUID, customerID string) (*StoreSubscription, error) {
+	if customerID == "" {
+		return nil, fmt.Errorf("set stripe customer: empty customer id")
+	}
+	sub, err := s.repo.GetByStoreID(ctx, s.db, tenantID, storeID)
+	if err != nil {
+		return nil, err
+	}
+	sub.StripeCustomerID = customerID
+	if err := s.repo.Update(ctx, s.db, sub); err != nil {
+		return nil, fmt.Errorf("set stripe customer: customer %s exists at Stripe but was not recorded: %w", customerID, err)
+	}
+	return sub, nil
+}
+
 func (s *Service) EnsureStripeCustomer(ctx context.Context, tenantID, storeID uuid.UUID,
 	email, name string) (*StoreSubscription, error) {
 

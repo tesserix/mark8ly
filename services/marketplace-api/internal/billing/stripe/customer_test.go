@@ -80,3 +80,40 @@ func TestSetDefaultPaymentMethodFromSubscription_NoPMIsNoOp(t *testing.T) {
 	c.SetBaseURLForTesting(srv.URL)
 	require.NoError(t, billingstripe.SetDefaultPaymentMethodFromSubscription(context.Background(), c, "cus_test_aaaa", "sub_test_new"))
 }
+
+// A customer created for a different currency must not be the one an earlier
+// create returned: Stripe replays the first response for a reused key.
+func TestCreateCustomer_CurrencyChangesTheKey(t *testing.T) {
+	var keys []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		keys = append(keys, r.Header.Get("Idempotency-Key"))
+		_, _ = w.Write([]byte(`{"id":"cus_x"}`))
+	}))
+	defer srv.Close()
+	c := billingstripe.New("sk_test_x")
+	c.SetBaseURLForTesting(srv.URL)
+
+	for _, cur := range []string{"", "aud", "usd"} {
+		_, err := billingstripe.CreateCustomer(context.Background(), c, billingstripe.CreateCustomerInput{
+			StoreID: "store-1", Email: "a@b.com", Name: "Acme", Currency: cur,
+		})
+		require.NoError(t, err)
+	}
+	require.Equal(t, billingstripe.CustomerIdempotencyKey("store-1", "a@b.com", "Acme", ""), keys[0], "no currency keeps the old key")
+	require.NotEqual(t, keys[0], keys[1])
+	require.NotEqual(t, keys[1], keys[2])
+}
+
+func TestGetCustomerSummary_ReadsCurrencyEmailAndName(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/v1/customers/cus_x", r.URL.Path)
+		_, _ = w.Write([]byte(`{"id":"cus_x","currency":"usd","email":"a@b.com","name":"Acme"}`))
+	}))
+	defer srv.Close()
+	c := billingstripe.New("sk_test_x")
+	c.SetBaseURLForTesting(srv.URL)
+
+	got, err := billingstripe.GetCustomerSummary(context.Background(), c, "cus_x")
+	require.NoError(t, err)
+	require.Equal(t, billingstripe.CustomerSummary{Currency: "usd", Email: "a@b.com", Name: "Acme"}, got)
+}

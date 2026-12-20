@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	sdk "github.com/stripe/stripe-go/v82"
 )
@@ -20,12 +21,19 @@ type CreateCustomerInput struct {
 	Email    string
 	Name     string
 	Country  string // ISO 3166 alpha-2
+	// Currency only scopes the idempotency key: a customer replacing one Stripe
+	// has locked to another currency must not replay that customer.
+	Currency string
 }
 
 func CreateCustomer(ctx context.Context, c *Client, in CreateCustomerInput) (*Customer, error) {
 	params := &sdk.CustomerCreateParams{}
 	params.Context = ctx
-	params.IdempotencyKey = sdk.String(CustomerIdempotencyKey(in.StoreID, in.Email, in.Name, in.Country))
+	key := CustomerIdempotencyKey(in.StoreID, in.Email, in.Name, in.Country)
+	if in.Currency != "" {
+		key += ":" + strings.ToLower(in.Currency)
+	}
+	params.IdempotencyKey = sdk.String(key)
 	if in.Email != "" {
 		params.Email = sdk.String(in.Email)
 	}
@@ -195,4 +203,24 @@ func SetDefaultPaymentMethodFromSubscription(ctx context.Context, c *Client, cus
 		return toAPIError(err)
 	}
 	return nil
+}
+
+// CustomerSummary is what Add card needs from an existing customer: the
+// currency Stripe has locked it to ("" until its first invoice) and the
+// details to carry over if it has to be replaced.
+type CustomerSummary struct {
+	Currency string
+	Email    string
+	Name     string
+}
+
+// GetCustomerSummary reads a customer's currency, email and name.
+func GetCustomerSummary(ctx context.Context, c *Client, customerID string) (CustomerSummary, error) {
+	params := &sdk.CustomerRetrieveParams{}
+	params.Context = ctx
+	cu, err := c.sdk.V1Customers.Retrieve(ctx, customerID, params)
+	if err != nil {
+		return CustomerSummary{}, toAPIError(err)
+	}
+	return CustomerSummary{Currency: string(cu.Currency), Email: cu.Email, Name: cu.Name}, nil
 }

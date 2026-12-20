@@ -32,6 +32,13 @@ func (f *fakeSubs) GetSubscription(_ context.Context, _, _ uuid.UUID) (*subscrip
 	return &r, nil
 }
 
+func (f *fakeSubs) SetStripeCustomer(_ context.Context, _, _ uuid.UUID, customerID string) (*subscription.StoreSubscription, error) {
+	*f.calls = append(*f.calls, "set-customer")
+	f.row.StripeCustomerID = customerID
+	r := f.row
+	return &r, nil
+}
+
 func (f *fakeSubs) EnsureStripeCustomer(_ context.Context, _, _ uuid.UUID, _, _ string) (*subscription.StoreSubscription, error) {
 	*f.calls = append(*f.calls, "ensure")
 	if f.row.StripeCustomerID == "" {
@@ -55,6 +62,20 @@ type fakeStripe struct {
 	price     priceArgs
 	checkouts []billingstripe.CheckoutInput
 	portals   []billingstripe.PortalInput
+	// customerCurrency is the currency Stripe has locked the customer to.
+	customerCurrency string
+	created          []billingstripe.CreateCustomerInput
+}
+
+func (f *fakeStripe) CustomerSummary(_ context.Context, id string) (billingstripe.CustomerSummary, error) {
+	*f.calls = append(*f.calls, "customer")
+	return billingstripe.CustomerSummary{Currency: f.customerCurrency, Email: "owner@example.test", Name: "Bondi"}, nil
+}
+
+func (f *fakeStripe) CreateCustomer(_ context.Context, in billingstripe.CreateCustomerInput) (string, error) {
+	*f.calls = append(*f.calls, "create-customer")
+	f.created = append(f.created, in)
+	return "cus_test_new", nil
 }
 
 func (f *fakeStripe) PriceIDFor(_ context.Context, plan subscription.SubscriptionPlan, period subscription.SubscriptionPeriod, currency string, tier subscription.PriceTier) (string, error) {
@@ -310,7 +331,41 @@ func TestStart_EnsuresCustomerFirst(t *testing.T) {
 	_, err := svc.Start(context.Background(), input())
 	require.NoError(t, err)
 
-	assert.Equal(t, []string{"get", "ensure", "price", "checkout"}, *calls)
+	assert.Equal(t, []string{"get", "ensure", "customer", "price", "checkout"}, *calls)
 	require.Len(t, st.checkouts, 1)
 	assert.Equal(t, "cus_test_aaaa", st.checkouts[0].CustomerID)
+}
+
+// A customer Stripe has locked to another currency cannot open a checkout in
+// the store's currency; a fresh customer in the store's currency is used.
+func TestStart_CustomerInAnotherCurrency_GetsAFreshCustomer(t *testing.T) {
+	svc, st, calls := setup(trialRow())
+	st.customerCurrency = "usd"
+
+	out, err := svc.Start(context.Background(), keepstore.Input{
+		TenantID: tenantID, StoreID: storeID, Period: subscription.PeriodMonthly, Now: now,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "checkout", out.Kind)
+	require.Len(t, st.created, 1)
+	require.Equal(t, "aud", st.created[0].Currency)
+	require.Equal(t, storeID.String(), st.created[0].StoreID)
+	require.Equal(t, "owner@example.test", st.created[0].Email, "keeps the old customer's details")
+	require.Equal(t, "Bondi", st.created[0].Name)
+	require.Contains(t, *calls, "set-customer")
+	require.Equal(t, "cus_test_new", st.checkouts[0].CustomerID)
+}
+
+func TestStart_CustomerWithNoOrTheSameCurrency_IsKept(t *testing.T) {
+	for _, cur := range []string{"", "aud", "AUD"} {
+		svc, st, calls := setup(trialRow())
+		st.customerCurrency = cur
+		_, err := svc.Start(context.Background(), keepstore.Input{
+			TenantID: tenantID, StoreID: storeID, Period: subscription.PeriodMonthly, Now: now,
+		})
+		require.NoError(t, err)
+		require.Empty(t, st.created, cur)
+		require.NotContains(t, *calls, "set-customer")
+		require.Equal(t, "cus_test_aaaa", st.checkouts[0].CustomerID)
+	}
 }

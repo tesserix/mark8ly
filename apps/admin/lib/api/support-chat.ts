@@ -1,0 +1,122 @@
+// Live support chat with the Tesserix team, over platform-api's IAM-only function URL (signed by installSignedFetch).
+// Identity (tenant, requester) always comes from the server session, never from the browser.
+
+export type ChatStatus = "queued" | "active" | "closed";
+export type CloseReason = "resolved" | "customer_closed" | "customer_timeout" | "abandoned";
+
+export interface ChatSnapshot {
+  id: string;
+  status: ChatStatus;
+  close_reason?: CloseReason;
+  tenant_name: string;
+  store_name: string;
+  requester_name: string;
+  assignee_name?: string;
+  queue_position?: number;
+  agent_seen_at?: string;
+  reply_deadline?: string;
+  last_message_at: string;
+  created_at: string;
+}
+
+export interface ChatMessage {
+  id: number;
+  author_type: "customer" | "agent" | "system";
+  author_name: string;
+  body: string;
+  client_id?: string;
+  created_at: string;
+}
+
+export interface ThreadStart {
+  chat: ChatSnapshot;
+  message: ChatMessage;
+}
+
+export interface ChatThread {
+  chat: ChatSnapshot | null;
+  messages: ChatMessage[];
+}
+
+export interface ChatBatch {
+  events: { seq: number; type: string; payload: Record<string, unknown> }[];
+  cursor: number;
+  chat?: ChatSnapshot;
+}
+
+export type ChatResult<T> = { ok: true; data: T } | { ok: false; status: number; code: string; message: string };
+
+export interface ChatIdentity {
+  tenantId: string;
+  userId: string;
+}
+
+function baseUrl(): string | null {
+  return process.env.TESSERIX_SUPPORT_CHAT_URL || null;
+}
+
+export function chatEnabled(): boolean {
+  return baseUrl() !== null;
+}
+
+async function call<T>(
+  method: "GET" | "POST",
+  path: string,
+  who: ChatIdentity,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<ChatResult<T>> {
+  const base = baseUrl();
+  if (!base) return { ok: false, status: 501, code: "not_configured", message: "Live chat is not available yet." };
+  const sep = path.includes("?") ? "&" : "?";
+  const url = `${base}${path}${sep}tenant_id=${encodeURIComponent(who.tenantId)}&requester_id=${encodeURIComponent(who.userId)}`;
+  try {
+    const res = await fetch(url, {
+      method,
+      cache: "no-store",
+      signal,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const json = (await res.json().catch(() => null)) as { data?: T; error?: { code?: string; message?: string } } | null;
+    if (res.ok && json?.data !== undefined) return { ok: true, data: json.data };
+    return {
+      ok: false,
+      status: res.status,
+      code: json?.error?.code ?? `http_${res.status}`,
+      message: json?.error?.message ?? "Live chat is unavailable right now. Try again shortly.",
+    };
+  } catch {
+    return { ok: false, status: 502, code: "unreachable", message: "Live chat is unavailable right now. Try again shortly." };
+  }
+}
+
+export const current = (who: ChatIdentity) => call<ChatThread>("GET", "/v1/customer-chats/current", who);
+
+export const start = (
+  who: ChatIdentity,
+  input: { tenantName: string; storeName: string; requesterName: string; requesterEmail: string; body: string; clientId: string },
+) =>
+  call<{ chat: ChatSnapshot; message: ChatMessage }>("POST", "/v1/customer-chats", who, {
+    tenant_name: input.tenantName,
+    store_name: input.storeName,
+    requester_name: input.requesterName,
+    requester_email: input.requesterEmail,
+    body: input.body,
+    client_id: input.clientId,
+  });
+
+export const send = (who: ChatIdentity, chatId: string, body: string, clientId: string) =>
+  call<{ message: ChatMessage }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/messages`, who, { body, client_id: clientId });
+
+export const typing = (who: ChatIdentity, chatId: string, on: boolean) =>
+  call<{ ok: true }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/typing`, who, { typing: on });
+
+export const close = (who: ChatIdentity, chatId: string) =>
+  call<{ chat: ChatSnapshot }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/close`, who, {});
+
+export const events = (who: ChatIdentity, chatId: string, after: number, waitSeconds: number, signal?: AbortSignal) =>
+  call<ChatBatch>("GET", `/v1/customer-chats/${encodeURIComponent(chatId)}/events?after=${after}&wait=${waitSeconds}`, who, undefined, signal);
+
+export const thread = (who: ChatIdentity, chatId: string) =>
+  call<ChatThread>("GET", `/v1/customer-chats/${encodeURIComponent(chatId)}`, who);

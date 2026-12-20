@@ -95,6 +95,7 @@ export const navigation: NavSection[] = [
     icon: HelpCircle,
     children: [
       { label: "Tickets", href: "/support/tickets" },
+      { label: "Live chat", href: "/support/chat" },
       { label: "Assisted setup", href: "/support/assisted-setup" },
       { label: "Help Center", href: "/support/help" },
       ...(publicConfig.platformSupportEnabled

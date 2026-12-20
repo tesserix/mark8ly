@@ -39,6 +39,7 @@ const aliases: Record<string, string> = {
   "/settings/billing": "subscription invoices plans upgrade",
   "/support/tickets": "issues requests",
   "/support/tickets/new": "contact open create issue",
+  "/support/chat": "live chat talk agent message",
   "/support/help": "documentation guides faq centre",
   "/support/help/videos": "tutorials",
   "/support/assisted-setup": "onboarding",

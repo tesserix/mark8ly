@@ -41,12 +41,13 @@ export async function startChatAction(body: string, clientId: string): Promise<C
   return r.ok ? { ok: true, data: r.data } : fail(r);
 }
 
-export async function sendMessageAction(chatId: string, body: string, clientId: string): Promise<ChatActionResult<chat.ChatMessage>> {
+export async function sendMessageAction(chatId: string, body: string, clientId: string, attachmentIds: string[] = []): Promise<ChatActionResult<chat.ChatMessage>> {
   const id = await identity();
   if (!id) return SIGN_IN;
-  const text = cleanBody(body);
-  if (!text) return { ok: false, code: "invalid_message", message: `Write a message of up to ${MAX_BODY} characters.` };
-  const r = await chat.send(id.who, chatId, text, String(clientId).slice(0, 100));
+  const ids = Array.isArray(attachmentIds) ? attachmentIds.filter((x): x is string => typeof x === "string").slice(0, 5) : [];
+  const text = ids.length > 0 && String(body ?? "").trim() === "" ? "" : cleanBody(body);
+  if (text === null) return { ok: false, code: "invalid_message", message: `Write a message of up to ${MAX_BODY} characters.` };
+  const r = await chat.send(id.who, chatId, text, String(clientId).slice(0, 100), ids);
   return r.ok ? { ok: true, data: r.data.message } : fail(r);
 }
 
@@ -67,4 +68,32 @@ export async function loadThreadAction(chatId: string): Promise<ChatActionResult
   if (!id) return SIGN_IN;
   const r = await chat.thread(id.who, chatId);
   return r.ok ? { ok: true, data: r.data } : fail(r);
+}
+
+export async function requestUploadAction(chatId: string, filename: string, contentType: string, size: number): Promise<ChatActionResult<{ id: string; url: string; headers: Record<string, string> }>> {
+  const id = await identity();
+  if (!id) return SIGN_IN;
+  const r = await chat.requestUpload(id.who, chatId, String(filename), String(contentType), Number(size));
+  return r.ok ? { ok: true, data: { id: r.data.attachment.id, url: r.data.upload_url, headers: r.data.upload_headers } } : fail(r);
+}
+
+export async function completeUploadAction(chatId: string, attachmentId: string): Promise<ChatActionResult<null>> {
+  const id = await identity();
+  if (!id) return SIGN_IN;
+  const r = await chat.completeUpload(id.who, chatId, attachmentId);
+  return r.ok ? { ok: true, data: null } : fail(r);
+}
+
+export async function attachmentStatusAction(chatId: string, attachmentId: string): Promise<ChatActionResult<chat.ChatAttachment["status"]>> {
+  const id = await identity();
+  if (!id) return SIGN_IN;
+  const r = await chat.attachmentStatus(id.who, chatId, attachmentId);
+  return r.ok ? { ok: true, data: r.data.attachment.status } : fail(r);
+}
+
+export async function downloadAttachmentAction(chatId: string, attachmentId: string): Promise<ChatActionResult<string>> {
+  const id = await identity();
+  if (!id) return SIGN_IN;
+  const r = await chat.downloadUrl(id.who, chatId, attachmentId);
+  return r.ok ? { ok: true, data: r.data.url } : fail(r);
 }

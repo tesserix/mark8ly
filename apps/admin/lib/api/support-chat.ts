@@ -19,6 +19,20 @@ export interface ChatSnapshot {
   created_at: string;
 }
 
+export interface ChatAttachment {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  status: "pending" | "scanning" | "clean" | "blocked" | "rejected";
+}
+
+export interface ChatUpload {
+  attachment: ChatAttachment;
+  upload_url: string;
+  upload_headers: Record<string, string>;
+}
+
 export interface ChatMessage {
   id: number;
   author_type: "customer" | "agent" | "system";
@@ -26,6 +40,7 @@ export interface ChatMessage {
   body: string;
   client_id?: string;
   created_at: string;
+  attachments?: ChatAttachment[];
 }
 
 export interface ThreadStart {
@@ -106,8 +121,22 @@ export const start = (
     client_id: input.clientId,
   });
 
-export const send = (who: ChatIdentity, chatId: string, body: string, clientId: string) =>
-  call<{ message: ChatMessage }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/messages`, who, { body, client_id: clientId });
+export const send = (who: ChatIdentity, chatId: string, body: string, clientId: string, attachmentIds: string[] = []) =>
+  call<{ message: ChatMessage }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/messages`, who, { body, client_id: clientId, attachment_ids: attachmentIds });
+
+const files = (chatId: string) => `/v1/customer-chats/${encodeURIComponent(chatId)}/attachments`;
+
+export const requestUpload = (who: ChatIdentity, chatId: string, filename: string, contentType: string, sizeBytes: number) =>
+  call<ChatUpload>("POST", files(chatId), who, { filename, content_type: contentType, size_bytes: sizeBytes });
+
+export const completeUpload = (who: ChatIdentity, chatId: string, id: string) =>
+  call<{ attachment: ChatAttachment }>("POST", `${files(chatId)}/${encodeURIComponent(id)}/complete`, who, {});
+
+export const attachmentStatus = (who: ChatIdentity, chatId: string, id: string) =>
+  call<{ attachment: ChatAttachment }>("GET", `${files(chatId)}/${encodeURIComponent(id)}`, who);
+
+export const downloadUrl = (who: ChatIdentity, chatId: string, id: string) =>
+  call<{ url: string }>("GET", `${files(chatId)}/${encodeURIComponent(id)}/download`, who);
 
 export const typing = (who: ChatIdentity, chatId: string, on: boolean) =>
   call<{ ok: true }>("POST", `/v1/customer-chats/${encodeURIComponent(chatId)}/typing`, who, { typing: on });

@@ -145,3 +145,41 @@ func TestShippitUnwrappedOrderUsesIdentifiedTracking(t *testing.T) {
 		require.Equal(t, "in_transit", got.Status)
 	}
 }
+
+func TestShippitPickupIsDistinctFromUnbooked(t *testing.T) {
+	require.Equal(t, "ready_for_pickup", shippitStatus("ready_for_pickup"))
+	require.Equal(t, "pending", shippitStatus("order_placed"))
+}
+
+func TestShippitRetriesOnlyProcessingLabels(t *testing.T) {
+	for _, tt := range []struct {
+		code  string
+		calls int
+	}{
+		{"label_failed_order_processing", 2}, {"label_failed_still_generating", 2}, {"label_failed_invalid_quote", 1},
+	} {
+		t.Run(tt.code, func(t *testing.T) {
+			calls := 0
+			c, _ := NewShippitCarrier("fixture", "test", shippitTransportFunc(func(r *http.Request) (*http.Response, error) {
+				require.Equal(t, http.MethodGet, r.Method)
+				require.Equal(t, "/api/3/orders/PPexample/label", r.URL.Path)
+				calls++
+				status := 200
+				body := `{"response":{"qualified_url":"https://shippit-web-staging.s3.ap-southeast-2.amazonaws.com/uploads/label/example.pdf"}}`
+				if calls == 1 {
+					status = 422
+					body = `{"error":"` + tt.code + `","error_description":"private fixture"}`
+				}
+				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
+			}))
+			_, err := c.label(t.Context(), "PPexample", false)
+			require.Equal(t, tt.calls, calls)
+			if tt.calls == 1 {
+				require.Error(t, err)
+				require.NotContains(t, err.Error(), "private fixture")
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+}

@@ -25,6 +25,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/orderdoc"
 	"github.com/mark8ly/marketplace-api/internal/orderrefund"
 	"github.com/mark8ly/marketplace-api/internal/product"
+	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/internal/tax"
 	wmpolicy "github.com/mark8ly/marketplace-api/internal/watermark"
@@ -402,6 +403,7 @@ func (h *OrderDetailHandler) GetOrder(c *gin.Context) {
 	resp.Shipment = shipment
 	resp.Shipments = h.loadShipments(c.Request.Context(), orderID)
 	resp.Timeline = timeline
+	resp.useSelectedCourier(o.ShippingService)
 	resp.TaxLines = taxLines
 	c.JSON(http.StatusOK, gin.H{"data": resp})
 }
@@ -481,7 +483,9 @@ func shipmentResponseFrom(row shipmentRow) storefrontShipmentResponse {
 	if row.CourierName != nil && *row.CourierName != "" {
 		resp.Carrier = *row.CourierName // own courier: show its name, not "own"
 	}
-	if row.TrackingURL != nil && strings.HasPrefix(*row.TrackingURL, "https://") {
+	if row.Carrier == "shippit" {
+		resp.TrackingURL = shipping.ShippitTrackingURL(row.TrackingNumber)
+	} else if row.TrackingURL != nil && strings.HasPrefix(*row.TrackingURL, "https://") {
 		resp.TrackingURL = *row.TrackingURL
 	}
 	if row.EstimatedDelivery != nil {
@@ -934,4 +938,32 @@ func (h *OrderDetailHandler) Cancel(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"cancelled": true, "order_id": orderID.String()})
+}
+
+// A Shippit booking must match the selected courier. Keep the provider
+// identifier for dispatch but use the courier on the buyer's order.
+func (r *storefrontOrderResponse) useSelectedCourier(selection *string) {
+	courier := "Delivery"
+	if selection != nil {
+		if provider, id, _, err := shipping.DecodeSelection(*selection); err == nil && provider == "shippit" && id != "" {
+			courier = id
+		}
+	}
+	replace := func(name *string) {
+		switch *name {
+		case "shippit":
+			*name = courier
+		case "easyship":
+			*name = "Delivery"
+		}
+	}
+	if r.Shipment != nil {
+		replace(&r.Shipment.Carrier)
+	}
+	for i := range r.Shipments {
+		replace(&r.Shipments[i].Carrier)
+	}
+	for i := range r.Timeline {
+		replace(&r.Timeline[i].Carrier)
+	}
 }

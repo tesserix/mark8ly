@@ -1,6 +1,7 @@
 package storefront
 
 import (
+	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -30,4 +31,24 @@ func TestPartiallyFulfilled_IsNotCustomerHidden(t *testing.T) {
 		require.NotEqual(t, "partially_fulfilled", hidden,
 			"partially_fulfilled must remain visible on the customer timeline")
 	}
+}
+
+func TestShippitCustomerTrackingLink(t *testing.T) {
+	got := shipmentResponseFrom(shipmentRow{Carrier: "shippit", TrackingNumber: "PPDemo123"})
+	require.Equal(t, "https://app.staging.shippit.com/tracking/ppdemo123", got.TrackingURL)
+	require.Empty(t, shipmentResponseFrom(shipmentRow{Carrier: "shippit", TrackingNumber: "../other"}).TrackingURL)
+}
+
+func TestShippitPublicOrderShowsSelectedCourier(t *testing.T) {
+	service := shipping.EncodeSelection("shippit", "AramexAuNz", "standard")
+	resp := storefrontOrderResponse{
+		Shipment:  &storefrontShipmentResponse{Carrier: "shippit"},
+		Shipments: []storefrontShipmentResponse{{Carrier: "shippit"}, {Carrier: "local"}},
+		Timeline:  []storefrontTimelineEntry{{Carrier: "shippit"}},
+	}
+	resp.useSelectedCourier(&service)
+	require.Equal(t, "AramexAuNz", resp.Shipment.Carrier)
+	require.Equal(t, "AramexAuNz", resp.Shipments[0].Carrier)
+	require.Equal(t, "local", resp.Shipments[1].Carrier)
+	require.Equal(t, "AramexAuNz", resp.Timeline[0].Carrier)
 }

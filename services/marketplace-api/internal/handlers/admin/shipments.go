@@ -557,6 +557,9 @@ func toShipmentResponse(rec *shipping.ShipmentRecord) ShipmentResponse {
 	if rec.CourierID != nil {
 		resp.CourierID = rec.CourierID.String()
 	}
+	if provider == "shippit" {
+		resp.TrackingURL = shipping.ShippitTrackingURL(rec.TrackingNumber)
+	}
 	return resp
 }
 
@@ -2455,7 +2458,7 @@ func (h *ShipmentsHandler) AdvanceShipmentFromTracking(
 		return false, nil
 	}
 	// Don't regress — delivered is terminal.
-	statusOrder := []string{"pending", "created", "in_transit", "out_for_delivery", "delivered"}
+	statusOrder := []string{"pending", "created", "ready_for_pickup", "in_transit", "out_for_delivery", "delivered"}
 	cur := indexOf(statusOrder, rec.Status)
 	next := indexOf(statusOrder, newStatus)
 	if cur >= 0 && next >= 0 && next < cur {
@@ -2470,33 +2473,34 @@ func (h *ShipmentsHandler) AdvanceShipmentFromTracking(
 	if newStatus == "delivered" {
 		fields["delivered_at"] = now
 	}
-	update := h.db.WithContext(ctx).Table("shipments").Where("id = ?", rec.ID)
 	if rec.Carrier == "shippit" {
-		if rec.Status == "delivered" || rec.Status == "cancelled" {
+		changed, err := h.saveShippitTracking(ctx, rec, newStatus, fields)
+		if err != nil || !changed {
+			return false, err
+		}
+		rec.Status = newStatus
+	} else {
+		update := h.db.WithContext(ctx).Table("shipments").Where("id = ?", rec.ID)
+		result := update.Updates(fields)
+		if result.Error != nil {
+			return false, fmt.Errorf("shipments: update status: %w", result.Error)
+		}
+		if result.RowsAffected == 0 {
 			return false, nil
 		}
-		// A poll and a webhook may have read the same old status concurrently.
-		update = update.Where("tenant_id=? AND store_id=? AND order_id=? AND carrier='shippit' AND status=?", rec.TenantID, rec.StoreID, rec.OrderID, rec.Status)
-	}
-	result := update.Updates(fields)
-	if result.Error != nil {
-		return false, fmt.Errorf("shipments: update status: %w", result.Error)
-	}
-	if result.RowsAffected == 0 {
-		return false, nil
-	}
-	rec.Status = newStatus
+		rec.Status = newStatus
 
-	kind, ok := shipmentStatusKinds[newStatus]
-	if ok {
-		desc := shipmentStatusDefaultCopy[newStatus]
-		if len(tracking.Events) > 0 {
-			last := tracking.Events[len(tracking.Events)-1]
-			if last.Description != "" {
-				desc = last.Description
+		kind, ok := shipmentStatusKinds[newStatus]
+		if ok {
+			desc := shipmentStatusDefaultCopy[newStatus]
+			if len(tracking.Events) > 0 {
+				last := tracking.Events[len(tracking.Events)-1]
+				if last.Description != "" {
+					desc = last.Description
+				}
 			}
+			h.appendShipmentEvent(ctx, rec.OrderID, rec, kind, desc)
 		}
-		h.appendShipmentEvent(ctx, rec.OrderID, rec, kind, desc)
 	}
 	// Customer email on in_transit transition. Dedup'd at the DB layer
 	// via shipments.dispatched_email_sent_at — if the admin's manual
@@ -2647,4 +2651,41 @@ func (h *ShipmentsHandler) shipmentDetails(ctx context.Context, pickup pickupAdd
 	}
 
 	return fromAddress, toAddress, parcelItems
+}
+
+// A webhook and the fallback worker can read the same shipment. Only the
+// winning status update writes an event. Both writes must succeed for the
+// webhook to be acknowledged, so retries can recover from a failed insert.
+func (h *ShipmentsHandler) saveShippitTracking(ctx context.Context, rec *shipping.ShipmentRecord, status string, fields map[string]any) (bool, error) {
+	if rec.Status == "delivered" || rec.Status == "cancelled" {
+		return false, nil
+	}
+	kind, description := shipmentStatusKinds[status], shipmentStatusDefaultCopy[status]
+	switch status {
+	case "ready_for_pickup":
+		kind, description = "shipment_ready_for_pickup", "Ready for courier pickup."
+	case "cancelled":
+		kind, description = "shipment_cancelled", "Shipment cancelled."
+	}
+	changed := false
+	err := h.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		result := tx.Table("shipments").Where("id=? AND tenant_id=? AND store_id=? AND order_id=? AND carrier='shippit' AND status=?", rec.ID, rec.TenantID, rec.StoreID, rec.OrderID, rec.Status).Updates(fields)
+		if result.Error != nil || result.RowsAffected == 0 {
+			return result.Error
+		}
+		changed = true
+		if kind == "" {
+			return nil
+		}
+		return tx.Create(&order.OrderEvent{OrderID: rec.OrderID, Kind: string(kind),
+			Payload: order.EncodeShipment(order.ShipmentEventPayload{
+				ShipmentID: rec.ID.String(), Carrier: rec.Carrier, TrackingNumber: rec.TrackingNumber,
+				Status: status, Description: description,
+			}),
+		}).Error
+	})
+	if err != nil {
+		return false, errors.New("shippit: could not persist tracking update")
+	}
+	return changed, nil
 }

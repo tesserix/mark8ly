@@ -29,5 +29,6 @@ it("shows a Shippit status change even without a new timeline entry", async () =
   }})));
   render(<OrderTimeline orderId="one" initialTimeline={[]} />);
   await act(() => vi.advanceTimersByTimeAsync(6000));
-  expect(screen.getByText(/Status: in_transit/)).toBeTruthy();
+  expect(screen.getByText(/Status: In transit/)).toBeTruthy();
+  expect(screen.queryByText(/shippit/i)).toBeNull();
 });

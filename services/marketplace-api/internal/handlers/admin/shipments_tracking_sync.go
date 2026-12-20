@@ -116,10 +116,10 @@ func (h *ShipmentsHandler) runTrackingSync(ctx context.Context) SyncSummary {
 	shipments, err := h.listOpenShipments(ctx)
 	if err != nil {
 		if h.logger != nil {
-			h.logger.Error("shipments sync: list failed", "err", err)
+			h.logger.Error("shipments sync: list failed")
 		}
 		summary.Errors++
-		summary.ErrorSamples = appendErrorSample(summary.ErrorSamples, fmt.Sprintf("list: %v", err))
+		summary.ErrorSamples = appendErrorSample(summary.ErrorSamples, "shipment list failed")
 		summary.DurationsMS = time.Since(start).Milliseconds()
 		return summary
 	}
@@ -210,7 +210,7 @@ func (h *ShipmentsHandler) runTrackingSync(ctx context.Context) SyncSummary {
 			callCancel()
 			if err != nil {
 				h.recordSyncOutcome(&summary, &sumMu, sh, false,
-					fmt.Errorf("get tracking %s: %w", sh.TrackingNumber, err))
+					err)
 				return nil
 			}
 
@@ -295,10 +295,10 @@ func (h *ShipmentsHandler) recordSyncOutcome(
 	defer mu.Unlock()
 	if syncErr != nil {
 		summary.Errors++
-		summary.ErrorSamples = appendErrorSample(summary.ErrorSamples, syncErr.Error())
+		summary.ErrorSamples = appendErrorSample(summary.ErrorSamples, "shipment tracking failed")
 		if h.logger != nil {
 			h.logger.Warn("shipments sync: per-shipment failure",
-				"shipment_id", sh.ID, "store_id", sh.StoreID, "err", syncErr)
+				"shipment_id", sh.ID, "store_id", sh.StoreID)
 		}
 		return
 	}

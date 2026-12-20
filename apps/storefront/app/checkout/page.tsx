@@ -186,6 +186,7 @@ export default function CheckoutPage() {
   const [shippingOptions, setShippingOptions] = useState<ShippingOption[]>([]);
   // Weight to assume for items whose product carries none. Store-configured
   // (migration 000120), defaulting to the 500g checkout used to inline.
+  const visibleOptions = shippingOptions.filter(o => !["easyship", "shippit"].includes(o.carrier));
   const fallbackWeightGrams = fallbackParcelWeight(shippingOptions);
   const [selectedShipping, setSelectedShipping] = useState<string>("");
   const [selectedProvider, setSelectedProvider] = useState<string>("");
@@ -1053,13 +1054,13 @@ export default function CheckoutPage() {
                   ? "Enter your address to see delivery options."
                   : "Enter your address to see available delivery methods and prices."}
               </p>
-              {shippingOptions.length > 0 && (
+              {visibleOptions.length > 0 && (
                 <div className="rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/10 bg-[color:var(--storefront-background,var(--paper-200))] px-4 py-3 text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-80">
                   <p className="mb-1 font-semibold uppercase tracking-wider opacity-70">
                     {isOwnDelivery(shippingOptions) ? "Delivery options" : "Delivery methods"}
                   </p>
                   <ul className="space-y-1">
-                    {shippingOptions.map((o) => (
+                    {visibleOptions.map((o) => (
                       <li key={o.carrier} className="flex flex-wrap items-baseline gap-1.5">
                         <span className="font-medium">{prettyCarrier(o.carrier)}</span>
                         <span className="opacity-60">
@@ -1080,7 +1081,7 @@ export default function CheckoutPage() {
             </p>
           ) : shippingRates.length === 0 ? (
             <div>
-              <NoShippingFallback options={shippingOptions} country={address.country_code} />
+              <NoShippingFallback options={visibleOptions} country={address.country_code} />
               <button type="button" className="mt-3 rounded-md border px-4 py-2 text-sm font-medium"
                 onClick={() => setQuoteAttempt((attempt) => attempt + 1)}>
                 Check rates again

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/mark8ly/marketplace-api/internal/audit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
@@ -75,8 +76,21 @@ func (j *ShippitJournal) prepare(ctx context.Context, in ShipmentRequest) (Shipp
 	return cmd, nil
 }
 func (j *ShippitJournal) move(ctx context.Context, cmd *ShippitCommand, state string) error {
-	result := j.db.WithContext(ctx).Model(&ShippitCommand{}).Where("id=? AND tenant_id=? AND store_id=? AND state=?", cmd.ID, j.cfg.TenantID, j.cfg.StoreID, cmd.State).Updates(map[string]any{"state": state, "tracking_number": cmd.TrackingNumber, "updated_at": time.Now()})
-	if result.Error != nil || result.RowsAffected != 1 {
+	err := j.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&ShippitCommand{}).
+			Where("id=? AND tenant_id=? AND store_id=? AND state=?", cmd.ID, j.cfg.TenantID, j.cfg.StoreID, cmd.State).
+			Updates(map[string]any{"state": state, "tracking_number": cmd.TrackingNumber, "updated_at": time.Now()})
+		if result.Error != nil || result.RowsAffected != 1 {
+			return errors.New("transition not applied")
+		}
+		id := cmd.OrderID.String()
+		return audit.NewRepository().Create(ctx, tx, &audit.Entry{
+			TenantID: j.cfg.TenantID, StoreID: &j.cfg.StoreID, ActorType: audit.ActorSystem,
+			Action: "shipment.shippit_transition", ResourceType: "order", ResourceID: &id,
+			Severity: audit.SeverityInfo, Status: audit.StatusSuccess, Metadata: audit.Metadata{"from": cmd.State, "to": state},
+		})
+	})
+	if err != nil {
 		return errors.New("shippit: operation in progress or journal unavailable; review before retrying")
 	}
 	cmd.State = state
@@ -134,11 +148,17 @@ func (c *ShippitCarrier) CreateShipment(ctx context.Context, in ShipmentRequest)
 			return nil, err
 		}
 		names := strings.Fields(in.ToAddress.Name)
+		products := make([]map[string]any, 0, len(in.Items))
+		for _, item := range in.Items {
+			if title := strings.TrimSpace(item.Title); title != "" {
+				products = append(products, map[string]any{"title": title, "sku": item.SKU, "quantity": item.Quantity})
+			}
+		}
 		payload := map[string]any{"order": map[string]any{
 			"courier_type": service, "courier_allocation": courier, "retailer_invoice": in.OrderID, "retailer_reference": cmd.ID.String(),
 			"delivery_address": strings.TrimSpace(in.ToAddress.Line1 + " " + in.ToAddress.Line2), "delivery_suburb": in.ToAddress.City, "delivery_state": in.ToAddress.Region, "delivery_postcode": in.ToAddress.PostalCode, "delivery_country_code": "AU",
 			"receiver_name": in.ToAddress.Name, "receiver_contact_number": in.ToAddress.Phone, "user_attributes": map[string]string{"email": in.ToAddress.Email, "first_name": names[0], "last_name": strings.Join(names[1:], " ")},
-			"parcel_attributes": parcels, "product_currency": "AUD", "validate": true, "suppress_communications": true,
+			"parcel_attributes": parcels, "product_attributes": products, "product_currency": "AUD", "validate": true, "suppress_communications": true,
 		}}
 		var order shippitOrder
 		if err = c.request(ctx, http.MethodPost, "/orders", payload, &order); err != nil {

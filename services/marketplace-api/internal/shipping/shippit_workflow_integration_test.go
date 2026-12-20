@@ -5,7 +5,9 @@ package shipping
 import (
 	"encoding/json"
 	"github.com/google/uuid"
+	"github.com/mark8ly/marketplace-api/internal/audit"
 	"github.com/mark8ly/marketplace-api/pkg/testdb"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 	"net/http"
@@ -27,11 +29,22 @@ func TestShippitWorkflowPersistsBeforePurchaseAndReplaysWithoutDuplicateBooking(
 			creates.Add(1)
 			var input struct {
 				Order struct {
-					Courier string `json:"courier_allocation"`
+					Courier  string `json:"courier_allocation"`
+					Products []struct {
+						Title    string
+						SKU      string
+						Quantity int
+					} `json:"product_attributes"`
 				} `json:"order"`
 			}
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&input))
 			require.Equal(t, "CouriersPlease", input.Order.Courier)
+			if assert.Len(t, input.Order.Products, 1) {
+				product := input.Order.Products[0]
+				assert.Equal(t, "Demo mug", product.Title)
+				assert.Equal(t, "MUG", product.SKU)
+				assert.Equal(t, 2, product.Quantity)
+			}
 			var cmd ShippitCommand
 			require.NoError(t, db.Where("state='creating'").Take(&cmd).Error)
 			_, _ = w.Write([]byte(`{"response":{"tracking_number":"PPsynthetic","courier_allocation":"CouriersPlease"}}`))
@@ -50,6 +63,8 @@ func TestShippitWorkflowPersistsBeforePurchaseAndReplaysWithoutDuplicateBooking(
 	c.baseURL = server.URL
 	c.WithJournal(db, cfg)
 	req := shippitRateRequest()
+	req.Items[0].Title = "Demo mug"
+	req.Items[0].SKU = "MUG"
 	in := ShipmentRequest{OrderID: uuid.NewString(), FromAddress: req.FromAddress, ToAddress: req.ToAddress, Items: req.Items, Service: EncodeSelection("shippit", "CouriersPlease", "standard"), CurrencyCode: "AUD"}
 	in.ToAddress.Name = "Synthetic recipient"
 	in.ToAddress.Email = "synthetic@example.com"
@@ -61,6 +76,16 @@ func TestShippitWorkflowPersistsBeforePurchaseAndReplaysWithoutDuplicateBooking(
 	require.Equal(t, first, second)
 	require.EqualValues(t, 1, creates.Load())
 	require.EqualValues(t, 1, books.Load())
+	var rows []audit.Entry
+	require.NoError(t, db.Where("tenant_id=? AND store_id=? AND resource_id=?", cfg.TenantID, cfg.StoreID, in.OrderID).Find(&rows).Error)
+	require.Len(t, rows, 5)
+	for _, row := range rows {
+		require.Equal(t, "shipment.shippit_transition", row.Action)
+		require.Len(t, row.Metadata, 2)
+		require.Contains(t, row.Metadata, "from")
+		require.Contains(t, row.Metadata, "to")
+		require.Nil(t, row.ActorEmail)
+	}
 	in.Items[0].Quantity++
 	_, err = c.CreateShipment(t.Context(), in)
 	require.ErrorContains(t, err, "changed")
@@ -100,6 +125,7 @@ func shippitTestTx(t *testing.T) *gorm.DB {
 	name := "shippit_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	require.NoError(t, db.Exec("CREATE SCHEMA "+name).Error)
 	require.NoError(t, db.Exec("SET LOCAL search_path TO "+name).Error)
+	require.NoError(t, db.AutoMigrate(&audit.Entry{}))
 	return db
 }
 

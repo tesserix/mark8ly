@@ -235,6 +235,15 @@ func (c *ShippitCarrier) rawRequest(ctx context.Context, method, path string, pa
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if resp.StatusCode == http.StatusUnprocessableEntity && method == http.MethodGet && strings.HasSuffix(path, "/label") {
+			var failure struct {
+				Code string `json:"error"`
+			}
+			if json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&failure) == nil &&
+				(failure.Code == "label_failed_order_processing" || failure.Code == "label_failed_still_generating") {
+				return nil, ErrShippitLabelPending
+			}
+		}
 		return nil, &ShippitHTTPError{Status: resp.StatusCode}
 	}
 	const limit = 1024 * 1024

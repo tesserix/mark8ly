@@ -334,10 +334,9 @@ func (d *Dispatcher) handleSubscriptionDeleted(ctx context.Context, tx *gorm.DB,
 
 // handleInvoicePaid stamps first_charge_at (COALESCE — only the first paid
 // invoice wins) and clears hosted_invoice_url now that the SCA challenge is
-// resolved. A real payment on the plan subscription moves trialing, expired
-// and store_closed rows to active (activateOnPaidInvoice); other statuses are
-// left alone — payment_action_required is moved by P3's
-// customer.subscription.updated path.
+// resolved. A real payment on the plan subscription moves trialing,
+// past_due, payment_action_required, expired and store_closed rows to active
+// (activateOnPaidInvoice); other statuses are left alone.
 //
 // First-charge detection: if first_charge_at was nil before the COALESCE
 // update and the invoice moved money (amount_paid > 0 — the $0 trial-start
@@ -433,13 +432,17 @@ func (inv paidInvoice) subscriptionMetadata() map[string]string {
 	return nil
 }
 
-// activateOnPaidInvoice moves a trialing, expired or store_closed row to
-// active on a real payment for the store's own plan subscription. The $0
-// invoice Stripe sends when a trial starts, and app add-on invoices (no
-// subscription, or another one), leave status alone.
+// activateOnPaidInvoice moves a trialing, dunning (past_due,
+// payment_action_required), expired or store_closed row to active on a real
+// payment for the store's own plan subscription. Leaving past_due is what
+// stops the dunning emails and ladder, which select on that status; the
+// payment link is cleared by handleInvoicePaid. The $0 invoice Stripe sends
+// when a trial starts, and app add-on invoices (no subscription, or another
+// one), leave status alone.
 func (d *Dispatcher) activateOnPaidInvoice(ctx context.Context, tx *gorm.DB, inv paidInvoice, sub subscription.StoreSubscription) error {
 	switch sub.Status {
-	case subscription.StatusTrialing, subscription.StatusExpired, subscription.StatusStoreClosed:
+	case subscription.StatusTrialing, subscription.StatusPastDue, subscription.StatusPaymentActionRequired,
+		subscription.StatusExpired, subscription.StatusStoreClosed:
 	default:
 		return nil
 	}

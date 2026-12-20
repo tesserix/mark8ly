@@ -25,6 +25,10 @@ var (
 	ErrBillingCurrencyMissing = errors.New("keepstore: billing currency missing")
 	// ErrNotEligible: the store is paying, in dunning, or being deleted.
 	ErrNotEligible = errors.New("keepstore: not eligible")
+	// ErrRestoreFirst: the subscription is scheduled to cancel. A card added
+	// now would bill while the row still ends at the old period end, so the
+	// merchant restores the subscription instead.
+	ErrRestoreFirst = errors.New("keepstore: restore the subscription first")
 )
 
 // minTrialLead is how far ahead trial_end must be; Stripe Checkout rejects
@@ -110,6 +114,8 @@ func (s *Service) Start(ctx context.Context, in Input) (Output, error) {
 	case subscription.StatusActive, subscription.StatusPastDue, subscription.StatusPaymentActionRequired,
 		subscription.StatusPendingHardDelete, subscription.StatusHardDeleted:
 		return Output{}, ErrNotEligible
+	case subscription.StatusCancelScheduled:
+		return Output{}, ErrRestoreFirst
 	}
 
 	row, err = s.subs.EnsureStripeCustomer(ctx, in.TenantID, in.StoreID, in.Email, "")

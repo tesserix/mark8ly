@@ -104,6 +104,13 @@ func TestKeepStore_NotEligible_409(t *testing.T) {
 }
 
 // #1436: no price in the store's currency is refused, never billed in USD.
+func TestKeepStore_RestoreFirst_409(t *testing.T) {
+	w := postKeepStore(t, &fakeKeepStore{err: keepstore.ErrRestoreFirst}, keepStoreBody("monthly"))
+	assert.Equal(t, http.StatusConflict, w.Code)
+	assert.Contains(t, w.Body.String(), `"error":"restore_first"`)
+	assert.Contains(t, w.Body.String(), "restore your subscription")
+}
+
 func TestKeepStore_CurrencyNotAvailable_409(t *testing.T) {
 	err := fmt.Errorf("keepstore: resolve price: %w", billingstripe.ErrCurrencyNotAvailable)
 	w := postKeepStore(t, &fakeKeepStore{err: err}, keepStoreBody("monthly"))

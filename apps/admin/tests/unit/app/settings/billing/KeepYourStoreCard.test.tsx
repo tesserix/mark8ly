@@ -152,8 +152,16 @@ describe('showsKeepYourStore (#1436)', () => {
     [{ status: 'active', hasDefaultPaymentMethod: true }, true],
     [{ status: 'active', hasDefaultPaymentMethod: false }, false],
     [{ status: 'cancel_scheduled', hasDefaultPaymentMethod: true }, false],
+    [{ status: 'cancel_scheduled', hasDefaultPaymentMethod: false, cancelAtPeriodEnd: true }, false],
   ] as [Partial<CurrentPlan>, boolean][])('%o -> %s', (overrides, want) => {
     expect(showsKeepYourStore(makePlan(overrides))).toBe(want)
+  })
+
+  // The API refuses keep-store with restore_first for a scheduled
+  // cancellation; the card must not offer "Add card" there at all.
+  it('renders nothing for a cancelled trial without a card', () => {
+    const { container } = renderCard(makePlan({ status: 'cancel_scheduled', cancelAtPeriodEnd: true }))
+    expect(container).toBeEmptyDOMElement()
   })
 })
 

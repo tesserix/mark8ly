@@ -106,6 +106,12 @@ func (h *KeepStoreHandler) Start(c *gin.Context) {
 			"message": "Studio is not yet available in your store's currency. No charge has been made. Please contact support.",
 		})
 		return
+	case errors.Is(err, keepstore.ErrRestoreFirst):
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{
+			"error":   "restore_first",
+			"message": "Your subscription is scheduled to cancel. Please restore your subscription first.",
+		})
+		return
 	case errors.Is(err, keepstore.ErrNotEligible):
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "not_eligible"})
 		return

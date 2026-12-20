@@ -42,6 +42,7 @@ const day = 24 * time.Hour
 type Subscriptions interface {
 	GetSubscription(ctx context.Context, tenantID, storeID uuid.UUID) (*subscription.StoreSubscription, error)
 	EnsureStripeCustomer(ctx context.Context, tenantID, storeID uuid.UUID, email, name string) (*subscription.StoreSubscription, error)
+	SetStripeCustomer(ctx context.Context, tenantID, storeID uuid.UUID, customerID string) (*subscription.StoreSubscription, error)
 }
 
 // StripeAPI is the narrow Stripe surface; StripeAdapter is the real one.
@@ -50,6 +51,8 @@ type StripeAPI interface {
 	CreateCheckoutSession(ctx context.Context, in billingstripe.CheckoutInput) (*billingstripe.CheckoutSession, error)
 	CreatePortalSession(ctx context.Context, in billingstripe.PortalInput) (*billingstripe.PortalSession, error)
 	GetSubscription(ctx context.Context, id string) (*billingstripe.Subscription, error)
+	CustomerSummary(ctx context.Context, customerID string) (billingstripe.CustomerSummary, error)
+	CreateCustomer(ctx context.Context, in billingstripe.CreateCustomerInput) (string, error)
 }
 
 // StripeAdapter wraps *billingstripe.Client to satisfy StripeAPI.
@@ -61,6 +64,18 @@ func (a *StripeAdapter) PriceIDFor(ctx context.Context, plan subscription.Subscr
 
 func (a *StripeAdapter) CreateCheckoutSession(ctx context.Context, in billingstripe.CheckoutInput) (*billingstripe.CheckoutSession, error) {
 	return billingstripe.CreateCheckoutSession(ctx, a.C, in)
+}
+
+func (a *StripeAdapter) CustomerSummary(ctx context.Context, customerID string) (billingstripe.CustomerSummary, error) {
+	return billingstripe.GetCustomerSummary(ctx, a.C, customerID)
+}
+
+func (a *StripeAdapter) CreateCustomer(ctx context.Context, in billingstripe.CreateCustomerInput) (string, error) {
+	cu, err := billingstripe.CreateCustomer(ctx, a.C, in)
+	if err != nil {
+		return "", err
+	}
+	return cu.ID, nil
 }
 
 func (a *StripeAdapter) CreatePortalSession(ctx context.Context, in billingstripe.PortalInput) (*billingstripe.PortalSession, error) {
@@ -148,6 +163,29 @@ func (s *Service) Start(ctx context.Context, in Input) (Output, error) {
 		return Output{}, ErrBillingCurrencyMissing
 	}
 	currency := strings.ToLower(strings.TrimSpace(*row.BillingCurrency))
+
+	// Stripe locks a customer to the currency of its first invoice and then
+	// refuses a checkout in any other, so a customer billed in another
+	// currency (an earlier plan change, a country change) is replaced.
+	cust, err := s.stripe.CustomerSummary(ctx, row.StripeCustomerID)
+	if err != nil {
+		return Output{}, fmt.Errorf("keepstore: read customer: %w", err)
+	}
+	if cust.Currency != "" && !strings.EqualFold(cust.Currency, currency) {
+		newID, err := s.stripe.CreateCustomer(ctx, billingstripe.CreateCustomerInput{
+			StoreID:  in.StoreID.String(),
+			TenantID: in.TenantID.String(),
+			Email:    cust.Email,
+			Name:     cust.Name,
+			Currency: currency,
+		})
+		if err != nil {
+			return Output{}, fmt.Errorf("keepstore: replace %s customer: %w", cust.Currency, err)
+		}
+		if row, err = s.subs.SetStripeCustomer(ctx, in.TenantID, in.StoreID, newID); err != nil {
+			return Output{}, fmt.Errorf("keepstore: record replacement customer: %w", err)
+		}
+	}
 
 	priceID, err := s.stripe.PriceIDFor(ctx, subscription.PlanStarter, in.Period, currency, row.PriceTier)
 	if err != nil {

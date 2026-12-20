@@ -120,6 +120,10 @@ func TestClient_UpstreamFailureIsAnError(t *testing.T) {
 	}
 	_, err := c.Fetch(context.Background())
 	require.Error(t, err, "the cache layer decides how to degrade; the client must not hide a failure")
+	require.ErrorIs(t, err, consolecatalog.ErrUnavailable)
+	// The logger keeps only an error's type, so the status must travel as a number.
+	require.Equal(t, http.StatusServiceUnavailable, consolecatalog.HTTPStatus(err))
+	require.Equal(t, 0, consolecatalog.HTTPStatus(context.Canceled))
 }
 
 // A 404 means the mode has never been published. The console returns it

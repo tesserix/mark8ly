@@ -107,7 +107,7 @@ func (c *Client) Fetch(ctx context.Context) (Catalog, error) {
 	case resp.StatusCode == http.StatusNotFound:
 		return Catalog{}, ErrNotPublished
 	case resp.StatusCode != http.StatusOK:
-		return Catalog{}, fmt.Errorf("%w: status %d", ErrUnavailable, resp.StatusCode)
+		return Catalog{}, &statusError{status: resp.StatusCode}
 	}
 
 	var out Catalog
@@ -125,4 +125,22 @@ func (c *Client) Fetch(ctx context.Context) (Catalog, error) {
 	c.lastGood, c.haveCatal = out, true
 	c.mu.Unlock()
 	return out, nil
+}
+
+// statusError is a non-200 answer from the console. It is ErrUnavailable,
+// and carries the status as a number because the logger keeps only an
+// error's type (pkg/logger/redact.go).
+type statusError struct{ status int }
+
+func (e *statusError) Error() string { return fmt.Sprintf("%v: status %d", ErrUnavailable, e.status) }
+func (e *statusError) Unwrap() error { return ErrUnavailable }
+
+// HTTPStatus is the console's HTTP status behind err, or 0 when the request
+// never got an answer.
+func HTTPStatus(err error) int {
+	var se *statusError
+	if errors.As(err, &se) {
+		return se.status
+	}
+	return 0
 }

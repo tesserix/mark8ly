@@ -186,7 +186,7 @@ func (c *Cache) Resolve(ctx context.Context) Resolution {
 	// cache: a failed read must not be able to change what is held.
 	if res, ok := c.lastKnown(err); ok {
 		c.warn("consolecatalog: console read failed; serving the last-known catalog",
-			"error", err, "age", c.now().Sub(res.FetchedAt).String(),
+			"error", err, "http_status", HTTPStatus(err), "age", c.now().Sub(res.FetchedAt).String(),
 			"revision_id", res.Catalog.RevisionID)
 		return res
 	}
@@ -197,7 +197,7 @@ func (c *Cache) Resolve(ctx context.Context) Resolution {
 	// carried on Err distinctly from ErrUnavailable so the two remain
 	// tellable apart by whoever reads the logs.
 	c.warn("consolecatalog: no console catalog available; falling back to the compiled catalog",
-		"error", err, "not_published", errors.Is(err, ErrNotPublished))
+		"error", err, "http_status", HTTPStatus(err), "not_published", errors.Is(err, ErrNotPublished))
 	return Resolution{
 		Catalog: CompiledCatalog(c.mode),
 		Source:  SourceCompiled,

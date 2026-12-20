@@ -28,6 +28,7 @@ type MobileDeps struct {
 	GiftCardHandler       *GiftCardStorefrontHandler
 	LoyaltyHandler        *LoyaltyHandler
 	SlugCache             *stores.SlugCache
+	OrdersGate            OrdersGateSource
 	// C1 customer auth.
 	CustomerAccountHandler *CustomerAccountHandler
 	CustomerService        *customer.Service
@@ -127,6 +128,7 @@ func RegisterMobileStorefront(router *gin.RouterGroup, deps MobileDeps) {
 	// --- Guest-accessible routes (optional auth) ---
 	{
 		optionalAuth := OptionalGIPBearerAuth(deps.DevMode)
+		ordersGate := RequireOrdersOpen(deps.OrdersGate, deps.Logger)
 		guestCustomerMW := mobileCustomerProfileMW(deps.CustomerService, deps.Logger)
 
 		if deps.ShippingRatesHandler != nil {
@@ -137,11 +139,11 @@ func RegisterMobileStorefront(router *gin.RouterGroup, deps MobileDeps) {
 
 		if deps.CheckoutExtHandler != nil {
 			group.POST("/checkout/submit",
-				optionalAuth, guestCustomerMW,
+				optionalAuth, guestCustomerMW, ordersGate,
 				deps.CheckoutExtHandler.Checkout)
 		} else if deps.CheckoutHandler != nil {
 			group.POST("/checkout/submit",
-				optionalAuth, guestCustomerMW,
+				optionalAuth, guestCustomerMW, ordersGate,
 				deps.CheckoutHandler.Checkout)
 		}
 	}

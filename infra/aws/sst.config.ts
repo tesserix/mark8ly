@@ -34,6 +34,10 @@ const ALERTS_FALLBACK_EMAIL = "alerts@mark8ly.com";
 // Turn on only after /mark8ly/<stage>/stripe/connect-{secret-key,client-id,
 // webhook-secret} exist in that account's SSM, or the API cannot start.
 const STRIPE_CONNECT: Record<string, boolean> = { development: true, production: false };
+// Sentry error reporting per stage. Turn on only after the owner creates, in that account's
+// Secrets Manager, /mark8ly/<stage>/sentry/marketplace-api-dsn and /mark8ly/<stage>/sentry/web-dsn
+// (docs/runbooks/sentry.md): a missing secret fails the deploy. Off, nothing reports.
+const SENTRY: Record<string, boolean> = { development: false, production: false };
 const TESSERIX_CALLERS = {
   adminServer: "mark8ly-production-admin-server",
   marketplaceAdmin: "mark8ly-production-marketplace-admin",
@@ -288,6 +292,17 @@ export default $config({
       ? new aws.ssm.Parameter("WebauthnAndroidCerts", { name: `${ssmPrefix}/webauthn/android-certs`, type: "String", value: androidAdminCerts.join(",") })
       : undefined;
     const adminRuntimeDependencies = [...shippingConfigDependencies, ...(androidCertsParam ? [androidCertsParam] : [])];
+    // Secret names only; the API reads its DSN at runtime. The web DSN is inlined into the
+    // browser bundle at build (it is public there by design), so it is read at deploy.
+    const sentryApiDsn = SENTRY[stage]
+      ? (await aws.secretsmanager.getSecret({ name: `/mark8ly/${stage}/sentry/marketplace-api-dsn` })).arn
+      : undefined;
+    const sentryWebEnv: Record<string, $util.Input<string>> = SENTRY[stage]
+      ? {
+          NEXT_PUBLIC_SENTRY_DSN: $util.secret(aws.secretsmanager.getSecretVersionOutput({ secretId: `/mark8ly/${stage}/sentry/web-dsn` }).secretString),
+          NEXT_PUBLIC_SENTRY_ENVIRONMENT: stage,
+        }
+      : {};
     const marketplaceSecrets: Record<string, string> = {
       ...(managedShipping.configuration
         ? { MANAGED_SHIPPING_CONNECTIONS: managedShipping.configuration.path }
@@ -322,6 +337,7 @@ export default $config({
       // and a missing parameter stops the API.
       ...(prod ? { SLACK_WEBHOOK_URL: "slack/notices-webhook" } : {}),
       ...(googleSignin ? { GOOGLE_CLIENT_ID: "google/client-id", GOOGLE_CLIENT_SECRET: "google/client-secret" } : {}),
+      ...(sentryApiDsn ? { SENTRY_DSN: sentryApiDsn } : {}),
     };
     // Paths relative to SSM_PREFIX: the prefix repeated on every entry pushed MarketplaceAdmin past 4 KB.
     const asLambdaSsm = (s: Record<string, string>) => lambdaSsm(ssmPrefix, s);
@@ -449,6 +465,12 @@ export default $config({
       // Without the list, development would mail real customers.
       if (!emailAllowlist) throw new Error("development needs dev-recipients.json or DEV_RECIPIENTS: it is the mail allowlist");
     }
+    // MarketplaceAdmin reads the allowlist from SSM: inline (~200 bytes) it pushed that Lambda's
+    // environment past AWS's 4 KB once BILLING_WRITES_ENABLED was added. Not secret.
+    const emailAllowlistParam = emailAllowlist
+      ? new aws.ssm.Parameter("EmailRecipientAllowlist", { name: `${ssmPrefix}/email/recipient-allowlist`, type: "String", value: emailAllowlist })
+      : undefined;
+    if (emailAllowlistParam) adminRuntimeDependencies.push(emailAllowlistParam);
     // SES only sends from a verified identity, and each stage's account verifies its own domain.
     // Resend has mark8ly.com only, so a development fallback through Resend is refused.
     const sender = `noreply@${base}`;
@@ -634,6 +656,7 @@ export default $config({
         : {};
 
     const marketplaceEnv = {
+      ...(sentryApiDsn ? { SENTRY_ENVIRONMENT: stage } : {}),
       ...(managedShippingConfig ? { SHIPPING_REV: managedShippingConfig.version.apply(String) } : {}),
       ...managedShipping.environment,
  ...shippitManual.environment,
@@ -781,6 +804,9 @@ export default $config({
             MODE: "admin",
             RUN_WORKERS: "true",
             ASSISTED_ONBOARDING_STAGE: stage,
+            // Sentry release. The Lambdas build on the deploy host and carry the git revision in
+            // the binary; this image is built without .git, so it is passed here.
+            MARK8LY_RELEASE_SHA: releaseRevision,
             MAIL_EVENTS_QUEUE_URL: mailEventsQueue.url,
             // GKE ran tracking sync (2 min), refund sweep (5 min) and stock-hold sweep (hourly)
             // as CronJobs; this one task runs them instead. Keep the task count at one.
@@ -975,8 +1001,15 @@ export default $config({
       "MarketplaceAdmin",
       marketplaceBin,
       8087,
-      { ...lambdaEnv, ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...provisionerEnvironment(process.env.MARK8LY_DEPLOY_PASS, stationWriter, shippitProvisioner), ...billingWritesEnv, MODE: "admin" },
-      { ...marketplaceSecrets, ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}) },
+      {
+        ...(({ EMAIL_RECIPIENT_ALLOWLIST: _inlineAllowlist, ...rest }) => (emailAllowlistParam ? rest : { ...rest, EMAIL_RECIPIENT_ALLOWLIST: _inlineAllowlist }))(lambdaEnv),
+        ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...provisionerEnvironment(process.env.MARK8LY_DEPLOY_PASS, stationWriter, shippitProvisioner), ...billingWritesEnv, MODE: "admin",
+      },
+      {
+        ...marketplaceSecrets,
+        ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}),
+        ...(emailAllowlistParam ? { EMAIL_RECIPIENT_ALLOWLIST: "email/recipient-allowlist" } : {}),
+      },
       { role: TESSERIX_CALLERS.marketplaceAdmin },
     );
     {
@@ -1087,6 +1120,7 @@ export default $config({
           PRIVACY_LOG_EPOCH: "20261213",
           ORIGIN_GUARD_REQUIRED: String(enforceOriginGuard),
           ...analytics,
+          ...sentryWebEnv,
           API_SIGV4_HOSTS: tesserix && tesserixUrl ? $interpolate`${apiHosts},${new URL(tesserixUrl).hostname}` : apiHosts,
           ...asLambdaSsm({ ...secrets, ORIGIN_GUARD_SECRET: "origin-guard" }),
         },
@@ -1352,6 +1386,37 @@ export default $config({
         { id: "total", expression: "SUM(METRICS())", label: "mark8ly Lambda errors", returnData: true },
       ],
     });
+    // Payment, webhook and billing failures: metric filters on the API's JSON log lines, summed
+    // over both API functions and the Backend task. Messages: scripts/log-alarms.mjs. What to do
+    // when one fires: docs/runbooks/alarms.md.
+    const { LOG_ALARMS, filterPattern } = await import("./scripts/log-alarms.mjs");
+    const apiLogGroups: Record<string, $util.Output<string>> = {
+      Admin: marketplaceAdmin.nodes.logGroup.apply((g) => g!.name),
+      Storefront: marketplaceStorefront.nodes.logGroup.apply((g) => g!.name),
+      Backend: backend.nodes.taskDefinition.containerDefinitions.apply(
+        (defs): string => JSON.parse(defs).find((c: { name: string }) => c.name === "marketplace-workers").logConfiguration.options["awslogs-group"],
+      ),
+    };
+    const opsNamespace = `mark8ly/${stage}`;
+    for (const a of LOG_ALARMS) {
+      for (const [source, logGroupName] of Object.entries(apiLogGroups)) {
+        new aws.cloudwatch.LogMetricFilter(`${a.metric}${source}`, {
+          logGroupName,
+          pattern: filterPattern(a.messages),
+          metricTransformation: { name: a.metric, namespace: opsNamespace, value: "1", unit: "Count" },
+        });
+      }
+      alarm(a.metric, a.description, {
+        namespace: opsNamespace,
+        metricName: a.metric,
+        statistic: "Sum",
+        comparisonOperator: "GreaterThanOrEqualToThreshold",
+        threshold: a.threshold,
+        period: a.period,
+        evaluationPeriods: 1,
+        treatMissingData: "notBreaching",
+      });
+    }
     // Production only. Development's Backend sleeps at zero tasks (dev-sleep.yml), and its
     // database is shared with other products, so its alarms belong to aws-foundation.
     if (prod) {

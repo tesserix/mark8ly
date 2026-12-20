@@ -4,6 +4,7 @@ export const RETAIN_DAYS = 30;
 export const ARCHIVE_DAYS = 30;
 export const TEMPLATE_VERSION = "2026-12";
 export const MAX_NOTE_CHARS = 2000;
+export const MAX_CHANGE_NOTE_CHARS = 500;
 export const MAX_DATA_BYTES = 10 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
@@ -15,7 +16,7 @@ export const TEMPLATE_FILES = [
   { file: "mark8ly-onboarding-example.xlsx", label: "Filled example", hint: "A sample to copy from. Do not upload it" },
 ] as const;
 
-export type AssistedStatus = "none" | "draft" | "requested" | "in_progress" | "completed";
+export type AssistedStatus = "none" | "draft" | "requested" | "in_progress" | "ready_for_review" | "changes_requested" | "completed";
 
 export interface AssistedFile {
   id: string;
@@ -35,6 +36,11 @@ export interface AssistedRequest {
   files_archived: boolean;
   files_deleted: boolean;
   files: AssistedFile[];
+  review_requested_at?: string;
+  auto_approve_at?: string;
+  change_requests?: { note: string; at: string }[];
+  change_rounds_used?: number;
+  change_rounds_allowed?: number;
 }
 
 const IMAGE_TYPES: Record<string, string> = {
@@ -103,6 +109,8 @@ const ALLOWED: { method: string; re: RegExp }[] = [
   { method: "POST", re: new RegExp(`^uploads/${UUID}/complete$`) },
   { method: "DELETE", re: new RegExp(`^files/${UUID}$`) },
   { method: "POST", re: /^submit$/ },
+  { method: "POST", re: /^approve$/ },
+  { method: "POST", re: /^request-changes$/ },
 ];
 
 /** Only these sub-paths may be proxied to marketplace-api. */
@@ -115,4 +123,12 @@ export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Dashboard card: until the store has products, or during its first RETAIN_DAYS days. */
+export function showDashboardAssistedCard(a: { hasProduct: boolean; createdAt?: string; now?: Date }): boolean {
+  if (!a.hasProduct) return true;
+  const created = a.createdAt ? Date.parse(a.createdAt) : NaN;
+  if (Number.isNaN(created)) return false;
+  return (a.now ?? new Date()).getTime() - created < RETAIN_DAYS * 86_400_000;
 }

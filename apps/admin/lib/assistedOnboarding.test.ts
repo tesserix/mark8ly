@@ -39,6 +39,11 @@ describe("planImageFiles", () => {
 
 describe("isAllowedProxyCall", () => {
   const id = "0b6f0c1e-7c2a-4f55-9d0e-1a2b3c4d5e6f";
+  it("allows the owner's review calls", () => {
+    expect(isAllowedProxyCall("POST", ["approve"])).toBe(true);
+    expect(isAllowedProxyCall("POST", ["request-changes"])).toBe(true);
+    expect(isAllowedProxyCall("GET", ["approve"])).toBe(false);
+  });
   it("allows only the five known calls", () => {
     expect(isAllowedProxyCall("GET", undefined)).toBe(true);
     expect(isAllowedProxyCall("POST", ["uploads"])).toBe(true);
@@ -52,5 +57,22 @@ describe("isAllowedProxyCall", () => {
     expect(isAllowedProxyCall("POST", ["files", id])).toBe(false);
     expect(isAllowedProxyCall("POST", ["uploads", "../x", "complete"])).toBe(false);
     expect(isAllowedProxyCall("GET", ["..", "billing"])).toBe(false);
+  });
+});
+
+import { showDashboardAssistedCard } from "./assistedOnboarding";
+
+describe("showDashboardAssistedCard", () => {
+  const now = new Date("2026-12-20T00:00:00Z");
+  const days = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString();
+
+  it("shows while the store has no products, however old", () => {
+    expect(showDashboardAssistedCard({ hasProduct: false, createdAt: days(90), now })).toBe(true);
+  });
+  it("shows within the first 30 days", () => {
+    expect(showDashboardAssistedCard({ hasProduct: true, createdAt: days(29), now })).toBe(true);
+  });
+  it("hides for an older store that has products", () => {
+    expect(showDashboardAssistedCard({ hasProduct: true, createdAt: days(31), now })).toBe(false);
   });
 });

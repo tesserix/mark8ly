@@ -14,6 +14,7 @@ import (
 
 	"github.com/mark8ly/marketplace-api/internal/middleware"
 	"github.com/mark8ly/marketplace-api/internal/mode"
+	"github.com/mark8ly/marketplace-api/internal/observability"
 )
 
 // Engines holds the Gin engines constructed for the current mode.
@@ -37,6 +38,7 @@ func New(env string, m mode.Mode, log *slog.Logger) Engines {
 			log.Error("invalid proxy trust configuration; forwarded identity disabled")
 		}
 		r.Use(httpguard.Recovery(log))
+		r.Use(observability.SentryGin())
 		r.Use(middleware.SecurityHeaders())
 		r.Use(middleware.Prometheus())
 		r.Use(requestLogger(log.With(slog.String("engine", label))))
@@ -67,6 +69,7 @@ func MergedForBoth(env string, log *slog.Logger) *gin.Engine {
 		log.Error("invalid proxy trust configuration; forwarded identity disabled")
 	}
 	r.Use(httpguard.Recovery(log))
+	r.Use(observability.SentryGin())
 	r.Use(middleware.SecurityHeaders())
 	r.Use(middleware.Prometheus())
 	r.Use(requestLogger(log))

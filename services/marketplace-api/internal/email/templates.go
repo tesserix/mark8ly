@@ -19,8 +19,7 @@ const bodyMarker = "<!--BODY-->"
 // billingTemplateKeys is the catalog, in the order an operator would
 // encounter them across a subscription's life.
 var billingTemplateKeys = []TemplateID{
-	TemplateTrialNoPMT15,
-	TemplateTrialNoPMT10,
+	TemplateTrialNoPMT14,
 	TemplateTrialNoPMT7,
 	TemplateTrialNoPMT3,
 	TemplateTrialNoPMT1,
@@ -37,6 +36,8 @@ var billingTemplateKeys = []TemplateID{
 	TemplateSubscriptionCancelled,
 	TemplateNewOrder,
 	TemplatePaymentSettingsChanged,
+	TemplateAssistedSetupReviewReady,
+	TemplateAssistedSetupAutoApproved,
 }
 
 // BillingTemplateKeys returns a copy of the catalog. A copy, so a caller

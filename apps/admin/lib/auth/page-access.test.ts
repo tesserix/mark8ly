@@ -192,3 +192,10 @@ describe("every admin page is guarded", () => {
     }
   });
 });
+
+it("prefers named product routes to product IDs", () => {
+  expect(canView("staff", "/products/import?from=search")).toBe(false);
+  expect(canView("admin", "/products/import")).toBe(true);
+  expect(accessFor("/products/categories")?.title).toBe("Categories");
+  expect(canView("viewer", "/products/123")).toBe(true);
+});

@@ -1,7 +1,7 @@
 import { noAccess } from "@/components/layout/NoAccess";
 import { AdminPage } from "@/components/layout";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
-import { fetchDashboard } from "@/lib/api/marketplace-api";
+import { fetchDashboard, fetchAssistedStatus } from "@/lib/api/marketplace-api";
 import type { DashboardResponse } from "@/lib/api/marketplace-api";
 
 import Link from "next/link";
@@ -13,6 +13,9 @@ import { RecentOrders } from "@/components/dashboard/RecentOrders";
 import { TopProducts } from "@/components/dashboard/TopProducts";
 import { LowStockAlerts } from "@/components/dashboard/LowStockAlerts";
 import { AnalyticsSection } from "@/components/dashboard/AnalyticsSection";
+import { AssistedSetupEntry } from "@/components/support/AssistedSetupEntry";
+import { canView } from "@/lib/auth/page-access";
+import { showDashboardAssistedCard, type AssistedStatus } from "@/lib/assistedOnboarding";
 import { MobileAppPrompt } from "@/components/dashboard/MobileAppPrompt";
 import { WatchHowLink } from "@/components/support/WatchHowLink";
 import { videoFor } from "@repo/ui/howto";
@@ -63,6 +66,17 @@ export default async function DashboardPage() {
 
   const firstName = firstNameFromEmail(email);
 
+  const assistedStatus =
+    currentStore &&
+    dashboard &&
+    canView(role, "/support/assisted-setup") &&
+    showDashboardAssistedCard({
+      hasProduct: dashboard.setup_checklist.has_product,
+      createdAt: currentStore.created_at,
+    })
+      ? await fetchAssistedStatus(currentStore.id, { userId, tenantId })
+      : null;
+
   // Between first product and first sale, once its how-to video is recorded,
   // the dashboard nudges the merchant to share the shop's real address.
   const checklist = dashboard?.setup_checklist;
@@ -91,6 +105,7 @@ export default async function DashboardPage() {
             storeId={currentStore.id}
             shareAddress={shareAddress}
             tenantId={tenantId}
+            assistedStatus={assistedStatus}
           />
         )}
       </AdminPage>
@@ -139,12 +154,14 @@ function DashboardContent({
   storeId,
   shareAddress,
   tenantId,
+  assistedStatus,
 }: {
   dashboard: DashboardResponse;
   currencyCode: string;
   storeId: string;
   shareAddress: string | null;
   tenantId: string;
+  assistedStatus: AssistedStatus | null;
 }) {
   const { stats, setup_checklist, recent_orders, top_products, low_stock } =
     dashboard;
@@ -153,6 +170,8 @@ function DashboardContent({
   return (
     <>
       <SetupChecklist checklist={setup_checklist} storeId={storeId} />
+
+      {assistedStatus && <AssistedSetupEntry status={assistedStatus} />}
 
       {isNewStore ? (
         <section className="flex flex-col items-start gap-3 border-t border-border-subtle py-10">

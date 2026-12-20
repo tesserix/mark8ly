@@ -7,8 +7,9 @@ const updateBrandingAction = vi.fn();
 vi.mock("@/app/(admin)/settings/themes/actions", () => ({
   updateBrandingAction: (...a: unknown[]) => updateBrandingAction(...a),
 }));
+let tabQuery = "tab=watermark";
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams("tab=watermark"),
+  useSearchParams: () => new URLSearchParams(tabQuery),
 }));
 const success = vi.fn();
 vi.mock("@/components/feedback/Toaster", () => ({
@@ -48,6 +49,7 @@ function beforeUnloadBlocked(): boolean {
 }
 
 beforeEach(() => {
+  tabQuery = "tab=watermark";
   vi.clearAllMocks();
   updateBrandingAction.mockResolvedValue({ ok: true });
 });
@@ -101,4 +103,13 @@ describe("BrandingSettingsClient save", () => {
     await screen.findByRole("button", { name: "Save changes" });
     expect(beforeUnloadBlocked()).toBe(true);
   });
+});
+
+it("follows a search deep link while branding is already open", () => {
+  const { rerender } = renderClient();
+  expect(screen.getByRole("switch", { name: "Watermark product images" })).toBeVisible();
+  tabQuery = "tab=pages";
+  rerender(<BrandingSettingsClient branding={branding} editable pagesContent={<p>Store pages</p>}
+    store={{ name: "Bondi", slug: "bondi", countryCode: "AU" }} />);
+  expect(screen.getByText("Store pages")).toBeVisible();
 });

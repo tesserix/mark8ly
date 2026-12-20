@@ -2,19 +2,8 @@
 
 import { useState, useTransition, useCallback, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  Link2,
-  Code,
-  Image,
-  Check,
-  Home,
-  Palette,
-  FileText,
-  Search,
-  Scroll,
-  Stamp,
-} from "lucide-react";
-
+import { Check } from "lucide-react";
+import { brandingTabs } from "@/lib/branding-tabs";
 import type {
   StoreBranding,
   UpdateBrandingInput,
@@ -54,29 +43,6 @@ interface BrandingSettingsClientProps {
   previewImageUrl?: string | null;
 }
 
-type Tab =
-  | "identity"
-  | "theme"
-  | "homepage"
-  | "pages"
-  | "footer"
-  | "seo"
-  | "policies"
-  | "watermark"
-  | "advanced";
-
-const TABS: { key: Tab; label: string; icon: typeof Image }[] = [
-  { key: "identity", label: "Identity", icon: Image },
-  { key: "theme", label: "Theme", icon: Palette },
-  { key: "homepage", label: "Homepage", icon: Home },
-  { key: "pages", label: "Pages", icon: FileText },
-  { key: "footer", label: "Footer", icon: Link2 },
-  { key: "seo", label: "SEO", icon: Search },
-  { key: "policies", label: "Policies", icon: Scroll },
-  { key: "watermark", label: "Watermark", icon: Stamp },
-  { key: "advanced", label: "Advanced", icon: Code },
-];
-
 // Colors, Typography, and Layout are now configured exclusively via the
 // Storefront Theme form on this same page. The legacy per-column fields,
 // FONTS list, LAYOUTS list, and COLOR_PRESETS list that used to live
@@ -100,24 +66,15 @@ export function BrandingSettingsClient({
   const { toast } = useToast();
   const searchParams = useSearchParams();
   const [form, setForm] = useState<StoreBranding>(initial);
-  // Deep-link via ?tab=policies so the setup checklist can jump straight
-  // to the relevant section.
-  const initialTab = ((): Tab => {
-    const param = searchParams.get("tab");
-    const valid: Tab[] = [
-      "identity",
-      "theme",
-      "homepage",
-      "pages",
-      "footer",
-      "seo",
-      "policies",
-      "watermark",
-      "advanced",
-    ];
-    return valid.includes(param as Tab) ? (param as Tab) : "identity";
-  })();
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const tab = brandingTabs.find(({ key }) => key === searchParams.get("tab"))?.key ?? "identity";
+
+  function setTab(key: string) {
+    // Next synchronizes useSearchParams without remounting the unsaved form.
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", key);
+    window.history.replaceState(null, "", url);
+  }
+
   const [isPending, startTransition] = useTransition();
   const [status, setStatus] = useState<{
     type: "idle" | "saved" | "error";
@@ -186,7 +143,7 @@ export function BrandingSettingsClient({
         className="flex flex-wrap gap-1 border-b border-border-subtle"
         aria-label="Branding sections"
       >
-        {TABS.map(({ key, label, icon: Icon }) => {
+        {brandingTabs.map(({ key, label, icon: Icon }) => {
           const active = tab === key;
           return (
             <button

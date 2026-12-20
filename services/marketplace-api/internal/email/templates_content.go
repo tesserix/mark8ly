@@ -46,14 +46,13 @@ var billingSubjects = map[TemplateID]string{
 	TemplateDunningDay5:           `We could not process your payment for {{.store_name}}`,
 	TemplateDunningDay7:           `Action needed to keep {{.store_name}} open`,
 	TemplatePaymentActionReminder: `Confirm your payment for {{.store_name}}`,
-	TemplateTrialNoPMT15:          `15 days left in your {{.store_name}} trial`,
-	TemplateTrialNoPMT10:          `10 days left in your {{.store_name}} trial`,
-	TemplateTrialNoPMT7:           `One week left in your {{.store_name}} trial`,
-	TemplateTrialNoPMT3:           `3 days left in your {{.store_name}} trial`,
-	TemplateTrialNoPMT1:           `Your {{.store_name}} trial ends tomorrow`,
+	TemplateTrialNoPMT14:          `Two weeks left in your {{.store_name}} free period`,
+	TemplateTrialNoPMT7:           `One week left — set up payment for {{.store_name}}`,
+	TemplateTrialNoPMT3:           `3 days left — {{.store_name}} will turn read-only`,
+	TemplateTrialNoPMT1:           `Tomorrow {{.store_name}} turns read-only without a payment method`,
 	TemplateTrialHasPMT1:          `Your {{.plan}} plan for {{.store_name}} starts tomorrow`,
-	TemplateTrialStartedBilled:    `Your {{.plan}} plan for {{.store_name}} is active`,
-	TemplateTrialExpired:          `Your {{.store_name}} trial has ended`,
+	TemplateTrialStartedBilled:    `Welcome to the Mark8ly family — {{.store_name}} is on the {{.plan}} plan`,
+	TemplateTrialExpired:          `{{.store_name}} is now read-only until payment is set up`,
 	TemplateWinBack:               `Come back to Mark8ly — {{.percent_off}}% off for {{.duration_months}} months`,
 	TemplateWinBackNoOffer:        `Your {{.store_name}} store is still here`,
 
@@ -63,6 +62,9 @@ var billingSubjects = map[TemplateID]string{
 	TemplateSubscriptionCancelled:  `Your {{.store_name}} plan is cancelled{{if .ends_on}} from {{.ends_on}}{{end}}`,
 	TemplateNewOrder:               `New order {{.order_number}} on {{.store_name}}`,
 	TemplatePaymentSettingsChanged: `Payment settings changed on {{.store_name}}`,
+
+	TemplateAssistedSetupReviewReady:  `{{.store_name}} is ready for your review`,
+	TemplateAssistedSetupAutoApproved: `We approved the setup of {{.store_name}}`,
 }
 
 // --- HTML fragments -------------------------------------------------
@@ -82,43 +84,44 @@ var billingHTMLFragments = map[TemplateID]string{
 <p>Your bank asked for extra confirmation before charging the card for <strong>{{.store_name}}</strong>. Until you approve it, the payment is not complete.</p>
 {{if .hosted_invoice_url}}` + ctaOpen + `{{.hosted_invoice_url}}` + ctaMid + `Confirm payment` + ctaClose + `{{else}}<p>Open your Mark8ly billing settings to finish confirming.</p>{{end}}`,
 
-	TemplateTrialNoPMT15: `<h1 ` + h1 + `>15 days left in your trial</h1>
-<p><strong>{{.store_name}}</strong> has {{.days_remaining}} days left on the free trial. There is no card on file yet.</p>
-<p>Adding one now means your storefront keeps serving customers the moment the trial ends. Nothing is charged until then.</p>
-{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
+	TemplateTrialNoPMT14: `<h1 ` + h1 + `>Two weeks left in your free period</h1>
+<p><strong>{{.store_name}}</strong> has {{.days_remaining}} days left before Mark8ly billing begins. There is no payment method on file yet.</p>
+<p>Add one any time before then — you choose monthly or annual billing. Nothing is charged until the free period ends, and your store keeps trading as usual.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Set up payment` + ctaClose + `{{end}}
+<p>Need help or a little more time? Contact Mark8ly support and we will sort it out.</p>`,
 
-	TemplateTrialNoPMT10: `<h1 ` + h1 + `>10 days left in your trial</h1>
-<p><strong>{{.store_name}}</strong> has {{.days_remaining}} days left on the free trial, and no payment method on file.</p>
-<p>Choose a plan whenever you are ready — you will not be charged before the trial ends.</p>
-{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
+	TemplateTrialNoPMT7: `<h1 ` + h1 + `>One week left — please set up payment</h1>
+<p><strong>{{.store_name}}</strong> has {{.days_remaining}} days of free period remaining and still no payment method on file.</p>
+<p>To avoid any disruption to your business, add a payment method now. Billing is monthly or annual, as you prefer.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Set up payment` + ctaClose + `{{end}}
+<p>Need help or a little more time? Contact Mark8ly support and we will sort it out.</p>`,
 
-	TemplateTrialNoPMT7: `<h1 ` + h1 + `>One week left in your trial</h1>
-<p><strong>{{.store_name}}</strong> has {{.days_remaining}} days of trial remaining. There is still no card on file.</p>
-<p>Without one, your storefront stops serving customers when the trial ends.</p>
-{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
+	TemplateTrialNoPMT3: `<h1 ` + h1 + `>3 days left — your store will turn read-only</h1>
+<p>In {{.days_remaining}} days the free period for <strong>{{.store_name}}</strong> ends. Without a payment method your admin becomes read-only and customers will not be able to place orders until payment is set up.</p>
+<p>It takes a minute, and everything lifts automatically once it is done.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Set up payment` + ctaClose + `{{end}}
+<p>Need help or a little more time? Contact Mark8ly support and we will sort it out.</p>`,
 
-	TemplateTrialNoPMT3: `<h1 ` + h1 + `>3 days left in your trial</h1>
-<p><strong>{{.store_name}}</strong> has {{.days_remaining}} days left. Adding a payment method takes a minute and keeps everything running.</p>
-{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
-
-	TemplateTrialNoPMT1: `<h1 ` + h1 + `>Your trial ends tomorrow</h1>
-<p>Tomorrow the free trial for <strong>{{.store_name}}</strong> ends. With no payment method on file, the storefront will stop serving customers.</p>
-<p>Your products, orders and settings are kept — adding a card restores the store immediately.</p>
-{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
+	TemplateTrialNoPMT1: `<h1 ` + h1 + `>Tomorrow your store turns read-only</h1>
+<p>The free period for <strong>{{.store_name}}</strong> ends tomorrow. With no payment method on file your admin becomes read-only and customers can browse and fill their carts but cannot check out.</p>
+<p>Nothing is deleted. Add a payment method and everything resumes straight away.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Set up payment` + ctaClose + `{{end}}
+<p>Need help or a little more time? Contact Mark8ly support and we will sort it out.</p>`,
 
 	TemplateTrialHasPMT1: `<h1 ` + h1 + `>Your {{.plan}} plan starts tomorrow</h1>
 <p>The free trial for <strong>{{.store_name}}</strong> ends tomorrow, and your <strong>{{.plan}}</strong> plan begins. We will charge the card on file — nothing for you to do.</p>
 <p>If you would rather change plan, you can do that before the charge.</p>`,
 
-	TemplateTrialStartedBilled: `<h1 ` + h1 + `>Your {{.plan}} plan is active</h1>
-<p>Thank you — the first payment for <strong>{{.store_name}}</strong> went through and your <strong>{{.plan}}</strong> plan is now active, billed {{.period}}.</p>
-<p>Your receipt is in your billing settings.</p>
-{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Go to Billing` + ctaClose + `{{end}}`,
+	TemplateTrialStartedBilled: `<h1 ` + h1 + `>Welcome to the Mark8ly family</h1>
+<p>Thank you — payment for <strong>{{.store_name}}</strong> went through and your <strong>{{.plan}}</strong> plan is active, billed {{.period}}. Everything is switched back on and your store is open for business.</p>
+{{if .invoice_url}}` + ctaOpen + `{{.invoice_url}}` + ctaMid + `View your invoice` + ctaClose + `{{else if .billing_url}}<p>Your receipt is in your billing settings.</p>{{end}}
+<p>We are glad to have you with us.</p>`,
 
-	TemplateTrialExpired: `<h1 ` + h1 + `>Your trial has ended</h1>
-<p>The free trial for <strong>{{.store_name}}</strong> ended today. No payment method was added, so the store is not on a paid plan and the storefront has stopped serving customers.</p>
-<p>Nothing has been deleted. Your products, orders and settings are exactly as you left them.</p>
-<p>To reopen the store, add a payment method and choose a plan in your Mark8ly billing settings — it comes back straight away.</p>`,
+	TemplateTrialExpired: `<h1 ` + h1 + `>Your store is now read-only</h1>
+<p>The free period for <strong>{{.store_name}}</strong> has ended and no payment method was added. You can still sign in and view your orders, products and customers, but changes are paused and customers cannot place orders.</p>
+<p>Nothing has been deleted. Set up payment and the store resumes immediately — no further steps.</p>
+{{if .billing_url}}` + ctaOpen + `{{.billing_url}}` + ctaMid + `Set up payment` + ctaClose + `{{end}}
+<p>Need help or a little more time? Contact Mark8ly support and we will sort it out.</p>`,
 
 	// The discount sentence names {{.promo_code}}, so this fragment cannot
 	// render a credible offer without one — the cron only reaches this key
@@ -172,6 +175,14 @@ var billingHTMLFragments = map[TemplateID]string{
 <p>{{.change}} on <strong>{{.store_name}}</strong>{{if .changed_by}} by {{.changed_by}}{{end}}.</p>
 <p>This decides where your customers' payments go. If you did not expect it, check Settings → Payments and your team list now.</p>
 {{if .settings_url}}` + ctaOpen + `{{.settings_url}}` + ctaMid + `Review payment settings` + ctaClose + `{{end}}`,
+
+	TemplateAssistedSetupReviewReady: `<h1 ` + h1 + `>Your store is ready for review</h1>
+<p>We have finished setting up <strong>{{.store_name}}</strong>. Approve it, or tell us what to change. If we do not hear from you by {{.auto_approve_on}}, we approve it for you.</p>
+{{if .review_url}}` + ctaOpen + `{{.review_url}}` + ctaMid + `Review your store` + ctaClose + `{{end}}`,
+
+	TemplateAssistedSetupAutoApproved: `<h1 ` + h1 + `>We approved your setup automatically</h1>
+<p>The setup of <strong>{{.store_name}}</strong> waited 7 days for your review, so we approved it. Our team no longer has access to your files, and support can help with any change.</p>
+{{if .review_url}}` + ctaOpen + `{{.review_url}}` + ctaMid + `View assisted setup` + ctaClose + `{{end}}`,
 }
 
 // --- text fragments -------------------------------------------------
@@ -211,56 +222,51 @@ Open your Mark8ly billing settings to finish confirming.
 {{end}}
 Mark8ly`,
 
-	TemplateTrialNoPMT15: `15 days left in your trial
+	TemplateTrialNoPMT14: `Two weeks left in your free period
 
-{{.store_name}} has {{.days_remaining}} days left on the free trial. There is no card on file yet.
+{{.store_name}} has {{.days_remaining}} days left before Mark8ly billing begins. There is no payment method on file yet.
 
-Adding one now means your storefront keeps serving customers the moment the trial ends. Nothing is charged until then.
+Add one any time before then — you choose monthly or annual billing. Nothing is charged until the free period ends, and your store keeps trading as usual.
 {{if .billing_url}}
-Go to Billing: {{.billing_url}}
+Set up payment: {{.billing_url}}
 {{end}}
+Need help or a little more time? Contact Mark8ly support and we will sort it out.
 
 Mark8ly`,
 
-	TemplateTrialNoPMT10: `10 days left in your trial
+	TemplateTrialNoPMT7: `One week left — please set up payment
 
-{{.store_name}} has {{.days_remaining}} days left on the free trial, and no payment method on file.
+{{.store_name}} has {{.days_remaining}} days of free period remaining and still no payment method on file.
 
-Choose a plan whenever you are ready — you will not be charged before the trial ends.
+To avoid any disruption to your business, add a payment method now. Billing is monthly or annual, as you prefer.
 {{if .billing_url}}
-Go to Billing: {{.billing_url}}
+Set up payment: {{.billing_url}}
 {{end}}
+Need help or a little more time? Contact Mark8ly support and we will sort it out.
 
 Mark8ly`,
 
-	TemplateTrialNoPMT7: `One week left in your trial
+	TemplateTrialNoPMT3: `3 days left — your store will turn read-only
 
-{{.store_name}} has {{.days_remaining}} days of trial remaining. There is still no card on file.
+In {{.days_remaining}} days the free period for {{.store_name}} ends. Without a payment method your admin becomes read-only and customers will not be able to place orders until payment is set up.
 
-Without one, your storefront stops serving customers when the trial ends.
+It takes a minute, and everything lifts automatically once it is done.
 {{if .billing_url}}
-Go to Billing: {{.billing_url}}
+Set up payment: {{.billing_url}}
 {{end}}
+Need help or a little more time? Contact Mark8ly support and we will sort it out.
 
 Mark8ly`,
 
-	TemplateTrialNoPMT3: `3 days left in your trial
+	TemplateTrialNoPMT1: `Tomorrow your store turns read-only
 
-{{.store_name}} has {{.days_remaining}} days left. Adding a payment method takes a minute and keeps everything running.
+The free period for {{.store_name}} ends tomorrow. With no payment method on file your admin becomes read-only and customers can browse and fill their carts but cannot check out.
+
+Nothing is deleted. Add a payment method and everything resumes straight away.
 {{if .billing_url}}
-Go to Billing: {{.billing_url}}
+Set up payment: {{.billing_url}}
 {{end}}
-
-Mark8ly`,
-
-	TemplateTrialNoPMT1: `Your trial ends tomorrow
-
-Tomorrow the free trial for {{.store_name}} ends. With no payment method on file, the storefront will stop serving customers.
-
-Your products, orders and settings are kept — adding a card restores the store immediately.
-{{if .billing_url}}
-Go to Billing: {{.billing_url}}
-{{end}}
+Need help or a little more time? Contact Mark8ly support and we will sort it out.
 
 Mark8ly`,
 
@@ -272,24 +278,27 @@ If you would rather change plan, you can do that before the charge.
 
 Mark8ly`,
 
-	TemplateTrialStartedBilled: `Your {{.plan}} plan is active
+	TemplateTrialStartedBilled: `Welcome to the Mark8ly family
 
-Thank you — the first payment for {{.store_name}} went through and your {{.plan}} plan is now active, billed {{.period}}.
-
-Your receipt is in your billing settings.
-{{if .billing_url}}
-Go to Billing: {{.billing_url}}
+Thank you — payment for {{.store_name}} went through and your {{.plan}} plan is active, billed {{.period}}. Everything is switched back on and your store is open for business.
+{{if .invoice_url}}
+View your invoice: {{.invoice_url}}
+{{else if .billing_url}}
+Your receipt is in your billing settings: {{.billing_url}}
 {{end}}
+We are glad to have you with us.
 
 Mark8ly`,
 
-	TemplateTrialExpired: `Your trial has ended
+	TemplateTrialExpired: `Your store is now read-only
 
-The free trial for {{.store_name}} ended today. No payment method was added, so the store is not on a paid plan and the storefront has stopped serving customers.
+The free period for {{.store_name}} has ended and no payment method was added. You can still sign in and view your orders, products and customers, but changes are paused and customers cannot place orders.
 
-Nothing has been deleted. Your products, orders and settings are exactly as you left them.
-
-To reopen the store, add a payment method and choose a plan in your Mark8ly billing settings — it comes back straight away.
+Nothing has been deleted. Set up payment and the store resumes immediately — no further steps.
+{{if .billing_url}}
+Set up payment: {{.billing_url}}
+{{end}}
+Need help or a little more time? Contact Mark8ly support and we will sort it out.
 
 Mark8ly`,
 
@@ -354,6 +363,22 @@ Mark8ly`,
 This decides where your customers' payments go. If you did not expect it, check Settings → Payments and your team list now.{{if .settings_url}}
 
 Review payment settings: {{.settings_url}}{{end}}
+
+Mark8ly`,
+
+	TemplateAssistedSetupReviewReady: `Your store is ready for review
+
+We have finished setting up {{.store_name}}. Approve it, or tell us what to change. If we do not hear from you by {{.auto_approve_on}}, we approve it for you.
+
+{{if .review_url}}Review your store: {{.review_url}}{{end}}
+
+Mark8ly`,
+
+	TemplateAssistedSetupAutoApproved: `We approved your setup automatically
+
+The setup of {{.store_name}} waited 7 days for your review, so we approved it. Our team no longer has access to your files, and support can help with any change.
+
+{{if .review_url}}View assisted setup: {{.review_url}}{{end}}
 
 Mark8ly`,
 }

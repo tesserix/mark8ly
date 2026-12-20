@@ -21,7 +21,16 @@ func privateDir(dir string, create bool) error {
 	}
 	return nil
 }
-func save(dir string, s session) (err error) {
+
+// save makes s the active session and remembers it so the user can switch back until it expires.
+func save(dir string, s session) error {
+	if err := writeSession(dir, "session.json", s); err != nil {
+		return err
+	}
+	return remember(dir, s)
+}
+
+func writeSession(dir, name string, s session) (err error) {
 	if err := privateDir(dir, true); err != nil {
 		return err
 	}
@@ -47,7 +56,7 @@ func save(dir string, s session) (err error) {
 	if err := f.Close(); err != nil {
 		return fail("credential_storage", "cannot close credential file", 1)
 	}
-	if err := os.Rename(f.Name(), filepath.Join(dir, "session.json")); err != nil {
+	if err := os.Rename(f.Name(), filepath.Join(dir, name)); err != nil {
 		return fail("credential_storage", "cannot save credential file", 1)
 	}
 	return nil
@@ -56,7 +65,10 @@ func load(dir string) (session, error) {
 	if err := privateDir(dir, false); err != nil {
 		return session{}, err
 	}
-	path := filepath.Join(dir, "session.json")
+	return readSession(filepath.Join(dir, "session.json"))
+}
+
+func readSession(path string) (session, error) {
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
 		return session{}, fail("not_logged_in", "run mark8ly login YOUR_ADMIN_URL first", 3)

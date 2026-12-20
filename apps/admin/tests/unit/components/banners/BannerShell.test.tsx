@@ -143,8 +143,8 @@ describe('BannerShell tone weight', () => {
     const dangerEl = danger.getByTestId('banner-shell')
 
     expect(dangerEl.className).not.toBe(warningClass)
-    expect(dangerEl.className).toContain('--danger')
+    expect(dangerEl.className).toContain('bg-[var(--danger)]')
     expect(danger.getByText('Heads up').className).not.toBe(warningHeading)
-    expect(danger.getByText('Heads up').className).toContain('--danger')
+    expect(danger.getByText('Heads up').className).toContain('text-white')
   })
 })

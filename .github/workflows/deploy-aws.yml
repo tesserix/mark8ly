@@ -112,6 +112,18 @@ jobs:
       - name: Install
         if: steps.infra.outputs.present == 'true'
         run: npm ci && npm ci --prefix infra/aws
+      # The production application may be pinned to a commit older than
+      # this workflow. Load only deployment helpers from the workflow commit.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: steps.infra.outputs.present == 'true' && inputs.stage == 'production'
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .migration-tools
+          sparse-checkout: infra/aws/scripts
+          persist-credentials: false
+      - name: Keep migration tools outside the application build
+        if: steps.infra.outputs.present == 'true' && inputs.stage == 'production'
+        run: mv .migration-tools "$RUNNER_TEMP/migration-tools"
       - name: Deploy
         if: steps.infra.outputs.present == 'true'
         working-directory: infra/aws
@@ -178,17 +190,17 @@ jobs:
             echo "::notice::Plain rollout, migrations after it: $reason"
           else
             echo "::notice::Migrating before the rollout: $reason"
-            # One call for every task on the shared image: targeting one at a time makes Pulumi
-            # copy the others from state with their old dependencies, and in development those
-            # still named the Backend image (duplicate URN on 3d6858cd).
-            # MarketplaceMigratorUrl too: it embeds the RDS admin password, which rotates weekly,
-            # and the tasks read it at start; without it they use the last deploy's password.
-            tasks=MarketplaceMigrate,PlatformMigrate,PlatformSeed,LinkUser,MarketplaceMigratorUrl
-            if ! MARK8LY_DEPLOY_PASS=partial npx sst deploy --stage "$STAGE" --target "$tasks" > "$capture" 2> "$diagnostics"; then
-              echo "::error::$STAGE one-off tasks ($tasks) could not be updated; diagnostics kept privately (see notice)."
-              exit 1
+            # Never target a subset of the SST stack for migrations. That
+            # can reorder unrelated dependencies and corrupt the checkpoint.
+            tools=scripts
+            if [ "$STAGE" = production ]; then
+              tools="$RUNNER_TEMP/migration-tools/infra/aws/scripts"
             fi
-            bash scripts/run-migrations.sh
+            PREDEPLOY_IMAGE=$(bash "$tools/migration-image.sh" 2> "$diagnostics")
+            test -n "$PREDEPLOY_IMAGE"
+            export PREDEPLOY_IMAGE
+            node "$tools/migrator-url.mjs"
+            bash "$tools/run-migrations.sh"
           fi
           # On first adoption, publish the CloudFront proof before requiring it at origins.
           # Once enforced, future deploys never turn the guard off.

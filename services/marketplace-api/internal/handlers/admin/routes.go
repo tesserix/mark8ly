@@ -300,6 +300,8 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 				assisted.POST("/uploads/:fileId/complete", ratelimit.AssistedUploadPerTenant(), deps.AssistedOnboarding.CompleteUpload)
 				assisted.DELETE("/files/:fileId", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.RemoveFile)
 				assisted.POST("/submit", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.Submit)
+				assisted.POST("/approve", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.Approve)
+				assisted.POST("/request-changes", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.RequestChanges)
 			}
 		}
 		categories := storeRoute.Group("/categories")

@@ -109,14 +109,27 @@ func uploadBrandingImage(ctx context.Context, c *client, s session, kind, file s
 	if err != nil {
 		return nil, err
 	}
-	body, err := json.Marshal(map[string]string{"filename": filepath.Base(file), "content_type": contentType, "kind": kind})
+	public, err := brandingAssetURL(ctx, c, s, kind, filepath.Base(file), data, contentType)
 	if err != nil {
 		return nil, err
 	}
-	base := "/api/cli/stores/" + url.PathEscape(s.Store.ID) + "/branding"
-	raw, err := c.request(ctx, "POST", base+"/upload-url", body)
+	body, err := json.Marshal(map[string]string{field: public})
 	if err != nil {
 		return nil, err
+	}
+	raw, err := c.request(ctx, "PUT", "/api/cli/stores/"+url.PathEscape(s.Store.ID)+"/branding", body)
+	return json.RawMessage(raw), err
+}
+
+// brandingAssetURL uploads one branding image and returns its verified public URL; it saves nothing.
+func brandingAssetURL(ctx context.Context, c *client, s session, kind, filename string, data []byte, contentType string) (string, error) {
+	body, err := json.Marshal(map[string]string{"filename": filename, "content_type": contentType, "kind": kind})
+	if err != nil {
+		return "", err
+	}
+	raw, err := c.request(ctx, "POST", "/api/cli/stores/"+url.PathEscape(s.Store.ID)+"/branding/upload-url", body)
+	if err != nil {
+		return "", err
 	}
 	var signed struct {
 		URL       string `json:"upload_url"`
@@ -124,19 +137,14 @@ func uploadBrandingImage(ctx context.Context, c *client, s session, kind, file s
 		Key       string `json:"storage_key"`
 	}
 	if json.Unmarshal(raw, &signed) != nil || signed.Key == "" {
-		return nil, fail("invalid_response", "invalid branding upload authorization", 1)
+		return "", fail("invalid_response", "invalid branding upload authorization", 1)
 	}
 	public, err := url.Parse(signed.PublicURL)
 	if err != nil || public.Scheme != "https" || public.User != nil || public.RawQuery != "" || public.Fragment != "" || (public.Host != "cdn.dev.mark8ly.com" && public.Host != "cdn.mark8ly.com") || public.Path != "/"+signed.Key {
-		return nil, fail("invalid_response", "untrusted public media URL", 1)
+		return "", fail("invalid_response", "untrusted public media URL", 1)
 	}
 	if err := transferImage(ctx, c, s, signed.URL, signed.Key, data, contentType); err != nil {
-		return nil, err
+		return "", err
 	}
-	body, err = json.Marshal(map[string]string{field: public.String()})
-	if err != nil {
-		return nil, err
-	}
-	raw, err = c.request(ctx, "PUT", base, body)
-	return json.RawMessage(raw), err
+	return public.String(), nil
 }

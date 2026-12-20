@@ -46,6 +46,8 @@ type ExpiryCron struct {
 	mailer  email.Client
 	sent    SentCounter
 	skip    SkipCounter
+
+	adminURLTemplate string
 }
 
 // CounterIncrementer is a one-method counter so tests can stub it.
@@ -83,6 +85,13 @@ func NewExpiryCron(db *gorm.DB, em *audit.Emitter, logger *slog.Logger, clock fu
 // main.go and five integration tests — compile untouched. A cron with no
 // client simply sends nothing: trial expiry must never fail because email
 // is unconfigured.
+// WithAdminURLTemplate sets the admin base URL template (contains "{slug}") the
+// expired notice uses to link to billing.
+func (c *ExpiryCron) WithAdminURLTemplate(tmpl string) *ExpiryCron {
+	c.adminURLTemplate = tmpl
+	return c
+}
+
 func (c *ExpiryCron) WithEmail(cl email.Client, sent SentCounter, skip SkipCounter) *ExpiryCron {
 	c.mailer = cl
 	c.sent = sent
@@ -172,9 +181,10 @@ func (c *ExpiryCron) notifyExpired(ctx context.Context, row *subscription.StoreS
 	}
 
 	if err := c.mailer.Send(ctx, email.TemplateTrialExpired, to, map[string]any{
-		"store_id":   row.StoreID.String(),
-		"tenant_id":  row.TenantID.String(),
-		"store_name": c.storeName(ctx, row),
+		"store_id":    row.StoreID.String(),
+		"tenant_id":   row.TenantID.String(),
+		"store_name":  c.storeName(ctx, row),
+		"billing_url": c.billingURL(ctx, row),
 	}); err != nil {
 		c.countSkip(email.SkipReason(err))
 		c.logger.Warn("trial expiry notice not sent",
@@ -207,4 +217,11 @@ func (c *ExpiryCron) storeName(ctx context.Context, row *subscription.StoreSubsc
 		return "your store"
 	}
 	return subscription.StoreNameFor(ctx, c.db, row.StoreID)
+}
+
+func (c *ExpiryCron) billingURL(ctx context.Context, row *subscription.StoreSubscription) string {
+	if c.db == nil {
+		return ""
+	}
+	return subscription.BillingURL(ctx, c.db, c.adminURLTemplate, row.TenantID, row.StoreID)
 }

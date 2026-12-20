@@ -57,6 +57,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/billing/appaddon"
 	appcredspkg "github.com/mark8ly/marketplace-api/internal/billing/appcreds"
 	"github.com/mark8ly/marketplace-api/internal/billing/dispatch"
+	"github.com/mark8ly/marketplace-api/internal/billing/gate"
 	"github.com/mark8ly/marketplace-api/internal/billing/migration"
 	"github.com/mark8ly/marketplace-api/internal/billing/pricing"
 	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
@@ -362,6 +363,13 @@ func main() {
 			log.Error("otel shutdown", "err", err)
 		}
 	}()
+	// Error reporting: panics and 5xx answers go to Sentry when SENTRY_DSN is set.
+	// A bad DSN must not stop the API: it serves without error reporting and says so.
+	if on, err := observability.InitSentry(cfg.SentryDSN); err != nil {
+		log.Error("sentry init failed; errors are not reported", "err", err)
+	} else if on {
+		log.Info("sentry: reporting errors")
+	}
 
 	// The platform console's IAM caller identity on AWS; nil (platform admin
 	// surface inert, 503) when PLATFORM_FEDERATION_ROLE_ARN is unset.
@@ -1273,7 +1281,8 @@ func main() {
 					notifier = assistedonboarding.NewSlackNotifier(post, stage)
 				}
 			}
-			assistedSvc = assistedonboarding.NewService(assistedonboarding.NewRepository(conn), store, notifier, log)
+			assistedSvc = assistedonboarding.NewService(assistedonboarding.NewRepository(conn), store, notifier, log).
+				WithOwnerMail(merchantmail.NewAssistedSetupMailer(conn, billingEmailClient, cfg.AdminBaseURLTemplate, log))
 			assistedHandler = admin.NewAssistedOnboardingHandler(assistedSvc, log)
 		} else {
 			log.Warn("assisted onboarding: no private bucket configured, feature disabled")
@@ -2351,6 +2360,7 @@ func main() {
 			GiftCardHandler:        giftCardSFHandler,
 			LoyaltyHandler:         sfLoyaltyHandler,
 			SlugCache:              slugCache,
+			OrdersGate:             gate.NewLoader(gate.RepoReader{DB: conn, Repo: subscription.NewRepository()}, 30*time.Second, nil),
 			StorefrontKey:          cfg.StorefrontKey,
 			CountryHandler:         countryHandler,
 			// C1 customer auth.
@@ -2441,7 +2451,7 @@ func main() {
 	if assistedSvc != nil && cfg.RunWorkers && (m == mode.Admin || m == mode.Both) {
 		go assistedSvc.RunNoticeWorker(workerCtx)
 		_ = assistedSvc.StartRetentionWorker(workerCtx, 6*time.Hour)
-		log.Info("assisted onboarding: retention worker started (6h interval)")
+		log.Info("assisted onboarding: retention and auto-approve worker started (6h interval)")
 	}
 
 	// Loyalty point expiry worker — runs daily, admin/both modes only.
@@ -2761,22 +2771,14 @@ func main() {
 		}
 	}
 
-	bannerCron := trial.NewBannerCron(conn, log, nil)
-	if _, err := trialScheduler.AddFunc(trial.BannerSpec, func() {
-		if err := bannerCron.Run(workerCtx); err != nil {
-			log.Error("trial banner cron failed", "err", err)
-		}
-	}); err != nil {
-		log.Error("register trial banner cron", "err", err)
-	}
-
 	// billingEmailClient, not dunningEmailClient: the latter is declared
 	// further down, after this cron is built. Same underlying template
 	// client either way.
 	expiryCron := trial.NewExpiryCron(conn, auditEmitter, log, nil).
 		WithEmail(billingEmailClient,
 			trialSentCounter{metrics.BillingEmailsSentTotal},
-			trialSkipCounter{metrics.BillingEmailsSkippedTotal})
+			trialSkipCounter{metrics.BillingEmailsSkippedTotal}).
+		WithAdminURLTemplate(cfg.AdminBaseURLTemplate)
 	if _, err := trialScheduler.AddFunc(trial.ExpirySpec, func() {
 		if err := expiryCron.Run(workerCtx); err != nil {
 			log.Error("trial expiry cron failed", "err", err)

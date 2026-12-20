@@ -31,7 +31,7 @@ func TestClient_PostForm_AttachesIdempotencyKey(t *testing.T) {
 		StoreID: "store-1", TenantID: "tenant-1",
 	})
 	require.NoError(t, err)
-	require.Equal(t, "customer:store-1", gotKey)
+	require.Equal(t, billingstripe.CustomerIdempotencyKey("store-1", "", "", ""), gotKey)
 }
 
 // TestClient_PostForm_4xxReturnsAPIError verifies that a 4xx response from the
@@ -79,6 +79,18 @@ func TestIdempotencyKey_CheckoutDayBucket(t *testing.T) {
 	require.NotEqual(t, a, c)
 }
 
-func TestIdempotencyKey_CustomerDeterministic(t *testing.T) {
-	require.Equal(t, "customer:store-1", billingstripe.CustomerIdempotencyKey("store-1"))
+func TestIdempotencyKey_CustomerRetryIsStable(t *testing.T) {
+	a := billingstripe.CustomerIdempotencyKey("store-1", "a@x.com", "Shop", "AU")
+	require.Equal(t, a, billingstripe.CustomerIdempotencyKey("store-1", "a@x.com", "Shop", "AU"))
+	require.Contains(t, a, "customer:store-1:")
+}
+
+// Stripe answers 400 idempotency_error when a key is reused with different
+// parameters, which locked a store out of adding a card for 24 hours.
+func TestIdempotencyKey_CustomerChangesWithDetails(t *testing.T) {
+	base := billingstripe.CustomerIdempotencyKey("store-1", "a@x.com", "Shop", "AU")
+	require.NotEqual(t, base, billingstripe.CustomerIdempotencyKey("store-1", "b@x.com", "Shop", "AU"))
+	require.NotEqual(t, base, billingstripe.CustomerIdempotencyKey("store-1", "a@x.com", "Other", "AU"))
+	require.NotEqual(t, base, billingstripe.CustomerIdempotencyKey("store-1", "a@x.com", "Shop", "IN"))
+	require.NotEqual(t, base, billingstripe.CustomerIdempotencyKey("store-2", "a@x.com", "Shop", "AU"))
 }

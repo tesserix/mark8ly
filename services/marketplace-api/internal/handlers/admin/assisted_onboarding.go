@@ -40,6 +40,12 @@ type assistedRequestResponse struct {
 	FilesArchived  bool                   `json:"files_archived"`
 	FilesDeleted   bool                   `json:"files_deleted"`
 	Files          []assistedFileResponse `json:"files"`
+	// Owner review: change notes so far, rounds left, and when an unanswered review approves itself.
+	ReviewRequestedAt   *time.Time                         `json:"review_requested_at,omitempty"`
+	AutoApproveAt       *time.Time                         `json:"auto_approve_at,omitempty"`
+	ChangeRequests      []assistedonboarding.ChangeRequest `json:"change_requests"`
+	ChangeRoundsUsed    int                                `json:"change_rounds_used"`
+	ChangeRoundsAllowed int                                `json:"change_rounds_allowed"`
 }
 
 func toAssistedFile(f assistedonboarding.File) assistedFileResponse {
@@ -50,6 +56,9 @@ func toAssistedRequest(req *assistedonboarding.Request, files []assistedonboardi
 	out := assistedRequestResponse{
 		ID: req.ID, Status: req.Status, Note: req.MerchantNote, RequestedAt: req.RequestedAt, CompletedAt: req.CompletedAt,
 		FilesArchived: req.ArchivedAt != nil, FilesDeleted: req.PurgedAt != nil, Files: []assistedFileResponse{},
+		ReviewRequestedAt: req.ReviewRequestedAt, AutoApproveAt: req.AutoApproveAt(),
+		ChangeRequests: append([]assistedonboarding.ChangeRequest{}, req.ChangeRequests...), ChangeRoundsUsed: len(req.ChangeRequests),
+		ChangeRoundsAllowed: assistedonboarding.MaxChangeRounds,
 	}
 	if req.CompletedAt != nil {
 		gone := req.CompletedAt.AddDate(0, 0, assistedonboarding.RetainDays+assistedonboarding.ArchiveDays)
@@ -69,7 +78,8 @@ func (h *AssistedOnboardingHandler) Get(c *gin.Context) {
 		return
 	}
 	if v.Request == nil || v.Request.TenantID != c.GetString("tenant_id") {
-		c.JSON(http.StatusOK, gin.H{"data": assistedRequestResponse{Status: "none", Files: []assistedFileResponse{}}})
+		c.JSON(http.StatusOK, gin.H{"data": assistedRequestResponse{Status: "none", Files: []assistedFileResponse{},
+			ChangeRequests: []assistedonboarding.ChangeRequest{}, ChangeRoundsAllowed: assistedonboarding.MaxChangeRounds}})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": toAssistedRequest(v.Request, v.Files)})
@@ -133,6 +143,35 @@ func (h *AssistedOnboardingHandler) Submit(c *gin.Context) {
 		return
 	}
 	req, err := h.svc.Submit(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"), c.GetString("user_id"), body.Note, body.Consent)
+	if err != nil {
+		RespondErr(c, err, h.logger)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": toAssistedRequest(req, nil)})
+}
+
+// Approve handles POST .../assisted-onboarding/approve. Tenant, store and user come from the session only.
+func (h *AssistedOnboardingHandler) Approve(c *gin.Context) {
+	req, err := h.svc.Approve(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"), c.GetString("user_id"))
+	if err != nil {
+		RespondErr(c, err, h.logger)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": toAssistedRequest(req, nil)})
+}
+
+type assistedChangesBody struct {
+	Note string `json:"note"`
+}
+
+// RequestChanges handles POST .../assisted-onboarding/request-changes.
+func (h *AssistedOnboardingHandler) RequestChanges(c *gin.Context) {
+	var body assistedChangesBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		RespondErr(c, apperrors.ValidationFailed("body", "invalid JSON"), h.logger)
+		return
+	}
+	req, err := h.svc.RequestChanges(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"), c.GetString("user_id"), body.Note)
 	if err != nil {
 		RespondErr(c, err, h.logger)
 		return

@@ -33,6 +33,8 @@ func sampleVars() map[string]any {
 		"change":             "Stripe was connected",
 		"changed_by":         "sam@example.com",
 		"settings_url":       "https://acme-admin.mark8ly.com/settings/payments",
+		"review_url":         "https://acme-admin.mark8ly.com/support/assisted-setup",
+		"auto_approve_on":    "8 December 2026",
 	}
 }
 
@@ -41,8 +43,8 @@ func TestRegisterFallbacks_EveryKeyRenders(t *testing.T) {
 	email.RegisterFallbacks(loader)
 
 	keys := email.BillingTemplateKeys()
-	if len(keys) != 18 {
-		t.Fatalf("BillingTemplateKeys() has %d keys, want 18", len(keys))
+	if len(keys) != 19 {
+		t.Fatalf("BillingTemplateKeys() has %d keys, want 19", len(keys))
 	}
 
 	for _, key := range keys {
@@ -113,7 +115,7 @@ func TestBillingTemplateKeys_IncludesWinBack(t *testing.T) {
 }
 
 var trialNoPMTemplates = []email.TemplateID{
-	email.TemplateTrialNoPMT15, email.TemplateTrialNoPMT10, email.TemplateTrialNoPMT7,
+	email.TemplateTrialNoPMT14, email.TemplateTrialNoPMT7,
 	email.TemplateTrialNoPMT3, email.TemplateTrialNoPMT1,
 }
 
@@ -155,33 +157,69 @@ func TestTrialNoPMTemplates_OmitCTAWithoutBillingURL(t *testing.T) {
 	}
 }
 
-func TestTrialStartedBilled_LinksToBillingOnlyWithURL(t *testing.T) {
+func TestTrialStartedBilled_WelcomeLinksInvoiceThenBilling(t *testing.T) {
 	loader := emailtemplates.NewLoader(nil)
 	email.RegisterFallbacks(loader)
-	const url = "https://the-bondi-store-admin.example.test/settings/billing"
+	const invoice = "https://invoice.stripe.example.test/i/abc"
+	const billing = "https://the-bondi-store-admin.example.test/settings/billing"
 
-	vars := sampleVars()
-	vars["plan"], vars["period"], vars["billing_url"] = "Studio", "annually", url
-	r, err := loader.Render(context.Background(), string(email.TemplateTrialStartedBilled), vars)
-	if err != nil {
-		t.Fatalf("Render: %v", err)
-	}
-	if !strings.Contains(r.HTMLBody, `href="`+url+`"`) || !strings.Contains(r.HTMLBody, "Go to Billing") {
-		t.Errorf("html lacks the Go to Billing CTA")
-	}
-	if !strings.Contains(r.TextBody, "Go to Billing: "+url) {
-		t.Errorf("text lacks the billing link")
-	}
-	if !strings.Contains(r.Subject, "Your Studio plan") || !strings.Contains(r.TextBody, "billed annually") {
-		t.Errorf("subject/body do not carry the display name and period: %q", r.Subject)
+	render := func(invoiceURL, billingURL string) emailtemplates.Rendered {
+		vars := sampleVars()
+		vars["plan"], vars["period"] = "Studio", "annually"
+		vars["invoice_url"], vars["billing_url"] = invoiceURL, billingURL
+		r, err := loader.Render(context.Background(), string(email.TemplateTrialStartedBilled), vars)
+		if err != nil {
+			t.Fatalf("Render: %v", err)
+		}
+		return r
 	}
 
-	vars["billing_url"] = ""
-	r, err = loader.Render(context.Background(), string(email.TemplateTrialStartedBilled), vars)
-	if err != nil {
-		t.Fatalf("Render: %v", err)
+	r := render(invoice, billing)
+	if !strings.Contains(r.HTMLBody, `href="`+invoice+`"`) || !strings.Contains(r.TextBody, "View your invoice: "+invoice) {
+		t.Errorf("welcome email must link the invoice")
 	}
-	if strings.Contains(r.HTMLBody, `href=""`) || strings.Contains(r.HTMLBody, "Go to Billing") {
-		t.Errorf("emitted a broken or empty CTA")
+	if !strings.Contains(r.Subject, "Welcome to the Mark8ly family") || !strings.Contains(r.TextBody, "billed annually") {
+		t.Errorf("subject/body do not carry the welcome and period: %q", r.Subject)
+	}
+
+	r = render("", billing)
+	if !strings.Contains(r.TextBody, billing) {
+		t.Errorf("without an invoice URL the email falls back to the billing page")
+	}
+
+	r = render("", "")
+	if strings.Contains(r.HTMLBody, `href=""`) {
+		t.Errorf("emitted an empty CTA")
+	}
+}
+
+var assistedSetupTemplates = []email.TemplateID{email.TemplateAssistedSetupReviewReady, email.TemplateAssistedSetupAutoApproved}
+
+// Owner review mail is short: at most three sentences, and one CTA to the assisted setup page.
+func TestAssistedSetupTemplates_ShortWithReviewLink(t *testing.T) {
+	loader := emailtemplates.NewLoader(nil)
+	email.RegisterFallbacks(loader)
+	for _, id := range assistedSetupTemplates {
+		r, err := loader.Render(context.Background(), string(id), sampleVars())
+		if err != nil {
+			t.Fatalf("Render(%s): %v", id, err)
+		}
+		if !strings.Contains(r.HTMLBody, `href="https://acme-admin.mark8ly.com/support/assisted-setup"`) {
+			t.Errorf("%s: html lacks the assisted setup link", id)
+		}
+		lines := strings.Split(strings.TrimSpace(r.TextBody), "\n\n")
+		body := strings.Join(lines[1:len(lines)-2], " ") // drop the heading, the link and the sign-off
+		if n := strings.Count(body, ". ") + strings.Count(body, "? ") + strings.Count(body, "! ") + 1; n > 3 {
+			t.Errorf("%s: %d sentences, want at most 3: %q", id, n, body)
+		}
+		vars := sampleVars()
+		vars["review_url"] = ""
+		r, err = loader.Render(context.Background(), string(id), vars)
+		if err != nil {
+			t.Fatalf("Render(%s): %v", id, err)
+		}
+		if strings.Contains(r.HTMLBody, `href=""`) {
+			t.Errorf("%s: emitted an empty CTA", id)
+		}
 	}
 }

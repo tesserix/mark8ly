@@ -88,7 +88,7 @@ var (
 	)
 
 	// TrialRemindersSentTotal counts trial-end reminders sent, labeled by
-	// offset key (no_pm_t_minus_15 / _10 / _7 / _3 / _1, has_pm_t_minus_1).
+	// offset key (no_pm_t_minus_14 / _7 / _3 / _1, has_pm_t_minus_1).
 	// Migration 088.
 	TrialRemindersSentTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{

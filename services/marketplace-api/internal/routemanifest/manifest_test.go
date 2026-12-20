@@ -1446,6 +1446,7 @@ func storefrontDeps(t *testing.T) storefront.Deps {
 	// registrar rather than by package public.
 	deps.CountryHandler = stubCountryLister{}
 	deps.CustomerService = stubCustomerProfileService{}
+	deps.OrdersGate = stubOrdersGate{}
 	return deps
 }
 

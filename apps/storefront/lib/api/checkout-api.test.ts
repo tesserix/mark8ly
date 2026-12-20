@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isOutOfStock, submitCheckout } from "./checkout-api";
+import { fetchOrderingStatus, isNotAcceptingOrders, isOutOfStock, submitCheckout } from "./checkout-api";
 
 // #232 — a sold-out line must be distinguishable from a site fault.
 //
@@ -69,5 +69,47 @@ describe("submitCheckout out-of-stock handling", () => {
 
     expect(isOutOfStock(result)).toBe(false);
     expect(result && "order_id" in result && result.order_id).toBe("o-1");
+  });
+});
+
+describe("submitCheckout when the store is not accepting orders", () => {
+  it("reports a 403 store_not_accepting_orders distinctly from a site fault", async () => {
+    mockFetch(403, { error: "store_not_accepting_orders", message: "Not taking orders" });
+
+    const result = await submitCheckout("store", requestBody);
+
+    expect(isNotAcceptingOrders(result)).toBe(true);
+    expect(isOutOfStock(result)).toBe(false);
+  });
+
+  it("does not mistake other 403s for a billing pause", async () => {
+    mockFetch(403, { error: "forbidden" });
+
+    const result = await submitCheckout("store", requestBody);
+
+    expect(result).toBeNull();
+    expect(isNotAcceptingOrders(result)).toBe(false);
+  });
+});
+
+describe("fetchOrderingStatus", () => {
+  it("reports a paused store", async () => {
+    mockFetch(200, { accepts_orders: false });
+    expect(await fetchOrderingStatus("store")).toBe(false);
+  });
+
+  it("reports an open store", async () => {
+    mockFetch(200, { accepts_orders: true });
+    expect(await fetchOrderingStatus("store")).toBe(true);
+  });
+
+  it("fails open on a server error so a hiccup never blocks sales", async () => {
+    mockFetch(500, {});
+    expect(await fetchOrderingStatus("store")).toBe(true);
+  });
+
+  it("fails open when the request itself fails", async () => {
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error("offline")) as unknown as typeof fetch;
+    expect(await fetchOrderingStatus("store")).toBe(true);
   });
 });

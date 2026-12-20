@@ -20,6 +20,7 @@ type fakeRepo struct {
 	files    map[string]*File
 	seq      int
 	notified bool
+	actors   []string
 }
 
 func newFakeRepo() *fakeRepo {
@@ -133,9 +134,9 @@ func (r *fakeRepo) UpdateStaff(_ context.Context, id, from, to, _, _ string) (bo
 	for _, q := range r.reqs {
 		if q.ID == id && q.Status == from {
 			q.Status = to
-			if to == StatusCompleted {
+			if to == StatusReadyForReview {
 				at := time.Now()
-				q.CompletedAt = &at
+				q.ReviewRequestedAt = &at
 			}
 			return true, nil
 		}
@@ -355,7 +356,11 @@ func TestStaffAccessRevokedOnCompletion(t *testing.T) {
 	_, err = s.DownloadURL(ctx, req.ID, f.ID)
 	require.NoError(t, err, "staff can download while the request is open")
 
-	_, err = s.SetStatus(ctx, req.ID, StatusCompleted, "done", "sam")
+	_, err = s.SetStatus(ctx, req.ID, StatusReadyForReview, "done", "sam")
+	require.NoError(t, err)
+	_, err = s.DownloadURL(ctx, req.ID, f.ID)
+	require.NoError(t, err, "staff keep access while the owner reviews")
+	_, err = s.Approve(ctx, "t1", "s1", "u1")
 	require.NoError(t, err)
 	_, err = s.DownloadURL(ctx, req.ID, f.ID)
 	require.ErrorIs(t, err, apperrors.ErrForbidden, "completing the request revokes staff access")
@@ -370,7 +375,9 @@ func TestRetentionArchivesThenDeletes(t *testing.T) {
 	f := upload(t, s, st, "t1", "s1", "data/a.csv", "text/csv", 10)
 	req, err := s.Submit(ctx, "t1", "s1", "u1", "", true)
 	require.NoError(t, err)
-	_, err = s.SetStatus(ctx, req.ID, StatusCompleted, "", "")
+	_, err = s.SetStatus(ctx, req.ID, StatusReadyForReview, "", "")
+	require.NoError(t, err)
+	_, err = s.Approve(ctx, "t1", "s1", "u1")
 	require.NoError(t, err)
 
 	base := time.Now()

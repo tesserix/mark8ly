@@ -78,7 +78,7 @@ func TestTrialReminders_FireOnTheExtendedEndsT15(t *testing.T) {
 	// Created 200 days ago — the derived end is long past, so ONLY the stored
 	// value can put this row in the T-15 bucket.
 	created := now.Add(-200 * 24 * time.Hour)
-	extended := time.Date(2026, 6, 30, 9, 0, 0, 0, time.UTC) // 15 days out
+	extended := time.Date(2026, 6, 29, 9, 0, 0, 0, time.UTC) // 14 days out
 	merchantEmail := "merchant@example.com"
 	sub := seedTrialSub(t, db, created, &extended, false, &merchantEmail)
 
@@ -86,10 +86,10 @@ func TestTrialReminders_FireOnTheExtendedEndsT15(t *testing.T) {
 	cron := dunning.NewSendTrialReminders(db, rec, nil, nil, func() time.Time { return now })
 	require.NoError(t, cron.Run(context.Background()))
 
-	require.Len(t, rec.sent, 1, "exactly the T-15 reminder is due")
+	require.Len(t, rec.sent, 1, "exactly the T-14 reminder is due")
 
 	var keys []string
 	require.NoError(t, db.Table("trial_reminders").
 		Where("subscription_id = ?", sub.ID).Pluck("offset_key", &keys).Error)
-	require.Equal(t, []string{"no_pm_t_minus_15"}, keys)
+	require.Equal(t, []string{"no_pm_t_minus_14"}, keys)
 }

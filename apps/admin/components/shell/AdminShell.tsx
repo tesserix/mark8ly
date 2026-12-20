@@ -4,15 +4,8 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3,
   ChevronLeft,
   ChevronRight,
-  Package,
-  ShoppingCart,
-  Users,
-  Megaphone,
-  Settings,
-  HelpCircle,
   LogOut,
   ChevronDown,
 } from "lucide-react";
@@ -48,15 +41,18 @@ import {
 } from "@tesserix/web";
 
 import { RoleBadge } from "@repo/ui/role-badge";
-import { publicConfig } from "@/lib/config";
-import { canEdit, canView } from "@/lib/auth/page-access";
+import { navigation, navigationFor, type NavLeaf, type NavSection } from "@/lib/admin-navigation";
+import { canEdit } from "@/lib/auth/page-access";
 
 import type { Membership, Store, TenantRole } from "@/lib/api/platform-api";
 import { UserMenu } from "./UserMenu";
 import { TenantSwitcher } from "./TenantSwitcher";
 import { StoreSwitcher } from "./StoreSwitcher";
+import { NavigationSearch } from "./NavigationSearch";
 import { NotificationBell } from "./NotificationBell";
 import { BannerStack } from "./banners/BannerStack";
+import { BillingGateFooter } from "./BillingGateFooter";
+import { ReadOnlyLock } from "./ReadOnlyLock";
 import { PlatformAnnouncementBanner } from "./banners/PlatformAnnouncementBanner";
 
 /**
@@ -78,126 +74,6 @@ interface AdminShellProps {
   userId?: string;
   tenantId?: string;
   inStoreEnabled?: boolean;
-}
-
-interface NavLeaf {
-  label: string;
-  href: string;
-  /**
-   * Optional group label for sections with many items. Consecutive leaves
-   * sharing a group render under a single eyebrow header — used by Settings
-   * to break 10+ items into 4 logical clusters (STORE / SELLING / TEAM & ACCESS
-   * / ACCOUNT). Leaves without a group render ungrouped.
-   */
-  group?: string;
-}
-
-interface NavSection {
-  key: string;
-  label: string;
-  icon: typeof BarChart3;
-  href?: string;
-  children?: NavLeaf[];
-}
-
-const navigation: NavSection[] = [
-  {
-    key: "dashboard",
-    label: "Dashboard",
-    icon: BarChart3,
-    href: "/dashboard",
-  },
-  {
-    key: "catalog",
-    label: "Products",
-    icon: Package,
-    href: "/products",
-  },
-  {
-    key: "orders",
-    label: "Orders",
-    icon: ShoppingCart,
-    children: [
-      { label: "All Orders", href: "/orders" },
-      { label: "Returns & replacements", href: "/orders/returns" },
-      { label: "In-store sale", href: "/sell" },
-    ],
-  },
-  {
-    key: "customers",
-    label: "Customers",
-    icon: Users,
-    children: [
-      { label: "All Customers", href: "/customers" },
-      { label: "Reviews", href: "/customers/reviews" },
-    ],
-  },
-  {
-    key: "marketing",
-    label: "Marketing",
-    icon: Megaphone,
-    children: [
-      { label: "Campaigns", href: "/marketing/campaigns" },
-      { label: "Segments", href: "/marketing/segments" },
-      { label: "Coupons", href: "/marketing/coupons" },
-      { label: "Gift Cards", href: "/marketing/gift-cards" },
-      { label: "Loyalty", href: "/marketing/loyalty" },
-    ],
-  },
-  {
-    key: "settings",
-    label: "Settings",
-    icon: Settings,
-    children: [
-      { group: "Store", label: "Stores", href: "/settings/stores" },
-      // Pages have moved into the Branding → Pages tab.
-      { group: "Store", label: "Branding", href: "/settings/themes" },
-      { group: "Store", label: "Domains", href: "/settings/domains" },
-      { group: "Selling", label: "Payments", href: "/settings/payments" },
-      { group: "Selling", label: "Shipping", href: "/settings/shipping" },
-      { group: "Selling", label: "In-store sales", href: "/settings/in-store" },
-      { group: "Team & access", label: "Team", href: "/settings/team" },
-      { group: "Team & access", label: "Single sign-on", href: "/settings/sso" },
-      { group: "Team & access", label: "Audit Logs", href: "/settings/audit-logs" },
-      { group: "Account", label: "Account", href: "/settings/account" },
-      { group: "Account", label: "Your testimonial", href: "/settings/testimonial" },
-      { group: "Account", label: "Security", href: "/settings/security" },
-      { group: "Account", label: "Notifications", href: "/settings/notifications" },
-      { group: "Account", label: "Billing", href: "/settings/billing" },
-    ],
-  },
-  {
-    key: "support",
-    label: "Support",
-    icon: HelpCircle,
-    children: [
-      { label: "Tickets", href: "/support/tickets" },
-      { label: "Assisted setup", href: "/support/assisted-setup" },
-      { label: "Help Center", href: "/support/help" },
-      ...(publicConfig.platformSupportEnabled
-        ? [{ label: "Platform support", href: "/support/platform" }]
-        : []),
-    ],
-  },
-];
-
-// A cashier sells in store and nothing else (#1104); the middleware keeps
-// them on /sell, so the rest of the navigation would only lead back there.
-const cashierNavigation: NavSection[] = [
-  { key: "sell", label: "In-store sale", icon: ShoppingCart, href: "/sell" },
-];
-
-// inStoreEnabled: the store sells in store (Settings → In-store sales); when
-// off, the sale screen leaves the menu but its setting stays.
-// Everyone else sees only the pages their role can read (lib/auth/page-access).
-export function navigationFor(role: TenantRole | undefined, inStoreEnabled: boolean): NavSection[] {
-  if (role === "cashier") return cashierNavigation;
-  const shown = (href: string) => canView(role, href) && (inStoreEnabled || href !== "/sell");
-  return navigation.flatMap((s) => {
-    if (!s.children) return s.href && shown(s.href) ? [s] : [];
-    const children = s.children.filter((c) => shown(c.href));
-    return children.length ? [{ ...s, children }] : [];
-  });
 }
 
 export function AdminShell(props: AdminShellProps) {
@@ -342,13 +218,13 @@ function AdminShellFrame({
             )}
           </button>
           <div className="flex h-[var(--admin-topbar-h)] items-center justify-between px-5 sm:px-7">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <SidebarTrigger className="-ml-1 md:hidden" />
               {/* Compact section indicator only — the page body owns
                   the real H1 via AdminPage, so rendering the same title
                   here as a second H1 was double-billing every route. */}
               <p
-                className="hidden text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground-tertiary sm:block"
+                className="hidden truncate text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground-tertiary sm:block"
                 aria-label={`${pageTitle.eyebrow} / ${pageTitle.title}`}
               >
                 {pageTitle.eyebrow}
@@ -359,7 +235,10 @@ function AdminShellFrame({
               </p>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              {role && role !== "cashier" && (
+                <NavigationSearch role={role} inStoreEnabled={inStoreEnabled} />
+              )}
               {stores && stores.length > 1 && currentStoreId && (
                 <div className="hidden sm:inline-flex">
                   <StoreSwitcher
@@ -419,9 +298,12 @@ function AdminShellFrame({
           <div className="mx-auto w-full max-w-6xl">
             {/* Wraps the content, not the chrome, but the click listener is
                 on document — so sidebar and topbar links are guarded too. */}
-            <UnsavedChangesProvider>{children}</UnsavedChangesProvider>
+            <UnsavedChangesProvider>
+              {currentStoreId ? <ReadOnlyLock storeId={currentStoreId}>{children}</ReadOnlyLock> : children}
+            </UnsavedChangesProvider>
           </div>
         </main>
+        {currentStoreId && <BillingGateFooter storeId={currentStoreId} />}
       </SidebarInset>
     </>
   );

@@ -92,10 +92,24 @@ Common exits: 0 success, 2 input/usage, 3 unauthenticated/expired, 4 forbidden, 
 
 Browser login and CLI run on the same machine. `--no-browser` prints the connection URL and waits; it is not a remote-device flow. `--token-stdin` imports an existing Mark8ly grant. Legacy command aliases remain supported.
 
-Grants last at most one hour and revalidate the parent session, identity and current membership. `logout` removes the local credential. It does not revoke an already copied grant; automatic refresh, independent grant revocation and native OS-vault storage remain future work. Credentials are stored in a private local `session.json` (0600, directory 0700); symlinks/public credential files are rejected. On macOS the default directory is `~/Library/Application Support/mark8ly`. `MARK8LY_CONFIG_DIR` selects an isolated directory.
+Grants last at most one hour and revalidate the parent session, identity and current membership. Each login is remembered per store until its grant expires, so `mark8ly use --store SLUG` switches between signed-in stores without another browser sign-in, and `mark8ly stores list` shows them under `sessions`. `logout` removes the active store's credential; `logout --all` removes every remembered one. It does not revoke an already copied grant; automatic refresh, independent grant revocation and native OS-vault storage remain future work. Credentials are stored in a private local `session.json` (0600, directory 0700); symlinks/public credential files are rejected. On macOS the default directory is `~/Library/Application Support/mark8ly`. `MARK8LY_CONFIG_DIR` selects an isolated directory.
 
 Production's canonical API is `https://admin.mark8ly.com`; development uses `https://admin.dev.mark8ly.com`. The store URL is `{slug}-admin.dev.mark8ly.com` in development. `version --server` reports both versions, protocol compatibility and the deployed source revision. Only the canonical admin host serves the bearer bridge; a tenant host cannot impersonate the identity provider. Custom merchant admin domains are not supported for CLI login yet.
 
 See the [complete development walkthrough and validation record](../docs/cli/end-to-end-development.md), [replayable demo fixtures](examples/new-demo-store), and [AWS release architecture](../docs/cli/aws-release.md).
 
 See the [complete operation and parameter matrix](../docs/cli/operation-coverage.md) for reproducible transport tests and live acceptance limits.
+
+## Onboard from a workbook
+
+`mark8ly onboard` reads the filled Assisted setup workbook and sets the store up through the same admin API as the app.
+
+```
+mark8ly onboard check --file workbook.xlsx [--images ./images]    # offline: validates every tab and cross-reference, no login
+mark8ly onboard apply --file workbook.xlsx --images ./images --dry-run   # signed in: shows what would be created
+mark8ly onboard apply --file workbook.xlsx --images ./images             # creates it
+```
+
+Order: warehouses, categories (parents first), products with variants and options, product images, stock per warehouse, discounts, then return policy and Storefront settings (logo, favicon, hero banner, colours, fonts, footer, search) in one branding update. The hero banner is merged into the store's existing homepage content. Re-running is safe: warehouses (by name), categories (slug), products (code), and discounts (code) that already exist are skipped, and stock is set to the workbook's values. Failures are listed and the command exits non-zero; run it again to retry only what is missing. Rate limits are waited out automatically; a write that is interrupted is not blindly retried.
+
+Not applied yet: Brand / vendor, and category images (the CLI has no category image upload; these are listed as skipped). The workbook is read without a spreadsheet library, so the CLI stays dependency-free.

@@ -17,6 +17,8 @@ func help() any {
 			"schema [PATH_OR_RESOURCE]",
 			"version [--server]",
 			"upload IMAGE (--product ID [--alt TEXT] [--position N] | --kind logo|favicon|hero)",
+			"onboard check --file WORKBOOK.xlsx [--images DIR]",
+			"onboard apply --file WORKBOOK.xlsx [--images DIR] [--dry-run]",
 			"logout",
 			"help",
 		},
@@ -34,7 +36,7 @@ func help() any {
 			"Platform admin URLs select the API origin and store slug automatically; the API must authorize that store.",
 			"Use the Mark8ly store admin URL. Custom admin domains are not supported by the AWS CLI connection.",
 			"Login opens browser sign-in and receives the token automatically after verification and approval. Token refresh is not implemented.",
-			"Credentials use a private local file; logout removes that file without remote revocation.",
+			"Credentials use a private local file; logout removes the active store's credential (--all removes every remembered store) without remote revocation.",
 		},
 	}
 }

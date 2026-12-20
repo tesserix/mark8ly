@@ -178,3 +178,90 @@ func TestFailedDeliveryStopsAfterEightAttempts(t *testing.T) {
 	require.NoError(t, db.Table("assisted_onboarding_events").Where("request_id=? AND dead_lettered_at IS NOT NULL AND available_at IS NULL AND delivered_at IS NULL", req.ID).Count(&dead).Error)
 	require.EqualValues(t, 1, dead)
 }
+
+func reviewReady(t *testing.T) (assistedonboarding.Repository, *assistedonboarding.Request, func(where string, args ...any) int64) {
+	t.Helper()
+	db := testdb.NewTx(t)
+	tenant, store := uuid.NewString(), uuid.NewString()
+	testdb.SeedStore(t, db, uuid.MustParse(tenant), uuid.MustParse(store))
+	repo := assistedonboarding.NewRepository(db)
+	ctx := context.Background()
+	req, err := repo.GetOrCreateDraft(ctx, tenant, store, "owner")
+	require.NoError(t, err)
+	ok, err := repo.Submit(ctx, *req, "help", assistedonboarding.TemplateVersion, "owner", time.Now())
+	require.NoError(t, err)
+	require.True(t, ok)
+	ok, err = repo.UpdateStaff(ctx, req.ID, assistedonboarding.StatusRequested, assistedonboarding.StatusReadyForReview, "", "sam")
+	require.NoError(t, err)
+	require.True(t, ok)
+	req, err = repo.GetByID(ctx, req.ID)
+	require.NoError(t, err)
+	require.NotNil(t, req.ReviewRequestedAt)
+	require.Empty(t, req.ChangeRequests)
+	count := func(where string, args ...any) int64 {
+		var n int64
+		require.NoError(t, db.Table("audit_logs").Where("tenant_id = ? AND store_id = ? AND resource_id = ?", tenant, store, req.ID).
+			Where(where, args...).Count(&n).Error)
+		return n
+	}
+	return repo, req, count
+}
+
+func TestReviewChangeRoundsAreCappedAndAudited(t *testing.T) {
+	repo, req, audits := reviewReady(t)
+	ctx := context.Background()
+	owner := uuid.NewString()
+	for round := 1; round <= assistedonboarding.MaxChangeRounds+1; round++ {
+		ok, err := repo.Review(ctx, *req, assistedonboarding.StatusChangesRequested,
+			&assistedonboarding.ChangeRequest{Note: "fix logo", At: time.Now().UTC()}, owner, time.Now())
+		require.NoError(t, err)
+		require.Equal(t, round <= assistedonboarding.MaxChangeRounds, ok, "round %d", round)
+		_, err = repo.UpdateStaff(ctx, req.ID, assistedonboarding.StatusChangesRequested, assistedonboarding.StatusReadyForReview, "", "")
+		require.NoError(t, err)
+	}
+	got, err := repo.GetByID(ctx, req.ID)
+	require.NoError(t, err)
+	require.Len(t, got.ChangeRequests, assistedonboarding.MaxChangeRounds)
+	require.Equal(t, "fix logo", got.ChangeRequests[1].Note)
+	require.EqualValues(t, 2, audits("action = ? AND actor_user_id = ? AND metadata::text NOT LIKE '%fix logo%'", "assisted_onboarding.changes_requested", owner))
+	require.EqualValues(t, 1, audits("metadata->>'change_round' = '2'"))
+}
+
+func TestReviewIsScopedAndApprovalCompletes(t *testing.T) {
+	repo, req, audits := reviewReady(t)
+	ctx := context.Background()
+	other := *req
+	other.TenantID = uuid.NewString()
+	ok, err := repo.Review(ctx, other, assistedonboarding.StatusCompleted, nil, "owner", time.Now())
+	require.NoError(t, err)
+	require.False(t, ok, "another tenant cannot approve")
+
+	due, err := repo.DueForAutoApprove(ctx, time.Now().Add(-time.Hour), 100)
+	require.NoError(t, err)
+	for _, d := range due {
+		require.NotEqual(t, req.ID, d.ID, "not yet due")
+	}
+	due, err = repo.DueForAutoApprove(ctx, time.Now().Add(time.Hour), 100)
+	require.NoError(t, err)
+	require.Contains(t, ids(due), req.ID)
+
+	ok, err = repo.Review(ctx, *req, assistedonboarding.StatusCompleted, nil, "", time.Now())
+	require.NoError(t, err)
+	require.True(t, ok)
+	got, err := repo.GetByID(ctx, req.ID)
+	require.NoError(t, err)
+	require.Equal(t, assistedonboarding.StatusCompleted, got.Status)
+	require.NotNil(t, got.CompletedAt)
+	require.EqualValues(t, 1, audits("action = 'assisted_onboarding.auto_approved' AND actor_type = 'system' AND actor_user_id IS NULL"))
+	ok, err = repo.Review(ctx, *req, assistedonboarding.StatusCompleted, nil, "owner", time.Now())
+	require.NoError(t, err)
+	require.False(t, ok, "a decision applies once")
+}
+
+func ids(rs []assistedonboarding.Request) []string {
+	out := make([]string, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, r.ID)
+	}
+	return out
+}

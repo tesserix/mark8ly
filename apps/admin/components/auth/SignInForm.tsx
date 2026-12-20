@@ -183,6 +183,15 @@ export function SignInForm({
 
   const disabled = !hydrated || pending || googlePending;
 
+  // Back from Google restores this page frozen mid-redirect; without this the form stays disabled.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setGooglePending(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
   // Passkeys are not offered on a custom admin domain (the relying party is
   // mark8ly's), nor once begin answered 404 (passkeys off on this stage).
   const [passkeysOff, setPasskeysOff] = useState(false);

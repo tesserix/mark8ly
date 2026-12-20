@@ -74,6 +74,9 @@ var codeStatus = map[apperrors.Code]int{
 
 	// Warehouses — #177 PR 5b.
 	apperrors.CodeWarehouseNameTaken: http.StatusConflict,
+
+	// Assisted setup owner review (#1440).
+	apperrors.CodeChangeRoundsExhausted: http.StatusConflict,
 }
 
 // RespondErr writes the standard error envelope for the given error.

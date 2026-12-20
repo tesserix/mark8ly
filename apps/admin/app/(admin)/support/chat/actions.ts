@@ -63,6 +63,15 @@ export async function closeChatAction(chatId: string): Promise<ChatActionResult<
   return r.ok ? { ok: true, data: null } : fail(r);
 }
 
+/** The open chat, if any: the live chat page and the help launcher both start from it. */
+export async function currentChatAction(): Promise<ChatActionResult<chat.ChatThread>> {
+  const id = await identity();
+  if (!id) return SIGN_IN;
+  if (!chat.chatEnabled()) return { ok: false, code: "unavailable", message: "Live chat is unavailable right now." };
+  const r = await chat.current(id.who);
+  return r.ok ? { ok: true, data: r.data } : fail(r);
+}
+
 export async function loadThreadAction(chatId: string): Promise<ChatActionResult<chat.ChatThread>> {
   const id = await identity();
   if (!id) return SIGN_IN;

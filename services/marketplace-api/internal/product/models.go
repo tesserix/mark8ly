@@ -43,13 +43,15 @@ const (
 
 // Product is the catalog record. No prices, no stock — see Variant.
 type Product struct {
-	ID          string  `gorm:"primaryKey;column:id;type:uuid;default:gen_random_uuid()" json:"id"`
-	TenantID    string  `gorm:"column:tenant_id;type:uuid;not null"                      json:"tenant_id"`
-	StoreID     string  `gorm:"column:store_id;type:uuid;not null"                       json:"store_id"`
-	Handle      string  `gorm:"column:handle;type:varchar(200);not null"                 json:"handle"`
-	Title       string  `gorm:"column:title;type:varchar(300);not null"                  json:"title"`
-	Description *string `gorm:"column:description;type:text"                             json:"description,omitempty"`
-	Status      string  `gorm:"column:status;type:varchar(20);not null;default:draft"    json:"status"`
+	// Derived by the published product queries, never persisted.
+	HasPersonalisation bool    `gorm:"column:has_personalisation;->;-:migration" json:"-"`
+	ID                 string  `gorm:"primaryKey;column:id;type:uuid;default:gen_random_uuid()" json:"id"`
+	TenantID           string  `gorm:"column:tenant_id;type:uuid;not null"                      json:"tenant_id"`
+	StoreID            string  `gorm:"column:store_id;type:uuid;not null"                       json:"store_id"`
+	Handle             string  `gorm:"column:handle;type:varchar(200);not null"                 json:"handle"`
+	Title              string  `gorm:"column:title;type:varchar(300);not null"                  json:"title"`
+	Description        *string `gorm:"column:description;type:text"                             json:"description,omitempty"`
+	Status             string  `gorm:"column:status;type:varchar(20);not null;default:draft"    json:"status"`
 	// VendorID matches the column, which has been NOT NULL since migration
 	// 000028 (#402). It was a *string long after that stopped being true.
 	//

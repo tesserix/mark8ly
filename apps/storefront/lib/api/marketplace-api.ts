@@ -106,6 +106,7 @@ export interface StorefrontProduct {
    * for nothing, which is why it is optional rather than an empty array.
    */
   personalisation?: StorefrontPersonalisationField[];
+  has_personalisation?: boolean;
 }
 
 /** One value of a choice field, as the buyer sees it. */

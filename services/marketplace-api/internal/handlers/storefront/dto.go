@@ -17,18 +17,19 @@ import (
 // carries NO cost, NO raw inventory counts, NO audit fields, NO tenant
 // identifiers.
 type StorefrontProductResponse struct {
-	ID             string                      `json:"id"`
-	Handle         string                      `json:"handle"`
-	Title          string                      `json:"title"`
-	Description    *string                     `json:"description,omitempty"`
-	Tags           []string                    `json:"tags"`
-	SEOTitle       *string                     `json:"seo_title,omitempty"`
-	SEODescription *string                     `json:"seo_description,omitempty"`
-	Categories     []StorefrontCategoryRef     `json:"categories"`
-	Options        []StorefrontProductOption   `json:"options"`
-	Variants       []StorefrontVariantResponse `json:"variants"`
-	Media          []StorefrontMediaResponse   `json:"media"`
-	PriceRange     StorefrontPriceRange        `json:"price_range"`
+	HasPersonalisation bool                        `json:"has_personalisation"`
+	ID                 string                      `json:"id"`
+	Handle             string                      `json:"handle"`
+	Title              string                      `json:"title"`
+	Description        *string                     `json:"description,omitempty"`
+	Tags               []string                    `json:"tags"`
+	SEOTitle           *string                     `json:"seo_title,omitempty"`
+	SEODescription     *string                     `json:"seo_description,omitempty"`
+	Categories         []StorefrontCategoryRef     `json:"categories"`
+	Options            []StorefrontProductOption   `json:"options"`
+	Variants           []StorefrontVariantResponse `json:"variants"`
+	Media              []StorefrontMediaResponse   `json:"media"`
+	PriceRange         StorefrontPriceRange        `json:"price_range"`
 	// Tax classification surfaced for the cart — the storefront
 	// echoes these values back on checkout line items so the server
 	// can apply the right per-product rate/category.
@@ -199,17 +200,18 @@ func ToStorefrontProductResponse(a *product.Aggregate, categories []StorefrontCa
 	}
 
 	return StorefrontProductResponse{
-		ID:             a.Product.ID,
-		Handle:         a.Product.Handle,
-		Title:          a.Product.Title,
-		Description:    a.Product.Description,
-		Tags:           tags,
-		SEOTitle:       a.Product.SEOTitle,
-		SEODescription: a.Product.SEODescription,
-		Categories:     categories,
-		Options:        options,
-		Variants:       variants,
-		Media:          media,
+		ID:                 a.Product.ID,
+		Handle:             a.Product.Handle,
+		HasPersonalisation: a.Product.HasPersonalisation,
+		Title:              a.Product.Title,
+		Description:        a.Product.Description,
+		Tags:               tags,
+		SEOTitle:           a.Product.SEOTitle,
+		SEODescription:     a.Product.SEODescription,
+		Categories:         categories,
+		Options:            options,
+		Variants:           variants,
+		Media:              media,
 		PriceRange: StorefrontPriceRange{
 			Min:          minPrice,
 			Max:          maxPrice,

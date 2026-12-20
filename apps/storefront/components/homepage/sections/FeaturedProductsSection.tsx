@@ -3,12 +3,11 @@
 // identical fetch() calls — Next.js automatically dedupes these within
 // a single render tree, so the backend only sees one request per
 // unique (storeSlug, ...key) tuple. Revalidation window is 60s.
-import Link from "next/link";
+import { ProductCard } from "@/components/ProductCard";
 
 import type { HomepageSection, StorefrontProduct } from "@/lib/api/marketplace-api";
 import type { StorefrontTheme } from "@repo/ui/storefront-theme";
 import { fetchProductsBySlugs, listProducts } from "@/lib/api/marketplace-api";
-import { isMediaRoute, mediaLoader } from "@/lib/media-image";
 
 const MAX_SLUGS = 6;
 
@@ -55,45 +54,16 @@ export async function FeaturedProductsSection({
           {section.heading}
         </h2>
       ) : null}
-      <div
+      <ul
         className={
           (section.heading ? "mt-8 " : "") +
-          "grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4"
+          "grid grid-cols-1 min-[380px]:grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4"
         }
       >
         {products.slice(0, limit).map((p, i) => (
-          <Link
-            key={p.handle}
-            href={`/products/${encodeURIComponent(p.handle)}`}
-            className="group block"
-          >
-            {p.media?.[0]?.url ? (
-              // Plain <img> rather than <Image>: merchant-authored
-              // remote URLs would require whitelisting every tenant CDN
-              // in next.config.ts. Explicit intrinsic dimensions + aspect-
-              // ratio prevent CLS, lazy + async keep the first card
-              // render-path clean without blocking layout.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                // ~800px card: ask for the canonical 1080 bucket instead of 302ing to 1600.
-                src={isMediaRoute(p.media[0].url) ? mediaLoader({ src: p.media[0].url, width: 1080 }) : p.media[0].url}
-                alt={p.media[0].alt ?? p.title}
-                width={800}
-                height={800}
-                loading={i === 0 ? "eager" : "lazy"}
-                decoding="async"
-                fetchPriority={i === 0 ? "high" : "auto"}
-                className="aspect-square w-full rounded-md object-contain"
-              />
-            ) : (
-              <div className="aspect-square w-full rounded-md bg-muted" />
-            )}
-            <p className="mt-3 font-serif text-base text-foreground transition-colors group-hover:text-[color:var(--storefront-accent,theme(colors.moss.700))]">
-              {p.title}
-            </p>
-          </Link>
+          <ProductCard key={p.id} product={p} priority={i === 0} />
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

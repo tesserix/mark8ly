@@ -293,3 +293,20 @@ func TestMint_CodeWithoutSessionIDStillWorks(t *testing.T) {
 		t.Errorf("SessionID = %q, want empty", minter.gotS.SessionID)
 	}
 }
+
+// With no membership checker the handoff cannot be authorised, so it must
+// not mint a session for whatever (uid, tenant) the code names.
+func TestMint_WithoutFGAFailsClosed(t *testing.T) {
+	minter := &fakeMinter{}
+	h := adminhandoff.NewHandler(adminhandoff.Config{
+		HMACKey:  testKey,
+		Sessions: minter,
+	})
+	w := postCode(t, makeRouter(h), mintCode(t, handlerClaims(), testKey))
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status: got %d want 503, body=%s", w.Code, w.Body.String())
+	}
+	if minter.called {
+		t.Fatal("minter must not be called without an authz check")
+	}
+}

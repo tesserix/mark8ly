@@ -11,12 +11,15 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/authz"
 )
 
-// switchRouter mounts a bare Handler (no FGA — nil FGA degrades the
-// membership check to "allow any target id", which is fine for these
-// tests: they exercise the Session rebuild, not authorization).
+// switchRouter mounts a Handler whose user-1 belongs to every tenant these
+// tests switch to: they exercise the Session rebuild, not authorization.
 func switchRouter(mgr *Manager) *gin.Engine {
 	gin.SetMode(gin.TestMode)
-	h := NewHandler(mgr, nil)
+	roles := authz.NewFakeClient()
+	for _, tenant := range []string{"tenant-a", "tenant-b", "t-2"} {
+		roles.Grant("user-1", authz.RoleOwner, tenant)
+	}
+	h := NewHandler(mgr, roles)
 	r := gin.New()
 	g := r.Group("/auth")
 	h.Register(g)
@@ -138,5 +141,25 @@ func TestSwitchTenant_RefusesNonMemberTenant(t *testing.T) {
 	router.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("member tenant: got %d want 200, body=%s", w.Code, w.Body.String())
+	}
+}
+
+// TestSwitchTenant_WithoutAuthzFailsClosed: with no authz client the
+// membership of the target tenant cannot be checked, so the switch must be
+// refused rather than re-minting the session onto any tenant id.
+func TestSwitchTenant_WithoutAuthzFailsClosed(t *testing.T) {
+	mgr := newTestManager(t)
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	NewHandler(mgr, nil).Register(router.Group("/auth"))
+
+	req := requestWithSession(t, mgr, http.MethodPost, "/auth/switch-tenant", `{"tenant_id":"tenant-b"}`)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status: got %d want 503, body=%s", w.Code, w.Body.String())
+	}
+	if len(w.Result().Cookies()) != 0 {
+		t.Fatal("a refused switch must not set a cookie")
 	}
 }

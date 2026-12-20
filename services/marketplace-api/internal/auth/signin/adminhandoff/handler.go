@@ -46,7 +46,7 @@ type Handler struct {
 }
 
 // NewHandler constructs a Handler. cfg.Sessions and cfg.HMACKey are
-// required; cfg.FGA may be nil only in dev (fails closed in prod).
+// required; without cfg.FGA every mint fails closed with 503.
 func NewHandler(cfg Config) *Handler {
 	return &Handler{cfg: cfg}
 }
@@ -116,26 +116,31 @@ func (h *Handler) mint(c *gin.Context) {
 		return
 	}
 
-	if h.cfg.FGA != nil {
-		allowed, ferr := h.cfg.FGA.CheckMembership(c.Request.Context(), claims.UID, claims.TenantID)
-		if ferr != nil {
-			if h.cfg.Logger != nil {
-				h.cfg.Logger.Error("adminhandoff: fga check failed",
-					"err", ferr, "uid", claims.UID, "tenant_id", claims.TenantID)
-			}
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error":   "authz_check_failed",
-				"message": "authorization check failed",
-			})
-			return
+	if h.cfg.FGA == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"error":   "authz_unavailable",
+			"message": "authorization is unavailable",
+		})
+		return
+	}
+	allowed, ferr := h.cfg.FGA.CheckMembership(c.Request.Context(), claims.UID, claims.TenantID)
+	if ferr != nil {
+		if h.cfg.Logger != nil {
+			h.cfg.Logger.Error("adminhandoff: fga check failed",
+				"err", ferr, "uid", claims.UID, "tenant_id", claims.TenantID)
 		}
-		if !allowed {
-			c.JSON(http.StatusForbidden, gin.H{
-				"error":   "forbidden",
-				"message": "user is not a member of this tenant",
-			})
-			return
-		}
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error":   "authz_check_failed",
+			"message": "authorization check failed",
+		})
+		return
+	}
+	if !allowed {
+		c.JSON(http.StatusForbidden, gin.H{
+			"error":   "forbidden",
+			"message": "user is not a member of this tenant",
+		})
+		return
 	}
 
 	if claims.SessionID != "" && h.cfg.Registry != nil {

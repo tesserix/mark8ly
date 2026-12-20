@@ -44,7 +44,7 @@ type SessionRegistry interface {
 // callers of Read/Clear outside the autologin mint path.
 type Handler struct {
 	mgr      *Manager
-	fga      FGAChecker // may be nil in dev if OpenFGA init failed
+	fga      FGAChecker // nil makes switch-tenant answer 503
 	registry SessionRegistry
 	mfa      MFAVerifier
 	audit    *audit.Client // optional — emits user.signed_out / user.mfa_completed
@@ -57,9 +57,8 @@ type Handler struct {
 
 // NewHandler constructs a Handler over the given Manager.
 //
-// fga may be nil — dev without OpenFGA degrades the switch-tenant
-// endpoint to "allow any target id", consistent with the rest of the
-// platform-api Phase O/P fallbacks. Never deploy to prod with fga nil.
+// fga may be nil only where switch-tenant is unused: without it the
+// endpoint fails closed with 503 rather than allowing any target id.
 // registry and logger are optional — when nil, the active-sessions UI
 // simply shows no sessions.
 func NewHandler(mgr *Manager, fga FGAChecker) *Handler {
@@ -537,22 +536,27 @@ func (h *Handler) switchTenant(c *gin.Context) {
 	// Authorize the switch against OpenFGA. The `member` relation is
 	// the derived union over all four roles, so any non-empty role on
 	// the target tenant passes.
-	if h.fga != nil {
-		allowed, err := h.fga.CheckMembership(c.Request.Context(), existing.UID, req.TenantID)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error":   "authz_check_failed",
-				"message": "authorization check failed",
-			})
-			return
-		}
-		if !allowed {
-			c.JSON(http.StatusForbidden, gin.H{
-				"error":   "forbidden",
-				"message": "you do not have access to this tenant",
-			})
-			return
-		}
+	if h.fga == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"error":   "authz_unavailable",
+			"message": "authorization is unavailable",
+		})
+		return
+	}
+	allowed, err := h.fga.CheckMembership(c.Request.Context(), existing.UID, req.TenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error":   "authz_check_failed",
+			"message": "authorization check failed",
+		})
+		return
+	}
+	if !allowed {
+		c.JSON(http.StatusForbidden, gin.H{
+			"error":   "forbidden",
+			"message": "you do not have access to this tenant",
+		})
+		return
 	}
 
 	// Mint the new session. Preserve ExpiresAt so a user bouncing

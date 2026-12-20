@@ -154,14 +154,15 @@ func TestDispatch_InvoicePaymentFailed_ActiveToPastDue(t *testing.T) {
 	tenantID, storeID := uuid.New(), uuid.New()
 	testdb.SeedStore(t, db, tenantID, storeID)
 	require.NoError(t, db.Create(&subscription.StoreSubscription{
-		TenantID:         tenantID,
-		StoreID:          storeID,
-		StripeCustomerID: "cus_pf",
-		Plan:             subscription.PlanStarter,
-		Status:           subscription.StatusActive,
+		TenantID:             tenantID,
+		StoreID:              storeID,
+		StripeCustomerID:     "cus_pf",
+		StripeSubscriptionID: ptrStr("sub_plan"),
+		Plan:                 subscription.PlanStarter,
+		Status:               subscription.StatusActive,
 	}).Error)
 
-	payload := []byte(`{"id":"evt_pf","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf"}}}`)
+	payload := []byte(`{"id":"evt_pf","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf","subscription":"sub_plan"}}}`)
 	d := dispatch.New(nil)
 	require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 		EventID: "evt_pf", EventType: "invoice.payment_failed", Payload: payload,
@@ -191,7 +192,7 @@ func TestDispatch_InvoicePaymentFailed_CardTrialToPastDue(t *testing.T) {
 		Status:               subscription.StatusTrialing,
 	}).Error)
 
-	payload := []byte(`{"id":"evt_pf_trial","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf_trial"}}}`)
+	payload := []byte(`{"id":"evt_pf_trial","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf_trial","subscription":"sub_pf_trial"}}}`)
 	d := dispatch.New(nil)
 	require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 		EventID: "evt_pf_trial", EventType: "invoice.payment_failed", Payload: payload,
@@ -624,15 +625,16 @@ func TestDispatch_InvoicePaymentFailed_PersistsHostedInvoiceURL(t *testing.T) {
 	tenantID, storeID := uuid.New(), uuid.New()
 	testdb.SeedStore(t, db, tenantID, storeID)
 	require.NoError(t, db.Create(&subscription.StoreSubscription{
-		TenantID:         tenantID,
-		StoreID:          storeID,
-		StripeCustomerID: "cus_pf_url",
-		Plan:             subscription.PlanStarter,
-		Status:           subscription.StatusActive,
+		TenantID:             tenantID,
+		StoreID:              storeID,
+		StripeCustomerID:     "cus_pf_url",
+		StripeSubscriptionID: ptrStr("sub_plan"),
+		Plan:                 subscription.PlanStarter,
+		Status:               subscription.StatusActive,
 	}).Error)
 
 	stripeURL := "https://invoice.stripe.com/i/acct_123/pf_xxx"
-	payload := []byte(`{"id":"evt_pf_url","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf_url","hosted_invoice_url":"` + stripeURL + `"}}}`)
+	payload := []byte(`{"id":"evt_pf_url","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf_url","subscription":"sub_plan","hosted_invoice_url":"` + stripeURL + `"}}}`)
 	d := dispatch.New(nil)
 	require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 		EventID: "evt_pf_url", EventType: "invoice.payment_failed", Payload: payload,
@@ -656,15 +658,16 @@ func TestDispatch_InvoicePaymentFailed_AbsentURLKeepsExistingValue(t *testing.T)
 	testdb.SeedStore(t, db, tenantID, storeID)
 	existing := "https://invoice.stripe.com/i/acct_123/already_here"
 	require.NoError(t, db.Create(&subscription.StoreSubscription{
-		TenantID:         tenantID,
-		StoreID:          storeID,
-		StripeCustomerID: "cus_pf_nourl",
-		Plan:             subscription.PlanStarter,
-		Status:           subscription.StatusActive,
-		HostedInvoiceURL: &existing,
+		TenantID:             tenantID,
+		StoreID:              storeID,
+		StripeCustomerID:     "cus_pf_nourl",
+		StripeSubscriptionID: ptrStr("sub_plan"),
+		Plan:                 subscription.PlanStarter,
+		Status:               subscription.StatusActive,
+		HostedInvoiceURL:     &existing,
 	}).Error)
 
-	payload := []byte(`{"id":"evt_pf_nourl","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf_nourl"}}}`)
+	payload := []byte(`{"id":"evt_pf_nourl","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf_nourl","subscription":"sub_plan"}}}`)
 	d := dispatch.New(nil)
 	require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 		EventID: "evt_pf_nourl", EventType: "invoice.payment_failed", Payload: payload,
@@ -692,11 +695,12 @@ func TestDispatch_InvoicePaymentFailed_DoesNotStampUpdatedAt(t *testing.T) {
 	tenantID, storeID := uuid.New(), uuid.New()
 	testdb.SeedStore(t, db, tenantID, storeID)
 	require.NoError(t, db.Create(&subscription.StoreSubscription{
-		TenantID:         tenantID,
-		StoreID:          storeID,
-		StripeCustomerID: "cus_pf_noupdate",
-		Plan:             subscription.PlanStarter,
-		Status:           subscription.StatusExpired,
+		TenantID:             tenantID,
+		StoreID:              storeID,
+		StripeCustomerID:     "cus_pf_noupdate",
+		StripeSubscriptionID: ptrStr("sub_plan"),
+		Plan:                 subscription.PlanStarter,
+		Status:               subscription.StatusExpired,
 	}).Error)
 
 	// GORM stamps updated_at on create, so pin it to a known past value with
@@ -708,7 +712,7 @@ func TestDispatch_InvoicePaymentFailed_DoesNotStampUpdatedAt(t *testing.T) {
 	).Error)
 
 	stripeURL := "https://invoice.stripe.com/i/acct_123/pf_noupdate"
-	payload := []byte(`{"id":"evt_pf_noupdate","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf_noupdate","hosted_invoice_url":"` + stripeURL + `"}}}`)
+	payload := []byte(`{"id":"evt_pf_noupdate","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf_noupdate","subscription":"sub_plan","hosted_invoice_url":"` + stripeURL + `"}}}`)
 	d := dispatch.New(nil)
 	require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
 		EventID: "evt_pf_noupdate", EventType: "invoice.payment_failed", Payload: payload,
@@ -722,3 +726,5 @@ func TestDispatch_InvoicePaymentFailed_DoesNotStampUpdatedAt(t *testing.T) {
 	require.True(t, knownPast.Equal(sub.UpdatedAt),
 		"updated_at must not be stamped by the bookkeeping hosted_invoice_url write; got %v want %v", sub.UpdatedAt, knownPast)
 }
+
+func ptrStr(s string) *string { return &s }

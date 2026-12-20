@@ -701,16 +701,17 @@ func (d *Dispatcher) countSkip(reason string) {
 // no SCA challenge" merchant reaches the two emails immediately preceding
 // suspension with no payment link at all.
 //
-// The write is unconditional and happens BEFORE the status transition, so a
-// replay (or an event arriving when the status has already advanced) still
+// For an invoice of the plan subscription the write happens BEFORE the
+// status transition, so a replay (or an event arriving when the status has
+// already advanced) still
 // refreshes the URL. An empty/absent field is left alone rather than blanking
 // a good URL; clearing on success stays where it belongs, in handleInvoicePaid.
 func (d *Dispatcher) handleInvoicePaymentFailed(ctx context.Context, tx *gorm.DB, raw []byte) error {
 	var e struct {
 		Data struct {
 			Object struct {
-				Customer         string `json:"customer"`
-				HostedInvoiceURL string `json:"hosted_invoice_url"`
+				Customer string `json:"customer"`
+				paidInvoice
 			} `json:"object"`
 		} `json:"data"`
 	}
@@ -722,7 +723,20 @@ func (d *Dispatcher) handleInvoicePaymentFailed(ctx context.Context, tx *gorm.DB
 		return errors.New("dispatch: invoice.payment_failed missing customer")
 	}
 
-	// Persist hosted_invoice_url unconditionally so the merchant can always
+	var sub subscription.StoreSubscription
+	if err := tx.WithContext(ctx).Where("stripe_customer_id = ?", customer).First(&sub).Error; err != nil {
+		return fmt.Errorf("dispatch: lookup subscription for %s: %w", customer, err)
+	}
+
+	// Only the store's own plan subscription starts dunning. A failed one-off
+	// add-on invoice (no subscription, or another one) must not suspend the
+	// store, nor replace the plan invoice's payment link.
+	if invoiceSub := e.Data.Object.subscriptionID(); invoiceSub == "" ||
+		sub.StripeSubscriptionID == nil || *sub.StripeSubscriptionID != invoiceSub {
+		return nil
+	}
+
+	// Persist hosted_invoice_url for every plan invoice so the merchant can always
 	// reach the Stripe-hosted payment page the dunning emails link to, even
 	// on event replay.
 	//
@@ -746,11 +760,6 @@ func (d *Dispatcher) handleInvoicePaymentFailed(ctx context.Context, tx *gorm.DB
 		if res.Error != nil {
 			return fmt.Errorf("dispatch: persist hosted_invoice_url: %w", res.Error)
 		}
-	}
-
-	var sub subscription.StoreSubscription
-	if err := tx.WithContext(ctx).Where("stripe_customer_id = ?", customer).First(&sub).Error; err != nil {
-		return fmt.Errorf("dispatch: lookup subscription for %s: %w", customer, err)
 	}
 
 	// A card trial (trialing with a Stripe subscription) fails like active:
@@ -802,7 +811,7 @@ func (d *Dispatcher) handleInvoicePaymentActionRequired(ctx context.Context, tx 
 		return errors.New("dispatch: invoice.payment_action_required missing customer")
 	}
 
-	// Persist hosted_invoice_url unconditionally so the merchant can always
+	// Persist hosted_invoice_url for every plan invoice so the merchant can always
 	// reach the Stripe-hosted payment page, even on event replay.
 	//
 	// Deliberately NOT stamping updated_at here either — same reasoning as

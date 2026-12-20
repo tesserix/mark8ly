@@ -11,8 +11,8 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/billing/dispatch"
-	"github.com/mark8ly/marketplace-api/internal/webhookevents"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
+	"github.com/mark8ly/marketplace-api/internal/webhookevents"
 	"github.com/mark8ly/marketplace-api/pkg/testdb"
 )
 
@@ -70,4 +70,22 @@ func TestDispatch_PaidInvoiceLeavesPaymentActionRequired(t *testing.T) {
 	dispatchEvent(t, db, "evt_par_paid", "invoice.paid",
 		`{"customer":"cus_par_paid","amount_paid":1900,"parent":{"subscription_details":{"subscription":"sub_par_paid"}}}`)
 	require.Equal(t, subscription.StatusActive, statusOf(t, db, storeID).Status)
+}
+
+// A failed one-off add-on invoice (another or no subscription) must not
+// start dunning on the plan.
+func TestDispatch_PaymentFailedOnOtherInvoiceIgnored(t *testing.T) {
+	db := testdb.NewDB(t, "store_subscriptions", "stripe_webhook_events")
+	storeID := seedBilledSub(t, db, "cus_addon_fail", "sub_plan", subscription.StatusActive)
+
+	dispatchEvent(t, db, "evt_addon_none", "invoice.payment_failed", `{"customer":"cus_addon_fail"}`)
+	require.Equal(t, subscription.StatusActive, statusOf(t, db, storeID).Status, "no subscription on the invoice")
+
+	dispatchEvent(t, db, "evt_addon_other", "invoice.payment_failed",
+		`{"customer":"cus_addon_fail","parent":{"subscription_details":{"subscription":"sub_addon"}}}`)
+	require.Equal(t, subscription.StatusActive, statusOf(t, db, storeID).Status, "another subscription's invoice")
+
+	dispatchEvent(t, db, "evt_plan_legacy", "invoice.payment_failed",
+		`{"customer":"cus_addon_fail","subscription":"sub_plan"}`)
+	require.Equal(t, subscription.StatusPastDue, statusOf(t, db, storeID).Status, "legacy top-level subscription field still matches")
 }

@@ -110,7 +110,7 @@ export function UnsavedChangesProvider({
       e.preventDefault();
       e.stopPropagation();
       const url = new URL(anchor.href, window.location.href);
-      setPendingHref(url.pathname + url.search);
+      setPendingHref(url.pathname + url.search + url.hash);
     };
 
     document.addEventListener("click", onClick, true);

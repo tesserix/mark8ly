@@ -148,3 +148,16 @@ describe("UnsavedChangesGuard", () => {
     });
   });
 });
+
+it("preserves the selected search destination after confirming a dirty form", async () => {
+  const { NavigationSearch } = await import("./NavigationSearch");
+  renderWithLinks(<DirtyForm />, <NavigationSearch role="admin" inStoreEnabled />);
+  fireEvent.click(screen.getByRole("button", { name: "Search admin" }));
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "warehouse" } });
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+  expect(dialog()).toBeVisible();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(push).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+  expect(push).toHaveBeenCalledWith("/settings/shipping#warehouses");
+});

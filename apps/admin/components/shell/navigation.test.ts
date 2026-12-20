@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/sell", useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
-import { navigationFor } from "./AdminShell";
+import { navigationFor } from "@/lib/admin-navigation";
 
 const hrefs = (role: Parameters<typeof navigationFor>[0], inStore = true) =>
   navigationFor(role, inStore).flatMap((s) => [s.href, ...(s.children ?? []).map((c) => c.href)]).filter(Boolean);

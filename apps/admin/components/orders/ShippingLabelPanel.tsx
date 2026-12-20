@@ -93,7 +93,37 @@ export function ShippingLabelPanel({
     };
   }, [storeId, orderId]);
 
-  if (!ACTIONABLE_STATUSES.has(orderStatus)) {
+  // Read the stored webhook result only. Polling the carrier here would
+  // multiply provider traffic for every open admin tab.
+  useEffect(() => {
+    if (shipment?.provider !== "shippit" ||
+        ["cancelled", "delivered"].includes(shipment.status)) return;
+    let stopped = false;
+    let pending = false;
+    const refresh = async () => {
+      if (pending || document.visibilityState !== "visible") return;
+      pending = true;
+      try {
+        const next = await getShipmentAction(storeId, orderId);
+        if (!stopped && next?.id === shipment.id && next.status !== shipment.status) {
+          setShipment(current => current === shipment ? next : current);
+        }
+      } catch {
+        // Keep the last known shipment visible until the next successful read.
+      } finally {
+        pending = false;
+      }
+    };
+    const timer = window.setInterval(refresh, 5000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [shipment, storeId, orderId]);
+
+  if (!ACTIONABLE_STATUSES.has(orderStatus) && shipment?.provider !== "shippit") {
     return null;
   }
 
@@ -140,7 +170,7 @@ export function ShippingLabelPanel({
           shipment={shipment}
           onUpdated={setShipment}
           onCleared={() => setShipment(null)}
-          readOnly={readOnly}
+          readOnly={readOnly || !ACTIONABLE_STATUSES.has(orderStatus)}
         />
       </section>
     );

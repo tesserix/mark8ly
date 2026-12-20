@@ -189,6 +189,10 @@ func (c *ShippitCarrier) request(ctx context.Context, method, path string, paylo
 	if err != nil {
 		return err
 	}
+	return decodeShippitResponse(data, target)
+}
+
+func decodeShippitResponse(data []byte, target any) error {
 	var envelope struct {
 		Response json.RawMessage `json:"response"`
 		Error    json.RawMessage `json:"error"`

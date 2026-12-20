@@ -196,8 +196,8 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
           }
           seenKey = nextKey;
           setEvents(nextTimeline);
-          setShipment(nextShipment);
         }
+        setShipment(nextShipment);
       } catch {
         // Transient network error — next tick will retry.
       }

@@ -40,7 +40,7 @@ func newTestRouter(loader *Loader, sender TestSender) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	internal := r.Group("/internal")
-	NewHandler(loader, sender).Register(internal)
+	NewHandler(loader, sender).Register(internal, "")
 	return r
 }
 

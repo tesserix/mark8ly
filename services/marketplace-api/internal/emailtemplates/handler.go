@@ -3,9 +3,8 @@ package emailtemplates
 // handler.go — internal HTTP surface for the templates registry.
 //
 // Mounted under /internal alongside the rest of marketplace-api's
-// internal endpoints. Cluster network policy + istio AuthorizationPolicy
-// restrict who can hit /internal so we don't duplicate auth at the
-// handler level (matches existing convention).
+// internal endpoints, behind the shared internal secret (X-Internal-Auth).
+// The istio policy this once relied on does not exist on AWS.
 //
 // Endpoints:
 //
@@ -35,6 +34,8 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/mark8ly/marketplace-api/internal/auth"
 )
 
 // TestSender is the minimal contract needed to deliver a test email.
@@ -56,8 +57,8 @@ func NewHandler(loader *Loader, sender TestSender) *Handler {
 }
 
 // Register mounts the routes under the given internal group.
-func (h *Handler) Register(internal *gin.RouterGroup) {
-	g := internal.Group("/templates")
+func (h *Handler) Register(internal *gin.RouterGroup, internalSecret string) {
+	g := internal.Group("/templates", auth.InternalSecretAuth(internalSecret))
 	g.POST("/refresh", h.refresh)
 	g.POST("/:key/test", h.testSend)
 }

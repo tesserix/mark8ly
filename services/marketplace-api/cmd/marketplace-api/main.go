@@ -3366,12 +3366,12 @@ func main() {
 			r.POST("/pubsub/merchant-push", pubsubPushHandler)
 		}
 		if vendorHandler != nil {
-			vendorHandler.RegisterRoutes(r.Group("/internal"))
+			vendorHandler.RegisterRoutes(r.Group("/internal"), cfg.InternalAuthSecret)
 		}
 		// Email templates registry (B1f) — refresh + test-send.
-		templateHandler.Register(r.Group("/internal"))
+		templateHandler.Register(r.Group("/internal"), cfg.InternalAuthSecret)
 		// Super-admin domain re-verify + cert-refresh actions.
-		internalDomainsHandler.Register(r.Group("/internal"))
+		internalDomainsHandler.Register(r.Group("/internal"), cfg.InternalAuthSecret)
 		// Mirror of platform_api.stores so admin/storefront slug lookups
 		// don't cross-service-call platform-api on every request. Called
 		// by platform-api at onboarding completion (parallel to
@@ -3548,16 +3548,16 @@ func main() {
 				engine.POST("/pubsub/merchant-push", pubsubPushHandler)
 			}
 			if vendorHandler != nil {
-				vendorHandler.RegisterRoutes(engine.Group("/internal"))
+				vendorHandler.RegisterRoutes(engine.Group("/internal"), cfg.InternalAuthSecret)
 			}
 			// Email templates registry (B1f) — refresh + test-send.
 			// Admin-only because tesserix-home authors templates and
 			// pings exactly one URL per database. Storefront's loader
 			// ages its cache out via the 5-min TTL, which is acceptable
 			// for runtime sends.
-			templateHandler.Register(engine.Group("/internal"))
+			templateHandler.Register(engine.Group("/internal"), cfg.InternalAuthSecret)
 			// Super-admin domain re-verify + cert-refresh actions.
-			internalDomainsHandler.Register(engine.Group("/internal"))
+			internalDomainsHandler.Register(engine.Group("/internal"), cfg.InternalAuthSecret)
 			// Mirror of platform_api.stores. See main mode-Both branch
 			// above for context. Admin engine only — storefront never
 			// writes stores.

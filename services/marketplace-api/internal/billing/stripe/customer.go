@@ -25,7 +25,7 @@ type CreateCustomerInput struct {
 func CreateCustomer(ctx context.Context, c *Client, in CreateCustomerInput) (*Customer, error) {
 	params := &sdk.CustomerCreateParams{}
 	params.Context = ctx
-	params.IdempotencyKey = sdk.String(CustomerIdempotencyKey(in.StoreID))
+	params.IdempotencyKey = sdk.String(CustomerIdempotencyKey(in.StoreID, in.Email, in.Name, in.Country))
 	if in.Email != "" {
 		params.Email = sdk.String(in.Email)
 	}

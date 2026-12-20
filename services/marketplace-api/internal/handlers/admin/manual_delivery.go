@@ -29,6 +29,9 @@ func automatedDeliveryDisabled(c *gin.Context, enabled bool) bool {
 var errManualDelivery = errors.New("automated delivery is disabled; arrange delivery manually")
 
 func safeCarrierFailure(err error) string {
+	if errors.Is(err, shipping.ErrShippitLabelPending) {
+		return "Shippit is preparing the label. Retry this order with the same service in a moment."
+	}
 	if errors.Is(err, shipping.ErrCarrierAuthentication) {
 		return "Your delivery account could not be authenticated. Check its API key in Shipping settings."
 	}

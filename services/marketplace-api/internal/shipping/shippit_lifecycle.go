@@ -153,6 +153,8 @@ func (c *ShippitCarrier) GetTracking(ctx context.Context, id string) (*Tracking,
 	return &Tracking{TrackingNumber: id, Status: status, Events: events}, nil
 }
 
+var ErrShippitLabelPending = errors.New("shippit: label still processing")
+
 type shippitLabel struct {
 	QualifiedURL string `json:"qualified_url"`
 	Order        struct {
@@ -170,8 +172,21 @@ func (c *ShippitCarrier) label(ctx context.Context, id string, requireIdentity b
 	if !shippitID.MatchString(id) {
 		return "", errors.New("shippit: invalid shipment identifier")
 	}
-	if err := c.request(ctx, http.MethodGet, "/orders/"+id+"/label", nil, &out); err != nil {
-		return "", err
+	// Retry only the existing label lookup. An uncertain creation or booking
+	// must never be replayed as part of this wait.
+	for attempt := 0; ; attempt++ {
+		err := c.request(ctx, http.MethodGet, "/orders/"+id+"/label", nil, &out)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, ErrShippitLabelPending) || attempt >= 3 {
+			return "", err
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(500 * time.Millisecond << attempt):
+		}
 	}
 	if (requireIdentity || out.Order.TrackingNumber != "") && out.Order.TrackingNumber != id {
 		return "", errors.New("shippit: label identity mismatch")

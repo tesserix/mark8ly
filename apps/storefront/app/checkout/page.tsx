@@ -15,6 +15,7 @@ import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
 import { HoldCountdown } from "@/components/HoldCountdown";
 import { useCart } from "@/components/CartProvider";
+import { ORDERS_PAUSED_MESSAGE, OrdersPausedNotice, useOrdersAccepting } from "@/components/OrdersPausedNotice";
 import { StorefrontNav } from "@/components/StorefrontNav";
 import { SelectMenu } from "@/components/forms/SelectMenu";
 import type { State } from "@/lib/api/platform-api";
@@ -34,6 +35,7 @@ import {
   fetchTaxPreview,
   submitCheckout,
   isOutOfStock,
+  isNotAcceptingOrders,
   type PaymentMethod,
   type ShippingOption,
   type ShippingRate,
@@ -161,6 +163,7 @@ function formatPrice(amount: number, currencyCode: string): string {
 export default function CheckoutPage() {
   const router = useRouter();
   const { storeSlug, items, subtotal, count, clear, holdExpiresAt } = useCart();
+  const accepting = useOrdersAccepting(storeSlug);
   // Re-signed on render: the URLs are short-lived and uncacheable, so the
   // review shows the buyer their own artwork rather than a dead link
   // (#966). One request for the whole order summary.
@@ -253,7 +256,7 @@ export default function CheckoutPage() {
         : `Re-upload the photos for the ${expiredLines} items marked in your order summary`,
     );
   }
-  const canSubmit = submitBlockers.length === 0 && !submitting;
+  const canSubmit = submitBlockers.length === 0 && !submitting && accepting;
 
   // Fetch payment methods on mount
   useEffect(() => {
@@ -576,6 +579,12 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (isNotAcceptingOrders(result)) {
+      setError(ORDERS_PAUSED_MESSAGE);
+      setSubmitting(false);
+      return;
+    }
+
     if (!result) {
       setError("Something went wrong placing your order. Please try again.");
       toast({
@@ -788,6 +797,8 @@ export default function CheckoutPage() {
         <h1 className="mt-4 font-[family-name:var(--storefront-heading-font,var(--font-source-serif))] text-3xl text-[color:var(--storefront-text,var(--ink-900))]">
           Checkout
         </h1>
+
+        {!accepting ? <OrdersPausedNotice /> : null}
 
         {/* #232 — how long these items stay reserved. Renders nothing when
             there is no hold, which is a normal state. */}

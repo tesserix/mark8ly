@@ -11,6 +11,7 @@ import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
 import { StorefrontNav } from "@/components/StorefrontNav";
+import { OrdersPausedNotice, useOrdersAccepting } from "@/components/OrdersPausedNotice";
 import {
   PersonalisationSummary,
   hasExpiredUpload,
@@ -23,6 +24,7 @@ export default function CartPage() {
   // One request for the whole cart, re-signed on render because the URLs
   // expire in minutes and cannot be stored alongside the line (#966).
   const previews = usePersonalisationPreviews(storeSlug, items);
+  const accepting = useOrdersAccepting(storeSlug);
   const blockedLines = items.filter((i) => hasExpiredUpload(i.personalisation, previews)).length;
 
   return (
@@ -76,6 +78,8 @@ export default function CartPage() {
                   withheld, because the server will reject the whole cart
                   for one expired upload and a failed payment attempt is a
                   worse way to find that out. */}
+              {!accepting ? <OrdersPausedNotice /> : null}
+
               {blockedLines > 0 ? (
                 <p
                   role="status"
@@ -88,7 +92,7 @@ export default function CartPage() {
               ) : null}
 
               <div className="mt-6 flex items-center gap-4">
-                {blockedLines > 0 ? (
+                {blockedLines > 0 || !accepting ? (
                   <span
                     aria-disabled="true"
                     className="cursor-not-allowed rounded-md bg-[color:var(--storefront-accent,var(--ink-900))] px-6 py-3 text-sm font-medium text-[color:var(--storefront-on-accent,var(--paper-200))] opacity-40"

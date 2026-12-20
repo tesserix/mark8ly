@@ -34,6 +34,18 @@ export const subscriptionStatusSchema = z.enum([
 
 export type SubscriptionStatus = z.infer<typeof subscriptionStatusSchema>
 
+/** Escalation phase computed server-side (billing/gate); the UI never re-derives it. */
+export const billingGateSchema = z.object({
+  phase: z.enum(['ok', 'notice', 'warning', 'urgent', 'read_only']),
+  days_left: z.number().int().default(0),
+  ends_at: z.string().optional(),
+  accepts_orders: z.boolean(),
+})
+
+export type BillingGate = z.infer<typeof billingGateSchema>
+
+const OPEN_GATE: BillingGate = { phase: 'ok', days_left: 0, accepts_orders: true }
+
 // ---------------------------------------------------------------------------
 // GET /api/v1/admin/stores/:storeId/subscription
 // ---------------------------------------------------------------------------
@@ -107,6 +119,8 @@ export const subscriptionResponseSchema = z.object({
     .enum(['pick_plan', 'add_card', 'billing_imminent', 'all_set'])
     .nullable()
     .optional(),
+
+  billing_gate: billingGateSchema.default(OPEN_GATE),
 
   // ─── Plan feature gating (plangate.AllFeatureLimits) ───────────────────
   // The admin UI uses these maps to disable gated controls and render
@@ -205,6 +219,7 @@ export interface CurrentPlan {
   daysRemainingInTrial: number | null
   /** UI banner state — null hides the banner. */
   trialCTA: TrialCTA | null
+  billingGate: BillingGate
   /** Whether a default payment method is on file in Stripe. */
   hasDefaultPaymentMethod: boolean
   nextInvoiceAmountMinor: number | null
@@ -270,6 +285,7 @@ export function toCurrentPlan(raw: SubscriptionResponse): CurrentPlan {
     trialEndsAt: raw.trial_ends_at ?? null,
     daysRemainingInTrial: raw.days_remaining_in_trial ?? null,
     trialCTA: raw.trial_cta ?? null,
+    billingGate: raw.billing_gate,
     hasDefaultPaymentMethod: raw.has_default_payment_method,
     nextInvoiceAmountMinor: raw.next_invoice_amount_minor ?? null,
     paymentMethodType:

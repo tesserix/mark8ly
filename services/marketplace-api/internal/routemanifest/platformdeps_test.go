@@ -3,6 +3,7 @@ package routemanifest_test
 import (
 	"context"
 	"encoding/json"
+	"github.com/mark8ly/marketplace-api/internal/billing/gate"
 	"log/slog"
 	"testing"
 	"time"
@@ -324,6 +325,12 @@ func platformDeps(t *testing.T) platformadmin.Deps {
 type stubCountryLister struct{}
 
 func (stubCountryLister) ListSupported(*gin.Context) { panic(notCalled) }
+
+type stubOrdersGate struct{}
+
+func (stubOrdersGate) Gate(context.Context, uuid.UUID, uuid.UUID) (gate.Gate, error) {
+	panic(notCalled)
+}
 
 type stubCustomerProfileService struct{}
 

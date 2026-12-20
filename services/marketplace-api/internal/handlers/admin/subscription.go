@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/mark8ly/marketplace-api/internal/audit"
+	"github.com/mark8ly/marketplace-api/internal/billing/gate"
 	billingstripe "github.com/mark8ly/marketplace-api/internal/billing/stripe"
 	"github.com/mark8ly/marketplace-api/internal/billing/trial"
 	"github.com/mark8ly/marketplace-api/internal/plangate"
@@ -87,6 +88,9 @@ type SubscriptionResponse struct {
 	DaysRemainingInTrial    *int    `json:"days_remaining_in_trial,omitempty"`
 	TrialCTA                *string `json:"trial_cta,omitempty"`
 
+	// BillingGate is the escalation phase for the banner and the order gate.
+	BillingGate gate.Gate `json:"billing_gate"`
+
 	// FeatureLimits is the JSON-ready snapshot of the per-plan limits for
 	// the current plan — see plangate.AllFeatureLimits. Sentinel values:
 	// -1 = Unlimited, -2 = Negotiated, 0 = Disabled, otherwise the numeric
@@ -127,9 +131,15 @@ func toSubscriptionResponse(s subscription.StoreSubscription) SubscriptionRespon
 		t := s.CurrentPeriodEnd.Format("2006-01-02T15:04:05Z")
 		resp.CurrentPeriodEnd = &t
 	}
-	enrichTrialBanner(&resp, s, time.Now().UTC())
+	now := time.Now().UTC()
+	enrichTrialBanner(&resp, s, now)
+	enrichBillingGate(&resp, s, now)
 	enrichFeatureLimits(&resp, s.Plan)
 	return resp
+}
+
+func enrichBillingGate(resp *SubscriptionResponse, s subscription.StoreSubscription, now time.Time) {
+	resp.BillingGate = gate.Compute(s.Status, trial.EndsAt(s), s.HasDefaultPaymentMethod, now)
 }
 
 // enrichFeatureLimits populates FeatureLimits and MinPlanForFeature on resp

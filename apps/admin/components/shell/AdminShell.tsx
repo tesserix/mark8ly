@@ -51,6 +51,8 @@ import { StoreSwitcher } from "./StoreSwitcher";
 import { NavigationSearch } from "./NavigationSearch";
 import { NotificationBell } from "./NotificationBell";
 import { BannerStack } from "./banners/BannerStack";
+import { BillingGateFooter } from "./BillingGateFooter";
+import { ReadOnlyLock } from "./ReadOnlyLock";
 import { PlatformAnnouncementBanner } from "./banners/PlatformAnnouncementBanner";
 
 /**
@@ -296,9 +298,12 @@ function AdminShellFrame({
           <div className="mx-auto w-full max-w-6xl">
             {/* Wraps the content, not the chrome, but the click listener is
                 on document — so sidebar and topbar links are guarded too. */}
-            <UnsavedChangesProvider>{children}</UnsavedChangesProvider>
+            <UnsavedChangesProvider>
+              {currentStoreId ? <ReadOnlyLock storeId={currentStoreId}>{children}</ReadOnlyLock> : children}
+            </UnsavedChangesProvider>
           </div>
         </main>
+        {currentStoreId && <BillingGateFooter storeId={currentStoreId} />}
       </SidebarInset>
     </>
   );

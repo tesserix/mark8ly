@@ -501,6 +501,7 @@
         "GET /api/v1/storefront/stores/:storeSlug/loyalty/me",
         "GET /api/v1/storefront/stores/:storeSlug/loyalty/program",
         "GET /api/v1/storefront/stores/:storeSlug/my-orders/:email/:order_token",
+        "GET /api/v1/storefront/stores/:storeSlug/ordering-status",
         "GET /api/v1/storefront/stores/:storeSlug/orders/:id",
         "GET /api/v1/storefront/stores/:storeSlug/orders/:id/returns",
         "GET /api/v1/storefront/stores/:storeSlug/pages",

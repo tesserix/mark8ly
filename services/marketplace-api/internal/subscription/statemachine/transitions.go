@@ -88,7 +88,7 @@ var transitionTable = map[subscription.SubscriptionStatus]map[subscription.Subsc
 	},
 	subscription.StatusExpired: {
 		subscription.StatusActive:      {SeverityInfo, ActorSystem, "§17.2 expired → active (card re-added; invoice.paid / keep-store checkout webhook)"},
-		subscription.StatusStoreClosed: {SeverityWarning, ActorSystem, "§17.2 expired → store_closed (day 14 post-expiry)"},
+		subscription.StatusStoreClosed: {SeverityWarning, ActorSystem, "§17.2 expired → store_closed (180 days post-expiry)"},
 	},
 	subscription.StatusStoreClosed: {
 		subscription.StatusActive:            {SeverityInfo, ActorSystem, "§17.2 store_closed → active (card re-added; invoice.paid / keep-store checkout webhook)"},

@@ -3,11 +3,12 @@ package readonly
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/mark8ly/marketplace-api/internal/billing/gate"
 	"github.com/mark8ly/marketplace-api/internal/subscription"
-	"github.com/mark8ly/marketplace-api/internal/subscription/statemachine"
 )
 
 // Config wires RequireActive into the admin router.
@@ -30,35 +31,34 @@ func RequireActive(cfg Config) gin.HandlerFunc {
 		cfg.Allowlist = DefaultAllowlist
 	}
 
-	return func(c *gin.Context) {
-		raw, ok := c.Get(cfg.StatusContextKey)
+	resolve := func(c *gin.Context) (gate.Gate, bool, error) {
+		status, ok := statusFrom(c, cfg.StatusContextKey)
 		if !ok {
-			c.Next()
-			return
+			return gate.Gate{}, false, nil
 		}
-		status, _ := raw.(subscription.SubscriptionStatus)
-
-		if !statemachine.IsReadOnly(status) {
-			c.Next()
-			return
-		}
-		if routeAllowed(c, cfg.Allowlist) {
-			c.Next()
-			return
-		}
-
-		// `message` is part of the shape every admin client expects
-		// (apps/admin ApiError is {error, message, details?}). Omitting it
-		// made every one of the 23 server-side fetch helpers render
-		// `402: unknown error`, because they read errBody?.message and
-		// fell back. The status stays a separate machine-readable field;
-		// the message is for the human reading a log or a toast.
-		c.AbortWithStatusJSON(http.StatusPaymentRequired, gin.H{
-			"error":   "subscription_inactive",
-			"status":  string(status),
-			"message": readOnlyMessage(status),
-		})
+		return gate.Compute(status, time.Time{}, false, time.Time{}), true, nil
 	}
+	refuse := gate.Refusal{
+		Status: http.StatusPaymentRequired,
+		// `message` is part of the shape every admin client expects
+		// (apps/admin ApiError is {error, message, details?}); omitting it
+		// rendered every fetch helper's failure as `402: unknown error`.
+		Body: func(c *gin.Context, _ gate.Gate) any {
+			status, _ := statusFrom(c, cfg.StatusContextKey)
+			return gin.H{"error": "subscription_inactive", "status": string(status), "message": readOnlyMessage(status)}
+		},
+	}
+	exempt := func(c *gin.Context) bool { return routeAllowed(c, cfg.Allowlist) }
+	return gate.Guard(resolve, refuse, exempt, nil)
+}
+
+func statusFrom(c *gin.Context, key string) (subscription.SubscriptionStatus, bool) {
+	raw, ok := c.Get(key)
+	if !ok {
+		return "", false
+	}
+	status, _ := raw.(subscription.SubscriptionStatus)
+	return status, true
 }
 
 func routeAllowed(c *gin.Context, allowlist []AllowedRoute) bool {

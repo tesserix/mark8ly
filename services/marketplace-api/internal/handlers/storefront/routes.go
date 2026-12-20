@@ -28,6 +28,7 @@ type Deps struct {
 	GiftCardHandler        *GiftCardStorefrontHandler
 	LoyaltyHandler         *LoyaltyHandler
 	SlugCache              *stores.SlugCache
+	OrdersGate             OrdersGateSource
 	StorefrontKey          string
 	CountryHandler         CountryLister // optional — set when country handler is wired
 	// C1 customer auth.
@@ -89,6 +90,7 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 	// AFTER checkout was registered (gin's Use is not retroactive), which
 	// silently dropped the customer id on every order and left /account/
 	// orders empty even for completed purchases.
+	ordersGate := RequireOrdersOpen(deps.OrdersGate, deps.Logger)
 	middlewares := []gin.HandlerFunc{keyMW, storeMW}
 	if deps.CustomerService != nil {
 		middlewares = append(middlewares,
@@ -138,9 +140,9 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 		// Checkout — use extended handler (with payment/tax/shipping) if
 		// available, fall back to the simple M5 checkout.
 		if deps.CheckoutExtHandler != nil {
-			group.POST("/checkout", deps.CheckoutExtHandler.Checkout)
+			group.POST("/checkout", ordersGate, deps.CheckoutExtHandler.Checkout)
 		} else if deps.CheckoutHandler != nil {
-			group.POST("/checkout", deps.CheckoutHandler.Checkout)
+			group.POST("/checkout", ordersGate, deps.CheckoutHandler.Checkout)
 		}
 
 		// Payment methods and shipping rates for checkout UI.
@@ -206,6 +208,7 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 				deps.GiftCardHandler.CheckBalance)
 			group.POST("/gift-cards/purchase",
 				ratelimit.PerIP(0.083, 5), // ~5 req/min
+				ordersGate,
 				deps.GiftCardHandler.Purchase)
 		}
 
@@ -220,6 +223,8 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 				ratelimit.PerIP(0.083, 5), // ~5 req/min
 				deps.ReviewsHandler.SubmitGuestReview)
 		}
+
+		group.GET("/ordering-status", OrdersStatus(deps.OrdersGate, deps.Logger))
 
 		// Branding — B1. Public, cached, no auth.
 		if deps.BrandingHandler != nil {

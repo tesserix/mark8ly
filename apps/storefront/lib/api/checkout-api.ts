@@ -309,6 +309,21 @@ export interface Order {
 // API functions
 // ---------------------------------------------------------------------------
 
+/** True unless the store has paused ordering; any failure reads as open. */
+export async function fetchOrderingStatus(storeSlug: string): Promise<boolean> {
+  const url = IS_BROWSER
+    ? proxyUrl("ordering-status", storeSlug)
+    : `${storeUrl(storeSlug)}/ordering-status`;
+  try {
+    const res = await fetch(url, { headers: commonHeaders(), cache: "no-store" });
+    if (!res.ok) return true;
+    const body = (await res.json()) as { accepts_orders?: boolean };
+    return body.accepts_orders !== false;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Lists available payment methods for a store.
  */
@@ -451,7 +466,16 @@ export interface CheckoutOutOfStock {
   variantId?: string;
 }
 
-export type CheckoutOutcome = CheckoutResult | CheckoutOutOfStock | null;
+/** The store's subscription is read-only, so it cannot take orders (403 store_not_accepting_orders). */
+export interface CheckoutNotAcceptingOrders {
+  notAcceptingOrders: true;
+}
+
+export type CheckoutOutcome = CheckoutResult | CheckoutOutOfStock | CheckoutNotAcceptingOrders | null;
+
+export function isNotAcceptingOrders(o: CheckoutOutcome): o is CheckoutNotAcceptingOrders {
+  return o !== null && (o as CheckoutNotAcceptingOrders).notAcceptingOrders === true;
+}
 
 export function isOutOfStock(o: CheckoutOutcome): o is CheckoutOutOfStock {
   return o !== null && (o as CheckoutOutOfStock).outOfStock === true;
@@ -487,6 +511,10 @@ export async function submitCheckout(
         return { outOfStock: true };
       }
       return { outOfStock: true };
+    }
+    if (res.status === 403) {
+      const parsed = (await res.json().catch(() => null)) as { error?: string } | null;
+      return parsed?.error === "store_not_accepting_orders" ? { notAcceptingOrders: true } : null;
     }
     if (!res.ok) return null;
     return (await res.json()) as CheckoutResult;

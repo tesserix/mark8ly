@@ -25,3 +25,11 @@ A provider flag controls which stores may connect an account. Each owner or admi
 2. Review the exact tested commit and Australian provider flags. Shippit currently has a single-store staging guard. Do not copy its key, callback or test configuration into production. Live support needs a separate live connection and production webhook for each participating store.
 3. After explicit production approval, use **Promote production** for the verified development commit and obtain the required environment review. Check an existing and a newly onboarded Australian store as owner, plus a non-Australian store and a role without setup permission.
 4. Each participating store verifies its own live pickup and credentials. Confirm quotes before any separately authorized paid booking. Keep unrelated countries and delivery methods unchanged. India is outside this Australian rollout.
+
+## Tracking a Shippit parcel
+
+1. In **Settings → Shipping**, confirm the correct store, pickup and Shippit connection. Choose **Set up tracking updates** and confirm that the webhook is configured.
+2. In **Orders**, open the booked order and check the courier and tracking number. **Ready for courier pickup** means the parcel is awaiting collection by the courier. The buyer should wait for the next scan.
+3. The buyer opens their order confirmation link and checks the shipment above the timeline. The tracking number opens the carrier tracking page. Neither browser needs the merchant API key.
+4. When a webhook arrives, Mark8ly verifies the connection and order reference and reads the order and `GET /api/3/orders/{tracking_number}/tracking` over HTTPS from the server. Both visible order pages poll Mark8ly every five seconds. The background sync also checks open shipments. Timing depends on the carrier scan and webhook delivery.
+5. If a scan appears late, use **Refresh tracking** on the existing shipment. Compare its latest status with the tracking page. Do not book again. The timeline records new mapped transitions, including pickup readiness and shipment cancellation. It does not replay older scans or display every provider message. A shipment cancellation does not cancel the customer order.

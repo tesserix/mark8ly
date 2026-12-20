@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
+	"github.com/mark8ly/marketplace-api/internal/order"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/stretchr/testify/require"
@@ -131,4 +132,32 @@ func TestShippitWebhookRegistrationAndAuthenticatedRefresh(t *testing.T) {
 	var after shipping.ShipmentRecord
 	require.NoError(t, db.First(&after, rec.ID).Error)
 	require.Equal(t, "in_transit", after.Status)
+}
+
+func TestShippitPickupTimelineIsAtomicAndDeduplicated(t *testing.T) {
+	db := shippitTestTx(t)
+	require.NoError(t, db.AutoMigrate(&shipping.ShipmentRecord{}, &order.OrderEvent{}))
+	rec := shipping.ShipmentRecord{ID: uuid.New(), TenantID: uuid.New(), StoreID: uuid.New(), OrderID: uuid.New(), Carrier: "shippit", TrackingNumber: "PPtest", Status: "pending", ShipFrom: datatypes.JSON(`{}`), ShipTo: datatypes.JSON(`{}`)}
+	require.NoError(t, db.Create(&rec).Error)
+	stale := rec
+	h := &ShipmentsHandler{db: db}
+	tracking := &shipping.Tracking{Status: "ready_for_pickup", Events: []shipping.TrackingEvent{{Description: "untrusted carrier text"}}}
+	require.NoError(t, db.Exec("ALTER TABLE order_events ADD CONSTRAINT simulate_failure CHECK (false)").Error)
+	changed, err := h.AdvanceShipmentFromTracking(t.Context(), &rec, tracking)
+	require.Error(t, err)
+	require.False(t, changed)
+	require.Equal(t, "pending", rec.Status)
+	require.NoError(t, db.Exec("ALTER TABLE order_events DROP CONSTRAINT simulate_failure").Error)
+	changed, err = h.AdvanceShipmentFromTracking(t.Context(), &rec, tracking)
+	require.NoError(t, err)
+	require.True(t, changed)
+	changed, err = h.AdvanceShipmentFromTracking(t.Context(), &stale, tracking)
+	require.NoError(t, err)
+	require.False(t, changed)
+	var events []order.OrderEvent
+	require.NoError(t, db.Where("order_id=?", rec.OrderID).Find(&events).Error)
+	require.Len(t, events, 1)
+	require.Equal(t, "shipment_ready_for_pickup", events[0].Kind)
+	require.Contains(t, string(events[0].Payload), "Ready for courier pickup")
+	require.NotContains(t, string(events[0].Payload), "untrusted")
 }

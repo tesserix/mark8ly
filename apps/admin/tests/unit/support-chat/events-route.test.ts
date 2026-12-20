@@ -32,7 +32,7 @@ describe("GET /api/support-chat/events", () => {
 
   it("resumes from Last-Event-ID in preference to the query cursor", async () => {
     await GET(req(`chat=${CHAT}&after=3`, { "last-event-id": "41" }));
-    expect(events).toHaveBeenCalledWith({ tenantId: "t-1", userId: "u-1" }, CHAT, 41, 20, expect.anything());
+    expect(events).toHaveBeenCalledWith({ tenantId: "t-1", userId: "u-1" }, CHAT, 41, 15, expect.anything());
   });
 
   it("answers one SSE frame carrying the cursor as the event id", async () => {

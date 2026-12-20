@@ -683,7 +683,8 @@ func (d *Dispatcher) countSkip(reason string) {
 }
 
 // handleInvoicePaymentFailed routes invoice.payment_failed through the state
-// machine. Valid From states per §17.2: active, payment_action_required.
+// machine. Valid From states per §17.2: active, payment_action_required, and
+// trialing for a card trial whose first charge failed.
 // Idempotent replays where the status has already advanced are silently
 // dropped via ErrCASConflict.
 //
@@ -747,7 +748,11 @@ func (d *Dispatcher) handleInvoicePaymentFailed(ctx context.Context, tx *gorm.DB
 		return fmt.Errorf("dispatch: lookup subscription for %s: %w", customer, err)
 	}
 
-	if sub.Status != subscription.StatusActive && sub.Status != subscription.StatusPaymentActionRequired {
+	// A card trial (trialing with a Stripe subscription) fails like active:
+	// its first charge at trial end, and the trial expiry cron skips it.
+	cardTrial := sub.Status == subscription.StatusTrialing &&
+		sub.StripeSubscriptionID != nil && *sub.StripeSubscriptionID != ""
+	if sub.Status != subscription.StatusActive && sub.Status != subscription.StatusPaymentActionRequired && !cardTrial {
 		// Already past_due or beyond — idempotent replay, no-op.
 		return nil
 	}

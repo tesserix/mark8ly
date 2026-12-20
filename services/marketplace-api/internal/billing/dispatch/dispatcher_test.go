@@ -172,6 +172,61 @@ func TestDispatch_InvoicePaymentFailed_ActiveToPastDue(t *testing.T) {
 	require.Equal(t, subscription.StatusPastDue, sub.Status)
 }
 
+// TestDispatch_InvoicePaymentFailed_CardTrialToPastDue: the first charge of a
+// card trial fails at trial end while the row is still trialing. The trial
+// expiry cron skips rows with a Stripe subscription, so unless the webhook
+// moves it to past_due the store stays open unpaid.
+func TestDispatch_InvoicePaymentFailed_CardTrialToPastDue(t *testing.T) {
+	db := testdb.NewDB(t, "store_subscriptions", "stripe_webhook_events")
+
+	tenantID, storeID := uuid.New(), uuid.New()
+	testdb.SeedStore(t, db, tenantID, storeID)
+	stripeSub := "sub_pf_trial"
+	require.NoError(t, db.Create(&subscription.StoreSubscription{
+		TenantID:             tenantID,
+		StoreID:              storeID,
+		StripeCustomerID:     "cus_pf_trial",
+		StripeSubscriptionID: &stripeSub,
+		Plan:                 subscription.PlanStarter,
+		Status:               subscription.StatusTrialing,
+	}).Error)
+
+	payload := []byte(`{"id":"evt_pf_trial","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf_trial"}}}`)
+	d := dispatch.New(nil)
+	require.NoError(t, d.Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
+		EventID: "evt_pf_trial", EventType: "invoice.payment_failed", Payload: payload,
+	}))
+
+	var sub subscription.StoreSubscription
+	require.NoError(t, db.Where("store_id=?", storeID).First(&sub).Error)
+	require.Equal(t, subscription.StatusPastDue, sub.Status)
+}
+
+// A card-less trial has no Stripe subscription to bill, so a stray
+// payment_failed for its customer must not start dunning.
+func TestDispatch_InvoicePaymentFailed_CardlessTrialStaysTrialing(t *testing.T) {
+	db := testdb.NewDB(t, "store_subscriptions", "stripe_webhook_events")
+
+	tenantID, storeID := uuid.New(), uuid.New()
+	testdb.SeedStore(t, db, tenantID, storeID)
+	require.NoError(t, db.Create(&subscription.StoreSubscription{
+		TenantID:         tenantID,
+		StoreID:          storeID,
+		StripeCustomerID: "cus_pf_cardless",
+		Plan:             subscription.PlanStarter,
+		Status:           subscription.StatusTrialing,
+	}).Error)
+
+	payload := []byte(`{"id":"evt_pf_cardless","type":"invoice.payment_failed","data":{"object":{"customer":"cus_pf_cardless"}}}`)
+	require.NoError(t, dispatch.New(nil).Dispatch(context.Background(), db, webhookevents.StripeWebhookEvent{
+		EventID: "evt_pf_cardless", EventType: "invoice.payment_failed", Payload: payload,
+	}))
+
+	var sub subscription.StoreSubscription
+	require.NoError(t, db.Where("store_id=?", storeID).First(&sub).Error)
+	require.Equal(t, subscription.StatusTrialing, sub.Status)
+}
+
 // TestDispatch_InvoicePaymentActionRequired_PersistsHostedInvoiceURL verifies
 // that dispatching invoice.payment_action_required with a hosted_invoice_url
 // saves the URL on the subscription row.

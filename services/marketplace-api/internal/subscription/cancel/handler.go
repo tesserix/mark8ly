@@ -28,6 +28,9 @@ type cancelRequest struct {
 	// AcceptSaveOffer true triggers the save-offer reversal branch:
 	// cancel_scheduled → active, with a best-effort prospective discount.
 	AcceptSaveOffer bool `json:"accept_save_offer"`
+	// RestoreOnly with AcceptSaveOffer undoes the cancellation without the
+	// save-offer discount (the billing page's Restore button).
+	RestoreOnly bool `json:"restore_only"`
 }
 
 // Cancel handles POST /admin/stores/:storeId/subscription/cancel.
@@ -57,6 +60,7 @@ func (h *Handler) Cancel(c *gin.Context) {
 		Actor:           actor,
 		SurveyReason:    req.SurveyReason,
 		AcceptSaveOffer: req.AcceptSaveOffer,
+		RestoreOnly:     req.RestoreOnly,
 	})
 	if err != nil {
 		mapCancelErr(c, err, h.logger)

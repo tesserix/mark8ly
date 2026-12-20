@@ -126,6 +126,20 @@ describe('revertCancellation', () => {
     expect(receivedBody).toEqual({ accept_save_offer: true })
   })
 
+  it('restoreOnly asks for the cancellation to be undone without the discount', async () => {
+    let receivedBody: Record<string, unknown> | null = null
+    server.use(
+      http.post(CANCEL_PATH, async ({ request }) => {
+        receivedBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({ status: 'trialing', cancels_at: '' })
+      }),
+    )
+
+    const result = await revertCancellation(STORE_ID, { restoreOnly: true })
+    expect(receivedBody).toEqual({ accept_save_offer: true, restore_only: true })
+    expect(result.status).toBe('trialing')
+  })
+
   it('409 save_offer_already_accepted — throws ApiError with status 409', async () => {
     server.use(
       http.post(CANCEL_PATH, () =>

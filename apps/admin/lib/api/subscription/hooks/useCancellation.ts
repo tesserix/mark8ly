@@ -39,11 +39,12 @@ export function useSubmitCancellation(
  */
 export function useRevertCancellation(
   storeId: string,
+  opts: { restoreOnly?: boolean } = {},
 ): UseMutationResult<CancelResponse, Error, void> {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: () => revertCancellation(storeId),
+    mutationFn: () => revertCancellation(storeId, opts),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['subscription', storeId] })
     },

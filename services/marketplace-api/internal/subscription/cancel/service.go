@@ -36,6 +36,9 @@ type Input struct {
 	Actor           string // "user:<uuid>"
 	SurveyReason    string // optional free-text from the exit survey; max 256 chars
 	AcceptSaveOffer bool   // true → revert cancel; false → schedule cancel at period end
+	// RestoreOnly, with AcceptSaveOffer, undoes a scheduled cancellation without
+	// the save-offer discount: the billing page's Restore button, not the offer.
+	RestoreOnly bool
 }
 
 // Output reports what happened.
@@ -283,7 +286,7 @@ func (s *Service) persistCancellationSchedule(ctx context.Context, in Input, per
 // The discount is best-effort: it is attempted only after the reversal has been
 // committed, and a failure downgrades the message rather than failing the call.
 func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscription.StoreSubscription) (Output, error) {
-	if sub.Status == subscription.StatusActive {
+	if sub.Status == subscription.StatusActive && !in.RestoreOnly {
 		// The wizard offers the discount before anything is cancelled: there
 		// is nothing to reverse, only the code to apply.
 		terms := s.saveOfferFor(ctx, sub, sub.Status)
@@ -323,6 +326,14 @@ func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscripti
 			s.logger.Error("cancel: reversed at stripe but the local flag could not be cleared",
 				"store_id", in.StoreID, "tenant_id", in.TenantID, "err", err)
 		}
+	} else if err := s.clearCancellationSchedule(ctx, in); err != nil {
+		return Output{}, fmt.Errorf("cancel: clear local schedule: %w", err)
+	} else if err := s.db.WithContext(ctx).Model(&subscription.StoreSubscription{}).
+		Where("tenant_id = ? AND store_id = ?", in.TenantID, in.StoreID).
+		Update("current_period_end", nil).Error; err != nil {
+		// A card-less trial's period end was only the trial end stood in for
+		// the cancellation; the trial itself is dated by trial.EndsAt.
+		return Output{}, fmt.Errorf("cancel: clear stand-in period end: %w", err)
 	}
 
 	restored := restoredStatus(sub, stripeStatus, s.now())
@@ -334,7 +345,7 @@ func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscripti
 		From:     subscription.StatusCancelScheduled,
 		To:       restored,
 		Actor:    in.Actor,
-		Reason:   "save_offer_accepted",
+		Reason:   restoreReason(in),
 	})
 	if err != nil {
 		return Output{}, fmt.Errorf("cancel: save-offer transition: %w", err)
@@ -343,6 +354,11 @@ func (s *Service) acceptSaveOffer(ctx context.Context, in Input, sub *subscripti
 	// The reversal is committed. Attempt the prospective-only discount, only
 	// where the offer applies (a paying monthly store, #1436); whether it
 	// lands only changes what we tell the merchant, never the reversal.
+	if in.RestoreOnly {
+		s.logger.Info("cancel: cancellation restored",
+			"store_id", in.StoreID, "tenant_id", in.TenantID, "actor", in.Actor, "restored_status", restored)
+		return Output{Status: string(restored)}, nil
+	}
 	terms := s.saveOfferFor(ctx, sub, restored)
 	discountApplied := terms.Available && s.applySaveOfferDiscount(ctx, in, sub)
 
@@ -397,4 +413,11 @@ func reasonLabel(source, survey string) string {
 		return source
 	}
 	return source + ": " + survey
+}
+
+func restoreReason(in Input) string {
+	if in.RestoreOnly {
+		return "restored"
+	}
+	return "save_offer_accepted"
 }

@@ -50,7 +50,8 @@ interface CancelScheduledRowProps {
 
 function CancelScheduledRow({ periodEnd, storeId }: CancelScheduledRowProps) {
   const { toast } = useToast()
-  const revert = useRevertCancellation(storeId)
+  // Restore is not the save offer: it must never apply the discount.
+  const revert = useRevertCancellation(storeId, { restoreOnly: true })
 
   const formattedDate = periodEnd ? formatBillingDate(periodEnd) : null
   const noteText = formattedDate

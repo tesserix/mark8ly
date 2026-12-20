@@ -114,3 +114,48 @@ func TestSaveOffer_AcceptedWithoutAnOffer_IsRefused(t *testing.T) {
 	require.ErrorIs(t, err, cancel.ErrSaveOfferUnavailable)
 	assert.Empty(t, p.applied)
 }
+
+// Restore on the billing page undoes a cancellation; it is not the save
+// offer. Applying the discount there let anyone cancel and restore for 20%
+// off without ever being offered it.
+func TestRestore_UndoesTheCancellationWithoutTheDiscount(t *testing.T) {
+	db := saveOfferDB(t)
+	seedSaveOfferCode(t, db, 2000, 3)
+	row := seedCancellableSub(t, db, subscription.StatusCancelScheduled, stringPtr("sub_test_restore"))
+	p := &okPromo{}
+	stripe := &recordingCanceller{}
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default()).WithPromo(p).WithStripe(stripe)
+
+	out, err := svc.Cancel(context.Background(), cancel.Input{
+		TenantID: row.TenantID, StoreID: row.StoreID, Actor: "user:" + uuid.NewString(),
+		AcceptSaveOffer: true, RestoreOnly: true,
+	})
+	require.NoError(t, err)
+	assert.NotEqual(t, string(subscription.StatusCancelScheduled), out.Status)
+	assert.Empty(t, p.applied, "restoring is not accepting the offer")
+	assert.Empty(t, out.SaveOfferMsg)
+	assert.Equal(t, []string{"sub_test_restore"}, stripe.resumed)
+}
+
+// A card-less trial cancelled and then restored goes back to an ordinary
+// trial: no lingering cancellation flag and no stand-in period end.
+func TestRestore_CardlessTrial_ClearsTheCancellation(t *testing.T) {
+	db := saveOfferDB(t)
+	row := seedCancellableSub(t, db, subscription.StatusTrialing, nil)
+	svc := cancel.NewService(db, subscription.NewRepository(), nil, slog.Default()).WithStripe(&recordingCanceller{})
+	ctx := context.Background()
+	actor := "user:" + uuid.NewString()
+
+	_, err := svc.Cancel(ctx, cancel.Input{TenantID: row.TenantID, StoreID: row.StoreID, Actor: actor})
+	require.NoError(t, err)
+	out, err := svc.Cancel(ctx, cancel.Input{
+		TenantID: row.TenantID, StoreID: row.StoreID, Actor: actor, AcceptSaveOffer: true, RestoreOnly: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, string(subscription.StatusTrialing), out.Status)
+
+	var got subscription.StoreSubscription
+	require.NoError(t, db.First(&got, "id = ?", row.ID).Error)
+	assert.False(t, got.CancelAtPeriodEnd)
+	assert.Nil(t, got.CurrentPeriodEnd)
+}

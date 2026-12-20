@@ -951,7 +951,7 @@ export default $config({
           AWS_LWA_READINESS_CHECK_PATH: "/health",
           ...lambdaSsm(ssmPrefix, secrets, shippitManual.enabled || name === "MarketplaceAdmin"),
         },
-        permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? platformInvoke : [])],
+        permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
         ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
       }, { dependsOn: adminRuntimeDependencies });
 
@@ -1126,7 +1126,7 @@ export default $config({
           API_SIGV4_HOSTS: tesserix ? $interpolate`${apiHosts},${new URL(TESSERIX_PLATFORM_API.url).hostname}` : apiHosts,
           ...asLambdaSsm({ ...secrets, ORIGIN_GUARD_SECRET: "origin-guard" }),
         },
-        permissions: [...ssmRead({ ORIGIN_GUARD_SECRET: "origin-guard" }), ...(app === "onboarding" ? [quotaAccess] : []), ...invokeApis, ...(tesserix ? tesserixInvoke : []), ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
+        permissions: [...ssmRead({ ORIGIN_GUARD_SECRET: "origin-guard" }), ...(app === "onboarding" ? [quotaAccess] : []), ...invokeApis, ...(tesserix ? platformInvoke : []), ...(Object.keys(secrets).length ? ssmRead(secrets) : [])],
         ...(tesserix ? { transform: { server: (args: sst.aws.FunctionArgs) => void (args.transform = { ...args.transform, role: (r: aws.iam.RoleArgs) => void (r.name = tesserix.role) }) } } : {}),
       }, { dependsOn: [originSecret] });
 

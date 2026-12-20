@@ -557,6 +557,9 @@ func toShipmentResponse(rec *shipping.ShipmentRecord) ShipmentResponse {
 	if rec.CourierID != nil {
 		resp.CourierID = rec.CourierID.String()
 	}
+	if provider == "shippit" {
+		resp.TrackingURL = shipping.ShippitTrackingURL(rec.TrackingNumber)
+	}
 	return resp
 }
 
@@ -2455,7 +2458,7 @@ func (h *ShipmentsHandler) AdvanceShipmentFromTracking(
 		return false, nil
 	}
 	// Don't regress — delivered is terminal.
-	statusOrder := []string{"pending", "created", "in_transit", "out_for_delivery", "delivered"}
+	statusOrder := []string{"pending", "created", "ready_for_pickup", "in_transit", "out_for_delivery", "delivered"}
 	cur := indexOf(statusOrder, rec.Status)
 	next := indexOf(statusOrder, newStatus)
 	if cur >= 0 && next >= 0 && next < cur {

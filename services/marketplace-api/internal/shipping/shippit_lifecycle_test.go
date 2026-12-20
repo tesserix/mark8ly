@@ -145,3 +145,8 @@ func TestShippitUnwrappedOrderUsesIdentifiedTracking(t *testing.T) {
 		require.Equal(t, "in_transit", got.Status)
 	}
 }
+
+func TestShippitPickupIsDistinctFromUnbooked(t *testing.T) {
+	require.Equal(t, "ready_for_pickup", shippitStatus("ready_for_pickup"))
+	require.Equal(t, "pending", shippitStatus("order_placed"))
+}

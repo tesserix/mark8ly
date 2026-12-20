@@ -85,18 +85,18 @@ it("identifies the quote source without mislabelling manual or simulated service
   expect(rateLabel({ ...rate, provider: "own", name: "Local delivery" })).toBe("Local delivery");
 });
 
-it("identifies Shippit staging even when the courier supplies a name", () => {
-  expect(rateLabel({provider:"shippit",service:"encoded",name:"Express"})).toBe("Shippit staging · Express");
+it("shows the allocated courier and service without the integration", () => {
+  expect(rateLabel({provider:"shippit",carrier:"AramexAuNz",service:"encoded",name:"Express"})).toBe("Aramex · Express");
 });
 
 it("identifies Shiprocket test quotes unambiguously", () => {
   expect(rateLabel({ provider: "mark8ly_mock_shiprocket", simulation: true, service: "standard" })).toBe("Simulation · Shiprocket · Standard Shipping");
 });
 
-it("identifies illustrative Easyship rates separately from live rates", () => {
-  const rate = { service: "opaque", provider: "easyship", service_name: "Priority" };
-  expect(rateLabel(rate)).toBe("Priority via Easyship");
-  expect(rateLabel({ ...rate, simulation: true })).toBe("Sandbox · Priority via Easyship");
+it("shows the courier service for sandbox and live quotes", () => {
+  const rate = { service: "opaque", provider: "easyship", service_name: "DHL - Priority" };
+  expect(rateLabel(rate)).toBe("DHL - Priority");
+  expect(rateLabel({ ...rate, simulation: true })).toBe("DHL - Priority");
 });
 
 it("shows the duties warning only on international Easyship rates", async () => {

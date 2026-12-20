@@ -12,7 +12,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
-import { trackingHref } from "@/lib/shipping-display";
+import { customerCarrier, trackingHref } from "@/lib/shipping-display";
 import type { OrderShipment, OrderTimelineEntry } from "@/lib/api/checkout-api";
 
 interface Props {
@@ -273,7 +273,7 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
       </div>
       {deliveryUpdate && (
         <div className="mt-4 rounded-lg border border-current/15 p-4 text-sm" role="status">
-          <p className="text-xs opacity-70">Easyship delivery update</p>
+          <p className="text-xs opacity-70">Delivery update</p>
           <p className="mt-1 font-medium">{deliveryUpdate}</p>
           {deliveryUpdate === "Label created" && <p className="mt-1 opacity-70">Waiting for the courier to collect your parcel.</p>}
         </div>
@@ -282,7 +282,7 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
       {shipment && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-70">
           <span className="font-medium uppercase tracking-wider">
-            {shipment.carrier}
+            {customerCarrier(shipment.carrier)}
           </span>
           {shipment.tracking_number && (
             <span>
@@ -303,7 +303,7 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
               </span>
             </span>
           )}
-          <span>Status: {shipment.status}</span>
+          <span role="status">Status: {shipment.status.charAt(0).toUpperCase() + shipment.status.slice(1).replaceAll("_", " ")}</span>
           {shipment.estimated_delivery && (
             <span>ETA: {fmtDate(shipment.estimated_delivery)}</span>
           )}

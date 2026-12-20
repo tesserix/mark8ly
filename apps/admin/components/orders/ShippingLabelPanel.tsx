@@ -275,14 +275,16 @@ function ShipmentDetails({
           />
         )}
         {shipment.service && (
-          <DetailRow label="Service" value={shipment.service} />
+          <DetailRow label="Service" value={shippingServiceName(shipment.service)} />
         )}
         <DetailRow
           label="Tracking"
-          value={shipment.tracking_number || "Pending"}
+          value={shipment.provider === "shippit" && shipment.tracking_url?.startsWith("https://app.staging.shippit.com/tracking/") ? (
+            <a className="underline" href={shipment.tracking_url} target="_blank" rel="noopener noreferrer">{shipment.tracking_number}</a>
+          ) : shipment.tracking_number || "Pending"}
           mono
         />
-        <DetailRow label="Status" value={shipment.status} />
+        <DetailRow label="Status" value={shipment.status.replaceAll("_", " ")} />
         {eta && <DetailRow label="ETA" value={eta} />}
         {pickup && <DetailRow label="Pickup" value={pickup} />}
         {cancelIsQuiet && (
@@ -811,7 +813,7 @@ function DetailRow({
   mono,
 }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   mono?: boolean;
 }) {
   return (

@@ -165,19 +165,17 @@ export function ShippitConnection({
                 </li>
                 <li>
                   Place a test order on your storefront with a physical product
-                  and an Australian delivery address. Choose a Shippit staging
-                  rate.
+                  and an Australian delivery address. Select the quoted courier and check the price.
                 </li>
                 <li>
                   Open{" "}
                   <a href="/orders" className="underline">
                     Orders
                   </a>
-                  , fulfil that order and compare its courier and tracking
-                  number in{" "}
+                  , create the shipping label and check the tracking number in{" "}
                   <a
                     className="underline"
-                    href="https://app.staging.shippit.com/fulfilment/new_orders"
+                    href="https://app.staging.shippit.com/fulfilment/track_orders"
                     target="_blank"
                     rel="noopener noreferrer"
                   >

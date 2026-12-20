@@ -77,8 +77,10 @@ func (c *ShippitCarrier) CancelShipment(ctx context.Context, id string) error {
 }
 func shippitStatus(status string) string {
 	switch strings.ReplaceAll(strings.ToLower(strings.TrimSpace(status)), " ", "_") {
-	case "order_placed", "despatch_in_progress", "awaiting_payment", "awaiting_confirmation", "ready_for_pick_up", "ready_for_pickup":
+	case "order_placed", "despatch_in_progress", "awaiting_payment", "awaiting_confirmation":
 		return "pending"
+	case "ready_for_pick_up", "ready_for_pickup":
+		return "ready_for_pickup"
 	case "in_transit", "picked_up":
 		return "in_transit"
 	case "with_driver", "out_for_delivery":
@@ -193,4 +195,13 @@ func shippitDocumentURL(raw string) bool {
 		return strings.HasPrefix(u.Path, "/uploads/")
 	}
 	return false
+}
+
+// ShippitTrackingURL builds a public link without passing credentials or
+// accepting a provider-controlled destination. Only staging is enabled.
+func ShippitTrackingURL(id string) string {
+	if !shippitID.MatchString(id) {
+		return ""
+	}
+	return "https://app.staging.shippit.com/tracking/" + strings.ToLower(id)
 }

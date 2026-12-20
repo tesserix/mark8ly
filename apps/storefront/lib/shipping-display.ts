@@ -24,7 +24,17 @@ export function deliveryNote(rate: {provider?: string; international?: boolean})
     : null;
 }
 
+export function customerCarrier(carrier: string) {
+  const names: Record<string,string> = {
+    shippit: "Delivery", easyship: "Delivery", aramexaunz: "Aramex",
+    couriersplease: "CouriersPlease", alliedexpressovernight: "Allied Express Overnight",
+    tnt: "TNT", tntovernightexpress: "TNT Overnight Express",
+  };
+  return names[carrier.toLowerCase()] ?? carrier;
+}
+
 export function rateLabel(rate: {
+  carrier?: string;
   service: string;
   name?: string;
   service_name?: string;
@@ -33,8 +43,11 @@ export function rateLabel(rate: {
 }): string {
   const label = rate.name || humanizeService(rate.service_name || rate.service);
   if (rate.provider === "mark8ly_mock_shiprocket") return `Simulation · Shiprocket · ${label}`;
-  if (rate.provider === "easyship") return `${rate.simulation ? "Sandbox · " : ""}${label} via Easyship`;
-  if (rate.provider === "shippit") return `Shippit staging · ${label}`;
+  if (rate.provider === "easyship") return rate.name || rate.service_name || "Delivery";
+  if (rate.provider === "shippit") {
+    const courier = customerCarrier(rate.carrier || "Delivery");
+    return rate.name || rate.service_name ? `${courier} · ${label}` : courier;
+  }
   if (rate.provider === "mark8ly_mock_shipengine") return `Simulation · ShipEngine · ${label}`;
   if (rate.provider === "shipengine" && !rate.simulation) return `${label} via ShipEngine`;
   return rate.simulation ? `Simulation · ${label}` : label;

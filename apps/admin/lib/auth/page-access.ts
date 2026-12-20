@@ -144,6 +144,9 @@ function segments(path: string): string[] {
 
 export function accessFor(path: string): PageAccess | undefined {
   const parts = segments(path);
+  // A named route such as /products/import takes precedence over /products/[id].
+  const exact = PAGE_ACCESS["/" + parts.join("/")];
+  if (exact) return exact;
   let best: { len: number; access: PageAccess } | undefined;
   for (const [key, access] of Object.entries(PAGE_ACCESS)) {
     const k = segments(key);

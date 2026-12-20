@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -16,6 +18,7 @@ func clearAll(t *testing.T) {
 		"FGA_API_URL", "FGA_STORE_ID",
 		"SENDGRID_API_KEY", "EMAIL_FROM", "GCS_BUCKET",
 		"ZITADEL_ENABLED", "ZITADEL_ISSUER", "ZITADEL_LOGIN_CLIENT_TOKEN", "ZITADEL_ORG_ID",
+		"INTERNAL_AUTH_SECRET", "MARKETPLACE_INTERNAL_AUTH_SECRET",
 	} {
 		os.Unsetenv(k)
 	}
@@ -26,6 +29,8 @@ func TestLoad_ReadsRequiredFieldsFromEnv(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://test/test")
 	t.Setenv("HTTP_PORT", "9999")
 	t.Setenv("ENV", "test")
+	t.Setenv("INTERNAL_AUTH_SECRET", "test-internal-secret")
+	t.Setenv("MARKETPLACE_INTERNAL_AUTH_SECRET", "test-internal-secret")
 
 	cfg, err := Load()
 	if err != nil {
@@ -99,5 +104,34 @@ func TestLoad_AppliesDefaultsForOptionalFields(t *testing.T) {
 	// Deployments that never set RUN_WORKERS (GKE today) must keep the drainer.
 	if !cfg.RunWorkers {
 		t.Error("RunWorkers default = false, want true")
+	}
+}
+
+// Outside dev an empty INTERNAL_AUTH_SECRET opens this service's /internal
+// surface, and an empty MARKETPLACE_INTERNAL_AUTH_SECRET leaves the calls
+// into marketplace-api unauthenticated. Refuse to boot on either.
+func TestLoad_RequiresInternalSecretsOutsideDev(t *testing.T) {
+	for _, missing := range []string{"INTERNAL_AUTH_SECRET", "MARKETPLACE_INTERNAL_AUTH_SECRET"} {
+		clearAll(t)
+		t.Setenv("DATABASE_URL", "postgres://test/test")
+		t.Setenv("ENV", "prod")
+		t.Setenv("INTERNAL_AUTH_SECRET", "test-internal-secret")
+		t.Setenv("MARKETPLACE_INTERNAL_AUTH_SECRET", "test-internal-secret")
+		t.Setenv(missing, " \n") // whitespace only: trimmed to empty
+
+		_, err := Load()
+		if !errors.Is(err, ErrInternalAuthSecretRequired) {
+			t.Fatalf("ENV=prod without %s: err = %v, want ErrInternalAuthSecretRequired", missing, err)
+		}
+		if !strings.Contains(err.Error(), missing) {
+			t.Errorf("error %q does not name %s", err, missing)
+		}
+	}
+
+	clearAll(t)
+	t.Setenv("DATABASE_URL", "postgres://test/test")
+	t.Setenv("ENV", "dev")
+	if _, err := Load(); err != nil {
+		t.Fatalf("ENV=dev without secrets: Load() error = %v", err)
 	}
 }

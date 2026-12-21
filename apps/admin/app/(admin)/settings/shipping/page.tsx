@@ -103,40 +103,24 @@ async function ShippingSettingsContent({
   }
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-8">
       {configs.length === 0 && <WatchHowLink placement="shipping" />}
-      <section id="warehouses" className="scroll-mt-24 space-y-5">
-        <div className="space-y-1.5">
-          <h2 className="font-serif text-xl text-foreground">Ships from</h2>
-          <p className="max-w-2xl text-sm text-foreground-secondary">
-            Your pickup locations. Orders are allocated to them in the order
-            listed here.
-          </p>
-        </div>
-        <WarehousesSettingsClient
-          warehouses={warehouses}
-          editable={editable}
-          storeCountry={storeCountry}
-        />
-      </section>
-
-      <section id="carriers" className="scroll-mt-24 space-y-5">
-        <div className="space-y-1.5">
-          <h2 className="font-serif text-xl text-foreground">Delivery</h2>
-          <p className="max-w-2xl text-sm text-foreground-secondary">
-            Choose how you deliver, then follow the steps below.
-          </p>
-        </div>
-        <ShippingSettingsClient
-          supported={supported}
-          configs={configs}
-          warehouses={warehouses}
-          editable={editable}
-          storeCountry={storeCountry}
-          owner={owner}
-          delivery={delivery}
-        />
-      </section>
+      <ShippingSettingsClient
+        supported={supported}
+        configs={configs}
+        warehouses={warehouses}
+        warehouseEditor={
+          <WarehousesSettingsClient
+            warehouses={warehouses}
+            editable={editable}
+            storeCountry={storeCountry}
+          />
+        }
+        editable={editable}
+        storeCountry={storeCountry}
+        owner={owner}
+        delivery={delivery}
+      />
     </div>
   );
 }

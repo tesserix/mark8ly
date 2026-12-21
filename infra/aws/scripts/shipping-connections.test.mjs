@@ -125,13 +125,14 @@ test("real connections grant GetParameter on exact configured paths only", () =>
   }
 });
 
-test("Shiprocket is an India-only development simulation without secrets", async () => {
+test("no stage ships a shipping simulator", async () => {
   const { readFileSync } = await import("node:fs");
   const manifest = JSON.parse(readFileSync(new URL("../shipping-connections.json", import.meta.url)));
-  const entry = manifest.development.find(c => c.provider === "shiprocket");
-  assert.ok(entry?.simulate);
-  assert.deepEqual(entry.countries, ["IN"]);
-  assert.equal(manifest.production.some(c => c.provider === "shiprocket"), false);
+  assert.equal([...manifest.development, ...manifest.production].some(c => c.simulate), false);
+});
+
+test("a Shiprocket simulation stays India-only and development-only", () => {
+  const entry = { provider: "shiprocket", countries: ["IN"], mode: "test", simulate: true, scenario: "happy" };
   assert.deepEqual(shippingDeployment("development", { development: [entry] }, context).permissions, []);
   for (const override of [{ countries: ["AU"] }, { countries: ["IN", "US"] }, { simulate: false, api_key_parameter: "/mark8ly/development/shipping/key" }]) {
     assert.throws(() => shippingDeployment("development", { development: [{ ...entry, ...override }] }, context));

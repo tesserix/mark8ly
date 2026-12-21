@@ -1,26 +1,4 @@
 {
-  "development": [
-    {
-      "provider": "shipengine",
-      "countries": ["AU", "CA", "DE", "ES", "FR", "GB", "IE", "IN", "IT", "NL", "NZ", "US"],
-      "mode": "test",
-      "simulate": true,
-      "scenario": "happy"
-    },
-    {
-      "provider": "delhivery",
-      "countries": ["IN"],
-      "mode": "test",
-      "simulate": true,
-      "scenario": "happy"
-    },
-    {
-      "provider": "shiprocket",
-      "countries": ["IN"],
-      "mode": "test",
-      "simulate": true,
-      "scenario": "happy"
-    }
-  ],
+  "development": [],
   "production": []
 }

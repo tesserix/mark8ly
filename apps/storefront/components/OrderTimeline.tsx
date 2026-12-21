@@ -19,6 +19,8 @@ interface Props {
   orderId: string;
   initialShipment?: OrderShipment | null;
   initialTimeline: OrderTimelineEntry[];
+  /** The order is unpaid: end the timeline on "Awaiting payment" until payment is recorded. */
+  awaitingPayment?: boolean;
 }
 
 interface TimelineResponse {
@@ -68,13 +70,14 @@ function toneFor(kind: string): EventTone {
   if (kind === "shipment_exception" || kind === "cancelled") {
     return "danger";
   }
-  if (kind === "return_rejected") {
+  if (kind === "return_rejected" || kind === "awaiting_payment") {
     return "warning";
   }
   return "neutral";
 }
 
 function fmtDate(iso: string): string {
+  if (!iso) return "";
   try {
     return new Date(iso).toLocaleString(undefined, {
       month: "short",
@@ -137,7 +140,7 @@ function shortLabelFor(kind: string, description?: string): string {
   }
 }
 
-export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Props) {
+export function OrderTimeline({ orderId, initialShipment, initialTimeline, awaitingPayment = false }: Props) {
   const [shipment, setShipment] = useState<OrderShipment | null>(initialShipment ?? null);
   const [deliveryUpdate, setDeliveryUpdate] = useState("");
   const [events, setEvents] = useState<OrderTimelineEntry[]>(initialTimeline);
@@ -248,7 +251,12 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
   // future. Terminal states (delivered / exception / cancelled) still
   // render as the current step so the operator sees the final state
   // explicitly instead of a quiet green-on-green chain.
-  const lastIdx = events.length - 1;
+  // An unpaid order is placed but not under way: show the payment step as the latest.
+  const shown: OrderTimelineEntry[] =
+    awaitingPayment && !events.some((e) => e.kind === "payment_recorded" || e.kind === "cancelled")
+      ? [...events, { kind: "awaiting_payment", description: "Awaiting payment", occurred_at: "" } as OrderTimelineEntry]
+      : events;
+  const lastIdx = shown.length - 1;
 
   return (
     <section aria-labelledby="timeline-heading" className="mt-8">
@@ -260,13 +268,12 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
           Delivery timeline
         </h2>
         {(() => {
-          const last = events[lastIdx];
+          const last = shown[lastIdx];
           if (!last) return null;
           return (
             <p className="text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-60">
               Latest: {shortLabelFor(last.kind, last.description)}
-              {" · "}
-              {fmtDate(last.occurred_at)}
+              {last.occurred_at && ` · ${fmtDate(last.occurred_at)}`}
             </p>
           );
         })()}
@@ -310,7 +317,7 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
         </div>
       )}
 
-      {events.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="mt-4 text-sm text-[color:var(--storefront-text,var(--ink-900))] opacity-60">
           We&apos;ll post updates here the moment your order is on the way.
         </p>
@@ -331,7 +338,7 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline }: Pro
               aria-hidden
               className="pointer-events-none absolute left-5 right-5 top-4 h-px bg-[color:var(--storefront-text,var(--ink-900))]/15"
             />
-            {events.map((e, i) => {
+            {shown.map((e, i) => {
               const isLast = i === lastIdx;
               const done = i < lastIdx;
               // Negative (shipment_exception/cancelled) and cautionary

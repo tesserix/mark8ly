@@ -86,7 +86,10 @@ export function logProtection() {
     'CreditCardExpiration', 'CreditCardSecurityCode', 'AwsSecretKey',
     ...['BR', 'DE', 'ES', 'FR', 'GB', 'IT', 'US'].map(country => 'PhoneNumber-' + country)]
     .map(id => 'arn:aws:dataprotection::aws:data-identifier/' + id);
-  const phone = { Name: 'MobileNumber', Regex: '[+]?[0-9][0-9 .-]{8,13}[0-9]' };
+  // The leading + is required: without it the rule masked epoch-millisecond timestamps, so
+  // CloudWatch dropped embedded metrics (uptime alarms) and log dates. Local formats stay
+  // covered by the PhoneNumber-<country> identifiers above.
+  const phone = { Name: 'MobileNumber', Regex: '[+][0-9][0-9 .-]{8,13}[0-9]' };
   identifiers.push(phone.Name);
   return {
     Name: 'Mark8lyLogProtection', Version: '2021-06-01',

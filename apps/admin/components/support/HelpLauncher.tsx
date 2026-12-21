@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HelpCircle } from "lucide-react";
+import { BookOpen, ChevronRight, HelpCircle, MessageCircle, Ticket, Wrench, type LucideIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@tesserix/web";
 
 import { currentChatAction, type ChatActionResult } from "@/app/(admin)/support/chat/actions";
@@ -17,7 +17,23 @@ import { SupportChat } from "./SupportChat";
 const HIDDEN_ON = ["/sell", "/support/chat"];
 
 const item =
-  "flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm text-foreground hover:bg-foreground/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]";
+  "group flex min-h-14 w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-foreground hover:bg-[var(--paper-100)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]";
+
+/** Icon tile, title and a one-line hint. The parent sets aria-label, so the name stays the title. */
+function Row({ icon: Icon, title, hint }: { icon: LucideIcon; title: string; hint: string }): ReactNode {
+  return (
+    <>
+      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--moss-100)] text-[var(--moss-800)]">
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block truncate text-xs text-foreground-secondary">{hint}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-foreground-secondary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
+    </>
+  );
+}
 
 /** Floating Help button (md and up; below md the sidebar's Support section covers it). */
 export function HelpLauncher({ role, storeId }: { role?: TenantRole; storeId?: string }) {
@@ -66,33 +82,38 @@ export function HelpLauncher({ role, storeId }: { role?: TenantRole; storeId?: s
           align="end"
           role="dialog"
           aria-label="Help"
-          className={view === "chat" ? "w-[26rem] bg-background p-2" : "w-72 bg-background p-2"}
+          className={view === "chat" ? "w-[26rem] bg-background p-2 shadow-lg" : "w-80 bg-background p-2 shadow-lg"}
         >
           {view === "menu" ? (
-            <ul className="space-y-1">
+            <div>
+            <div className="px-2.5 pb-2 pt-1.5">
+              <p className="font-serif text-base text-foreground">How can we help?</p>
+            </div>
+            <ul className="space-y-0.5 border-t border-[var(--border)] pt-1.5">
               <li>
-                <button type="button" className={item} onClick={() => void chooseChat()}>
-                  Chat with us
+                <button type="button" className={item} aria-label="Chat with us" onClick={() => void chooseChat()}>
+                  <Row icon={MessageCircle} title="Chat with us" hint="Message the support team now" />
                 </button>
               </li>
               <li>
-                <Link href={ticketHref} className={item} onClick={close}>
-                  Raise a ticket
+                <Link href={ticketHref} className={item} aria-label="Raise a ticket" onClick={close}>
+                  <Row icon={Ticket} title="Raise a ticket" hint="Track a question by email" />
                 </Link>
               </li>
               {setupAllowed && setupDone === false && (
                 <li>
-                  <Link href="/support/assisted-setup" className={item} onClick={close}>
-                    Help with setup
+                  <Link href="/support/assisted-setup" className={item} aria-label="Help with setup" onClick={close}>
+                    <Row icon={Wrench} title="Help with setup" hint="We set up your products for you" />
                   </Link>
                 </li>
               )}
               <li>
-                <Link href="/support/help" className={item} onClick={close}>
-                  Help articles
+                <Link href="/support/help" className={item} aria-label="Help articles" onClick={close}>
+                  <Row icon={BookOpen} title="Help articles" hint="Guides for every part of your store" />
                 </Link>
               </li>
             </ul>
+            </div>
           ) : (
             <div className="space-y-2">
               {thread === null ? (

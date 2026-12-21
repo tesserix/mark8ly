@@ -31,7 +31,6 @@ const aliases: Record<string, string> = {
   "/settings/shipping": "delivery rates",
   "/settings/in-store": "pos point of sale",
   "/settings/team": "staff members invite roles permissions",
-  "/settings/sso": "sso login",
   "/settings/audit-logs": "history activity",
   "/settings/account": "profile",
   "/settings/security": "passkeys password mfa 2fa authentication",

@@ -123,6 +123,7 @@ export default async function AccountOrderPage({ params }: PageProps) {
         orderId={order.id}
         initialShipment={order.shipment ?? null}
         initialTimeline={order.timeline ?? []}
+        awaitingPayment={order.payment_status === "pending" && order.status !== "cancelled"}
       />
 
       <RefundProcessingBanner

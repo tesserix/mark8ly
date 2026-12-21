@@ -123,11 +123,13 @@ export function CreateAccountForm({
           <input
             id="signup-verify-code"
             type="text"
-            inputMode="text"
+            inputMode="numeric"
             autoComplete="one-time-code"
+            maxLength={6}
+            placeholder="000000"
             value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className="w-full rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/20 bg-[color:var(--storefront-surface)] px-3 py-2.5 text-base text-[color:var(--storefront-text,var(--ink-900))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--storefront-accent,var(--moss-700))]"
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            className="w-full rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/20 bg-[color:var(--storefront-surface)] px-3 py-2.5 font-mono text-lg tracking-[0.4em] text-[color:var(--storefront-text,var(--ink-900))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--storefront-accent,var(--moss-700))]"
           />
         </div>
 

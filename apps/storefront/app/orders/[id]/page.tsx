@@ -88,6 +88,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
           orderId={order.id}
           initialShipment={order.shipment ?? null}
           initialTimeline={order.timeline ?? []}
+          awaitingPayment={order.payment_status === "pending" && order.status !== "cancelled"}
         />
 
         {/* Items */}

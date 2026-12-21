@@ -79,9 +79,11 @@ export function ForgotPasswordForm() {
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
+            maxLength={6}
+            placeholder="000000"
             value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className={inputClass}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            className={`${inputClass} font-mono text-lg tracking-[0.4em]`}
           />
         </div>
         <div className="space-y-1.5">

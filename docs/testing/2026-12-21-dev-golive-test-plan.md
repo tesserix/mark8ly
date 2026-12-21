@@ -102,6 +102,10 @@ EU store covers them; spot-check a second if time allows.
 - [ ] Live chat with Tesserix support: send a message and a screenshot; the
       console sees both and replies
 - [ ] Shopper → merchant support ticket from the storefront; the merchant replies
+- [ ] Suggest a feature (Help button, or Tickets → Suggest a feature): the form
+      has no priority; the ticket shows a "Feature request" badge; support
+      replies and the merchant sees it. Slack posts only in production (or on
+      dev with assisted-setup notices on); the message has no merchant email
 
 ### Marketing
 - [ ] Coupon code and campaign: applied at checkout

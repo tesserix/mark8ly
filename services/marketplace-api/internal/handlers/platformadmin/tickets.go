@@ -56,6 +56,7 @@ type ticketRow struct {
 	Subject        string  `json:"subject"`
 	Status         string  `json:"status"`
 	Priority       string  `json:"priority"`
+	Kind           string  `json:"kind"`
 	RequesterName  string  `json:"requester_name"`
 	RequesterEmail string  `json:"requester_email"`
 	ConversationID *string `json:"conversation_id,omitempty"`
@@ -114,6 +115,7 @@ func toTicketRow(tk ticket.Ticket) ticketRow {
 		Subject:        tk.Subject,
 		Status:         string(tk.Status),
 		Priority:       string(tk.Priority),
+		Kind:           string(tk.Kind),
 		RequesterName:  tk.SubmittedByName,
 		RequesterEmail: tk.SubmittedByEmail,
 		ConversationID: tk.ConversationID,
@@ -134,6 +136,7 @@ func (h *TicketsHandler) parseFilter(c *gin.Context) ticket.PlatformListFilter {
 	f := ticket.PlatformListFilter{
 		Status:   strings.TrimSpace(c.Query("status")),
 		Priority: strings.TrimSpace(c.Query("priority")),
+		Kind:     strings.TrimSpace(c.Query("kind")),
 		Page:     1,
 		Limit:    ticket.DefaultPlatformPageSize,
 	}

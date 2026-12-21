@@ -129,6 +129,7 @@ func (h *TicketsHandler) Create(c *gin.Context) {
 		Subject:          strings.TrimSpace(req.Subject),
 		Description:      strings.TrimSpace(req.Description),
 		Priority:         req.Priority,
+		Kind:             req.Kind,
 		SubmittedByName:  userName,
 		SubmittedByEmail: userEmail,
 	})
@@ -145,6 +146,7 @@ func (h *TicketsHandler) Create(c *gin.Context) {
 			"ticket_number": t.TicketNumber,
 			"subject":       t.Subject,
 			"priority":      string(t.Priority),
+			"kind":          string(t.Kind),
 			"source":        "admin",
 		},
 	})

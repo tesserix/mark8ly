@@ -1,7 +1,7 @@
 import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import { canView } from "@/lib/auth/page-access";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Lightbulb } from "lucide-react";
 
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import {
@@ -55,13 +55,22 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
             </p>
           </div>
           {canView(role, "/support/tickets/new") && (
+          <div className="flex shrink-0 flex-wrap gap-2">
+          <Link
+            href="/support/tickets/new?type=feature"
+            className="inline-flex h-11 min-h-[44px] items-center gap-2 rounded-md border border-border px-5 text-sm font-medium text-foreground hover:bg-[var(--paper-100)]"
+          >
+            <Lightbulb className="h-4 w-4" aria-hidden="true" />
+            Suggest a feature
+          </Link>
           <Link
             href="/support/tickets/new"
-            className="inline-flex h-11 min-h-[44px] shrink-0 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+            className="inline-flex h-11 min-h-[44px] items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             New ticket
           </Link>
+          </div>
           )}
         </header>
         <ReadOnlyFor route="/support/tickets" />

@@ -42,6 +42,7 @@ type PlatformListFilter struct {
 	StoreID  *uuid.UUID // optional NARROWING, not a scope
 	Status   string
 	Priority string
+	Kind     string
 	From     *time.Time
 	To       *time.Time
 	Page     int
@@ -142,6 +143,9 @@ func (gormRepository) ListPlatform(ctx context.Context, db *gorm.DB, f PlatformL
 	}
 	if f.Priority != "" {
 		q = q.Where("priority = ?", f.Priority)
+	}
+	if f.Kind != "" {
+		q = q.Where("kind = ?", f.Kind)
 	}
 	if f.From != nil {
 		q = q.Where("created_at >= ?", *f.From)

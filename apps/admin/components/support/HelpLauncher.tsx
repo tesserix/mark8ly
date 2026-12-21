@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, ChevronRight, HelpCircle, MessageCircle, Ticket, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronRight, HelpCircle, Lightbulb, MessageCircle, Ticket, Wrench, type LucideIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@tesserix/web";
 
 import { currentChatAction, type ChatActionResult } from "@/app/(admin)/support/chat/actions";
@@ -72,7 +72,8 @@ export function HelpLauncher({ role, storeId }: { role?: TenantRole; storeId?: s
   };
 
   const close = () => onOpenChange(false);
-  const ticketHref = canView(role, "/support/tickets/new") ? "/support/tickets/new" : "/support/tickets";
+  const canRaise = canView(role, "/support/tickets/new");
+  const ticketHref = canRaise ? "/support/tickets/new" : "/support/tickets";
 
   return (
     <div className="fixed bottom-6 right-6 z-40 hidden flex-col items-end md:flex [body:has([data-passkey-offer])_&]:bottom-60">
@@ -100,6 +101,13 @@ export function HelpLauncher({ role, storeId }: { role?: TenantRole; storeId?: s
                   <Row icon={Ticket} title="Raise a ticket" hint="Track a question by email" />
                 </Link>
               </li>
+              {canRaise && (
+                <li>
+                  <Link href="/support/tickets/new?type=feature" className={item} aria-label="Suggest a feature" onClick={close}>
+                    <Row icon={Lightbulb} title="Suggest a feature" hint="Tell us what would help your store" />
+                  </Link>
+                </li>
+              )}
               {setupAllowed && setupDone === false && (
                 <li>
                   <Link href="/support/assisted-setup" className={item} aria-label="Help with setup" onClick={close}>

@@ -1087,6 +1087,25 @@ export default function CheckoutPage() {
                 Check rates again
               </button>
             </div>
+          ) : shippingRates.length === 1 ? (
+            // One rate needs no choice; it is already selected once quoted.
+            <div className="mt-4 flex items-start justify-between gap-3 text-sm">
+              <p>
+                <span className="font-medium text-[color:var(--storefront-text,var(--ink-900))]">
+                  {rateLabel(shippingRates[0]!)}
+                </span>
+                <span className="block text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-50">
+                  {rateEstimate(shippingRates[0]!) ?? "Delivery estimate unavailable"}
+                  {deliveryNote(shippingRates[0]!) && <span className="block">{deliveryNote(shippingRates[0]!)}</span>}
+                </span>
+              </p>
+              <span
+                className="shrink-0 whitespace-nowrap font-semibold text-[color:var(--storefront-text,var(--ink-900))]"
+                style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}
+              >
+                {isFreeRate(shippingRates[0]!) ? "Free" : formatPrice(Number.parseFloat(shippingRates[0]!.price), shippingRates[0]!.currency_code)}
+              </span>
+            </div>
           ) : (
             <fieldset className="mt-4">
               <legend className="mb-3 text-sm">Choose a delivery option</legend>
@@ -1147,7 +1166,7 @@ export default function CheckoutPage() {
             </p>
           ) : paymentMethods.length === 1 ? (
             // One method needs no choice; it is already selected on load.
-            <p className="mt-4 rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/15 px-4 py-3 text-sm">
+            <p className="mt-4 text-sm">
               <span className="font-medium text-[color:var(--storefront-text,var(--ink-900))]">
                 {providerBrand(paymentMethods[0]!.provider)}
               </span>

@@ -38,6 +38,9 @@ const STRIPE_CONNECT: Record<string, boolean> = { development: true, production:
 // Secrets Manager, /mark8ly/<stage>/sentry/marketplace-api-dsn and /mark8ly/<stage>/sentry/web-dsn
 // (docs/runbooks/sentry.md): a missing secret fails the deploy. Off, nothing reports.
 const SENTRY: Record<string, boolean> = { development: true, production: false };
+// Live chat with the Tesserix team in the admin. Off: no chat menu, no Chat in the Help
+// button, /support/chat goes to Tickets. Turn on per stage and deploy.
+const LIVE_CHAT: Record<string, boolean> = { development: false, production: false };
 const TESSERIX_CALLERS = {
   adminServer: "mark8ly-production-admin-server",
   marketplaceAdmin: "mark8ly-production-marketplace-admin",
@@ -1307,8 +1310,9 @@ export default $config({
             // Platform support tickets and the announcements banner, through Tesserix platform-api.
             NEXT_PUBLIC_PLATFORM_SUPPORT_ENABLED: tesserixUrl ? "true" : "false",
             ...(tesserixUrl ? { TESSERIX_PLATFORM_API_URL: tesserixUrl } : {}),
-            // Live support chat with the Tesserix team; on in every stage, chats are tagged by the caller's role.
-            TESSERIX_SUPPORT_CHAT_URL: TESSERIX_PLATFORM_API.url,
+            // Live support chat with the Tesserix team (LIVE_CHAT); chats are tagged by the caller's role.
+            NEXT_PUBLIC_SUPPORT_CHAT_ENABLED: LIVE_CHAT[stage] ? "true" : "false",
+            ...(LIVE_CHAT[stage] ? { TESSERIX_SUPPORT_CHAT_URL: TESSERIX_PLATFORM_API.url } : {}),
             NEXT_PUBLIC_ADMIN_URL: `https://admin.${base}`,
             NEXT_PUBLIC_MARKETING_URL: `https://${base}`,
             // Shows "Connect with Stripe" in Settings → Payments (read at request time).

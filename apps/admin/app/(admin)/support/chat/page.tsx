@@ -1,10 +1,13 @@
+import { redirect } from "next/navigation";
 import { noAccess } from "@/components/layout/NoAccess";
+import { publicConfig } from "@/lib/config";
 import { SupportChat } from "@/components/support/SupportChat";
 import { currentChatAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function LiveChatPage() {
+  if (!publicConfig.supportChatEnabled) redirect("/support/tickets");
   const denied = await noAccess("/support/chat");
   if (denied) return denied;
 

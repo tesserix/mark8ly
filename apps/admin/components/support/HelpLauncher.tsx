@@ -11,6 +11,7 @@ import type { ChatThread } from "@/lib/api/support-chat";
 import type { SetupProgress } from "@/lib/api/marketplace-api";
 import type { TenantRole } from "@/lib/api/platform-api";
 import { canView } from "@/lib/auth/page-access";
+import { publicConfig } from "@/lib/config";
 import { SupportChat } from "./SupportChat";
 
 // The sale screen needs the corner for its cart, and the chat page already is the chat.
@@ -55,7 +56,9 @@ export function HelpLauncher({ role, storeId }: { role?: TenantRole; storeId?: s
   }, [open, setupAllowed, setupDone, storeId]);
 
   if (HIDDEN_ON.some((p) => pathname === p || pathname.startsWith(p + "/"))) return null;
-  if (!canView(role, "/support/chat")) return null;
+  // Gated on tickets, not chat, so the button stays when live chat is switched off.
+  if (!canView(role, "/support/tickets")) return null;
+  const chatOn = publicConfig.supportChatEnabled && canView(role, "/support/chat");
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
@@ -91,11 +94,13 @@ export function HelpLauncher({ role, storeId }: { role?: TenantRole; storeId?: s
               <p className="font-serif text-base text-foreground">How can we help?</p>
             </div>
             <ul className="space-y-0.5 border-t border-[var(--border)] pt-1.5">
-              <li>
-                <button type="button" className={item} aria-label="Chat with us" onClick={() => void chooseChat()}>
-                  <Row icon={MessageCircle} title="Chat with us" hint="Message the support team now" />
-                </button>
-              </li>
+              {chatOn && (
+                <li>
+                  <button type="button" className={item} aria-label="Chat with us" onClick={() => void chooseChat()}>
+                    <Row icon={MessageCircle} title="Chat with us" hint="Message the support team now" />
+                  </button>
+                </li>
+              )}
               <li>
                 <Link href={ticketHref} className={item} aria-label="Raise a ticket" onClick={close}>
                   <Row icon={Ticket} title="Raise a ticket" hint="Track a question by email" />

@@ -24,7 +24,7 @@ export function VersionLink() {
     <Link
       href="/whats-new"
       aria-label={unseen ? `What's new in ${currentRelease.version} (new)` : `What's new in ${currentRelease.version}`}
-      className="flex items-center gap-2 px-2 py-1 text-xs tabular-nums text-foreground-tertiary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] group-data-[collapsible=icon]:hidden"
+      className="flex items-center justify-center gap-2 px-2 py-1 text-xs tabular-nums text-foreground-tertiary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] group-data-[collapsible=icon]:hidden"
     >
       <span>{currentRelease.version}</span>
       {unseen && (

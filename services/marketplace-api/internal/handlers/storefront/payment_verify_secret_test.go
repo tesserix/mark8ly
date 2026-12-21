@@ -101,17 +101,19 @@ func TestRazorpaySigningSecret_RefusesEmptySecret(t *testing.T) {
 	}
 }
 
-func TestRazorpaySigningSecret_PrefersWebhookSecret(t *testing.T) {
+// Razorpay signs the checkout result (order_id|payment_id) with the API key
+// secret. The webhook secret signs webhooks only; using it here fails every
+// payment once a merchant sets one (found in the 21 Dec 2026 dev test).
+func TestRazorpaySigningSecret_UsesAPISecretEvenWithWebhookSecret(t *testing.T) {
 	enc := crypto.NewNoopEncryptor()
 	h := &WebhookHandler{encryptor: enc}
 	wh, _ := enc.Encrypt("webhook-secret")
 	sk, _ := enc.Encrypt("api-secret")
 	got, err := h.razorpaySigningSecret(context.Background(), webhookGatewayConfigRow{WebhookSecretEncrypted: wh, SecretKeyEncrypted: sk})
-	if err != nil || got != "webhook-secret" {
-		t.Fatalf("got %q %v", got, err)
-	}
-	got, err = h.razorpaySigningSecret(context.Background(), webhookGatewayConfigRow{SecretKeyEncrypted: sk})
 	if err != nil || got != "api-secret" {
-		t.Fatalf("fallback got %q %v", got, err)
+		t.Fatalf("got %q %v, want api-secret", got, err)
+	}
+	if _, err := h.razorpaySigningSecret(context.Background(), webhookGatewayConfigRow{WebhookSecretEncrypted: wh}); !errors.Is(err, errNoSigningSecret) {
+		t.Fatalf("webhook secret alone: err = %v, want errNoSigningSecret", err)
 	}
 }

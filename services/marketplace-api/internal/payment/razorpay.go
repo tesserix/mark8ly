@@ -273,7 +273,9 @@ func (r *RazorpayGateway) VerifyWebhook(_ context.Context, payload []byte, signa
 	}
 
 	return &WebhookEvent{
-		ProviderEventID:   entity.ID,
+		// One payment produces several events (authorized, captured, failed); the
+		// event name keeps them distinct for the webhook dedupe.
+		ProviderEventID:   entity.ID + ":" + raw.Event,
 		ProviderPaymentID: entity.ID,
 		EventType:         normalizeRazorpayEvent(raw.Event),
 		OrderID:           orderID,

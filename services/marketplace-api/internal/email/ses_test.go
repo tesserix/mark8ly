@@ -7,6 +7,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2/types"
 )
 
 type fakeSES struct {
@@ -43,6 +44,9 @@ func TestSESSenderBuildsTheFullMessage(t *testing.T) {
 	}
 	if len(m.Attachments) != 1 || aws.ToString(m.Attachments[0].FileName) != "invoice.pdf" || string(m.Attachments[0].RawContent) != "%PDF" {
 		t.Fatalf("attachment: %+v", m.Attachments)
+	}
+	if m.Attachments[0].ContentTransferEncoding != types.AttachmentContentTransferEncodingBase64 {
+		t.Fatalf("binary attachments must be sent base64, got %q", m.Attachments[0].ContentTransferEncoding)
 	}
 	if len(in.EmailTags) != 1 || aws.ToString(in.EmailTags[0].Name) != "kind" {
 		t.Fatalf("tags: %+v", in.EmailTags)

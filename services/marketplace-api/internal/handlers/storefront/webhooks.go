@@ -669,6 +669,9 @@ func (h *WebhookHandler) handlePaymentSucceeded(ctx context.Context, provider st
 				h.logInfo("webhook: order already in target state, ignoring duplicate delivery",
 					"order_id", evt.OrderID,
 					"provider", provider)
+				// The first delivery already sent the invoice email and
+				// notifications; repeating them gave the buyer two emails.
+				return
 			} else {
 				h.logError("webhook: order confirm failed",
 					"order_id", evt.OrderID,

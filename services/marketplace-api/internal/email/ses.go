@@ -60,6 +60,9 @@ func buildSESInput(msg Message) *sesv2.SendEmailInput {
 			FileName:           aws.String(a.Filename),
 			RawContent:         a.Content,
 			ContentDisposition: types.AttachmentContentDispositionAttachment,
+			// Without this SES treats the bytes as text: binary bytes became
+			// U+FFFD and newlines CRLF, so PDFs arrived blank.
+			ContentTransferEncoding: types.AttachmentContentTransferEncodingBase64,
 		}
 		if a.ContentType != "" {
 			att.ContentType = aws.String(a.ContentType)

@@ -9,9 +9,13 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
 )
 
-type memS3 struct{ objects map[string][]byte }
+type memS3 struct {
+	pending bool
+	objects map[string][]byte
+}
 
 func (m *memS3) PutObject(_ context.Context, in *s3.PutObjectInput, _ ...func(*s3.Options)) (*s3.PutObjectOutput, error) {
 	b, _ := io.ReadAll(in.Body)
@@ -20,6 +24,10 @@ func (m *memS3) PutObject(_ context.Context, in *s3.PutObjectInput, _ ...func(*s
 }
 
 func (m *memS3) GetObject(_ context.Context, in *s3.GetObjectInput, _ ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
+	if m.pending {
+		m.pending = false
+		return nil, &smithy.GenericAPIError{Code: "AccessDenied"}
+	}
 	return &s3.GetObjectOutput{Body: io.NopCloser(bytes.NewReader(m.objects[aws.ToString(in.Bucket)+"/"+aws.ToString(in.Key)]))}, nil
 }
 
@@ -31,6 +39,7 @@ func TestS3StoreRoundTrip(t *testing.T) {
 	if err := s.Upload(ctx, "csv-imports/s1/h.csv", strings.NewReader("title\nMug\n")); err != nil {
 		t.Fatal(err)
 	}
+	fake.pending = true
 	rc, err := s.Open(ctx, "csv-imports/s1/h.csv")
 	if err != nil {
 		t.Fatal(err)

@@ -233,3 +233,48 @@ unchanged. AWS confirms that the physical database remains available under its
 old identifier with the same resource ID. A fresh safe preview and reference
 deployment are still required; the ownership gate remains false until the
 read-only external instance record exists. No RDS rename has occurred yet.
+
+## Request monitoring and media quarantine
+
+The CloudWatch dashboard `mark8ly-<stage>-calls` shows five-minute WAF, Lambda and
+S3 counts. Dimensions identify infrastructure only. AWS request metrics are
+best effort. Do not add request samples, URLs, object keys, identities or bodies.
+SST log groups also mask selected sensitive fields on new events. Keep source
+redaction enabled. Detection can miss personal data, historical events are
+unchanged, and principals with `logs:Unmask` can retrieve originals.
+
+### First rollout to a populated stage
+
+**A normal deploy immediately denies reads of untagged media.** Coordinate the
+two passes before merging into an auto-deployed branch. Pause concurrent deploys.
+Standalone GuardDuty Malware Protection for S3 is metered separately from the
+account detector. Budget for uploads, existing objects, S3 requests and tags,
+retained noncurrent versions, extra origin reads, and CloudWatch data protection
+and metrics. Versioned deletes leave older bytes in storage. Review retention
+and erasure requirements before enabling versioning.
+
+1. Verify account, region and stage. Inventory existing tags and notification
+   settings on Media and MediaPrivate. Resolve conflicts before deployment.
+   The scanner owns object tagging and maintains S3 EventBridge notifications.
+2. For existing buckets only, use `MARK8LY_MEDIA_SCAN_MODE=prepare` during the
+   initial SST deploy. This protects tags and enables scans while **reads remain
+   unrestricted by verdict**. Restrict public traffic during preparation.
+   Check both plans are ACTIVE and versioning is effective. Use GuardDuty
+   on-demand scans for existing versions that must remain readable. Reconcile
+   inventory and verdicts, including uploads during provisioning. Never assign
+   clean tags manually. Keep threats and unresolved files quarantined.
+3. Remove the prepare setting and deploy the same stage. Invalidate existing
+   media CDN entries and any downstream image caches before restoring traffic.
+   Verify a clean synthetic upload becomes readable, and pending, skipped,
+   infected and failed versions cannot be fetched by signed GET, HEAD or CDN.
+   Check an overwrite, a versioned GET and a forged tagging attempt. Confirm
+   that scan exceptions reach the alarm without keys or payloads. An absence
+   of exceptions does not prove the scanner is active.
+4. A newly denied read may be pending. The API and CSV worker retry briefly
+   before returning an error. Check plan health, tagging and scan status before
+   retrying. Never use prepare to recover from a scanner outage.
+
+The gate applies to S3 media and CSV objects. Downloads check the version's
+verdict at S3. Already downloaded copies, generated exports, direct carrier
+responses and credential forms bypass S3. These need separate application
+controls. Do not copy provider credentials into media storage for scanning.

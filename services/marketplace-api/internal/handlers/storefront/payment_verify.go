@@ -88,8 +88,7 @@ func (h *WebhookHandler) HandleVerifyPayment(c *gin.Context) {
 		return
 	}
 
-	// Razorpay's checkout signature: HMAC-SHA256(order|payment, secret).
-	// Prefer the dedicated webhook secret over the API secret (spec §2.6).
+	// Razorpay's checkout signature: HMAC-SHA256(order|payment, API key secret).
 	// Resolve via decryptAPIKey, NOT the Encryptor directly: once a row has
 	// been rewrapped its column holds a "gsm://" reference, and Decrypt only
 	// understands the legacy inline "aes:" envelope — it answers "not an
@@ -132,15 +131,11 @@ func (h *WebhookHandler) HandleVerifyPayment(c *gin.Context) {
 var errNoSigningSecret = errors.New("razorpay: no signing secret configured")
 
 // razorpaySigningSecret resolves the secret that signs Razorpay checkout
-// results: the dedicated webhook secret, else the API secret. An empty result
-// is an error, never a key: HMAC with an empty key lets anyone forge a
-// signature and mark an order paid.
+// results: the API key secret. Razorpay signs order_id|payment_id with it; the
+// webhook secret signs webhooks only. An empty result is an error, never a key:
+// HMAC with an empty key lets anyone forge a signature and mark an order paid.
 func (h *WebhookHandler) razorpaySigningSecret(ctx context.Context, cfg webhookGatewayConfigRow) (string, error) {
-	ref := cfg.WebhookSecretEncrypted
-	if ref == "" {
-		ref = cfg.SecretKeyEncrypted
-	}
-	secret, err := h.decryptAPIKey(ctx, ref)
+	secret, err := h.decryptAPIKey(ctx, cfg.SecretKeyEncrypted)
 	if err != nil {
 		return "", err
 	}

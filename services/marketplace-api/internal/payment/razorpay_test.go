@@ -120,3 +120,28 @@ func TestRazorpayCheckKeys_Unavailable(t *testing.T) {
 		}
 	}
 }
+
+// Razorpay sends payment.authorized then payment.captured for the same payment.
+// They must not share an event id, or the webhook dedupe drops the capture and
+// the order never confirms.
+func TestRazorpayVerifyWebhook_EventIDsDifferPerEvent(t *testing.T) {
+	secret := "secret"
+	g := NewRazorpayGateway("key", secret, "test")
+	ids := map[string]bool{}
+	for _, event := range []string{"payment.authorized", "payment.captured"} {
+		payload := []byte(`{"event":"` + event + `","payload":{"payment":{"entity":{"id":"pay_123","order_id":"order_9","amount":5000,"currency":"INR","method":"upi"}}}}`)
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write(payload)
+		evt, err := g.VerifyWebhook(context.Background(), payload, hex.EncodeToString(mac.Sum(nil)))
+		if err != nil {
+			t.Fatalf("%s: %v", event, err)
+		}
+		if evt.ProviderPaymentID != "pay_123" {
+			t.Fatalf("%s: ProviderPaymentID = %q", event, evt.ProviderPaymentID)
+		}
+		ids[evt.ProviderEventID] = true
+	}
+	if len(ids) != 2 {
+		t.Fatalf("authorized and captured share an event id: %v", ids)
+	}
+}

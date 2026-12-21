@@ -78,7 +78,7 @@ is new. Three readers need three versions of the same facts:
 
 ## Timing
 
-Feature requests were agreed as the last feature to go in before launch. This
-design is built **after launch** unless the owner says otherwise. The first
-production promotion after it ships becomes the first release; the launch
-promotion itself can be back-filled by hand from the workflow summary.
+Built **before launch** (owner, 21 Dec): the launch production promotion is
+the first release. Release 1's "previous release" is the commit production
+runs today (`deployed/production` status), so its record lists everything
+since then. Its merchant notes are a short welcome, not a change list.

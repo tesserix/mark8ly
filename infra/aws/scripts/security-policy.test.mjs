@@ -49,3 +49,35 @@ test('ACL descriptions meet the AWS WAF CreateWebACL character contract',()=>{
   assert.match(wafPolicy(stage,scope).description,accepted);
  }
 });
+
+test('both ACLs count every action without storing request samples', () => {
+ for (const scope of ['REGIONAL','CLOUDFRONT']) {
+  const acl = wafPolicy('development',scope);
+  for (const {visibilityConfig} of [acl,...acl.rules]) {
+   assert.equal(visibilityConfig.cloudwatchMetricsEnabled,true);
+   assert.equal(visibilityConfig.sampledRequestsEnabled,false);
+  }
+ }
+});
+
+test('log masking covers contact, network and payment information without exporting findings', async () => {
+ const {logProtection} = await import('./security-policy.mjs');
+ const [audit,mask] = logProtection().Statement;
+ assert.deepEqual(audit.Operation,{Audit:{FindingsDestination:{}}});
+ assert.deepEqual(mask.Operation,{Deidentify:{MaskConfig:{}}});
+ assert.deepEqual(mask.DataIdentifier,audit.DataIdentifier);
+ for(const id of ['EmailAddress','IpAddress','CreditCardNumber','PhoneNumber-US','Name'])
+   assert.ok(mask.DataIdentifier.includes('arn:aws:dataprotection::aws:data-identifier/'+id));
+});
+
+test('call dashboard uses only service and bucket aggregates',async()=>{
+ const {callDashboard}=await import('./security-policy.mjs');
+ const {widgets}=callDashboard('development','ap-south-1',['admin','storefront'],['media','private']);
+ const metrics=widgets.flatMap(w=>w.properties.metrics);
+ assert.deepEqual([...new Set(metrics.map(m=>m[0]))].sort(),['AWS/Lambda','AWS/S3','AWS/WAFV2']);
+ for(const m of metrics) {
+  for(let i=2;i<m.length;i+=2) assert.ok(['FunctionName','BucketName','FilterId','WebACL','Rule','Region'].includes(m[i]));
+ }
+ assert.ok(metrics.some(m=>m.includes('private')&&m.includes('GetRequests')));
+ assert.ok(metrics.some(m=>m.includes('admin')&&m.includes('Invocations')));
+});

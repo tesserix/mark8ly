@@ -129,7 +129,19 @@ export default $config({
     const { shippitManualDeployment } = await import("./scripts/shippit-manual.mjs");
  const shippitManual = shippitManualDeployment(stage, JSON.parse(readFileSync(`${$cli.paths.root}/shippit-manual.json`, "utf8")), {region, account});
 
-    const { wafPolicy, quotaPermissions, originViewerInjection, sellerIdentityPermissions } = await import("./scripts/security-policy.mjs");
+    const { callDashboard, mediaPolicy, scanPermissions, scanPrincipal, logProtection, wafPolicy, quotaPermissions, originViewerInjection, sellerIdentityPermissions } = await import("./scripts/security-policy.mjs");
+    // Use the resource output so SST-generated Lambda and Fargate group names
+    // (including names retained across updates) follow the actual log group.
+    $util.runtime.registerStackTransformation(({ type, resource, name, opts }) => {
+      if (type === "aws:cloudwatch/logGroup:LogGroup") {
+        const group = resource as aws.cloudwatch.LogGroup;
+        new aws.cloudwatch.LogDataProtectionPolicy(name + "Privacy", {
+          logGroupName: $output(true).apply(() => group.name),
+          policyDocument: JSON.stringify(logProtection()),
+        }, { provider: opts.provider });
+      }
+      return undefined;
+    });
     const edgeProvider = new aws.Provider("SecurityEdge", { region: "us-east-1", allowedAccountIds: [account] });
     const edgeWaf = new aws.wafv2.WebAcl("Mark8lyEdgeWaf", wafPolicy(stage, "CLOUDFRONT"), { provider: edgeProvider });
     const authWaf = new aws.wafv2.WebAcl("Mark8lyAuthWaf", wafPolicy(stage, "REGIONAL"));
@@ -411,9 +423,41 @@ export default $config({
       allowMethods: ["PUT", "GET"] as ("PUT" | "GET")[],
       allowHeaders: ["*"],
     };
-    const media = new sst.aws.Bucket("Media", { access: "cloudfront", cors: uploadCors });
-    const mediaPrivate = new sst.aws.Bucket("MediaPrivate", { cors: uploadCors });
-    const cdn = new sst.aws.Router("Cdn", { domain: domain(`cdn.${base}`) });
+    // Only use prepare while bootstrapping a populated bucket (see README).
+    const prepareMedia = stage === "development" || process.env.MARK8LY_MEDIA_SCAN_MODE === "prepare";
+    function protectedMedia(name: string, publicMedia: boolean) {
+      const scanner = new aws.iam.Role(name + "Scanner", {
+        assumeRolePolicy: JSON.stringify({ Version: "2012-10-17", Statement: [{
+          Effect: "Allow", Principal: { Service: scanPrincipal }, Action: "sts:AssumeRole",
+          Condition: { StringEquals: { "aws:SourceAccount": account },
+            ArnLike: { "aws:SourceArn": `arn:aws:guardduty:${region}:${account}:malware-protection-plan/*` } },
+        }] }),
+      });
+      const bucket = new sst.aws.Bucket(name, {
+        access: publicMedia ? "cloudfront" : undefined, cors: uploadCors, versioning: true,
+        policy: mediaPolicy(scanner.arn, prepareMedia),
+      });
+      const permissions = new aws.iam.RolePolicy(name + "ScanAccess", {
+        role: scanner.id, policy: bucket.arn.apply(arn => JSON.stringify(scanPermissions(region, account, arn))),
+      });
+      new aws.guardduty.MalwareProtectionPlan(name + "Scan", {
+        role: scanner.arn, protectedResource: { s3Bucket: { bucketName: bucket.name } },
+        actions: [{ taggings: [{ status: "ENABLED" }] }],
+      }, { dependsOn: [permissions] });
+      new aws.s3.BucketMetric(name + "Requests", { bucket: bucket.name, name: "AllRequests" });
+      return bucket;
+    }
+    const media = protectedMedia("Media", true);
+    const mediaPrivate = protectedMedia("MediaPrivate", false);
+    // Recheck the current verdict at S3 even after an overwrite or revocation.
+    const cachingDisabled = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
+    const cdn = new sst.aws.Router("Cdn", {
+      domain: domain(`cdn.${base}`),
+      transform: { cdn: args => {
+        args.defaultCacheBehavior = $output(args.defaultCacheBehavior).apply(behavior =>
+          ({ ...behavior, cachePolicyId: cachingDisabled }));
+      } },
+    });
     cdn.routeBucket("/", media);
     // Object access only: what the S3 media store calls (head/get/put/copy/delete). SST's
     // bucket link would grant s3:* including bucket policy and deletion.
@@ -423,6 +467,8 @@ export default $config({
     };
     const mediaEnv = {
       MARKETPLACE_MEDIA_STORE: "s3",
+      // Avoid copying every product upload just to set immutable cache headers.
+      MARKETPLACE_MEDIA_CACHE_CONTROL: "",
       MARKETPLACE_S3_BUCKET: media.name,
       MARKETPLACE_PRIVATE_S3_BUCKET: mediaPrivate.name,
       MARKETPLACE_MEDIA_PUBLIC_BASE_URL: `https://cdn.${base}`,
@@ -1179,7 +1225,6 @@ export default $config({
         code: `function handler(event){${originInjection}event.request.headers['x-forwarded-host']=event.request.headers.host;return event.request;}`,
       });
       // AWS managed policies.
-      const cachingDisabled = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
       const cachingOptimized = "658327ea-f89d-4fab-a63d-7e88639e58f6";
       const allViewerExceptHost = "b689b0a8-53d0-40ab-baf2-68738e2966ac";
       const imageCache = new aws.cloudfront.CachePolicy("CustomDomainsImageCache", {
@@ -1342,6 +1387,19 @@ export default $config({
         okActions: [alerts.arn],
         ...args,
       });
+    // Count matches only. Never send the event (contains the object key) to SNS.
+    const unsafeMedia = new aws.cloudwatch.EventRule("MediaScanExceptions", {
+      eventPattern: $util.jsonStringify({
+        source: ["aws.guardduty"], "detail-type": ["GuardDuty Malware Protection Object Scan Result"],
+        detail: { s3ObjectDetails: { bucketName: [media.name, mediaPrivate.name] },
+          scanResultDetails: { scanResultStatus: [{ "anything-but": "NO_THREATS_FOUND" }] } },
+      }),
+    });
+    alarm("MediaScanExceptionsAlarm", "Media scan detected a threat or could not clear an upload", {
+      namespace: "AWS/Events", metricName: "TriggeredRules", dimensions: { RuleName: unsafeMedia.name },
+      statistic: "Sum", period: 300, evaluationPeriods: 1, threshold: 1,
+      comparisonOperator: "GreaterThanOrEqualToThreshold", treatMissingData: "notBreaching",
+    });
     const fiveMin = { period: 300, evaluationPeriods: 1 };
     for (const [label, fn] of [
       ["Admin", marketplaceAdmin],
@@ -1372,6 +1430,11 @@ export default $config({
       senderName(sellers),
       senderName(shoppers),
     ].filter((n): n is $util.Output<string> => n !== undefined);
+    new aws.cloudwatch.Dashboard("Calls", {
+      dashboardName: `mark8ly-${stage}-calls`,
+      dashboardBody: $util.all(watched).apply(names =>
+        $util.jsonStringify(callDashboard(stage, region, names, [media.name, mediaPrivate.name]))),
+    });
     new aws.cloudwatch.MetricAlarm("LambdaErrors", {
       name: `mark8ly-${stage}-LambdaErrors`,
       alarmDescription: "mark8ly Lambdas failing (APIs, web servers, Cognito email senders)",

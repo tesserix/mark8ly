@@ -8,6 +8,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/mark8ly/marketplace-api/internal/s3scan"
 )
 
 // ObjectStore is everything CSV import needs from object storage: Upload
@@ -46,7 +47,9 @@ func (s *S3Store) Upload(ctx context.Context, path string, r io.Reader) error {
 }
 
 func (s *S3Store) Open(ctx context.Context, path string) (io.ReadCloser, error) {
-	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(path)})
+	out, err := s3scan.Read(ctx, func() (*s3.GetObjectOutput, error) {
+		return s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(path)})
+	})
 	if err != nil {
 		return nil, fmt.Errorf("csvjob: open %s: %w", path, err)
 	}

@@ -11,6 +11,7 @@ import (
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/mark8ly/marketplace-api/internal/s3scan"
 )
 
 // S3API is the part of *s3.Client the S3 store uses.
@@ -39,7 +40,9 @@ func NewS3Uploader(client S3API, presign S3Presigner, bucket string) *S3Uploader
 }
 
 func (u *S3Uploader) Verify(ctx context.Context, key string) (*Attrs, error) {
-	out, err := u.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(u.bucket), Key: aws.String(key)})
+	out, err := s3scan.Read(ctx, func() (*s3.HeadObjectOutput, error) {
+		return u.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(u.bucket), Key: aws.String(key)})
+	})
 	if err != nil {
 		var nf *types.NotFound
 		if errors.As(err, &nf) {
@@ -84,6 +87,7 @@ func (u *S3Uploader) SetCacheControl(ctx context.Context, key, value string) err
 		Key:               aws.String(key),
 		CopySource:        aws.String(u.bucket + "/" + key),
 		MetadataDirective: types.MetadataDirectiveReplace,
+		TaggingDirective:  types.TaggingDirectiveReplace, // Each version needs its own scan.
 		CacheControl:      aws.String(value),
 		ContentType:       head.ContentType,
 	})

@@ -10,15 +10,21 @@ import (
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/smithy-go"
 )
 
 type fakeS3 struct {
+	pending int
 	objects map[string]*s3.HeadObjectOutput
 	copied  *s3.CopyObjectInput
 	deleted []string
 }
 
 func (f *fakeS3) HeadObject(_ context.Context, in *s3.HeadObjectInput, _ ...func(*s3.Options)) (*s3.HeadObjectOutput, error) {
+	if f.pending > 0 {
+		f.pending--
+		return nil, &smithy.GenericAPIError{Code: "Forbidden"}
+	}
 	if o, ok := f.objects[aws.ToString(in.Key)]; ok {
 		return o, nil
 	}
@@ -99,7 +105,7 @@ func TestS3SetCacheControlKeepsContentType(t *testing.T) {
 	}
 	c := f.copied
 	if c == nil || aws.ToString(c.CacheControl) != "public, max-age=1" || aws.ToString(c.ContentType) != "image/webp" ||
-		c.MetadataDirective != types.MetadataDirectiveReplace || aws.ToString(c.CopySource) != "b/k" {
+		c.TaggingDirective != types.TaggingDirectiveReplace || c.MetadataDirective != types.MetadataDirectiveReplace || aws.ToString(c.CopySource) != "b/k" {
 		t.Fatalf("copy input %+v", c)
 	}
 }
@@ -134,3 +140,18 @@ func TestS3ImplementsMediaInterfaces(t *testing.T) {
 }
 
 func is[T any](v any) bool { _, ok := v.(T); return ok }
+
+func TestVerifyWaitsForScanAndHonorsCancellation(t *testing.T) {
+	f := &fakeS3{pending: 1, objects: map[string]*s3.HeadObjectOutput{"key": {ContentLength: aws.Int64(42)}}}
+	u := NewS3Uploader(f, nil, "media")
+	attrs, err := u.Verify(context.Background(), "key")
+	if err != nil || attrs.Size != 42 {
+		t.Fatalf("after scan: %v %v", attrs, err)
+	}
+	f.pending = 2
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err = u.Verify(ctx, "key"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled: %v", err)
+	}
+}

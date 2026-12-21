@@ -62,22 +62,25 @@ func (s *Service) WithFeatureNotifier(n FeatureNotifier) *Service {
 const featureNoticeMaxAttempts = 8
 
 // claimFeatureNotice leases one pending notice (id narrows it; uuid.Nil takes the oldest).
-// The lease is the pushed-back available time, so no lock spans the Slack call.
+// The lease is the pushed-back available time, so no lock spans the Slack call. Only rows
+// whose store still exists are picked: an orphan at the head would otherwise block the queue.
 func (s *Service) claimFeatureNotice(ctx context.Context, id uuid.UUID) (*FeatureNotice, error) {
 	var n FeatureNotice
 	res := s.db.WithContext(ctx).Raw(`
  WITH next AS (
- SELECT t.id FROM support_tickets t
+ SELECT t.id, st.name, st.slug FROM support_tickets t
+ JOIN stores st ON st.id = t.store_id AND st.tenant_id = t.tenant_id
  WHERE t.slack_available_at <= now() AND t.slack_notified_at IS NULL AND t.kind = 'feature_request'
- AND (?::uuid IS NULL OR t.id = ?::uuid)
- ORDER BY t.slack_available_at, t.id LIMIT 1 FOR UPDATE SKIP LOCKED
+ AND t.slack_attempts < ? AND (?::uuid IS NULL OR t.id = ?::uuid)
+ ORDER BY t.slack_available_at, t.id LIMIT 1 FOR UPDATE OF t SKIP LOCKED
  )
  UPDATE support_tickets t SET slack_attempts = t.slack_attempts + 1,
  slack_available_at = now() + interval '1 minute' * power(2, t.slack_attempts)
- FROM next, stores st
- WHERE t.id = next.id AND st.id = t.store_id AND st.tenant_id = t.tenant_id
+ FROM next
+ WHERE t.id = next.id
  RETURNING t.id AS ticket_id, t.tenant_id, t.store_id, t.ticket_number, t.subject,
- st.name AS store_name, st.slug AS store_slug, t.slack_attempts AS attempt`, nullableID(id), nullableID(id)).Scan(&n)
+ next.name AS store_name, next.slug AS store_slug, t.slack_attempts AS attempt`,
+		featureNoticeMaxAttempts, nullableID(id), nullableID(id)).Scan(&n)
 	if res.Error != nil || res.RowsAffected == 0 {
 		return nil, res.Error
 	}

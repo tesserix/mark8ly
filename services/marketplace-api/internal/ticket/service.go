@@ -135,8 +135,9 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Ticket, error) {
 		return nil, err
 	}
 	// First try inline; the worker retries anything that did not go out.
+	// Detached so a merchant closing the page cannot cut the post off half-way.
 	if created.Kind == TicketKindFeatureRequest {
-		s.deliverFeatureNotice(ctx, created.ID)
+		s.deliverFeatureNotice(context.WithoutCancel(ctx), created.ID)
 	}
 	return created, nil
 }

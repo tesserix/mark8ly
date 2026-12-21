@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -105,4 +106,48 @@ func TestSupportTicket_NeverQueued(t *testing.T) {
 	got, err := ticket.NewRepository().ListPlatform(context.Background(), db, ticket.PlatformListFilter{Kind: "feature_request"})
 	require.NoError(t, err)
 	require.Zero(t, got.Total, "the console's feature-request filter excludes support tickets")
+}
+
+// A request whose store is gone must not sit at the head of the queue and block the rest.
+func TestFeatureRequest_OrphanDoesNotBlockQueue(t *testing.T) {
+	db := testdb.NewDB(t, "support_tickets")
+	n := &recordingNotifier{}
+	off := newService(db, nil)
+
+	orphan, err := off.Create(context.Background(), ticket.CreateInput{
+		TenantID: uuid.New(), StoreID: uuid.New(), Kind: "feature_request",
+		Subject: "From a deleted store", Description: "This store no longer exists.",
+	})
+	require.NoError(t, err)
+	tenantID, storeID := seedStore(t, db)
+	live, err := off.Create(context.Background(), ticket.CreateInput{
+		TenantID: tenantID, StoreID: storeID, Kind: "feature_request",
+		Subject: "Live request", Description: "This one should still be posted.",
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.Exec(`UPDATE support_tickets SET slack_available_at = now() - interval '1 hour' WHERE id = ?`, orphan.ID).Error)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel() // one drain pass, then the worker waits out the timeout and returns
+	newService(db, n).RunFeatureNoticeWorker(ctx)
+	require.Len(t, n.got, 1)
+	require.Equal(t, live.ID, n.got[0].TicketID)
+}
+
+// After the last attempt the row is never claimed again, even if finishing it failed.
+func TestFeatureRequest_StopsAfterMaxAttempts(t *testing.T) {
+	db := testdb.NewDB(t, "support_tickets")
+	tenantID, storeID := seedStore(t, db)
+	tk, err := newService(db, nil).Create(context.Background(), ticket.CreateInput{
+		TenantID: tenantID, StoreID: storeID, Kind: "feature_request",
+		Subject: "Exhausted", Description: "Every attempt has already been used.",
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.Exec(`UPDATE support_tickets SET slack_attempts = 8, slack_available_at = now() - interval '1 minute' WHERE id = ?`, tk.ID).Error)
+
+	n := &recordingNotifier{}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	newService(db, n).RunFeatureNoticeWorker(ctx)
+	require.Empty(t, n.got)
 }

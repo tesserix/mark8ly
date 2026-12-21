@@ -423,8 +423,6 @@ export default $config({
       allowMethods: ["PUT", "GET"] as ("PUT" | "GET")[],
       allowHeaders: ["*"],
     };
-    // Only use prepare while bootstrapping a populated bucket (see README).
-    const prepareMedia = stage === "development" || process.env.MARK8LY_MEDIA_SCAN_MODE === "prepare";
     function protectedMedia(name: string, publicMedia: boolean) {
       const scanner = new aws.iam.Role(name + "Scanner", {
         assumeRolePolicy: JSON.stringify({ Version: "2012-10-17", Statement: [{
@@ -435,7 +433,7 @@ export default $config({
       });
       const bucket = new sst.aws.Bucket(name, {
         access: publicMedia ? "cloudfront" : undefined, cors: uploadCors, versioning: true,
-        policy: mediaPolicy(scanner.arn, prepareMedia),
+        policy: mediaPolicy(scanner.arn, stage),
       });
       const permissions = new aws.iam.RolePolicy(name + "ScanAccess", {
         role: scanner.id, policy: bucket.arn.apply(arn => JSON.stringify(scanPermissions(region, account, arn))),

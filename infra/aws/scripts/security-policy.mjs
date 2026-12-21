@@ -49,14 +49,15 @@ export function originViewerInjection() {
   return "event.request.headers['x-mark8ly-viewer-ip']={value:event.viewer.ip};event.request.headers['x-forwarded-for']={value:event.viewer.ip};";
 }
 
-export function mediaPolicy(scannerArn, prepare = false) {
+export function mediaPolicy(scannerArn, stage) {
   const exceptScanner = { test: 'ArnNotEquals', variable: 'aws:PrincipalArn', values: [scannerArn] };
   const deny = (actions, ...conditions) => ({
     effect: /** @type {const} */ ('deny'), principals: /** @type {const} */ ('*'), paths: ['*'], actions, conditions: [exceptScanner, ...conditions],
   });
   const protectTags = deny(['s3:PutObjectTagging', 's3:PutObjectVersionTagging',
     's3:DeleteObjectTagging', 's3:DeleteObjectVersionTagging']);
-  if (prepare) return [protectTags];
+  // Production needs a separately approved inventory scan before enforcing reads.
+  if (stage === 'production') return [protectTags];
   // A missing tag also satisfies StringNotEquals, including while a scan is pending.
   return [deny(['s3:GetObject', 's3:GetObjectVersion'], {
     test: 'StringNotEquals', variable: 's3:ExistingObjectTag/GuardDutyMalwareScanStatus',

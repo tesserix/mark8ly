@@ -236,15 +236,16 @@ func resolveCustomer(c *gin.Context) *customer.CustomerProfile {
 }
 
 func ticketReplyView(r ticket.TicketReply) customerTicketReply {
-	// Merchant and platform are both "support" from the shopper's view.
-	authorType := "support"
+	// Merchant and platform are both "support" from the shopper's view, and
+	// unnamed: a staff author name is often their email address.
+	authorType, authorName := "support", ""
 	if r.AuthorType == ticket.AuthorTypeCustomer {
-		authorType = "customer"
+		authorType, authorName = "customer", r.AuthorName
 	}
 	return customerTicketReply{
 		ID:         r.ID.String(),
 		AuthorType: authorType,
-		AuthorName: r.AuthorName,
+		AuthorName: authorName,
 		Content:    r.Content,
 		CreatedAt:  r.CreatedAt.Format("2006-01-02T15:04:05Z"),
 	}

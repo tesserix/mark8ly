@@ -166,7 +166,7 @@ export default async function TicketDetailPage({
             >
               <p className="text-xs font-medium text-[color:var(--storefront-text,var(--ink-900))] opacity-60">
                 {r.author_type === "support"
-                  ? `${r.author_name} (support)`
+                  ? "Store support"
                   : `${r.author_name} (you)`}
                 <span className="ml-2 opacity-60">
                   {formatDateTime(r.created_at)}

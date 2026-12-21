@@ -11,6 +11,9 @@ vi.mock("@/app/(admin)/support/chat/actions", () => ({ currentChatAction: () => 
 // The real chat opens an EventSource; the stub proves when it is mounted.
 vi.mock("./SupportChat", () => ({ SupportChat: () => <div data-testid="support-chat" /> }));
 
+const config = vi.hoisted(() => ({ supportChatEnabled: true, platformSupportEnabled: false }));
+vi.mock("@/lib/config", () => ({ publicConfig: config }));
+
 import { HelpLauncher } from "./HelpLauncher";
 
 function stubSetup(completed: number, total = 6) {
@@ -20,6 +23,7 @@ function stubSetup(completed: number, total = 6) {
 }
 
 beforeEach(() => {
+  config.supportChatEnabled = true;
   pathname = "/dashboard";
   currentChatAction.mockReset();
   currentChatAction.mockResolvedValue({ ok: true, data: { chat: null, messages: [] } });
@@ -114,5 +118,15 @@ describe("HelpLauncher", () => {
     await userEvent.click(screen.getByRole("button", { name: "Chat with us" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable/);
     expect(screen.queryByTestId("support-chat")).not.toBeInTheDocument();
+  });
+
+  it("keeps the button without chat when live chat is switched off", async () => {
+    config.supportChatEnabled = false;
+    stubSetup(0);
+    render(<HelpLauncher role="owner" storeId="s1" />);
+    await userEvent.click(screen.getByRole("button", { name: "Help" }));
+    expect(screen.queryByRole("button", { name: "Chat with us" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Raise a ticket" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Help articles" })).toBeInTheDocument();
   });
 });

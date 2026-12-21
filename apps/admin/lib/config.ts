@@ -12,6 +12,8 @@ export const config = {
 export const publicConfig = {
   // Tesserix platform tickets and announcements; off on AWS, where tesserix-home is not reachable.
   platformSupportEnabled: process.env.NEXT_PUBLIC_PLATFORM_SUPPORT_ENABLED !== "false",
+  // Live chat with the Tesserix team; off unless the stage turns it on (infra LIVE_CHAT).
+  supportChatEnabled: process.env.NEXT_PUBLIC_SUPPORT_CHAT_ENABLED === "true",
 } as const;
 
 // "Continue with Google" (marketplace-api holds the Google client).

@@ -22,6 +22,10 @@ const ALLOWLIST = new Set([
   'GHSA-4x64-245j-54h4',
   'GHSA-2xp8-p559-r942',
   'GHSA-9j36-46c5-8qff',
+  // parse5 7.x has no fixed release; only the mobile jest jsdom and @types/jsdom use it.
+  'GHSA-wp8c-jm64-5g84',
+  // plist 3.x in Expo prebuild tooling, which parses our own app plists; fix is a major.
+  'GHSA-rwwr-mcmf-whxp',
 ]);
 
 function advisoryIds(name, vulns, seen = new Set()) {

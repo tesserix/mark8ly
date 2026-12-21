@@ -590,12 +590,30 @@ func (h *OrderDetailHandler) loadTimeline(ctx context.Context, orderID uuid.UUID
 				entry.TrackingNumber = s
 			}
 		}
+		if entry.Description == "" && r.Kind == "status_changed" {
+			to, _ := raw["to"].(string)
+			entry.Description = statusChangedDescription(to)
+		}
 		if entry.Description == "" {
 			entry.Description = defaultTimelineDescription(r.Kind)
 		}
 		out = append(out, entry)
 	}
 	return out
+}
+
+// statusChangedDescription names the status an order moved to, so the
+// shopper sees "Order confirmed." rather than "Order status updated.".
+func statusChangedDescription(to string) string {
+	switch to {
+	case "confirmed":
+		return "Order confirmed."
+	case "fulfilled":
+		return "Order fulfilled."
+	case "cancelled":
+		return "Order cancelled."
+	}
+	return ""
 }
 
 // defaultTimelineDescription is a fallback label for events whose payload

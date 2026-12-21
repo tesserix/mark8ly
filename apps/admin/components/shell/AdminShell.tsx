@@ -185,7 +185,6 @@ function AdminShellFrame({
         </SidebarContent>
 
         <SidebarFooter className="border-t border-border-subtle p-3 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:py-3">
-          <VersionLink />
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton asChild tooltip="Sign out">
@@ -199,6 +198,7 @@ function AdminShellFrame({
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
+          <VersionLink />
         </SidebarFooter>
       </Sidebar>
 

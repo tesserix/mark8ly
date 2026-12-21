@@ -1,6 +1,6 @@
 {
   "AbandonedCartsHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:721",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:724",
     "fields": [
       {
         "name": "limit",
@@ -185,7 +185,7 @@
     ]
   },
   "AuditLogsHandler.parseFilterQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1026",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1029",
     "fields": [
       {
         "name": "user",
@@ -352,7 +352,7 @@
     ]
   },
   "CampaignHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:737",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:740",
     "fields": [
       {
         "name": "status",
@@ -386,7 +386,7 @@
     ]
   },
   "ChangePlanHandler.ChangePlanPreflightQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:900",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:903",
     "fields": [
       {
         "name": "target_plan",
@@ -437,7 +437,7 @@
     ]
   },
   "CouponHandler.GetQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:655",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:658",
     "fields": [
       {
         "name": "usage_page",
@@ -448,7 +448,7 @@
     ]
   },
   "CouponHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:649",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:652",
     "fields": [
       {
         "name": "page",
@@ -1487,7 +1487,7 @@
     ]
   },
   "DeliverySettingsHandler.PutOptionsInput": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:598",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:601",
     "fields": [
       {
         "name": "options",
@@ -1504,7 +1504,7 @@
     ]
   },
   "DeliverySettingsHandler.SetModeInput": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:597",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:600",
     "fields": [
       {
         "name": "mode",
@@ -1572,7 +1572,7 @@
     ]
   },
   "GiftCardHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:671",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:674",
     "fields": [
       {
         "name": "status",
@@ -1949,7 +1949,7 @@
     ]
   },
   "NotificationsHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1081",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1084",
     "fields": [
       {
         "name": "page",
@@ -2568,7 +2568,7 @@
     ]
   },
   "TicketsHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1059",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1062",
     "fields": [
       {
         "name": "page",
@@ -3544,7 +3544,7 @@
     ]
   },
   "WarehousesHandler.ListQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:611",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:614",
     "fields": [
       {
         "name": "include_archived",
@@ -3760,7 +3760,7 @@
     ]
   },
   "loyaltyParsePaginationQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:711",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:714",
     "fields": [
       {
         "name": "page",
@@ -3777,7 +3777,7 @@
     ]
   },
   "parseRangeQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1042",
+    "source": "services/marketplace-api/internal/handlers/admin/routes.go:1045",
     "fields": [
       {
         "name": "range",

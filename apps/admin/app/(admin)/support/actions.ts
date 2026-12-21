@@ -38,6 +38,7 @@ export async function createTicketAction(
   const subject = (formData.get("subject") as string)?.trim() ?? "";
   const description = (formData.get("description") as string)?.trim() ?? "";
   const priority = (formData.get("priority") as string) ?? "medium";
+  const kind = formData.get("kind") === "feature_request" ? "feature_request" : "support";
 
   if (!subject) {
     return { error: "Subject is required." };
@@ -57,6 +58,7 @@ export async function createTicketAction(
       subject,
       description,
       priority: priority as "low" | "medium" | "high",
+      kind,
     },
     { userId, tenantId, email },
   );

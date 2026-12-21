@@ -12,7 +12,22 @@ import { createTicketAction } from "@/app/(admin)/support/actions";
 
 type Priority = "low" | "medium" | "high";
 
-export function TicketCreateForm() {
+// A feature request reuses the ticket form with its own wording and no priority.
+const COPY = {
+  support: {
+    subject: "Subject", subjectHint: "Brief summary of your issue",
+    description: "Description", descriptionHint: "Describe your issue in detail (minimum 20 characters)",
+    submit: "Create ticket", pending: "Creating...",
+  },
+  feature_request: {
+    subject: "What would you like?", subjectHint: "For example: bulk edit prices",
+    description: "How would it help your store?", descriptionHint: "Tell us what you are trying to do today and what gets in the way (minimum 20 characters)",
+    submit: "Send request", pending: "Sending...",
+  },
+} as const;
+
+export function TicketCreateForm({ kind = "support" }: { kind?: keyof typeof COPY }) {
+  const copy = COPY[kind];
   const [state, formAction, isPending] = useActionState(
     createTicketAction,
     null,
@@ -28,6 +43,7 @@ export function TicketCreateForm() {
 
   return (
     <form action={formAction} className="space-y-6">
+      <input type="hidden" name="kind" value={kind} />
       {showError && (
         <p
           role="alert"
@@ -42,7 +58,7 @@ export function TicketCreateForm() {
           htmlFor="subject"
           className="block text-sm font-medium text-foreground"
         >
-          Subject <span className="text-[color:var(--signal)]">*</span>
+          {copy.subject} <span className="text-[color:var(--signal)]">*</span>
         </label>
         <input
           id="subject"
@@ -50,7 +66,7 @@ export function TicketCreateForm() {
           type="text"
           required
           className="h-11 w-full rounded-md border border-border bg-background px-4 text-sm text-foreground placeholder:text-foreground-tertiary focus:border-[color:var(--moss-700)] focus:outline-none focus:ring-1 focus:ring-[color:var(--moss-700)]"
-          placeholder="Brief summary of your issue"
+          placeholder={copy.subjectHint}
           onInput={handleInput}
         />
       </div>
@@ -60,7 +76,7 @@ export function TicketCreateForm() {
           htmlFor="description"
           className="block text-sm font-medium text-foreground"
         >
-          Description <span className="text-[color:var(--signal)]">*</span>
+          {copy.description} <span className="text-[color:var(--signal)]">*</span>
         </label>
         <textarea
           id="description"
@@ -69,11 +85,12 @@ export function TicketCreateForm() {
           minLength={20}
           rows={6}
           className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-foreground-tertiary focus:border-[color:var(--moss-700)] focus:outline-none focus:ring-1 focus:ring-[color:var(--moss-700)]"
-          placeholder="Describe your issue in detail (minimum 20 characters)"
+          placeholder={copy.descriptionHint}
           onInput={handleInput}
         />
       </div>
 
+      {kind === "support" && (
       <div className="space-y-2">
         <label
           htmlFor="priority"
@@ -102,6 +119,7 @@ export function TicketCreateForm() {
           </SelectContent>
         </Select>
       </div>
+      )}
 
       <div className="flex items-center gap-4 pt-2">
         <button
@@ -109,7 +127,7 @@ export function TicketCreateForm() {
           disabled={isPending}
           className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
         >
-          {isPending ? "Creating..." : "Create ticket"}
+          {isPending ? copy.pending : copy.submit}
         </button>
         <a
           href="/support/tickets"

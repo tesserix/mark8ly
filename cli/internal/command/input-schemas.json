@@ -1414,6 +1414,12 @@
         "type": "string",
         "required": false,
         "validation": ""
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "required": false,
+        "validation": ""
       }
     ]
   },
@@ -2551,7 +2557,7 @@
     ]
   },
   "TicketReplyRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/tickets_dto.go:15",
+    "source": "services/marketplace-api/internal/handlers/admin/tickets_dto.go:17",
     "fields": [
       {
         "name": "content",
@@ -3333,7 +3339,7 @@
     ]
   },
   "UpdateTicketStatusRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/tickets_dto.go:20",
+    "source": "services/marketplace-api/internal/handlers/admin/tickets_dto.go:22",
     "fields": [
       {
         "name": "status",

@@ -34,6 +34,7 @@ type Service struct {
 	notify interface {
 		NotifyTicketResolved(ctx context.Context, t *Ticket)
 	}
+	features FeatureNotifier
 }
 
 // NewService constructs a ticket Service.
@@ -63,6 +64,7 @@ type CreateInput struct {
 	Subject          string
 	Description      string
 	Priority         string
+	Kind             string // "" or "support", or "feature_request"
 	SubmittedByName  string
 	SubmittedByEmail string
 }
@@ -88,6 +90,15 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Ticket, error) {
 		priority = TicketPriority(in.Priority)
 	}
 
+	kind := TicketKindSupport
+	switch TicketKind(in.Kind) {
+	case "", TicketKindSupport:
+	case TicketKindFeatureRequest:
+		kind = TicketKindFeatureRequest
+	default:
+		return nil, apperrors.ValidationFailed("kind", "kind must be support or feature_request")
+	}
+
 	now := time.Now()
 	var created *Ticket
 
@@ -105,10 +116,14 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Ticket, error) {
 			Description:      in.Description,
 			Status:           TicketStatusOpen,
 			Priority:         priority,
+			Kind:             kind,
 			SubmittedByName:  in.SubmittedByName,
 			SubmittedByEmail: in.SubmittedByEmail,
 			CreatedAt:        now,
 			UpdatedAt:        now,
+		}
+		if kind == TicketKindFeatureRequest {
+			t.SlackAvailableAt = &now
 		}
 		if err := s.repo.Create(ctx, tx, t); err != nil {
 			return err
@@ -118,6 +133,10 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Ticket, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	// First try inline; the worker retries anything that did not go out.
+	if created.Kind == TicketKindFeatureRequest {
+		s.deliverFeatureNotice(ctx, created.ID)
 	}
 	return created, nil
 }

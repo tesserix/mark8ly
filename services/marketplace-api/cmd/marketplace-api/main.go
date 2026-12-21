@@ -1017,6 +1017,22 @@ func main() {
 		Logger:   log,
 		Notifier: ticketNotifier,
 	})
+	// Feature requests go where assisted-setup notices go: its own webhook, else the support notices one.
+	featureHook := cfg.AssistedOnboardingSlackWebhookURL
+	if featureHook == "" {
+		featureHook = os.Getenv("SLACK_WEBHOOK_URL")
+	}
+	if hook := featureHook; hook != "" {
+		if post, perr := slack.NewPoster(hook, nil); perr != nil {
+			log.Error("feature requests: slack webhook invalid, notices disabled", "err", perr)
+		} else {
+			stage := os.Getenv("ASSISTED_ONBOARDING_STAGE")
+			if os.Getenv(platformauth.EnvFederationRoleARN) != "" {
+				stage = "production"
+			}
+			ticketSvc.WithFeatureNotifier(ticket.NewSlackFeatureNotifier(post, stage))
+		}
+	}
 
 	// Hoisted out of the admin block below so the CSV dispatcher, which is
 	// wired much further down, can reach them. Both stay nil outside admin
@@ -2452,6 +2468,10 @@ func main() {
 		go assistedSvc.RunNoticeWorker(workerCtx)
 		_ = assistedSvc.StartRetentionWorker(workerCtx, 6*time.Hour)
 		log.Info("assisted onboarding: retention and auto-approve worker started (6h interval)")
+	}
+
+	if cfg.RunWorkers && (m == mode.Admin || m == mode.Both) {
+		go ticketSvc.RunFeatureNoticeWorker(workerCtx)
 	}
 
 	// Loyalty point expiry worker — runs daily, admin/both modes only.

@@ -208,11 +208,17 @@ export function TicketsList({
                       {ticket.ticket_number}
                     </span>
                     <StatusBadge status={ticket.status} />
+                    {ticket.kind === "feature_request" ? (
+                      <span className="inline-flex items-center rounded-full bg-[var(--moss-100)] px-2 py-0.5 text-[11px] font-medium text-[var(--moss-800)]">
+                        Feature request
+                      </span>
+                    ) : (
                     <span
                       className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${priorityLabelClass(ticket.priority)}`}
                     >
                       {ticket.priority}
                     </span>
+                    )}
                   </div>
                   <p className="mt-1 truncate text-sm text-foreground">
                     {ticket.subject}

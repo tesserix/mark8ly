@@ -38,7 +38,7 @@ const aliases: Record<string, string> = {
   "/settings/notifications": "alerts email",
   "/settings/billing": "subscription invoices plans upgrade",
   "/support/tickets": "issues requests",
-  "/support/tickets/new": "contact open create issue",
+  "/support/tickets/new": "contact open create issue feature request suggest idea",
   "/support/chat": "live chat talk agent message",
   "/support/help": "documentation guides faq centre",
   "/support/help/videos": "tutorials",

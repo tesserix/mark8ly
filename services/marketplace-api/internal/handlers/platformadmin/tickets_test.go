@@ -75,6 +75,7 @@ func ticketsFixture() []ticket.Ticket {
 			Description:      "MUST NOT APPEAR IN THE RESPONSE",
 			Status:           "open",
 			Priority:         "high",
+			Kind:             ticket.TicketKindSupport,
 			SubmittedByName:  "Ada Lovelace",
 			SubmittedByEmail: "ada@example.com",
 			ConversationID:   &conv,
@@ -90,6 +91,7 @@ func ticketsFixture() []ticket.Ticket {
 			Description:      "MUST NOT APPEAR IN THE RESPONSE EITHER",
 			Status:           "resolved",
 			Priority:         "low",
+			Kind:             ticket.TicketKindFeatureRequest,
 			SubmittedByName:  "Grace Hopper",
 			SubmittedByEmail: "grace@example.com",
 			ResolvedAt:       &resolved,
@@ -219,4 +221,11 @@ func TestTicketsMatchesPinnedContract(t *testing.T) {
 	want, err := os.ReadFile("testdata/tickets_response.json")
 	require.NoError(t, err)
 	require.JSONEq(t, string(want), rec.Body.String())
+}
+
+// kind narrows the console list to feature requests (or support tickets).
+func TestTickets_KindFilterPassesThrough(t *testing.T) {
+	stub := &stubTicketLister{}
+	getTicketsWithQuery(t, stub, "?kind=feature_request")
+	require.Equal(t, "feature_request", stub.gotFilter.Kind)
 }

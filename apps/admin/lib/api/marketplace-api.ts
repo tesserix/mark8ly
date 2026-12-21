@@ -2044,6 +2044,7 @@ export interface AdminTicket {
   description: string;
   status: TicketStatus;
   priority: TicketPriority;
+  kind?: TicketKind;
   author_email: string;
   replies: AdminTicketReply[];
   created_at: string;
@@ -2063,10 +2064,13 @@ export interface ListTicketsResponse {
   counts: { open: number; resolved: number; closed: number };
 }
 
+export type TicketKind = "support" | "feature_request";
+
 export interface CreateTicketInput {
   subject: string;
   description: string;
   priority: TicketPriority;
+  kind?: TicketKind;
 }
 
 export interface TicketReplyInput {

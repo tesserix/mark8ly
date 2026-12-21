@@ -38,6 +38,7 @@ describe("HelpLauncher", () => {
     expect(screen.getByRole("button", { name: "Chat with us" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Raise a ticket" })).toHaveAttribute("href", "/support/tickets/new");
     expect(screen.getByRole("link", { name: "Help articles" })).toHaveAttribute("href", "/support/help");
+    expect(screen.getByRole("link", { name: "Suggest a feature" })).toHaveAttribute("href", "/support/tickets/new?type=feature");
 
     await userEvent.click(screen.getByRole("button", { name: "Chat with us" }));
     await userEvent.keyboard("{Escape}");
@@ -76,6 +77,7 @@ describe("HelpLauncher", () => {
     await userEvent.click(screen.getByRole("button", { name: "Help" }));
     expect(screen.getByRole("link", { name: "Raise a ticket" })).toHaveAttribute("href", "/support/tickets");
     expect(screen.queryByRole("link", { name: "Help with setup" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Suggest a feature" })).not.toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });
 

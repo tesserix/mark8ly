@@ -9,6 +9,8 @@ type CreateTicketRequest struct {
 	Subject     string `json:"subject" binding:"required"`
 	Description string `json:"description" binding:"required"`
 	Priority    string `json:"priority"`
+	// Kind is "support" (the default) or "feature_request".
+	Kind string `json:"kind"`
 }
 
 // TicketReplyRequest is the wire request for POST .../tickets/:id/reply.
@@ -29,6 +31,7 @@ type TicketResponse struct {
 	Description      string                `json:"description"`
 	Status           string                `json:"status"`
 	Priority         string                `json:"priority"`
+	Kind             string                `json:"kind"`
 	SubmittedByName  string                `json:"submitted_by_name"`
 	SubmittedByEmail string                `json:"submitted_by_email"`
 	ResolvedAt       *string               `json:"resolved_at,omitempty"`
@@ -55,6 +58,7 @@ func toTicketResponse(t ticket.Ticket) TicketResponse {
 		Description:      t.Description,
 		Status:           string(t.Status),
 		Priority:         string(t.Priority),
+		Kind:             string(t.Kind),
 		SubmittedByName:  t.SubmittedByName,
 		SubmittedByEmail: t.SubmittedByEmail,
 		CreatedAt:        t.CreatedAt.Format("2006-01-02T15:04:05Z"),

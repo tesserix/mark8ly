@@ -52,3 +52,9 @@ func TestShippitPublicOrderShowsSelectedCourier(t *testing.T) {
 	require.Equal(t, "local", resp.Shipments[1].Carrier)
 	require.Equal(t, "AramexAuNz", resp.Timeline[0].Carrier)
 }
+
+func TestStatusChangedDescription_NamesTheNewStatus(t *testing.T) {
+	require.Equal(t, "Order confirmed.", statusChangedDescription("confirmed"))
+	require.Equal(t, "Order cancelled.", statusChangedDescription("cancelled"))
+	require.Empty(t, statusChangedDescription("unknown"), "unknown statuses fall back to the generic label")
+}

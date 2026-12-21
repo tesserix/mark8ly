@@ -1145,6 +1145,16 @@ export default function CheckoutPage() {
             <p className="mt-4 text-sm text-[color:var(--storefront-text,var(--ink-900))] opacity-40">
               Payment methods are being loaded. If this persists, please refresh the page.
             </p>
+          ) : paymentMethods.length === 1 ? (
+            // One method needs no choice; it is already selected on load.
+            <p className="mt-4 rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/15 px-4 py-3 text-sm">
+              <span className="font-medium text-[color:var(--storefront-text,var(--ink-900))]">
+                {providerBrand(paymentMethods[0]!.provider)}
+              </span>
+              <span className="block text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-60">
+                {providerLabel(paymentMethods[0]!.provider)}
+              </span>
+            </p>
           ) : (
             <fieldset className="mt-4">
               <legend className="sr-only">Select a payment method</legend>

@@ -159,3 +159,12 @@ describe("AcceptInviteForm", () => {
     ).toBeNull();
   });
 });
+
+describe("AcceptInviteForm native submit", () => {
+  it("posts, so a submit before hydration never puts the password in the URL", () => {
+    const { container } = render(
+      <AcceptInviteForm token="t" invitation={{ email: "a@example.com", tenant_slug: "s", tenant_name: "S", role: "staff" } as never} />,
+    );
+    expect(container.querySelector("form")?.getAttribute("method")).toBe("post");
+  });
+});

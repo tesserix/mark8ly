@@ -9,6 +9,7 @@ import { Field } from "@repo/ui/field";
 import { RoleBadge } from "@repo/ui/role-badge";
 
 import type { InvitationVerifyResult } from "@/lib/api/platform-api";
+import { useHydrated } from "@/lib/use-hydrated";
 import { acceptInvite } from "@/app/accept-invite/actions";
 import {
   PASSWORD_MIN_LENGTH,
@@ -72,7 +73,10 @@ export function AcceptInviteForm({
     defaultValues: { password: "", confirmPassword: "" },
   });
 
-  const disabled = pending;
+  // Until React hydrates, a click would submit the form natively: a reload without the token
+  // ("Missing token") with the password in the request. Keep it disabled until then.
+  const hydrated = useHydrated();
+  const disabled = !hydrated || pending;
 
   /**
    * platform-api's accept endpoint provisions the account through its
@@ -188,7 +192,7 @@ export function AcceptInviteForm({
         })}
       </div>
 
-      <form onSubmit={handleSubmit(onValid)} noValidate className="space-y-5">
+      <form method="post" onSubmit={handleSubmit(onValid)} noValidate className="space-y-5">
         <Field id="invite-email" label="Email">
           <Input
             id="invite-email"

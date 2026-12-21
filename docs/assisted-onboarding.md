@@ -40,7 +40,7 @@ Migration 000209 adds a transactional PostgreSQL queue. The request UUID identif
 
 The admin worker polls every 30 seconds. Each claim leases one row for a minute. Failed sends retry after 1, 2, 4, 8, 16, 32 and 64 minutes. After eight failed sends, inspect `dead_lettered_at` on `assisted_onboarding_events`. Before replaying, check the channel by request UUID. Incoming webhooks can deliver twice if Slack accepts a post but the acknowledgement is lost. An unset webhook leaves attempts untouched.
 
-Production keeps its existing support webhook. For development, provision a dedicated incoming webhook for `#mark8ly-supports` in AWS Secrets Manager under `/mark8ly/development/slack/assisted-onboarding`. Set the development GitHub environment variable `DEV_ASSISTED_NOTICES=true` when the secret is ready. Only the ECS worker receives it. No webhook value belongs in the repository or build environment.
+Production keeps its existing support webhook. For development, provision a dedicated incoming webhook for `#mark8ly-dev-notices` (feature requests post there too) in AWS Secrets Manager under `/mark8ly/development/slack/assisted-onboarding`. Set the development GitHub environment variable `DEV_ASSISTED_NOTICES=true` when the secret is ready. Only the ECS worker receives it. No webhook value belongs in the repository or build environment.
 
 The private bucket allows browser uploads from the admin origins. Tenant purge removes stored files through the blob reaper and cascades delivery rows through their request.
 

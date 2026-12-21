@@ -15,7 +15,8 @@ describe("admin navigation search", () => {
     );
     expect(search(" SUPPORT  new tick ")[0]?.href).toBe("/support/tickets/new");
     expect(search("CSV")[0]?.href).toBe("/products/import");
-    expect(search("sign on")[0]?.href).toBe("/settings/sso");
+    // SSO is hidden until it runs on Cognito.
+    expect(search("sign on")).toEqual([]);
     expect(search("unknownxyz")).toEqual([]);
     expect(search("   ")).toEqual([]);
   });

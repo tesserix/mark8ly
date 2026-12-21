@@ -80,7 +80,6 @@ export const navigation: NavSection[] = [
       { group: "Selling", label: "Shipping", href: "/settings/shipping" },
       { group: "Selling", label: "In-store sales", href: "/settings/in-store" },
       { group: "Team & access", label: "Team", href: "/settings/team" },
-      { group: "Team & access", label: "Single sign-on", href: "/settings/sso" },
       { group: "Team & access", label: "Audit Logs", href: "/settings/audit-logs" },
       { group: "Account", label: "Account", href: "/settings/account" },
       { group: "Account", label: "Your testimonial", href: "/settings/testimonial" },

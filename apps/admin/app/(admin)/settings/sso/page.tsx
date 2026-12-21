@@ -1,29 +1,13 @@
 import { noAccess } from "@/components/layout/NoAccess";
 import type { Metadata } from "next";
-
-import { AdminPage, PageSection } from "@/components/layout";
-import { ssoCopy } from "@/lib/copy/sso";
-
-import { SSOClient } from "./SSOClient";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = { title: "Single sign-on" };
 
+// Hidden: SSO routes are not mounted on AWS (IDENTITY_PROVIDER=cognito). SSOClient stays for
+// the Cognito port; restore the page and its navigation entry then.
 export default async function SSOSettingsPage() {
   const denied = await noAccess("/settings/sso");
   if (denied) return denied;
-
-  return (
-    <AdminPage
-      eyebrow={ssoCopy.eyebrow}
-      title={ssoCopy.title}
-      description={ssoCopy.description}
-    >
-      <PageSection
-        title={ssoCopy.sectionTitle}
-        description={ssoCopy.sectionDescription}
-      >
-        <SSOClient />
-      </PageSection>
-    </AdminPage>
-  );
+  redirect("/settings");
 }

@@ -1044,6 +1044,10 @@ export default $config({
       PLATFORM_COGNITO_ISSUER: TESSERIX_FEDERATION.issuer,
       PLATFORM_COGNITO_CLIENT_ID: TESSERIX_FEDERATION.clientId,
     } : { DEV_ASSISTANCE: "1" };
+    // Both API functions read the allowlist from SSM: inline it pushes their environments past 4 KB.
+    const { EMAIL_RECIPIENT_ALLOWLIST: inlineAllowlist, ...lambdaEnvNoAllowlist } = lambdaEnv;
+    const apiLambdaEnv = emailAllowlistParam ? lambdaEnvNoAllowlist : { ...lambdaEnvNoAllowlist, EMAIL_RECIPIENT_ALLOWLIST: inlineAllowlist };
+    const allowlistSecret: Record<string, string> = emailAllowlistParam ? { EMAIL_RECIPIENT_ALLOWLIST: "email/recipient-allowlist" } : {};
     // Do not rename this function: a new name replaces it and its URL, which leaves the sites unbuilt
     // at `sst diff` and breaks the targeted migration deploy. Tesserix references its generated ARN.
     const marketplaceAdmin = api(
@@ -1051,13 +1055,13 @@ export default $config({
       marketplaceBin,
       8087,
       {
-        ...(({ EMAIL_RECIPIENT_ALLOWLIST: _inlineAllowlist, ...rest }) => (emailAllowlistParam ? rest : { ...rest, EMAIL_RECIPIENT_ALLOWLIST: _inlineAllowlist }))(lambdaEnv),
+        ...apiLambdaEnv,
         ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...provisionerEnvironment(process.env.MARK8LY_DEPLOY_PASS, stationWriter, shippitProvisioner), ...billingWritesEnv, MODE: "admin",
       },
       {
         ...marketplaceSecrets,
         ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}),
-        ...(emailAllowlistParam ? { EMAIL_RECIPIENT_ALLOWLIST: "email/recipient-allowlist" } : {}),
+        ...allowlistSecret,
       },
       { role: TESSERIX_CALLERS.marketplaceAdmin },
     );
@@ -1079,7 +1083,13 @@ export default $config({
       });
     }
     // Checkout runs here, so this function sends the server-side order_placed event.
-    const marketplaceStorefront = api("MarketplaceStorefront", marketplaceBin, 8087, { ...lambdaEnv, ...analytics, MODE: "storefront" }, marketplaceSecrets);
+    const marketplaceStorefront = api(
+      "MarketplaceStorefront",
+      marketplaceBin,
+      8087,
+      { ...apiLambdaEnv, ...analytics, MODE: "storefront" },
+      { ...marketplaceSecrets, ...allowlistSecret },
+    );
 
     // ─── Next.js apps ───────────────────────────────────────────────────
     // Their servers call the IAM-only API function URLs directly, signing with their own role

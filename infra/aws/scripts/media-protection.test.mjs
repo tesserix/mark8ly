@@ -25,3 +25,10 @@ test('media scanner can only write validation object and manage GuardDuty rules'
   assert.deepEqual(grants('events:PutRule'), ['arn:aws:events:region:account:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*']);
   assert.equal(Statement[0].Condition.StringEquals['events:ManagedBy'],'malware-protection-plan.guardduty.amazonaws.com');
 });
+
+test('development enforces verdicts while production awaits its own inventory pass', () => {
+  const hasGate = stage => security.mediaPolicy('scanner', stage).some(rule =>
+    rule.actions.includes('s3:GetObject') && rule.actions.includes('s3:GetObjectVersion'));
+  assert.equal(hasGate('development'), true);
+  assert.equal(hasGate('production'), false);
+});

@@ -245,7 +245,8 @@ unchanged, and principals with `logs:Unmask` can retrieve originals.
 
 ### First rollout to a populated stage
 
-**A normal deploy immediately denies reads of untagged media.** Coordinate the
+**Development denies reads of untagged media.** Production requires its own
+approved rollout and starts with tagging only. Coordinate the
 two passes before merging into an auto-deployed branch. Pause concurrent deploys.
 Standalone GuardDuty Malware Protection for S3 is metered separately from the
 account detector. Budget for uploads, existing objects, S3 requests and tags,
@@ -256,14 +257,13 @@ and erasure requirements before enabling versioning.
 1. Verify account, region and stage. Inventory existing tags and notification
    settings on Media and MediaPrivate. Resolve conflicts before deployment.
    The scanner owns object tagging and maintains S3 EventBridge notifications.
-2. For existing buckets only, use `MARK8LY_MEDIA_SCAN_MODE=prepare` during the
-   initial SST deploy. This protects tags and enables scans while **reads remain
+2. Keep the production exception in `mediaPolicy` during the initial SST deploy. This protects tags and enables scans while **reads remain
    unrestricted by verdict**. Restrict public traffic during preparation.
    Check both plans are ACTIVE and versioning is effective. Use GuardDuty
    on-demand scans for existing versions that must remain readable. Reconcile
    inventory and verdicts, including uploads during provisioning. Never assign
    clean tags manually. Keep threats and unresolved files quarantined.
-3. Remove the prepare setting and deploy the same stage. Invalidate existing
+3. After approval, remove that exception, update its test and deploy the same stage. Invalidate existing
    media CDN entries and any downstream image caches before restoring traffic.
    Verify a clean synthetic upload becomes readable, and pending, skipped,
    infected and failed versions cannot be fetched by signed GET, HEAD or CDN.
@@ -272,7 +272,7 @@ and erasure requirements before enabling versioning.
    of exceptions does not prove the scanner is active.
 4. A newly denied read may be pending. The API and CSV worker retry briefly
    before returning an error. Check plan health, tagging and scan status before
-   retrying. Never use prepare to recover from a scanner outage.
+   retrying. Keep enforcement active during scanner outages.
 
 The gate applies to S3 media and CSV objects. Downloads check the version's
 verdict at S3. Already downloaded copies, generated exports, direct carrier

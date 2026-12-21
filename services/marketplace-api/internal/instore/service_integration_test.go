@@ -286,3 +286,23 @@ func TestIntegration_InStore_RecordsSellerEmail(t *testing.T) {
 	require.NoError(t, f.db.First(&anon, "id = ?", res.Order.ID).Error)
 	require.Nil(t, anon.SoldByEmail)
 }
+
+// Cancelling an order puts back the stock its checkout took, at the
+// warehouse it came from; a sell-past-zero variant gets nothing back
+// (found in the 21 Dec 2026 dev test: an online cancel left stock short).
+func TestIntegration_CancelRestoresAllocatedStock(t *testing.T) {
+	f := newFixture(t)
+	vid := f.variant(t, "20.00", 5, "deny")
+	cont := f.variant(t, "20.00", 0, "continue")
+
+	in := f.sale(line(vid, 2), line(cont, 1))
+	in.Fulfilled = false
+	res, err := f.svc.RecordSale(context.Background(), in)
+	require.NoError(t, err)
+	require.Equal(t, 3, f.stock(t, vid))
+
+	orders := order.NewService(f.db, order.NewRepository(), outbox.NewRepository(f.db))
+	require.NoError(t, orders.Cancel(context.Background(), nil, res.Order.ID, "test"))
+	require.Equal(t, 5, f.stock(t, vid), "cancel puts the 2 units back")
+	require.Equal(t, 0, f.stock(t, cont), "continue-policy sale took nothing, so nothing comes back")
+}

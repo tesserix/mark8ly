@@ -464,6 +464,24 @@ func (s *Service) Cancel(ctx context.Context, tx *gorm.DB, orderID uuid.UUID, re
 		if res.RowsAffected == 0 {
 			return apperrors.NotFound("order")
 		}
+		// Put back what checkout took, at the warehouse each allocation drew
+		// from (variant_stock.location_id is the warehouse id). The status
+		// guard above makes this run once per order. Continue-policy variants
+		// are skipped: their sale was clamped at zero, so adding back would
+		// invent stock.
+		if err := tx.Exec(`
+			INSERT INTO variant_stock (variant_id, location_id, quantity, updated_at)
+			SELECT oi.variant_id, oa.warehouse_id, SUM(oa.quantity), now()
+			  FROM order_allocations oa
+			  JOIN order_items oi ON oi.id = oa.order_item_id
+			  JOIN product_variants pv ON pv.id = oi.variant_id
+			 WHERE oa.order_id = ? AND COALESCE(pv.inventory_policy, 'deny') <> 'continue'
+			 GROUP BY oi.variant_id, oa.warehouse_id
+			ON CONFLICT (variant_id, location_id)
+			DO UPDATE SET quantity = variant_stock.quantity + EXCLUDED.quantity, updated_at = now()`,
+			orderID).Error; err != nil {
+			return fmt.Errorf("order: restore stock on cancel: %w", err)
+		}
 		if err := s.repo.AppendEvent(tx, &OrderEvent{
 			OrderID: orderID,
 			Kind:    string(EventKindCancelled),

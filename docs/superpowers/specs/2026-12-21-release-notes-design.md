@@ -78,7 +78,8 @@ is new. Three readers need three versions of the same facts:
 
 ## Timing
 
-Built **before launch** (owner, 21 Dec): the launch production promotion is
-the first release. Release 1's "previous release" is the commit production
-runs today (`deployed/production` status), so its record lists everything
-since then. Its merchant notes are a short welcome, not a change list.
+Code freeze for launch (owner, 21 Dec): this is built **after launch**.
+Release 1 is the launch promotion, written by hand from the workflow summary
+(GitHub Release plus a short welcome note); the first automated release is the
+first promotion after this ships, and its "previous release" is the launch
+commit.

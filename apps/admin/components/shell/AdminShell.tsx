@@ -54,6 +54,7 @@ import { BannerStack } from "./banners/BannerStack";
 import { BillingGateFooter } from "./BillingGateFooter";
 import { ReadOnlyLock } from "./ReadOnlyLock";
 import { PlatformAnnouncementBanner } from "./banners/PlatformAnnouncementBanner";
+import { VersionLink } from "./VersionLink";
 import { HelpLauncher } from "@/components/support/HelpLauncher";
 
 /**
@@ -184,6 +185,7 @@ function AdminShellFrame({
         </SidebarContent>
 
         <SidebarFooter className="border-t border-border-subtle p-3 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:py-3">
+          <VersionLink />
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton asChild tooltip="Sign out">

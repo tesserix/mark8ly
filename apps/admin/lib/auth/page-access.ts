@@ -128,6 +128,8 @@ export const PAGE_ACCESS: Record<string, PageAccess> = {
   "/support/help/videos": { title: "How-to videos", view: "viewer" },
   // live chat with the Tesserix team: tenant-scoped relay, any signed-in role
   "/support/chat": { title: "Live chat", view: "viewer", edit: "viewer" },
+  // merchant release notes (lib/releases.ts): static, any signed-in role
+  "/whats-new": { title: "What's new", view: "viewer" },
   // tesserix platform tickets: service-to-service, tenant-scoped, no role check
   "/support/platform": { title: "Platform support", view: "viewer", edit: "viewer" },
 };

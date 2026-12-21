@@ -144,6 +144,7 @@ describe("PAGE_ACCESS pin", () => {
       "/support/help": "viewer/-",
       "/support/help/videos": "viewer/-",
       "/support/platform": "viewer/viewer",
+      "/whats-new": "viewer/-",
     });
   });
 });

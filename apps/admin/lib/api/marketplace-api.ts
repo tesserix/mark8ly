@@ -1760,6 +1760,22 @@ export async function issueGiftCard(
   return (await res.json()) as { data: AdminGiftCard };
 }
 
+/** Disable or re-enable a gift card (POST /gift-cards/:id/disable|enable). */
+export async function setGiftCardEnabled(
+  storeId: string,
+  id: string,
+  enabled: boolean,
+  session: SessionHeaders,
+): Promise<void> {
+  const action = enabled ? "enable" : "disable";
+  const url = `${MARKETPLACE_API_URL}/api/v1/admin/stores/${storeId}/gift-cards/${encodeURIComponent(id)}/${action}`;
+  const res = await fetch(url, { method: "POST", cache: "no-store", headers: commonHeaders(session) });
+  if (!res.ok) {
+    const errBody = (await res.json().catch(() => null)) as ApiError | null;
+    throw new Error(errBody?.message ?? `Could not ${action} the gift card.`);
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────
 // D1: Dashboard
 // ─────────────────────────────────────────────────────────────────────────

@@ -631,6 +631,12 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 				fmt.Sprintf("minimum redemption is %d points", program.MinRedeemPoints)))
 			return
 		}
+		// Points belong to an account: only its signed-in owner may spend them.
+		// The email in the body is typed by whoever is checking out.
+		if !signedInAs(c, req.CustomerEmail) {
+			h.respondErr(c, apperrors.ValidationFailed("redeem_points", "Sign in to use your points."))
+			return
+		}
 		customer, err := h.loyaltySvc.GetCustomer(ctx, storeID, req.CustomerEmail)
 		if err != nil {
 			h.respondErr(c, err)
@@ -1758,4 +1764,15 @@ func derefDecimal(d *decimal.Decimal) decimal.Decimal {
 func (h *CheckoutExtHandler) WithManagedShipping(catalog *shipping.ManagedCatalog) *CheckoutExtHandler {
 	h.managed = catalog
 	return h
+}
+
+// signedInAs reports whether the request carries a customer session whose
+// email is the given one.
+func signedInAs(c *gin.Context, email string) bool {
+	pv, ok := c.Get(CustomerProfileKey)
+	if !ok {
+		return false
+	}
+	p, _ := pv.(*customer.CustomerProfile)
+	return p != nil && email != "" && strings.EqualFold(strings.TrimSpace(p.Email), strings.TrimSpace(email))
 }

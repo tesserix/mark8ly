@@ -7,6 +7,9 @@ export interface HelpArticleMeta {
   category: string;
   order: number;
   excerpt: string;
+  /** Lower-cased plain text of the body, so search can match words that
+   *  are not in the title (e.g. "razorpay" inside Setting Up Payments). */
+  searchText: string;
 }
 
 export interface HelpArticle {
@@ -118,6 +121,7 @@ export function getArticles(): HelpArticleMeta[] {
       category: meta.category,
       order: meta.order,
       excerpt,
+      searchText: plainText.toLowerCase(),
     });
   }
 

@@ -110,7 +110,7 @@ function createStyles(theme: InvoiceTheme) {
     borderBottomStyle: "solid",
   },
   titleHeading: { fontFamily: SERIF_BOLD, fontSize: 28, letterSpacing: 4, color: INK },
-  titleMeta: { flexDirection: "column", alignItems: "flex-end", gap: 2 },
+  titleMeta: { flexDirection: "column", alignItems: "flex-end", gap: 4 },
   metaLabel: {
     fontFamily: SANS_BOLD,
     fontSize: 7.5,
@@ -119,6 +119,7 @@ function createStyles(theme: InvoiceTheme) {
     color: SUBDUED,
   },
   metaValue: { fontSize: 11, color: INK },
+  metaRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "flex-end", gap: 8 },
 
   partiesRow: { flexDirection: "row", gap: 32, marginBottom: 28 },
   partyBlock: { flex: 1, flexDirection: "column", gap: 4 },
@@ -296,16 +297,22 @@ type InvoiceStyles = ReturnType<typeof createStyles>;
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────
 
-function formatCurrency(amount: string | number, currency: string): string {
+export function formatCurrency(amount: string | number, currency: string): string {
   const n = typeof amount === "string" ? Number.parseFloat(amount) : amount;
   if (Number.isNaN(n)) return `${currency} ${amount}`;
   try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(n);
+    const fmt = (currencyDisplay: "symbol" | "code") =>
+      new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency,
+        currencyDisplay,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(n);
+    const withSymbol = fmt("symbol");
+    // The built-in PDF fonts only draw Latin-1 and €; others (₹, ₩, ₺…)
+    // came out as stray glyphs, so those currencies print their code.
+    return /[^\u0000-\u00ff€]/.test(withSymbol) ? fmt("code").replace(/\u00a0/g, " ") : withSymbol;
   } catch {
     return `${currency} ${n.toFixed(2)}`;
   }
@@ -556,12 +563,17 @@ export function InvoicePdf({ doc }: PdfProps) {
         <View style={styles.titleBlock}>
           <Text style={[styles.titleHeading, { color: isReceipt ? accent : INK }]}>{titleText}</Text>
           <View style={styles.titleMeta}>
-            <Text style={styles.metaLabel}>{titleText} №</Text>
-            <Text style={styles.metaValue}>{doc.document_number}</Text>
-            <Text style={[styles.metaLabel, { marginTop: 8 }]}>Issued</Text>
-            <Text style={styles.metaValue}>{formatDate(doc.issue_date)}</Text>
-            <Text style={[styles.metaLabel, { marginTop: 8 }]}>Order</Text>
-            <Text style={styles.metaValue}>{doc.order_number}</Text>
+            {/* One line each; "No." because the built-in font has no "№". */}
+            {([
+              [`${titleText} No.`, doc.document_number],
+              ["Issued", formatDate(doc.issue_date)],
+              ["Order", doc.order_number],
+            ] as const).map(([label, value]) => (
+              <View key={label} style={styles.metaRow}>
+                <Text style={styles.metaLabel}>{label}</Text>
+                <Text style={styles.metaValue}>{value}</Text>
+              </View>
+            ))}
           </View>
         </View>
 

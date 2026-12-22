@@ -820,3 +820,16 @@ func TestDelhivery_CancelShipment_SuccessKeyAndUnknownShape(t *testing.T) {
 		t.Fatalf("err = %v, want Delhivery's own words", err)
 	}
 }
+
+// The live reply seen on dev, 22 Dec: XML with <status>True</status>.
+func TestDelhivery_CancelShipment_XMLStatusTrue(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, `<?xml version="1.0" encoding="utf-8"?> <root><status>True</status><waybill>47763810000173</waybill><order_id>o</order_id><remark>Shipment has been cancelled.</remark></root>`)
+	}))
+	defer srv.Close()
+	c := &DelhiveryCarrier{apiKey: "tok", mode: "live", baseURL: srv.URL, client: srv.Client()}
+	if err := c.CancelShipment(context.Background(), "47763810000173"); err != nil {
+		t.Fatalf("CancelShipment on <status>True</status> returned %v", err)
+	}
+}

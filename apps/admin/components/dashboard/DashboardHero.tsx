@@ -32,6 +32,8 @@ function formatCurrency(amount: number, currencyCode: string): string {
 export function DashboardHero({ stats, currencyCode }: DashboardHeroProps) {
   const positive = stats.revenue_change_pct >= 0;
   const hasChange = stats.revenue_change_pct !== 0;
+  // Last month had no sales in the same span: a 0% "change" would be wrong.
+  const noBaseline = stats.revenue_last_month === 0 && stats.revenue_month > 0;
 
   return (
     <section className="grid grid-cols-1 gap-10 lg:grid-cols-[1.7fr_1fr] lg:gap-16">
@@ -60,7 +62,7 @@ export function DashboardHero({ stats, currencyCode }: DashboardHeroProps) {
             </span>
           )}
           <span className="text-foreground-tertiary">
-            {hasChange ? "vs last month" : "No change vs last month"}
+            {noBaseline ? "No sales this time last month to compare" : hasChange ? "vs last month" : "No change vs last month"}
           </span>
         </div>
 

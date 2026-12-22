@@ -1785,6 +1785,8 @@ export interface DashboardStats {
   revenue_week: number;
   revenue_month: number;
   revenue_change_pct: number;
+  /** Same span of last month the change compares against; 0 = no baseline yet. */
+  revenue_last_month?: number;
   revenue_trend: number[];
   orders_today: number;
   orders_pending: number;

@@ -192,3 +192,55 @@ func TestMarkFulfillmentComplete_IsIdempotent(t *testing.T) {
 	require.NoError(t, db.Table("order_events").Where("order_id = ? AND kind = ?", orderID, string(order.EventKindFulfilled)).Count(&n).Error)
 	require.Equal(t, int64(1), n, "exactly one fulfilled event must be recorded")
 }
+
+// TestReopenFulfillment: cancelling the only shipment puts a
+// label-fulfilled order back to unfulfilled and clears fulfilled_at, so
+// the admin no longer shows it as fulfilled with nothing shipped (F58).
+func TestReopenFulfillment(t *testing.T) {
+	ctx := context.Background()
+	db := testdb.NewDB(t, "order_events", "order_addresses", "order_items", "orders", "outbox_events", "store_watermarks")
+	repo := order.NewRepository()
+	svc := order.NewService(db, repo, outbox.NewRepository(db))
+
+	t.Run("label-fulfilled goes back to unfulfilled", func(t *testing.T) {
+		id := newPartialFulfilmentOrder(t, db, svc)
+		require.NoError(t, svc.MarkFulfillmentComplete(ctx, nil, id))
+		require.NoError(t, svc.ReopenFulfillment(ctx, nil, id, false))
+		o, _, _, err := repo.GetByID(ctx, db, id)
+		require.NoError(t, err)
+		require.Equal(t, string(order.FulfillmentStatusUnfulfilled), o.FulfillmentStatus)
+		require.Nil(t, o.FulfilledAt)
+		require.Equal(t, string(order.OrderStatusConfirmed), o.Status, "orders.status is not touched")
+		var n int64
+		require.NoError(t, db.Table("order_events").Where("order_id = ? AND kind = ?", id, string(order.EventKindFulfillmentReopened)).Count(&n).Error)
+		require.Equal(t, int64(1), n)
+		// and it can be fulfilled again by the next label
+		require.NoError(t, svc.MarkFulfillmentComplete(ctx, nil, id))
+	})
+
+	t.Run("other parcels still shipped goes to partial", func(t *testing.T) {
+		id := newPartialFulfilmentOrder(t, db, svc)
+		require.NoError(t, svc.MarkFulfillmentComplete(ctx, nil, id))
+		require.NoError(t, svc.ReopenFulfillment(ctx, nil, id, true))
+		o, _, _, err := repo.GetByID(ctx, db, id)
+		require.NoError(t, err)
+		require.Equal(t, string(order.FulfillmentStatusPartial), o.FulfillmentStatus)
+	})
+
+	t.Run("manually fulfilled order is left alone", func(t *testing.T) {
+		id := newPartialFulfilmentOrder(t, db, svc)
+		require.NoError(t, svc.MarkFulfilled(ctx, nil, id))
+		require.NoError(t, svc.ReopenFulfillment(ctx, nil, id, false))
+		o, _, _, err := repo.GetByID(ctx, db, id)
+		require.NoError(t, err)
+		require.Equal(t, string(order.FulfillmentStatusFulfilled), o.FulfillmentStatus)
+	})
+
+	t.Run("unfulfilled order is a no-op", func(t *testing.T) {
+		id := newPartialFulfilmentOrder(t, db, svc)
+		require.NoError(t, svc.ReopenFulfillment(ctx, nil, id, false))
+		o, _, _, err := repo.GetByID(ctx, db, id)
+		require.NoError(t, err)
+		require.Equal(t, string(order.FulfillmentStatusUnfulfilled), o.FulfillmentStatus)
+	})
+}

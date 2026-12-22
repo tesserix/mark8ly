@@ -445,6 +445,47 @@ func (s *Service) MarkFulfillmentComplete(ctx context.Context, tx *gorm.DB, orde
 	})
 }
 
+// ReopenFulfillment undoes label-time fulfilment after a cancelled
+// shipment's allocations were freed: back to partial when other parcels
+// are still shipped, otherwise unfulfilled. fulfillment_status is
+// terminal at "fulfilled" in the normal flow, so this is a deliberate
+// side door. An order fulfilled by hand (orders.status = fulfilled) is
+// left as the merchant set it.
+func (s *Service) ReopenFulfillment(ctx context.Context, tx *gorm.DB, orderID uuid.UUID, stillShipped bool) error {
+	return s.runMaybeOwnTx(ctx, tx, func(tx *gorm.DB) error {
+		o, err := s.loadForUpdate(tx, orderID)
+		if err != nil {
+			return err
+		}
+		if o.Status == string(OrderStatusFulfilled) || o.FulfillmentStatus == string(FulfillmentStatusUnfulfilled) {
+			return nil
+		}
+		target := FulfillmentStatusUnfulfilled
+		if stillShipped {
+			target = FulfillmentStatusPartial
+		}
+		if o.FulfillmentStatus == string(target) {
+			return nil
+		}
+		if err := tx.Model(&Order{}).Where("id = ?", orderID).Updates(map[string]any{
+			"fulfillment_status": string(target),
+			"fulfilled_at":       nil,
+			"updated_at":         gorm.Expr("now()"),
+		}).Error; err != nil {
+			return err
+		}
+		return s.repo.AppendEvent(tx, &OrderEvent{
+			OrderID: orderID,
+			Kind:    string(EventKindFulfillmentReopened),
+			Payload: EncodeStatusChanged(StatusChangedPayload{
+				Axis: "fulfillment",
+				From: o.FulfillmentStatus,
+				To:   string(target),
+			}),
+		})
+	})
+}
+
 // Cancel transitions an order to cancelled. Reason is recorded in the
 // order_events row.
 func (s *Service) Cancel(ctx context.Context, tx *gorm.DB, orderID uuid.UUID, reason string) error {

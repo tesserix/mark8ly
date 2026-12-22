@@ -486,3 +486,38 @@ func TestExecutor_OwnCarrier_NoopNoCarrierCall(t *testing.T) {
 		t.Errorf("recorded %+v, want nothing recorded for own", store.sets)
 	}
 }
+
+// F58: once a cancel frees the allocations, the order's fulfilment status
+// must be reopened, or the admin keeps showing "Fulfilled / Shipped" for
+// an order with no live shipment.
+func TestExecutor_CancelForward_ReopensFulfilment(t *testing.T) {
+	oid, sid := uuid.New(), uuid.New()
+	store := &fakeStore{byOrder: map[uuid.UUID][]shipping.ShipmentRecord{
+		oid: {{ID: sid, OrderID: oid, Carrier: "delhivery", TrackingNumber: "WBN1", Status: "pending"}},
+	}}
+	var reopened []uuid.UUID
+	e := NewExecutor(store, resolverFor(&fakeCarrier{}), nil).
+		WithFulfilmentReopener(func(_ context.Context, id uuid.UUID) error { reopened = append(reopened, id); return nil })
+
+	e.CancelForOrder(context.Background(), oid)
+
+	if len(reopened) != 1 || reopened[0] != oid {
+		t.Errorf("reopened = %v, want [%s]", reopened, oid)
+	}
+}
+
+func TestExecutor_ReleaseFailure_DoesNotReopenFulfilment(t *testing.T) {
+	oid, sid := uuid.New(), uuid.New()
+	store := &fakeStore{releaseErr: errors.New("boom"), byOrder: map[uuid.UUID][]shipping.ShipmentRecord{
+		oid: {{ID: sid, OrderID: oid, Carrier: "delhivery", TrackingNumber: "WBN1", Status: "pending"}},
+	}}
+	called := false
+	e := NewExecutor(store, resolverFor(&fakeCarrier{}), nil).
+		WithFulfilmentReopener(func(context.Context, uuid.UUID) error { called = true; return nil })
+
+	e.CancelForOrder(context.Background(), oid)
+
+	if called {
+		t.Error("fulfilment must not be reopened when the allocations were not freed")
+	}
+}

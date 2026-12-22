@@ -62,6 +62,11 @@ const (
 	// should read, so it is EXCLUDED from the storefront timeline (see
 	// loadTimeline's admin-only kinds).
 	EventKindGiftCardCreditSkipped EventKind = "gift_card_credit_skipped"
+
+	// EventKindFulfillmentReopened records a cancelled shipment putting the
+	// order back to unfulfilled or partial. Merchant bookkeeping only, so it
+	// is EXCLUDED from the storefront timeline.
+	EventKindFulfillmentReopened EventKind = "fulfillment_reopened"
 )
 
 // GiftCardRefundPayload is written for both gift-card refund event kinds.

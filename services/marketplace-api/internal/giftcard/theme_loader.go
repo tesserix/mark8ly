@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html/template"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -68,8 +69,8 @@ func (l *StoreThemeLoader) LoadTheme(ctx context.Context, storeID uuid.UUID) (Gi
 		theme.ColorAccent = b.ColorAccent
 		theme.ColorButtonBg = b.ColorButtonBg
 		theme.ColorButtonText = b.ColorButtonText
-		theme.HeadingFont = fontFamilyFor(b.HeadingFont, true)
-		theme.BodyFont = fontFamilyFor(b.BodyFont, false)
+		theme.HeadingFont = template.CSS(fontFamilyFor(b.HeadingFont, true))
+		theme.BodyFont = template.CSS(fontFamilyFor(b.BodyFont, false))
 		if b.LogoURL != nil {
 			theme.LogoURL = *b.LogoURL
 		}

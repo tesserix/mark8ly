@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
-	"github.com/mark8ly/marketplace-api/internal/product"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
@@ -57,7 +56,7 @@ func (s *Service) CreateCampaign(ctx context.Context, c *Campaign) error {
 
 	// Sanitize content before storage.
 	if c.Content != nil && *c.Content != "" {
-		sanitized := product.Sanitize(*c.Content)
+		sanitized := sanitizeContent(*c.Content)
 		c.Content = &sanitized
 	}
 
@@ -82,7 +81,7 @@ func (s *Service) UpdateCampaign(ctx context.Context, c *Campaign) error {
 
 	// Sanitize content before storage.
 	if c.Content != nil && *c.Content != "" {
-		sanitized := product.Sanitize(*c.Content)
+		sanitized := sanitizeContent(*c.Content)
 		c.Content = &sanitized
 	}
 

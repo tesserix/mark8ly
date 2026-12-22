@@ -175,6 +175,12 @@ type dlTrackingResponse struct {
 // --- Carrier interface methods ---
 
 func (c *DelhiveryCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rate, error) {
+	// Delhivery prices a missing or malformed PIN at ₹0 instead of
+	// refusing it, which showed buyers free shipping on an address the
+	// merchant cannot ship to.
+	if !indiaPIN.MatchString(strings.TrimSpace(in.ToAddress.PostalCode)) {
+		return nil, fmt.Errorf("delhivery: get rates: enter a valid 6-digit PIN code")
+	}
 	totalWeightGrams := 0
 	for _, item := range in.Items {
 		totalWeightGrams += item.WeightGrams * item.Quantity
@@ -197,7 +203,7 @@ func (c *DelhiveryCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rate
 		"ss":    {"Delivered"},
 		"cgm":   {fmt.Sprintf("%d", totalWeightGrams)},
 		"o_pin": {in.FromAddress.PostalCode},
-		"d_pin": {in.ToAddress.PostalCode},
+		"d_pin": {strings.TrimSpace(in.ToAddress.PostalCode)},
 		"pt":    {"Pre-paid"},
 	}
 
@@ -219,6 +225,9 @@ func (c *DelhiveryCarrier) GetRates(ctx context.Context, in RateRequest) ([]Rate
 
 	rates := make([]Rate, 0, len(rateSlice))
 	for _, r := range rateSlice {
+		if r.TotalAmount <= 0 {
+			continue // Delhivery's "no price" answer, never a real free rate
+		}
 		rates = append(rates, Rate{
 			Service:       "standard",
 			Carrier:       "delhivery",

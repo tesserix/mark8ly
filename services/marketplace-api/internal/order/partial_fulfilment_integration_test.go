@@ -160,3 +160,35 @@ func TestMarkPartiallyFulfilled_IsIdempotent(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, string(order.FulfillmentStatusPartial), final.FulfillmentStatus)
 }
+
+// TestMarkFulfillmentComplete_IsIdempotent: re-labelling an order whose
+// first shipment was cancelled reports "fulfilled" again. The order is
+// already there, so that is not an illegal transition and records no
+// second event.
+func TestMarkFulfillmentComplete_IsIdempotent(t *testing.T) {
+	ctx := context.Background()
+	db := testdb.NewDB(t,
+		"order_events",
+		"order_addresses",
+		"order_items",
+		"orders",
+		"outbox_events",
+		"store_watermarks",
+	)
+	repo := order.NewRepository()
+	outboxRepo := outbox.NewRepository(db)
+	svc := order.NewService(db, repo, outboxRepo)
+
+	orderID := newPartialFulfilmentOrder(t, db, svc)
+
+	require.NoError(t, svc.MarkFulfillmentComplete(ctx, nil, orderID))
+	require.NoError(t, svc.MarkFulfillmentComplete(ctx, nil, orderID))
+
+	final, _, _, err := repo.GetByID(ctx, db, orderID)
+	require.NoError(t, err)
+	require.Equal(t, string(order.FulfillmentStatusFulfilled), final.FulfillmentStatus)
+
+	var n int64
+	require.NoError(t, db.Table("order_events").Where("order_id = ? AND kind = ?", orderID, string(order.EventKindFulfilled)).Count(&n).Error)
+	require.Equal(t, int64(1), n, "exactly one fulfilled event must be recorded")
+}

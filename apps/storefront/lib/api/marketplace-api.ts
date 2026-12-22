@@ -449,7 +449,7 @@ export async function fetchBranding(
   try {
     const res = await fetch(url, {
       headers: commonHeaders(),
-      next: { revalidate: 300 },
+      next: { revalidate: 60 },
     });
     if (!res.ok) return null;
     return (await res.json()) as BrandingResponse;
@@ -489,7 +489,7 @@ export async function listPages(
   try {
     const res = await fetch(url, {
       headers: commonHeaders(),
-      next: { revalidate: 300 },
+      next: { revalidate: 60 },
     });
     if (!res.ok) return [];
     return (await res.json()) as StorefrontPageSummary[];

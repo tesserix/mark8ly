@@ -727,7 +727,8 @@ func (c *DelhiveryCarrier) ReturnToOrigin(ctx context.Context, shipmentID string
 // success signal is treated as failure (fail-closed on an ambiguous body).
 func delhiveryCancelSucceeded(body string) bool {
 	if s := betweenTags(body, "<status>", "</status>"); s != "" {
-		return strings.EqualFold(s, "success")
+		// Live Delhivery answers a cancel with <status>True</status>.
+		return strings.EqualFold(s, "success") || strings.EqualFold(s, "true")
 	}
 	// JSON: Delhivery replies {"status": true, "remark": "Shipment has been
 	// cancelled."}; parse it rather than string-match, which missed the space.

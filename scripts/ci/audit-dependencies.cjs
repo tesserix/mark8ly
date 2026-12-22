@@ -22,6 +22,16 @@ const ALLOWLIST = new Set([
   'GHSA-4x64-245j-54h4',
   'GHSA-2xp8-p559-r942',
   'GHSA-9j36-46c5-8qff',
+  // domutils <=4.0.2 CPU/stack exhaustion on deeply nested documents (published
+  // 2026-12-22). Same path as css-what above: css-select 5 <- react-native-svg in the
+  // merchant app only, SvgCss never imported, no untrusted input; css-select 5 needs
+  // domutils 3, which has no fix. Remove with the css-what entries.
+  'GHSA-42h4-gpjh-8xhf',
+  'GHSA-67qx-9g9r-35qr',
+  'GHSA-pvqx-4ghw-x6gp',
+  'GHSA-qx47-vpjg-465w',
+  'GHSA-f3vc-4w2g-4762',
+  'GHSA-5pwf-qwq7-cwxj',
   // parse5 7.x has no fixed release; only the mobile jest jsdom and @types/jsdom use it.
   'GHSA-wp8c-jm64-5g84',
   // plist 3.x in Expo prebuild tooling, which parses our own app plists; fix is a major.

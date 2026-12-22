@@ -145,7 +145,7 @@ export function GeneralSettingsForm({
         />
       </Section>
 
-      <Section title="Region &amp; currency">
+      <Section title="Region & currency">
         <div className="grid gap-6 sm:grid-cols-2">
           <ReadOnlyField
             label="Country"

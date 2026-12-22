@@ -19,6 +19,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
+	"html/template"
 	"log/slog"
 	"strings"
 	"time"
@@ -166,8 +167,9 @@ type Theme struct {
 	ColorAccent     string
 	ColorButtonBg   string
 	ColorButtonText string
-	HeadingFont     string
-	BodyFont        string
+	// template.CSS: stacks contain quotes, which html/template rewrites to ZgotmplZ in a string field.
+	HeadingFont     template.CSS
+	BodyFont        template.CSS
 	FooterTagline   string
 	FooterCopyright string
 }

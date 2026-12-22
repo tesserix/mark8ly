@@ -31,11 +31,12 @@ type CampaignTheme struct {
 	ColorAccent       string // links + masthead wordmark accent
 	ColorButtonBg     string // reserved for future CTA buttons
 	ColorButtonText   string // reserved for future CTA buttons
-	HeadingFont       string // serif cascade for h1/h2/h3 (CSS font-family)
-	BodyFont          string // sans cascade for body (CSS font-family)
-	FooterTagline     string // editorial sign-off line
-	FooterCopyright   string // copyright footer (e.g. "© 2026 Acme Store")
-	Unsubscribe       string // per-recipient opt-out link; the send worker fills it
+	// template.CSS: stacks contain quotes, which html/template rewrites to ZgotmplZ in a string field.
+	HeadingFont     template.CSS // serif cascade for h1/h2/h3 (CSS font-family)
+	BodyFont        template.CSS // sans cascade for body (CSS font-family)
+	FooterTagline   string       // editorial sign-off line
+	FooterCopyright string       // copyright footer (e.g. "© 2026 Acme Store")
+	Unsubscribe     string       // per-recipient opt-out link; the send worker fills it
 }
 
 // Default palette — matches packages/ui/src/styles/mark8ly-tokens.css and

@@ -245,9 +245,11 @@ func (r *gormRepo) ClearDefaultAddresses(ctx context.Context, tx *gorm.DB, custo
 // Admin repository methods (C2)
 // ---------------------------------------------------------------------------
 
+// total_spent matches Analytics' top customers: cancelled orders out,
+// refunds subtracted. order_count still counts every order.
 const statsSelect = `cp.*,
 	(SELECT COUNT(*) FROM orders WHERE customer_email = cp.email AND store_id = cp.store_id AND deleted_at IS NULL) AS order_count,
-	(SELECT COALESCE(SUM(grand_total), 0) FROM orders WHERE customer_email = cp.email AND store_id = cp.store_id AND deleted_at IS NULL) AS total_spent,
+	(SELECT COALESCE(SUM(grand_total - refunded_amount), 0) FROM orders WHERE customer_email = cp.email AND store_id = cp.store_id AND deleted_at IS NULL AND status != 'cancelled') AS total_spent,
 	(SELECT MAX(placed_at) FROM orders WHERE customer_email = cp.email AND store_id = cp.store_id AND deleted_at IS NULL) AS last_order_at`
 
 func (r *gormRepo) ListForStore(ctx context.Context, storeID, tenantID string, q ListCustomersQuery) ([]CustomerWithStats, int64, error) {

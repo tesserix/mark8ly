@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { normalizeInPhone, isInPhoneValid, isIndia } from "./phone";
+import { normalizeInPhone, isInPhoneValid, isIndia, isInPinValid } from "./phone";
 
 describe("normalizeInPhone", () => {
   it("passes through a bare 10-digit mobile", () => {
@@ -63,5 +63,15 @@ describe("isIndia", () => {
 
   it.each(["AU", "US", ""])("rejects %s", (code) => {
     expect(isIndia(code)).toBe(false);
+  });
+});
+
+describe("isInPinValid", () => {
+  it.each(["400020", " 560001 "])("accepts %s", (pin) => {
+    expect(isInPinValid(pin)).toBe(true);
+  });
+
+  it.each(["", "4000", "040002", "40002A", "4000201"])("rejects %s", (pin) => {
+    expect(isInPinValid(pin)).toBe(false);
   });
 });

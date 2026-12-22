@@ -20,7 +20,7 @@ import { StorefrontNav } from "@/components/StorefrontNav";
 import { SelectMenu } from "@/components/forms/SelectMenu";
 import type { State } from "@/lib/api/platform-api";
 import { toast } from "@/lib/toast";
-import { isIndia, isInPhoneValid, normalizeInPhone } from "@/lib/checkout/phone";
+import { isIndia, isInPhoneValid, isInPinValid, normalizeInPhone } from "@/lib/checkout/phone";
 import {
   isEmbeddedProvider,
   openEmbeddedCheckout,
@@ -115,6 +115,9 @@ function getAddressBlockers(a: AddressFields): string[] {
   if (a.country_code.trim().length !== 2) blockers.push("Select your country");
   if (isIndia(a.country_code) && !isInPhoneValid(a.phone)) {
     blockers.push("Enter a valid 10-digit phone number");
+  }
+  if (isIndia(a.country_code) && !isInPinValid(a.postal_code)) {
+    blockers.push("Enter a valid 6-digit PIN code");
   }
   return blockers;
 }

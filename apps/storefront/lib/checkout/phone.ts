@@ -36,3 +36,9 @@ export function normalizeInPhone(raw: string): string {
 export function isInPhoneValid(phone: string): boolean {
   return IN_PHONE_RE.test(normalizeInPhone(phone));
 }
+
+/** Indian PIN code: six digits, first never 0. Delhivery prices a
+ *  missing PIN at ₹0, which read as free shipping. */
+export function isInPinValid(pin: string): boolean {
+  return /^[1-9]\d{5}$/.test(pin.trim());
+}

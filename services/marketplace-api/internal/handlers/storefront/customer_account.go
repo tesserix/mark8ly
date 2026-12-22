@@ -75,6 +75,13 @@ func (h *CustomerAccountHandler) UpdateProfile(c *gin.Context) {
 		})
 		return
 	}
+	if req.Phone != nil && !validContactPhone(strings.TrimSpace(*req.Phone)) {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error":   "validation_error",
+			"message": "Enter a valid phone number.",
+		})
+		return
+	}
 
 	// Build update map — only non-nil fields.
 	updates := make(map[string]any)
@@ -186,6 +193,13 @@ func (h *CustomerAccountHandler) CreateAddress(c *gin.Context) {
 		})
 		return
 	}
+	if req.Phone != nil && !validContactPhone(strings.TrimSpace(*req.Phone)) {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error":   "validation_error",
+			"message": "Enter a valid phone number.",
+		})
+		return
+	}
 
 	// Enforce the product-level cap on saved addresses. Five is the
 	// current UI assumption (app/account/addresses); if we ever raise
@@ -277,6 +291,13 @@ func (h *CustomerAccountHandler) UpdateAddress(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":   "validation_error",
 			"message": err.Error(),
+		})
+		return
+	}
+	if req.Phone != nil && !validContactPhone(strings.TrimSpace(*req.Phone)) {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error":   "validation_error",
+			"message": "Enter a valid phone number.",
 		})
 		return
 	}

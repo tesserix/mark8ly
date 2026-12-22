@@ -732,9 +732,13 @@ func delhiveryCancelSucceeded(body string) bool {
 	// JSON: Delhivery replies {"status": true, "remark": "Shipment has been
 	// cancelled."}; parse it rather than string-match, which missed the space.
 	var j struct {
-		Status any `json:"status"`
+		Status  any   `json:"status"`
+		Success *bool `json:"success"`
 	}
 	if json.Unmarshal([]byte(body), &j) == nil {
+		if j.Success != nil {
+			return *j.Success
+		}
 		switch v := j.Status.(type) {
 		case bool:
 			return v
@@ -773,6 +777,14 @@ func delhiveryCancelMessage(body string) string {
 				}
 			}
 		}
+	}
+	// Unknown shape: show a short, single-line excerpt so the merchant and
+	// the logs see Delhivery's actual words (no credentials are in it).
+	if ex := strings.Join(strings.Fields(body), " "); ex != "" {
+		if len(ex) > 160 {
+			ex = ex[:160] + "…"
+		}
+		return "the carrier rejected the cancellation: " + ex
 	}
 	return "the carrier rejected the cancellation"
 }

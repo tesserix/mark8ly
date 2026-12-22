@@ -19,7 +19,7 @@ func NewService(db *gorm.DB) *Service { return &Service{db: db} }
 // Reserve is the hot-path pre-send decrement (spec §10.1).
 // Returns remaining budget after decrement on success.
 func (s *Service) Reserve(ctx context.Context, storeID uuid.UUID, recipientCount int) (int, error) {
-	return Reserve(ctx, s.db, storeID, recipientCount)
+	return ReserveOrSeed(ctx, s.db, storeID, recipientCount)
 }
 
 // RecomputeLimitForPlan is invoked by P4 inside its change-plan transaction.

@@ -92,11 +92,13 @@ function fmtDate(iso: string): string {
 
 // Module-scope (not a per-render closure) so both the stepper labels and
 // the "new event" toast title below can reuse the same humanized copy.
-function shortLabelFor(kind: string, description?: string): string {
-  if (description && description.length > 0 && description.length <= 28) {
+export function shortLabelFor(kind: string, description?: string): string {
+  // A machine code ("return_rejected") is not copy: use the label below.
+  const isCopy = !!description && !/^[a-z0-9_]+$/.test(description);
+  if (isCopy && description!.length <= 28) {
     // Use the backend-provided copy when it fits on one line of a
     // stepper pill; fall back to a predictable short label otherwise.
-    return description.replace(/\.$/, "");
+    return description!.replace(/\.$/, "");
   }
   switch (kind) {
     case "order_placed":

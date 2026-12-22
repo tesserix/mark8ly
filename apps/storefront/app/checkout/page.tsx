@@ -479,10 +479,9 @@ export default function CheckoutPage() {
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const qs = new URLSearchParams({
-          store: storeSlug,
-          email: trimmed,
-        }).toString();
+        // The route reads the buyer from their session; the typed email only
+        // decides when to re-check.
+        const qs = new URLSearchParams({ store: storeSlug }).toString();
         const res = await fetch(`/api/checkout/loyalty/init?${qs}`, {
           cache: "no-store",
         });

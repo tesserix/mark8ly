@@ -58,3 +58,22 @@ func TestStatusChangedDescription_NamesTheNewStatus(t *testing.T) {
 	require.Equal(t, "Order cancelled.", statusChangedDescription("cancelled"))
 	require.Empty(t, statusChangedDescription("unknown"), "unknown statuses fall back to the generic label")
 }
+
+// F76: after cancelling and removing shipments, the buyer timeline still read
+// "Latest: Label created" (six times) plus "Pickup scheduled" and "Order
+// fulfilled" for an order with nothing on its way.
+func TestTimelineEntryStillTrue_DropsUndoneShipmentsAndFulfilment(t *testing.T) {
+	live := map[string]bool{"keep": true}
+	label := func(id string) []byte { return []byte(`{"shipment_id":"` + id + `","status":"pending"}`) }
+
+	require.True(t, timelineEntryStillTrue("shipment_created", label("keep"), live, true))
+	require.False(t, timelineEntryStillTrue("shipment_created", label("gone"), live, true), "cancelled or removed shipment")
+	require.False(t, timelineEntryStillTrue("pickup_scheduled", label("gone"), live, true))
+	require.True(t, timelineEntryStillTrue("shipment_delivered", label("gone"), live, true), "only label/pickup events are filtered")
+
+	require.False(t, timelineEntryStillTrue("fulfilled", nil, live, false), "fulfilment reopened by a cancel")
+	require.True(t, timelineEntryStillTrue("fulfilled", nil, live, true))
+
+	require.True(t, timelineEntryStillTrue("shipment_created", label("gone"), nil, true), "unknown shipment state keeps everything")
+	require.True(t, timelineEntryStillTrue("created", nil, live, false))
+}

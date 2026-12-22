@@ -566,8 +566,13 @@ func (h *OrderDetailHandler) loadTimeline(ctx context.Context, orderID uuid.UUID
 		return []storefrontTimelineEntry{}
 	}
 
+	live, fulfilledNow := h.timelineContext(ctx, orderID)
+
 	out := make([]storefrontTimelineEntry, 0, len(rows))
 	for _, r := range rows {
+		if !timelineEntryStillTrue(r.Kind, r.Payload, live, fulfilledNow) {
+			continue
+		}
 		entry := storefrontTimelineEntry{
 			Kind:       r.Kind,
 			OccurredAt: r.CreatedAt,
@@ -601,6 +606,56 @@ func (h *OrderDetailHandler) loadTimeline(ctx context.Context, orderID uuid.UUID
 		out = append(out, entry)
 	}
 	return out
+}
+
+// timelineContext returns the order's shipments that still stand (not
+// cancelled at the carrier, not removed) and whether the order is still
+// fulfilled. On a query error it returns nil, true, which shows every event,
+// the behaviour before this filter existed.
+func (h *OrderDetailHandler) timelineContext(ctx context.Context, orderID uuid.UUID) (map[string]bool, bool) {
+	var ids []string
+	if err := h.db.WithContext(ctx).Table("shipments").
+		Where("order_id = ? AND NOT (cancel_action = 'cancel_forward' AND cancel_status = 'succeeded')", orderID).
+		Pluck("id::text", &ids).Error; err != nil {
+		return nil, true
+	}
+	live := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		live[id] = true
+	}
+	var o struct {
+		Status            string
+		FulfillmentStatus string
+	}
+	if err := h.db.WithContext(ctx).Table("orders").Select("status, fulfillment_status").
+		Where("id = ?", orderID).Take(&o).Error; err != nil {
+		return live, true
+	}
+	return live, o.Status == "fulfilled" || o.FulfillmentStatus != "unfulfilled"
+}
+
+// timelineEntryStillTrue drops buyer timeline events that a later change
+// undid (F76): label and pickup events for a shipment that was cancelled
+// before pickup or removed, and "fulfilled" once a cancel reopened the
+// order. Without this a buyer saw "Latest: Label created" for an order
+// with nothing on its way. live == nil means "unknown, keep everything".
+func timelineEntryStillTrue(kind string, payload []byte, live map[string]bool, fulfilledNow bool) bool {
+	switch order.EventKind(kind) {
+	case order.EventKindFulfilled, order.EventKindPartiallyFulfilled:
+		return fulfilledNow
+	case order.EventKindShipmentCreated, order.EventKindPickupScheduled:
+		if live == nil {
+			return true
+		}
+		var p struct {
+			ShipmentID string `json:"shipment_id"`
+		}
+		if json.Unmarshal(payload, &p) != nil || p.ShipmentID == "" {
+			return true
+		}
+		return live[p.ShipmentID]
+	}
+	return true
 }
 
 // statusChangedDescription names the status an order moved to, so the

@@ -42,7 +42,7 @@ export default async function SegmentsPage() {
     <AdminPage readOnlyNotice={<ReadOnlyFor route="/marketing/segments" />}
       eyebrow="Marketing"
       title="Segments"
-      description="Define audience segments to target your campaigns precisely."
+      description="Define audience segments to target your campaigns. Member counts include only customers who opted in to marketing emails."
       actions={
         canCreate ? (
           <Link

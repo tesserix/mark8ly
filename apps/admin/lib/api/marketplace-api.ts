@@ -2061,7 +2061,10 @@ export interface AdminTicket {
   status: TicketStatus;
   priority: TicketPriority;
   kind?: TicketKind;
-  author_email: string;
+  /** Legacy name; the API sends submitted_by_name / submitted_by_email. */
+  author_email?: string;
+  submitted_by_name?: string;
+  submitted_by_email?: string;
   replies: AdminTicketReply[];
   created_at: string;
   updated_at: string;

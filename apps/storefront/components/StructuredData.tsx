@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { jsonLdText } from "@/lib/seo";
 
 /**
  * Emits a schema.org JSON-LD <script>. The payload is serialized here so
@@ -11,8 +12,8 @@ import { headers } from "next/headers";
  * The nonce comes from middleware — script-src no longer allows inline
  * blocks without one, and browsers apply that check to JSON-LD too.
  */
-export async function StructuredData({ data }: { data: Record<string, unknown> }) {
-  const json = JSON.stringify(data).replace(/</g, "\\u003c");
+export async function StructuredData({ data }: { data: Record<string, unknown> | unknown[] }) {
+  const json = jsonLdText(data);
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <script

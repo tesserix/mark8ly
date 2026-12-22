@@ -206,3 +206,25 @@ export function storeJsonLd(store: PublicStore): string {
     },
   });
 }
+
+/**
+ * Script text for a <script type="application/ld+json"> tag. `<` becomes
+ * its unicode escape so no value can close the tag with "</script>".
+ */
+export function jsonLdText(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+/**
+ * The merchant's custom JSON-LD (Branding → SEO), or null when it is not a
+ * JSON object or array. Invalid input is dropped, as the admin form says.
+ */
+export function parseMerchantJsonLd(raw?: string | null): Record<string, unknown> | unknown[] | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed !== null && typeof parsed === "object" ? (parsed as Record<string, unknown> | unknown[]) : null;
+  } catch {
+    return null;
+  }
+}

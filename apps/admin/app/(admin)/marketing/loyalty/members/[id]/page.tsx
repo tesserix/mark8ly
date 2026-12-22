@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
 import {
   canEditSettings,
@@ -64,7 +65,11 @@ export default async function MemberDetailPage({
     description: string,
   ): Promise<boolean> {
     "use server";
-    return adjustPoints(storeId, id, { points, description }, session);
+    const ok = await adjustPoints(storeId, id, { points, description }, session);
+    // Without this the balance and history stayed stale until a manual
+    // reload, so a merchant would think the adjustment failed.
+    if (ok) revalidatePath(`/marketing/loyalty/members/${id}`);
+    return ok;
   }
 
   const displayName =

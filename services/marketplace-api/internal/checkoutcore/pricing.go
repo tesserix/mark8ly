@@ -27,6 +27,8 @@ type CatalogPrice struct {
 	TaxCode         *string
 	TaxRateOverride *decimal.Decimal
 	TaxCategory     *string
+	// SKU is the variant's own code; the client used to send the variant id.
+	SKU string
 }
 
 // CatalogPricer resolves the authoritative price for a cart line. Every
@@ -56,10 +58,11 @@ func (d dbCatalogPricer) PriceFor(ctx context.Context, storeID string, variantID
 		TaxCode         *string
 		TaxRateOverride *decimal.Decimal
 		TaxCategory     *string
+		SKU             *string
 	}
 	err := d.db.WithContext(ctx).
 		Table("product_variants AS v").
-		Select("v.price, v.currency_code, p.tax_code, p.tax_rate_override, p.tax_category").
+		Select("v.price, v.currency_code, p.tax_code, p.tax_rate_override, p.tax_category, v.sku").
 		Joins("JOIN products AS p ON p.id = v.product_id AND p.deleted_at IS NULL").
 		Where("v.id = ? AND v.store_id = ? AND v.deleted_at IS NULL", variantID, storeID).
 		Take(&row).Error
@@ -75,8 +78,16 @@ func (d dbCatalogPricer) PriceFor(ctx context.Context, storeID string, variantID
 		TaxCode:         row.TaxCode,
 		TaxRateOverride: row.TaxRateOverride,
 		TaxCategory:     row.TaxCategory,
+		SKU:             derefString(row.SKU),
 	}, nil
 }
 
 // NewDBCatalogPricer prices lines from products / product_variants.
 func NewDBCatalogPricer(db *gorm.DB) CatalogPricer { return dbCatalogPricer{db: db} }
+
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}

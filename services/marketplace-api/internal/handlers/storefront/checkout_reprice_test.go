@@ -34,9 +34,10 @@ func strp(s string) *string { return &s }
 
 func TestRepriceItems_OverridesTamperedUnitPrice(t *testing.T) {
 	p := &fakePricer{prices: map[string]checkoutcore.CatalogPrice{
-		"store-1|v:var-1": {Amount: decimal.RequireFromString("49.95"), CurrencyCode: "AUD"},
+		"store-1|v:var-1": {Amount: decimal.RequireFromString("49.95"), CurrencyCode: "AUD", SKU: "KURTA-M"},
 	}}
 	items := []CheckoutItemRequest{{
+		SKUSnapshot:  "var-1", // the client sent the variant id
 		VariantID:    strp("var-1"),
 		UnitPrice:    decimal.RequireFromString("0.01"), // tampered
 		LineTotal:    decimal.RequireFromString("0.02"), // tampered
@@ -56,6 +57,9 @@ func TestRepriceItems_OverridesTamperedUnitPrice(t *testing.T) {
 	}
 	if items[0].CurrencyCode != "AUD" {
 		t.Errorf("CurrencyCode = %s, want AUD (the catalog currency)", items[0].CurrencyCode)
+	}
+	if items[0].SKUSnapshot != "KURTA-M" {
+		t.Errorf("SKUSnapshot = %q, want the catalog SKU, not the client value", items[0].SKUSnapshot)
 	}
 }
 

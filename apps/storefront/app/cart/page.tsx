@@ -20,7 +20,7 @@ import { usePersonalisationPreviews } from "@/components/personalisation/usePers
 import { emptyPreviewLookup, type PreviewLookup } from "@/lib/personalisation-previews";
 
 export default function CartPage() {
-  const { storeSlug, items, updateQty, remove, subtotal, count, clear } = useCart();
+  const { storeSlug, items, updateQty, remove, subtotal, count, clear, stockNotice } = useCart();
   // One request for the whole cart, re-signed on render because the URLs
   // expire in minutes and cannot be stored alongside the line (#966).
   const previews = usePersonalisationPreviews(storeSlug, items);
@@ -34,6 +34,11 @@ export default function CartPage() {
         <h1 className="font-[family-name:var(--storefront-heading-font,var(--font-source-serif))] text-3xl text-[color:var(--storefront-text,var(--ink-900))]">
           Cart
         </h1>
+        {stockNotice && (
+          <p role="status" className="mt-4 rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/15 px-4 py-3 text-sm text-[color:var(--storefront-text,var(--ink-900))]">
+            {stockNotice}
+          </p>
+        )}
 
         {items.length === 0 ? (
           <EmptyCart />

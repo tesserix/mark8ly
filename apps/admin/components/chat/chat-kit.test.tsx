@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Composer, MessageList, dayLabel, initials, type ChatBubble } from "./chat-kit";
 
@@ -21,6 +21,12 @@ describe("helpers", () => {
 });
 
 describe("MessageList", () => {
+  // Midday, so "a few minutes ago" never crosses midnight into Yesterday.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-20T12:00:00"));
+  });
+  afterEach(() => vi.useRealTimers());
   const t = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 
   it("shows the author once for a run of messages and every message body", () => {

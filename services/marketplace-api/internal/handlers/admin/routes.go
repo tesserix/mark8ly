@@ -591,9 +591,12 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 			}
 		}
 		if deps.DeliverySettingsHandler != nil {
+			// Staff read it to record a shipment on an order; changes stay admin.
+			storeRoute.GET("/settings/delivery",
+				deps.AuthzMiddleware.RequireTenantRelation(authz.OrdersFulfilRole),
+				deps.DeliverySettingsHandler.Get)
 			ds := storeRoute.Group("/settings/delivery", deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin))
 			{
-				ds.GET("", deps.DeliverySettingsHandler.Get)
 				ds.PUT("/mode", deps.DeliverySettingsHandler.SetMode)
 				ds.PUT("/options", deps.DeliverySettingsHandler.PutOptions)
 				ds.POST("/couriers", deps.DeliverySettingsHandler.CreateCourier)

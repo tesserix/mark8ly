@@ -21,6 +21,7 @@ import {
   type PersonalisationAnswers,
 } from "@/lib/personalisation";
 import { chooseOptionsLabel } from "@/lib/variant-prompt";
+import { variantTitle } from "@/lib/cart";
 
 interface ProductDetailsProps {
   product: StorefrontProduct;
@@ -150,7 +151,7 @@ export function ProductDetails({ product, storeSlug }: ProductDetailsProps) {
         productId={product.id}
         variantId={selectedVariant?.id ?? defaultVariant?.id ?? product.id}
         handle={product.handle}
-        title={product.title}
+        title={variantTitle(product.title, selectedVariant ?? defaultVariant)}
         priceAmount={
           selectedVariant?.price ??
           defaultVariant?.price ??
@@ -237,3 +238,4 @@ function formatPriceRange(range: {
   const max = formatPrice(range.max, range.currency_code);
   return range.min === range.max ? min : `${min} – ${max}`;
 }
+

@@ -27,7 +27,7 @@ func sentryTestRouter() *gin.Engine {
 }
 
 func sentryRequest(r http.Handler, method, path string) int {
-	req := httptest.NewRequest(method, path, strings.NewReader(`{"email":"shopper@example.test","card":"4242"}`))
+	req := httptest.NewRequest(method, path, strings.NewReader(`{"email":"shopper@example.test","card":"synthetic-card"}`))
 	req.Header.Set("Authorization", "Bearer synthetic-session")
 	req.Header.Set("Cookie", "session=synthetic-cookie")
 	w := httptest.NewRecorder()
@@ -78,7 +78,7 @@ func TestSentryReportsPanicsAnd5xxWithoutPersonalData(t *testing.T) {
 	}
 	for _, e := range events {
 		raw, _ := json.Marshal(e)
-		for _, private := range []string{"shopper@example.test", "synthetic-session", "synthetic-cookie", "4242", "/orders/42"} {
+		for _, private := range []string{"shopper@example.test", "synthetic-session", "synthetic-cookie", "synthetic-card", "/orders/42"} {
 			if strings.Contains(string(raw), private) {
 				t.Errorf("event leaked %q: %s", private, raw)
 			}
@@ -105,12 +105,12 @@ func TestSentryReportsPanicsAnd5xxWithoutPersonalData(t *testing.T) {
 func TestScrubEventDropsRequestAndUser(t *testing.T) {
 	e := scrubEvent(&sentry.Event{
 		Message:   "refund for shopper@example.test failed",
-		Request:   &sentry.Request{Data: `{"card":"4242"}`, Headers: map[string]string{"Authorization": "Bearer synthetic-session"}},
+		Request:   &sentry.Request{Data: `{"card":"synthetic-card"}`, Headers: map[string]string{"Authorization": "Bearer synthetic-session"}},
 		User:      sentry.User{Email: "shopper@example.test", IPAddress: "192.0.2.1"},
 		Exception: []sentry.Exception{{Value: "lookup shopper@example.test: not found"}},
 	}, nil)
 	raw, _ := json.Marshal(e)
-	for _, private := range []string{"shopper@example.test", "synthetic-session", "4242", "192.0.2.1"} {
+	for _, private := range []string{"shopper@example.test", "synthetic-session", "synthetic-card", "192.0.2.1"} {
 		if strings.Contains(string(raw), private) {
 			t.Errorf("scrubbed event still has %q", private)
 		}

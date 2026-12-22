@@ -74,7 +74,14 @@ func (gormRepository) List(ctx context.Context, db *gorm.DB, f ListFilter) (List
 	var result ListResult
 	q := db.WithContext(ctx).Model(&Coupon{}).Where("store_id = ? AND tenant_id = ?", f.StoreID, f.TenantID)
 
-	if f.Status != "" {
+	// Mirrors Coupon.EffectiveStatus: a stored "active" past ends_at is expired.
+	switch f.Status {
+	case "":
+	case string(CouponStatusActive):
+		q = q.Where("status = ? AND (ends_at IS NULL OR ends_at >= now())", CouponStatusActive)
+	case string(CouponStatusExpired):
+		q = q.Where("(status = ? OR (status = ? AND ends_at < now()))", CouponStatusExpired, CouponStatusActive)
+	default:
 		q = q.Where("status = ?", f.Status)
 	}
 	if f.Search != "" {

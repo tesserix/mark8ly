@@ -119,7 +119,7 @@ export function LinkedProvidersPanel({
           type="button"
           onClick={handleLinkGoogle}
           disabled={linkingGoogle || pending}
-          className={`inline-flex h-11 w-full items-center justify-center gap-3 rounded-md border px-6 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${linkBtnClasses}`}
+          className={`inline-flex h-10 w-fit items-center justify-center gap-2.5 rounded-md border px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${linkBtnClasses}`}
         >
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
             <path

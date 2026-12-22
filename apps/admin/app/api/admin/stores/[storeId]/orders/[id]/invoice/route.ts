@@ -43,7 +43,8 @@ export async function GET(
     branding,
     store: session.currentStore,
     documentNumber: invoiceNumberFromOrder(order.order_number),
-    contactEmail: session.email,
+    // The store's support address, never the signed-in user's own email.
+    contactEmail: branding?.support_email || undefined,
   });
 
   const buffer = await pdf(InvoicePdf({ doc })).toBuffer();

@@ -105,7 +105,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { message?: string };
-        toast.error("Approve failed", body.message || `Status ${res.status}`);
+        toast.error("Approve failed", body.message || "Something went wrong. Please try again.");
         return;
       }
       const updated = (await res.json()) as AdminReturn;
@@ -143,7 +143,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { message?: string };
-        toast.error("Reject failed", body.message || `Status ${res.status}`);
+        toast.error("Reject failed", body.message || "Something went wrong. Please try again.");
         return;
       }
       const updated = (await res.json()) as AdminReturn;
@@ -174,7 +174,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       );
       if (!res.ok) {
         const b = (await res.json().catch(() => ({}))) as { message?: string };
-        toast.error(failed, b.message || `Status ${res.status}`);
+        toast.error(failed, b.message || "Something went wrong. Please try again.");
         return;
       }
       const updated = (await res.json()) as AdminReturn;
@@ -205,7 +205,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { message?: string };
-        toast.error("Update failed", body.message || `Status ${res.status}`);
+        toast.error("Update failed", body.message || "Something went wrong. Please try again.");
         return;
       }
       const updated = (await res.json()) as AdminReturn;

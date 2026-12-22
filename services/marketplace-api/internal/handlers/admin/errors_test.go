@@ -112,3 +112,12 @@ func TestRespondErr_RefundUnavailable_Returns422(t *testing.T) {
 		t.Fatalf("status = %d, want 422", w.Code)
 	}
 }
+
+// A bare sentinel has no message; the merchant must still read a sentence,
+// not an empty string their screen replaces with "Status 400".
+func TestRespondErr_BareSentinel_HasMessage(t *testing.T) {
+	_, body := runRespondErr(t, apperrors.ErrRefundsDisabled)
+	if msg, _ := body["message"].(string); strings.TrimSpace(msg) == "" {
+		t.Fatalf("message is empty: %v", body)
+	}
+}

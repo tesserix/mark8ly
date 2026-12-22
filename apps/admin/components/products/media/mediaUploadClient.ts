@@ -79,7 +79,7 @@ async function requestSignedUrl(
     },
   );
   if (!res.ok) {
-    throw new Error(`signed url request failed: ${res.status}`);
+    throw new Error("The upload didn't go through. Please try again.");
   }
   const raw = (await res.json()) as {
     upload_url?: string;
@@ -119,7 +119,7 @@ async function finalize(
     },
   );
   if (!res.ok) {
-    throw new Error(`finalize media failed: ${res.status}`);
+    throw new Error("The upload didn't go through. Please try again.");
   }
   return (await res.json()) as AdminMediaResponse;
 }
@@ -159,13 +159,13 @@ export async function uploadMediaFile(
 
   if (!firstPut.ok) {
     if (firstPut.status !== 403) {
-      throw new Error(`upload failed: PUT returned ${firstPut.status}`);
+      throw new Error("The upload didn't go through. Please try again.");
     }
     // Retry once with a fresh signed URL.
     const fresh = await requestSignedUrl(args.storeId, args.productId, args.file);
     const secondPut = await put(fresh.upload_url, args.file, args.onProgress);
     if (!secondPut.ok) {
-      throw new Error(`upload failed after retry: PUT returned ${secondPut.status}`);
+      throw new Error("The upload didn't go through. Please try again.");
     }
     storageKey = fresh.storage_key;
   }

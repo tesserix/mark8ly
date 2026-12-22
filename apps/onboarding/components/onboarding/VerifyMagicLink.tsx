@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@repo/ui/user-message";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -44,7 +45,7 @@ export function VerifyMagicLink() {
       try {
         const r = await verifyToken(token);
         if (!r.ok) {
-          setError(`${r.code}: ${r.message}`);
+          setError(userMessage(r.message));
           return;
         }
         reset();
@@ -52,7 +53,7 @@ export function VerifyMagicLink() {
           `/onboarding/set-password?session=${encodeURIComponent(r.data.sessionId)}`,
         );
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Something went wrong.");
+        setError(userMessage(err));
       }
     })();
     // Full deps are safe BECAUSE of the ranRef guard above: the token is

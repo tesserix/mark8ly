@@ -215,7 +215,7 @@ async function parseMutationError(res: Response): Promise<MutationError> {
   const body = (await res.json().catch(() => null)) as ApiError | null;
   return {
     code: body?.error ?? "unknown_error",
-    message: body?.message ?? `marketplace-api returned ${res.status}`,
+    message: body?.message || "Something went wrong. Please try again.",
     field:
       typeof body?.details?.field === "string"
         ? (body.details.field as string)
@@ -337,7 +337,7 @@ export async function testPaymentConnection(
   if (!res.ok) {
     return {
       success: false,
-      error: `Request failed with status ${res.status}`,
+      error: "Something went wrong. Please try again.",
     };
   }
   const body = (await res.json()) as { data: TestConnectionResult };

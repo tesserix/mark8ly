@@ -271,6 +271,6 @@ function messageForCode(code: string, status: number): string {
     case "db_unavailable":
       return "Tesserix is temporarily unavailable. Please try again in a moment.";
     default:
-      return `Request failed (HTTP ${status}). Please try again.`;
+      return "Something went wrong. Please try again.";
   }
 }

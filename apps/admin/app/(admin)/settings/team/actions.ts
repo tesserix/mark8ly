@@ -1,5 +1,6 @@
 "use server";
 
+import { userMessage } from "@repo/ui/user-message";
 // Phase P — team settings server actions.
 //
 // These run in the admin server process, read the session headers
@@ -32,7 +33,7 @@ function fail(err: unknown): { ok: false; code: string; message: string } {
   return {
     ok: false,
     code: "unknown",
-    message: err instanceof Error ? err.message : String(err),
+    message: userMessage(err),
   };
 }
 

@@ -182,7 +182,7 @@ export function AddressBook({ storeCountry }: { storeCountry?: string }) {
       const body = await res.json().catch(() => ({}));
       toast({
         title: "Couldn't save address",
-        description: (body as { message?: string }).message ?? `HTTP ${res.status}`,
+        description: (body as { message?: string }).message || "Please try again.",
         tone: "error",
       });
       return;

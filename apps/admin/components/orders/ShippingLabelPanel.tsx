@@ -451,12 +451,12 @@ function LabelActions({
       const contentType = resp.headers.get("content-type") ?? "";
       if (!resp.ok || !contentType.toLowerCase().includes("pdf")) {
         const body = await resp.text().catch(() => "");
-        let msg = `Download failed (status ${resp.status}).`;
+        let msg = "The label couldn't be downloaded. Please try again.";
         try {
           const parsed = JSON.parse(body) as { message?: string };
           if (parsed?.message) msg = parsed.message;
         } catch {
-          if (body) msg = body.slice(0, 400);
+          // Not JSON (an HTML error page): keep the plain sentence.
         }
         setDownloadErr(msg);
         return;

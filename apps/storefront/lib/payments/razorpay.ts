@@ -123,9 +123,8 @@ export async function openRazorpayCheckout(
           },
         );
         if (!verifyRes.ok) {
-          const body = await verifyRes.text().catch(() => "");
           callbacks.onError(
-            `Payment verification failed (${verifyRes.status}). ${body}`.trim(),
+            "We couldn't confirm your payment yet. If you were charged, your order will update shortly, so please don't pay again.",
           );
           return;
         }

@@ -99,7 +99,7 @@ export async function sendOrderDocumentEmail(
     status: res.status,
     error: {
       code: errBody?.error ?? "send_failed",
-      message: errBody?.message ?? `marketplace-api returned ${res.status}`,
+      message: errBody?.message || "Something went wrong. Please try again.",
     },
   };
 }

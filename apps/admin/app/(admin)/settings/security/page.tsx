@@ -1,3 +1,4 @@
+import { userMessage } from "@repo/ui/user-message";
 import { noAccess } from "@/components/layout/NoAccess";
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
@@ -42,7 +43,7 @@ export default async function SecurityPage({
     providers = result.providers;
   } catch (err) {
     loadError =
-      err instanceof Error ? err.message : "Could not load providers.";
+      userMessage(err, "Could not load providers.");
   }
 
   // Loaded on the server like the providers above; omitted for ineligible (demo) accounts.

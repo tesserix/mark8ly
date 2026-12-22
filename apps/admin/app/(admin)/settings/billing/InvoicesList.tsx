@@ -1,5 +1,6 @@
 'use client'
 
+import { userMessage } from '@repo/ui/user-message'
 import { Skeleton } from '@tesserix/web'
 import { useToast } from '@/components/feedback/Toaster'
 import {
@@ -107,7 +108,7 @@ export function InvoicesList({ storeId }: InvoicesListProps) {
   function handleOpenPortal() {
     openPortal.mutate(undefined, {
       onError: (err) => {
-        toast.error(err.message ?? copy.loadingError)
+        toast.error(userMessage(err, copy.loadingError))
       },
     })
   }

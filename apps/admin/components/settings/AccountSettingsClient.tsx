@@ -125,7 +125,7 @@ function ProfileSection({
         body: file,
       });
       if (!put.ok) {
-        toast.error("Upload failed", `Storage returned ${put.status}.`);
+        toast.error("Upload failed", "The upload didn't go through. Please try again.");
         return;
       }
       setAvatarUrl(signed.data.public_url);

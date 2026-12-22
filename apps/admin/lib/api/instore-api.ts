@@ -185,7 +185,7 @@ export async function recordInStoreSale(
   }
   if (json?.error === "out_of_stock") return { ok: false, kind: "out_of_stock", variantId: String(json.variant_id ?? "") };
   if (json?.error === "total_changed") return { ok: false, kind: "total_changed", grandTotal: String(json.grand_total ?? "") };
-  return { ok: false, kind: "rejected", message: String(json?.message ?? `The sale was refused (${res.status}).`) };
+  return { ok: false, kind: "rejected", message: String(json?.message || "The sale was refused. Please try again.") };
 }
 
 export type InStoreReceiptBody = { send: false } | { send: true; email: string };

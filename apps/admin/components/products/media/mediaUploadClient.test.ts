@@ -141,7 +141,7 @@ describe("uploadMediaFile", () => {
         onProgress: vi.fn(),
         putFn: putSpy as unknown as PutFn,
       }),
-    ).rejects.toThrow(/upload failed/i);
+    ).rejects.toThrow(/upload didn't go through/);
   });
 
   it("throws if signed url request fails (!res.ok)", async () => {
@@ -155,7 +155,7 @@ describe("uploadMediaFile", () => {
         position: 0,
         putFn: putSpy as unknown as PutFn,
       }),
-    ).rejects.toThrow(/signed url request failed: 500/);
+    ).rejects.toThrow(/upload didn't go through/);
   });
 
   it("throws immediately on non-403 PUT failure", async () => {
@@ -177,7 +177,7 @@ describe("uploadMediaFile", () => {
         position: 0,
         putFn: putSpy as unknown as PutFn,
       }),
-    ).rejects.toThrow(/PUT returned 500/);
+    ).rejects.toThrow(/upload didn't go through/);
     expect(putSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -201,7 +201,7 @@ describe("uploadMediaFile", () => {
         variantId: "var_1",
         putFn: putSpy as unknown as PutFn,
       }),
-    ).rejects.toThrow(/finalize media failed: 422/);
+    ).rejects.toThrow(/upload didn't go through/);
     // Check finalize body contains alt + variant_id
     const finalizeCall = fetchSpy.mock.calls[1]!;
     const body = JSON.parse(finalizeCall[1].body as string);

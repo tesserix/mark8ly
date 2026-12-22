@@ -50,7 +50,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new PlatformApiError(
       res.status,
       body.error ?? "platform_api_error",
-      body.message ?? `HTTP ${res.status}`,
+      body.message || "Something went wrong. Please try again.",
     );
   }
 

@@ -1,3 +1,4 @@
+import { userMessage } from "@repo/ui/user-message";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { issueGiftCard } from "@/lib/api/marketplace-api";
@@ -18,7 +19,7 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json(result);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const message = userMessage(err);
     return NextResponse.json({ message }, { status: 500 });
   }
 }

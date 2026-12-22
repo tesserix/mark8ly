@@ -93,7 +93,7 @@ func (e *Executor) CancelForOrder(ctx context.Context, orderID uuid.UUID) []Outc
 	}
 	shipments, err := e.store.ListShipmentsByOrderID(ctx, orderID)
 	if err != nil {
-		e.warn("shipmentcancel: list shipments failed", "order_id", orderID.String(), "err", err)
+		e.warn("shipmentcancel: list shipments failed", "order_id", orderID.String(), "err", err.Error())
 		return nil
 	}
 	outcomes := make([]Outcome, 0, len(shipments))
@@ -156,7 +156,7 @@ func (e *Executor) resolveCarrier(ctx context.Context, sh *shipping.ShipmentReco
 	}
 	c, err := e.resolve(ctx, sh.StoreID, sh.Carrier)
 	if err != nil {
-		e.warn("shipmentcancel: resolve carrier failed", "shipment_id", sh.ID.String(), "carrier", sh.Carrier, "err", err)
+		e.warn("shipmentcancel: resolve carrier failed", "shipment_id", sh.ID.String(), "carrier", sh.Carrier, "err", err.Error())
 		return nil, "Could not reach the carrier — retry from the shipment."
 	}
 	return c, ""
@@ -170,7 +170,7 @@ func (e *Executor) execCancelForward(ctx context.Context, sh *shipping.ShipmentR
 	}
 	if err := carrier.CancelShipment(ctx, sh.TrackingNumber); err != nil {
 		reason := cleanReason(err)
-		e.warn("shipmentcancel: carrier cancel failed", "shipment_id", sh.ID.String(), "carrier", sh.Carrier, "err", err)
+		e.warn("shipmentcancel: carrier cancel failed", "shipment_id", sh.ID.String(), "carrier", sh.Carrier, "err", err.Error())
 		e.record(ctx, sh.ID, ActionCancelForward, statusFailed, reason)
 		return Outcome{ShipmentID: sh.ID, Action: ActionCancelForward, Status: statusFailed, Reason: reason}
 	}
@@ -202,7 +202,7 @@ func (e *Executor) releaseAllocations(ctx context.Context, sh *shipping.Shipment
 	freed, err := e.store.ReleaseAllocationsForShipment(ctx, sh.ID)
 	if err != nil {
 		e.warn("shipmentcancel: release allocations failed",
-			"shipment_id", sh.ID.String(), "err", err)
+			"shipment_id", sh.ID.String(), "err", err.Error())
 		return
 	}
 	if freed > 0 && e.logger != nil {
@@ -229,7 +229,7 @@ func (e *Executor) execReturnToOrigin(ctx context.Context, sh *shipping.Shipment
 	}
 	if err := rtoer.ReturnToOrigin(ctx, sh.TrackingNumber); err != nil {
 		reason := cleanReason(err)
-		e.warn("shipmentcancel: carrier RTO failed", "shipment_id", sh.ID.String(), "carrier", sh.Carrier, "err", err)
+		e.warn("shipmentcancel: carrier RTO failed", "shipment_id", sh.ID.String(), "carrier", sh.Carrier, "err", err.Error())
 		e.record(ctx, sh.ID, ActionTriggerRTO, statusFailed, reason)
 		return Outcome{ShipmentID: sh.ID, Action: ActionTriggerRTO, Status: statusFailed, Reason: reason}
 	}
@@ -263,14 +263,14 @@ func (e *Executor) execReversePickup(ctx context.Context, sh *shipping.ShipmentR
 	warehouse, err := parseShipmentAddress(sh.ShipFrom)
 	if err != nil {
 		reason := "Could not read the shipment's warehouse address — arrange the return manually."
-		e.warn("shipmentcancel: parse ship_from failed", "shipment_id", sh.ID.String(), "err", err)
+		e.warn("shipmentcancel: parse ship_from failed", "shipment_id", sh.ID.String(), "err", err.Error())
 		e.record(ctx, sh.ID, ActionReversePickup, statusFailed, reason)
 		return Outcome{ShipmentID: sh.ID, Action: ActionReversePickup, Status: statusFailed, Reason: reason}
 	}
 	customer, err := parseShipmentAddress(sh.ShipTo)
 	if err != nil {
 		reason := "Could not read the shipment's delivery address — arrange the return manually."
-		e.warn("shipmentcancel: parse ship_to failed", "shipment_id", sh.ID.String(), "err", err)
+		e.warn("shipmentcancel: parse ship_to failed", "shipment_id", sh.ID.String(), "err", err.Error())
 		e.record(ctx, sh.ID, ActionReversePickup, statusFailed, reason)
 		return Outcome{ShipmentID: sh.ID, Action: ActionReversePickup, Status: statusFailed, Reason: reason}
 	}
@@ -284,7 +284,7 @@ func (e *Executor) execReversePickup(ctx context.Context, sh *shipping.ShipmentR
 	})
 	if err != nil {
 		reason := cleanReason(err)
-		e.warn("shipmentcancel: reverse pickup failed", "shipment_id", sh.ID.String(), "carrier", sh.Carrier, "err", err)
+		e.warn("shipmentcancel: reverse pickup failed", "shipment_id", sh.ID.String(), "carrier", sh.Carrier, "err", err.Error())
 		e.record(ctx, sh.ID, ActionReversePickup, statusFailed, reason)
 		return Outcome{ShipmentID: sh.ID, Action: ActionReversePickup, Status: statusFailed, Reason: reason}
 	}
@@ -307,7 +307,7 @@ func (e *Executor) execReversePickup(ctx context.Context, sh *shipping.ShipmentR
 		CancelStatus:   statusSucceeded,
 	}
 	if err := e.store.CreateShipment(ctx, revRec); err != nil {
-		e.warn("shipmentcancel: persist reverse-leg row failed", "shipment_id", sh.ID.String(), "reverse_waybill", rev.TrackingNumber, "err", err)
+		e.warn("shipmentcancel: persist reverse-leg row failed", "shipment_id", sh.ID.String(), "reverse_waybill", rev.TrackingNumber, "err", err.Error())
 	}
 	reason := "Reverse pickup created: " + rev.TrackingNumber
 	e.record(ctx, sh.ID, ActionReversePickup, statusSucceeded, reason)
@@ -348,7 +348,7 @@ func parseShipmentAddress(raw []byte) (shipping.Address, error) {
 
 func (e *Executor) record(ctx context.Context, id uuid.UUID, action Action, status, reason string) {
 	if err := e.store.SetShipmentCancelState(ctx, id, string(action), status, reason); err != nil {
-		e.warn("shipmentcancel: record cancel state failed", "shipment_id", id.String(), "err", err)
+		e.warn("shipmentcancel: record cancel state failed", "shipment_id", id.String(), "err", err.Error())
 	}
 }
 

@@ -802,3 +802,21 @@ func TestDelhivery_CancelShipment_JSONFailureShowsRemark(t *testing.T) {
 		t.Fatalf("err = %v, want the remark", err)
 	}
 }
+
+func TestDelhivery_CancelShipment_SuccessKeyAndUnknownShape(t *testing.T) {
+	body := `{"success": true, "waybill": "W"}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, body)
+	}))
+	defer srv.Close()
+	c := &DelhiveryCarrier{apiKey: "tok", mode: "live", baseURL: srv.URL, client: srv.Client()}
+	if err := c.CancelShipment(context.Background(), "W"); err != nil {
+		t.Fatalf("success:true returned %v", err)
+	}
+	body = `{"ok": "no", "detail": "AWB already cancelled"}`
+	err := c.CancelShipment(context.Background(), "W")
+	if err == nil || !strings.Contains(err.Error(), "already cancelled") {
+		t.Fatalf("err = %v, want Delhivery's own words", err)
+	}
+}

@@ -132,6 +132,9 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
 
   let orders: OrderSummary[] = [];
   let fetchError = false;
+  // A suspended membership gets a 403 with the store's own wording;
+  // "try again later" would send the shopper round in circles.
+  let suspendedMessage = "";
 
   try {
     const apiHeaders: Record<string, string> = {
@@ -155,6 +158,10 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
       orders = body.data ?? [];
     } else {
       fetchError = true;
+      if (res.status === 403) {
+        const body = (await res.json().catch(() => null)) as { message?: string } | null;
+        suspendedMessage = body?.message ?? "";
+      }
     }
   } catch {
     fetchError = true;
@@ -216,7 +223,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
 
       {fetchError && (
         <p className="text-sm text-[color:var(--storefront-text,var(--ink-900))] opacity-50">
-          Unable to load your orders right now. Please try again later.
+          {suspendedMessage || "Unable to load your orders right now. Please try again later."}
         </p>
       )}
 

@@ -477,6 +477,10 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 		h.respondErr(c, apperrors.ValidationFailed("body", err.Error()))
 		return
 	}
+	if checkoutEmailBlocked(c.Request.Context(), h.db, storeID, req.CustomerEmail) {
+		respondAccountBlocked(c)
+		return
+	}
 	if !saneClientAmounts(req.Items, req.Subtotal, req.DiscountTotal) {
 		h.respondErr(c, apperrors.ValidationFailed("body", "an amount is out of range"))
 		return

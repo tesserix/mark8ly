@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchOrderingStatus, isNotAcceptingOrders, isOutOfStock, submitCheckout } from "./checkout-api";
+import { fetchOrderingStatus, isAccountBlocked, isNotAcceptingOrders, isOutOfStock, submitCheckout } from "./checkout-api";
 
 // #232 — a sold-out line must be distinguishable from a site fault.
 //
@@ -80,6 +80,16 @@ describe("submitCheckout when the store is not accepting orders", () => {
 
     expect(isNotAcceptingOrders(result)).toBe(true);
     expect(isOutOfStock(result)).toBe(false);
+  });
+
+  it("reports a blocked shopper with the store's message", async () => {
+    mockFetch(403, { error: "account_blocked", message: "Suspended here" });
+
+    const result = await submitCheckout("store", requestBody);
+
+    expect(isAccountBlocked(result)).toBe(true);
+    expect(result).toMatchObject({ message: "Suspended here" });
+    expect(isNotAcceptingOrders(result)).toBe(false);
   });
 
   it("does not mistake other 403s for a billing pause", async () => {

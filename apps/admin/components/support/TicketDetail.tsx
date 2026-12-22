@@ -88,7 +88,8 @@ export function TicketDetail({ ticket }: TicketDetailProps) {
           {ticket.subject}
         </h2>
         <p className="text-sm text-foreground-secondary">
-          Opened on {formatDate(ticket.created_at)} by {ticket.author_email}
+          Opened on {formatDate(ticket.created_at)}
+          {openedBy(ticket) ? ` by ${openedBy(ticket)}` : ""}
         </p>
       </header>
 
@@ -155,4 +156,9 @@ export function TicketDetail({ ticket }: TicketDetailProps) {
       )}
     </div>
   );
+}
+
+// The API sends submitted_by_*; reading author_email left "by" blank (F79).
+function openedBy(t: { submitted_by_name?: string; submitted_by_email?: string; author_email?: string }): string {
+  return t.submitted_by_name?.trim() || t.submitted_by_email?.trim() || t.author_email?.trim() || "";
 }

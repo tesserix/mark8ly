@@ -27,7 +27,8 @@ import { DemoStoreBanner } from "@/components/DemoStoreBanner";
 import { Toaster } from "@/components/Toaster";
 import { resolveStoreSlug } from "@/lib/slug";
 import { isDemoStore } from "@/lib/demo-store";
-import { resolveTitleTemplate } from "@/lib/seo";
+import { parseMerchantJsonLd, resolveTitleTemplate } from "@/lib/seo";
+import { StructuredData } from "@/components/StructuredData";
 import { buildLoginUrl, buildLogoutUrl } from "@/lib/auth";
 import { decodeSessionForScope } from "@/lib/session";
 import { fetchBranding } from "@/lib/api/marketplace-api";
@@ -332,18 +333,8 @@ function MerchantCSS({ css }: { css?: string | null }) {
  * silently dropped rather than producing broken markup.
  */
 function JsonLd({ raw }: { raw?: string | null }) {
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    return (
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(parsed) }}
-      />
-    );
-  } catch {
-    return null;
-  }
+  const data = parseMerchantJsonLd(raw);
+  return data ? <StructuredData data={data} /> : null;
 }
 
 function sanitizeCss(raw: string): string {

@@ -1356,7 +1356,16 @@ func main() {
 		// record `unsupported` until this is flipped on after verification.
 		reversePickupEnabled := os.Getenv("REVERSE_PICKUP_ENABLED") == "true"
 		shipmentCanceller := shipmentcancel.NewExecutor(shippingRepo, shipmentsHandler.CarrierForStore, log).
-			WithReversePickup(reversePickupEnabled)
+			WithReversePickup(reversePickupEnabled).
+			WithFulfilmentReopener(func(ctx context.Context, orderID uuid.UUID) error {
+				var shipped int64
+				if err := conn.WithContext(ctx).Table("order_allocations").
+					Where("order_id = ? AND shipment_id IS NOT NULL", orderID).
+					Count(&shipped).Error; err != nil {
+					return err
+				}
+				return orderSvc.ReopenFulfillment(ctx, nil, orderID, shipped > 0)
+			})
 		log.Info("shipment-cancel executor wired", "reverse_pickup_enabled", reversePickupEnabled)
 		shipmentsHandler = shipmentsHandler.WithCanceller(shipmentCanceller)
 

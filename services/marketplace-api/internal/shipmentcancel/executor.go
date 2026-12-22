@@ -66,6 +66,7 @@ type Executor struct {
 	resolve              CarrierResolver
 	logger               *slog.Logger
 	reversePickupEnabled bool
+	reopenFulfilment     func(ctx context.Context, orderID uuid.UUID) error
 }
 
 // NewExecutor constructs an Executor. logger may be nil.
@@ -80,6 +81,14 @@ func NewExecutor(store ShipmentStore, resolve CarrierResolver, logger *slog.Logg
 // `unsupported`.
 func (e *Executor) WithReversePickup(enabled bool) *Executor {
 	e.reversePickupEnabled = enabled
+	return e
+}
+
+// WithFulfilmentReopener sets the hook that puts the order's fulfilment
+// status back once a cancel frees its allocations. Without it the admin
+// shows "Fulfilled / Shipped" for an order with no live shipment.
+func (e *Executor) WithFulfilmentReopener(fn func(ctx context.Context, orderID uuid.UUID) error) *Executor {
+	e.reopenFulfilment = fn
 	return e
 }
 
@@ -208,6 +217,12 @@ func (e *Executor) releaseAllocations(ctx context.Context, sh *shipping.Shipment
 	if freed > 0 && e.logger != nil {
 		e.logger.Info("shipmentcancel: allocations released for re-labelling",
 			"shipment_id", sh.ID.String(), "allocations", freed)
+	}
+	if freed > 0 && e.reopenFulfilment != nil {
+		if err := e.reopenFulfilment(ctx, sh.OrderID); err != nil {
+			e.warn("shipmentcancel: reopen fulfilment failed",
+				"order_id", sh.OrderID.String(), "err", err.Error())
+		}
 	}
 }
 

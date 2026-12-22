@@ -551,6 +551,7 @@ func (timelineRow) TableName() string { return "order_events" }
 var customerHiddenEventKinds = []string{
 	string(order.EventKindPickupFailed),
 	string(order.EventKindGiftCardCreditSkipped),
+	string(order.EventKindFulfillmentReopened),
 }
 
 func (h *OrderDetailHandler) loadTimeline(ctx context.Context, orderID uuid.UUID) []storefrontTimelineEntry {

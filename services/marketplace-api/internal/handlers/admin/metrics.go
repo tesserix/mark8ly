@@ -620,16 +620,19 @@ func (h *DashboardHandler) GetReviewsMetrics(c *gin.Context) {
 		Avg   float64
 		Count int64
 	}
-	db.Raw(`
+	// reviews has no deleted_at: rejected reviews are the hidden ones.
+	if err := db.Raw(`
 		SELECT
 			COALESCE(AVG(rating), 0) AS avg,
 			COUNT(*)                 AS count
 		FROM reviews
 		WHERE store_id = ? AND tenant_id = ?
 			AND status = 'approved'
-			AND deleted_at IS NULL
 			AND created_at >= ? AND created_at < ?
-	`, storeID, tenantID, win.start, win.end).Scan(&totals)
+	`, storeID, tenantID, win.start, win.end).Scan(&totals).Error; err != nil {
+		RespondErr(c, err, h.logger)
+		return
+	}
 	resp.AvgRating = totals.Avg
 	resp.TotalReviews = totals.Count
 
@@ -639,14 +642,16 @@ func (h *DashboardHandler) GetReviewsMetrics(c *gin.Context) {
 		Rating int
 		Cnt    int64
 	}
-	db.Raw(`
+	if err := db.Raw(`
 		SELECT rating, COUNT(*) AS cnt
 		FROM reviews
 		WHERE store_id = ? AND tenant_id = ?
 			AND status = 'approved'
-			AND deleted_at IS NULL
 		GROUP BY rating
-	`, storeID, tenantID).Scan(&buckets)
+	`, storeID, tenantID).Scan(&buckets).Error; err != nil {
+		RespondErr(c, err, h.logger)
+		return
+	}
 	for _, b := range buckets {
 		switch b.Rating {
 		case 1:
@@ -668,17 +673,19 @@ func (h *DashboardHandler) GetReviewsMetrics(c *gin.Context) {
 		Day time.Time
 		Cnt int64
 	}
-	db.WithContext(ctx).Raw(`
+	if err := db.Raw(`
 		SELECT gs.day::date AS day, COUNT(r.id) AS cnt
 		FROM generate_series(?::date, ?::date, '1 day'::interval) AS gs(day)
 		LEFT JOIN reviews r
 			ON DATE(r.created_at) = gs.day::date
 			AND r.store_id = ? AND r.tenant_id = ?
 			AND r.status = 'approved'
-			AND r.deleted_at IS NULL
 		GROUP BY gs.day
 		ORDER BY gs.day
-	`, win.start, lastDay, storeID, tenantID).Scan(&rows)
+	`, win.start, lastDay, storeID, tenantID).Scan(&rows).Error; err != nil {
+		RespondErr(c, err, h.logger)
+		return
+	}
 	resp.Series = make([]TimeSeriesPoint, 0, len(rows))
 	for _, r := range rows {
 		resp.Series = append(resp.Series, TimeSeriesPoint{

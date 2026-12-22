@@ -135,7 +135,7 @@ function Banner({ r, orderId }: { r: StorefrontReturn; orderId: string }) {
           <BodyLine>
             {r.type === "replace"
               ? "Your replacement is being prepared for shipment."
-              : "We&apos;ve received your return and your refund is being processed."}
+              : "We’ve received your return and your refund is being processed."}
           </BodyLine>
         </ShellBanner>
       );

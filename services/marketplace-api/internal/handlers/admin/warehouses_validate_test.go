@@ -34,3 +34,23 @@ func TestValidateWarehouseWriteRequiresRegionWhereCarriersDo(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateWarehouseWriteChecksPostcodeAndPhone(t *testing.T) {
+	base := WarehouseWriteRequest{
+		Name: "Pune", Line1: "1 Test Road", City: "Pune", Region: "MH",
+		CountryCode: "IN", PostalCode: "411001", Phone: "+91 98200 12345",
+	}
+	if err := validateWarehouseWrite(base); err != nil {
+		t.Fatalf("valid warehouse refused: %v", err)
+	}
+	badPIN := base
+	badPIN.PostalCode = "12AB"
+	if err := validateWarehouseWrite(badPIN); err == nil {
+		t.Error("PIN 12AB accepted for an Indian warehouse")
+	}
+	badPhone := base
+	badPhone.Phone = "123"
+	if err := validateWarehouseWrite(badPhone); err == nil {
+		t.Error("phone 123 accepted")
+	}
+}

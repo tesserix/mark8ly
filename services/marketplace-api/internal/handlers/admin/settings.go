@@ -19,6 +19,7 @@ import (
 
 	"github.com/mark8ly/marketplace-api/internal/audit"
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
+	"github.com/mark8ly/marketplace-api/internal/contactinfo"
 	"github.com/mark8ly/marketplace-api/internal/country"
 	"github.com/mark8ly/marketplace-api/internal/crypto"
 	"github.com/mark8ly/marketplace-api/internal/email"
@@ -28,6 +29,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/shippingconnect"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/internal/warehouse"
+	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
 // ---------------------------------------------------------------------------
@@ -1337,6 +1339,19 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 	}
 	if slotEnd == "" {
 		slotEnd = "18:00:00"
+	}
+
+	// Same checks as the Warehouses page, for callers (the CLI) that still
+	// send the address inline instead of a warehouse_id.
+	if strings.TrimSpace(req.WarehouseID) == "" && strings.TrimSpace(req.WarehouseName) != "" {
+		if !contactinfo.ValidPostalCode(req.WarehouseCountry, req.WarehousePostal) {
+			RespondErr(c, apperrors.ValidationFailed("warehouse_postal", "Enter a valid postcode for this country"), h.logger)
+			return
+		}
+		if !contactinfo.ValidPhone(strings.TrimSpace(req.WarehousePhone)) {
+			RespondErr(c, apperrors.ValidationFailed("warehouse_phone", "Enter a valid phone number"), h.logger)
+			return
+		}
 	}
 
 	cfg := ShippingCarrierConfigRow{

@@ -29,6 +29,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/contactinfo"
 	"github.com/mark8ly/marketplace-api/internal/warehouse"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
@@ -334,6 +335,12 @@ func validateWarehouseWrite(req WarehouseWriteRequest) error {
 	}
 	if regionRequired(req.CountryCode) && trimmed(req.Region) == "" {
 		return apperrors.ValidationFailed("region", "region is required for this country")
+	}
+	if !contactinfo.ValidPostalCode(req.CountryCode, req.PostalCode) {
+		return apperrors.ValidationFailed("postal_code", "Enter a valid postcode for this country")
+	}
+	if !contactinfo.ValidPhone(trimmed(req.Phone)) {
+		return apperrors.ValidationFailed("phone", "Enter a valid phone number")
 	}
 	return nil
 }

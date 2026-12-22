@@ -52,7 +52,7 @@ export function SeoTab({ form, patch, editable }: SeoTabProps) {
           <TextInput
             id="seo_title_template"
             value={form.seo_title_template ?? ""}
-            onChange={(v) => patch({ seo_title_template: v || null })}
+            onChange={(v) => patch({ seo_title_template: v })}
             placeholder="%s — India Store"
             disabled={!editable}
             maxLength={200}
@@ -84,7 +84,7 @@ export function SeoTab({ form, patch, editable }: SeoTabProps) {
           <TextInput
             id="seo_og_image_url"
             value={form.seo_og_image_url ?? ""}
-            onChange={(v) => patch({ seo_og_image_url: v || null })}
+            onChange={(v) => patch({ seo_og_image_url: v })}
             placeholder="https://cdn.example.com/og-image.jpg"
             disabled={!editable}
             maxLength={2048}
@@ -99,7 +99,7 @@ export function SeoTab({ form, patch, editable }: SeoTabProps) {
           <TextInput
             id="seo_twitter_handle"
             value={form.seo_twitter_handle ?? ""}
-            onChange={(v) => patch({ seo_twitter_handle: v || null })}
+            onChange={(v) => patch({ seo_twitter_handle: v })}
             placeholder="@indiastore"
             disabled={!editable}
             maxLength={100}
@@ -124,7 +124,7 @@ export function SeoTab({ form, patch, editable }: SeoTabProps) {
             <TextInput
               id="seo_google_verification"
               value={form.seo_google_verification ?? ""}
-              onChange={(v) => patch({ seo_google_verification: v || null })}
+              onChange={(v) => patch({ seo_google_verification: v })}
               placeholder="abcdef1234567890…"
               disabled={!editable}
               maxLength={200}
@@ -135,7 +135,7 @@ export function SeoTab({ form, patch, editable }: SeoTabProps) {
             <TextInput
               id="seo_bing_verification"
               value={form.seo_bing_verification ?? ""}
-              onChange={(v) => patch({ seo_bing_verification: v || null })}
+              onChange={(v) => patch({ seo_bing_verification: v })}
               placeholder="ABCD1234…"
               disabled={!editable}
               maxLength={200}

@@ -414,7 +414,7 @@ function IdentityTab({ form, patch, editable }: TabProps) {
           <TextInput
             id="tagline"
             value={form.tagline ?? ""}
-            onChange={(v) => patch({ tagline: v || null })}
+            onChange={(v) => patch({ tagline: v })}
             placeholder="Crafted with care, delivered with love"
             disabled={!editable}
             maxLength={200}
@@ -495,7 +495,7 @@ function FooterTab({ form, patch, editable, pages = [] }: TabProps) {
           <TextInput
             id="footer_tagline"
             value={form.footer_tagline ?? ""}
-            onChange={(v) => patch({ footer_tagline: v || null })}
+            onChange={(v) => patch({ footer_tagline: v })}
             placeholder="Quality goods, honestly priced"
             disabled={!editable}
             maxLength={300}
@@ -506,7 +506,7 @@ function FooterTab({ form, patch, editable, pages = [] }: TabProps) {
           <TextInput
             id="footer_copyright"
             value={form.footer_copyright ?? ""}
-            onChange={(v) => patch({ footer_copyright: v || null })}
+            onChange={(v) => patch({ footer_copyright: v })}
             placeholder="© 2026 Your Store. All rights reserved."
             disabled={!editable}
             maxLength={200}
@@ -566,7 +566,7 @@ function FooterTab({ form, patch, editable, pages = [] }: TabProps) {
               <TextInput
                 id={key}
                 value={form[key] ?? ""}
-                onChange={(v) => patch({ [key]: v || null })}
+                onChange={(v) => patch({ [key]: v })}
                 placeholder={placeholder}
                 disabled={!editable}
               />

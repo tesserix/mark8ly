@@ -102,7 +102,7 @@ export function HomepageTab({
               <TextInput
                 id="announcement_text"
                 value={form.announcement_text ?? ""}
-                onChange={(v) => patch({ announcement_text: v || null })}
+                onChange={(v) => patch({ announcement_text: v })}
                 placeholder="Free shipping on orders over ₹999"
                 disabled={!editable}
                 maxLength={300}
@@ -114,7 +114,7 @@ export function HomepageTab({
                 <TextInput
                   id="announcement_link"
                   value={form.announcement_link ?? ""}
-                  onChange={(v) => patch({ announcement_link: v || null })}
+                  onChange={(v) => patch({ announcement_link: v })}
                   placeholder="/pages/shipping-policy"
                   disabled={!editable}
                 />

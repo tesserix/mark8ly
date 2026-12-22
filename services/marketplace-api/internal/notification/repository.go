@@ -110,7 +110,8 @@ func NewRepository() Repository { return &gormRepository{} }
 
 func (gormRepository) ListByStore(ctx context.Context, db *gorm.DB, f ListFilter) (ListResult, error) {
 	var result ListResult
-	q := db.WithContext(ctx).Model(&Notification{}).Where("store_id = ?", f.StoreID)
+	// recipient_user_id NULL = addressed to the store; set = a buyer's own (storefront bell).
+	q := db.WithContext(ctx).Model(&Notification{}).Where("store_id = ? AND recipient_user_id IS NULL", f.StoreID)
 
 	if err := q.Count(&result.Total).Error; err != nil {
 		return result, fmt.Errorf("notification list count: %w", err)
@@ -196,7 +197,7 @@ func (gormRepository) ListPlatform(ctx context.Context, db *gorm.DB, f PlatformL
 func (gormRepository) GetUnreadCount(ctx context.Context, db *gorm.DB, storeID uuid.UUID) (int64, error) {
 	var count int64
 	if err := db.WithContext(ctx).Model(&Notification{}).
-		Where("store_id = ? AND is_read = false", storeID).
+		Where("store_id = ? AND recipient_user_id IS NULL AND is_read = false", storeID).
 		Count(&count).Error; err != nil {
 		return 0, fmt.Errorf("notification unread count: %w", err)
 	}
@@ -205,7 +206,7 @@ func (gormRepository) GetUnreadCount(ctx context.Context, db *gorm.DB, storeID u
 
 func (gormRepository) MarkRead(ctx context.Context, db *gorm.DB, storeID, id uuid.UUID) error {
 	res := db.WithContext(ctx).Model(&Notification{}).
-		Where("store_id = ? AND id = ?", storeID, id).
+		Where("store_id = ? AND recipient_user_id IS NULL AND id = ?", storeID, id).
 		Update("is_read", true)
 	if res.Error != nil {
 		return fmt.Errorf("notification mark read: %w", res.Error)
@@ -218,7 +219,7 @@ func (gormRepository) MarkRead(ctx context.Context, db *gorm.DB, storeID, id uui
 
 func (gormRepository) MarkAllRead(ctx context.Context, db *gorm.DB, storeID uuid.UUID) error {
 	if err := db.WithContext(ctx).Model(&Notification{}).
-		Where("store_id = ? AND is_read = false", storeID).
+		Where("store_id = ? AND recipient_user_id IS NULL AND is_read = false", storeID).
 		Update("is_read", true).Error; err != nil {
 		return fmt.Errorf("notification mark all read: %w", err)
 	}

@@ -13,7 +13,7 @@
  */
 
 export const CANCEL_ACTION_LABELS: Record<string, string> = {
-  cancel_forward: 'Pickup cancelled',
+  cancel_forward: 'Shipment cancel',
   rto: 'Return to origin requested',
   reverse_pickup: 'Return pickup requested',
 }

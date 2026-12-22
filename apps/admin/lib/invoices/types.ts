@@ -74,6 +74,8 @@ export interface DocumentTotals {
   // the aggregate "Tax" row in totals (avoids double-counting on screen).
   tax_lines?: DocumentTaxLine[];
   discount_total: string;
+  // gift_card_total: paid by gift card; grand_total is already net of it.
+  gift_card_total?: string;
   grand_total: string;
   refunded_amount?: string;
   currency_code: string;

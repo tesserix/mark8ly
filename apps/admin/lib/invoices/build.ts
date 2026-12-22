@@ -105,6 +105,7 @@ function finalize(
         jurisdiction: l.jurisdiction,
       })),
       discount_total: order.discount_total,
+      gift_card_total: order.gift_card_total ?? "0",
       grand_total: order.grand_total,
       refunded_amount: order.refunded_amount,
       currency_code: order.currency_code,

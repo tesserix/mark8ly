@@ -19,6 +19,7 @@ import (
 
 	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/customer"
+	"github.com/mark8ly/marketplace-api/internal/giftcard"
 	"github.com/mark8ly/marketplace-api/internal/media"
 	"github.com/mark8ly/marketplace-api/internal/notification"
 	"github.com/mark8ly/marketplace-api/internal/order"
@@ -155,6 +156,8 @@ type storefrontOrderResponse struct {
 	// discount line in the totals block (admin-rendered ones already
 	// do via AdminOrder.discount_total).
 	DiscountTotal string `json:"discount_total"`
+	// GiftCardTotal is what gift cards paid; grand_total is already net of it.
+	GiftCardTotal string `json:"gift_card_total"`
 	GrandTotal    string `json:"grand_total"`
 	// RefundedAmount surfaces partial + full refunds on the customer
 	// account page. Always present (zero-value "0.00" when no refunds).
@@ -384,6 +387,12 @@ func (h *OrderDetailHandler) GetOrder(c *gin.Context) {
 	taxLines := h.loadTaxLines(c.Request.Context(), orderID)
 
 	resp := mapOrderToStorefrontResponse(o, items, addrs)
+	resp.GiftCardTotal = "0.00"
+	if gc, gErr := giftcard.RedeemedForOrder(c.Request.Context(), h.db, orderID); gErr == nil {
+		resp.GiftCardTotal = gc.StringFixed(2)
+	} else {
+		h.logger.Warn("storefront order: gift card total unreadable", "order_id", orderID, "err", gErr)
+	}
 
 	// What the buyer supplied, on their own order (#966). A read failure
 	// does not fail the page: they came to see the order, and the

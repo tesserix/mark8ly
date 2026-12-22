@@ -171,11 +171,14 @@ type AdminOrderResponse struct {
 	// India, VAT for flat-rate countries, state+county+city for TaxJar).
 	// Populated by single-order Get handler; List leaves it nil to keep
 	// the page payload tight.
-	TaxLines       []AdminOrderTaxLineResponse `json:"tax_lines,omitempty"`
-	DiscountTotal  decimal.Decimal             `json:"discount_total"`
-	GrandTotal     decimal.Decimal             `json:"grand_total"`
-	RefundedAmount decimal.Decimal             `json:"refunded_amount"`
-	CurrencyCode   string                      `json:"currency_code"`
+	TaxLines      []AdminOrderTaxLineResponse `json:"tax_lines,omitempty"`
+	DiscountTotal decimal.Decimal             `json:"discount_total"`
+	// GiftCardTotal is what gift cards paid; grand_total is already net of it.
+	// Detail view only (zero in lists).
+	GiftCardTotal  decimal.Decimal `json:"gift_card_total"`
+	GrandTotal     decimal.Decimal `json:"grand_total"`
+	RefundedAmount decimal.Decimal `json:"refunded_amount"`
+	CurrencyCode   string          `json:"currency_code"`
 	// ShippingService / ShippingCarrier are the customer's checkout choice
 	// — captured so the admin "Approve & generate label" panel can default
 	// to what the buyer paid for. Empty for orders pre-dating migration 82.

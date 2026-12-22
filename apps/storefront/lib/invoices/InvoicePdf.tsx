@@ -431,6 +431,12 @@ function Totals({
             <Text style={styles.totalsValue}>−{formatCurrency(totals.discount_total, ccy)}</Text>
           </View>
         )}
+        {Number.parseFloat(totals.gift_card_total ?? "0") > 0 && (
+          <View style={styles.totalsLine}>
+            <Text style={styles.totalsLabel}>Paid by gift card</Text>
+            <Text style={styles.totalsValue}>−{formatCurrency(totals.gift_card_total ?? "0", ccy)}</Text>
+          </View>
+        )}
         <View style={[styles.grandRule, { backgroundColor: ink }]} />
         <View style={styles.grandLine}>
           <Text style={styles.grandLabel}>Total</Text>

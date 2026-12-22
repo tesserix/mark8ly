@@ -141,6 +141,12 @@ export default async function AccountOrderPage({ params }: PageProps) {
           <TotalRow label="Subtotal" value={order.subtotal} ccy={order.currency_code} />
           <TotalRow label="Shipping" value={order.shipping_total} ccy={order.currency_code} />
           <TotalRow label="Tax" value={order.tax_total} ccy={order.currency_code} />
+          {Number(order.discount_total ?? 0) > 0 && (
+            <TotalRow label="Discount" value={`-${order.discount_total}`} ccy={order.currency_code} />
+          )}
+          {Number(order.gift_card_total ?? 0) > 0 && (
+            <TotalRow label="Paid by gift card" value={`-${order.gift_card_total}`} ccy={order.currency_code} />
+          )}
           <div className="mt-2 flex justify-between border-t border-[color:var(--storefront-text,var(--ink-900))]/10 pt-2 text-base font-medium">
             <dt>Total</dt>
             <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>

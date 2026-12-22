@@ -30,6 +30,12 @@ export function MemberDetailPanel({
       setAdjustError("Enter a non-zero point amount.");
       return;
     }
+    if (points < 0 && -points > member.points_balance) {
+      setAdjustError(
+        `This member has ${member.points_balance.toLocaleString()} points, so you can debit at most that.`,
+      );
+      return;
+    }
     if (!adjustDescription.trim()) {
       setAdjustError("Enter a reason for the adjustment.");
       return;

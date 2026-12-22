@@ -124,7 +124,7 @@ export function BrandingSettingsClient({
       if (result.ok) {
         setSaved(submitted);
         setStatus({ type: "saved" });
-        toast.success("Branding saved", "Changes are live on your storefront.");
+        toast.success("Branding saved", "Changes appear on your storefront within a minute.");
         setTimeout(() => setStatus({ type: "idle" }), 3000);
       } else {
         setStatus({ type: "error", message: result.message });

@@ -41,8 +41,8 @@ export async function GET() {
 
   const name = store?.name ?? "Store";
   const description =
-    branding?.branding?.seo_default_description?.trim() ??
-    branding?.branding?.footer_tagline?.trim() ??
+    branding?.branding?.seo_default_description?.trim() ||
+    branding?.branding?.footer_tagline?.trim() ||
     `${name} on Mark8ly.`;
 
   const body = [

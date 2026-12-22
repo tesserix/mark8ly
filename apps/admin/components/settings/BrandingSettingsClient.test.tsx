@@ -105,6 +105,21 @@ describe("BrandingSettingsClient save", () => {
   });
 });
 
+it("clearing a long-text field sends an empty string so the server clears it", async () => {
+  // The API reads null as "leave unchanged", so a cleared field must go as "".
+  tabQuery = "tab=seo";
+  render(
+    <BrandingSettingsClient
+      branding={{ ...branding, seo_json_ld: "{not json" } as StoreBranding}
+      editable
+      store={{ name: "Bondi", slug: "bondi", countryCode: "AU" }}
+    />,
+  );
+  await userEvent.clear(screen.getByLabelText("JSON-LD"));
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(updateBrandingAction).toHaveBeenCalledWith({ seo_json_ld: "" }));
+});
+
 it("follows a search deep link while branding is already open", () => {
   const { rerender } = renderClient();
   expect(screen.getByRole("switch", { name: "Watermark product images" })).toBeVisible();

@@ -606,7 +606,7 @@ function PoliciesTab({ form, patch, editable }: TabProps) {
         <textarea
           id="return_policy"
           value={form.return_policy ?? ""}
-          onChange={(e) => patch({ return_policy: e.target.value || null })}
+          onChange={(e) => patch({ return_policy: e.target.value })}
           disabled={!editable}
           rows={12}
           maxLength={8000}
@@ -662,7 +662,7 @@ function AdvancedTab({ form, patch, editable }: TabProps) {
         <textarea
           id="custom_css"
           value={form.custom_css ?? ""}
-          onChange={(e) => patch({ custom_css: e.target.value || null })}
+          onChange={(e) => patch({ custom_css: e.target.value })}
           disabled={!editable}
           rows={14}
           spellCheck={false}

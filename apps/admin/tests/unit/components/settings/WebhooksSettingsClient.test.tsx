@@ -252,4 +252,22 @@ describe("WebhooksSettingsClient — form validation errors", () => {
     expect(errorText).toHaveAttribute("id", urlInput.getAttribute("aria-describedby"));
     expect(urlInput).toHaveAttribute("aria-invalid", "true");
   });
+
+  it("shows an error instead of hanging on Saving when the save request itself fails", async () => {
+    const user = userEvent.setup();
+    stubClipboard();
+    // e.g. the edge firewall answers 403 for an internal URL, so the
+    // server action throws instead of returning a result.
+    createWebhookAction.mockRejectedValue(new Error("An unexpected response was received from the server."));
+
+    render(<WebhooksSettingsClient webhooks={[]} editable />);
+
+    await user.click(screen.getByRole("button", { name: "Add webhook" }));
+    await user.type(screen.getByLabelText("Endpoint URL"), "http://localhost:8080/hook");
+    await user.click(screen.getByRole("checkbox", { name: "Order placed" }));
+    await user.click(screen.getByRole("button", { name: "Create webhook" }));
+
+    expect(await screen.findByText(/couldn't save this webhook/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create webhook" })).toBeEnabled();
+  });
 });

@@ -28,6 +28,19 @@ import { WebhookForm } from "./webhooks/WebhookForm";
 import { WebhookRow } from "./webhooks/WebhookRow";
 import { WebhookSecretDialog } from "./webhooks/WebhookSecretDialog";
 
+// A server action throws, rather than returning a result, when the request
+// never reaches it: the edge firewall refuses internal-looking URLs with a
+// 403, or the network drops. Without this the form waits on "Saving..." forever.
+const SAVE_FAILED =
+  "We couldn't save this webhook. Use a public HTTPS address (not localhost or a private IP) and try again.";
+async function settle<T>(action: Promise<T>, message = SAVE_FAILED): Promise<T | { ok: false; code: string; message: string; field?: string }> {
+  try {
+    return await action;
+  } catch {
+    return { ok: false, code: "request_failed", message };
+  }
+}
+
 interface WebhooksSettingsClientProps {
   webhooks: WebhookSubscription[];
   editable: boolean;
@@ -46,7 +59,7 @@ export function WebhooksSettingsClient({ webhooks, editable }: WebhooksSettingsC
   function handleCreate(input: { url: string; event_types: string[] }) {
     return new Promise<{ ok: boolean; message?: string; field?: string }>((resolve) => {
       startTransition(async () => {
-        const result = await createWebhookAction(input);
+        const result = await settle(createWebhookAction(input));
         if (!result.ok) {
           resolve({ ok: false, message: result.message, field: result.field });
           return;
@@ -64,7 +77,7 @@ export function WebhooksSettingsClient({ webhooks, editable }: WebhooksSettingsC
   function handleUpdate(id: string, input: { url: string; event_types: string[] }) {
     return new Promise<{ ok: boolean; message?: string; field?: string }>((resolve) => {
       startTransition(async () => {
-        const result = await patchWebhookAction(id, input);
+        const result = await settle(patchWebhookAction(id, input));
         if (!result.ok) {
           resolve({ ok: false, message: result.message, field: result.field });
           return;
@@ -79,7 +92,7 @@ export function WebhooksSettingsClient({ webhooks, editable }: WebhooksSettingsC
   function handleToggleEnabled(webhook: WebhookSubscription, enabled: boolean) {
     setError(null);
     startTransition(async () => {
-      const result = await patchWebhookAction(webhook.id, { enabled });
+      const result = await settle(patchWebhookAction(webhook.id, { enabled }), "We couldn't update this webhook. Please try again.");
       if (!result.ok) {
         setError(result.message);
         return;
@@ -94,7 +107,7 @@ export function WebhooksSettingsClient({ webhooks, editable }: WebhooksSettingsC
     setConfirmDelete(null);
     setError(null);
     startTransition(async () => {
-      const result = await deleteWebhookAction(target.id);
+      const result = await settle(deleteWebhookAction(target.id), "We couldn't delete this webhook. Please try again.");
       if (!result.ok) {
         setError(result.message);
         return;

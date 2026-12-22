@@ -1,9 +1,11 @@
 package admin
 
 import (
+	"context"
 	"time"
 
 	"github.com/shopspring/decimal"
+	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/order"
 )
@@ -370,10 +372,15 @@ type MarkRefundedRequest struct {
 
 // AdminReturnItemResponse is a single line of a return wire response.
 type AdminReturnItemResponse struct {
-	ID          string  `json:"id"`
-	OrderItemID string  `json:"order_item_id"`
-	Quantity    int     `json:"quantity"`
-	Reason      *string `json:"reason,omitempty"`
+	ID          string `json:"id"`
+	OrderItemID string `json:"order_item_id"`
+	// Title and SKU of the order line, so the inbox names the product.
+	Title string `json:"title,omitempty"`
+	SKU   string `json:"sku,omitempty"`
+	// UnitPrice is what the buyer paid per unit, to suggest a refund amount.
+	UnitPrice *decimal.Decimal `json:"unit_price,omitempty"`
+	Quantity  int              `json:"quantity"`
+	Reason    *string          `json:"reason,omitempty"`
 }
 
 // AdminReturnResponse is the canonical wire shape for a single return.
@@ -480,4 +487,49 @@ func ToAdminAbandonedCartResponse(c *order.AbandonedCart) AdminAbandonedCartResp
 		RecoverySentAt:   c.RecoverySentAt,
 		ConvertedOrderID: convertedID,
 	}
+}
+
+// attachReturnItemLabels fills each return item's product title and SKU from
+// its order line, in one query for every return in the slice.
+func attachReturnItemLabels(ctx context.Context, db *gorm.DB, resps []AdminReturnResponse) error {
+	var ids []string
+	for _, r := range resps {
+		for _, it := range r.Items {
+			ids = append(ids, it.OrderItemID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	var rows []struct {
+		ID            string
+		TitleSnapshot string
+		SKUSnapshot   string
+		OptionSummary *string
+		UnitPrice     decimal.Decimal
+	}
+	if err := db.WithContext(ctx).Table("order_items").
+		Select("id, title_snapshot, sku_snapshot, option_summary, unit_price").
+		Where("id IN ?", ids).Scan(&rows).Error; err != nil {
+		return err
+	}
+	byID := make(map[string]int, len(rows))
+	for i, r := range rows {
+		byID[r.ID] = i
+	}
+	for ri := range resps {
+		for ii := range resps[ri].Items {
+			it := &resps[ri].Items[ii]
+			if i, ok := byID[it.OrderItemID]; ok {
+				it.Title = rows[i].TitleSnapshot
+				if o := rows[i].OptionSummary; o != nil && *o != "" {
+					it.Title += " – " + *o
+				}
+				it.SKU = rows[i].SKUSnapshot
+				price := rows[i].UnitPrice
+				it.UnitPrice = &price
+			}
+		}
+	}
+	return nil
 }

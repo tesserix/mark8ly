@@ -193,7 +193,8 @@ func (h *OrderDetailHandler) RequestReturn(c *gin.Context) {
 		return
 	}
 
-	prefix := storePrefixFromStoreRow(store)
+	// Same prefix as the store's order numbers; FormatReturnNumber adds "R-".
+	prefix := order.StorePrefix(store.Slug)
 	in := order.RequestInput{
 		TenantID:     o.TenantID,
 		StoreID:      o.StoreID,
@@ -333,35 +334,6 @@ func customerDisplayName(p *customer.CustomerProfile) string {
 		return p.Email
 	}
 	return "A customer"
-}
-
-// storePrefixFromStoreRow builds the RMA prefix from the store, matching
-// the admin path's storePrefixFromStore helper but working off the
-// *stores.Store shape the storefront side has loaded. Falls back to a
-// stable placeholder when the store has no slug (shouldn't happen in
-// prod; belt-and-braces).
-func storePrefixFromStoreRow(store *stores.Store) string {
-	if store == nil {
-		return "RMA"
-	}
-	slug := strings.ToUpper(store.Slug)
-	if slug == "" {
-		return "RMA"
-	}
-	// First 3 letters of slug, minus non-alnum.
-	runes := make([]rune, 0, 3)
-	for _, r := range slug {
-		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-			runes = append(runes, r)
-		}
-		if len(runes) == 3 {
-			break
-		}
-	}
-	if len(runes) == 0 {
-		return "RMA"
-	}
-	return "R-" + string(runes)
 }
 
 const returnFailedMessage = "We couldn't submit your request. Please try again or contact the store."

@@ -41,6 +41,10 @@ func driveReturnToReceived(t *testing.T, env *ordersTestEnv, base, orderID, orde
 	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
 		t.Fatalf("return request: unmarshal: %v", err)
 	}
+	// The inbox names the product, not just the order-line id.
+	if len(created.Items) != 1 || created.Items[0].Title == "" || created.Items[0].SKU == "" || created.Items[0].UnitPrice == nil {
+		t.Fatalf("return items not labelled: %+v", created.Items)
+	}
 
 	returnsBase := "/api/v1/admin/stores/" + envStoreIDFromBase(base) + "/returns"
 

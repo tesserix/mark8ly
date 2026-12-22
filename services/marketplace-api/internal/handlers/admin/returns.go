@@ -73,6 +73,9 @@ func (h *ReturnsHandler) List(c *gin.Context) {
 		}
 		out = append(out, ToAdminReturnResponse(&rows[i], items))
 	}
+	if err := attachReturnItemLabels(c.Request.Context(), h.db, out); err != nil && h.logger != nil {
+		h.logger.Warn("returns: item labels unreadable", "err", err)
+	}
 	c.JSON(http.StatusOK, gin.H{"data": out})
 }
 
@@ -92,7 +95,7 @@ func (h *ReturnsHandler) Get(c *gin.Context) {
 		RespondErr(c, apperrors.NotFound("return"), h.logger)
 		return
 	}
-	c.JSON(http.StatusOK, ToAdminReturnResponse(r, items))
+	h.writeReturn(c, http.StatusOK, r, items)
 }
 
 // Request handles POST /admin/stores/:storeId/orders/:id/returns.
@@ -195,7 +198,7 @@ func (h *ReturnsHandler) Request(c *gin.Context) {
 		ResourceType: &returnResourceType,
 		ResourceID:   &full.ID,
 	})
-	c.JSON(http.StatusCreated, ToAdminReturnResponse(full, fullItems))
+	h.writeReturn(c, http.StatusCreated, full, fullItems)
 }
 
 // Approve handles POST /admin/stores/:storeId/returns/:id/approve. The
@@ -245,7 +248,7 @@ func (h *ReturnsHandler) Approve(c *gin.Context) {
 		RespondErr(c, err, h.logger)
 		return
 	}
-	c.JSON(http.StatusOK, ToAdminReturnResponse(r, items))
+	h.writeReturn(c, http.StatusOK, r, items)
 }
 
 // SetPickupDetails handles PATCH /admin/stores/:storeId/returns/:id/pickup.
@@ -275,7 +278,7 @@ func (h *ReturnsHandler) SetPickupDetails(c *gin.Context) {
 		RespondErr(c, err, h.logger)
 		return
 	}
-	c.JSON(http.StatusOK, ToAdminReturnResponse(r, items))
+	h.writeReturn(c, http.StatusOK, r, items)
 }
 
 // Reject handles POST /admin/stores/:storeId/returns/:id/reject.
@@ -302,7 +305,7 @@ func (h *ReturnsHandler) Reject(c *gin.Context) {
 		RespondErr(c, err, h.logger)
 		return
 	}
-	c.JSON(http.StatusOK, ToAdminReturnResponse(r, items))
+	h.writeReturn(c, http.StatusOK, r, items)
 }
 
 // MarkReceived handles POST /admin/stores/:storeId/returns/:id/received.
@@ -324,7 +327,7 @@ func (h *ReturnsHandler) MarkReceived(c *gin.Context) {
 		RespondErr(c, err, h.logger)
 		return
 	}
-	c.JSON(http.StatusOK, ToAdminReturnResponse(r, items))
+	h.writeReturn(c, http.StatusOK, r, items)
 }
 
 // MarkRefunded handles POST /admin/stores/:storeId/returns/:id/refunded.
@@ -392,5 +395,14 @@ func (h *ReturnsHandler) MarkRefunded(c *gin.Context) {
 		RespondErr(c, err, h.logger)
 		return
 	}
-	c.JSON(http.StatusOK, ToAdminReturnResponse(full, items))
+	h.writeReturn(c, http.StatusOK, full, items)
+}
+
+// writeReturn answers with one return, its items labelled with the product.
+func (h *ReturnsHandler) writeReturn(c *gin.Context, status int, r *order.Return, items []order.ReturnItem) {
+	resp := []AdminReturnResponse{ToAdminReturnResponse(r, items)}
+	if err := attachReturnItemLabels(c.Request.Context(), h.db, resp); err != nil && h.logger != nil {
+		h.logger.Warn("returns: item labels unreadable", "err", err)
+	}
+	c.JSON(status, resp[0])
 }

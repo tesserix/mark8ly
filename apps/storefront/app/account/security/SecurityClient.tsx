@@ -71,7 +71,7 @@ export function SecurityClient({ storeSlug }: SecurityClientProps) {
         Linked sign-in methods
       </h2>
       <p className="mt-1 text-sm text-[color:var(--storefront-text,var(--ink-900))] opacity-70">
-        Removing a sign-in method requires contacting support for now.
+        How you sign in to this store.
       </p>
 
       <div className="mt-5">

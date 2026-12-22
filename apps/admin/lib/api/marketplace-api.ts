@@ -1139,6 +1139,8 @@ export interface AdminOrder {
   // PDF then falls back to the aggregate Tax line.
   tax_lines?: AdminOrderTaxLine[];
   discount_total: string;
+  /** Paid by gift card; grand_total is already net of it. Detail view only. */
+  gift_card_total?: string;
   grand_total: string;
   refunded_amount: string;
   currency_code: string;

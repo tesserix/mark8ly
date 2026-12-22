@@ -559,3 +559,14 @@ func classifyStatusTransition(tx *gorm.DB, id, tenantID, storeID uuid.UUID, from
 	}
 	return nil, apperrors.InvalidTransition("status", string(gc.Status), string(to))
 }
+
+// RedeemedForOrder is the total gift cards paid towards an order: the sum
+// of its redeem debits, as a positive amount.
+func RedeemedForOrder(ctx context.Context, db *gorm.DB, orderID uuid.UUID) (decimal.Decimal, error) {
+	var sum decimal.Decimal
+	err := db.WithContext(ctx).Model(&Transaction{}).
+		Select("COALESCE(-SUM(amount), 0)").
+		Where("order_id = ? AND type = ?", orderID, TxnRedeem).
+		Scan(&sum).Error
+	return sum, err
+}

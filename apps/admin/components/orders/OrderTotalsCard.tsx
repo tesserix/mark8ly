@@ -32,6 +32,9 @@ export function OrderTotalsCard({ order }: OrderTotalsCardProps) {
         {Number.parseFloat(order.discount_total) > 0 && (
           <Row label="Discount" value={`− ${formatMoney(order.discount_total, order.currency_code)}`} />
         )}
+        {Number.parseFloat(order.gift_card_total ?? "0") > 0 && (
+          <Row label="Paid by gift card" value={`− ${formatMoney(order.gift_card_total ?? "0", order.currency_code)}`} />
+        )}
         {showRefunded && (
           <Row
             label="Refunded"

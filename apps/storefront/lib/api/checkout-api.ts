@@ -284,6 +284,8 @@ export interface Order {
   // applied at checkout. "0.00" when none. Used by the totals block on
   // the customer-rendered invoice/receipt PDF.
   discount_total?: string;
+  // gift_card_total: paid by gift card; grand_total is already net of it.
+  gift_card_total?: string;
   grand_total: string;
   // refunded_amount: total refunded against this order. "0.00" when no
   // refunds have been issued. Surfaces partial + full refund history on

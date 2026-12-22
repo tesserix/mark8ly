@@ -17,6 +17,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/audit"
+	"github.com/mark8ly/marketplace-api/internal/giftcard"
 	"github.com/mark8ly/marketplace-api/internal/notification"
 	"github.com/mark8ly/marketplace-api/internal/order"
 	"github.com/mark8ly/marketplace-api/internal/orderdoc"
@@ -244,6 +245,11 @@ func (h *OrdersHandler) Get(c *gin.Context) {
 		return
 	}
 	resp := ToAdminOrderResponse(o, items, addrs)
+	if gc, gErr := giftcard.RedeemedForOrder(c.Request.Context(), h.db, id); gErr == nil {
+		resp.GiftCardTotal = gc
+	} else if h.logger != nil {
+		h.logger.ErrorContext(c.Request.Context(), "admin: gift card total unreadable", "order_id", id.String(), "err", gErr)
+	}
 
 	// What the buyer supplied, per line (#968). Detail view only — the
 	// order LIST must not pay a query per order for a panel it does not

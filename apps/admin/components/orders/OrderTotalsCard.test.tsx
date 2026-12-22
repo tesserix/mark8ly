@@ -1,0 +1,29 @@
+import { describe, it, expect } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { OrderTotalsCard } from "./OrderTotalsCard";
+import type { AdminOrder } from "@/lib/api/marketplace-api";
+
+const order = (over: Partial<AdminOrder>) =>
+  ({
+    subtotal: "1499.00",
+    shipping_total: "50.00",
+    tax_total: "74.45",
+    discount_total: "10.00",
+    grand_total: "1563.45",
+    refunded_amount: "0.00",
+    currency_code: "INR",
+    ...over,
+  }) as AdminOrder;
+
+describe("OrderTotalsCard", () => {
+  it("shows what a gift card paid so the lines add up to the grand total", () => {
+    render(<OrderTotalsCard order={order({ gift_card_total: "50.00" })} />);
+    expect(screen.getByText("Paid by gift card")).toBeInTheDocument();
+    expect(screen.getByText(/− ₹50\.00/)).toBeInTheDocument();
+  });
+
+  it("hides the gift card line when none was used", () => {
+    render(<OrderTotalsCard order={order({ gift_card_total: "0.00", grand_total: "1613.45" })} />);
+    expect(screen.queryByText("Paid by gift card")).toBeNull();
+  });
+});

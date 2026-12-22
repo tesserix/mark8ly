@@ -21,6 +21,7 @@ import {
   addItem,
   removeItem,
   setQty,
+  capToAvailable,
   subtotal,
   count,
   type CartItem,
@@ -58,6 +59,8 @@ interface CartContextValue {
    * is silent by design, because checkout enforces availability anyway.
    */
   holdExpiresAt: string | null;
+  /** Set when the cart was cut down to the stock available (F29). */
+  stockNotice: string | null;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -77,7 +80,8 @@ type Action =
   | { type: "REMOVE"; key: CartLineKey }
   | { type: "SET_QTY"; key: CartLineKey; qty: number }
   | { type: "CLEAR" }
-  | { type: "HYDRATE"; items: CartItem[] };
+  | { type: "HYDRATE"; items: CartItem[] }
+  | { type: "CAP"; available: Map<string, number> };
 
 function reducer(state: CartItem[], action: Action): CartItem[] {
   switch (action.type) {
@@ -91,6 +95,8 @@ function reducer(state: CartItem[], action: Action): CartItem[] {
       return [];
     case "HYDRATE":
       return action.items;
+    case "CAP":
+      return capToAvailable(state, action.available);
   }
 }
 
@@ -119,6 +125,7 @@ export function CartProvider({ storeSlug, children }: CartProviderProps) {
   // Null means "no hold" — either nothing is reserved yet, or the last
   // attempt failed, which is not an error the shopper needs to see.
   const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
+  const [stockNotice, setStockNotice] = useState<string | null>(null);
   const heldRef = useRef(false);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -203,6 +210,11 @@ export function CartProvider({ storeSlug, children }: CartProviderProps) {
         if (!res) return;
         heldRef.current = true;
         setHoldExpiresAt(res.expires_at);
+        const short = (res.items ?? []).filter((r) => r.status === "insufficient");
+        if (short.length > 0) {
+          dispatch({ type: "CAP", available: new Map(short.map((r) => [r.variant_id, r.available])) });
+          setStockNotice("Some items have limited stock, so we've updated the quantities in your cart.");
+        }
       });
     }, HOLD_SYNC_DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -233,8 +245,9 @@ export function CartProvider({ storeSlug, children }: CartProviderProps) {
       count: count(items),
       subtotal: subtotal(items),
       holdExpiresAt,
+      stockNotice,
     }),
-    [storeSlug, items, add, remove, updateQty, clear, holdExpiresAt],
+    [storeSlug, items, add, remove, updateQty, clear, holdExpiresAt, stockNotice],
   );
 
   return <CartContext value={value}>{children}</CartContext>;

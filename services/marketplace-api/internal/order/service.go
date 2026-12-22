@@ -416,6 +416,11 @@ func (s *Service) MarkFulfillmentComplete(ctx context.Context, tx *gorm.DB, orde
 		if err != nil {
 			return err
 		}
+		// Idempotent: re-labelling after a cancelled shipment reports
+		// "fulfilled" again on an order that never left it.
+		if o.FulfillmentStatus == string(FulfillmentStatusFulfilled) {
+			return nil
+		}
 		if !FulfillmentStatus(o.FulfillmentStatus).CanTransitionTo(FulfillmentStatusFulfilled) {
 			return apperrors.InvalidTransition("fulfillment", o.FulfillmentStatus, string(FulfillmentStatusFulfilled))
 		}

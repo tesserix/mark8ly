@@ -58,7 +58,8 @@ export async function GET(
     branding,
     store: session.currentStore,
     documentNumber: receiptNumberFromOrder(order.order_number),
-    contactEmail: session.email,
+    // The store's support address, never the signed-in user's own email.
+    contactEmail: branding?.support_email || undefined,
     // Prefer the real shipment.delivered_at timestamp so the receipt
     // stamps the actual delivery moment. Falls back to order.updated_at
     // on the off chance a legacy row exists with the column unset.

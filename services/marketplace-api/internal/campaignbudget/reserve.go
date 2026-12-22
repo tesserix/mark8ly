@@ -66,3 +66,18 @@ func classifyNoUpdate(ctx context.Context, db *gorm.DB, storeID uuid.UUID) error
 	// Row exists, so the only way the UPDATE hit 0 rows is remaining < count.
 	return ErrBudgetExhausted
 }
+
+// ReserveOrSeed is Reserve that first creates this month's row when it is
+// missing (a store that signed up after the 1st-of-month cron), then
+// retries once. A store whose subscription can't send still gets
+// ErrNoBudgetRow, because seedStore only seeds sending statuses.
+func ReserveOrSeed(ctx context.Context, db *gorm.DB, storeID uuid.UUID, recipientCount int) (int, error) {
+	remaining, err := Reserve(ctx, db, storeID, recipientCount)
+	if !errors.Is(err, ErrNoBudgetRow) {
+		return remaining, err
+	}
+	if seedErr := seedStore(ctx, db, storeID); seedErr != nil {
+		return 0, seedErr
+	}
+	return Reserve(ctx, db, storeID, recipientCount)
+}

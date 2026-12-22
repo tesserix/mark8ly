@@ -774,3 +774,31 @@ func TestDelhivery_CreateReverseShipment_FailureRemark(t *testing.T) {
 		t.Fatalf("err = %v, want the remark surfaced", err)
 	}
 }
+
+// Delhivery answers a cancel with JSON, spaced: {"status": true, ...}. The
+// old string match missed the space, so a cancelled shipment was reported
+// as "the carrier rejected the cancellation" (go-live run, 22 Dec).
+func TestDelhivery_CancelShipment_JSONSuccessWithSpaces(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, `{"status": true, "waybill": "47763810000173", "order_id": "x", "remark": "Shipment has been cancelled."}`)
+	}))
+	defer srv.Close()
+	c := &DelhiveryCarrier{apiKey: "tok", mode: "live", baseURL: srv.URL, client: srv.Client()}
+	if err := c.CancelShipment(context.Background(), "47763810000173"); err != nil {
+		t.Fatalf("CancelShipment on JSON success returned %v", err)
+	}
+}
+
+func TestDelhivery_CancelShipment_JSONFailureShowsRemark(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, `{"status": false, "remark": "Shipment already in transit"}`)
+	}))
+	defer srv.Close()
+	c := &DelhiveryCarrier{apiKey: "tok", mode: "live", baseURL: srv.URL, client: srv.Client()}
+	err := c.CancelShipment(context.Background(), "W")
+	if err == nil || !strings.Contains(err.Error(), "already in transit") {
+		t.Fatalf("err = %v, want the remark", err)
+	}
+}

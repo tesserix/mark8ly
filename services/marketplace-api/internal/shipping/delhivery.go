@@ -729,10 +729,20 @@ func delhiveryCancelSucceeded(body string) bool {
 	if s := betweenTags(body, "<status>", "</status>"); s != "" {
 		return strings.EqualFold(s, "success")
 	}
-	lower := strings.ToLower(body)
-	return strings.Contains(lower, `"status":true`) ||
-		strings.Contains(lower, `"status": "success"`) ||
-		strings.Contains(lower, `"status":"success"`)
+	// JSON: Delhivery replies {"status": true, "remark": "Shipment has been
+	// cancelled."}; parse it rather than string-match, which missed the space.
+	var j struct {
+		Status any `json:"status"`
+	}
+	if json.Unmarshal([]byte(body), &j) == nil {
+		switch v := j.Status.(type) {
+		case bool:
+			return v
+		case string:
+			return strings.EqualFold(v, "success") || strings.EqualFold(v, "true")
+		}
+	}
+	return false
 }
 
 // delhiveryCancelMessage pulls Delhivery's short cancel-failure reason out of
@@ -745,6 +755,14 @@ func delhiveryCancelMessage(body string) string {
 	}
 	if m := betweenTags(body, "<message>", "</message>"); m != "" {
 		return m
+	}
+	var j map[string]any
+	if json.Unmarshal([]byte(body), &j) == nil {
+		for _, key := range []string{"error", "rmk", "remark", "message"} {
+			if v, ok := j[key].(string); ok && strings.TrimSpace(v) != "" {
+				return strings.TrimSpace(v)
+			}
+		}
 	}
 	for _, key := range []string{`"error":"`, `"rmk":"`, `"message":"`} {
 		if i := strings.Index(body, key); i >= 0 {

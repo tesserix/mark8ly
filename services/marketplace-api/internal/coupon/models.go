@@ -133,3 +133,13 @@ func ValidateType(t string) bool {
 	}
 	return false
 }
+
+// EffectiveStatus is the status a merchant should see: nothing rewrites a
+// stored "active" once ends_at passes, so an active coupon past its end
+// reads as expired.
+func (c Coupon) EffectiveStatus(now time.Time) CouponStatus {
+	if c.Status == CouponStatusActive && c.EndsAt != nil && c.EndsAt.Before(now) {
+		return CouponStatusExpired
+	}
+	return c.Status
+}

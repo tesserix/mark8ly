@@ -97,7 +97,7 @@ func toAdminCouponResponse(c *coupon.Coupon) AdminCouponResponse {
 		TargetIDs:    c.TargetIDs,
 		Stackable:    c.Stackable,
 		StartsAt:     c.StartsAt.Format(time.RFC3339),
-		Status:       string(c.Status),
+		Status:       string(c.EffectiveStatus(time.Now())),
 		UsageCount:   c.UsageCount,
 		CreatedAt:    c.CreatedAt.Format(time.RFC3339),
 		UpdatedAt:    c.UpdatedAt.Format(time.RFC3339),

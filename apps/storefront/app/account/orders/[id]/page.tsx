@@ -12,6 +12,7 @@ import { resolveStoreSlug } from "@/lib/slug";
 import { decodeSessionForScope } from "@/lib/session";
 import { fetchOrder, type Order, type OrderItem } from "@/lib/api/checkout-api";
 import { OrderTimeline } from "@/components/OrderTimeline";
+import { customerOrderStatus } from "@/lib/order-status";
 import { CancelOrderButton } from "@/components/account/CancelOrderButton";
 import { ReturnStatusBanner } from "@/components/account/ReturnStatusBanner";
 import { RefundProcessingBanner } from "@/components/account/RefundProcessingBanner";
@@ -72,13 +73,18 @@ export default async function AccountOrderPage({ params }: PageProps) {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <StatusBadge label="Order" value={order.status} />
-        <StatusBadge label="Payment" value={order.payment_status} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge {...customerOrderStatus(order.status, order.payment_status, order.shipment?.status ?? null)} />
+          {order.payment_status === "paid" && order.status !== "cancelled" && (
+            <span className="text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-60">Paid</span>
+          )}
+        </div>
         <CancelOrderButton
           orderId={order.id}
           orderStatus={order.status}
           shipmentStatus={order.shipment?.status ?? null}
+          allPersonalised={order.items.length > 0 && order.items.every((it) => (it.personalisation?.length ?? 0) > 0)}
         />
       </div>
 
@@ -250,16 +256,7 @@ function DocumentsSection({
   );
 }
 
-function StatusBadge({ label, value }: { label: string; value: string }) {
-  const tone: "success" | "warning" | "neutral" =
-    value === "paid" ||
-    value === "captured" ||
-    value === "confirmed" ||
-    value === "fulfilled"
-      ? "success"
-      : value === "pending"
-        ? "warning"
-        : "neutral";
+function StatusBadge({ text, tone }: { text: string; tone: "success" | "warning" | "neutral" }) {
   const toneStyle =
     tone === "success"
       ? {
@@ -284,7 +281,7 @@ function StatusBadge({ label, value }: { label: string; value: string }) {
       style={toneStyle}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-      {label}: {value}
+      {text}
     </span>
   );
 }

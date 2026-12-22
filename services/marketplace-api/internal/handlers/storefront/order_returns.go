@@ -5,6 +5,7 @@
 package storefront
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/notification"
 	"github.com/mark8ly/marketplace-api/internal/order"
 	"github.com/mark8ly/marketplace-api/internal/stores"
+	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
 // StorefrontReturnItemRequest is a single line of the create-return body.
@@ -207,7 +209,7 @@ func (h *OrderDetailHandler) RequestReturn(c *gin.Context) {
 	r, _, err := h.returnSvc.Request(c.Request.Context(), in)
 	if err != nil {
 		h.logger.Error("storefront return: service", "err", err, "order_id", orderID)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "return_failed", "message": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "return_failed", "message": returnErrorMessage(err)})
 		return
 	}
 
@@ -360,4 +362,16 @@ func storePrefixFromStoreRow(store *stores.Store) string {
 		return "RMA"
 	}
 	return "R-" + string(runes)
+}
+
+const returnFailedMessage = "We couldn't submit your request. Please try again or contact the store."
+
+// returnErrorMessage is what the buyer sees: the message of a rule they hit
+// (without the "validation_failed:" code), never an internal error's text.
+func returnErrorMessage(err error) string {
+	var appErr *apperrors.Error
+	if errors.As(err, &appErr) && appErr.Message != "" {
+		return appErr.Message
+	}
+	return returnFailedMessage
 }

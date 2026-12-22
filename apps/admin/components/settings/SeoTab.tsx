@@ -67,7 +67,7 @@ export function SeoTab({ form, patch, editable }: SeoTabProps) {
           <textarea
             id="seo_default_description"
             value={form.seo_default_description ?? ""}
-            onChange={(e) => patch({ seo_default_description: e.target.value || null })}
+            onChange={(e) => patch({ seo_default_description: e.target.value })}
             disabled={!editable}
             rows={3}
             maxLength={300}
@@ -160,7 +160,7 @@ export function SeoTab({ form, patch, editable }: SeoTabProps) {
           <textarea
             id="seo_json_ld"
             value={form.seo_json_ld ?? ""}
-            onChange={(e) => patch({ seo_json_ld: e.target.value || null })}
+            onChange={(e) => patch({ seo_json_ld: e.target.value })}
             disabled={!editable}
             rows={12}
             spellCheck={false}
@@ -226,7 +226,7 @@ export function SeoTab({ form, patch, editable }: SeoTabProps) {
           <textarea
             id="seo_llms_txt"
             value={form.seo_llms_txt ?? ""}
-            onChange={(e) => patch({ seo_llms_txt: e.target.value || null })}
+            onChange={(e) => patch({ seo_llms_txt: e.target.value })}
             disabled={!editable}
             rows={10}
             spellCheck={false}

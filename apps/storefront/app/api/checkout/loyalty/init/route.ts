@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { decodeSessionForScope } from "@/lib/session";
 import {
   marketplaceStoreUrl,
   proxyJson,
@@ -6,18 +8,23 @@ import {
 
 export const dynamic = "force-dynamic";
 
-// GET /api/checkout/loyalty/init?store=:slug&email=:email
+// GET /api/checkout/loyalty/init?store=:slug
 //
-// Returns the public loyalty program config and — if the email is enrolled —
-// the customer's current balance. Used by the checkout page to surface the
+// Returns the public loyalty program config and — for a signed-in, enrolled
+// customer — their current balance. The balance is looked up by the session's
+// email only: an email in the query string would let anyone read anyone's
+// points and referral code. Used by the checkout page to surface the
 // loyalty redemption toggle with real data. One combined call rather than
 // two separate proxies to keep the client simple.
 export async function GET(req: Request): Promise<Response> {
   const parsed = requireStoreSlug(req);
   if (parsed instanceof Response) return parsed;
 
-  const url = new URL(req.url);
-  const email = url.searchParams.get("email")?.trim() ?? "";
+  const cookieStore = await cookies();
+  const session = decodeSessionForScope(cookieStore.get("mp_customer_session")?.value ?? "", {
+    storeSlug: parsed.slug,
+  });
+  const email = session?.email?.trim() ?? "";
 
   const storeUrl = marketplaceStoreUrl(parsed.slug);
 

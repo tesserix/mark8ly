@@ -961,7 +961,7 @@ type ShippingCarrierConfigRow struct {
 	FreeShippingMin          decimal.Decimal `gorm:"column:free_shipping_min;type:numeric(12,2)"`
 	DefaultParcelWeightGrams int             `gorm:"column:default_parcel_weight_grams;not null;default:500"`
 	// Pickup automation. See shipping.CarrierConfig for the rationale.
-	AutoSchedulePickup     bool      `gorm:"column:auto_schedule_pickup;type:boolean;not null;default:true"`
+	AutoSchedulePickup     bool      `gorm:"column:auto_schedule_pickup;type:boolean;not null;default:false"`
 	DefaultPickupSlotStart string    `gorm:"column:default_pickup_slot_start;type:varchar(8);default:14:00:00"`
 	DefaultPickupSlotEnd   string    `gorm:"column:default_pickup_slot_end;type:varchar(8);default:18:00:00"`
 	CreatedAt              time.Time `gorm:"column:created_at;not null;default:now()"`
@@ -1317,7 +1317,7 @@ func (h *ShippingSettingsHandler) configure(c *gin.Context, checkOnly bool) {
 	// default. The DB default covers fresh rows; this covers the edit
 	// path where the admin might have turned it off and the checkbox
 	// wasn't present in an older version of the form.
-	autoSchedule := true
+	autoSchedule := false // pickup is booked from the order, not with the label
 	if !isCreate {
 		autoSchedule = existing.AutoSchedulePickup
 	}

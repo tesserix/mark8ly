@@ -597,7 +597,7 @@ function LabelActions({
             disabled={isStub || reschedulePending}
             active={showReschedule}
           >
-            {showReschedule ? "Cancel reschedule" : "Reschedule pickup"}
+            {showReschedule ? "Close" : shipment.pickup_scheduled_for ? "Reschedule pickup" : "Schedule pickup"}
           </TextLink>
           <span aria-hidden="true" className="text-foreground-tertiary">
             ·

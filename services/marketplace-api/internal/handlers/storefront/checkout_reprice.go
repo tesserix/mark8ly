@@ -37,6 +37,7 @@ func repriceItems(ctx context.Context, p checkoutcore.CatalogPricer, storeID str
 		it.TaxCode = price.TaxCode
 		it.TaxRateOverride = price.TaxRateOverride
 		it.TaxCategory = price.TaxCategory
+		it.SKUSnapshot = price.SKU
 	}
 	return nil
 }

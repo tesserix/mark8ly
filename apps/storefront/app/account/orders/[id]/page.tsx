@@ -14,7 +14,7 @@ import { fetchOrder, type Order, type OrderItem } from "@/lib/api/checkout-api";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { customerOrderStatus } from "@/lib/order-status";
 import { CancelOrderButton } from "@/components/account/CancelOrderButton";
-import { ReturnStatusBanner } from "@/components/account/ReturnStatusBanner";
+import { ReturnStatusBanner, fetchReturns } from "@/components/account/ReturnStatusBanner";
 import { RefundProcessingBanner } from "@/components/account/RefundProcessingBanner";
 import { invoiceNumberFromOrder, receiptNumberFromOrder } from "@/lib/invoices/numbering";
 
@@ -53,6 +53,9 @@ export default async function AccountOrderPage({ params }: PageProps) {
 
   const order = await fetchOrder(slug, id);
   if (!order) notFound();
+  // One open return per order: while one is in progress, don't offer another.
+  const returns = await fetchReturns(slug, order.id, sessionCookie);
+  const hasOpenReturn = returns.some((r) => r.status !== "refunded" && r.status !== "rejected");
 
   return (
     <div className="space-y-6">
@@ -84,6 +87,7 @@ export default async function AccountOrderPage({ params }: PageProps) {
           orderId={order.id}
           orderStatus={order.status}
           shipmentStatus={order.shipment?.status ?? null}
+          hasOpenReturn={hasOpenReturn}
           allPersonalised={order.items.length > 0 && order.items.every((it) => (it.personalisation?.length ?? 0) > 0)}
         />
       </div>
@@ -92,7 +96,7 @@ export default async function AccountOrderPage({ params }: PageProps) {
           request exists. Fetches server-side so the banner is present on
           first paint and the customer sees the current state immediately
           after submitting. */}
-      <ReturnStatusBanner orderId={order.id} />
+      <ReturnStatusBanner orderId={order.id} returns={returns} />
 
       <section>
         <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-[color:var(--storefront-text,var(--ink-900))] opacity-60">

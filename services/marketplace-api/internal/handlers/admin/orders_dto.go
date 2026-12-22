@@ -375,10 +375,12 @@ type AdminReturnItemResponse struct {
 	ID          string `json:"id"`
 	OrderItemID string `json:"order_item_id"`
 	// Title and SKU of the order line, so the inbox names the product.
-	Title    string  `json:"title,omitempty"`
-	SKU      string  `json:"sku,omitempty"`
-	Quantity int     `json:"quantity"`
-	Reason   *string `json:"reason,omitempty"`
+	Title string `json:"title,omitempty"`
+	SKU   string `json:"sku,omitempty"`
+	// UnitPrice is what the buyer paid per unit, to suggest a refund amount.
+	UnitPrice *decimal.Decimal `json:"unit_price,omitempty"`
+	Quantity  int              `json:"quantity"`
+	Reason    *string          `json:"reason,omitempty"`
 }
 
 // AdminReturnResponse is the canonical wire shape for a single return.
@@ -504,9 +506,10 @@ func attachReturnItemLabels(ctx context.Context, db *gorm.DB, resps []AdminRetur
 		TitleSnapshot string
 		SKUSnapshot   string
 		OptionSummary *string
+		UnitPrice     decimal.Decimal
 	}
 	if err := db.WithContext(ctx).Table("order_items").
-		Select("id, title_snapshot, sku_snapshot, option_summary").
+		Select("id, title_snapshot, sku_snapshot, option_summary, unit_price").
 		Where("id IN ?", ids).Scan(&rows).Error; err != nil {
 		return err
 	}
@@ -523,6 +526,8 @@ func attachReturnItemLabels(ctx context.Context, db *gorm.DB, resps []AdminRetur
 					it.Title += " – " + *o
 				}
 				it.SKU = rows[i].SKUSnapshot
+				price := rows[i].UnitPrice
+				it.UnitPrice = &price
 			}
 		}
 	}

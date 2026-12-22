@@ -2600,6 +2600,8 @@ export interface AdminReturnItem {
   /** Product title (with options) from the order line. */
   title?: string;
   sku?: string;
+  /** What the buyer paid per unit (decimal string). */
+  unit_price?: string;
   quantity: number;
   reason?: string;
 }
@@ -2675,6 +2677,40 @@ export async function approveReturn(
       cache: "no-store",
       headers: commonHeaders(session),
       body: JSON.stringify({ pickup_details: pickupDetails }),
+    },
+  );
+  if (!res.ok) return { ok: false, error: await parseMutationError(res) };
+  return { ok: true, data: (await res.json()) as AdminReturn };
+}
+
+export async function markReturnReceived(
+  storeId: string,
+  returnId: string,
+  session: SessionHeaders,
+): Promise<MutationResult<AdminReturn>> {
+  const res = await fetch(
+    `${MARKETPLACE_API_URL}/api/v1/admin/stores/${storeId}/returns/${returnId}/received`,
+    { method: "POST", cache: "no-store", headers: commonHeaders(session), body: "{}" },
+  );
+  if (!res.ok) return { ok: false, error: await parseMutationError(res) };
+  return { ok: true, data: (await res.json()) as AdminReturn };
+}
+
+/** Refunds the buyer through the store's payment provider, then closes the return. */
+export async function refundReturn(
+  storeId: string,
+  returnId: string,
+  amount: string,
+  reason: string,
+  session: SessionHeaders,
+): Promise<MutationResult<AdminReturn>> {
+  const res = await fetch(
+    `${MARKETPLACE_API_URL}/api/v1/admin/stores/${storeId}/returns/${returnId}/refunded`,
+    {
+      method: "POST",
+      cache: "no-store",
+      headers: commonHeaders(session),
+      body: JSON.stringify({ amount, reason }),
     },
   );
   if (!res.ok) return { ok: false, error: await parseMutationError(res) };

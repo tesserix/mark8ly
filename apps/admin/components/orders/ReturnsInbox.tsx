@@ -49,6 +49,8 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [pickupDetails, setPickupDetails] = useState("");
   const [rejectReason, setRejectReason] = useState("");
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundReason, setRefundReason] = useState("");
   const prevSelectedRef = useRef<string | null>(null);
 
   const visible = useMemo(() => {
@@ -67,6 +69,8 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
     prevSelectedRef.current = selectedId;
     setPickupDetails(selected?.pickup_details ?? "");
     setRejectReason("");
+    setRefundAmount(selected ? suggestedRefund(selected) : "");
+    setRefundReason("");
     setValidationError(null);
   }
 
@@ -149,6 +153,37 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       router.refresh();
     } catch (err) {
       toast.error("Reject failed", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Shared POST for the received and refund steps.
+  async function advance(path: "received" | "refund", body: object, done: string, failed: string) {
+    if (!selected || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/admin/stores/${encodeURIComponent(storeId)}/returns/${encodeURIComponent(selected.id)}/${path}`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      if (!res.ok) {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        toast.error(failed, b.message || `Status ${res.status}`);
+        return;
+      }
+      const updated = (await res.json()) as AdminReturn;
+      setReturns((prev) => prev.map((r) => (r.id === updated.id ? { ...updated, items: r.items } : r)));
+      setTab(path === "received" ? "received" : "refunded");
+      toast.success(done);
+      router.refresh();
+    } catch (err) {
+      toast.error(failed, (err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -246,6 +281,22 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
                 busy={busy}
                 fieldClass={fieldClass}
                 onUpdate={handleUpdatePickup}
+                onReceived={() => advance("received", {}, "Marked as received", "Couldn't mark received")}
+              />
+            )}
+
+            {editable && selected.status === "received" && (
+              <ReceivedActions
+                rma={selected}
+                amount={refundAmount}
+                setAmount={setRefundAmount}
+                reason={refundReason}
+                setReason={setRefundReason}
+                busy={busy}
+                fieldClass={fieldClass}
+                onRefund={(amount) =>
+                  advance("refund", { amount, reason: refundReason.trim() || "Return refunded" }, "Refund issued", "Refund failed")
+                }
               />
             )}
 
@@ -570,12 +621,14 @@ function ApprovedActions({
   busy,
   fieldClass,
   onUpdate,
+  onReceived,
 }: {
   pickupDetails: string;
   setPickupDetails: (v: string) => void;
   busy: boolean;
   fieldClass: string;
   onUpdate: () => void;
+  onReceived: () => void;
 }) {
   return (
     <div className="flex flex-col gap-3 border-t border-border-subtle pt-6">
@@ -599,6 +652,89 @@ function ApprovedActions({
         className="inline-flex w-fit items-center rounded-md border border-[color:var(--ink-900)]/40 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-[color:var(--moss-700)] hover:text-[color:var(--moss-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40"
       >
         {busy ? "Saving…" : "Save pickup details"}
+      </button>
+      <div className="mt-3 flex flex-col gap-2 border-t border-border-subtle pt-5">
+        <p className="text-sm text-foreground-secondary">
+          Once the item is back with you and checked, mark it received to refund or replace it.
+        </p>
+        <button
+          type="button"
+          onClick={onReceived}
+          disabled={busy}
+          className="inline-flex w-fit items-center rounded-md bg-[color:var(--ink-900)] px-4 py-2 text-sm font-medium text-[color:var(--paper-100,#fff)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Mark received
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// What the buyer paid for the returned items, as the default refund.
+export function suggestedRefund(rma: AdminReturn): string {
+  let total = 0;
+  for (const it of rma.items) {
+    if (it.unit_price) total += Number.parseFloat(it.unit_price) * it.quantity;
+  }
+  return total > 0 ? total.toFixed(2) : "";
+}
+
+// ─── Received: refund (or replace) ───────────────────────────────────
+
+function ReceivedActions({
+  rma,
+  amount,
+  setAmount,
+  reason,
+  setReason,
+  busy,
+  fieldClass,
+  onRefund,
+}: {
+  rma: AdminReturn;
+  amount: string;
+  setAmount: (v: string) => void;
+  reason: string;
+  setReason: (v: string) => void;
+  busy: boolean;
+  fieldClass: string;
+  onRefund: (amount: string) => void;
+}) {
+  if (rma.type === "replace") {
+    return (
+      <p className="border-t border-border-subtle pt-6 text-sm text-foreground-secondary">
+        Send the replacement from the parent order, then keep the buyer posted with tracking.
+      </p>
+    );
+  }
+  const valid = /^\d+(\.\d{1,2})?$/.test(amount.trim()) && Number(amount) > 0;
+  return (
+    <div className="flex flex-col gap-3 border-t border-border-subtle pt-6">
+      <label htmlFor="refund-amount" className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground-tertiary">
+        Refund amount ({rma.currency_code})
+      </label>
+      <input
+        id="refund-amount"
+        inputMode="decimal"
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+        className={fieldClass}
+        aria-describedby="refund-hint"
+      />
+      <p id="refund-hint" className="text-xs text-foreground-tertiary">
+        Suggested: what the buyer paid for these items. Shipping isn&apos;t included. The refund goes back to their original payment method.
+      </p>
+      <label htmlFor="refund-reason" className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground-tertiary">
+        Note (optional)
+      </label>
+      <input id="refund-reason" value={reason} onChange={(e) => setReason(e.target.value)} className={fieldClass} />
+      <button
+        type="button"
+        onClick={() => onRefund(amount.trim())}
+        disabled={busy || !valid}
+        className="inline-flex w-fit items-center rounded-md bg-[color:var(--ink-900)] px-4 py-2 text-sm font-medium text-[color:var(--paper-100,#fff)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        {busy ? "Refunding…" : `Refund ${valid ? formatMoney(amount.trim(), rma.currency_code) : ""}`.trim()}
       </button>
     </div>
   );

@@ -18,6 +18,8 @@ interface Props {
   shipmentStatus: string | null;
   /** Every line is personalised: those can only be returned through the store. */
   allPersonalised?: boolean;
+  /** A return is already in progress on this order. */
+  hasOpenReturn?: boolean;
 }
 
 const CANCELLABLE = new Set(["pending", "confirmed"]);
@@ -38,7 +40,7 @@ const RETURN_REASONS = [
   "Changed my mind",
 ];
 
-export function CancelOrderButton({ orderId, orderStatus, shipmentStatus, allPersonalised = false }: Props) {
+export function CancelOrderButton({ orderId, orderStatus, shipmentStatus, allPersonalised = false, hasOpenReturn = false }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -75,6 +77,8 @@ export function CancelOrderButton({ orderId, orderStatus, shipmentStatus, allPer
     : isDelivered
       ? "return"
       : null;
+
+  if (mode === "return" && hasOpenReturn) return null;
 
   if (mode === "return" && allPersonalised) {
     return (

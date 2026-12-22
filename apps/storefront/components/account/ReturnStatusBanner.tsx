@@ -16,9 +16,11 @@ import Link from "next/link";
 
 interface Props {
   orderId: string;
+  /** Already fetched by the order page; fetched here when absent. */
+  returns?: StorefrontReturn[];
 }
 
-interface StorefrontReturn {
+export interface StorefrontReturn {
   id: string;
   return_number: string;
   type: "return" | "replace";
@@ -39,7 +41,7 @@ function storefrontKey(): string {
   return process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
 }
 
-async function fetchReturns(
+export async function fetchReturns(
   slug: string,
   orderId: string,
   sessionCookie: string,
@@ -63,7 +65,7 @@ async function fetchReturns(
   }
 }
 
-export async function ReturnStatusBanner({ orderId }: Props) {
+export async function ReturnStatusBanner({ orderId, returns: given }: Props) {
   const h = await headers();
   const slug = await resolveStoreSlug(h.get("host"));
   if (!slug) return null;
@@ -71,7 +73,7 @@ export async function ReturnStatusBanner({ orderId }: Props) {
   const session = cookieStore.get("mp_customer_session")?.value ?? "";
   if (!session) return null;
 
-  const returns = await fetchReturns(slug, orderId, session);
+  const returns = given ?? (await fetchReturns(slug, orderId, session));
   // Show the most recent active (non-final) return first; if everything
   // is terminal we still show the latest so the customer has record of
   // what happened.
@@ -119,7 +121,7 @@ function Banner({ r, orderId }: { r: StorefrontReturn; orderId: string }) {
               href={`/account/orders/${encodeURIComponent(orderId)}/returns/${encodeURIComponent(r.id)}/label`}
               className="inline-flex items-center rounded-md bg-[color:var(--storefront-text,var(--ink-900))] px-3 py-1.5 text-xs font-medium text-[color:var(--storefront-on-accent,var(--paper-200))] hover:opacity-90"
             >
-              Print return label
+              Print return slip
             </Link>
           </div>
         </ShellBanner>

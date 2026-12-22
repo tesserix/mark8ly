@@ -107,6 +107,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./internal/category/... \
 	    ./internal/assistedonboarding/... \
 	    ./internal/csvjob/... \
+	    ./internal/customer/... \
 	    ./internal/customererasure/... \
 	    ./internal/email/... \
 	    ./internal/emailevents/... \

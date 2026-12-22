@@ -90,7 +90,12 @@ func RespondErr(c *gin.Context, err error, logger *slog.Logger) {
 		if !ok {
 			status = http.StatusInternalServerError
 		}
-		c.AbortWithStatusJSON(status, envelope(string(ae.Code), ae.Message, ae.Details))
+		msg := ae.Message
+		if msg == "" {
+			// Bare sentinels carry no sentence; the screen shows this one.
+			msg = "Something went wrong. Please try again."
+		}
+		c.AbortWithStatusJSON(status, envelope(string(ae.Code), msg, ae.Details))
 		return
 	}
 	if logger != nil {

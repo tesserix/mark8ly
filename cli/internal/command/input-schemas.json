@@ -2369,7 +2369,7 @@
     ]
   },
   "ReorderWarehousesRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/warehouses.go:88",
+    "source": "services/marketplace-api/internal/handlers/admin/warehouses.go:89",
     "fields": [
       {
         "name": "order",
@@ -3479,7 +3479,7 @@
     ]
   },
   "WarehouseWriteRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/warehouses.go:73",
+    "source": "services/marketplace-api/internal/handlers/admin/warehouses.go:74",
     "fields": [
       {
         "name": "name",
@@ -3788,7 +3788,7 @@
     ]
   },
   "paymentUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:362",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:364",
     "fields": [
       {
         "name": "api_key",
@@ -3845,7 +3845,7 @@
     ]
   },
   "shippingUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1097",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1099",
     "fields": [
       {
         "name": "publish_warehouse",
@@ -4051,7 +4051,7 @@
     ]
   },
   "taxJarUpsertRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1828",
+    "source": "services/marketplace-api/internal/handlers/admin/settings.go:1843",
     "fields": [
       {
         "name": "api_key",

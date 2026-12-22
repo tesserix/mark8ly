@@ -447,9 +447,16 @@ function ItemsList({ rma }: { rma: AdminReturn }) {
               {it.quantity}×
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-mono text-xs text-foreground-secondary">
-                {it.order_item_id}
-              </span>
+              {it.title ? (
+                <span className="block truncate text-sm text-foreground">
+                  {it.title}
+                  {it.sku && <span className="ml-2 font-mono text-xs text-foreground-tertiary">{it.sku}</span>}
+                </span>
+              ) : (
+                <span className="block truncate font-mono text-xs text-foreground-secondary">
+                  {it.order_item_id}
+                </span>
+              )}
               {it.reason && (
                 <span className="mt-0.5 block text-sm text-foreground-tertiary">
                   {it.reason}

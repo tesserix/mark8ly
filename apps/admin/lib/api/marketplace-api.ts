@@ -2597,6 +2597,9 @@ export async function replyToReview(
 export interface AdminReturnItem {
   id: string;
   order_item_id: string;
+  /** Product title (with options) from the order line. */
+  title?: string;
+  sku?: string;
   quantity: number;
   reason?: string;
 }

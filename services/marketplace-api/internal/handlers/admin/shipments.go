@@ -836,9 +836,10 @@ func (h *ShipmentsHandler) createSingleShipment(
 		}
 	}
 	// Call the carrier to create shipment.
+	carrierRef := h.carrierOrderRef(ctx, provider, orderID, 0)
 	shipment, err := h.svc.CreateShipment(
 		ctx,
-		orderID.String(),
+		carrierRef,
 		fromAddress,
 		toAddress,
 		parcelItems,
@@ -894,7 +895,7 @@ func (h *ShipmentsHandler) createSingleShipment(
 					"warehouse", pickup.Name)
 			}
 			shipment, err = h.svc.CreateShipment(
-				ctx, orderID.String(), fromAddress, toAddress,
+				ctx, carrierRef, fromAddress, toAddress,
 				parcelItems, req.Service, o.CurrencyCode, carrier,
 			)
 		}
@@ -1331,9 +1332,10 @@ func (h *ShipmentsHandler) createShipmentsPerWarehouse(
 		}
 
 		// Call the carrier to create shipment.
+		carrierRef := h.carrierOrderRef(ctx, provider, orderID, len(created))
 		shipment, err := h.svc.CreateShipment(
 			ctx,
-			orderID.String(),
+			carrierRef,
 			fromAddress,
 			toAddress,
 			parcelItems,
@@ -1382,7 +1384,7 @@ func (h *ShipmentsHandler) createShipmentsPerWarehouse(
 						"warehouse", pickup.Name)
 				}
 				shipment, err = h.svc.CreateShipment(
-					ctx, orderID.String(), fromAddress, toAddress,
+					ctx, carrierRef, fromAddress, toAddress,
 					parcelItems, req.Service, o.CurrencyCode, carrier,
 				)
 			}
@@ -2688,4 +2690,32 @@ func (h *ShipmentsHandler) saveShippitTracking(ctx context.Context, rec *shippin
 		return false, errors.New("shippit: could not persist tracking update")
 	}
 	return changed, nil
+}
+
+// carrierOrderRef is the order reference sent to the carrier. Delhivery
+// refuses an order id it has seen before, even for a cancelled waybill, so a
+// cancelled or removed shipment, or a second warehouse, could never be
+// booked. Each Delhivery attempt after the first gets a suffix numbered from
+// the order's shipment events; a retry after a lost reply reuses the same
+// number, so Delhivery still blocks a true duplicate. Other carriers keep the
+// plain order id, which their order sync relies on.
+func (h *ShipmentsHandler) carrierOrderRef(ctx context.Context, provider string, orderID uuid.UUID, offset int) string {
+	if shipping.AdapterProvider(provider) != "delhivery" {
+		return orderID.String()
+	}
+	var prior int64
+	if h.db != nil {
+		_ = h.db.WithContext(ctx).Table("order_events").
+			Where("order_id = ? AND kind = ?", orderID, string(order.EventKindShipmentCreated)).
+			Count(&prior).Error
+	}
+	return delhiveryOrderRef(orderID.String(), int(prior)+offset)
+}
+
+// delhiveryOrderRef: attempt 0 is the plain order id, then id-2, id-3, ...
+func delhiveryOrderRef(orderID string, priorAttempts int) string {
+	if priorAttempts <= 0 {
+		return orderID
+	}
+	return fmt.Sprintf("%s-%d", orderID, priorAttempts+1)
 }

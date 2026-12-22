@@ -1792,7 +1792,7 @@
       },
       {
         "name": "expires_at",
-        "type": "*time.Time",
+        "type": "*flexTime",
         "required": false,
         "validation": ""
       }

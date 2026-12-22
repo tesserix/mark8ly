@@ -132,7 +132,7 @@ func (h *GiftCardHandler) Issue(c *gin.Context) {
 		RecipientName:  req.RecipientName,
 		RecipientEmail: req.RecipientEmail,
 		Message:        req.Message,
-		ExpiresAt:      req.ExpiresAt,
+		ExpiresAt:      req.ExpiresAt.ptr(),
 	})
 	if err != nil {
 		RespondErr(c, err, h.logger)

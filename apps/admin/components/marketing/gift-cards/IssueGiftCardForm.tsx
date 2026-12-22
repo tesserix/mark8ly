@@ -30,7 +30,10 @@ export function IssueGiftCardForm({ currency }: IssueGiftCardFormProps) {
       recipient_name: (form.get("recipient_name") as string) || undefined,
       recipient_email: (form.get("recipient_email") as string) || undefined,
       message: (form.get("message") as string) || undefined,
-      expires_at: (form.get("expires_at") as string) || undefined,
+      // Through the end of the chosen day in the merchant's time zone.
+      expires_at: (form.get("expires_at") as string)
+        ? new Date(`${form.get("expires_at") as string}T23:59:59`).toISOString()
+        : undefined,
     };
 
     try {

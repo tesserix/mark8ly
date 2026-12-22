@@ -17,7 +17,7 @@ type IssueGiftCardRequest struct {
 	RecipientName  *string         `json:"recipient_name"`
 	RecipientEmail *string         `json:"recipient_email"`
 	Message        *string         `json:"message"`
-	ExpiresAt      *time.Time      `json:"expires_at"`
+	ExpiresAt      *flexTime       `json:"expires_at"`
 }
 
 // AdminGiftCardResponse is the wire DTO for gift card list/detail.

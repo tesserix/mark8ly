@@ -36,6 +36,7 @@ import {
   submitCheckout,
   isOutOfStock,
   isNotAcceptingOrders,
+  isAccountBlocked,
   type PaymentMethod,
   type ShippingOption,
   type ShippingRate,
@@ -579,6 +580,12 @@ export default function CheckoutPage() {
           : "An item in your cart is no longer available in that quantity.",
         tone: "error",
       });
+      setSubmitting(false);
+      return;
+    }
+
+    if (isAccountBlocked(result)) {
+      setError(result.message);
       setSubmitting(false);
       return;
     }

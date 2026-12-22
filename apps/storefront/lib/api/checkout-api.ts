@@ -471,7 +471,22 @@ export interface CheckoutNotAcceptingOrders {
   notAcceptingOrders: true;
 }
 
-export type CheckoutOutcome = CheckoutResult | CheckoutOutOfStock | CheckoutNotAcceptingOrders | null;
+/** The merchant blocked this shopper (403 account_blocked); message is the store's wording. */
+export interface CheckoutAccountBlocked {
+  accountBlocked: true;
+  message: string;
+}
+
+export type CheckoutOutcome =
+  | CheckoutResult
+  | CheckoutOutOfStock
+  | CheckoutNotAcceptingOrders
+  | CheckoutAccountBlocked
+  | null;
+
+export function isAccountBlocked(o: CheckoutOutcome): o is CheckoutAccountBlocked {
+  return o !== null && (o as CheckoutAccountBlocked).accountBlocked === true;
+}
 
 export function isNotAcceptingOrders(o: CheckoutOutcome): o is CheckoutNotAcceptingOrders {
   return o !== null && (o as CheckoutNotAcceptingOrders).notAcceptingOrders === true;
@@ -480,6 +495,9 @@ export function isNotAcceptingOrders(o: CheckoutOutcome): o is CheckoutNotAccept
 export function isOutOfStock(o: CheckoutOutcome): o is CheckoutOutOfStock {
   return o !== null && (o as CheckoutOutOfStock).outOfStock === true;
 }
+
+export const ACCOUNT_BLOCKED_MESSAGE =
+  "This store has suspended your account, so it can't take orders from you. Please contact the store if you think that's a mistake.";
 
 export async function submitCheckout(
   storeSlug: string,
@@ -513,7 +531,10 @@ export async function submitCheckout(
       return { outOfStock: true };
     }
     if (res.status === 403) {
-      const parsed = (await res.json().catch(() => null)) as { error?: string } | null;
+      const parsed = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+      if (parsed?.error === "account_blocked") {
+        return { accountBlocked: true, message: parsed.message ?? ACCOUNT_BLOCKED_MESSAGE };
+      }
       return parsed?.error === "store_not_accepting_orders" ? { notAcceptingOrders: true } : null;
     }
     if (!res.ok) return null;

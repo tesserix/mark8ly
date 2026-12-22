@@ -263,6 +263,11 @@ function ShipmentDetails({
     shipment.cancel_status === "succeeded" ||
     shipment.cancel_status === "requested";
 
+  // The carrier cancelled this waybill: its label, tracking and pickup are
+  // dead, so only removing it (to create a new label) makes sense.
+  const cancelled =
+    shipment.cancel_action === "cancel_forward" && shipment.cancel_status === "succeeded";
+
   const labelProxyURL = `/api/admin/stores/${storeId}/orders/${orderId}/shipments/${shipment.id}/label`;
 
   return (
@@ -284,10 +289,10 @@ function ShipmentDetails({
           ) : shipment.tracking_number || "Pending"}
           mono
         />
-        <DetailRow label="Status" value={shipment.status.replaceAll("_", " ")} />
-        {eta && <DetailRow label="ETA" value={eta} />}
-        {pickup && <DetailRow label="Pickup" value={pickup} />}
-        {cancelIsQuiet && (
+        <DetailRow label="Status" value={cancelled ? "cancelled" : shipment.status.replaceAll("_", " ")} />
+        {!cancelled && eta && <DetailRow label="ETA" value={eta} />}
+        {!cancelled && pickup && <DetailRow label="Pickup" value={pickup} />}
+        {cancelIsQuiet && !cancelled && (
           <DetailRow
             label={shipmentCancellationCopy.detailRowLabel}
             value={shipmentCancellationCopy.statusRowValue(
@@ -335,11 +340,12 @@ function ShipmentDetails({
         shipment={shipment}
         labelProxyURL={labelProxyURL}
         isStub={isStub}
+        cancelled={cancelled}
         onUpdated={onUpdated}
         onCleared={onCleared}
         readOnly={readOnly}
       />
-      {readOnly ? null : (
+      {readOnly || cancelled ? null : (
         <AdvanceStatusBar
           storeId={storeId}
           orderId={orderId}
@@ -357,6 +363,7 @@ function LabelActions({
   shipment,
   labelProxyURL,
   isStub,
+  cancelled = false,
   onUpdated,
   onCleared,
   readOnly,
@@ -366,6 +373,7 @@ function LabelActions({
   shipment: ShipmentResponse;
   labelProxyURL: string;
   isStub: boolean;
+  cancelled?: boolean;
   onUpdated: (s: ShipmentResponse) => void;
   onCleared: () => void;
   readOnly: boolean;
@@ -538,6 +546,19 @@ function LabelActions({
       onCleared();
     });
   }, [storeId, orderId, shipment.id, onCleared, toast]);
+
+  if (cancelled) {
+    return readOnly ? null : (
+      <div className="flex flex-col gap-2 pt-1 text-xs text-foreground-secondary">
+        <p>The carrier cancelled this shipment. Remove it to create a new label.</p>
+        <div>
+          <TextLink onClick={clearShipment} disabled={deletePending} tone="danger">
+            {deletePending ? "Removing…" : "Remove shipment"}
+          </TextLink>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3 pt-1">

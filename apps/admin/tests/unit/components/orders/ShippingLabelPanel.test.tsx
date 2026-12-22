@@ -174,3 +174,22 @@ describe("ShippingLabelPanel pickup link", () => {
     expect(await screen.findByRole("button", { name: "Reschedule pickup" })).toBeInTheDocument();
   });
 });
+
+describe("ShippingLabelPanel cancelled shipment", () => {
+  it("drops label, tracking and pickup actions once the carrier cancelled it", async () => {
+    getShipment.mockResolvedValue({
+      ...shipment,
+      status: "pending",
+      pickup_scheduled_for: "2026-12-23T08:30:00Z",
+      cancel_action: "cancel_forward",
+      cancel_status: "succeeded",
+    });
+    render(<ShippingLabelPanel {...props} />);
+    expect(await screen.findByRole("button", { name: "Remove shipment" })).toBeInTheDocument();
+    expect(screen.getByText("cancelled")).toBeInTheDocument();
+    for (const name of ["Download label", "Email label", "Refresh tracking", "Reschedule pickup", "Mark delivered"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.queryByText(/Pickup/)).toBeNull();
+  });
+});

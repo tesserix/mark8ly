@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 
 interface HelpArticleItem {
@@ -9,6 +10,7 @@ interface HelpArticleItem {
   title: string;
   category: string;
   excerpt: string;
+  searchText?: string;
 }
 
 interface HelpSearchProps {
@@ -16,6 +18,7 @@ interface HelpSearchProps {
 }
 
 export function HelpSearch({ articles }: HelpSearchProps) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -34,9 +37,14 @@ export function HelpSearch({ articles }: HelpSearchProps) {
 
   const filtered =
     debouncedQuery.length >= 2
-      ? articles.filter((a) =>
-          a.title.toLowerCase().includes(debouncedQuery.toLowerCase()),
-        )
+      ? articles.filter((a) => {
+          const q = debouncedQuery.toLowerCase().trim();
+          return (
+            a.title.toLowerCase().includes(q) ||
+            a.category.toLowerCase().includes(q) ||
+            (a.searchText ?? "").includes(q)
+          );
+        })
       : [];
 
   const showResults = debouncedQuery.length >= 2;
@@ -51,6 +59,14 @@ export function HelpSearch({ articles }: HelpSearchProps) {
         type="search"
         value={query}
         onChange={(e) => handleChange(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter opens the top result rather than doing nothing.
+          const top = filtered[0];
+          if (e.key === "Enter" && top) {
+            e.preventDefault();
+            router.push(`/support/help/${top.slug}`);
+          }
+        }}
         placeholder="Search help articles..."
         className="h-12 w-full rounded-md border border-border bg-background pl-10 pr-4 text-sm text-foreground placeholder:text-foreground-tertiary focus:border-[color:var(--moss-700)] focus:outline-none focus:ring-1 focus:ring-[color:var(--moss-700)]"
         aria-label="Search help articles"

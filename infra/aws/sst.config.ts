@@ -729,6 +729,8 @@ export default $config({
       // The former platform-api, served under /platform. Its mail (sign-in codes, invites,
       // resets) goes through SES like the rest; in the sandbox only to verified recipients.
       PLATFORM_ENABLED: "true",
+      // Return and paid-cancel refunds call the payment gateway; off, every refund answers 503.
+      REFUND_GATEWAY_ENABLED: "true",
       SLACK_NOTICES_ENABLED: prod ? "true" : "false",
       // SES first (EMAIL_PROVIDER for /platform, EMAIL_PRIMARY_PROVIDER for the marketplace
       // mailers); RESEND_API_KEY makes Resend the per-message fallback.

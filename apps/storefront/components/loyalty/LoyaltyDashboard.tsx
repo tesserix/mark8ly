@@ -48,9 +48,11 @@ export function LoyaltyDashboard({
               Lifetime: {customer.lifetime_points.toLocaleString()}
             </p>
           </div>
-          <span className="inline-block rounded-md bg-[color:var(--storefront-accent,var(--moss-700))]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[color:var(--storefront-accent,var(--moss-700))]">
-            {customer.tier}
-          </span>
+          {customer.tier && (
+            <span className="inline-block rounded-md bg-[color:var(--storefront-accent,var(--moss-700))]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[color:var(--storefront-accent,var(--moss-700))]">
+              {customer.tier}
+            </span>
+          )}
         </div>
       </div>
 

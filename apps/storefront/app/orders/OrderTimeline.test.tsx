@@ -32,3 +32,9 @@ it("shows a Shippit status change even without a new timeline entry", async () =
   expect(screen.getByText(/Status: In transit/)).toBeTruthy();
   expect(screen.queryByText(/shippit/i)).toBeNull();
 });
+
+it("never shows a raw event code as a step label", async () => {
+  const { shortLabelFor } = await import("@/components/OrderTimeline");
+  expect(shortLabelFor("return_rejected", "return_rejected")).toBe("Return declined");
+  expect(shortLabelFor("shipment_delivered", "Package delivered.")).toBe("Package delivered");
+});

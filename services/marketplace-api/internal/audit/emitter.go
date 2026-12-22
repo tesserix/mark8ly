@@ -205,6 +205,7 @@ func (e *Emitter) EmitSync(c *gin.Context, ev Event) error {
 	// not cancel the record of what was destroyed.
 	ctx, cancel := context.WithTimeout(context.Background(), WriteTimeout)
 	defer cancel()
+	e.fillActorEmail(ctx, entry)
 	if err := e.repo.Create(ctx, e.db, entry); err != nil {
 		return fmt.Errorf("audit.EmitSync: insert: %w", err)
 	}
@@ -263,6 +264,7 @@ func (e *Emitter) EmitTx(ctx context.Context, tx *gorm.DB, c *gin.Context, ev Ev
 		return errors.New("audit.EmitTx: no tenant in scope, refusing to write a tenant-unscoped row")
 	}
 
+	e.fillActorEmail(ctx, entry)
 	if err := e.repo.Create(ctx, tx, entry); err != nil {
 		return fmt.Errorf("audit.EmitTx: insert: %w", err)
 	}
@@ -335,6 +337,7 @@ func (e *Emitter) write(entry Entry) {
 	// documents WriteTimeout as the floor for its own deadline.
 	ctx, cancel := context.WithTimeout(context.Background(), WriteTimeout)
 	defer cancel()
+	e.fillActorEmail(ctx, &entry)
 	if err := e.repo.Create(ctx, e.db, &entry); err != nil {
 		e.logger.Error("audit.Emitter: insert failed",
 			"err", err,
@@ -652,4 +655,26 @@ func (e *Emitter) EmitPlanChange(c *gin.Context, p PlanChange) {
 		StoreID:        p.StoreID,
 		ForceActorType: classifyActor(p.Actor),
 	})
+}
+
+// fillActorEmail sets the actor's email from user_profiles when a user
+// actor arrived without one. Most admin server calls forward only the user
+// and tenant ids, and the audit page shows "System" for any row without an
+// email, so a merchant's own changes read as if nobody made them.
+//
+// It reads on the Emitter's own handle, never the caller's transaction: a
+// failed lookup inside a transaction would abort the business change.
+// Best-effort: on any error the row is written without the email.
+func (e *Emitter) fillActorEmail(ctx context.Context, entry *Entry) {
+	if e.db == nil || entry.ActorEmail != nil || entry.ActorUserID == nil {
+		return
+	}
+	var email string
+	err := e.db.WithContext(ctx).
+		Raw("SELECT email FROM user_profiles WHERE user_id = ? AND email <> '' LIMIT 1", entry.ActorUserID.String()).
+		Scan(&email).Error
+	if err != nil || email == "" {
+		return
+	}
+	entry.ActorEmail = &email
 }

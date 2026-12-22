@@ -50,8 +50,10 @@ func (e *Emitter) EmitPromoApplied(c *gin.Context, p PromoApplied) {
 	}
 
 	severity := SeverityInfo
+	status := StatusSuccess
 	if !p.Accepted {
 		severity = SeverityWarning
+		status = StatusFailure // a refused code was logged as "success" (F74)
 	}
 
 	e.Emit(c, Event{
@@ -59,6 +61,7 @@ func (e *Emitter) EmitPromoApplied(c *gin.Context, p PromoApplied) {
 		ResourceType:   "subscription",
 		ResourceID:     p.StoreID.String(),
 		Severity:       severity,
+		Status:         status,
 		Metadata:       md,
 		TenantID:       p.TenantID,
 		StoreID:        p.StoreID,

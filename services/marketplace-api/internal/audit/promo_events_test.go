@@ -88,3 +88,19 @@ func toNumber(t *testing.T, v any) float64 {
 		return 0
 	}
 }
+
+// F74: a refused code was written with status "success", so the audit page
+// read "promo_applied · success" for a code that did nothing.
+func TestEmitPromoApplied_RefusedCodeIsAFailure(t *testing.T) {
+	refused := emitPromoAndDrain(t, audit.PromoApplied{
+		TenantID: uuid.New(), StoreID: uuid.New(), Code: "NOTAREALCODE",
+		Actor: "user:" + uuid.New().String(), Accepted: false, RejectReason: "not_found",
+	})
+	require.Equal(t, audit.StatusFailure, refused.Status)
+
+	applied := emitPromoAndDrain(t, audit.PromoApplied{
+		TenantID: uuid.New(), StoreID: uuid.New(), Code: "STAYLONGER",
+		Actor: "user:" + uuid.New().String(), Accepted: true,
+	})
+	require.Equal(t, audit.StatusSuccess, applied.Status)
+}

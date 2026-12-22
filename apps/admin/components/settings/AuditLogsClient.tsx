@@ -275,7 +275,9 @@ function AuditLogRow({
             ? entry.user_email
             : entry.actor_type === "api"
               ? "API"
-              : "System"}
+              : entry.actor_type === "user"
+                ? "Team member"
+                : "System"}
         </td>
         <td className="py-3 pr-4 font-mono text-xs text-foreground">{entry.action}</td>
         <td className="py-3 pr-4 text-foreground-secondary">

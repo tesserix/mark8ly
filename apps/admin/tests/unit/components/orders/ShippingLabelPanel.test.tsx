@@ -64,6 +64,7 @@ describe("ShippingLabelPanel readOnly", () => {
       "Refresh tracking",
       "Delete shipment",
       "Reschedule pickup",
+      "Schedule pickup",
     ]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
@@ -159,5 +160,17 @@ describe("ShippingLabelPanel selected connection", () => {
     expect(
       screen.getByRole("button", { name: "Approve & generate label" }),
     ).toBeDisabled();
+  });
+});
+
+describe("ShippingLabelPanel pickup link", () => {
+  it("offers Schedule pickup when none is booked, Reschedule once it is", async () => {
+    getShipment.mockResolvedValue(shipment);
+    const { unmount } = render(<ShippingLabelPanel {...props} />);
+    expect(await screen.findByRole("button", { name: "Schedule pickup" })).toBeInTheDocument();
+    unmount();
+    getShipment.mockResolvedValue({ ...shipment, pickup_scheduled_for: "2026-12-23T08:30:00Z" });
+    render(<ShippingLabelPanel {...props} />);
+    expect(await screen.findByRole("button", { name: "Reschedule pickup" })).toBeInTheDocument();
   });
 });

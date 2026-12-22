@@ -132,7 +132,7 @@ type CarrierConfig struct {
 	// is UI-only ("Pickup: 14:00 – 18:00"). Keeping the slot columns
 	// as VARCHAR(8) mirrors Delhivery's HH:MM:SS wire format — we
 	// never do arithmetic on them server-side.
-	AutoSchedulePickup     bool      `gorm:"column:auto_schedule_pickup;type:boolean;not null;default:true"`
+	AutoSchedulePickup     bool      `gorm:"column:auto_schedule_pickup;type:boolean;not null;default:false"`
 	DefaultPickupSlotStart string    `gorm:"column:default_pickup_slot_start;type:varchar(8);default:14:00:00"`
 	DefaultPickupSlotEnd   string    `gorm:"column:default_pickup_slot_end;type:varchar(8);default:18:00:00"`
 	CreatedAt              time.Time `gorm:"column:created_at;not null;default:now()"`

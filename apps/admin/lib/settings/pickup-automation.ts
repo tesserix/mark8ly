@@ -24,6 +24,8 @@ export function defaultAutoSchedulePickup(
   provider: string,
   saved: boolean | undefined,
 ): boolean {
-  if (saved !== undefined) return saved;
-  return supportsPickupAutomation(provider);
+  // Off by default: a pickup booked with the label stayed booked when the
+  // shipment was cancelled. Merchants book it from the order instead.
+  void provider;
+  return saved ?? false;
 }

@@ -25,8 +25,8 @@ describe("defaultAutoSchedulePickup", () => {
     expect(defaultAutoSchedulePickup("shipengine", undefined)).toBe(false);
   });
 
-  it("defaults on for Delhivery", () => {
-    expect(defaultAutoSchedulePickup("delhivery", undefined)).toBe(true);
+  it("defaults off for Delhivery too: the pickup is booked from the order", () => {
+    expect(defaultAutoSchedulePickup("delhivery", undefined)).toBe(false);
   });
 
   it("always honours a saved value over the default", () => {

@@ -197,3 +197,39 @@ export function subtotal(items: readonly CartItem[]): number {
 export function count(items: readonly CartItem[]): number {
   return items.reduce((sum, i) => sum + i.qty, 0);
 }
+
+/**
+ * capToAvailable trims lines so no variant exceeds what the stock-hold API
+ * says is available. A variant can span several lines (personalisations), so
+ * later lines give way first. Returns the same array when nothing changes.
+ */
+export function capToAvailable(
+  items: readonly CartItem[],
+  available: ReadonlyMap<string, number>,
+): CartItem[] {
+  const left = new Map(available);
+  let changed = false;
+  const out: CartItem[] = [];
+  for (const i of items) {
+    const cap = left.get(i.variantId);
+    if (cap === undefined) {
+      out.push(i);
+      continue;
+    }
+    const qty = Math.min(i.qty, Math.max(cap, 0));
+    left.set(i.variantId, cap - qty);
+    if (qty !== i.qty) changed = true;
+    if (qty > 0) out.push(qty === i.qty ? i : { ...i, qty });
+  }
+  return changed ? out : (items as CartItem[]);
+}
+
+// variantTitle names the chosen size/colour on the cart line, checkout and
+// invoice ("Block Print Kurta – M"); single-variant products keep the title.
+export function variantTitle(
+  title: string,
+  variant: { option_values?: { value: string }[] } | null | undefined,
+): string {
+  const values = (variant?.option_values ?? []).map((o) => o.value).filter(Boolean);
+  return values.length > 0 ? `${title} – ${values.join(" / ")}` : title;
+}

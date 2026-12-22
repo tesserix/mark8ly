@@ -322,73 +322,65 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline, await
           We&apos;ll post updates here the moment your order is on the way.
         </p>
       ) : (
-        // Horizontal stepper. The `overflow-x-auto` wrapper scrolls on
-        // narrow viewports; the inner min-width keeps each pill
-        // legible instead of wrapping to a squashed grid. The
-        // connecting line sits behind the circles via an ::before
-        // gradient on the <ol> so it animates past every node.
-        <div className="mt-5 -mx-4 overflow-x-auto px-4 pb-2 sm:-mx-0 sm:px-0">
-          <ol
-            className="relative flex min-w-max items-start gap-0"
-            role="list"
-          >
-            {/* connecting line. Grows from the first to the last
-                completed step; future hops render muted. */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute left-5 right-5 top-4 h-px bg-[color:var(--storefront-text,var(--ink-900))]/15"
-            />
-            {shown.map((e, i) => {
-              const isLast = i === lastIdx;
-              const done = i < lastIdx;
-              // Negative (shipment_exception/cancelled) and cautionary
-              // (return_rejected) kinds override the position-based
-              // color below. Positive kinds (delivered/fulfilled and the
-              // return_approved/return_refunded equivalents) intentionally
-              // get no override — the normal isLast/done moss coloring
-              // already reads as "success", same treatment as before.
-              const tone = toneFor(e.kind);
-              const isError = tone === "danger";
-              const isWarning = tone === "warning";
-              const circleTone = isError
-                ? "border-[color:var(--storefront-danger)] bg-[color:var(--storefront-danger-bg)] text-[color:var(--storefront-danger)]"
-                : isWarning
-                  ? "border-[color:var(--storefront-warning)] bg-[color:var(--storefront-warning-bg)] text-[color:var(--storefront-warning)]"
-                  : isLast
-                    ? "border-[color:var(--storefront-accent,var(--moss-700))] bg-[color:var(--storefront-accent,var(--moss-700))] text-[color:var(--storefront-on-accent,#fff)] shadow-sm ring-4 ring-[color:var(--storefront-accent,var(--moss-700))]/15"
-                    : done
-                      ? "border-[color:var(--storefront-accent,var(--moss-700))]/80 bg-[color:var(--storefront-accent,var(--moss-700))]/90 text-[color:var(--storefront-on-accent,#fff)]"
-                      : "border-[color:var(--storefront-text,var(--ink-900))]/25 bg-[color:var(--storefront-background,var(--paper-200))] text-[color:var(--storefront-text,var(--ink-900))]/60";
-              const labelTone = isError
-                ? "text-[color:var(--storefront-danger)]"
-                : isWarning
-                  ? "text-[color:var(--storefront-warning)]"
-                  : isLast
-                    ? "text-[color:var(--storefront-text,var(--ink-900))] font-semibold"
-                    : "text-[color:var(--storefront-text,var(--ink-900))]/80";
-              return (
-                <li
-                  key={`${e.kind}-${e.occurred_at}-${i}`}
-                  className="relative flex w-[148px] shrink-0 flex-col items-center text-center"
-                  aria-current={isLast ? "step" : undefined}
-                >
+        // Vertical timeline: every step stays readable at any width and
+        // a long history (returns, refunds) just adds rows — no sideways
+        // scrolling. The rail runs behind the dots, ending at the last one.
+        <ol className="mt-5" role="list">
+          {shown.map((e, i) => {
+            const isLast = i === lastIdx;
+            const done = i < lastIdx;
+            // Negative (shipment_exception/cancelled) and cautionary
+            // (return_rejected/awaiting_payment) kinds override the
+            // position-based colour; positive kinds keep the moss styling.
+            const tone = toneFor(e.kind);
+            const isError = tone === "danger";
+            const isWarning = tone === "warning";
+            const circleTone = isError
+              ? "border-[color:var(--storefront-danger)] bg-[color:var(--storefront-danger-bg)] text-[color:var(--storefront-danger)]"
+              : isWarning
+                ? "border-[color:var(--storefront-warning)] bg-[color:var(--storefront-warning-bg)] text-[color:var(--storefront-warning)]"
+                : isLast
+                  ? "border-[color:var(--storefront-accent,var(--moss-700))] bg-[color:var(--storefront-accent,var(--moss-700))] text-[color:var(--storefront-on-accent,#fff)] shadow-sm ring-4 ring-[color:var(--storefront-accent,var(--moss-700))]/15"
+                  : "border-[color:var(--storefront-accent,var(--moss-700))]/80 bg-[color:var(--storefront-accent,var(--moss-700))]/90 text-[color:var(--storefront-on-accent,#fff)]";
+            const labelTone = isError
+              ? "text-[color:var(--storefront-danger)] font-medium"
+              : isWarning
+                ? "text-[color:var(--storefront-warning)] font-medium"
+                : isLast
+                  ? "text-[color:var(--storefront-text,var(--ink-900))] font-semibold"
+                  : "text-[color:var(--storefront-text,var(--ink-900))]/80";
+            return (
+              <li
+                key={`${e.kind}-${e.occurred_at}-${i}`}
+                className="relative flex gap-4 pb-5 last:pb-0"
+                aria-current={isLast ? "step" : undefined}
+              >
+                {!isLast && (
                   <span
                     aria-hidden
-                    className={`relative z-10 grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold transition-colors ${circleTone}`}
-                  >
-                    {done ? "✓" : iconFor(e.kind)}
-                  </span>
-                  <p className={`mt-2 px-1 text-xs leading-tight ${labelTone}`}>
+                    className="absolute left-[13px] top-7 bottom-0 w-px bg-[color:var(--storefront-accent,var(--moss-700))]/30"
+                  />
+                )}
+                <span
+                  aria-hidden
+                  className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full border text-xs font-semibold ${circleTone}`}
+                >
+                  {done ? "✓" : iconFor(e.kind)}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 pt-1">
+                  <p className={`text-sm leading-snug ${labelTone}`}>
                     {shortLabelFor(e.kind, e.description)}
                   </p>
-                  <p className="mt-1 text-[11px] leading-tight text-[color:var(--storefront-text,var(--ink-900))]/55">
-                    {fmtDate(e.occurred_at)}
-                  </p>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+                  {e.occurred_at && (
+                    <p className="text-xs text-[color:var(--storefront-text,var(--ink-900))]/55 tabular-nums">
+                      {fmtDate(e.occurred_at)}
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       )}
     </section>
   );

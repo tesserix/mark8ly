@@ -16,6 +16,8 @@ interface Props {
   orderId: string;
   orderStatus: string;
   shipmentStatus: string | null;
+  /** Every line is personalised: those can only be returned through the store. */
+  allPersonalised?: boolean;
 }
 
 const CANCELLABLE = new Set(["pending", "confirmed"]);
@@ -36,7 +38,7 @@ const RETURN_REASONS = [
   "Changed my mind",
 ];
 
-export function CancelOrderButton({ orderId, orderStatus, shipmentStatus }: Props) {
+export function CancelOrderButton({ orderId, orderStatus, shipmentStatus, allPersonalised = false }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -73,6 +75,20 @@ export function CancelOrderButton({ orderId, orderStatus, shipmentStatus }: Prop
     : isDelivered
       ? "return"
       : null;
+
+  if (mode === "return" && allPersonalised) {
+    return (
+      <p className="max-w-sm text-xs leading-relaxed text-[color:var(--storefront-text,var(--ink-900))]/70">
+        Personalised items are made for you, so returns are arranged with the store.{" "}
+        <Link
+          href="/contact"
+          className="font-medium text-[color:var(--storefront-accent,var(--moss-700))] underline decoration-1 underline-offset-2 hover:opacity-80"
+        >
+          Contact the store
+        </Link>
+      </p>
+    );
+  }
 
   if (!mode) {
     if (isInFlight) {

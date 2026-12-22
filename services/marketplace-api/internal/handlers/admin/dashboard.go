@@ -20,10 +20,13 @@ import (
 
 // DashboardStats holds the top-level numeric indicators.
 type DashboardStats struct {
-	RevenueToday         float64   `json:"revenue_today"`
-	RevenueWeek          float64   `json:"revenue_week"`
-	RevenueMonth         float64   `json:"revenue_month"`
-	RevenueChangePct     float64   `json:"revenue_change_pct"`
+	RevenueToday     float64 `json:"revenue_today"`
+	RevenueWeek      float64 `json:"revenue_week"`
+	RevenueMonth     float64 `json:"revenue_month"`
+	RevenueChangePct float64 `json:"revenue_change_pct"`
+	// RevenueLastMonth is the same span of last month that RevenueChangePct
+	// compares against; 0 means there is nothing to compare with yet.
+	RevenueLastMonth     float64   `json:"revenue_last_month"`
 	RevenueTrend         []float64 `json:"revenue_trend"`
 	OrdersToday          int64     `json:"orders_today"`
 	OrdersPending        int64     `json:"orders_pending"`
@@ -208,7 +211,6 @@ func (h *DashboardHandler) Get(c *gin.Context) {
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	weekStart := todayStart.AddDate(0, 0, -int(todayStart.Weekday()))
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
-	lastWeekStart := weekStart.AddDate(0, 0, -7)
 
 	db := h.db.WithContext(ctx)
 
@@ -229,16 +231,14 @@ func (h *DashboardHandler) Get(c *gin.Context) {
 		WHERE store_id = ? AND tenant_id = ? AND status != 'cancelled' AND created_at >= ?`,
 		storeID, tenantID, monthStart).Scan(&stats.RevenueMonth)
 
-	// Revenue change % — compare this week vs last week.
-	var lastWeekRevenue float64
+	// Revenue change % — this month so far vs the same span of last month,
+	// which is what both the web and mobile dashboards label it as.
+	lastFrom, lastTo := lastMonthToDate(now)
 	db.Raw(`SELECT COALESCE(SUM(grand_total), 0) FROM orders
 		WHERE store_id = ? AND tenant_id = ? AND status != 'cancelled'
 		AND created_at >= ? AND created_at < ?`,
-		storeID, tenantID, lastWeekStart, weekStart).Scan(&lastWeekRevenue)
-
-	if lastWeekRevenue > 0 {
-		stats.RevenueChangePct = ((stats.RevenueWeek - lastWeekRevenue) / lastWeekRevenue) * 100
-	}
+		storeID, tenantID, lastFrom, lastTo).Scan(&stats.RevenueLastMonth)
+	stats.RevenueChangePct = changePct(stats.RevenueMonth, stats.RevenueLastMonth)
 
 	// Revenue trend — last 7 days grouped by date.
 	stats.RevenueTrend = make([]float64, 7)
@@ -405,4 +405,25 @@ func (h *DashboardHandler) Get(c *gin.Context) {
 
 	c.Header("Cache-Control", "private, no-store")
 	c.JSON(http.StatusOK, resp)
+}
+
+// lastMonthToDate is last month from its first day up to the same point in
+// the month as now, clamped to last month's end (31 Mar → all of February).
+func lastMonthToDate(now time.Time) (from, to time.Time) {
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	from = monthStart.AddDate(0, -1, 0)
+	to = from.Add(now.Sub(monthStart))
+	if to.After(monthStart) {
+		to = monthStart
+	}
+	return from, to
+}
+
+// changePct is the percentage change from prev to cur, or 0 when there is
+// no previous revenue to compare with.
+func changePct(cur, prev float64) float64 {
+	if prev <= 0 {
+		return 0
+	}
+	return (cur - prev) / prev * 100
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/checkoutcore"
@@ -17,6 +18,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/instore"
 	"github.com/mark8ly/marketplace-api/internal/order"
 	"github.com/mark8ly/marketplace-api/internal/outbox"
+	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"github.com/mark8ly/marketplace-api/internal/stockhold"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/internal/tax"
@@ -305,4 +307,27 @@ func TestIntegration_CancelRestoresAllocatedStock(t *testing.T) {
 	require.NoError(t, orders.Cancel(context.Background(), nil, res.Order.ID, "test"))
 	require.Equal(t, 5, f.stock(t, vid), "cancel puts the 2 units back")
 	require.Equal(t, 0, f.stock(t, cont), "continue-policy sale took nothing, so nothing comes back")
+}
+
+// A carrier cancel frees the order's allocations for a new label. The UPDATE
+// named a column order_allocations does not have, so it failed every time.
+func TestIntegration_ReleaseAllocationsForShipment(t *testing.T) {
+	f := newFixture(t)
+	vid := f.variant(t, "20.00", 5, "deny")
+	in := f.sale(line(vid, 2))
+	in.Fulfilled = false
+	res, err := f.svc.RecordSale(context.Background(), in)
+	require.NoError(t, err)
+
+	repo := shipping.NewRepository(f.db)
+	sh := &shipping.ShipmentRecord{TenantID: f.tid, StoreID: f.sid, OrderID: res.Order.ID, Carrier: "delhivery", TrackingNumber: "W1", Status: "pending", ShipFrom: datatypes.JSON(`{}`), ShipTo: datatypes.JSON(`{}`)}
+	require.NoError(t, repo.CreateShipment(context.Background(), sh))
+	require.NoError(t, f.db.Exec(`UPDATE order_allocations SET shipment_id = ? WHERE order_id = ?`, sh.ID, res.Order.ID).Error)
+
+	freed, err := repo.ReleaseAllocationsForShipment(context.Background(), sh.ID)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, freed)
+	var stamped int64
+	require.NoError(t, f.db.Raw(`SELECT count(*) FROM order_allocations WHERE shipment_id IS NOT NULL AND order_id = ?`, res.Order.ID).Scan(&stamped).Error)
+	require.Zero(t, stamped)
 }

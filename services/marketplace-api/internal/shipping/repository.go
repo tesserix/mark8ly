@@ -309,10 +309,7 @@ func (r *gormRepository) ReleaseAllocationsForShipment(ctx context.Context, ship
 	res := r.db.WithContext(ctx).
 		Table("order_allocations").
 		Where("shipment_id = ?", shipmentID).
-		Updates(map[string]any{
-			"shipment_id": nil,
-			"updated_at":  time.Now().UTC(),
-		})
+		Update("shipment_id", nil) // order_allocations has no updated_at column
 	if res.Error != nil {
 		return 0, fmt.Errorf("shipping: release allocations for shipment: %w", res.Error)
 	}

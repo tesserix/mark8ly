@@ -107,6 +107,7 @@ export default async function AccountOrderPage({ params }: PageProps) {
           orderStatus={order.status}
           shipmentStatus={order.shipment?.status ?? null}
           hasOpenReturn={hasOpenReturn}
+          paid={order.payment_status === "paid" || order.payment_status === "partially_refunded"}
           allPersonalised={order.items.length > 0 && order.items.every((it) => (it.personalisation?.length ?? 0) > 0)}
         />
       </div>

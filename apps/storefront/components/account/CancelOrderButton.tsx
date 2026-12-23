@@ -6,6 +6,8 @@
 
 "use client";
 
+import { cancelToastDescription } from "@/lib/order-status";
+
 import { useState, useTransition, useRef, useEffect } from "react";
 import type { KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -21,6 +23,8 @@ interface Props {
   allPersonalised?: boolean;
   /** A return is already in progress on this order. */
   hasOpenReturn?: boolean;
+  /** The order was paid, so cancelling it refunds the shopper. */
+  paid?: boolean;
 }
 
 const CANCELLABLE = new Set(["pending", "confirmed"]);
@@ -41,7 +45,7 @@ const RETURN_REASONS = [
   "Changed my mind",
 ];
 
-export function CancelOrderButton({ orderId, orderStatus, shipmentStatus, allPersonalised = false, hasOpenReturn = false }: Props) {
+export function CancelOrderButton({ orderId, orderStatus, shipmentStatus, allPersonalised = false, hasOpenReturn = false, paid = false }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -174,7 +178,7 @@ export function CancelOrderButton({ orderId, orderStatus, shipmentStatus, allPer
                 : "Return requested",
           description:
             mode === "cancel"
-              ? "If you've paid, the refund goes back to your original payment method. Banks usually take 5–7 working days to show it."
+              ? cancelToastDescription(paid)
               : "Our team will review your request and reach out.",
           tone: "success",
         });

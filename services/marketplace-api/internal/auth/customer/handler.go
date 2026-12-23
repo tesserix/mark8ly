@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"github.com/aws/smithy-go"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -148,7 +149,9 @@ func (h *Handler) fail(c *gin.Context, op string, err error, known ...outcome) {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "too_many_attempts"})
 		return
 	}
-	h.log.Error("customer auth: cognito call failed", "op", op, "err", err)
+	// The error text can hold personal data and is redacted; its AWS code (e.g.
+	// UserLambdaValidationException) is what tells failures apart.
+	h.log.Error("customer auth: cognito call failed", "op", op, "aws_error_code", awsErrorCode(err), "err", err)
 	c.JSON(http.StatusServiceUnavailable, gin.H{"error": "unavailable"})
 }
 
@@ -235,10 +238,9 @@ func (h *Handler) register(c *gin.Context) {
 		}
 	}
 	if err != nil {
-		var delivery *types.CodeDeliveryFailureException
-		if errors.As(err, &delivery) {
+		if isEmailDeliveryFailure(err) {
 			// The account stays unconfirmed; registering again replaces it.
-			h.log.Error("customer auth: verification email failed", "err", err)
+			h.log.Error("customer auth: verification email failed", "aws_error_code", awsErrorCode(err), "err", err)
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "verification_email_failed"})
 			return
 		}
@@ -350,6 +352,29 @@ func subOf(attrs []types.AttributeType) string {
 		if aws.ToString(a.Name) == "sub" {
 			return aws.ToString(a.Value)
 		}
+	}
+	return ""
+}
+
+// isEmailDeliveryFailure: the code email could not be sent, either by
+// Cognito itself or by our CustomEmailSender trigger (which Cognito
+// reports as a Lambda error). Retrying genuinely works.
+func isEmailDeliveryFailure(err error) bool {
+	var (
+		delivery   *types.CodeDeliveryFailureException
+		lambdaVal  *types.UserLambdaValidationException
+		lambdaFail *types.UnexpectedLambdaException
+		lambdaResp *types.InvalidLambdaResponseException
+	)
+	return errors.As(err, &delivery) || errors.As(err, &lambdaVal) ||
+		errors.As(err, &lambdaFail) || errors.As(err, &lambdaResp)
+}
+
+// awsErrorCode is the AWS error code, or "" for a non-AWS error.
+func awsErrorCode(err error) string {
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.ErrorCode()
 	}
 	return ""
 }

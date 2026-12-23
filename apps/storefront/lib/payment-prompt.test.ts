@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsPaymentPrompt } from "./order-status";
+import { cancelToastDescription, needsPaymentPrompt } from "./order-status";
 
 describe("needsPaymentPrompt", () => {
   it.each([
@@ -11,5 +11,12 @@ describe("needsPaymentPrompt", () => {
     ["refunded", false],
   ])("%s → %s", (status, want) => {
     expect(needsPaymentPrompt(status)).toBe(want);
+  });
+});
+
+describe("cancelToastDescription", () => {
+  it("mentions a refund only for a paid order", () => {
+    expect(cancelToastDescription(true)).toMatch(/refund/);
+    expect(cancelToastDescription(false)).toBe("You weren't charged for this order.");
   });
 });

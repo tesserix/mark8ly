@@ -1,6 +1,7 @@
 import { noAccess } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { listSegments } from "@/lib/api/campaigns-api";
+import { getBranding } from "@/lib/api/marketplace-api";
 import { CampaignWizard } from "@/components/marketing/campaigns/CampaignWizard";
 
 export default async function NewCampaignPage() {
@@ -31,10 +32,10 @@ export default async function NewCampaignPage() {
     );
   }
 
-  const segmentsResult = await listSegments(currentStore.id, {
-    userId,
-    tenantId,
-  });
+  const [segmentsResult, branding] = await Promise.all([
+    listSegments(currentStore.id, { userId, tenantId }),
+    getBranding(currentStore.id, { userId, tenantId }).catch(() => null),
+  ]);
   const segments = segmentsResult?.data ?? [];
 
   return (
@@ -49,6 +50,8 @@ export default async function NewCampaignPage() {
         <CampaignWizard
           storeId={currentStore.id}
           segments={segments}
+          // null = couldn't load branding; the server still checks on send.
+          replyTo={branding ? branding.support_email.trim() : null}
         />
       </main>
   );

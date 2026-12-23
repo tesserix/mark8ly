@@ -374,7 +374,7 @@ func (w *SendWorker) pauseIfUnhealthy(ctx context.Context, c Campaign) (bool, er
 		return false, fmt.Errorf("campaign: auto-pause: %w", err)
 	}
 	if w.notifier != nil {
-		msg := fmt.Sprintf("%q was paused: too many recipients marked your recent campaigns as spam or their addresses bounced. Contact support to resume.", c.Name)
+		msg := fmt.Sprintf("%q was paused: too many recipients marked your recent campaigns as spam or their addresses bounced. It can be resumed once complaints and bounces drop, or contact support.", c.Name)
 		if err := w.notifier.Create(ctx, &notification.Notification{
 			TenantID: c.TenantID, StoreID: c.StoreID,
 			Type: notification.TypeSystemAlert, Title: "Campaign paused automatically", Message: &msg,

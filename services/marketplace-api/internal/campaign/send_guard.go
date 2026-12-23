@@ -10,7 +10,7 @@ import (
 )
 
 // AutoPausedReason is stored on a campaign the complaint/bounce guard paused.
-const AutoPausedReason = "Paused automatically: too many spam complaints or bounces from recent campaigns. Contact support to resume."
+const AutoPausedReason = "Paused automatically: too many spam complaints or bounces from recent campaigns. It can be resumed once complaints and bounces drop, or contact support."
 
 // sendHealthWindow is how far back a store's campaign sends are counted.
 const sendHealthWindow = 30 * 24 * time.Hour

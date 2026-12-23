@@ -191,7 +191,7 @@ func (s *Service) ResumeCampaign(ctx context.Context, campaignID uuid.UUID) (*Ca
 		}
 		if h.OverLimit() {
 			return nil, apperrors.New(apperrors.CodeInvalidTransition,
-				"This campaign can't resume yet: too many recipients marked your recent campaigns as spam or their addresses bounced. Contact support to resume.")
+				"This campaign can't resume yet: too many recipients marked your recent campaigns as spam or their addresses bounced. It can be resumed once complaints and bounces drop, or contact support.")
 		}
 	}
 

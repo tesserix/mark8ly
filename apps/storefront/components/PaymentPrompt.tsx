@@ -1,6 +1,7 @@
 "use client";
 
 import { needsPaymentPrompt } from "@/lib/order-status";
+import { money } from "@/lib/receipt";
 
 // Client island rendered inside the (server) /orders/[id] page. When
 // the order is still pending and the storefront stashed a payment
@@ -141,7 +142,7 @@ export function PaymentPrompt({ orderId, paymentStatus, storeName }: Props) {
         Complete your payment
       </h2>
       <p className="mt-2 text-sm text-[color:var(--storefront-text,var(--ink-900))] opacity-80">
-        Your order is reserved. Pay {pending.currencyCode} {pending.amount} now to
+        Your order is reserved. Pay {money(pending.amount, pending.currencyCode)} now to
         confirm and start fulfillment.
       </p>
       <button

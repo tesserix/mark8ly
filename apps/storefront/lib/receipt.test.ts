@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { receiptView, type Receipt } from "./receipt";
+import { receiptView, type Receipt, money } from "./receipt";
 
 const base: Receipt = {
   order_number: "M-THE-261115-00451",
@@ -66,5 +66,15 @@ describe("receiptView tax invoice (#1108)", () => {
 
   it("is a plain receipt otherwise, including from an older API", () => {
     expect(receiptView(base)).toMatchObject({ title: "Receipt", abn: null });
+  });
+});
+
+describe("money", () => {
+  it("formats in the shop's convention, as the Pay now prompt shows it", () => {
+    expect(money("1110.82", "INR")).toBe("₹1,110.82");
+    expect(money("45", "AUD")).toBe("$45.00");
+  });
+  it("falls back to code + amount for junk", () => {
+    expect(money("abc", "INR")).toBe("INR abc");
   });
 });

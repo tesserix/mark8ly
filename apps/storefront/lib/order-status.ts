@@ -14,3 +14,10 @@ export function customerOrderStatus(
   if (shipment) return { text: "On its way", tone: "success" };
   return { text: "Confirmed", tone: "success" };
 }
+
+// The confirmation page thanks the buyer only while the order is new;
+// once it has shipped, been cancelled or refunded, that copy reads wrong.
+export function isJustPlaced(status: string, payment: string, shipment: string | null): boolean {
+  const { text } = customerOrderStatus(status, payment, shipment);
+  return text === "Confirmed" || text === "Awaiting payment";
+}

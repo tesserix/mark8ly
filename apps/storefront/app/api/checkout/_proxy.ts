@@ -28,6 +28,12 @@ function storefrontHeaders(extra?: HeadersInit): HeadersInit {
   return headers;
 }
 
+/** The shopper's own IP for the API's per-IP limits; without it every shopper shares this server's IP. */
+export function shopperIpHeader(incoming: Headers): Record<string, string> {
+  const ip = (incoming.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || incoming.get("x-real-ip")?.trim();
+  return ip ? { "X-Forwarded-For": ip } : {};
+}
+
 // Statuses the fetch spec forbids a body on.
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 

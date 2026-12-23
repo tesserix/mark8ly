@@ -5,7 +5,7 @@
 
 import { headers } from "next/headers";
 import { resolveStoreSlug } from "@/lib/slug";
-import { marketplaceStoreUrl, proxyJson } from "../../../checkout/_proxy";
+import { marketplaceStoreUrl, proxyJson, shopperIpHeader } from "../../../checkout/_proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,6 @@ export async function POST(
   const body = await req.text();
   return proxyJson(
     `${marketplaceStoreUrl(slug)}/products/${encodeURIComponent(handle)}/reviews-guest`,
-    { method: "POST", body },
+    { method: "POST", body, headers: shopperIpHeader(h) },
   );
 }

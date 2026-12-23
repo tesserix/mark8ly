@@ -4,7 +4,7 @@
 
 import { cookies, headers } from "next/headers";
 import { resolveStoreSlug } from "@/lib/slug";
-import { marketplaceStoreUrl, proxyJson } from "../../../checkout/_proxy";
+import { marketplaceStoreUrl, proxyJson, shopperIpHeader } from "../../../checkout/_proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ export async function POST(
     `${marketplaceStoreUrl(slug)}/products/${encodeURIComponent(handle)}/notify-me`,
     {
       method: "POST",
-      headers: session ? { Cookie: `mp_customer_session=${session}` } : undefined,
+      headers: { ...shopperIpHeader(h), ...(session ? { Cookie: `mp_customer_session=${session}` } : {}) },
       body: await req.text(),
     },
   );

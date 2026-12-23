@@ -255,7 +255,7 @@
     ]
   },
   "BrandingUploadURLRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/branding.go:338",
+    "source": "services/marketplace-api/internal/handlers/admin/branding.go:347",
     "fields": [
       {
         "name": "filename",
@@ -2637,7 +2637,7 @@
     ]
   },
   "UpdateBrandingRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/branding.go:187",
+    "source": "services/marketplace-api/internal/handlers/admin/branding.go:196",
     "fields": [
       {
         "name": "logo_url",

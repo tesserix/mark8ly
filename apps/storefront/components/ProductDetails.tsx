@@ -196,7 +196,7 @@ export function ProductDetails({ product, storeSlug }: ProductDetailsProps) {
       {product.categories.length > 0 && (
         <footer className="border-t border-[color:var(--storefront-text,var(--ink-900))]/10 pt-6">
           <p className="text-xs uppercase tracking-widest text-[color:var(--storefront-text,var(--ink-900))] opacity-50">
-            In
+            {product.categories.length > 1 ? "Categories" : "Category"}
           </p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {product.categories.map((c) => (

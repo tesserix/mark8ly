@@ -13,8 +13,8 @@ const STATUS_LABEL: Record<StepStatus, string> = {
 
 const STATUS_TONE: Record<StepStatus, StatusTone> = {
   done: "success",
-  todo: "danger",
-  attention: "danger",
+  todo: "pending",
+  attention: "warning",
   optional: "neutral",
 };
 

@@ -208,7 +208,7 @@ export function ShippingSettingsClient({
     setMode("setup");
   }
 
-  const toneOf = { on: "success", off: "neutral", warn: "danger" } as const satisfies Record<string, StatusTone>;
+  const toneOf = { on: "success", off: "neutral", warn: "warning" } as const satisfies Record<string, StatusTone>;
   const badge = (id: string) => {
     const s = statusFor(id);
     return (

@@ -14,7 +14,7 @@ interface MemberDetailPanelProps {
 
 function txTone(type: string): StatusTone {
   if (["earn", "credit", "signup_bonus", "referral_bonus"].includes(type)) return "success";
-  if (["redeem", "debit", "expiry"].includes(type)) return "danger";
+  if (["redeem", "debit", "expiry"].includes(type)) return "neutral";
   return "neutral";
 }
 

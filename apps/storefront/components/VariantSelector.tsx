@@ -142,15 +142,6 @@ export function VariantSelector({
           </div>
         </fieldset>
       ))}
-      {resolvedVariant && !resolvedVariant.in_stock && (
-        <p
-          role="status"
-          aria-live="polite"
-          className="text-sm text-[color:var(--storefront-danger)]"
-        >
-          This combination is out of stock
-        </p>
-      )}
     </div>
   );
 }

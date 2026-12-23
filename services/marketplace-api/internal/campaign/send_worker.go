@@ -13,6 +13,7 @@ import (
 
 	"github.com/mark8ly/marketplace-api/internal/campaignbudget"
 	"github.com/mark8ly/marketplace-api/internal/email"
+	"github.com/mark8ly/marketplace-api/internal/notification"
 )
 
 // BudgetReserver is the narrow interface SendWorker needs from the
@@ -36,6 +37,11 @@ const (
 	PollInterval = 5 * time.Second
 )
 
+// StoreNotifier posts a staff notification. *notification.Service satisfies it.
+type StoreNotifier interface {
+	Create(ctx context.Context, n *notification.Notification) error
+}
+
 // ThemeLoader resolves a CampaignTheme for a given store at send time.
 // Kept as a narrow interface so we don't couple the campaign package to
 // branding or stores internals. The send worker calls it ONCE per
@@ -52,6 +58,7 @@ type SendWorkerConfig struct {
 	Dispatcher  Dispatcher
 	ThemeLoader ThemeLoader    // optional — nil falls back to default theme
 	Budget      BudgetReserver // optional — nil disables per-batch quota enforcement
+	Notifier    StoreNotifier  // optional — tells the store its campaigns were auto-paused
 	// Unsubscribe signs each recipient's opt-out link. Required: without it
 	// the worker pauses the campaign instead of sending mail that breaks
 	// anti-spam law and Gmail/Yahoo's bulk-sender rules.
@@ -69,6 +76,7 @@ type SendWorker struct {
 	dispatcher  Dispatcher
 	themeLoader ThemeLoader
 	budget      BudgetReserver
+	notifier    StoreNotifier
 	unsub       *UnsubscribeSigner
 	baseURLTmpl string
 	logger      *slog.Logger
@@ -82,6 +90,7 @@ func NewSendWorker(cfg SendWorkerConfig) *SendWorker {
 		dispatcher:  cfg.Dispatcher,
 		themeLoader: cfg.ThemeLoader,
 		budget:      cfg.Budget,
+		notifier:    cfg.Notifier,
 		unsub:       cfg.Unsubscribe,
 		baseURLTmpl: cfg.StorefrontBaseURLTemplate,
 		logger:      cfg.Logger,
@@ -207,6 +216,12 @@ func (w *SendWorker) dispatchCampaign(ctx context.Context, c Campaign) error {
 			break // All dispatched.
 		}
 
+		// A store whose campaigns draw complaints or bounces stops sending
+		// before it hurts the campaign domain's reputation for every store.
+		if paused, err := w.pauseIfUnhealthy(ctx, c); err != nil || paused {
+			return err
+		}
+
 		// Reserve monthly campaign-email budget BEFORE dispatching the batch.
 		// Atomic decrement via campaignbudget.Reserve ensures the cap is
 		// enforced even when multiple send workers race on the same store.
@@ -257,6 +272,7 @@ func (w *SendWorker) dispatchCampaign(ctx context.Context, c Campaign) error {
 				Headers:    UnsubscribeHeaders(oneClick),
 				TenantID:   c.TenantID.String(),
 				CampaignID: c.ID.String(),
+				StoreID:    c.StoreID.String(),
 				Sender: email.StoreSender{
 					Name:         theme.StoreName,
 					Slug:         theme.StoreSlug,
@@ -333,6 +349,40 @@ func (w *SendWorker) dispatchCampaign(ctx context.Context, c Campaign) error {
 		return err
 	}
 	return w.repo.UpdateCampaignStatus(w.db, c.ID, StatusSent)
+}
+
+// pauseIfUnhealthy pauses the campaign, with AutoPausedReason, when the
+// store's recent campaign mail is over the complaint or bounce limit.
+func (w *SendWorker) pauseIfUnhealthy(ctx context.Context, c Campaign) (bool, error) {
+	h, err := LoadSendHealth(ctx, w.db, c.StoreID)
+	if err != nil {
+		return false, err
+	}
+	if !h.OverLimit() {
+		return false, nil
+	}
+	w.logger.Warn("campaign: complaint or bounce rate over the limit; pausing",
+		"campaign_id", c.ID, "store_id", c.StoreID, "sends", h.Reached,
+		"complaint_rate", h.ComplaintRate(), "bounce_rate", h.BounceRate())
+	current, err := w.repo.GetCampaignByID(ctx, w.db, c.ID)
+	if err != nil {
+		return false, err
+	}
+	reason := AutoPausedReason
+	current.Status, current.PausedReason = StatusPaused, &reason
+	if err := w.repo.UpdateCampaign(w.db, current); err != nil {
+		return false, fmt.Errorf("campaign: auto-pause: %w", err)
+	}
+	if w.notifier != nil {
+		msg := fmt.Sprintf("%q was paused: too many recipients marked your recent campaigns as spam or their addresses bounced. Contact support to resume.", c.Name)
+		if err := w.notifier.Create(ctx, &notification.Notification{
+			TenantID: c.TenantID, StoreID: c.StoreID,
+			Type: notification.TypeSystemAlert, Title: "Campaign paused automatically", Message: &msg,
+		}); err != nil {
+			w.logger.Error("campaign: auto-pause notification", "campaign_id", c.ID, "err", err)
+		}
+	}
+	return true, nil
 }
 
 func (w *SendWorker) heartbeatLoop(ctx context.Context, campaignID uuid.UUID) {

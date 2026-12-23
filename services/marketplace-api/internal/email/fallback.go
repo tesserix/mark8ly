@@ -44,8 +44,12 @@ func (f *FallbackSender) Send(ctx context.Context, msg Message) error {
 		return err
 	}
 
+	providers := f.providers
+	if msg.NoFallback && len(providers) > 1 {
+		providers = providers[:1]
+	}
 	var errs []error
-	for i, p := range f.providers {
+	for i, p := range providers {
 		err := p.Send(ctx, msg)
 		if err == nil {
 			if i > 0 {
@@ -62,10 +66,10 @@ func (f *FallbackSender) Send(ctx context.Context, msg Message) error {
 		if ctx.Err() != nil {
 			break
 		}
-		if i < len(f.providers)-1 {
+		if i < len(providers)-1 {
 			f.log.Warn("email: provider failed, retrying on next",
 				slog.String("provider", nameOf(p)),
-				slog.String("next", nameOf(f.providers[i+1])),
+				slog.String("next", nameOf(providers[i+1])),
 				slog.String("error", err.Error()),
 			)
 		}

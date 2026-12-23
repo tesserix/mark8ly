@@ -2516,7 +2516,10 @@ func main() {
 		// Campaign dispatch rides the shared transport (SES in AWS)
 		// with Resend fallback, log-only locally (decided
 		// once by email.NewFromConfig) so the worker still runs either way.
-		var dispatcher campaign.Dispatcher = campaign.NewEmailDispatcher(emailSender, cfg.EmailFrom, log)
+		// In AWS campaigns send from their own domain and configuration set,
+		// SES only (Resend has no identity for that domain).
+		var dispatcher campaign.Dispatcher = campaign.NewEmailDispatcher(emailSender, cfg.EmailFrom, log).
+			WithCampaignDomain(cfg.CampaignEmailFrom, cfg.CampaignSESConfigurationSet)
 		log.Info("campaign: email dispatcher enabled")
 		// Load per-store branding into the campaign envelope so customer
 		// emails match the merchant's storefront theme, not the platform's.
@@ -2539,6 +2542,7 @@ func main() {
 			Dispatcher:  dispatcher,
 			ThemeLoader: themeLoader,
 			Budget:      campaignBudgetSvcForWorker,
+			Notifier:    notificationSvc,
 			// Keyed off ENCRYPTION_KEY (required in prod) with its own label.
 			Unsubscribe:               campaign.NewUnsubscribeSigner(cfg.EncryptionKey),
 			StorefrontBaseURLTemplate: cfg.StorefrontBaseURLTemplate,

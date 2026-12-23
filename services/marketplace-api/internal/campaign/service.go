@@ -168,7 +168,7 @@ func (s *Service) PauseCampaign(ctx context.Context, campaignID uuid.UUID) (*Cam
 		return nil, apperrors.New(apperrors.CodeCampaignNotSending, "campaign must be in sending status to pause")
 	}
 
-	c.Status = StatusPaused
+	c.Status, c.PausedReason = StatusPaused, nil
 	if err := s.repo.UpdateCampaign(s.db, c); err != nil {
 		return nil, err
 	}
@@ -184,8 +184,18 @@ func (s *Service) ResumeCampaign(ctx context.Context, campaignID uuid.UUID) (*Ca
 	if c.Status != StatusPaused {
 		return nil, apperrors.New(apperrors.CodeCampaignNotPaused, "campaign must be in paused status to resume")
 	}
+	if c.PausedReason != nil {
+		h, err := LoadSendHealth(ctx, s.db, c.StoreID)
+		if err != nil {
+			return nil, err
+		}
+		if h.OverLimit() {
+			return nil, apperrors.New(apperrors.CodeInvalidTransition,
+				"This campaign can't resume yet: too many recipients marked your recent campaigns as spam or their addresses bounced. Contact support to resume.")
+		}
+	}
 
-	c.Status = StatusSending
+	c.Status, c.PausedReason = StatusSending, nil
 	if err := s.repo.UpdateCampaign(s.db, c); err != nil {
 		return nil, err
 	}

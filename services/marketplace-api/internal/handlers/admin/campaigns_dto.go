@@ -46,6 +46,7 @@ type CampaignResponse struct {
 	Name               string  `json:"name"`
 	Type               string  `json:"type"`
 	Status             string  `json:"status"`
+	PausedReason       *string `json:"paused_reason,omitempty"`
 	Subject            *string `json:"subject"`
 	Content            *string `json:"content"`
 	SegmentID          *string `json:"segment_id"`
@@ -74,6 +75,7 @@ func ToCampaignResponse(c *campaign.Campaign) CampaignResponse {
 		Name:               c.Name,
 		Type:               c.Type,
 		Status:             c.Status,
+		PausedReason:       c.PausedReason,
 		Subject:            c.Subject,
 		Content:            c.Content,
 		TotalRecipients:    c.TotalRecipients,

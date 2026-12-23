@@ -226,6 +226,11 @@ type Config struct {
 	ResendAPIKey         string `envconfig:"RESEND_API_KEY" default:""`
 	EmailPrimaryProvider string `envconfig:"EMAIL_PRIMARY_PROVIDER" default:"sendgrid"`
 	EmailFrom            string `envconfig:"EMAIL_FROM" default:"noreply@mark8ly.com"`
+	// Campaign mail's own SES sender and configuration set (AWS workers only),
+	// so campaigns carry their own sending reputation. Empty: campaigns send
+	// from EMAIL_FROM through the shared chain as before.
+	CampaignEmailFrom           string `envconfig:"CAMPAIGN_EMAIL_FROM" default:""`
+	CampaignSESConfigurationSet string `envconfig:"CAMPAIGN_SES_CONFIGURATION_SET" default:""`
 	// SQS queue subscribed to the SES bounce/complaint topic (AWS). Empty
 	// disables the consumer; it runs only where RUN_WORKERS is true.
 	MailEventsQueueURL string `envconfig:"MAIL_EVENTS_QUEUE_URL" default:""`

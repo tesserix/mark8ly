@@ -497,6 +497,16 @@ export default $config({
       dns: prod ? false : dns,
       events: [{ name: "bounce-complaint", types: ["bounce", "complaint"], topic: mailEvents.arn }],
     });
+    // Campaigns send from their own domain and configuration set, so a merchant's bad campaign
+    // cannot hurt the reputation of every store's order, invoice and sign-in mail. A subdomain,
+    // because the getmark8ly.com root also carries Google Workspace mail. getmark8ly.com is on
+    // Cloudflare in another account: its DKIM records are added there by hand.
+    const campaignDomain = prod ? "news.getmark8ly.com" : "news-dev.getmark8ly.com";
+    const campaignMail = new sst.aws.Email("CampaignMail", {
+      sender: campaignDomain,
+      dns: false,
+      events: [{ name: "bounce-complaint", types: ["bounce", "complaint"], topic: mailEvents.arn }],
+    });
     if (!prod) {
       const fs = await import("node:fs");
       // CI has no gitignored file and passes the list in DEV_RECIPIENTS; a CI run with neither
@@ -550,6 +560,7 @@ export default $config({
       resources: [
         `arn:aws:ses:${region}:${account}:identity/*`,
         $interpolate`arn:aws:ses:${region}:${account}:configuration-set/${mail.configSet}`,
+        $interpolate`arn:aws:ses:${region}:${account}:configuration-set/${campaignMail.configSet}`,
       ],
     };
 
@@ -864,6 +875,9 @@ export default $config({
             // the binary; this image is built without .git, so it is passed here.
             MARK8LY_RELEASE_SHA: releaseRevision,
             MAIL_EVENTS_QUEUE_URL: mailEventsQueue.url,
+            // Campaign mail only (internal/campaign); the 4 KB-limited Lambdas never send campaigns.
+            CAMPAIGN_EMAIL_FROM: `news@${campaignDomain}`,
+            CAMPAIGN_SES_CONFIGURATION_SET: campaignMail.configSet,
             // GKE ran tracking sync (2 min), refund sweep (5 min) and stock-hold sweep (hourly)
             // as CronJobs; this one task runs them instead. Keep the task count at one.
             IN_PROCESS_SWEEPS: "true",

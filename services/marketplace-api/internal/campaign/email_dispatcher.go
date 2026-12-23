@@ -14,9 +14,12 @@ import (
 // the store branding is loaded once per campaign, not once per
 // recipient) — this dispatcher is a thin transport adapter.
 type EmailDispatcher struct {
-	sender email.Sender
-	from   string
-	logger *slog.Logger
+	sender    email.Sender
+	from      string
+	configSet string
+	// sesOnly: the campaign domain is verified on SES only, so no fallback.
+	sesOnly bool
+	logger  *slog.Logger
 }
 
 // NewEmailDispatcher constructs a Dispatcher on top of the shared email
@@ -29,6 +32,16 @@ func NewEmailDispatcher(sender email.Sender, from string, logger *slog.Logger) *
 		from:   from,
 		logger: logger,
 	}
+}
+
+// WithCampaignDomain sends campaigns from their own SES identity and
+// configuration set, so their reputation is kept apart from order and
+// sign-in mail. An empty from keeps the platform sender.
+func (d *EmailDispatcher) WithCampaignDomain(from, configSet string) *EmailDispatcher {
+	if from != "" {
+		d.from, d.configSet, d.sesOnly = from, configSet, true
+	}
+	return d
 }
 
 // Send hands one pre-rendered email to the provider transport.
@@ -54,6 +67,9 @@ func (d *EmailDispatcher) Send(ctx context.Context, msg OutboundEmail) error {
 	if msg.CampaignID != "" {
 		customArgs["campaign_id"] = msg.CampaignID
 	}
+	if msg.StoreID != "" {
+		customArgs["store_id"] = msg.StoreID
+	}
 
 	out := email.Message{
 		To:         msg.Recipient,
@@ -62,6 +78,9 @@ func (d *EmailDispatcher) Send(ctx context.Context, msg OutboundEmail) error {
 		TextBody:   msg.TextBody,
 		CustomArgs: customArgs,
 		Headers:    msg.Headers,
+
+		ConfigurationSet: d.configSet,
+		NoFallback:       d.sesOnly,
 	}
 	// Customer-facing marketing sent BY the store, so it carries the
 	// store identity — never the platform's.

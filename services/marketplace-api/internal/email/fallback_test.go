@@ -89,3 +89,18 @@ func TestFallbackSender_ContextCancelled_SkipsFallback(t *testing.T) {
 		t.Fatalf("fallback calls = %d, want 0 — a dead context must not burn the fallback provider", len(fallback.calls))
 	}
 }
+
+func TestFallbackSender_NoFallback_StaysOnPrimary(t *testing.T) {
+	primary := &recordingSender{err: errors.New("ses refused")}
+	fallback := &recordingSender{}
+	s := NewFallbackSender(primary, fallback, slog.Default())
+
+	msg := testMessage()
+	msg.NoFallback = true
+	if err := s.Send(context.Background(), msg); err == nil {
+		t.Fatal("primary failure must be returned when fallback is off")
+	}
+	if len(primary.calls) != 1 || len(fallback.calls) != 0 {
+		t.Fatalf("primary=%d fallback=%d, want 1/0", len(primary.calls), len(fallback.calls))
+	}
+}

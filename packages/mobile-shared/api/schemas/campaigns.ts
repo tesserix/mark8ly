@@ -15,6 +15,8 @@ export const campaignSchema = z.object({
   type: z.string(),
   // "draft" | "scheduled" | "sending" | "sent" | "paused" | ...
   status: z.string(),
+  // omitempty: set only when the platform paused the campaign.
+  paused_reason: z.string().optional(),
   subject: z.string().nullable(),
   content: z.string().nullable(),
   segment_id: z.string().nullable(),

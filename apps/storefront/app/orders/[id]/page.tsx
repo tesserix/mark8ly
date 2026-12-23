@@ -75,11 +75,19 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
         </p>
 
         {/* Status badges */}
-        <div className="mt-4 flex flex-wrap gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           {(() => {
             const st = customerOrderStatus(order.status, order.payment_status, order.shipment?.status ?? null);
             return <StatusChip tone={st.tone} size="md" withDot>{st.text}</StatusChip>;
           })()}
+          {/* Cancel, return and track all live in the account; a guest gets there by
+              signing in (or signing up) with the checkout email. */}
+          <Link
+            href={`/account/orders/${encodeURIComponent(order.id)}`}
+            className="inline-flex items-center text-sm font-medium text-[color:var(--storefront-text,var(--ink-900))] underline underline-offset-4 hover:opacity-70"
+          >
+            Manage your order
+          </Link>
         </div>
 
         <PaymentPrompt

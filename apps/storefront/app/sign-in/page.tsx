@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { resolveStoreSlug } from "@/lib/slug";
 import { fetchStoreBySlug } from "@/lib/api/platform-api";
+import { redirectIfSignedIn, safeNextPath } from "@/lib/auth/signed-in-redirect";
 import { CustomerSignInForm } from "@/components/auth/CustomerSignInForm";
 import { StorefrontNav } from "@/components/StorefrontNav";
 import { googleIdpErrorMessage } from "@/lib/auth/google-idp-error-messages";
@@ -10,19 +11,6 @@ export const metadata: Metadata = {
   title: "Sign in",
   robots: { index: false, follow: false },
 };
-
-/**
- * Sanitize the `next` query param into a safe same-origin redirect target.
- * Only site-relative paths ("/account/orders/…") are allowed — anything that
- * could point off-site (protocol-relative "//evil", backslash tricks, absolute
- * URLs) falls back to the account home. This is the open-redirect guard for
- * the "sign in and come back" flow used by invoice/receipt email links.
- */
-function sanitizeNextPath(next: string | undefined): string {
-  if (!next || !next.startsWith("/")) return "/account";
-  if (next.startsWith("//") || next.includes("\\")) return "/account";
-  return next;
-}
 
 /**
  * /sign-in — customer sign-in page.
@@ -37,7 +25,7 @@ export default async function SignInPage({
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const { next, error } = await searchParams;
-  const safeNext = sanitizeNextPath(next);
+  const safeNext = safeNextPath(next);
   // Populated only when the browser was just bounced back here by a
   // Google sign-in's ?error=<code> redirect. Unknown codes map to a
   // generic message, so this lookup never renders raw provider text; see
@@ -47,6 +35,7 @@ export default async function SignInPage({
   const host = h.get("host");
   const storeSlug =
     await resolveStoreSlug(host);
+  await redirectIfSignedIn(storeSlug, safeNext);
 
   const store = await fetchStoreBySlug(storeSlug).catch(() => null);
 

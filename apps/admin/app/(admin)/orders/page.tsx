@@ -145,10 +145,9 @@ function OrdersFilterBar({ query, total, clearable }: OrdersFilterBarProps) {
           options={[
             { value: undefined, label: "All" },
             { value: "pending", label: "Pending" },
-            { value: "authorized", label: "Authorized" },
             { value: "paid", label: "Paid" },
             { value: "failed", label: "Failed" },
-            { value: "partially_refunded", label: "Partial refund" },
+            { value: "partially_refunded", label: "Partially refunded" },
             { value: "refunded", label: "Refunded" },
           ]}
           buildHref={(v) => ordersHref(query, { paymentStatus: v as ListOrdersQuery["paymentStatus"] })}

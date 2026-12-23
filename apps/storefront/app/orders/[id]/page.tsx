@@ -6,7 +6,7 @@
 // payment status, and totals breakdown.
 
 import { StatusChip } from "@/components/ui/StatusChip";
-import { customerOrderStatus } from "@/lib/order-status";
+import { customerOrderStatus, isJustPlaced } from "@/lib/order-status";
 import Image from "next/image";
 import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
@@ -58,6 +58,7 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
   // now an order. The CartProvider mounts client-side so we use a small
   // island for the side effect.
   const paymentSuccess = query.payment === "success";
+  const justPlaced = isJustPlaced(order.status, order.payment_status, order.shipment?.status ?? null);
 
   return (
     <main id="main" className="min-h-screen bg-[color:var(--storefront-background,var(--paper-200))]">
@@ -65,13 +66,15 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
       <StorefrontNav storeName={store?.name} />
       <div className="mx-auto max-w-3xl px-6 pb-8 sm:px-8">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--storefront-accent,var(--moss-700))]">
-          Thank you for your order
+          {justPlaced ? "Thank you for your order" : "Your order"}
         </p>
         <h1 className="mt-2 font-[family-name:var(--storefront-heading-font,var(--font-source-serif))] text-3xl text-[color:var(--storefront-text,var(--ink-900))]">
           {order.order_number}
         </h1>
         <p className="mt-2 text-sm text-[color:var(--storefront-text,var(--ink-900))] opacity-60">
-          We&apos;ve received your order and will send you a confirmation email shortly.
+          {justPlaced
+            ? "We\u2019ve received your order and will send you a confirmation email shortly."
+            : "For details or help with this order, go to your account."}
         </p>
 
         {/* Status badges */}

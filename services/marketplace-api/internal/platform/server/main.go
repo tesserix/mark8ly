@@ -46,6 +46,7 @@ import (
 	"github.com/mark8ly/platformauth"
 
 	"github.com/mark8ly/marketplace-api/internal/email"
+	"github.com/mark8ly/marketplace-api/internal/maintenance"
 	"github.com/mark8ly/marketplace-api/internal/plangate"
 	"github.com/mark8ly/marketplace-api/internal/platform/notification"
 	"github.com/mark8ly/marketplace-api/internal/platform/onboarding"
@@ -86,7 +87,7 @@ func WithSearchPath(dbURL string) (string, error) {
 // in-process callers (seller sign-in codes and new-device alerts). It reads the platform settings from the
 // environment as platform-api did; DATABASE_URL is the marketplace database, used with the
 // platform schema. Startup failures exit, as they did in the standalone service.
-func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key, to string, vars any) error, error) {
+func Setup(maint *maintenance.Reader) (http.Handler, func(context.Context), func(ctx context.Context, key, to string, vars any) error, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return nil, nil, nil, err
@@ -300,6 +301,8 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 		Owners:                fga,
 	})
 	onboardingHandler := onboarding.NewHandler(onboardingSvc, verifSvc)
+	// Maintenance (#1576): new sign-ups pause while onboarding is closed.
+	onboardingHandler.SignupGate = maint.Guard(maintenance.Onboarding)
 
 	// ─── Invitations (Phase P) ─────────────────────────────────────────
 	// The accept URL is built from cfg.AdminBaseURLTemplate. In dev
@@ -468,6 +471,8 @@ func Setup() (http.Handler, func(context.Context), func(ctx context.Context, key
 	})
 
 	v1 := r.Group("/api/v1")
+	// The onboarding app's maintenance read (it calls this service, under /platform).
+	v1.GET("/maintenance", maint.Handler())
 	testimonialHandler := testimonial.NewHandler(conn, fga)
 	testimonialHandler.RegisterPublic(v1)
 	// /internal/* is the in-cluster trust surface — admin BFF, auth-bff,

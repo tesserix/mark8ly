@@ -54,6 +54,7 @@ export default defineConfig({
       "@repo/ui/auth/linked-providers-panel": path.resolve(__dirname, "../../packages/ui/src/auth/linked-providers-panel.tsx"),
       "@repo/ui/auth/csrf": path.resolve(__dirname, "../../packages/ui/src/auth/csrf.ts"),
       "@repo/ui/shipping-countries": path.resolve(__dirname, "../../packages/ui/src/shipping-countries.ts"),
+      "@repo/ui/maintenance": path.resolve(__dirname, "../../packages/ui/src/maintenance.ts"),
       "@repo/ui/user-message": path.resolve(__dirname, "../../packages/ui/src/user-message.ts"),
       "@repo/ui/status-label": path.resolve(__dirname, "../../packages/ui/src/status-label.ts"),
       "@repo/ui/field": path.resolve(__dirname, "../../packages/ui/src/field.tsx"),

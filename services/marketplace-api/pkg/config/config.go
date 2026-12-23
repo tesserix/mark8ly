@@ -158,7 +158,11 @@ type Config struct {
 	// today — BACKLOG §P requires that nothing on a customer payment path
 	// depend on platform-api being reachable, and an unconfigured deploy is
 	// the strongest form of that guarantee.
-	ConsoleCatalogURL      string        `envconfig:"CONSOLE_CATALOG_URL" default:""`
+	ConsoleCatalogURL string `envconfig:"CONSOLE_CATALOG_URL" default:""`
+	// MaintenanceURL is platform-api's GET /v1/maintenance (#1576), polled by
+	// the process that runs the workers (RUN_WORKERS) and stored for every
+	// other one. Unset (development), maintenance mode is off.
+	MaintenanceURL         string        `envconfig:"MAINTENANCE_URL" default:""`
 	ConsoleCatalogMode     string        `envconfig:"CONSOLE_CATALOG_MODE" default:"test"`
 	ConsoleCatalogInterval time.Duration `envconfig:"CONSOLE_CATALOG_INTERVAL" default:"15m"`
 	// How long a fetched catalog stays fresh before the cache tries

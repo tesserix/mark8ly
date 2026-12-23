@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/mark8ly/marketplace-api/internal/customerportal"
+	"github.com/mark8ly/marketplace-api/internal/maintenance"
 	"github.com/mark8ly/marketplace-api/internal/ratelimit"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 )
@@ -59,6 +60,9 @@ type Deps struct {
 	// F59 — web "Notify me when it's back".
 	NotifyMeHandler *NotifyMeHandler
 	Logger          *slog.Logger
+	// Maintenance closes checkout while Tesserix has the storefront in
+	// maintenance (#1576). Nil reads as never in maintenance.
+	Maintenance *maintenance.Reader
 }
 
 // CountryLister is satisfied by country.Handler.ListSupported.
@@ -92,6 +96,11 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 	// AFTER checkout was registered (gin's Use is not retroactive), which
 	// silently dropped the customer id on every order and left /account/
 	// orders empty even for completed purchases.
+	// Maintenance (#1576) closes the two routes that start a payment: placing
+	// an order and buying a gift card. Paying for an order already placed
+	// (/orders/:id/verify-payment, the provider webhooks below) stays open, so
+	// no shopper is charged for an order mark8ly then fails to record.
+	closed := deps.Maintenance.Guard(maintenance.Storefront)
 	ordersGate := RequireOrdersOpen(deps.OrdersGate, deps.Logger)
 	middlewares := []gin.HandlerFunc{keyMW, storeMW}
 	if deps.CustomerService != nil {
@@ -142,9 +151,9 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 		// Checkout — use extended handler (with payment/tax/shipping) if
 		// available, fall back to the simple M5 checkout.
 		if deps.CheckoutExtHandler != nil {
-			group.POST("/checkout", ordersGate, deps.CheckoutExtHandler.Checkout)
+			group.POST("/checkout", closed, ordersGate, deps.CheckoutExtHandler.Checkout)
 		} else if deps.CheckoutHandler != nil {
-			group.POST("/checkout", ordersGate, deps.CheckoutHandler.Checkout)
+			group.POST("/checkout", closed, ordersGate, deps.CheckoutHandler.Checkout)
 		}
 
 		// Payment methods and shipping rates for checkout UI.
@@ -210,6 +219,7 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 				deps.GiftCardHandler.CheckBalance)
 			group.POST("/gift-cards/purchase",
 				ratelimit.PerIP(0.083, 5), // ~5 req/min
+				closed,
 				ordersGate,
 				deps.GiftCardHandler.Purchase)
 		}

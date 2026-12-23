@@ -127,6 +127,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./internal/instore/... \
 	    ./internal/journal/... \
 	    ./internal/ratelimit/... \
+	    ./internal/maintenance/... \
 	    ./internal/merchantmail/... \
 	    ./internal/notification/... \
 	    ./internal/order/... \

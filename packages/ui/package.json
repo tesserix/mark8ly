@@ -7,6 +7,7 @@
     "./storefront-theme": "./src/storefront-theme.ts",
     "./crop-image": "./src/crop-image.ts",
     "./user-message": "./src/user-message.ts",
+    "./maintenance": "./src/maintenance.ts",
     "./status-label": "./src/status-label.ts",
     "./watermark": "./src/watermark.ts",
     "./personalisation-fonts": "./src/personalisation-fonts.ts",

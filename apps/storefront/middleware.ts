@@ -3,9 +3,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { classifyStorefrontHost } from "./lib/host-policy";
 import { isCrossOriginStateChange } from "@repo/ui/auth/csrf";
 import { buildCsp, newNonce } from "./lib/security/csp";
+import { maintenanceBlocks, maintenanceReader } from "@repo/ui/maintenance";
+import { maintenancePageApplies, maintenancePageResponse } from "./lib/maintenance-page";
 
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL || "http://localhost:8080";
+
+// Maintenance mode (#1576), cached here for up to 30 s; any error reads as open.
+const readMaintenance = maintenanceReader(`${MARKETPLACE_API_URL}/api/v1/maintenance`);
 
 // Paths that must remain reachable on any host (probes, asset CDN warm
 // hits, sitemap crawlers). Everything else routes through the
@@ -42,7 +47,7 @@ async function handleRequest(
   req: NextRequest,
   nonce: string,
   csp: string,
-): Promise<NextResponse> {
+): Promise<Response> {
   const { pathname } = req.nextUrl;
 
   // CSRF: SameSite=Lax stops third-party sites but not sibling tenant
@@ -124,6 +129,13 @@ async function handleRequest(
       return new NextResponse(null, { status: 404 });
     }
     // resolved === null → API unreachable; same fail-open behaviour.
+  }
+
+  if (maintenancePageApplies(req.method, pathname)) {
+    const state = await readMaintenance();
+    if (maintenanceBlocks(state, "storefront")) {
+      return maintenancePageResponse(state, new Date(), req.method === "HEAD");
+    }
   }
 
   return passthrough(req, nonce, csp);

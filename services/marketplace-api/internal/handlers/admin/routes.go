@@ -6,6 +6,7 @@ package admin
 
 import (
 	"log/slog"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/billing/appaddon"
 	"github.com/mark8ly/marketplace-api/internal/billing/migration"
 	"github.com/mark8ly/marketplace-api/internal/handlers/internalsvc"
+	"github.com/mark8ly/marketplace-api/internal/maintenance"
 	"github.com/mark8ly/marketplace-api/internal/plangate"
 	"github.com/mark8ly/marketplace-api/internal/ratelimit"
 	"github.com/mark8ly/marketplace-api/internal/subscription/cancel"
@@ -115,6 +117,9 @@ type Deps struct {
 	// mark8ly-marketplace-api-internal-auth Secret. Empty disables
 	// the check — fine for local dev.
 	AuditIngestSecret string
+	// Maintenance refuses writes while Tesserix has the admin surface in
+	// maintenance (#1576). Nil reads as never in maintenance.
+	Maintenance *maintenance.Reader
 }
 
 // RegisterAdmin mounts the admin route group on the given router. The
@@ -137,6 +142,16 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 	if deps.TenantGate != nil {
 		tenantMW = append(tenantMW, deps.TenantGate)
 	}
+	// Maintenance (#1576): every tenant-scoped write is refused while the
+	// admin surface is closed; reads keep working. Sign-in, sign-out and
+	// break-glass are not behind tenantMW, so they keep working too; ending
+	// one of your own sessions is a sign-out, so it is exempt.
+	// The in-store quote and receipt resend create nothing; recording a sale does.
+	base := strings.TrimSuffix(router.BasePath(), "/")
+	tenantMW = append(tenantMW, deps.Maintenance.GuardWrites(maintenance.Admin,
+		"DELETE "+base+"/admin/account/sessions/:id",
+		"POST "+base+"/admin/stores/:storeId/in-store/quote",
+		"POST "+base+"/admin/stores/:storeId/in-store/sales/:id/receipt"))
 
 	// Internal-only routes — cluster-internal callers (CronJobs,
 	// other services). Gated ONLY by the shared X-Internal-Auth

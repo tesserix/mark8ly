@@ -26,6 +26,9 @@ type Handler struct {
 	// unauthenticated like the rest of this group, and a code checker is a
 	// guessing surface by nature (mark8ly#620).
 	promoLimiter *PromoRateLimiter
+	// SignupGate runs before starting and completing a sign-up; maintenance
+	// mode (#1576) sets it to refuse while onboarding is closed. Nil passes.
+	SignupGate gin.HandlerFunc
 }
 
 // NewHandler constructs a Handler.
@@ -35,9 +38,13 @@ func NewHandler(svc *Service, verifSvc *verification.Service) *Handler {
 
 // Register mounts onboarding routes onto the given gin.RouterGroup.
 func (h *Handler) Register(r *gin.RouterGroup) {
+	gate := h.SignupGate
+	if gate == nil {
+		gate = func(c *gin.Context) { c.Next() }
+	}
 	o := r.Group("/onboarding")
 	{
-		o.POST("/sessions", h.createSession)
+		o.POST("/sessions", gate, h.createSession)
 		o.GET("/sessions/:id", h.getSession)
 		o.PATCH("/sessions/:id/draft", h.saveDraft)
 		o.POST("/sessions/:id/verification/send", h.sendVerification)
@@ -45,7 +52,7 @@ func (h *Handler) Register(r *gin.RouterGroup) {
 		// link only carries the token. The handler resolves the session
 		// from the token's session_id.
 		o.POST("/verify-token", h.verifyAndMarkSession)
-		o.POST("/sessions/:id/complete", h.completeSession)
+		o.POST("/sessions/:id/complete", gate, h.completeSession)
 		// Promo-code check for the onboarding field (mark8ly#620). Sits
 		// here, on the public wizard group, because the merchant typing the
 		// code has no credential of any kind yet — the same reason

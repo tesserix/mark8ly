@@ -105,7 +105,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { message?: string };
-        toast.error("Approve failed", body.message || "Something went wrong. Please try again.");
+        toast.error("Couldn't approve return", body.message || "Something went wrong. Please try again.");
         return;
       }
       const updated = (await res.json()) as AdminReturn;
@@ -117,7 +117,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       );
       router.refresh();
     } catch (err) {
-      toast.error("Approve failed", (err as Error).message);
+      toast.error("Couldn't approve return", (err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -143,7 +143,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { message?: string };
-        toast.error("Reject failed", body.message || "Something went wrong. Please try again.");
+        toast.error("Couldn't reject return", body.message || "Something went wrong. Please try again.");
         return;
       }
       const updated = (await res.json()) as AdminReturn;
@@ -152,7 +152,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       toast.success("Return rejected", "Customer has been notified.");
       router.refresh();
     } catch (err) {
-      toast.error("Reject failed", (err as Error).message);
+      toast.error("Couldn't reject return", (err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -205,7 +205,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { message?: string };
-        toast.error("Update failed", body.message || "Something went wrong. Please try again.");
+        toast.error("Couldn't update pickup details", body.message || "Something went wrong. Please try again.");
         return;
       }
       const updated = (await res.json()) as AdminReturn;
@@ -213,7 +213,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       toast.success("Pickup details updated");
       router.refresh();
     } catch (err) {
-      toast.error("Update failed", (err as Error).message);
+      toast.error("Couldn't update pickup details", (err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -295,7 +295,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
                 busy={busy}
                 fieldClass={fieldClass}
                 onRefund={(amount) =>
-                  advance("refund", { amount, reason: refundReason.trim() || "Return refunded" }, "Refund issued", "Refund failed")
+                  advance("refund", { amount, reason: refundReason.trim() || "Return refunded" }, "Refund issued", "Couldn't refund")
                 }
               />
             )}

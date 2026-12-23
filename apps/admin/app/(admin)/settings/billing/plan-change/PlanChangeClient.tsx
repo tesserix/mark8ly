@@ -379,7 +379,6 @@ export function PlanChangeClient({ storeId }: PlanChangeClientProps) {
         err instanceof ApiError && err.code === 'add_card_first'
           ? copy.toastAddCardFirst
           : copy.toastError
-      toast.error(message)
       setInlineError(message)
     }
   }, [

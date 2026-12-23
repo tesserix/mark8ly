@@ -163,7 +163,7 @@ export function CampaignWizard({
             const msg =
               "Campaign created but failed to send. You can send it from the detail page.";
             setError(msg);
-            toast.error("Send failed", msg);
+            toast.error("Couldn't send campaign", msg);
             setSubmitting(false);
             return;
           }
@@ -180,7 +180,7 @@ export function CampaignWizard({
             const msg =
               "Campaign created but failed to schedule. You can schedule it from the detail page.";
             setError(msg);
-            toast.error("Schedule failed", msg);
+            toast.error("Couldn't schedule campaign", msg);
             setSubmitting(false);
             return;
           }

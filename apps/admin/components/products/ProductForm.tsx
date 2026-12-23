@@ -407,7 +407,7 @@ export function ProductForm({
           // keepValues so the inputs do not flicker — only the dirty
           // baseline moves.
           methods.reset(values, { keepValues: true });
-          toast.success("Changes saved");
+          toast.success("Product saved");
           router.refresh();
         }
       }

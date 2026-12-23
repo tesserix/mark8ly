@@ -125,14 +125,14 @@ function ProfileSection({
         body: file,
       });
       if (!put.ok) {
-        toast.error("Upload failed", "The upload didn't go through. Please try again.");
+        toast.error("Couldn't upload picture", "The upload didn't go through. Please try again.");
         return;
       }
       setAvatarUrl(signed.data.public_url);
       const saved = await persistAvatar(signed.data.public_url);
       if (saved) toast.success("Profile picture updated");
     } catch (e) {
-      toast.error("Upload failed", e instanceof Error ? e.message : "Please try again.");
+      toast.error("Couldn't upload picture", e instanceof Error ? e.message : "Please try again.");
     } finally {
       setAvatarUploading(false);
     }

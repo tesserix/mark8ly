@@ -29,6 +29,7 @@ import {
   type ReactNode,
 } from "react";
 import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
+import { userMessage } from "@repo/ui/user-message";
 
 type ToastVariant = "success" | "error" | "info" | "warning";
 
@@ -83,7 +84,9 @@ export function Toaster({ children }: { children: ReactNode }) {
           ? crypto.randomUUID()
           : `t-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const durationMs = DEFAULT_DURATIONS[variant];
-      setItems((prev) => [...prev, { id, variant, title, description, durationMs }]);
+      // Descriptions often carry a server message; never show one that's technical.
+      const shown = description ? userMessage(description, "Please try again.") : undefined;
+      setItems((prev) => [...prev, { id, variant, title, description: shown, durationMs }]);
       // durationMs === 0 (warning) stays on screen until manually dismissed.
       if (durationMs > 0) {
         const timer = setTimeout(() => dismiss(id), durationMs);

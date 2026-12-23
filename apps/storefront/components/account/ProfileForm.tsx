@@ -60,7 +60,7 @@ export function ProfileForm({ email }: { email: string }) {
       toast({ title: "Profile saved", tone: "success" });
     } else {
       const body = (await res.json().catch(() => null)) as { message?: string } | null;
-      toast({ title: body?.message || "Couldn't save profile", tone: "error" });
+      toast({ title: "Couldn't save profile", description: body?.message, tone: "error" });
     }
   }
 

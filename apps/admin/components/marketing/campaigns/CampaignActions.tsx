@@ -1,5 +1,6 @@
 "use client";
 
+import { recipientCount } from "@/lib/recipient-count";
 import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -109,7 +110,7 @@ export function CampaignActions({ campaign }: CampaignActionsProps) {
             <DialogDescription>
               This will send &ldquo;{c.name}&rdquo; to{" "}
               {c.total_recipients > 0
-                ? `${c.total_recipients.toLocaleString()} recipients`
+                ? recipientCount(c.total_recipients)
                 : "your audience"}
               . This action cannot be undone.
             </DialogDescription>

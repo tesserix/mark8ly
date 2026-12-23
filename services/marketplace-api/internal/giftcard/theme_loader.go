@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/mark8ly/marketplace-api/internal/domain"
 	"html/template"
 
 	"github.com/google/uuid"
@@ -56,7 +57,7 @@ func (l *StoreThemeLoader) LoadTheme(ctx context.Context, storeID uuid.UUID) (Gi
 
 	// Build storefront URL from template if we have a slug + template.
 	if store.Slug != "" && l.storefrontURLBase != "" {
-		storefrontURL = substituteSlug(l.storefrontURLBase, store.Slug)
+		storefrontURL = domain.StorefrontBaseURL(ctx, l.db, storeID, store.Slug, l.storefrontURLBase)
 	}
 
 	b, err := l.brandingSvc.GetByStoreID(ctx, storeID)
@@ -86,39 +87,6 @@ func (l *StoreThemeLoader) LoadTheme(ctx context.Context, storeID uuid.UUID) (Gi
 	}
 
 	return theme, storefrontURL, nil
-}
-
-// substituteSlug replaces the {slug} placeholder in the URL template.
-// Duplicated from platform-api's helper to avoid a cross-service
-// import; intentionally trivial.
-func substituteSlug(template, slug string) string {
-	return replaceAll(template, "{slug}", slug)
-}
-
-// replaceAll is strings.ReplaceAll — inlined to avoid importing strings
-// just for one call from this file.
-func replaceAll(s, old, new string) string {
-	out := ""
-	for {
-		i := indexOf(s, old)
-		if i < 0 {
-			return out + s
-		}
-		out += s[:i] + new
-		s = s[i+len(old):]
-	}
-}
-
-func indexOf(s, sub string) int {
-	if len(sub) == 0 {
-		return 0
-	}
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return i
-		}
-	}
-	return -1
 }
 
 // fontFamilyFor maps the merchant's chosen font key (from the branding

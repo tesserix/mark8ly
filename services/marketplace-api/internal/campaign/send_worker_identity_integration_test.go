@@ -82,3 +82,29 @@ func TestIntegration_SendWorker_CarriesStoreSenderIdentity(t *testing.T) {
 		require.Equal(t, "hello@nadiasceramics.com", msg.Sender.ContactEmail)
 	}
 }
+
+// Unsubscribe links must sit on the store's live custom domain (active + SSL)
+// and stay on the slug URL otherwise.
+func TestIntegration_SendWorker_UnsubscribeUsesCustomDomainOnlyWhenLive(t *testing.T) {
+	for _, c := range []struct{ name, ssl, wantBase string }{
+		{"active without ssl", "pending", "https://nadias-ceramics.example.com"},
+		{"active with ssl", "active", "https://shop.example.org"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			db := testdb.NewTx(t)
+			camp := seedCampaignWithRecipients(t, db, 1)
+			require.NoError(t, db.Exec(`INSERT INTO custom_domains (tenant_id, store_id, domain, status, ssl_status)
+				VALUES (?, ?, 'shop.example.org', 'active', ?)`, camp.TenantID, camp.StoreID, c.ssl).Error)
+			disp := &capturingDispatcher{}
+			w := NewSendWorker(SendWorkerConfig{
+				DB: db, Repo: NewRepository(db), Dispatcher: disp, ThemeLoader: storeThemeStub{},
+				Unsubscribe: NewUnsubscribeSigner("test"), StorefrontBaseURLTemplate: "https://{slug}.example.com",
+				Logger: slog.New(slog.NewTextHandler(nopWriter{}, nil)),
+			})
+			require.NoError(t, w.dispatchCampaign(context.Background(), camp))
+			require.Len(t, disp.msgs, 1)
+			require.Contains(t, disp.msgs[0].HTMLBody, c.wantBase+"/unsubscribe?t=")
+			require.Contains(t, disp.msgs[0].Headers["List-Unsubscribe"], c.wantBase+"/api/unsubscribe?t=")
+		})
+	}
+}

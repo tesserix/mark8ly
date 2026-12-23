@@ -116,6 +116,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./internal/emaillog/... \
 	    ./internal/giftcard/... \
 	    ./internal/delivery/... \
+	    ./internal/domain/... \
 	    ./internal/handlers/admin/... \
 	    ./internal/handlers/internalsvc/... \
 	    ./internal/handlers/platformadmin/... \

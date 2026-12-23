@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/mark8ly/marketplace-api/internal/domain"
 	"log/slog"
 	"strings"
 	"time"
@@ -194,7 +195,7 @@ func (w *SendWorker) dispatchCampaign(ctx context.Context, c Campaign) error {
 		}
 		return nil
 	}
-	storeBase := strings.ReplaceAll(w.baseURLTmpl, "{slug}", theme.StoreSlug)
+	storeBase := domain.StorefrontBaseURL(ctx, w.db, c.StoreID, theme.StoreSlug, w.baseURLTmpl)
 	// Rendered once with a placeholder link, filled per recipient below.
 	theme.Unsubscribe = unsubscribePlaceholder
 	htmlBody, err := RenderCampaignHTML(subject, body, theme)

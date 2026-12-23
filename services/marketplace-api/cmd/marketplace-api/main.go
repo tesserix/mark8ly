@@ -112,6 +112,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/metrics"
 	"github.com/mark8ly/marketplace-api/internal/mode"
 	"github.com/mark8ly/marketplace-api/internal/notification"
+	"github.com/mark8ly/marketplace-api/internal/notifyme"
 	"github.com/mark8ly/marketplace-api/internal/observability"
 	"github.com/mark8ly/marketplace-api/internal/onboardingfunnel"
 	"github.com/mark8ly/marketplace-api/internal/order"
@@ -2408,6 +2409,7 @@ func main() {
 			DomainResolveHandler:  domainsHandler.ResolveDomain,
 			TicketsHandler:        sfTicketsHandler,
 			CustomerPortalHandler: customerPortalHandler,
+			NotifyMeHandler:       storefront.NewNotifyMeHandler(notifyme.NewRepository(conn), productRepoSF, log),
 			ReceiptsHandler: storefront.NewReceiptsHandler(
 				instore.NewReceiptService(conn, orderDocSvcSF, cfg.StorefrontBaseURLTemplate), log).WithWatermarks(conn),
 			Logger: log,
@@ -2798,6 +2800,30 @@ func main() {
 				return err
 			})
 		}
+	}
+
+	// Back-in-stock emails (F59), every 5 minutes wherever workers run. Rows
+	// are claimed before sending, so two workers never send the same one.
+	backInStock := notifyme.NewSweeper(conn, emailSender, cfg.EmailFrom,
+		giftcard.NewStoreThemeLoader(conn, branding.NewService(branding.ServiceConfig{
+			DB: conn, Repo: branding.NewRepository(), Logger: log,
+		}), cfg.StorefrontBaseURLTemplate), log)
+	var backInStockMu sync.Mutex
+	if _, err := trialScheduler.AddFunc("@every 5m", func() {
+		if !backInStockMu.TryLock() {
+			return
+		}
+		defer backInStockMu.Unlock()
+		ctx, cancel := context.WithTimeout(workerCtx, 4*time.Minute)
+		defer cancel()
+		n, err := backInStock.Run(ctx)
+		if err != nil {
+			log.Error("back-in-stock sweep failed", "err", err)
+		} else if n > 0 {
+			log.Info("back-in-stock sweep done", "sent", n)
+		}
+	}); err != nil {
+		log.Error("register back-in-stock sweep", "err", err)
 	}
 
 	// billingEmailClient, not dunningEmailClient: the latter is declared

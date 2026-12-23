@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light only">
+  <title>{{.Title}} is back in stock</title>
+  <style>
+    @media only screen and (max-width: 600px) {
+      .m8-card { width: 100% !important; }
+      .m8-pad  { padding: 32px 24px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:{{.Theme.ColorBackground}};font-family:{{.Theme.BodyFont}};color:{{.Theme.ColorText}};">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
+    {{.Title}} is back at {{.Theme.StoreName}}.
+  </div>
+  <table width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:{{.Theme.ColorBackground}};padding:48px 16px;">
+    <tr>
+      <td align="center">
+        <table class="m8-card" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid {{.HairlineColor}};">
+          <tr>
+            <td class="m8-pad" style="padding:32px 40px 20px 40px;border-bottom:1px solid {{.HairlineColor}};">
+              {{if .Theme.LogoURL}}
+                <img src="{{.Theme.LogoURL}}" alt="{{.Theme.StoreName}}" style="max-height:40px;width:auto;display:block;margin:0 0 8px 0;">
+              {{else}}
+                <span style="font-family:{{.Theme.HeadingFont}};font-size:22px;font-weight:500;letter-spacing:-0.025em;color:{{.Theme.ColorText}};display:inline-block;">{{.Theme.StoreName}}</span>
+              {{end}}
+              {{if .Theme.Tagline}}
+                <p style="margin:6px 0 0 0;font-size:12px;color:{{.MutedCopy}};line-height:1.5;">{{.Theme.Tagline}}</p>
+              {{end}}
+            </td>
+          </tr>
+          <tr>
+            <td class="m8-pad" style="padding:40px 40px 8px 40px;">
+              <p style="margin:0 0 14px 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:{{.MutedCopy}};font-weight:600;">
+                Back in stock
+              </p>
+              <h1 style="margin:0 0 12px 0;font-family:{{.Theme.HeadingFont}};font-size:30px;font-weight:500;letter-spacing:-0.02em;line-height:1.15;color:{{.Theme.ColorText}};">
+                {{.Title}}
+              </h1>
+              {{if .Option}}
+              <p style="margin:0 0 6px 0;font-size:15px;line-height:1.6;color:{{.SupportingCopy}};">{{.Option}}</p>
+              {{end}}
+              <p style="margin:0 0 8px 0;font-size:18px;line-height:1.6;color:{{.Theme.ColorText}};">{{.Price}}</p>
+            </td>
+          </tr>
+          {{if .ProductURL}}
+          <tr>
+            <td class="m8-pad" style="padding:20px 40px 36px 40px;">
+              <table cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td>
+                    <a href="{{.ProductURL}}" style="display:inline-block;background-color:{{.Theme.ColorButtonBg}};color:{{.Theme.ColorButtonText}};text-decoration:none;font-weight:600;padding:14px 28px;font-size:15px;letter-spacing:0.02em;border-radius:6px;">
+                      View it now
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          {{else}}
+          <tr><td style="padding:0 0 28px 0;"></td></tr>
+          {{end}}
+          <tr>
+            <td class="m8-pad" style="padding:24px 40px 36px 40px;border-top:1px solid {{.HairlineColor}};">
+              <p style="margin:0;font-size:12px;line-height:1.7;color:{{.MutedCopy}};">
+                You're getting this because you asked to be told when this was back. We won't email you about it again.
+              </p>
+              {{if .Theme.FooterCopyright}}
+                <p style="margin:8px 0 0 0;font-size:11px;line-height:1.6;color:{{.FaintCopy}};">
+                  {{.Theme.FooterCopyright}}
+                </p>
+              {{end}}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

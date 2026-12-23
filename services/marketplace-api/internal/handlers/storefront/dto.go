@@ -144,7 +144,7 @@ func ToStorefrontProductResponse(a *product.Aggregate, categories []StorefrontCa
 				Value:      info.value,
 			})
 		}
-		inStock := v.InventoryQuantity > 0
+		inStock := v.InStock()
 		lowStock := v.LowStockThreshold != nil && v.InventoryQuantity <= *v.LowStockThreshold
 		variants = append(variants, StorefrontVariantResponse{
 			ID:             v.ID,

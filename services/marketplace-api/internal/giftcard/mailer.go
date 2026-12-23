@@ -79,8 +79,8 @@ const (
 	defaultBodyFont    = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Source Sans 3', Helvetica, Arial, sans-serif"
 )
 
-// withDefaults fills empty fields with the editorial defaults.
-func (t GiftCardEmailTheme) withDefaults() GiftCardEmailTheme {
+// WithDefaults fills empty fields with the editorial defaults.
+func (t GiftCardEmailTheme) WithDefaults() GiftCardEmailTheme {
 	if t.StoreName == "" {
 		t.StoreName = "Mark8ly"
 	}
@@ -167,7 +167,7 @@ func renderDelivery(ctx context.Context, loader *emailtemplates.Loader, in Deliv
 	if in.Card == nil {
 		return "", "", "", fmt.Errorf("giftcard mailer: nil card")
 	}
-	theme := in.Theme.withDefaults()
+	theme := in.Theme.WithDefaults()
 
 	data := deliveryData{
 		DisplayCode:    FormatCodeDisplay(in.Card.Code),

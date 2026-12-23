@@ -243,11 +243,15 @@ func erasurePlan(storeID uuid.UUID, email string, token string) []Step {
 			Args:        []any{storeID, email},
 		},
 		{
-			// Same shape as storefront_push_tokens: store_slug, no FK.
-			Table:       "product_notify_subscriptions", // 000023
+			// No FK to customer_profiles. Since 000217 a guest signs up
+			// with an address alone (customer_id NULL), so the address is
+			// matched as well as the profile; the unique index compares
+			// lower(email), and so does this.
+			Table:       "product_notify_subscriptions", // 000023, 000217
 			Disposition: DispositionDelete,
-			SQL:         `DELETE FROM product_notify_subscriptions WHERE customer_id IN (` + profileIDs + `)`,
-			Args:        []any{storeID, email},
+			SQL: `DELETE FROM product_notify_subscriptions WHERE store_id = ?
+				AND (lower(email) = lower(?) OR customer_id IN (` + profileIDs + `))`,
+			Args: []any{storeID, email, storeID, email},
 		},
 		{
 			// campaign_recipients has NO store_id — only tenant_id and a

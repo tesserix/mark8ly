@@ -3,7 +3,6 @@ package notifyme
 import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // Repository provides data access for product notification subscriptions.
@@ -16,13 +15,22 @@ func NewRepository(db *gorm.DB) *Repository {
 	return &Repository{db: db}
 }
 
-// Upsert inserts a subscription or does nothing on conflict
-// (customer_id, product_id, notify_type).
+// Upsert records a pending signup, or finds the pending one already there
+// for the same store, product, variant, address and type. A signed-in repeat
+// attaches the customer to an earlier guest signup. sub.ID is set either way.
 func (r *Repository) Upsert(sub *ProductNotifySubscription) error {
-	return r.db.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "customer_id"}, {Name: "product_id"}, {Name: "notify_type"}},
-		DoNothing: true,
-	}).Create(sub).Error
+	return r.db.Raw(`
+		INSERT INTO product_notify_subscriptions
+		       (tenant_id, store_slug, store_id, customer_id, product_id, variant_id, email, notify_type)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (store_id, product_id,
+		             COALESCE(variant_id, '00000000-0000-0000-0000-000000000000'::uuid),
+		             lower(email), notify_type)
+		 WHERE notified_at IS NULL
+		DO UPDATE SET customer_id = COALESCE(product_notify_subscriptions.customer_id, EXCLUDED.customer_id)
+		RETURNING id`,
+		sub.TenantID, sub.StoreSlug, sub.StoreID, sub.CustomerID, sub.ProductID, sub.VariantID, sub.Email, sub.NotifyType,
+	).Row().Scan(&sub.ID)
 }
 
 // Delete removes a subscription by customer, product, and notify_type.

@@ -472,8 +472,8 @@ function SupportEmailField({ form, patch, editable }: TabProps) {
       ) : null}
       <p className="text-xs text-foreground-tertiary">
         {trimmed === ""
-          ? "Not set — when a customer replies to an order confirmation or shipping update, their reply goes to Mark8ly, not to you. Add an address to receive replies yourself."
-          : "Customer replies to your store's order confirmations and shipping updates go here. It's also the contact shown if your store is ever temporarily closed. Clear the field to send replies back to Mark8ly."}
+          ? "Not set — customer replies to order emails go to your sign-in email, and you can't send marketing campaigns until you add an address here."
+          : "Customer replies to your store's order confirmations and shipping updates go here. It's also the contact shown if your store is ever temporarily closed. Campaign replies come here too."}
       </p>
     </div>
   );

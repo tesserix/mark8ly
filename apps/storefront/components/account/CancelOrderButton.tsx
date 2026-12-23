@@ -11,6 +11,7 @@ import type { KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "@/lib/toast";
+import { markOwnOrderAction } from "@/lib/own-order-action";
 
 interface Props {
   orderId: string;
@@ -162,16 +163,18 @@ export function CancelOrderButton({ orderId, orderStatus, shipmentStatus, allPer
         }
         setDone(true);
         setOpen(false);
+        // The order page also announces new events; this toast already covers the shopper's own action.
+        markOwnOrderAction();
         toast({
           title:
             mode === "cancel"
-              ? "Cancellation requested"
+              ? "Order cancelled"
               : returnType === "replace"
                 ? "Replacement requested"
                 : "Return requested",
           description:
             mode === "cancel"
-              ? "We've received your request and will confirm shortly."
+              ? "If you've paid, the refund goes back to your original payment method. Banks usually take 5–7 working days to show it."
               : "Our team will review your request and reach out.",
           tone: "success",
         });

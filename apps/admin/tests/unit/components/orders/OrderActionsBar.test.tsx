@@ -57,3 +57,19 @@ describe("OrderActionsBar fully refunded note", () => {
     expect(screen.getByText(/put back in stock when the refund was recorded/i)).toBeInTheDocument();
   });
 });
+
+describe("OrderActionsBar after shipping", () => {
+  const confirmed = (fulfillment: AdminOrder["fulfillment_status"]) =>
+    ({ ...order("online"), status: "confirmed", fulfillment_status: fulfillment }) as AdminOrder;
+
+  it("offers Mark fulfilled on a confirmed order that hasn't shipped", () => {
+    render(<OrderActionsBar order={confirmed("unfulfilled")} shipmentStatus={null} />);
+    expect(screen.getByRole("button", { name: /mark fulfilled/i })).toBeInTheDocument();
+  });
+
+  // Shipping fulfils the order but leaves it "confirmed" so it can still be cancelled.
+  it("does not offer Mark fulfilled once the order has shipped or been delivered", () => {
+    render(<OrderActionsBar order={confirmed("fulfilled")} shipmentStatus="delivered" />);
+    expect(screen.queryByRole("button", { name: /mark fulfilled/i })).not.toBeInTheDocument();
+  });
+});

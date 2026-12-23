@@ -107,6 +107,8 @@ export default async function OrderDetailPage({ params }: PageProps) {
       <OrderLifecycleStepper
         order={order}
         shipmentStatus={shipment?.status ?? null}
+        shippedAt={shipment?.shipped_at ?? null}
+        deliveredAt={shipment?.delivered_at ?? null}
       />
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_360px]">

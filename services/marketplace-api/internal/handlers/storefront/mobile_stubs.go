@@ -108,6 +108,34 @@ func (h *OrderDetailHandler) ListOrders(c *gin.Context) {
 	for i := range orders {
 		out = append(out, toOrderSummary(&orders[i]))
 	}
+	// The latest shipment's status, so the list can say "Delivered" rather than
+	// the order's own status, which stays "confirmed" after a courier ships it.
+	if len(orders) > 0 {
+		ids := make([]uuid.UUID, len(orders))
+		for i := range orders {
+			ids[i] = orders[i].ID
+		}
+		var ships []struct {
+			OrderID uuid.UUID
+			Status  string
+		}
+		if err := h.db.WithContext(c.Request.Context()).Raw(
+			`SELECT DISTINCT ON (order_id) order_id, status FROM shipments
+			 WHERE order_id IN ? AND status <> 'cancelled' ORDER BY order_id, created_at DESC`, ids,
+		).Scan(&ships).Error; err != nil {
+			respondInternal(c, h.logger, err)
+			return
+		}
+		byOrder := make(map[string]string, len(ships))
+		for _, sh := range ships {
+			byOrder[sh.OrderID.String()] = sh.Status
+		}
+		for i := range out {
+			if st, ok := byOrder[out[i].ID]; ok {
+				out[i].ShipmentStatus = &st
+			}
+		}
+	}
 
 	totalPages := int64(0)
 	if q.PageSize > 0 {
@@ -134,6 +162,8 @@ type storefrontOrderSummary struct {
 	GrandTotal    string `json:"grand_total"`
 	CurrencyCode  string `json:"currency_code"`
 	PlacedAt      string `json:"placed_at"`
+	// Latest live shipment's status (in_transit, delivered, …); absent before shipping.
+	ShipmentStatus *string `json:"shipment_status,omitempty"`
 }
 
 func toOrderSummary(o *order.Order) storefrontOrderSummary {

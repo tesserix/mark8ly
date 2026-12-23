@@ -21,6 +21,7 @@ interface OrderSummary {
   grand_total: string;
   currency_code: string;
   placed_at: string;
+  shipment_status?: string;
 }
 
 interface OrdersResponse {
@@ -39,44 +40,15 @@ function storefrontKey(): string {
   return process.env.MARKETPLACE_STOREFRONT_KEY ?? "";
 }
 
-function statusLabel(status: string): string {
-  const labels: Record<string, string> = {
-    pending: "Pending",
-    confirmed: "Confirmed",
-    processing: "Processing",
-    fulfilled: "Fulfilled",
-    cancelled: "Cancelled",
-    refunded: "Refunded",
-  };
-  // Empty / unrecognised values used to render a blank pill — invisible
-  // on dark themes. Always show something readable: capitalize the raw
-  // value, fall back to "Awaiting payment" when truly empty.
-  if (!status || !status.trim()) return "Awaiting payment";
-  if (labels[status]) return labels[status];
-  return status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ");
+// The same plain-language status the order page shows ("Delivered",
+// "Partly refunded"), not the order's internal one.
+function orderStatus(o: OrderSummary) {
+  return customerOrderStatus(o.status, o.payment_status, o.shipment_status ?? null);
 }
 
-import { StatusChip, type StatusTone } from "@/components/ui/StatusChip";
+import { StatusChip } from "@/components/ui/StatusChip";
+import { customerOrderStatus } from "@/lib/order-status";
 
-function statusTone(status: string): StatusTone {
-  switch (status) {
-    case "pending":
-      return "warning";
-    case "confirmed":
-    case "processing":
-      return "info";
-    case "fulfilled":
-      return "success";
-    case "refunded":
-      // A refund is neutral-to-positive for the customer — danger
-      // (oxblood) is reserved for actual problems per the design
-      // system, so this reads as success (moss) instead.
-      return "success";
-    case "cancelled":
-    default:
-      return "neutral";
-  }
-}
 
 function formatDate(iso: string): string {
   try {
@@ -175,7 +147,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
     ? orders.filter((o) => {
         const hay = [
           o.order_number,
-          statusLabel(o.status),
+          orderStatus(o).text,
           o.payment_status,
         ]
           .filter(Boolean)
@@ -252,8 +224,8 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
                     <span className="text-sm font-medium text-[color:var(--storefront-text,var(--ink-900))]">
                       #{order.order_number}
                     </span>
-                    <StatusChip tone={statusTone(order.status)} size="md">
-                      {statusLabel(order.status)}
+                    <StatusChip tone={orderStatus(order).tone} size="md">
+                      {orderStatus(order).text}
                     </StatusChip>
                   </div>
                   <p className="text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-50">

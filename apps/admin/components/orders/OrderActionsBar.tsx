@@ -63,7 +63,8 @@ export function OrderActionsBar({ order, shipmentStatus, moneyActions = true }: 
   const [error, setError] = useState<string | null>(null);
 
   const canConfirm = order.status === "pending";
-  const canFulfill = order.status === "confirmed";
+  // Shipping an order already fulfils it (the order itself stays "confirmed" so it can still be cancelled).
+  const canFulfill = order.status === "confirmed" && order.fulfillment_status !== "fulfilled" && !shipmentStatus;
   const canCancel = moneyActions && (order.status === "pending" || order.status === "confirmed");
   // An in-store sale was paid outside mark8ly; there is no provider payment
   // to refund (recording one is #1110).

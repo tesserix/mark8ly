@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"regexp"
 	"strings"
+	texttemplate "text/template"
 )
 
 //go:embed templates/*.html templates/*.txt
@@ -104,8 +105,9 @@ var (
 	campaignHTMLTemplate = template.Must(
 		template.ParseFS(templateFS, "templates/campaign_envelope.html"),
 	)
-	campaignTextTemplate = template.Must(
-		template.ParseFS(templateFS, "templates/campaign_envelope.txt"),
+	// Plain text must not be HTML-escaped ("you've", not "you&#39;ve").
+	campaignTextTemplate = texttemplate.Must(
+		texttemplate.ParseFS(templateFS, "templates/campaign_envelope.txt"),
 	)
 )
 

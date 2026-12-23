@@ -329,7 +329,7 @@ func mustReadEmbedded(path string) string {
 // Operator can override per key in tesserix-home; embedded versions
 // here are the fallback.
 const (
-	invoiceSubjectTpl            = "Invoice for order {{.OrderNumber}} — confirmed"
+	invoiceSubjectTpl            = "Invoice for order {{.OrderNumber}}" // no "confirmed": also re-sent after delivery or refund
 	receiptSubjectTpl            = "Receipt for order {{.OrderNumber}} — delivered"
 	cancellationSubjectTpl       = "Order {{.OrderNumber}} has been cancelled"
 	refundSubjectTpl             = "{{if .IsFullRefund}}Refund issued for order {{.OrderNumber}} — fully refunded{{else}}Partial refund issued for order {{.OrderNumber}}{{end}}"

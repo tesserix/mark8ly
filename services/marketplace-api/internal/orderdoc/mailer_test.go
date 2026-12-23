@@ -42,7 +42,7 @@ func TestRender_Invoice_Embedded(t *testing.T) {
 	if !strings.Contains(subject, "ORD-1234") {
 		t.Errorf("subject missing OrderNumber: %q", subject)
 	}
-	if !strings.Contains(subject, "confirmed") {
+	if subject != "Invoice for order ORD-1234" {
 		t.Errorf("subject not the invoice subject: %q", subject)
 	}
 	if !strings.Contains(html, "ORD-1234") {

@@ -41,7 +41,10 @@ func TestInvoice_ShippedWording(t *testing.T) {
 		}
 	}
 	in.AlreadyShipped = true
-	_, html, text, _ = render(context.Background(), nil, KindInvoice, in, false)
+	subject, html, text, _ := render(context.Background(), nil, KindInvoice, in, false)
+	if subject != "Invoice for order ORD-2" {
+		t.Errorf("subject = %q; a re-sent invoice must not say confirmed", subject)
+	}
 	for _, b := range []string{html, text} {
 		if strings.Contains(b, "getting it ready") || strings.Contains(b, "Your order is confirmed.") {
 			t.Errorf("shipped invoice still promises shipping: %q", b)

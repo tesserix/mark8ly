@@ -14,6 +14,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 import { customerCarrier, trackingHref } from "@/lib/shipping-display";
 import type { OrderShipment, OrderTimelineEntry } from "@/lib/api/checkout-api";
+import { deliverySteps, historyEvents } from "@/lib/order-progress";
+import { StepList } from "@/components/StepList";
 
 interface Props {
   orderId: string;
@@ -32,25 +34,6 @@ interface TimelineResponse {
 }
 
 const POLL_MS = 5000;
-
-function iconFor(kind: string): string {
-  if (kind.startsWith("shipment_")) {
-    if (kind === "shipment_delivered") return "✓";
-    if (kind === "shipment_exception") return "!";
-    return "→";
-  }
-  if (kind === "payment_recorded") return "$";
-  if (kind === "fulfilled") return "✓";
-  if (kind === "cancelled") return "×";
-  // Return/refund lifecycle — mirrors the return_requested → approved →
-  // received → refunded (or rejected) states surfaced by ReturnStatusBanner.
-  if (kind === "return_requested") return "↩";
-  if (kind === "return_approved") return "✓";
-  if (kind === "return_received") return "✓";
-  if (kind === "return_refunded") return "$";
-  if (kind === "return_rejected") return "×";
-  return "•";
-}
 
 type EventTone = "success" | "danger" | "warning" | "neutral";
 
@@ -267,7 +250,7 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline, await
           id="timeline-heading"
           className="text-sm font-semibold uppercase tracking-[0.12em] text-[color:var(--storefront-text,var(--ink-900))] opacity-60"
         >
-          Delivery timeline
+          Delivery
         </h2>
         {(() => {
           const last = shown[lastIdx];
@@ -324,65 +307,26 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline, await
           We&apos;ll post updates here the moment your order is on the way.
         </p>
       ) : (
-        // Vertical timeline: every step stays readable at any width and
-        // a long history (returns, refunds) just adds rows — no sideways
-        // scrolling. The rail runs behind the dots, ending at the last one.
-        <ol className="mt-5" role="list">
-          {shown.map((e, i) => {
-            const isLast = i === lastIdx;
-            const done = i < lastIdx;
-            // Negative (shipment_exception/cancelled) and cautionary
-            // (return_rejected/awaiting_payment) kinds override the
-            // position-based colour; positive kinds keep the moss styling.
-            const tone = toneFor(e.kind);
-            const isError = tone === "danger";
-            const isWarning = tone === "warning";
-            const circleTone = isError
-              ? "border-[color:var(--storefront-danger)] bg-[color:var(--storefront-danger-bg)] text-[color:var(--storefront-danger)]"
-              : isWarning
-                ? "border-[color:var(--storefront-warning)] bg-[color:var(--storefront-warning-bg)] text-[color:var(--storefront-warning)]"
-                : isLast
-                  ? "border-[color:var(--storefront-accent,var(--moss-700))] bg-[color:var(--storefront-accent,var(--moss-700))] text-[color:var(--storefront-on-accent,#fff)] shadow-sm ring-4 ring-[color:var(--storefront-accent,var(--moss-700))]/15"
-                  : "border-[color:var(--storefront-accent,var(--moss-700))]/80 bg-[color:var(--storefront-accent,var(--moss-700))]/90 text-[color:var(--storefront-on-accent,#fff)]";
-            const labelTone = isError
-              ? "text-[color:var(--storefront-danger)] font-medium"
-              : isWarning
-                ? "text-[color:var(--storefront-warning)] font-medium"
-                : isLast
-                  ? "text-[color:var(--storefront-text,var(--ink-900))] font-semibold"
-                  : "text-[color:var(--storefront-text,var(--ink-900))]/80";
-            return (
-              <li
-                key={`${e.kind}-${e.occurred_at}-${i}`}
-                className="relative flex gap-4 pb-5 last:pb-0"
-                aria-current={isLast ? "step" : undefined}
-              >
-                {!isLast && (
-                  <span
-                    aria-hidden
-                    className="absolute left-[13px] top-7 bottom-0 w-px bg-[color:var(--storefront-accent,var(--moss-700))]/30"
-                  />
-                )}
-                <span
-                  aria-hidden
-                  className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full border text-xs font-semibold ${circleTone}`}
-                >
-                  {done ? "✓" : iconFor(e.kind)}
-                </span>
-                <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 pt-1">
-                  <p className={`text-sm leading-snug ${labelTone}`}>
+        <>
+          <StepList steps={deliverySteps(events, awaitingPayment)} />
+          <details className="group mt-4">
+            <summary className="cursor-pointer text-xs font-medium text-[color:var(--storefront-text,var(--ink-900))] opacity-70 hover:opacity-100">
+              View full history
+            </summary>
+            <ol className="mt-3 space-y-2 border-l border-[color:var(--storefront-text,var(--ink-900))]/15 pl-4" role="list">
+              {historyEvents(shown).map((e, i) => (
+                <li key={`${e.kind}-${e.occurred_at}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+                  <span className={toneFor(e.kind) === "warning" ? "text-[color:var(--storefront-warning)]" : "text-[color:var(--storefront-text,var(--ink-900))]/80"}>
                     {shortLabelFor(e.kind, e.description)}
-                  </p>
+                  </span>
                   {e.occurred_at && (
-                    <p className="text-xs text-[color:var(--storefront-text,var(--ink-900))]/55 tabular-nums">
-                      {fmtDate(e.occurred_at)}
-                    </p>
+                    <span className="text-xs tabular-nums text-[color:var(--storefront-text,var(--ink-900))]/55">{fmtDate(e.occurred_at)}</span>
                   )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                </li>
+              ))}
+            </ol>
+          </details>
+        </>
       )}
     </section>
   );

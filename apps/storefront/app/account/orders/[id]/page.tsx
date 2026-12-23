@@ -14,7 +14,7 @@ import { fetchOrder, type Order, type OrderItem } from "@/lib/api/checkout-api";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { customerOrderStatus } from "@/lib/order-status";
 import { CancelOrderButton } from "@/components/account/CancelOrderButton";
-import { ReturnStatusBanner, fetchReturns } from "@/components/account/ReturnStatusBanner";
+import { ReturnStatusBanner, fetchOrderReturns } from "@/components/account/ReturnStatusBanner";
 import { RefundProcessingBanner } from "@/components/account/RefundProcessingBanner";
 import { invoiceNumberFromOrder, receiptNumberFromOrder } from "@/lib/invoices/numbering";
 
@@ -53,9 +53,10 @@ export default async function AccountOrderPage({ params }: PageProps) {
 
   const order = await fetchOrder(slug, id);
   if (!order) notFound();
-  // One open return per order: while one is in progress, don't offer another.
-  const returns = await fetchReturns(slug, order.id, sessionCookie);
-  const hasOpenReturn = returns.some((r) => r.status !== "refunded" && r.status !== "rejected");
+  // One open return per order, and nothing to offer once every item is back.
+  const { returns, allItemsReturned } = await fetchOrderReturns(slug, order.id, sessionCookie);
+  const hasOpenReturn =
+    allItemsReturned || returns.some((r) => r.status !== "refunded" && r.status !== "rejected");
 
   return (
     <div className="space-y-6">

@@ -46,6 +46,16 @@ export async function fetchReturns(
   orderId: string,
   sessionCookie: string,
 ): Promise<StorefrontReturn[]> {
+  return (await fetchOrderReturns(slug, orderId, sessionCookie)).returns;
+}
+
+/** The order's returns, and whether every item is already in one. */
+export async function fetchOrderReturns(
+  slug: string,
+  orderId: string,
+  sessionCookie: string,
+): Promise<{ returns: StorefrontReturn[]; allItemsReturned: boolean }> {
+  const none = { returns: [], allItemsReturned: false };
   const url = `${MARKETPLACE_API_URL}/api/v1/storefront/stores/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/returns`;
   try {
     const res = await fetch(url, {
@@ -57,11 +67,11 @@ export async function fetchReturns(
       },
       cache: "no-store",
     });
-    if (!res.ok) return [];
-    const body = (await res.json()) as { returns?: StorefrontReturn[] };
-    return body.returns ?? [];
+    if (!res.ok) return none;
+    const body = (await res.json()) as { returns?: StorefrontReturn[]; all_items_returned?: boolean };
+    return { returns: body.returns ?? [], allItemsReturned: body.all_items_returned === true };
   } catch {
-    return [];
+    return none;
   }
 }
 

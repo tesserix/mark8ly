@@ -385,27 +385,30 @@ type AdminReturnItemResponse struct {
 
 // AdminReturnResponse is the canonical wire shape for a single return.
 type AdminReturnResponse struct {
-	ID            string                    `json:"id"`
-	TenantID      string                    `json:"tenant_id"`
-	StoreID       string                    `json:"store_id"`
-	OrderID       string                    `json:"order_id"`
-	ReturnNumber  string                    `json:"return_number"`
-	Type          string                    `json:"type"`
-	Status        string                    `json:"status"`
-	Reason        *string                   `json:"reason,omitempty"`
-	Notes         *string                   `json:"notes,omitempty"`
-	PickupDetails *string                   `json:"pickup_details,omitempty"`
-	RejectReason  *string                   `json:"reject_reason,omitempty"`
-	RefundAmount  *decimal.Decimal          `json:"refund_amount,omitempty"`
-	CurrencyCode  string                    `json:"currency_code"`
-	Items         []AdminReturnItemResponse `json:"items"`
-	RequestedAt   time.Time                 `json:"requested_at"`
-	ApprovedAt    *time.Time                `json:"approved_at,omitempty"`
-	RejectedAt    *time.Time                `json:"rejected_at,omitempty"`
-	ReceivedAt    *time.Time                `json:"received_at,omitempty"`
-	RefundedAt    *time.Time                `json:"refunded_at,omitempty"`
-	CreatedAt     time.Time                 `json:"created_at"`
-	UpdatedAt     time.Time                 `json:"updated_at"`
+	ID            string           `json:"id"`
+	TenantID      string           `json:"tenant_id"`
+	StoreID       string           `json:"store_id"`
+	OrderID       string           `json:"order_id"`
+	ReturnNumber  string           `json:"return_number"`
+	Type          string           `json:"type"`
+	Status        string           `json:"status"`
+	Reason        *string          `json:"reason,omitempty"`
+	Notes         *string          `json:"notes,omitempty"`
+	PickupDetails *string          `json:"pickup_details,omitempty"`
+	RejectReason  *string          `json:"reject_reason,omitempty"`
+	RefundAmount  *decimal.Decimal `json:"refund_amount,omitempty"`
+	// What the buyer paid for these items: price plus its share of tax and
+	// discount, without shipping. The admin pre-fills the refund with it.
+	SuggestedRefund *decimal.Decimal          `json:"suggested_refund,omitempty"`
+	CurrencyCode    string                    `json:"currency_code"`
+	Items           []AdminReturnItemResponse `json:"items"`
+	RequestedAt     time.Time                 `json:"requested_at"`
+	ApprovedAt      *time.Time                `json:"approved_at,omitempty"`
+	RejectedAt      *time.Time                `json:"rejected_at,omitempty"`
+	ReceivedAt      *time.Time                `json:"received_at,omitempty"`
+	RefundedAt      *time.Time                `json:"refunded_at,omitempty"`
+	CreatedAt       time.Time                 `json:"created_at"`
+	UpdatedAt       time.Time                 `json:"updated_at"`
 }
 
 // ToAdminReturnResponse renders Return + items into the wire shape.
@@ -531,5 +534,62 @@ func attachReturnItemLabels(ctx context.Context, db *gorm.DB, resps []AdminRetur
 			}
 		}
 	}
+	return attachRefundSuggestions(ctx, db, resps)
+}
+
+// attachRefundSuggestions sets SuggestedRefund on each return from its
+// items' prices and the order's totals.
+func attachRefundSuggestions(ctx context.Context, db *gorm.DB, resps []AdminReturnResponse) error {
+	orderIDs := make([]string, 0, len(resps))
+	for _, r := range resps {
+		orderIDs = append(orderIDs, r.OrderID)
+	}
+	var orders []struct {
+		ID             string
+		Subtotal       decimal.Decimal
+		ShippingTotal  decimal.Decimal
+		GrandTotal     decimal.Decimal
+		RefundedAmount decimal.Decimal
+	}
+	if err := db.WithContext(ctx).Table("orders").
+		Select("id, subtotal, shipping_total, grand_total, refunded_amount").
+		Where("id IN ?", orderIDs).Scan(&orders).Error; err != nil {
+		return err
+	}
+	for ri := range resps {
+		r := &resps[ri]
+		items := decimal.Zero
+		for _, it := range r.Items {
+			if it.UnitPrice != nil {
+				items = items.Add(it.UnitPrice.Mul(decimal.NewFromInt(int64(it.Quantity))))
+			}
+		}
+		for _, o := range orders {
+			if o.ID == r.OrderID {
+				if s := returnRefundSuggestion(items, o.Subtotal, o.GrandTotal, o.ShippingTotal, o.RefundedAmount); s.IsPositive() {
+					r.SuggestedRefund = &s
+				}
+			}
+		}
+	}
 	return nil
+}
+
+// returnRefundSuggestion is the items' share of what the buyer paid for goods
+// (grand total less shipping, so tax and discount are included), capped at what
+// is still unrefunded.
+// shortcut: tax charged on shipping is spread over the goods share; split it out
+// if per-line tax is ever stored.
+func returnRefundSuggestion(items, subtotal, grand, shipping, refunded decimal.Decimal) decimal.Decimal {
+	if !subtotal.IsPositive() || !items.IsPositive() {
+		return decimal.Zero
+	}
+	s := items.Div(subtotal).Mul(grand.Sub(shipping)).Round(2)
+	if left := grand.Sub(refunded); s.GreaterThan(left) {
+		s = left
+	}
+	if s.IsNegative() {
+		return decimal.Zero
+	}
+	return s
 }

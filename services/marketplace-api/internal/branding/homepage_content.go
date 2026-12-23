@@ -45,11 +45,19 @@ func ValidateHomepageContent(raw json.RawMessage) error {
 		return nil
 	}
 	var c struct {
-		Hero     *heroInput     `json:"hero"`
-		Sections []sectionInput `json:"sections"`
+		AnnouncementAlignment *string        `json:"announcement_alignment"`
+		Hero                  *heroInput     `json:"hero"`
+		Sections              []sectionInput `json:"sections"`
 	}
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return fmt.Errorf("homepage_content: invalid JSON: %w", err)
+	}
+	if c.AnnouncementAlignment != nil {
+		switch *c.AnnouncementAlignment {
+		case "left", "center", "right":
+		default:
+			return fmt.Errorf("homepage_content.announcement_alignment: expected left, center or right")
+		}
 	}
 	if c.Hero != nil {
 		if err := validateHero(c.Hero); err != nil {

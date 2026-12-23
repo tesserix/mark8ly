@@ -343,6 +343,7 @@ export type HomepageSection =
     };
 
 export interface HomepageContent {
+  announcement_alignment?: "left" | "center" | "right";
   hero?: HomepageHero;
   sections?: HomepageSection[];
 }

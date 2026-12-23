@@ -378,3 +378,12 @@ func TestHomepageContent_RoundTrip_NewTypes(t *testing.T) {
 	require.NotNil(t, collection.Limit)
 	require.Equal(t, 4, *collection.Limit)
 }
+
+func TestAnnouncementAlignment(t *testing.T) {
+	for _, value := range []string{"left", "center", "right"} {
+		require.NoError(t, ValidateHomepageContent(json.RawMessage(`{"announcement_alignment":"`+value+`"}`)))
+	}
+	for _, value := range []string{"", "centre", "justify", "left text-right"} {
+		require.ErrorContains(t, ValidateHomepageContent(json.RawMessage(`{"announcement_alignment":"`+value+`"}`)), "announcement_alignment")
+	}
+}

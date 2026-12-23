@@ -54,7 +54,7 @@ export function HomepageTab({
 
   const applyDefaults = () => {
     const recipe = starterRecipeFor(form.layout_variant, store);
-    setContent(recipe);
+    setContent({ ...recipe, announcement_alignment: content.announcement_alignment });
   };
 
   const resetToDefaults = () => {
@@ -107,6 +107,25 @@ export function HomepageTab({
                 disabled={!editable}
                 maxLength={300}
               />
+            </div>
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="announcement_alignment">Announcement alignment</FieldLabel>
+              <select
+                id="announcement_alignment"
+                className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground disabled:opacity-60"
+                disabled={!editable}
+                value={content.announcement_alignment ?? "left"}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (value === "left" || value === "center" || value === "right") {
+                    setContent({ ...content, announcement_alignment: value });
+                  }
+                }}
+              >
+                <option value="left">Left</option>
+                <option value="center">Centre</option>
+                <option value="right">Right</option>
+              </select>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">

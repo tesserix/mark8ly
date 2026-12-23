@@ -1,53 +1,31 @@
 // components/orders/OrderStatusBadges.tsx
 //
-// Three small at-a-glance status indicators for the orders surface.
-// Mirrors the StatusDot visual primitive from @repo/ui — same 8px circle
-// + label pattern — but with the orders-specific Paper · Ink · Moss
-// palette. Status semantics are different from product status (orders
-// have three orthogonal axes), so these live local to the admin app
-// rather than extending the shared design system.
-//
-// Palette:
-//   pending / unfulfilled / authorized → outlined ink (in progress)
-//   confirmed / paid / fulfilled       → solid moss (good state)
-//   partially_refunded / partial       → outlined moss (in-between)
-//   cancelled / refunded               → muted solid ink (terminal/closed)
-//   failed                             → solid signal (vermillion, attention)
+// Three small at-a-glance status indicators for the orders surface, built on
+// the shared StatusBadge. Variant -> tone: in-progress=pending, good=success,
+// between=info, closed=neutral, warn=danger.
 
 import type {
   FulfillmentStatus,
   OrderStatus,
   PaymentStatus,
 } from "@/lib/api/marketplace-api";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 type Variant = "in-progress" | "good" | "between" | "closed" | "warn";
 
-const VARIANT_CLASS: Record<Variant, string> = {
-  "in-progress":
-    "border border-[color:var(--ink-900)]/60 bg-transparent",
-  good: "bg-[color:var(--moss-700)]",
-  between:
-    "border border-[color:var(--moss-700)] bg-transparent",
-  closed: "bg-[color:var(--ink-900)] opacity-40",
-  warn: "bg-[color:var(--danger)]",
+const VARIANT_TONE: Record<Variant, StatusTone> = {
+  "in-progress": "pending",
+  good: "success",
+  between: "info",
+  closed: "neutral",
+  warn: "danger",
 };
 
-interface BadgeProps {
-  variant: Variant;
-  label: string;
-  className?: string;
-}
-
-function Badge({ variant, label, className = "" }: BadgeProps) {
+function Badge({ variant, label, className }: { variant: Variant; label: string; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2 ${className}`}>
-      <span
-        role="presentation"
-        aria-hidden="true"
-        className={`inline-block h-2 w-2 rounded-full ${VARIANT_CLASS[variant]}`}
-      />
-      <span className="text-[color:var(--ink-900)]">{label}</span>
-    </span>
+    <StatusBadge tone={VARIANT_TONE[variant]} className={className}>
+      {label}
+    </StatusBadge>
   );
 }
 

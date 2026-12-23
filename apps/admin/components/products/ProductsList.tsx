@@ -12,7 +12,6 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { MoreHorizontal, Copy } from "lucide-react";
 
-import { StatusDot } from "@repo/ui/status-dot";
 import { PriceDisplay } from "@repo/ui/price-display";
 
 import type {
@@ -36,6 +35,7 @@ import {
   bulkDeleteAction,
   bulkAssignCategoryAction,
 } from "@/app/(admin)/products/actions";
+import { ProductStatusBadge } from "./ProductStatusBadge";
 
 export interface ProductsListProps {
   products: AdminProduct[];
@@ -323,7 +323,7 @@ const ProductRow = memo(function ProductRow({
         </Link>
       </td>
       <td className="py-3 px-3">
-        <StatusDot status={product.status} />
+        <ProductStatusBadge status={product.status} />
       </td>
       <td className="py-3 px-3">
         <StockCell

@@ -13,6 +13,7 @@ import {
   updatePageAction,
 } from "@/app/(admin)/settings/pages/actions";
 import { useToast } from "@/components/feedback/Toaster";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 interface PagesListProps {
   pages: AdminPageSummary[];
@@ -138,15 +139,9 @@ export function PagesList({ pages, canManage }: PagesListProps) {
                     <code>/pages/{p.slug}</code>
                   </td>
                   <td className="px-4 py-3">
-                    {p.published ? (
-                      <span className="inline-flex items-center rounded-full bg-moss-100 px-2 py-0.5 text-xs font-medium text-moss-800">
-                        Published
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                        Draft
-                      </span>
-                    )}
+                    <StatusBadge tone={p.published ? "success" : "neutral"}>
+                      {p.published ? "Published" : "Draft"}
+                    </StatusBadge>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {formatDate(p.updated_at)}

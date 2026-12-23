@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { TICKET_STATUS_TONE } from "./ticketStatus";
 import type {
   AdminTicket,
   TicketStatus,
@@ -23,28 +25,6 @@ const tabs: { status: TicketStatus; label: string }[] = [
   { status: "resolved", label: "Resolved" },
   { status: "closed", label: "Closed" },
 ];
-
-// Dot + label status badge. Matches the orders/returns/marketing pattern
-// so the visual language stays consistent across every admin list.
-function StatusBadge({ status }: { status: TicketStatus }) {
-  const dotClass =
-    status === "open"
-      ? "border border-[color:var(--ink-900)]/60 bg-transparent"
-      : status === "in_progress"
-        ? "bg-[color:var(--warning)]"
-        : status === "resolved"
-          ? "bg-[color:var(--moss-700)]"
-          : "bg-[color:var(--ink-900)] opacity-40";
-  return (
-    <span className="inline-flex items-center gap-2 text-sm text-foreground">
-      <span
-        aria-hidden="true"
-        className={`inline-block h-2 w-2 rounded-full ${dotClass}`}
-      />
-      {statusLabel(status)}
-    </span>
-  );
-}
 
 function statusLabel(status: TicketStatus): string {
   switch (status) {
@@ -207,7 +187,7 @@ export function TicketsList({
                     <span className="font-serif text-sm tabular-nums text-foreground">
                       {ticket.ticket_number}
                     </span>
-                    <StatusBadge status={ticket.status} />
+                    <StatusBadge tone={TICKET_STATUS_TONE[ticket.status]}>{statusLabel(ticket.status)}</StatusBadge>
                     {ticket.kind === "feature_request" ? (
                       <span className="inline-flex items-center rounded-full bg-[var(--moss-100)] px-2 py-0.5 text-[11px] font-medium text-[var(--moss-800)]">
                         Feature request

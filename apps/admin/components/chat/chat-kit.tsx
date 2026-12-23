@@ -6,7 +6,8 @@
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { AlertCircle, Check, Clock, FileText, Image as ImageIcon, Loader2, Paperclip, SendHorizontal, ShieldAlert, X } from "lucide-react";
-import { Avatar, AvatarFallback, Badge, Button, Textarea } from "@tesserix/web";
+import { StatusBadge as SharedStatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import { Avatar, AvatarFallback, Button, Textarea } from "@tesserix/web";
 
 export interface ChatFile {
   id: string;
@@ -306,6 +307,6 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; ch
   );
 }
 
-export function StatusBadge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "success" | "warning" | "info" }) {
-  return <Badge variant={tone}>{children}</Badge>;
+export function StatusBadge({ children, tone = "neutral" }: { children: ReactNode; tone?: StatusTone }) {
+  return <SharedStatusBadge tone={tone}>{children}</SharedStatusBadge>;
 }

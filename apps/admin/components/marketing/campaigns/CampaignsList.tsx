@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { AdminCampaign, CampaignStatus } from "@/lib/api/campaigns-api";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 interface CampaignsListProps {
   campaigns: AdminCampaign[];
@@ -24,34 +25,16 @@ const STATUS_TABS: { label: string; value: string }[] = [
   { label: "Paused", value: "paused" },
 ];
 
-// Dot + label badge matching the orders/returns visual language.
-// Variant semantics:
-//   good     → sent / sending (positive terminal or active dispatch)
-//   active   → scheduled (in-progress, not yet terminal)
-//   muted    → draft / paused / cancelled (inactive states)
+// sent/sending -> success, scheduled -> pending, draft/paused/cancelled -> neutral
 function statusBadge(status: CampaignStatus) {
-  const variant: "good" | "active" | "muted" =
+  const tone: StatusTone =
     status === "sent" || status === "sending"
-      ? "good"
+      ? "success"
       : status === "scheduled"
-        ? "active"
-        : "muted";
-  const dotClass =
-    variant === "good"
-      ? "bg-[color:var(--moss-700)]"
-      : variant === "active"
-        ? "border border-[color:var(--moss-700)] bg-transparent"
-        : "bg-[color:var(--ink-900)] opacity-40";
+        ? "pending"
+        : "neutral";
   const label = status.charAt(0).toUpperCase() + status.slice(1);
-  return (
-    <span className="inline-flex items-center gap-2 text-sm text-foreground">
-      <span
-        aria-hidden="true"
-        className={`inline-block h-2 w-2 rounded-full ${dotClass}`}
-      />
-      {label}
-    </span>
-  );
+  return <StatusBadge tone={tone}>{label}</StatusBadge>;
 }
 
 function formatDate(dateStr: string | null): string {

@@ -25,16 +25,17 @@ import type {
   AuditLogsQuery,
 } from "@/lib/api/settings-tier2-api";
 import { exportAuditCSV } from "@/app/(admin)/settings/actions";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 interface AuditLogsClientProps {
   initialData: AuditLogsResponse | null;
 }
 
-const SEVERITY_STYLES: Record<string, string> = {
-  info: "bg-[color:var(--ink-900)]/10 text-[color:var(--ink-900)]/60",
-  warning: "bg-[color:var(--warning)]/10 text-[color:var(--warning)]",
-  error: "bg-[color:var(--signal)]/10 text-[color:var(--signal)]",
-  critical: "bg-[color:var(--danger)]/10 text-[color:var(--danger)]",
+const SEVERITY_TONE: Record<string, StatusTone> = {
+  info: "neutral",
+  warning: "warning",
+  error: "danger",
+  critical: "danger",
 };
 
 export function AuditLogsClient({ initialData }: AuditLogsClientProps) {
@@ -291,13 +292,7 @@ function AuditLogRow({
         </td>
         <td className="py-3 pr-4 text-foreground">{entry.status}</td>
         <td className="py-3">
-          <span
-            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-              SEVERITY_STYLES[entry.severity] ?? SEVERITY_STYLES.info
-            }`}
-          >
-            {statusLabel(entry.severity)}
-          </span>
+          <StatusBadge tone={SEVERITY_TONE[entry.severity] ?? "neutral"}>{statusLabel(entry.severity)}</StatusBadge>
         </td>
       </tr>
       {expanded && (

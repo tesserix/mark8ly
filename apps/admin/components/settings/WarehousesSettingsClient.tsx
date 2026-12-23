@@ -18,6 +18,7 @@ import {
   makeDefaultWarehouse,
   reorderWarehouseList,
 } from "@/app/(admin)/settings/warehouses/actions";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 interface WarehousesSettingsClientProps {
   warehouses: Warehouse[];
@@ -201,9 +202,7 @@ export function WarehousesSettingsClient({
                       {w.name}
                     </h3>
                     {w.is_default && (
-                      <span className="rounded-full bg-[color:var(--moss-700)]/10 px-2.5 py-0.5 text-xs font-medium text-[color:var(--moss-700)]">
-                        Default
-                      </span>
+                      <StatusBadge tone="success">Default</StatusBadge>
                     )}
                   </div>
                   <p className="mt-1 text-sm text-foreground-secondary">

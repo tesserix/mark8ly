@@ -4,28 +4,24 @@ import { statusLabel } from "@repo/ui/status-label";
 import type { AdminCampaign, CampaignStatus } from "@/lib/api/campaigns-api";
 import { sanitizeRichHtml } from "@/lib/sanitize";
 import { CampaignActions } from "./CampaignActions";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 interface CampaignAnalyticsProps {
   campaign: AdminCampaign;
 }
 
+const CAMPAIGN_TONE: Record<string, StatusTone> = {
+  draft: "neutral",
+  scheduled: "pending",
+  sending: "success",
+  sent: "success",
+  paused: "neutral",
+  cancelled: "neutral",
+  failed: "danger",
+};
+
 function statusBadge(status: CampaignStatus) {
-  const colors: Record<string, string> = {
-    draft: "bg-[color:var(--ink-900)]/5 text-foreground-tertiary",
-    scheduled: "bg-[color:var(--ink-900)]/5 text-foreground-secondary",
-    sending: "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]",
-    sent: "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]",
-    paused: "bg-[color:var(--ink-900)]/5 text-foreground-tertiary",
-    cancelled: "bg-[color:var(--ink-900)]/5 text-foreground-tertiary",
-    failed: "bg-[color:var(--danger)]/10 text-[color:var(--danger)]",
-  };
-  return (
-    <span
-      className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${colors[status] ?? "bg-[color:var(--ink-900)]/5 text-foreground-tertiary"}`}
-    >
-      {statusLabel(status)}
-    </span>
-  );
+  return <StatusBadge tone={CAMPAIGN_TONE[status] ?? "neutral"}>{statusLabel(status)}</StatusBadge>;
 }
 
 function formatDate(dateStr: string | null): string {

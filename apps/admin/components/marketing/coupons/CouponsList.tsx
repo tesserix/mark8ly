@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import type { AdminCoupon } from "@/lib/api/coupons-api";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 interface CouponsListProps {
   coupons: AdminCoupon[];
@@ -23,20 +24,9 @@ function formatType(type: AdminCoupon["type"]): string {
 }
 
 function statusBadge(status: AdminCoupon["status"]) {
-  const dotClass =
-    status === "active"
-      ? "bg-[color:var(--moss-700)]"
-      : "bg-[color:var(--ink-900)] opacity-40"; // expired, used up or off: finished, not an error
+  // expired, used up or off: finished, not an error
   const label = status.charAt(0).toUpperCase() + status.slice(1);
-  return (
-    <span className="inline-flex items-center gap-2 text-sm text-foreground">
-      <span
-        aria-hidden="true"
-        className={`inline-block h-2 w-2 rounded-full ${dotClass}`}
-      />
-      {label}
-    </span>
-  );
+  return <StatusBadge tone={status === "active" ? "success" : "neutral"}>{label}</StatusBadge>;
 }
 
 function CopyButton({ text }: { text: string }) {

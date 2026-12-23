@@ -4,6 +4,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { TierBuilder } from "./TierBuilder";
 import { useToast } from "@/components/feedback/Toaster";
 import type { LoyaltyProgram, LoyaltyTier } from "@/lib/api/loyalty-api";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 interface ProgramConfigFormProps {
   program: LoyaltyProgram | null;
@@ -158,7 +159,7 @@ export function ProgramConfigForm({
               Loyalty program
             </h2>
             <div className="mt-2 flex items-center gap-2">
-              <StatusBadge active={isActive} />
+              <StatusBadge tone={isActive ? "success" : "neutral"}>{isActive ? "Active" : "Inactive"}</StatusBadge>
             </div>
           </div>
           {editable && (
@@ -422,16 +423,3 @@ function ReadField({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
-function StatusBadge({ active }: { active: boolean }) {
-  return (
-    <span
-      className={`inline-block rounded-md px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider ${
-        active
-          ? "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]"
-          : "bg-[color:var(--ink-900)]/5 text-ink-500"
-      }`}
-    >
-      {active ? "Active" : "Inactive"}
-    </span>
-  );
-}

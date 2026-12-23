@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import type { AdminGiftCard, ListProductsMeta } from "@/lib/api/marketplace-api";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 interface GiftCardsListProps {
   giftCards: AdminGiftCard[];
@@ -12,26 +13,15 @@ interface GiftCardsListProps {
   currentStatus?: string;
 }
 
-// Dot + label status badge matching the orders/campaigns visual language.
 function statusBadge(status: string) {
-  const dotClass =
+  const tone: StatusTone =
     status === "active"
-      ? "bg-[color:var(--moss-700)]"
-      : status === "pending"
-        ? "border border-[color:var(--ink-900)]/60 bg-transparent"
-        : status === "refunded" || status === "depleted" || status === "disabled"
-            ? "bg-[color:var(--ink-900)] opacity-40"
-            : "border border-[color:var(--ink-900)]/25 bg-transparent";
+      ? "success"
+      : status === "refunded" || status === "depleted" || status === "disabled"
+        ? "neutral"
+        : "pending";
   const label = status.charAt(0).toUpperCase() + status.slice(1);
-  return (
-    <span className="inline-flex items-center gap-2 text-sm text-foreground">
-      <span
-        aria-hidden="true"
-        className={`inline-block h-2 w-2 rounded-full ${dotClass}`}
-      />
-      {label}
-    </span>
-  );
+  return <StatusBadge tone={tone}>{label}</StatusBadge>;
 }
 
 // Source label — not a badge, just a small uppercase tag since it's

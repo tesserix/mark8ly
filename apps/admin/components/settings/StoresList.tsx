@@ -22,6 +22,7 @@ import {
   switchToStore,
 } from "@/app/(admin)/settings/stores/actions";
 import { useToast } from "@/components/feedback/Toaster";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 interface StoresListProps {
   stores: Store[];
@@ -153,13 +154,7 @@ export function StoresList({
                     </p>
                   </div>
                   {isCurrent ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--moss-700)]/10 px-2.5 py-1 text-xs font-medium text-[color:var(--moss-700)]">
-                      <span
-                        aria-hidden="true"
-                        className="h-1.5 w-1.5 rounded-full bg-[color:var(--moss-700)]"
-                      />
-                      Current
-                    </span>
+                    <StatusBadge tone="success">Current</StatusBadge>
                   ) : (
                     <button
                       type="button"

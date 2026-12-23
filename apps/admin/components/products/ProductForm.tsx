@@ -20,8 +20,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Trash2 } from "lucide-react";
 import { AlertDialog } from "@tesserix/web";
 
-import { StatusDot } from "@repo/ui/status-dot";
-
 import {
   productFormSchema,
   type ProductFormValues,
@@ -61,6 +59,7 @@ import { ProductRail } from "./form/ProductRail";
 import { Field } from "./form/Field";
 import { ProductCategoriesPicker } from "./ProductCategoriesPicker";
 import { trackEvent } from "@/lib/analytics";
+import { ProductStatusBadge } from "./ProductStatusBadge";
 
 // RHF-side option shape (matches zod + OptionsEditor).
 interface RhfOptionDraft {
@@ -611,7 +610,7 @@ export function ProductForm({
               {title}
             </h1>
             {mode === "edit" && initialProduct && (
-              <StatusDot status={initialProduct.status} />
+              <ProductStatusBadge status={initialProduct.status} />
             )}
           </div>
           {mode === "edit" && initialProduct && (

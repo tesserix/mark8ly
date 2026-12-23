@@ -6,25 +6,14 @@ import { useRouter } from "next/navigation";
 import { Ban } from "lucide-react";
 
 import type { CsvImportJob, CsvImportJobStatus } from "@/lib/api/csvImports";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { csvStatusTone } from "./csvStatusTone";
 
 const TERMINAL_STATUSES: ReadonlySet<CsvImportJobStatus> = new Set([
   "completed",
   "failed",
   "cancelled",
 ]);
-
-function statusColor(status: CsvImportJobStatus): string {
-  switch (status) {
-    case "completed":
-      return "bg-[var(--moss-700)] text-[var(--background-elevated)]";
-    case "failed":
-      return "bg-[var(--danger)] text-[var(--background-elevated)]";
-    case "cancelled":
-      return "bg-[var(--ink-900)]/20 text-[var(--ink-900)]";
-    default:
-      return "bg-[var(--moss-700)]/15 text-[var(--moss-700)]";
-  }
-}
 
 interface CsvJobProgressProps {
   job: CsvImportJob;
@@ -79,14 +68,7 @@ export function CsvJobProgress({
     <div className="flex flex-col gap-5">
       {/* Status badge */}
       <div className="flex items-center gap-3">
-        <span
-          className={[
-            "inline-flex rounded-full px-2.5 py-0.5 font-[var(--font-body)] text-xs font-medium",
-            statusColor(job.status),
-          ].join(" ")}
-        >
-          {statusLabel(job.status)}
-        </span>
+        <StatusBadge tone={csvStatusTone(job.status)}>{statusLabel(job.status)}</StatusBadge>
         {canCancel && (
           <button
             type="button"

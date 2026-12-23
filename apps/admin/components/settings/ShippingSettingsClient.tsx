@@ -19,6 +19,7 @@ import type { DeliverySettings } from "@/lib/api/delivery-api";
 import { OwnDeliverySettings } from "./OwnDeliverySettings";
 import { readinessFor } from "@/lib/settings/shipping-readiness";
 import { removeShippingConfig } from "@/app/(admin)/settings/shipping/actions";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 interface ShippingSettingsClientProps {
   supported: SupportedProviders;
@@ -207,17 +208,13 @@ export function ShippingSettingsClient({
     setMode("setup");
   }
 
-  const toneClass = {
-    on: "border-[color:var(--moss-700)]/30 text-[color:var(--moss-700)]",
-    off: "border-border-subtle text-foreground-secondary",
-    warn: "border-[color:var(--signal,#B7410E)]/40 text-[color:var(--signal,#B7410E)]",
-  } as const;
+  const toneOf = { on: "success", off: "neutral", warn: "danger" } as const satisfies Record<string, StatusTone>;
   const badge = (id: string) => {
     const s = statusFor(id);
     return (
-      <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium ${toneClass[s.tone]}`}>
+      <StatusBadge tone={toneOf[s.tone]} className="shrink-0">
         {s.label}
-      </span>
+      </StatusBadge>
     );
   };
 

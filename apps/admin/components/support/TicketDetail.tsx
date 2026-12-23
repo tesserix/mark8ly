@@ -1,5 +1,7 @@
 "use client";
 
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { TICKET_STATUS_TONE } from "./ticketStatus";
 import type {
   AdminTicket,
   TicketStatus,
@@ -10,27 +12,6 @@ import { TicketStatusStepper } from "./TicketStatusStepper";
 
 interface TicketDetailProps {
   ticket: AdminTicket;
-}
-
-// Dot + label status — matches TicketsList and the rest of admin.
-function StatusBadge({ status }: { status: TicketStatus }) {
-  const dotClass =
-    status === "open"
-      ? "border border-[color:var(--ink-900)]/60 bg-transparent"
-      : status === "in_progress"
-        ? "bg-[color:var(--warning)]"
-        : status === "resolved"
-          ? "bg-[color:var(--moss-700)]"
-          : "bg-[color:var(--ink-900)] opacity-40";
-  return (
-    <span className="inline-flex items-center gap-2 text-sm text-foreground">
-      <span
-        aria-hidden="true"
-        className={`inline-block h-2 w-2 rounded-full ${dotClass}`}
-      />
-      {statusLabel(status)}
-    </span>
-  );
 }
 
 function statusLabel(status: TicketStatus): string {
@@ -77,7 +58,7 @@ export function TicketDetail({ ticket }: TicketDetailProps) {
           <span className="font-serif text-sm tabular-nums text-foreground">
             {ticket.ticket_number}
           </span>
-          <StatusBadge status={ticket.status} />
+          <StatusBadge tone={TICKET_STATUS_TONE[ticket.status]}>{statusLabel(ticket.status)}</StatusBadge>
           <span
             className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${priorityLabelClass(ticket.priority)}`}
           >

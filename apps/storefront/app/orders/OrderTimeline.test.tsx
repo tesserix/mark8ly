@@ -38,3 +38,10 @@ it("never shows a raw event code as a step label", async () => {
   expect(shortLabelFor("return_rejected", "return_rejected")).toBe("Return declined");
   expect(shortLabelFor("shipment_delivered", "Package delivered.")).toBe("Package delivered");
 });
+
+it("the shopper's own return request isn't announced twice", async () => {
+  const { announceEvent } = await import("@/components/OrderTimeline");
+  expect(announceEvent("return_requested")).toBe(false);
+  expect(announceEvent("return_approved")).toBe(true);
+  expect(announceEvent("shipment_delivered")).toBe(true);
+});

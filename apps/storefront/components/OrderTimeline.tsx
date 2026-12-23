@@ -75,6 +75,12 @@ function fmtDate(iso: string): string {
 
 // Module-scope (not a per-render closure) so both the stepper labels and
 // the "new event" toast title below can reuse the same humanized copy.
+// The shopper's own return request already gets a confirmation from the form;
+// a second toast for the same thing is noise. Everything the store does is announced.
+export function announceEvent(kind: string): boolean {
+  return kind !== "return_requested";
+}
+
 export function shortLabelFor(kind: string, description?: string): string {
   // A machine code ("return_rejected") is not copy: use the label below.
   const isCopy = !!description && !/^[a-z0-9_]+$/.test(description);
@@ -168,7 +174,7 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline, await
         const nextKey = nextLast ? `${nextLast.kind}@${nextLast.occurred_at}` : "";
         if (nextKey !== seenKey) {
           // A new event arrived since the last poll — pop a toast.
-          if (nextLast && seenKey !== "") {
+          if (nextLast && seenKey !== "" && announceEvent(nextLast.kind)) {
             const tone = toneFor(nextLast.kind);
             toast({
               title: shortLabelFor(nextLast.kind, nextLast.description),

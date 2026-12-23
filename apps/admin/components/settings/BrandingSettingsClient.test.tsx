@@ -142,3 +142,22 @@ it("follows a search deep link while branding is already open", () => {
     store={{ name: "Bondi", slug: "bondi", countryCode: "AU" }} />);
   expect(screen.getByText("Store pages")).toBeVisible();
 });
+
+it("saves announcement alignment without changing the hero or custom CSS", async () => {
+  tabQuery = "tab=homepage";
+  const hero = { enabled: true, heading: "Our collection" };
+  render(
+    <BrandingSettingsClient
+      branding={{ ...branding, announcement_active: true, homepage_content: { hero } }}
+      editable
+      store={{ name: "Bondi", slug: "bondi", countryCode: "AU" }}
+    />,
+  );
+  const alignment = screen.getByLabelText("Announcement alignment");
+  expect(alignment).toHaveValue("left");
+  await userEvent.selectOptions(alignment, "center");
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(updateBrandingAction).toHaveBeenCalledWith({
+    homepage_content: { hero, announcement_alignment: "center" },
+  }));
+});

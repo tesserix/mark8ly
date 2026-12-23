@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import type { ActivePromotion } from "@/lib/api/marketplace-api";
+import type { ActivePromotion, HomepageContent } from "@/lib/api/marketplace-api";
 
 interface PromotionBarProps {
   promotion?: ActivePromotion;
@@ -11,6 +11,7 @@ interface PromotionBarProps {
     link?: string;
     bg?: string;
     active: boolean;
+    alignment?: HomepageContent["announcement_alignment"];
   };
 }
 
@@ -32,6 +33,7 @@ export function PromotionBar({ promotion, announcement }: PromotionBarProps) {
           text={announcement.text!}
           link={announcement.link}
           bg={announcement.bg}
+          alignment={announcement.alignment}
         />
       ) : null}
       {showCampaign ? <CampaignStrip promotion={promotion} /> : null}
@@ -82,17 +84,16 @@ function AnnouncementStrip({
   text,
   link,
   bg,
+  alignment,
 }: {
   text: string;
   link?: string;
   bg?: string;
+  alignment?: HomepageContent["announcement_alignment"];
 }) {
   const style = bg ? { backgroundColor: bg } : undefined;
-  const content = (
-    <p className="text-sm">
-      {text}
-    </p>
-  );
+  const alignClass = alignment === "center" ? "text-center" : alignment === "right" ? "text-right" : "text-left";
+  const content = <p className={`text-sm ${alignClass}`}>{text}</p>;
 
   return (
     <div

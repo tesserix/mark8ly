@@ -23,16 +23,25 @@ import (
 
 // BrandingHandler handles /admin/stores/:storeId/branding endpoints.
 type BrandingHandler struct {
-	svc      *branding.Service
-	uploader media.Uploader         // optional; only used by UploadURL
-	audit    *audit.Emitter         // optional — nil-safe
-	resolver *plangate.PlanResolver // optional — enables plan-tier gating on paid-tier branding fields
-	logger   *slog.Logger
+	customCSSGrant string
+	svc            *branding.Service
+	uploader       media.Uploader         // optional; only used by UploadURL
+	audit          *audit.Emitter         // optional — nil-safe
+	resolver       *plangate.PlanResolver // optional — enables plan-tier gating on paid-tier branding fields
+	logger         *slog.Logger
 }
 
 // NewBrandingHandler constructs a BrandingHandler.
 func NewBrandingHandler(svc *branding.Service, logger *slog.Logger) *BrandingHandler {
 	return &BrandingHandler{svc: svc, logger: logger}
+}
+
+// SetCustomCSSGrant configures one operator-approved tenant UUID:store UUID pair.
+// Only an exact canonical match grants CSS writes. No other plan feature is changed.
+func (h *BrandingHandler) SetCustomCSSGrant(pair string) { h.customCSSGrant = pair }
+
+func (h *BrandingHandler) hasCustomCSSGrant(tenantID, storeID uuid.UUID) bool {
+	return tenantID != uuid.Nil && storeID != uuid.Nil && h.customCSSGrant == tenantID.String()+":"+storeID.String()
 }
 
 // SetUploader wires the media uploader for the upload-url endpoint.
@@ -258,7 +267,7 @@ func (h *BrandingHandler) Update(c *gin.Context) {
 	// permitted — only non-empty writes require the feature.
 	if h.resolver != nil && req.CustomCSS != nil && strings.TrimSpace(*req.CustomCSS) != "" {
 		plan := h.resolver.Resolve(c.Request.Context(), tenantID, storeID)
-		if !plangate.IsAllowed(plan, plangate.FeatureCustomCSS) {
+		if !plangate.IsAllowed(plan, plangate.FeatureCustomCSS) && !h.hasCustomCSSGrant(tenantID, storeID) {
 			minPlan := plangate.MinPlanForFeature(plangate.FeatureCustomCSS)
 			c.JSON(http.StatusForbidden, gin.H{
 				"error":    "plan_required",

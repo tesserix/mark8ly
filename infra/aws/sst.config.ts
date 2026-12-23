@@ -702,6 +702,10 @@ export default $config({
           }
         : {};
 
+    // Loom & Craft receives CSS editing only. Removing this grant restores normal plan checks.
+    const cssGrant: Record<string, string> = prod ? {
+      MARK8LY_CUSTOM_CSS_GRANT: "21d7ca57-1c9d-4ef7-ba2d-b38c601a7acb:449166c5-273b-490b-ae46-005c575b8ddf",
+    } : {};
     const marketplaceEnv = {
       ...(sentryApiDsn ? { SENTRY_ENVIRONMENT: stage } : {}),
       ...(managedShippingConfig ? { SHIPPING_REV: managedShippingConfig.version.apply(String) } : {}),
@@ -851,6 +855,7 @@ export default $config({
             ...marketplaceEnv,
             // The task serves the admin API too; ECS has no 4 KB limit, so this stays inline.
             WEBAUTHN_ANDROID_CERT_SHA256: androidAdminCerts.join(","),
+            ...cssGrant,
             ...billingWritesEnv,
             MODE: "admin",
             RUN_WORKERS: "true",
@@ -1058,6 +1063,7 @@ export default $config({
       8087,
       {
         ...apiLambdaEnv,
+        ...cssGrant,
         ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...provisionerEnvironment(process.env.MARK8LY_DEPLOY_PASS, stationWriter, shippitProvisioner), ...billingWritesEnv, MODE: "admin",
       },
       {

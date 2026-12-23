@@ -1680,6 +1680,7 @@ func main() {
 		// before the resolver existed — wire it now via setter so the
 		// gate is active before any request handler runs.
 		brandingHandler.SetPlanResolver(planResolver)
+		brandingHandler.SetCustomCSSGrant(os.Getenv("MARK8LY_CUSTOM_CSS_GRANT"))
 		// Per-plan images-per-product cap (plangate.ImagesAllowed) on the
 		// product-media Create handler. Also constructed before the
 		// resolver, so wired via setter; see apps/onboarding plan doc

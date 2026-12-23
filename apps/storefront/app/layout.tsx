@@ -294,6 +294,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
                   link: brandingData.branding.announcement_link,
                   bg: brandingData.branding.announcement_bg,
                   active: brandingData.branding.announcement_active,
+                  alignment: brandingData.branding.homepage_content?.announcement_alignment,
                 }
               : undefined
           }

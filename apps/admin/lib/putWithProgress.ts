@@ -25,7 +25,7 @@ export function putWithProgress(
         onProgress(file.size, file.size);
         resolve();
       } else {
-        reject(new UploadError(`Storage refused the upload (${xhr.status})`, xhr.status, parseRetryAfter(xhr.getResponseHeader("Retry-After"))));
+        reject(new UploadError("The upload didn't go through. Please try again.", xhr.status, parseRetryAfter(xhr.getResponseHeader("Retry-After"))));
       }
     };
     xhr.onerror = () => { clearTimeout(stall); reject(new UploadError("Network error during upload", 0)); };

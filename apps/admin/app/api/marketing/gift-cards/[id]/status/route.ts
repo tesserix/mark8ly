@@ -1,3 +1,4 @@
+import { userMessage } from "@repo/ui/user-message";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { setGiftCardEnabled } from "@/lib/api/marketplace-api";
@@ -20,6 +21,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {
-    return NextResponse.json({ message: err instanceof Error ? err.message : "Unknown error" }, { status: 502 });
+    return NextResponse.json({ message: userMessage(err) }, { status: 502 });
   }
 }

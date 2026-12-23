@@ -42,8 +42,7 @@ async function requestSignedUrl(
     },
   );
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`upload-url ${res.status}: ${text || "failed"}`);
+        throw new Error("The upload didn't go through. Please try again.");
   }
   return (await res.json()) as SignedURLResponse;
 }
@@ -81,7 +80,7 @@ export async function uploadBrandingImage(
 ): Promise<string> {
   const signed = await requestSignedUrl(storeId, file, kind);
   const put = await putWithProgress(signed.upload_url, file, onProgress);
-  if (!put.ok) throw new Error(`upload failed: PUT ${put.status}`);
+  if (!put.ok) throw new Error("The upload didn't go through. Please try again.");
   return signed.public_url;
 }
 

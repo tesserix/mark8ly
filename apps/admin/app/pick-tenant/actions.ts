@@ -1,5 +1,6 @@
 "use server";
 
+import { userMessage } from "@repo/ui/user-message";
 // Server action for switching the current session's tenant.
 // Used by /pick-tenant (post-login) and by the tenant switcher
 // dropdown in AdminShell.
@@ -67,7 +68,7 @@ export async function switchToTenant(
     return {
       ok: false,
       code: "unknown",
-      message: err instanceof Error ? err.message : String(err),
+      message: userMessage(err),
     };
   }
 }

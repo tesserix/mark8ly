@@ -1,5 +1,6 @@
 'use client'
 
+import { userMessage } from '@repo/ui/user-message'
 import { useToast } from '@/components/feedback/Toaster'
 import { useOpenPortal } from '@/lib/api/subscription/hooks/useBilling'
 import type { CurrentPlan } from '@/lib/api/subscription/schemas/billing'
@@ -37,7 +38,7 @@ export function PaymentMethodCard({ plan, storeId }: PaymentMethodCardProps) {
   function handleOpenPortal() {
     openPortal.mutate(undefined, {
       onError: (err) => {
-        toast.error(err.message ?? copy.loadingError)
+        toast.error(userMessage(err, copy.loadingError))
       },
     })
   }

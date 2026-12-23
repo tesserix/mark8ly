@@ -1,3 +1,4 @@
+import { userMessage } from "@repo/ui/user-message";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { deleteCampaign } from "@/lib/api/campaigns-api";
@@ -27,7 +28,7 @@ export async function DELETE(
     }
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const message = userMessage(err);
     return NextResponse.json({ message }, { status: 500 });
   }
 }

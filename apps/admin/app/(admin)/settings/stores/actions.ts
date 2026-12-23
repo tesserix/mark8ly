@@ -1,5 +1,6 @@
 "use server";
 
+import { userMessage } from "@repo/ui/user-message";
 // Phase Q.2 — store management server actions.
 //
 // Three actions live here:
@@ -56,7 +57,7 @@ function failPlatform(err: unknown): {
   return {
     ok: false,
     code: "unknown",
-    message: err instanceof Error ? err.message : String(err),
+    message: userMessage(err),
   };
 }
 
@@ -136,7 +137,7 @@ export async function switchToStore(storeId: string): Promise<SwitchResult> {
     return {
       ok: false,
       code: "unknown",
-      message: err instanceof Error ? err.message : String(err),
+      message: userMessage(err),
     };
   }
 }

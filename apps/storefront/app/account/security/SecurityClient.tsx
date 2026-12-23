@@ -1,5 +1,6 @@
 "use client";
 
+import { userMessage } from "@repo/ui/user-message";
 import { useEffect, useState } from "react";
 import {
   LinkedProvidersPanel,
@@ -22,7 +23,7 @@ export function SecurityClient({ storeSlug }: SecurityClientProps) {
         const res = await fetch("/api/account/providers", { cache: "no-store" });
         if (!res.ok) {
           const body = (await res.json().catch(() => ({}))) as { error?: string };
-          throw new Error(body.error ?? `HTTP ${res.status}`);
+          throw new Error(body.error ?? "");
         }
         const wrapper = (await res.json()) as {
           data: { providers: { provider_id: string; email?: string }[] };
@@ -36,7 +37,7 @@ export function SecurityClient({ storeSlug }: SecurityClientProps) {
         );
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Could not load providers.");
+        setError(userMessage(err, "Could not load providers."));
       } finally {
         if (!cancelled) setLoading(false);
       }

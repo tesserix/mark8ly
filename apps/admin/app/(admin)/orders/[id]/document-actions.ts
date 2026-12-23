@@ -1,5 +1,6 @@
 "use server";
 
+import { userMessage } from "@repo/ui/user-message";
 // Server action that POSTs to the same-origin email endpoint, which in
 // turn forwards the request to marketplace-api. Wrapping it as a server
 // action lets the docs panel call it from a client component without
@@ -73,7 +74,7 @@ export async function resendDocumentEmail(
     if (!res.ok) {
       return {
         ok: false,
-        error: { code: "send_failed", message: `Email service returned ${res.status}.` },
+        error: { code: "send_failed", message: "The email couldn't be sent. Please try again." },
       };
     }
     const body = (await res.json()) as { sent: true; recipient: string };
@@ -83,7 +84,7 @@ export async function resendDocumentEmail(
       ok: false,
       error: {
         code: "network",
-        message: e instanceof Error ? e.message : "Network error sending email.",
+        message: userMessage(e, "The email couldn't be sent. Please try again."),
       },
     };
   }

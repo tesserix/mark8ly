@@ -1,5 +1,6 @@
 "use server";
 
+import { userMessage } from "@repo/ui/user-message";
 // Phase P — accept-invite server action.
 //
 // The invitee chooses a password on AcceptInviteForm; platform-api's
@@ -82,7 +83,7 @@ function fail(err: unknown): {
   return {
     ok: false,
     code: "unknown",
-    message: err instanceof Error ? err.message : String(err),
+    message: userMessage(err),
   };
 }
 

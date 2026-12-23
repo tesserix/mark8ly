@@ -1,5 +1,6 @@
 'use client'
 
+import { userMessage } from '@repo/ui/user-message'
 import { useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -100,7 +101,7 @@ export function BillingClient({ storeId, storeName }: BillingClientProps) {
   // own panel below rather than a toast.
   useEffect(() => {
     if (error instanceof ApiError && error.status !== 404) {
-      toast.error(error.message ?? copy.loadingError)
+      toast.error(userMessage(error, copy.loadingError))
     }
   }, [error, toast])
 

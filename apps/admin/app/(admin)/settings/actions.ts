@@ -1,5 +1,6 @@
 "use server";
 
+import { userMessage } from "@repo/ui/user-message";
 // Server actions for Settings Tier 2 (S1–S5).
 //
 // Each action reads session headers from middleware, validates inputs,
@@ -191,7 +192,7 @@ export async function deleteTenantAccountAction(
     if (err instanceof PlatformApiError) {
       return { ok: false, code: err.code, message: err.message };
     }
-    const message = err instanceof Error ? err.message : "Failed to delete account.";
+    const message = userMessage(err, "Failed to delete account.");
     return { ok: false, code: "unknown", message };
   }
 }

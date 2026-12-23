@@ -115,7 +115,7 @@ export async function updateLoyaltyProgram(
     });
     const json = await res.json().catch(() => null);
     if (!res.ok) {
-      const msg = json?.message ?? json?.error ?? `Save failed (${res.status})`;
+      const msg = json?.message || "Couldn't save. Please try again.";
       return { ok: false, error: msg };
     }
     return { ok: true, program: json?.data ?? undefined };

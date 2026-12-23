@@ -830,10 +830,10 @@ func (h *ShipmentsHandler) createSingleShipment(
 	}
 
 	fromAddress, toAddress, parcelItems := h.shipmentDetails(ctx, pickup, o, shippingAddr, items)
-	if shipping.AdapterProvider(provider) == "shiprocket" {
-		for i := range parcelItems {
-			parcelItems[i].DeclaredUnitPrice = items[i].UnitPrice.StringFixed(2)
-		}
+	// Carriers declare the parcel's value from these (Delhivery's total_amount,
+	// Shiprocket's order items); without them a label says ₹0.
+	for i := range parcelItems {
+		parcelItems[i].DeclaredUnitPrice = items[i].UnitPrice.StringFixed(2)
 	}
 	// Call the carrier to create shipment.
 	carrierRef := h.carrierOrderRef(ctx, provider, orderID, 0)
@@ -1309,9 +1309,7 @@ func (h *ShipmentsHandler) createShipmentsPerWarehouse(
 					}
 				}
 			}
-			if shipping.AdapterProvider(provider) == "shiprocket" {
-				p.DeclaredUnitPrice = it.UnitPrice.StringFixed(2)
-			}
+			p.DeclaredUnitPrice = it.UnitPrice.StringFixed(2)
 			parcelItems = append(parcelItems, p)
 		}
 		if len(parcelItems) == 0 {

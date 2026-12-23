@@ -146,8 +146,12 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 	// admin surface is closed; reads keep working. Sign-in, sign-out and
 	// break-glass are not behind tenantMW, so they keep working too; ending
 	// one of your own sessions is a sign-out, so it is exempt.
+	// The in-store quote and receipt resend create nothing; recording a sale does.
+	base := strings.TrimSuffix(router.BasePath(), "/")
 	tenantMW = append(tenantMW, deps.Maintenance.GuardWrites(maintenance.Admin,
-		"DELETE "+strings.TrimSuffix(router.BasePath(), "/")+"/admin/account/sessions/:id"))
+		"DELETE "+base+"/admin/account/sessions/:id",
+		"POST "+base+"/admin/stores/:storeId/in-store/quote",
+		"POST "+base+"/admin/stores/:storeId/in-store/sales/:id/receipt"))
 
 	// Internal-only routes — cluster-internal callers (CronJobs,
 	// other services). Gated ONLY by the shared X-Internal-Auth

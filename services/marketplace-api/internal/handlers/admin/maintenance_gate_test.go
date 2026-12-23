@@ -21,11 +21,15 @@ var adminOn = maintenance.State{Active: true, Surfaces: []string{maintenance.Adm
 
 // maintenanceExempt are the writes that stay open while the admin surface is
 // in maintenance: signing in and out (and /mobile/admin/auth/*), and the internal shipment-tracking cron
-// that records progress on orders already placed.
+// that records progress on orders already placed, and the in-store quote and
+// receipt, which create nothing. Recording an in-store sale stays closed: the
+// route walk below refuses POST /admin/stores/:storeId/in-store/sales.
 var maintenanceExempt = map[string]bool{
 	"POST /admin/break-glass/login":                             true,
 	"POST /internal/shipments/tracking/sync":                    true,
 	"DELETE /admin/account/sessions/:id":                        true,
+	"POST /admin/stores/:storeId/in-store/quote":                true,
+	"POST /admin/stores/:storeId/in-store/sales/:id/receipt":    true,
 	"POST /mobile/admin/stores/:storeId/push-tokens":            true,
 	"DELETE /mobile/admin/stores/:storeId/push-tokens/:tokenId": true,
 }

@@ -148,7 +148,11 @@ func (r *Reader) Current(ctx context.Context) State {
 	defer r.mu.Unlock()
 	now := r.now()
 	if r.cachedAt.IsZero() || now.Sub(r.cachedAt) >= cacheTTL {
-		got, found, err := r.store.load(ctx)
+		// Not the request's own context: a cancelled request must not cache
+		// "open" for everyone, and a slow load must not hold the lock long.
+		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		got, found, err := r.store.load(lctx)
+		cancel()
 		r.cachedAt = now
 		if err != nil {
 			r.cached, r.found = row{}, false

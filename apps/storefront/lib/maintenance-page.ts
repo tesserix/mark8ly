@@ -4,6 +4,18 @@ import {
   type MaintenanceState,
 } from "@repo/ui/maintenance";
 
+// Not pages, or pages that must keep working while the storefront is closed:
+// /api answers for itself (checkout refuses server-side); /orders/ is where a
+// shopper who paid during the switch-over lands (Stripe return URL, Razorpay
+// success, "Pay now" on a reserved order); the rest are route handlers.
+const NOT_BLOCKED = ["/api/", "/orders/", "/auth/", "/sign-out", "/media/", "/llms.txt", "/ai.txt"];
+
+/** Whether a request gets the back-soon page: GET/HEAD page loads only (a POST is a server action). */
+export function maintenancePageApplies(method: string, pathname: string): boolean {
+  if (method !== "GET" && method !== "HEAD") return false;
+  return !NOT_BLOCKED.some((p) => pathname === p.replace(/\/$/, "") || pathname.startsWith(p));
+}
+
 function escape(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }

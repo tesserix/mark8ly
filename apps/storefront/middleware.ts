@@ -4,7 +4,7 @@ import { classifyStorefrontHost } from "./lib/host-policy";
 import { isCrossOriginStateChange } from "@repo/ui/auth/csrf";
 import { buildCsp, newNonce } from "./lib/security/csp";
 import { maintenanceBlocks, maintenanceReader } from "@repo/ui/maintenance";
-import { maintenancePageResponse } from "./lib/maintenance-page";
+import { maintenancePageApplies, maintenancePageResponse } from "./lib/maintenance-page";
 
 const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL || "http://localhost:8080";
@@ -131,9 +131,7 @@ async function handleRequest(
     // resolved === null → API unreachable; same fail-open behaviour.
   }
 
-  // Page loads only: /api routes answer for themselves (checkout refuses
-  // server-side), and a POST is a server action, not a page.
-  if ((req.method === "GET" || req.method === "HEAD") && !pathname.startsWith("/api/")) {
+  if (maintenancePageApplies(req.method, pathname)) {
     const state = await readMaintenance();
     if (maintenanceBlocks(state, "storefront")) {
       return maintenancePageResponse(state, new Date(), req.method === "HEAD");

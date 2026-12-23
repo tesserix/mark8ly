@@ -22,8 +22,11 @@ type fakeStore struct {
 	loads   int
 }
 
-func (f *fakeStore) load(context.Context) (row, bool, error) {
+func (f *fakeStore) load(ctx context.Context) (row, bool, error) {
 	f.loads++
+	if err := ctx.Err(); err != nil {
+		return row{}, false, err
+	}
 	return f.r, f.found, f.loadErr
 }
 
@@ -335,3 +338,33 @@ func TestHandlerHidesTimestampsAndCaches(t *testing.T) {
 }
 
 func slogTo(b *strings.Builder) *slog.Logger { return slog.New(slog.NewTextHandler(b, nil)) }
+
+func TestReaderIgnoresTheRequestsCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	fs := &fakeStore{r: row{State: State{Active: true, Surfaces: []string{Admin}}, CheckedAt: t0}, found: true}
+	r := newReader(fs, nil, (&clock{t0}).now)
+	if !r.Blocks(ctx, Admin) {
+		t.Fatal("a cancelled request must not read (and cache) open")
+	}
+	if !r.Blocks(context.Background(), Admin) {
+		t.Fatal("the cached state must be the real one")
+	}
+}
+
+type slowStore struct{ fakeStore }
+
+func (s *slowStore) load(ctx context.Context) (row, bool, error) {
+	<-ctx.Done() // never answers; only the reader's own timeout ends it
+	return row{}, false, ctx.Err()
+}
+
+func TestReaderBoundsASlowLoad(t *testing.T) {
+	start := time.Now()
+	if newReader(&slowStore{}, nil, time.Now).Blocks(context.Background(), Admin) {
+		t.Fatal("a load that times out must read as open")
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("load took %v; it must be bounded at about 1s", d)
+	}
+}

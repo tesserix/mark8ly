@@ -18,6 +18,10 @@ on:
         type: choice
         options: [production, preview, dev-testflight]
         default: production
+      use_macos_26:
+        description: Use the macOS 26 runner with Xcode 26.6 if Xcode 27 is unavailable
+        type: boolean
+        default: false
       submit:
         description: Submit to TestFlight when the build succeeds
         type: boolean
@@ -58,8 +62,8 @@ jobs:
       eas_cli_version: "28.5.0"
       # Apple requires the iOS 27 SDK for uploads from April 2027 (ITMS-90725).
       # GitHub serves Xcode 27 on the xcode-27 label, not macos-*.
-      runner: xcode-27
-      xcode_version: "27.2"
+      runner: ${{ inputs.use_macos_26 && 'macos-26' || 'xcode-27' }}
+      xcode_version: ${{ inputs.use_macos_26 && '26.6' || '27.2' }}
       profile: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'production' }}
       # The callee only submits the profile named here. Name the chosen
       # store profile so a dev-testflight build reaches TestFlight too; for

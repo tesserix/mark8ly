@@ -100,6 +100,12 @@ export function CampaignAnalytics({
         <CampaignActions campaign={c} />
       </div>
 
+      {c.status === "paused" && c.paused_reason && (
+        <p role="status" className="text-sm text-[color:var(--signal)]">
+          {c.paused_reason}
+        </p>
+      )}
+
       {/* Dates */}
       <div className="flex flex-wrap gap-x-8 gap-y-2 border-t border-border-subtle pt-6 text-sm">
         {c.sent_at && (

@@ -61,6 +61,16 @@ type Message struct {
 	// labels). Content is raw bytes — each adapter base64-encodes per its
 	// own wire format, so callers never deal with encoding.
 	Attachments []Attachment
+
+	// ConfigurationSet, when set, names the SES configuration set the
+	// message is sent under (campaign mail has its own). Other providers
+	// ignore it.
+	ConfigurationSet string
+
+	// NoFallback keeps the message on the first provider of a
+	// FallbackSender chain: campaign mail sends from a domain only SES
+	// has verified, so a fallback provider would only refuse it.
+	NoFallback bool
 }
 
 // Attachment is one file attached to a Message.

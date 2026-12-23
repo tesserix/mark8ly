@@ -31,6 +31,8 @@ export interface AdminCampaign {
   name: string;
   type: string;
   status: CampaignStatus;
+  // Set when the platform paused the campaign (complaint/bounce guard).
+  paused_reason?: string;
   subject: string | null;
   content: string | null;
   segment_id: string | null;

@@ -51,6 +51,23 @@ func TestSESSenderBuildsTheFullMessage(t *testing.T) {
 	if len(in.EmailTags) != 1 || aws.ToString(in.EmailTags[0].Name) != "kind" {
 		t.Fatalf("tags: %+v", in.EmailTags)
 	}
+	if in.ConfigurationSetName != nil {
+		t.Fatalf("no configuration set asked for, got %q", aws.ToString(in.ConfigurationSetName))
+	}
+}
+
+func TestSESSenderSetsTheConfigurationSet(t *testing.T) {
+	f := &fakeSES{}
+	err := NewSESSender(f).Send(context.Background(), Message{
+		From: "shop@news-dev.getmark8ly.com", To: "a@example.com", Subject: "Sale", TextBody: "hi",
+		ConfigurationSet: "campaign-set",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := aws.ToString(f.in.ConfigurationSetName); got != "campaign-set" {
+		t.Fatalf("configuration set = %q, want campaign-set", got)
+	}
 }
 
 func TestSESSenderRejectsInvalidAndReportsFailure(t *testing.T) {

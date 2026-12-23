@@ -93,5 +93,8 @@ func buildSESInput(msg Message) *sesv2.SendEmailInput {
 	if msg.ReplyTo != "" {
 		in.ReplyToAddresses = []string{msg.ReplyTo}
 	}
+	if msg.ConfigurationSet != "" {
+		in.ConfigurationSetName = aws.String(msg.ConfigurationSet)
+	}
 	return in
 }

@@ -35,6 +35,9 @@ type OutboundEmail struct {
 	// originating campaign so future per-campaign metrics can be derived
 	// without re-keying recipient strings against the database.
 	CampaignID string
+	// StoreID attributes the send in email_sends, which the complaint and
+	// bounce guard counts per store.
+	StoreID string
 	// Sender is the store's customer-facing identity (#718). A campaign
 	// is marketing mail FROM the merchant's store, so it wears the store
 	// name and the store's Reply-To. The send worker fills it from the

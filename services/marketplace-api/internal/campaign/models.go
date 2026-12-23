@@ -66,12 +66,15 @@ func (CustomerSegment) TableName() string { return "customer_segments" }
 
 // Campaign is the root aggregate for email campaigns.
 type Campaign struct {
-	ID                 uuid.UUID       `gorm:"column:id;type:uuid;primaryKey;default:gen_random_uuid()"`
-	TenantID           uuid.UUID       `gorm:"column:tenant_id;type:uuid;not null"`
-	StoreID            uuid.UUID       `gorm:"column:store_id;type:uuid;not null"`
-	Name               string          `gorm:"column:name;type:varchar(200);not null"`
-	Type               string          `gorm:"column:type;type:varchar(20);not null;default:email"`
-	Status             string          `gorm:"column:status;type:varchar(20);not null;default:draft"`
+	ID       uuid.UUID `gorm:"column:id;type:uuid;primaryKey;default:gen_random_uuid()"`
+	TenantID uuid.UUID `gorm:"column:tenant_id;type:uuid;not null"`
+	StoreID  uuid.UUID `gorm:"column:store_id;type:uuid;not null"`
+	Name     string    `gorm:"column:name;type:varchar(200);not null"`
+	Type     string    `gorm:"column:type;type:varchar(20);not null;default:email"`
+	Status   string    `gorm:"column:status;type:varchar(20);not null;default:draft"`
+	// PausedReason is set when the platform paused the campaign (the
+	// complaint/bounce guard); nil for a merchant's own pause.
+	PausedReason       *string         `gorm:"column:paused_reason;type:text"`
 	Subject            *string         `gorm:"column:subject;type:varchar(300)"`
 	Content            *string         `gorm:"column:content;type:text"`
 	SegmentID          *uuid.UUID      `gorm:"column:segment_id;type:uuid"`

@@ -260,6 +260,16 @@ func (c *DelhiveryCarrier) CreateShipment(ctx context.Context, in ShipmentReques
 		totalWeightGrams += item.WeightGrams * item.Quantity
 	}
 
+	// Declared value of the parcel (Delhivery's total_amount); without it
+	// every shipment was recorded at ₹0.
+	totalAmount := decimal.Zero
+	for _, item := range in.Items {
+		if p, err := decimal.NewFromString(item.DeclaredUnitPrice); err == nil {
+			totalAmount = totalAmount.Add(p.Mul(decimal.NewFromInt(int64(item.Quantity))))
+		}
+	}
+	declared, _ := totalAmount.Float64()
+
 	productDesc := ""
 	for i, item := range in.Items {
 		if i > 0 {
@@ -289,6 +299,7 @@ func (c *DelhiveryCarrier) CreateShipment(ctx context.Context, in ShipmentReques
 			PaymentMode: "Prepaid",
 			ProductDesc: productDesc,
 			Weight:      float64(totalWeightGrams),
+			TotalAmount: declared,
 		},
 	}
 

@@ -2510,8 +2510,8 @@ func main() {
 		// Polling goroutine.
 		campaignDone := make(chan struct{})
 		campaignWorkerDone = campaignDone
-		// Campaign dispatch rides the shared transport — SendGrid primary
-		// with Resend fallback in prod, log-only in dev / local (decided
+		// Campaign dispatch rides the shared transport (SES in AWS)
+		// with Resend fallback, log-only locally (decided
 		// once by email.NewFromConfig) so the worker still runs either way.
 		var dispatcher campaign.Dispatcher = campaign.NewEmailDispatcher(emailSender, cfg.EmailFrom, log)
 		log.Info("campaign: email dispatcher enabled")

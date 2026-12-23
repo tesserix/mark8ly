@@ -207,6 +207,15 @@ export async function deleteCampaign(
   }
 }
 
+/** Why a send or schedule was refused, in words a merchant can act on. */
+export const NO_RECIPIENTS_MESSAGE =
+  "No customers in this audience have opted in to marketing emails yet, so there's no one to send to.";
+
+async function refusalMessage(res: Response): Promise<string | null> {
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  return body?.error === "campaign_no_recipients" ? NO_RECIPIENTS_MESSAGE : null;
+}
+
 export async function sendCampaign(
   storeId: string,
   campaignId: string,
@@ -218,9 +227,14 @@ export async function sendCampaign(
       method: "POST",
       headers: authHeaders(session),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const why = await refusalMessage(res);
+      if (why) throw new Error(why);
+      return null;
+    }
     return (await res.json()) as { data: AdminCampaign };
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message === NO_RECIPIENTS_MESSAGE) throw err;
     return null;
   }
 }
@@ -238,9 +252,14 @@ export async function scheduleCampaign(
       headers: authHeaders(session),
       body: JSON.stringify({ scheduled_at: scheduledAt }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const why = await refusalMessage(res);
+      if (why) throw new Error(why);
+      return null;
+    }
     return (await res.json()) as { data: AdminCampaign };
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message === NO_RECIPIENTS_MESSAGE) throw err;
     return null;
   }
 }

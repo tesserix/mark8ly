@@ -1,5 +1,6 @@
 "use client";
 
+import { recipientCount } from "@/lib/recipient-count";
 import { Fragment, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -160,8 +161,10 @@ export function CampaignWizard({
             { method: "POST" },
           );
           if (!sendRes.ok) {
-            const msg =
-              "Campaign created but failed to send. You can send it from the detail page.";
+            const why = ((await sendRes.json().catch(() => null)) as { message?: string } | null)?.message;
+            const msg = why && why !== "Something went wrong. Please try again."
+              ? `Campaign saved as a draft. ${why}`
+              : "Campaign created but failed to send. You can send it from the detail page.";
             setError(msg);
             toast.error("Couldn't send campaign", msg);
             setSubmitting(false);
@@ -177,8 +180,10 @@ export function CampaignWizard({
             },
           );
           if (!schedRes.ok) {
-            const msg =
-              "Campaign created but failed to schedule. You can schedule it from the detail page.";
+            const why = ((await schedRes.json().catch(() => null)) as { message?: string } | null)?.message;
+            const msg = why && why !== "Something went wrong. Please try again."
+              ? `Campaign saved as a draft. ${why}`
+              : "Campaign created but failed to schedule. You can schedule it from the detail page.";
             setError(msg);
             toast.error("Couldn't schedule campaign", msg);
             setSubmitting(false);
@@ -302,8 +307,7 @@ export function CampaignWizard({
               </Select>
               {selectedSegment && (
                 <p className="text-xs text-ink-500">
-                  Estimated {selectedSegment.member_count.toLocaleString()}{" "}
-                  recipients
+                  Estimated {recipientCount(selectedSegment.member_count)}
                 </p>
               )}
             </div>
@@ -559,7 +563,7 @@ export function CampaignWizard({
             <DialogDescription>
               This will send &ldquo;{name}&rdquo; to{" "}
               {selectedSegment
-                ? `${selectedSegment.member_count.toLocaleString()} recipients`
+                ? recipientCount(selectedSegment.member_count)
                 : "all customers"}
               . This action cannot be undone.
             </DialogDescription>

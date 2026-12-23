@@ -63,7 +63,7 @@ type Repository interface {
 	FindScheduledReady(ctx context.Context, db *gorm.DB) ([]Campaign, error)
 
 	// FindActiveStorefrontPromotion returns the highest-priority campaign
-	// with show_on_storefront=true and a non-terminal status for a store.
+	// with show_on_storefront=true that is sending or sent, for a store.
 	FindActiveStorefrontPromotion(ctx context.Context, db *gorm.DB, storeID uuid.UUID) (*Campaign, error)
 
 	// --- Recipients ---
@@ -295,8 +295,10 @@ func (r *gormRepository) FindScheduledReady(ctx context.Context, db *gorm.DB) ([
 func (r *gormRepository) FindActiveStorefrontPromotion(ctx context.Context, db *gorm.DB, storeID uuid.UUID) (*Campaign, error) {
 	var c Campaign
 	err := db.WithContext(ctx).
-		Where("store_id = ? AND show_on_storefront = true AND status NOT IN ?",
-			storeID, []string{StatusCancelled}).
+		// "While this campaign is active": once it's going out, not as a draft,
+		// while scheduled, or after it's paused or cancelled.
+		Where("store_id = ? AND show_on_storefront = true AND status IN ?",
+			storeID, []string{StatusSending, StatusSent}).
 		Order("storefront_priority DESC, created_at DESC").
 		First(&c).Error
 	if err != nil {

@@ -55,6 +55,9 @@ type StorefrontReturnResponse struct {
 	RequestedAt   string  `json:"requested_at"`
 	ApprovedAt    *string `json:"approved_at,omitempty"`
 	RejectedAt    *string `json:"rejected_at,omitempty"`
+	ReceivedAt    *string `json:"received_at,omitempty"`
+	RefundedAt    *string `json:"refunded_at,omitempty"`
+	RefundAmount  *string `json:"refund_amount,omitempty"`
 }
 
 // RequestReturn handles POST /storefront/stores/:storeSlug/orders/:id/returns.
@@ -306,6 +309,18 @@ func toStorefrontReturnResponse(r *order.Return) StorefrontReturnResponse {
 	if r.RejectedAt != nil {
 		s := r.RejectedAt.UTC().Format("2006-01-02T15:04:05Z")
 		out.RejectedAt = &s
+	}
+	if r.ReceivedAt != nil {
+		s := r.ReceivedAt.UTC().Format("2006-01-02T15:04:05Z")
+		out.ReceivedAt = &s
+	}
+	if r.RefundedAt != nil {
+		s := r.RefundedAt.UTC().Format("2006-01-02T15:04:05Z")
+		out.RefundedAt = &s
+	}
+	if r.RefundAmount != nil {
+		s := r.RefundAmount.StringFixed(2)
+		out.RefundAmount = &s
 	}
 	return out
 }

@@ -722,7 +722,7 @@ function ReceivedActions({
         aria-describedby="refund-hint"
       />
       <p id="refund-hint" className="text-xs text-foreground-tertiary">
-        Suggested: what the buyer paid for these items. Shipping isn&apos;t included. The refund goes back to their original payment method.
+        Suggested: what the buyer paid for these items, tax included. Shipping isn&apos;t included: add it if the item was faulty, damaged or wrong. The refund goes back to their original payment method.
       </p>
       <label htmlFor="refund-reason" className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground-tertiary">
         Note (optional)

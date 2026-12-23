@@ -13,6 +13,8 @@ import { cookies, headers } from "next/headers";
 import { resolveStoreSlug } from "@/lib/slug";
 
 import Link from "next/link";
+import { StepList } from "@/components/StepList";
+import { returnSteps } from "@/lib/order-progress";
 
 interface Props {
   orderId: string;
@@ -33,6 +35,9 @@ export interface StorefrontReturn {
   requested_at: string;
   approved_at?: string;
   rejected_at?: string;
+  received_at?: string;
+  refunded_at?: string;
+  refund_amount?: string;
 }
 
 const MARKETPLACE_API_URL =
@@ -78,14 +83,37 @@ export async function ReturnStatusBanner({ orderId, returns: given }: Props) {
   // is terminal we still show the latest so the customer has record of
   // what happened.
   if (returns.length === 0) return null;
-  const active =
-    returns.find((r) => r.status !== "refunded" && r.status !== "rejected") ??
-    returns[0];
-  if (!active) return null;
-  return <Banner r={active} orderId={orderId} />;
+  // One card per request, newest first (the API already sorts them).
+  return (
+    <div className="space-y-3">
+      {returns.map((r) => (
+        <Banner key={r.id} r={r} orderId={orderId} />
+      ))}
+    </div>
+  );
+}
+
+function refundLine(r: StorefrontReturn): string {
+  if (!r.refund_amount) return "Your refund has been issued to your original payment method.";
+  let amount = `${r.currency_code} ${r.refund_amount}`;
+  try {
+    amount = new Intl.NumberFormat("en-US", { style: "currency", currency: r.currency_code }).format(Number(r.refund_amount));
+  } catch {
+    // keep the plain form
+  }
+  return `${amount} refunded to your original payment method. Banks usually take 5–7 working days to show it.`;
 }
 
 function Banner({ r, orderId }: { r: StorefrontReturn; orderId: string }) {
+  if (r.status === "rejected") return <BannerBody r={r} orderId={orderId} />;
+  return (
+    <BannerBody r={r} orderId={orderId}>
+      <StepList steps={returnSteps(r)} className="mt-3" />
+    </BannerBody>
+  );
+}
+
+function BannerBody({ r, orderId, children }: { r: StorefrontReturn; orderId: string; children?: React.ReactNode }) {
   const typeLabel = r.type === "replace" ? "Replacement" : "Return";
   switch (r.status) {
     case "requested":
@@ -100,6 +128,7 @@ function Banner({ r, orderId }: { r: StorefrontReturn; orderId: string }) {
             here as soon as they approve it.
           </BodyLine>
           {r.reason ? <MetaLine label="Reason">{r.reason}</MetaLine> : null}
+          {children}
         </ShellBanner>
       );
     case "approved":
@@ -124,6 +153,7 @@ function Banner({ r, orderId }: { r: StorefrontReturn; orderId: string }) {
               Print return slip
             </Link>
           </div>
+          {children}
         </ShellBanner>
       );
     case "received":
@@ -137,6 +167,7 @@ function Banner({ r, orderId }: { r: StorefrontReturn; orderId: string }) {
               ? "Your replacement is being prepared for shipment."
               : "We’ve received your return and your refund is being processed."}
           </BodyLine>
+          {children}
         </ShellBanner>
       );
     case "refunded":
@@ -145,9 +176,8 @@ function Banner({ r, orderId }: { r: StorefrontReturn; orderId: string }) {
           <TitleLine>
             Refund issued · <Mono>{r.return_number}</Mono>
           </TitleLine>
-          <BodyLine>
-            The amount appears as a refund line in your order totals below.
-          </BodyLine>
+          <BodyLine>{refundLine(r)}</BodyLine>
+          {children}
         </ShellBanner>
       );
     case "rejected":
@@ -164,6 +194,7 @@ function Banner({ r, orderId }: { r: StorefrontReturn; orderId: string }) {
               order confirmation email if you have questions.
             </BodyLine>
           )}
+          {children}
         </ShellBanner>
       );
     default:

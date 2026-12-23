@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { resolveStoreSlug } from "@/lib/slug";
 import { fetchStoreBySlug } from "@/lib/api/platform-api";
+import { redirectIfSignedIn } from "@/lib/auth/signed-in-redirect";
 import { CreateAccountForm } from "@/components/auth/CreateAccountForm";
 import { StorefrontNav } from "@/components/StorefrontNav";
 
@@ -15,6 +16,7 @@ export default async function CreateAccountPage() {
   const host = h.get("host");
   const storeSlug =
     await resolveStoreSlug(host);
+  await redirectIfSignedIn(storeSlug);
 
   const store = await fetchStoreBySlug(storeSlug).catch(() => null);
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { resolveStoreSlug } from "@/lib/slug";
+import { redirectIfSignedIn } from "@/lib/auth/signed-in-redirect";
 import { fetchStoreBySlug } from "@/lib/api/platform-api";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { StorefrontNav } from "@/components/StorefrontNav";
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 export default async function ForgotPasswordPage() {
   const h = await headers();
   const storeSlug = await resolveStoreSlug(h.get("host"));
+  await redirectIfSignedIn(storeSlug);
   const store = await fetchStoreBySlug(storeSlug).catch(() => null);
 
   return (

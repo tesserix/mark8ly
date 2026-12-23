@@ -47,6 +47,12 @@ describe("WatchHowLink", () => {
     expect(dialog.querySelector("source")!.getAttribute("src")).toMatch(/^\/video\/howto\/add-product\.mp4$/);
   });
 
+  it("shows a play icon, not a video thumbnail", () => {
+    const { container } = render(<WatchHowLink placement="empty-products" />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
   it("Escape closes and returns focus", async () => {
     const user = userEvent.setup();
     render(<WatchHowLink placement="empty-products" />);

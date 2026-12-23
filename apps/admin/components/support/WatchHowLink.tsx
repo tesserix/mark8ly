@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { CirclePlay } from "lucide-react";
 import { Dialog, DialogTrigger } from "@tesserix/web";
 import {
   minutesLabel,
   videoFor,
   videoForChecklistKey,
-  videoUrl,
   type HowToPlacement,
 } from "@repo/ui/howto";
 
@@ -25,13 +25,7 @@ export function WatchHowLink(props: WatchHowLinkProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className="inline-flex items-center gap-2 rounded-md text-xs font-medium text-[color:var(--moss-700)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- a 56px poster; next/image adds nothing */}
-        <img
-          src={videoUrl(base, video.id, "jpg")}
-          alt=""
-          loading="lazy"
-          className="h-8 w-14 shrink-0 rounded object-cover"
-        />
+        <CirclePlay aria-hidden className="h-4 w-4 shrink-0" />
         {minutesLabel(video.seconds)}
       </DialogTrigger>
       {open && <HowToVideoDialog video={video} base={base} />}

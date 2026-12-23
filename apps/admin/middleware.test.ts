@@ -218,3 +218,28 @@ describe("admin middleware — store with a custom domain", () => {
     expect(res.headers.get("location") ?? "").not.toContain("admin.shop.example.com");
   });
 });
+
+describe("admin middleware — cache headers", () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it("marks the no-membership redirect to /pick-tenant as uncacheable", async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/auth/session")) {
+        return new Response(JSON.stringify({ data: { user_id: USER_ID, email: "a@b.c", tenant_id: "other-tenant" } }), { status: 200 });
+      }
+      if (url.includes("/internal/stores/by-slug/")) {
+        return new Response(JSON.stringify({ data: { tenant_id: TENANT_ID, status: "active" } }), { status: 200 });
+      }
+      if (url.includes("/auth/switch-tenant")) return new Response("{}", { status: 403 });
+      return new Response(JSON.stringify({ custom_domain: "" }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const res = await middleware(buildRequest("/dashboard"));
+    expect(res.headers.get("location")).toContain("/pick-tenant");
+    expect(res.headers.get("cache-control")).toBe("private, no-store, max-age=0");
+  });
+});

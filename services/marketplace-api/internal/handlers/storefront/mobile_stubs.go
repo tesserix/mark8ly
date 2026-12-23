@@ -86,7 +86,9 @@ func (h *OrderDetailHandler) ListOrders(c *gin.Context) {
 
 	base := h.db.WithContext(c.Request.Context()).
 		Model(&order.Order{}).
-		Where("customer_id = ? AND store_id = ? AND deleted_at IS NULL", profile.ID, store.ID)
+		Where("store_id = ? AND deleted_at IS NULL", store.ID).
+		// Their account's orders, plus guest orders placed with their sign-in email.
+		Where("customer_id = ? OR (customer_id IS NULL AND lower(customer_email) = lower(?))", profile.ID, strings.TrimSpace(profile.Email))
 
 	if err := base.Count(&total).Error; err != nil {
 		respondInternal(c, h.logger, err)

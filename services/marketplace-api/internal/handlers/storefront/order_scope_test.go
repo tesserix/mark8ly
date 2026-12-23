@@ -38,6 +38,16 @@ func TestOrderMatchesCaller(t *testing.T) {
 	if !orderMatchesCaller(noCust, "", "guest@example.com") {
 		t.Error("guest order should match by email")
 	}
+
+	// A signed-in shopper also owns guest orders placed with their sign-in email,
+	// but never an order already tied to someone else's account.
+	me := uuid.New().String()
+	if !orderMatchesCaller(noCust, me, "Guest@Example.com") {
+		t.Error("signed-in shopper should see their guest order")
+	}
+	if orderMatchesCaller(o, me, "jane@example.com") {
+		t.Error("an order owned by another account must NOT match by email")
+	}
 }
 
 func TestResolveCallerCustomer(t *testing.T) {

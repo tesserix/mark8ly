@@ -21,3 +21,8 @@ export function isJustPlaced(status: string, payment: string, shipment: string |
   const { text } = customerOrderStatus(status, payment, shipment);
   return text === "Confirmed" || text === "Awaiting payment";
 }
+
+// Only an unpaid order needs the payment box; refunded orders were paid.
+export function needsPaymentPrompt(paymentStatus: string): boolean {
+  return paymentStatus === "pending" || paymentStatus === "failed";
+}

@@ -12,6 +12,6 @@ this email and change your password — the code alone is useless without
 this message.
 
 ---
-Questions? Reply to this email or reach {{.SupportEmail}}
+Questions? Contact {{.SupportEmail}}
 
 mark8ly

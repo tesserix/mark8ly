@@ -84,6 +84,14 @@ func PlatformIdentity(from, displayName string) Identity {
 	return Identity{From: from, FromName: displayName}
 }
 
+// CanReply reports whether StoreIdentity would route Reply-To to the
+// merchant's own contact address, i.e. whether a customer's reply will be
+// read by a person rather than land in the platform's noreply box.
+func CanReply(contactEmail string) bool {
+	c := strings.TrimSpace(contactEmail)
+	return c != "" && ValidateRecipient(c) == nil
+}
+
 // StoreIdentity derives a store's customer-facing sender identity,
 // hosted on the domain of platformFrom.
 //

@@ -285,11 +285,27 @@ func (s *Service) buildInput(ctx context.Context, orderID uuid.UUID, asReceipt b
 		ItemCount:         len(items),
 		Personalisation:   s.loadPersonalisation(ctx, orderID, items),
 		Theme:             theme,
+		AlreadyShipped:    s.alreadyShipped(ctx, orderID, o.Status, o.PaymentStatus, o.FulfillmentStatus),
 	}
 	if asReceipt {
 		in.DeliveredAt = s.lookupDeliveredAt(ctx, orderID, o.UpdatedAt)
 	}
 	return in, nil
+}
+
+// alreadyShipped reports whether an invoice re-send would be stale if it
+// said "we're getting it ready": cancelled, refunded, fulfilled, or a
+// shipment is in transit / delivered. A lookup failure reads as not shipped.
+func (s *Service) alreadyShipped(ctx context.Context, orderID uuid.UUID, status, payment, fulfilment string) bool {
+	if status == string(order.OrderStatusCancelled) || status == string(order.OrderStatusFulfilled) ||
+		payment == string(order.PaymentStatusRefunded) || fulfilment == string(order.FulfillmentStatusFulfilled) {
+		return true
+	}
+	var n int64
+	err := s.db.WithContext(ctx).Table("shipments").
+		Where("order_id = ? AND status IN ?", orderID, []string{"in_transit", "out_for_delivery", "delivered"}).
+		Count(&n).Error
+	return err == nil && n > 0
 }
 
 // loadPersonalisation flattens what the buyer filled in, for the email

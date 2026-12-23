@@ -14,7 +14,7 @@
 </head>
 <body style="margin:0;padding:0;background-color:{{.Theme.ColorBackground}};font-family:{{.Theme.BodyFont}};color:{{.Theme.ColorText}};">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
-    Refund of {{.RefundAmount}} {{.CurrencyCode}} issued for order {{.OrderNumber}}.
+    Refund of {{.RefundAmount}} issued for order {{.OrderNumber}}.
   </div>
   <table width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:{{.Theme.ColorBackground}};padding:48px 16px;">
     <tr>
@@ -57,7 +57,7 @@
                 <tr>
                   <td style="padding:22px 24px;background-color:{{.Theme.ColorBackground}};border-bottom:1px solid {{.HairlineColor}};">
                     <p style="margin:0 0 4px 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:{{.MutedCopy}};font-weight:600;">Refund amount</p>
-                    <p style="margin:0;font-family:{{.Theme.HeadingFont}};font-size:26px;font-weight:600;color:{{.Theme.ColorText}};">{{.RefundAmount}} <span style="font-size:14px;font-family:{{.Theme.BodyFont}};font-weight:500;color:{{.MutedCopy}};">{{.CurrencyCode}}</span></p>
+                    <p style="margin:0;font-family:{{.Theme.HeadingFont}};font-size:26px;font-weight:600;color:{{.Theme.ColorText}};">{{.RefundAmount}}</p>
                   </td>
                 </tr>
                 <tr>
@@ -75,7 +75,7 @@
                     <table width="100%" cellspacing="0" cellpadding="0" border="0">
                       <tr>
                         <td style="font-size:13px;color:{{.MutedCopy}};">Order total</td>
-                        <td align="right" style="font-size:13px;color:{{.Theme.ColorText}};">{{.GrandTotal}} {{.CurrencyCode}}</td>
+                        <td align="right" style="font-size:13px;color:{{.Theme.ColorText}};">{{.GrandTotal}}</td>
                       </tr>
                     </table>
                   </td>
@@ -85,7 +85,7 @@
                     <table width="100%" cellspacing="0" cellpadding="0" border="0">
                       <tr>
                         <td style="font-size:13px;font-weight:600;letter-spacing:0.02em;color:{{.Theme.ColorText}};">Total refunded to date</td>
-                        <td align="right" style="font-size:13px;color:{{.Theme.ColorText}};">{{.TotalRefunded}} {{.CurrencyCode}}</td>
+                        <td align="right" style="font-size:13px;color:{{.Theme.ColorText}};">{{.TotalRefunded}}</td>
                       </tr>
                     </table>
                   </td>
@@ -115,7 +115,7 @@
           <tr>
             <td class="m8-pad" style="padding:24px 40px 36px 40px;border-top:1px solid {{.HairlineColor}};">
               <p style="margin:0;font-size:12px;line-height:1.7;color:{{.MutedCopy}};">
-                Need help? Reply to this email and someone from {{.Theme.StoreName}} will get back to you.
+                {{if .CanReply}}Need help? Reply to this email and someone from {{.Theme.StoreName}} will get back to you.{{else}}Questions about your order? Contact {{.Theme.StoreName}} through their store.{{end}}
               </p>
               {{if .Theme.FooterCopyright}}
                 <p style="margin:8px 0 0 0;font-size:11px;line-height:1.6;color:{{.FaintCopy}};">

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { View } from "react-native";
 import { Tabs, useRouter } from "expo-router";
 import * as Notifications from "expo-notifications";
@@ -17,7 +17,8 @@ import { theme } from "@/lib/theme";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: true,
     shouldSetBadge: true,
   }),
@@ -27,7 +28,6 @@ function usePushSetup() {
   const { user } = useAuth();
   const api = useStorefrontApi();
   const router = useRouter();
-  const responseListener = useRef<Notifications.Subscription>();
 
   useEffect(() => {
     // Only register once we have a customer signed in — push tokens are
@@ -45,7 +45,7 @@ function usePushSetup() {
       // Best-effort — push not being available shouldn't block the app.
     });
 
-    responseListener.current = Notifications.addNotificationResponseReceivedListener(
+    const responseListener = Notifications.addNotificationResponseReceivedListener(
       (response) => {
         const deepLink = response.notification.request.content.data?.deep_link;
         if (typeof deepLink === "string") {
@@ -54,11 +54,7 @@ function usePushSetup() {
       },
     );
 
-    return () => {
-      if (responseListener.current) {
-        Notifications.removeNotificationSubscription(responseListener.current);
-      }
-    };
+    return () => responseListener.remove();
   }, [user, api, router]);
 }
 
@@ -141,7 +137,7 @@ export default function TabsLayout() {
         name="cart"
         options={{
           title: "Cart",
-          tabBarIcon: ({ color }) => <CartIcon color={color} />,
+          tabBarIcon: ({ color }) => <CartIcon color={typeof color === "string" ? color : theme.colors.text} />,
         }}
       />
       <Tabs.Screen

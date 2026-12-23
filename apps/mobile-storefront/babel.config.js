@@ -1,7 +1,9 @@
+const { createRequire } = require("node:module");
+const expoRequire = createRequire(require.resolve("expo/package.json"));
+
 module.exports = function (api) {
   api.cache(true);
   return {
-    presets: ["babel-preset-expo"],
-    plugins: ["react-native-reanimated/plugin"],
+    presets: [expoRequire.resolve("babel-preset-expo")],
   };
 };

@@ -52,7 +52,12 @@ function wrapper({ children }: { children: React.ReactNode }) {
 describe("useProducts", () => {
   beforeEach(() => {
     __mockList.mockReset();
-    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: 0 },
+        mutations: { retry: false, gcTime: 0 },
+      },
+    });
   });
 
   it("requests page 1 at the default page size", async () => {

@@ -19,7 +19,7 @@
     "typescript": "5.9.2",
     "deepmerge": "file:./vendor/deepmerge",
     "image-size": "file:./vendor/image-size",
-    "react-native": "0.85.3",
+    "react-native": "0.88.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "decode-uri-component": "file:./vendor/decode-uri-component"
@@ -38,7 +38,9 @@
   },
   "overrides": {
     "papaparse": ">=5.7.1 <6",
-    "parse5@^8.0.1": ">=8.1.1 <9",
+    "parse5": "8.1.1",
+    "simple-plist": { "plist": "5.2.2" },
+    "css-select@^5.1.0": { "domutils": "4.1.2" },
     "@xmldom/xmldom@~0.7.7": ">=0.8.15 <0.9",
     "@xmldom/xmldom@^0.8.8": ">=0.8.15 <0.9",
     "@xmldom/xmldom@^0.9.10": ">=0.9.12 <0.10",

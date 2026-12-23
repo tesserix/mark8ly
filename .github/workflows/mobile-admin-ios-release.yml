@@ -55,6 +55,7 @@ jobs:
       # Keep the local Expo build on the same LTS as the web gates.
       # Node 22 failed to load Expo config plugins and could hang Metro.
       node_version: "26"
+      eas_cli_version: "28.5.0"
       # Apple requires the iOS 27 SDK for uploads from April 2027 (ITMS-90725).
       # GitHub serves Xcode 27 on the xcode-27 label, not macos-*.
       runner: xcode-27

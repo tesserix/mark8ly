@@ -1,27 +1,5 @@
-// getSentryExpoConfig is a thin wrapper around expo's getDefaultConfig: it
-// adds a Debug ID to the bundle so the source maps uploaded at build time can
-// be matched to the JS that actually crashed. Without it a stack trace
-// arrives as minified bundle offsets, which is no more useful than the native
-// frames Apple already gives us — i.e. the whole reason for the SDK is lost.
-//
-// Swapped by hand rather than by `npx @sentry/wizard`. The wizard rewrites
-// this file, and everything below is load-bearing: the NativeWind symlink
-// resolution, package-exports (off under SDK 56, where enabling it crashed
-// setUpDefaultReactNativeEnvironment at launch), hierarchical lookup staying
-// on (disabling it broke nested resolution outright), and the @expo/ui
-// mapping. Each was arrived at by debugging a specific failure.
+// Resolve Expo from this app even when Sentry is hoisted.
 const { getSentryExpoConfig } = require('@sentry/react-native/metro');
-
-// `getSentryExpoConfig` must be handed THIS app's `getDefaultConfig`. Left to
-// itself it does a bare `require('expo/metro-config')` from its own location,
-// and npm hoists `@sentry/react-native` to the monorepo root — where
-// mobile-storefront's Expo SDK 52 lives. Metro then transforms this app's
-// React Native 0.85 sources with the SDK 52 toolchain, whose hermes-parser
-// (0.23.1) predates Flow's `match` expression, and the bundle dies on
-// react-native/src/private/components/virtualview/VirtualView.js:119
-// with "';' expected" — a parse error in a file nobody here wrote.
-// The `require` below resolves from this directory, i.e. Expo SDK 56 and
-// hermes-parser 0.33.3.
 const { getDefaultConfig } = require('expo/metro-config');
 
 // NativeWind's tailwindcss@3 requirement is satisfied by a symlink created in
@@ -45,7 +23,6 @@ config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(monorepoRoot, 'node_modules'),
 ];
-config.resolver.unstable_enableSymlinks = true;
 // On for SDK 58: React Native 0.88 and its @react-native/* packages publish
 // entry points only through package.json exports. (Off under SDK 56, where
 // enabling it crashed setUpDefaultReactNativeEnvironment at launch.)

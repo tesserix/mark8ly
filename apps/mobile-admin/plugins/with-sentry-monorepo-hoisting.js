@@ -1,27 +1,5 @@
-// Make @sentry/react-native's podspec see THIS app's React Native.
-//
-// npm hoists `@sentry/react-native` to the monorepo root, and its podspec asks
-// node which React Native to build against:
-//
-//   rn_path = File.dirname(`node --print "require.resolve('react-native/package.json')"`)
-//
-// CocoaPods evaluates a podspec from the podspec's own directory, so that
-// resolves from the ROOT node_modules — where mobile-storefront's React Native
-// 0.76.9 lives, not this app's 0.85.3. Everything the podspec decides from the
-// version is then decided wrongly:
-//
-//   should_use_folly_flags(0.76) => true   => passes -DFOLLY_NO_CONFIG, so Folly
-//                                             stops reading its config and guesses
-//                                             at coroutine support:
-//                                             'folly/coro/Coroutine.h' file not found
-//   is_new_hermes_runtime(0.76)  => false  => compiles the pre-0.81 Hermes API:
-//                                             no member named 'enableSamplingProfiler'
-//                                             in 'facebook::hermes::HermesRuntime'
-//
-// Both surfaced as ** ARCHIVE FAILED ** inside RNSentry, naming Sentry and
-// Hermes and Folly — none of which is the actual problem. This is the same
-// hoisting bug that broke the Metro bundle (#943) and the jest resolver seven
-// times before that; it is the first instance to reach CocoaPods.
+// Resolve React Native from the app even if Sentry is hoisted elsewhere.
+// A mismatch previously selected incompatible Folly and Hermes APIs.
 //
 // `sentry_utils.rb` documents REACT_NATIVE_NODE_MODULES_DIR as the override, so
 // set it in the Podfile — which CocoaPods evaluates before it resolves any

@@ -29,7 +29,12 @@ jest.mock("@/lib/api-client", () => {
 const { __getTenant } = require("@/lib/api-client") as { __getTenant: jest.Mock };
 
 function wrapper({ children }: { children: React.ReactNode }) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
   return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 }
 

@@ -44,7 +44,7 @@ export default function OrdersScreen() {
         ItemSeparatorComponent={() => <View style={{ height: theme.spacing.sm }} />}
         contentContainerStyle={styles.list}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={theme.colors.text} />
+          <RefreshControl refreshing={isRefetching} onRefresh={async () => { await refetch(); }} tintColor={theme.colors.text} />
         }
         ListEmptyComponent={
           isLoading ? (

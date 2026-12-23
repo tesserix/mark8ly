@@ -43,7 +43,12 @@ const { __mockSignOut, __mockRefreshToken } = require("@repo/mobile-shared/auth/
 };
 
 function wrapper({ children }: { children: React.ReactNode }) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
   return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 }
 

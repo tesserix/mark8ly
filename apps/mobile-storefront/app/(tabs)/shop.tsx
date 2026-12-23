@@ -84,7 +84,7 @@ export default function ShopScreen() {
         refreshControl={
           <RefreshControl
             refreshing={products.isRefetching}
-            onRefresh={products.refetch}
+            onRefresh={async () => { await products.refetch(); }}
             tintColor={theme.colors.text}
           />
         }

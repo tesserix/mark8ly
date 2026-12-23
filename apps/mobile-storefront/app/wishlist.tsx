@@ -53,7 +53,7 @@ export default function WishlistScreen() {
         ItemSeparatorComponent={() => <Hairline inset={88 + theme.spacing.lg * 2} />}
         contentContainerStyle={styles.list}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={theme.colors.text} />
+          <RefreshControl refreshing={isRefetching} onRefresh={async () => { await refetch(); }} tintColor={theme.colors.text} />
         }
         ListEmptyComponent={
           isLoading ? (

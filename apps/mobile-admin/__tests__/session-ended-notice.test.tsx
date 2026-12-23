@@ -53,7 +53,12 @@ jest.mock("@repo/mobile-shared/config/env", () => ({
 const mem = (jest.requireMock("expo-secure-store") as { __mem: Record<string, string> }).__mem;
 
 function wrapper({ children }: { children: React.ReactNode }) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
   return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 }
 

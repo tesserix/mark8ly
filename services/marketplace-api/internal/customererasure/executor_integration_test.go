@@ -39,6 +39,10 @@ type customer struct {
 	auditID    uuid.UUID
 	cartID     uuid.UUID
 	outboxID   uuid.UUID
+	// Back-in-stock signups (000217): one made signed in, one made as a
+	// guest with the same address in another case.
+	notifyID      uuid.UUID
+	guestNotifyID uuid.UUID
 }
 
 type fixture struct {
@@ -122,6 +126,7 @@ func seedCustomer(t *testing.T, db *gorm.DB, tenantID, storeID, productID uuid.U
 		profileID: uuid.New(), addressID: uuid.New(), wishlist: uuid.New(),
 		reviewID: uuid.New(), mediaID: uuid.New(), orderID: uuid.New(), emailSend: uuid.New(),
 		shipmentID: uuid.New(), auditID: uuid.New(), cartID: uuid.New(), outboxID: uuid.New(),
+		notifyID: uuid.New(), guestNotifyID: uuid.New(),
 	}
 
 	exec := func(sql string, args ...any) {
@@ -194,6 +199,13 @@ func seedCustomer(t *testing.T, db *gorm.DB, tenantID, storeID, productID uuid.U
 	exec(`INSERT INTO outbox_events (id, tenant_id, aggregate, aggregate_id, event_type, payload)
 	      VALUES (?, ?, 'abandoned_cart', ?, 'abandoned_cart.recovery_email', ?::jsonb)`,
 		c.outboxID, tenantID, c.cartID, outboxPayloadJSON(storeID, c.cartID, email))
+
+	exec(`INSERT INTO product_notify_subscriptions (id, tenant_id, store_slug, store_id, customer_id, product_id, email, notify_type)
+	      VALUES (?, ?, 'slug', ?, ?, ?, ?, 'back_in_stock')`,
+		c.notifyID, tenantID, storeID, c.profileID, productID, email)
+	exec(`INSERT INTO product_notify_subscriptions (id, tenant_id, store_slug, store_id, product_id, variant_id, email, notify_type)
+	      VALUES (?, ?, 'slug', ?, ?, ?, ?, 'back_in_stock')`,
+		c.guestNotifyID, tenantID, storeID, productID, uuid.New(), strings.ToUpper(email))
 
 	return c
 }
@@ -273,6 +285,8 @@ func TestProcess_DeletesWhatServesOnlyTheCustomer(t *testing.T) {
 	require.Zero(t, count(t, f.db, `SELECT count(*) FROM wishlists WHERE id = ?`, f.subject.wishlist))
 	require.Zero(t, count(t, f.db, `SELECT count(*) FROM review_media WHERE id = ?`, f.subject.mediaID))
 	require.Zero(t, count(t, f.db, `SELECT count(*) FROM email_sends WHERE id = ?`, f.subject.emailSend))
+	require.Zero(t, count(t, f.db, `SELECT count(*) FROM product_notify_subscriptions WHERE id IN (?, ?)`,
+		f.subject.notifyID, f.subject.guestNotifyID), "the guest signup goes too, found by address")
 }
 
 // TestProcess_KeepsTheFinancialRecordAndAnonymisesIt is the ANONYMISE half:
@@ -382,6 +396,7 @@ func assertCustomerIntact(t *testing.T, db *gorm.DB, c customer) {
 	require.EqualValues(t, 1, count(t, db, `SELECT count(*) FROM wishlists WHERE id = ?`, c.wishlist))
 	require.EqualValues(t, 1, count(t, db, `SELECT count(*) FROM review_media WHERE id = ?`, c.mediaID))
 	require.EqualValues(t, 1, count(t, db, `SELECT count(*) FROM email_sends WHERE id = ? AND recipient = ?`, c.emailSend, c.email))
+	require.EqualValues(t, 2, count(t, db, `SELECT count(*) FROM product_notify_subscriptions WHERE id IN (?, ?)`, c.notifyID, c.guestNotifyID))
 	require.EqualValues(t, 1, count(t, db,
 		`SELECT count(*) FROM reviews WHERE id = ? AND customer_email = ? AND customer_name = ? AND customer_profile_id = ?`,
 		c.reviewID, c.email, c.name, c.profileID))

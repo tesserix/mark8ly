@@ -114,10 +114,10 @@ export function VariantSelector({
                 <button
                   key={v.value}
                   type="button"
+                  // Sold-out values stay selectable so the shopper can ask
+                  // to be told when that one is back (F59).
                   onClick={() => handleSelect(opt.name, v.value)}
-                  disabled={unavailable}
                   aria-pressed={isSelected}
-                  aria-disabled={unavailable || undefined}
                   aria-label={
                     unavailable
                       ? `${opt.name} ${v.value}, out of stock`
@@ -131,7 +131,7 @@ export function VariantSelector({
                       ? "border-[color:var(--storefront-text,var(--ink-900))] bg-[color:var(--storefront-accent,var(--ink-900))] text-[color:var(--storefront-on-accent,var(--paper-200))]"
                       : available
                         ? "border-[color:var(--storefront-text,var(--ink-900))]/20 text-[color:var(--storefront-text,var(--ink-900))] hover:border-[color:var(--storefront-text,var(--ink-900))]/50"
-                        : "border-[color:var(--storefront-text,var(--ink-900))]/10 text-[color:var(--storefront-text,var(--ink-900))]/50 line-through cursor-not-allowed",
+                        : "border-[color:var(--storefront-text,var(--ink-900))]/10 text-[color:var(--storefront-text,var(--ink-900))]/50 line-through",
                   ].join(" ")}
                 >
                   <span aria-hidden={unavailable ? "true" : undefined}>{v.value}</span>

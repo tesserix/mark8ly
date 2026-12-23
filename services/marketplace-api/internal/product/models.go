@@ -167,6 +167,15 @@ type Variant struct {
 
 func (Variant) TableName() string { return "product_variants" }
 
+// InStock is the storefront's one sellable-stock rule: the product page
+// disables add-to-cart and marks an option sold out when it is false.
+// InStockSQL is the same rule for queries over product_variants; change both
+// together.
+func (v Variant) InStock() bool { return v.InventoryQuantity > 0 }
+
+// InStockSQL is InStock as a condition on a product_variants alias.
+func InStockSQL(alias string) string { return alias + ".inventory_quantity > 0" }
+
 // VariantOptionValue joins a variant to one option value. The pair
 // (variant_id, option_value_id) is the primary key.
 type VariantOptionValue struct {

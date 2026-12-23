@@ -56,7 +56,9 @@ type Deps struct {
 	// P11 — GDPR customer portal (unauth order history + erasure request).
 	CustomerPortalHandler *customerportal.Handler
 	ReceiptsHandler       *ReceiptsHandler
-	Logger                *slog.Logger
+	// F59 — web "Notify me when it's back".
+	NotifyMeHandler *NotifyMeHandler
+	Logger          *slog.Logger
 }
 
 // CountryLister is satisfied by country.Handler.ListSupported.
@@ -222,6 +224,14 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 			group.POST("/products/:handle/reviews-guest",
 				ratelimit.PerIP(0.083, 5), // ~5 req/min
 				deps.ReviewsHandler.SubmitGuestReview)
+		}
+
+		// Back-in-stock signup (F59). Public like guest reviews, and
+		// limited the same way: each call stores an address.
+		if deps.NotifyMeHandler != nil {
+			group.POST("/products/:handle/notify-me",
+				ratelimit.PerIP(0.083, 5), // ~5 req/min
+				deps.NotifyMeHandler.SubscribeWeb)
 		}
 
 		group.GET("/ordering-status", OrdersStatus(deps.OrdersGate, deps.Logger))

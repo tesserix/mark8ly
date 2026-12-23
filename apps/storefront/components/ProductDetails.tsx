@@ -14,6 +14,7 @@ import type {
 } from "@/lib/api/marketplace-api";
 import { VariantSelector } from "./VariantSelector";
 import { AddToCartButton } from "./AddToCartButton";
+import { NotifyMeForm } from "./NotifyMeForm";
 import { PersonalisationForm } from "./personalisation/PersonalisationForm";
 import {
   toCartPersonalisation,
@@ -192,6 +193,10 @@ export function ProductDetails({ product, storeSlug }: ProductDetailsProps) {
             : undefined
         }
       />
+
+      {selectedVariant && !selectedVariant.in_stock && (
+        <NotifyMeForm key={selectedVariant.id} handle={product.handle} variantId={selectedVariant.id} />
+      )}
 
       {product.categories.length > 0 && (
         <footer className="border-t border-[color:var(--storefront-text,var(--ink-900))]/10 pt-6">

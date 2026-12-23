@@ -1,0 +1,10 @@
+{{.Theme.StoreName}}
+
+{{.Title}} is back in stock.
+{{if .Option}}{{.Option}}
+{{end}}{{.Price}}
+{{if .ProductURL}}
+View it now: {{.ProductURL}}
+{{end}}
+---
+You're getting this because you asked to be told when this was back. We won't email you about it again.

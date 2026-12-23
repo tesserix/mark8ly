@@ -26,9 +26,7 @@ function statusBadge(status: AdminCoupon["status"]) {
   const dotClass =
     status === "active"
       ? "bg-[color:var(--moss-700)]"
-      : status === "expired"
-        ? "bg-[color:var(--signal)]"
-        : "bg-[color:var(--ink-900)] opacity-40";
+      : "bg-[color:var(--ink-900)] opacity-40"; // expired, used up or off: finished, not an error
   const label = status.charAt(0).toUpperCase() + status.slice(1);
   return (
     <span className="inline-flex items-center gap-2 text-sm text-foreground">

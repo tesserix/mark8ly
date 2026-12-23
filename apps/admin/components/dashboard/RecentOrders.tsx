@@ -1,28 +1,14 @@
 "use client";
 
+import { OrderStatusBadge } from "@/components/orders/OrderStatusBadges";
 import Link from "next/link";
 
-import type { RecentOrder, OrderStatus } from "@/lib/api/marketplace-api";
+import type { RecentOrder } from "@/lib/api/marketplace-api";
 import { formatMoney, timeAgo } from "@/lib/format";
 
 interface RecentOrdersProps {
   orders: RecentOrder[];
   currencyCode: string;
-}
-
-function statusBadge(status: OrderStatus): string {
-  switch (status) {
-    case "pending":
-      return "bg-[color:var(--ink-900)]/10 text-foreground-secondary";
-    case "confirmed":
-      return "bg-[color:var(--accent-tint)] text-[color:var(--moss-700)]";
-    case "fulfilled":
-      return "bg-[color:var(--moss-700)] text-[color:var(--primary-foreground)]";
-    case "cancelled":
-      return "bg-[color:var(--signal)]/10 text-[color:var(--signal)]";
-    default:
-      return "bg-[color:var(--ink-900)]/10 text-foreground-secondary";
-  }
 }
 
 export function RecentOrders({ orders, currencyCode }: RecentOrdersProps) {
@@ -54,11 +40,7 @@ export function RecentOrders({ orders, currencyCode }: RecentOrdersProps) {
                     <span className="font-mono text-sm font-medium tabular-nums text-foreground">
                       {order.order_number}
                     </span>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${statusBadge(order.status)}`}
-                    >
-                      {order.status}
-                    </span>
+                    <OrderStatusBadge status={order.status} className="text-[11px]" />
                   </div>
                   <p className="mt-0.5 truncate text-sm text-foreground-secondary">
                     {order.customer_email || "In-store sale"}

@@ -41,7 +41,7 @@ function storefrontKey(): string {
 }
 
 // The same plain-language status the order page shows ("Delivered",
-// "Partly refunded"), not the order's internal one.
+// "Partially refunded"), not the order's internal one.
 function orderStatus(o: OrderSummary) {
   return customerOrderStatus(o.status, o.payment_status, o.shipment_status ?? null);
 }

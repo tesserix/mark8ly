@@ -18,10 +18,8 @@ function statusBadge(status: string) {
     status === "active"
       ? "bg-[color:var(--moss-700)]"
       : status === "pending"
-        ? "border border-[color:var(--moss-700)] bg-transparent"
-        : status === "refunded"
-          ? "bg-[color:var(--signal)]"
-          : status === "depleted" || status === "disabled"
+        ? "border border-[color:var(--ink-900)]/60 bg-transparent"
+        : status === "refunded" || status === "depleted" || status === "disabled"
             ? "bg-[color:var(--ink-900)] opacity-40"
             : "border border-[color:var(--ink-900)]/25 bg-transparent";
   const label = status.charAt(0).toUpperCase() + status.slice(1);

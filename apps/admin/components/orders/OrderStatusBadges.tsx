@@ -29,7 +29,7 @@ const VARIANT_CLASS: Record<Variant, string> = {
   between:
     "border border-[color:var(--moss-700)] bg-transparent",
   closed: "bg-[color:var(--ink-900)] opacity-40",
-  warn: "bg-[color:var(--signal)]",
+  warn: "bg-[color:var(--danger)]",
 };
 
 interface BadgeProps {

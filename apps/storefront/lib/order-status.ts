@@ -7,7 +7,7 @@ export function customerOrderStatus(
 ): { text: string; tone: "success" | "warning" | "neutral" } {
   if (status === "cancelled") return { text: "Cancelled", tone: "neutral" };
   if (payment === "refunded") return { text: "Refunded", tone: "neutral" };
-  if (payment === "partially_refunded") return { text: "Partly refunded", tone: "neutral" };
+  if (payment === "partially_refunded") return { text: "Partially refunded", tone: "neutral" };
   if (payment === "pending") return { text: "Awaiting payment", tone: "warning" };
   if (shipment === "delivered") return { text: "Delivered", tone: "success" };
   if (shipment === "exception") return { text: "Delivery problem", tone: "warning" };

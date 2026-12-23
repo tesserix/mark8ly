@@ -3,6 +3,7 @@
 // /orders/[id] page but rendered inside the account shell and with
 // "Back to orders" nav instead of the store header.
 
+import { StatusChip } from "@/components/ui/StatusChip";
 import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -79,7 +80,10 @@ export default async function AccountOrderPage({ params }: PageProps) {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge {...customerOrderStatus(order.status, order.payment_status, order.shipment?.status ?? null)} />
+          {(() => {
+            const st = customerOrderStatus(order.status, order.payment_status, order.shipment?.status ?? null);
+            return <StatusChip tone={st.tone} size="md" withDot>{st.text}</StatusChip>;
+          })()}
           {order.payment_status === "paid" && order.status !== "cancelled" && (
             <span className="text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-60">Paid</span>
           )}
@@ -261,35 +265,6 @@ function DocumentsSection({
   );
 }
 
-function StatusBadge({ text, tone }: { text: string; tone: "success" | "warning" | "neutral" }) {
-  const toneStyle =
-    tone === "success"
-      ? {
-          color: "var(--storefront-success)",
-          backgroundColor: "var(--storefront-success-bg)",
-          borderColor: "var(--storefront-success-border)",
-        }
-      : tone === "warning"
-        ? {
-            color: "var(--storefront-warning)",
-            backgroundColor: "var(--storefront-warning-bg)",
-            borderColor: "var(--storefront-warning-border)",
-          }
-        : {
-            color: "var(--storefront-text, var(--ink-900))",
-            backgroundColor: "var(--storefront-neutral-bg)",
-            borderColor: "var(--storefront-neutral-border)",
-          };
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
-      style={toneStyle}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-      {text}
-    </span>
-  );
-}
 
 function OrderItemRow({ item }: { item: OrderItem }) {
   return (

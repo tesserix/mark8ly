@@ -1,5 +1,6 @@
 "use client";
 
+import { statusLabel } from "@repo/ui/status-label";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Ban } from "lucide-react";
@@ -84,7 +85,7 @@ export function CsvJobProgress({
             statusColor(job.status),
           ].join(" ")}
         >
-          {job.status}
+          {statusLabel(job.status)}
         </span>
         {canCancel && (
           <button

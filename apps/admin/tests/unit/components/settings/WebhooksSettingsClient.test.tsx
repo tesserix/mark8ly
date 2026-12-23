@@ -198,15 +198,15 @@ describe("WebhooksSettingsClient — deliveries", () => {
     render(<WebhooksSettingsClient webhooks={[webhook()]} editable />);
     await user.click(screen.getByRole("button", { name: /deliveries/i }));
 
-    const delivered = (await screen.findByText("delivered")).closest("li") as HTMLElement;
+    const delivered = (await screen.findByText("Delivered")).closest("li") as HTMLElement;
     expect(within(delivered).getByText(/200/)).toBeInTheDocument();
     expect(within(delivered).queryByRole("button", { name: "Replay" })).not.toBeInTheDocument();
 
-    const failed = screen.getByText("failed").closest("li") as HTMLElement;
+    const failed = screen.getByText("Failed").closest("li") as HTMLElement;
     expect(within(failed).getByText(/500/)).toBeInTheDocument();
     expect(within(failed).getByRole("button", { name: "Replay" })).toBeInTheDocument();
 
-    const pending = screen.getByText("pending").closest("li") as HTMLElement;
+    const pending = screen.getByText("Pending").closest("li") as HTMLElement;
     expect(within(pending).queryByRole("button", { name: "Replay" })).not.toBeInTheDocument();
   });
 

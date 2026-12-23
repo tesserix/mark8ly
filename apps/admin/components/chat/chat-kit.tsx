@@ -69,7 +69,7 @@ export type Presence = "online" | "away" | "offline";
 export function PresenceDot({ state, label }: { state: Presence; label?: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-foreground/60">
-      <span aria-hidden className={cx("size-2 rounded-full", state === "online" && "bg-emerald-500", state === "away" && "bg-amber-500", state === "offline" && "bg-foreground/30")} />
+      <span aria-hidden className={cx("size-2 rounded-full", state === "online" && "bg-[color:var(--moss-700)]", state === "away" && "bg-[color:var(--warning)]", state === "offline" && "bg-foreground/30")} />
       {label ?? (state === "online" ? "Online" : state === "away" ? "Away" : "Offline")}
     </span>
   );
@@ -115,7 +115,7 @@ function FileChip({ file, own, onOpen }: { file: ChatFile; own: boolean; onOpen?
         open ? "hover:opacity-80" : "cursor-default opacity-80",
       )}
     >
-      {file.status === "blocked" || file.status === "rejected" ? <ShieldAlert className="size-4 shrink-0 text-red-500" /> : file.status === "clean" ? <Icon className="size-4 shrink-0" /> : <Loader2 className="size-4 shrink-0 animate-spin" />}
+      {file.status === "blocked" || file.status === "rejected" ? <ShieldAlert className="size-4 shrink-0 text-[color:var(--danger)]" /> : file.status === "clean" ? <Icon className="size-4 shrink-0" /> : <Loader2 className="size-4 shrink-0 animate-spin" />}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{file.filename}</span>
         <span className="block opacity-70">{note}</span>
@@ -175,7 +175,7 @@ export function MessageList({ messages, typingLabel, empty, className, onOpenFil
                     className={cx(
                       "whitespace-pre-wrap break-words px-3.5 py-2 text-sm leading-relaxed shadow-xs",
                       m.kind === "own" ? "rounded-2xl rounded-br-md bg-foreground text-background" : "rounded-2xl rounded-bl-md bg-foreground/[0.06] text-foreground",
-                      m.status === "failed" && "ring-1 ring-red-500/60",
+                      m.status === "failed" && "ring-1 ring-[color:var(--danger)]/60",
                     )}
                   >
                     {m.body}
@@ -188,7 +188,7 @@ export function MessageList({ messages, typingLabel, empty, className, onOpenFil
                   <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-foreground/40">
                     {formatTime(m.at)}
                     <StatusMark status={m.status} />
-                    {m.status === "failed" && <span className="text-red-600">Not sent</span>}
+                    {m.status === "failed" && <span className="text-[color:var(--danger)]">Not sent</span>}
                   </span>
                 </div>
               </div>
@@ -224,8 +224,8 @@ export function Composer({
       {pending && pending.length > 0 && (
         <ul className="mb-2 flex flex-wrap gap-2" aria-label="Attachments">
           {pending.map((f) => (
-            <li key={f.key} className={cx("flex max-w-56 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs", f.state === "failed" ? "border-red-500/50 text-red-700" : "border-border")}>
-              {f.state === "failed" ? <AlertCircle className="size-3.5 shrink-0" /> : f.state === "ready" ? <Check className="size-3.5 shrink-0 text-emerald-600" /> : <Loader2 className="size-3.5 shrink-0 animate-spin" />}
+            <li key={f.key} className={cx("flex max-w-56 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs", f.state === "failed" ? "border-[color:var(--danger)]/50 text-[color:var(--danger)]" : "border-border")}>
+              {f.state === "failed" ? <AlertCircle className="size-3.5 shrink-0" /> : f.state === "ready" ? <Check className="size-3.5 shrink-0 text-[color:var(--moss-700)]" /> : <Loader2 className="size-3.5 shrink-0 animate-spin" />}
               <span className="min-w-0">
                 <span className="block truncate">{f.filename}</span>
                 <span className="block text-[11px] opacity-60">{f.state === "failed" ? f.error : f.state === "uploading" ? "Uploading…" : f.state === "checking" ? "Checking…" : formatSize(f.sizeBytes)}</span>
@@ -300,7 +300,7 @@ export function ChatFrame({ header, banner, children, footer, className }: { hea
 
 export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
   return (
-    <div role="status" className={cx("px-4 py-2 text-xs sm:px-6", tone === "warn" ? "bg-amber-500/10 text-amber-800" : "bg-foreground/[0.04] text-foreground/70")}>
+    <div role="status" className={cx("px-4 py-2 text-xs sm:px-6", tone === "warn" ? "bg-[color:var(--warning)]/10 text-[color:var(--warning)]" : "bg-foreground/[0.04] text-foreground/70")}>
       {children}
     </div>
   );

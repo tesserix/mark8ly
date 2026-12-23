@@ -213,9 +213,16 @@ export async function deleteCampaign(
 export const NO_RECIPIENTS_MESSAGE =
   "No customers in this audience have opted in to marketing emails yet, so there's no one to send to.";
 
+export const NO_CONTACT_EMAIL_MESSAGE =
+  "Add a support email in Settings → Branding first, so customers' replies to this campaign reach you.";
+
+const REFUSALS = new Set([NO_RECIPIENTS_MESSAGE, NO_CONTACT_EMAIL_MESSAGE]);
+
 async function refusalMessage(res: Response): Promise<string | null> {
   const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  return body?.error === "campaign_no_recipients" ? NO_RECIPIENTS_MESSAGE : null;
+  if (body?.error === "campaign_no_recipients") return NO_RECIPIENTS_MESSAGE;
+  if (body?.error === "campaign_no_contact_email") return NO_CONTACT_EMAIL_MESSAGE;
+  return null;
 }
 
 export async function sendCampaign(
@@ -236,7 +243,7 @@ export async function sendCampaign(
     }
     return (await res.json()) as { data: AdminCampaign };
   } catch (err) {
-    if (err instanceof Error && err.message === NO_RECIPIENTS_MESSAGE) throw err;
+    if (err instanceof Error && REFUSALS.has(err.message)) throw err;
     return null;
   }
 }
@@ -261,7 +268,7 @@ export async function scheduleCampaign(
     }
     return (await res.json()) as { data: AdminCampaign };
   } catch (err) {
-    if (err instanceof Error && err.message === NO_RECIPIENTS_MESSAGE) throw err;
+    if (err instanceof Error && REFUSALS.has(err.message)) throw err;
     return null;
   }
 }

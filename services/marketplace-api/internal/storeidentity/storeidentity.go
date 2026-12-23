@@ -37,6 +37,18 @@ type Store struct {
 	// ContactEmail is store_branding.support_email, empty when the
 	// merchant has set none or has no branding row at all.
 	ContactEmail string
+	// OwnerEmail is the tenant owner's sign-in address, empty when unknown.
+	OwnerEmail string
+}
+
+// ReplyTo is where a shopper's reply to an order email should go: the
+// store's contact email, else the owner's sign-in email, so a reply
+// never lands in the platform's unattended sending box.
+func (s Store) ReplyTo() string {
+	if s.ContactEmail != "" {
+		return s.ContactEmail
+	}
+	return s.OwnerEmail
 }
 
 // Loader resolves a store id to its public identity. An interface so
@@ -64,9 +76,11 @@ func (l *DBLoader) Load(ctx context.Context, storeID uuid.UUID) (Store, error) {
 		SELECT s.tenant_id      AS tenant_id,
 		       s.name           AS name,
 		       s.slug           AS slug,
-		       COALESCE(sb.support_email, '') AS contact_email
+		       COALESCE(sb.support_email, '') AS contact_email,
+		       COALESCE(t.owner_email, '')    AS owner_email
 		FROM stores s
 		LEFT JOIN store_branding sb ON sb.store_id = s.id
+		LEFT JOIN platform.tenants t ON t.id = s.tenant_id
 		WHERE s.id = ?
 		LIMIT 1`, storeID).Scan(&s).Error
 	if err != nil {

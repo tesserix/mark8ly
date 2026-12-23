@@ -62,15 +62,16 @@ var codeStatus = map[apperrors.Code]int{
 	apperrors.CodeLoyaltyNotEnrolled:        http.StatusBadRequest,
 
 	// Campaign M4.
-	apperrors.CodeCampaignNotFound:     http.StatusNotFound,
-	apperrors.CodeCampaignNotDraft:     http.StatusConflict,
-	apperrors.CodeCampaignNotSending:   http.StatusConflict,
-	apperrors.CodeCampaignNotPaused:    http.StatusConflict,
-	apperrors.CodeSegmentNotFound:      http.StatusNotFound,
-	apperrors.CodeSegmentInvalidRules:  http.StatusBadRequest,
-	apperrors.CodeCampaignNoRecipients: http.StatusUnprocessableEntity,
-	apperrors.CodeCampaignSchedulePast: http.StatusUnprocessableEntity,
-	apperrors.CodeSegmentInUse:         http.StatusConflict,
+	apperrors.CodeCampaignNotFound:       http.StatusNotFound,
+	apperrors.CodeCampaignNotDraft:       http.StatusConflict,
+	apperrors.CodeCampaignNotSending:     http.StatusConflict,
+	apperrors.CodeCampaignNotPaused:      http.StatusConflict,
+	apperrors.CodeSegmentNotFound:        http.StatusNotFound,
+	apperrors.CodeSegmentInvalidRules:    http.StatusBadRequest,
+	apperrors.CodeCampaignNoRecipients:   http.StatusUnprocessableEntity,
+	apperrors.CodeCampaignSchedulePast:   http.StatusUnprocessableEntity,
+	apperrors.CodeCampaignNoContactEmail: http.StatusUnprocessableEntity,
+	apperrors.CodeSegmentInUse:           http.StatusConflict,
 
 	// Warehouses — #177 PR 5b.
 	apperrors.CodeWarehouseNameTaken: http.StatusConflict,

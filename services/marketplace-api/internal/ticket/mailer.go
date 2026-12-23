@@ -162,7 +162,7 @@ func (m *EmailNotifier) send(ctx context.Context, t *Ticket, subject, body, kind
 			identity = email.StoreIdentity(m.from, email.StoreSender{
 				Name:         store.Name,
 				Slug:         store.Slug,
-				ContactEmail: store.ContactEmail,
+				ContactEmail: store.ReplyTo(),
 			})
 		}
 	}

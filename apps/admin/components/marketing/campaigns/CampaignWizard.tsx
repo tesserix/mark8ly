@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { recipientCount } from "@/lib/recipient-count";
 import { Fragment, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -73,6 +74,8 @@ const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
 interface CampaignWizardProps {
   storeId: string;
   segments: AdminSegment[];
+  /** The store's support email; "" when unset, null when it couldn't be loaded. */
+  replyTo?: string | null;
 }
 
 type ScheduleMode = "now" | "later";
@@ -82,6 +85,7 @@ type ScheduleMode = "now" | "later";
 export function CampaignWizard({
   storeId,
   segments,
+  replyTo = null,
 }: CampaignWizardProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -115,8 +119,11 @@ export function CampaignWizard({
 
   const canProceedStep1 = name.trim().length > 0;
   const canProceedStep2 = subject.trim().length > 0 && content.trim().length > 0;
+  // No support email: the server refuses the send, so don't offer it.
+  const needsReplyTo = replyTo === "";
   const canSubmit =
-    scheduleMode === "now" || (scheduleMode === "later" && scheduledAt.length > 0);
+    !needsReplyTo &&
+    (scheduleMode === "now" || (scheduleMode === "later" && scheduledAt.length > 0));
 
   const handleSubmit = useCallback(
     async (mode: "draft" | "send" | "schedule") => {
@@ -427,6 +434,19 @@ export function CampaignWizard({
               <span className="font-medium text-ink-700">Subject:</span>{" "}
               {subject}
             </p>
+            {replyTo ? (
+              <p className="text-sm text-ink-500">
+                <span className="font-medium text-ink-700">Replies go to:</span>{" "}
+                {replyTo}
+              </p>
+            ) : replyTo === "" ? (
+              <p role="alert" className="text-sm text-[color:var(--signal)]">
+                Add a support email before sending, so customers&apos; replies reach you.{" "}
+                <Link href="/settings/themes?tab=identity" className="underline underline-offset-2">
+                  Add support email
+                </Link>
+              </p>
+            ) : null}
           </div>
 
           {/* Storefront display */}
@@ -544,7 +564,7 @@ export function CampaignWizard({
               ) : (
                 <button
                   onClick={() => setShowSendDialog(true)}
-                  disabled={submitting}
+                  disabled={submitting || needsReplyTo}
                   className="inline-flex items-center gap-2 rounded-md bg-ink-900 px-4 py-2 text-sm font-medium text-paper-200 transition hover:bg-ink-800 disabled:opacity-50"
                 >
                   Send now

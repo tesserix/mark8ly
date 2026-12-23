@@ -2329,7 +2329,7 @@ func (h *ShipmentsHandler) EmailLabel(c *gin.Context) {
 		TenantID:          store.TenantID,
 		StoreName:         store.Name,
 		StoreSlug:         store.Slug,
-		StoreContactEmail: store.ContactEmail,
+		StoreContactEmail: store.ReplyTo(),
 		OrderNumber:       meta.OrderNumber,
 		Carrier:           rec.Carrier,
 		TrackingNumber:    rec.TrackingNumber,

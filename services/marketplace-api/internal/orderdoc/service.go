@@ -275,7 +275,7 @@ func (s *Service) buildInput(ctx context.Context, orderID uuid.UUID, asReceipt b
 		StoreSlug:      store.Slug,
 		// Feeds the customer-facing Reply-To (#718); empty is fine and
 		// falls back to the platform address.
-		StoreContactEmail: store.ContactEmail,
+		StoreContactEmail: store.ReplyTo(),
 		OrderNumber:       o.OrderNumber,
 		OrderURL:          orderURL,
 		DocumentURL:       documentURL,

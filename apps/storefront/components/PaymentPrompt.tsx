@@ -1,5 +1,7 @@
 "use client";
 
+import { needsPaymentPrompt } from "@/lib/order-status";
+
 // Client island rendered inside the (server) /orders/[id] page. When
 // the order is still pending and the storefront stashed a payment
 // context for it on the checkout page, this component:
@@ -59,7 +61,9 @@ export function PaymentPrompt({ orderId, paymentStatus, storeName }: Props) {
     }
   }, [orderId]);
 
-  if (paymentStatus === "paid" || paymentStatus === "captured") return null;
+  // Only an unpaid order needs this box. Refunded or partially refunded
+  // orders were paid, so "we're confirming your payment" would be wrong.
+  if (!needsPaymentPrompt(paymentStatus)) return null;
 
   // Hosted-checkout providers (Stripe) bring the buyer back here from
   // an off-domain payment page. Payment is captured asynchronously via

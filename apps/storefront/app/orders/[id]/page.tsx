@@ -93,11 +93,13 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
           </Link>
         </div>
 
-        <PaymentPrompt
-          orderId={order.id}
-          paymentStatus={order.payment_status}
-          storeName={store?.name ?? ""}
-        />
+        {order.status !== "cancelled" && (
+          <PaymentPrompt
+            orderId={order.id}
+            paymentStatus={order.payment_status}
+            storeName={store?.name ?? ""}
+          />
+        )}
 
         <OrderTimeline
           orderId={order.id}

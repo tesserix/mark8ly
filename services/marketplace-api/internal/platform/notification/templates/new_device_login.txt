@@ -15,6 +15,6 @@ If it wasn't, change your password now and sign out every other device:
    {{.SecureURL}}
 
 ---
-Questions? Reply to this email or reach {{.SupportEmail}}
+Questions? Contact {{.SupportEmail}}
 
 mark8ly

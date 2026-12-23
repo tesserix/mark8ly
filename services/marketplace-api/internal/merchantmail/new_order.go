@@ -4,6 +4,7 @@ package merchantmail
 
 import (
 	"context"
+	"github.com/mark8ly/marketplace-api/pkg/money"
 	"log/slog"
 	"strings"
 
@@ -67,7 +68,7 @@ func (m *NewOrderMailer) MailNotification(ctx context.Context, n *notification.N
 		"tenant_id":    n.TenantID.String(),
 		"store_name":   f.StoreName,
 		"order_number": f.OrderNumber,
-		"order_total":  f.CurrencyCode + " " + f.GrandTotal.StringFixed(2),
+		"order_total":  money.Format(f.GrandTotal, f.CurrencyCode),
 		"order_url":    m.orderURL(f.Slug, n.ResourceID.String()),
 	}
 	if err := m.mail.Send(ctx, email.TemplateNewOrder, *f.Email, data); err != nil {

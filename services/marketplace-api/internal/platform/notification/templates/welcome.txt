@@ -12,6 +12,6 @@ Your store {{.BusinessName}} is ready. Here are the best next steps:
    {{.StorefrontURL}}
 
 ---
-Questions? Reply to this email or contact {{.SupportEmail}}
+Questions? Contact {{.SupportEmail}}
 
 mark8ly

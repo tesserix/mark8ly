@@ -18,6 +18,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/giftcard"
 	"github.com/mark8ly/marketplace-api/internal/product"
+	"github.com/mark8ly/marketplace-api/pkg/money"
 )
 
 // SweepBatch caps how many signups one run claims.
@@ -169,7 +170,7 @@ func (s *Sweeper) send(ctx context.Context, r claimed, theme giftcard.GiftCardEm
 	data := mailData{
 		Title:          d.Title,
 		Option:         d.Option,
-		Price:          d.Price.StringFixed(2) + " " + d.CurrencyCode,
+		Price:          money.Format(d.Price, d.CurrencyCode),
 		ProductURL:     productURL,
 		Theme:          theme.WithDefaults(),
 		HairlineColor:  "#ECEAE3",

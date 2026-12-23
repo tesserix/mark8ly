@@ -88,7 +88,7 @@
                     <table width="100%" cellspacing="0" cellpadding="0" border="0">
                       <tr>
                         <td style="font-size:13px;font-weight:600;letter-spacing:0.02em;color:{{.Theme.ColorText}};">Total</td>
-                        <td align="right" style="font-family:{{.Theme.HeadingFont}};font-size:18px;font-weight:600;color:{{.Theme.ColorText}};">{{.GrandTotal}} {{.CurrencyCode}}</td>
+                        <td align="right" style="font-family:{{.Theme.HeadingFont}};font-size:18px;font-weight:600;color:{{.Theme.ColorText}};">{{.GrandTotal}}</td>
                       </tr>
                     </table>
                   </td>
@@ -136,7 +136,7 @@
                     </p>
                     {{end}}
                     <p style="margin:8px 0 0 0;font-size:12px;color:{{.MutedCopy}};line-height:1.5;">
-                      Spotted a mistake? Reply to this email straight away — we make these to order.
+                      {{if .CanReply}}Spotted a mistake? Reply to this email straight away — we make these to order.{{else}}Spotted a mistake? Contact {{.Theme.StoreName}} through their store straight away — we make these to order.{{end}}
                     </p>
                   </td>
                 </tr>
@@ -186,7 +186,7 @@
                 </p>
               {{end}}
               <p style="margin:0;font-size:12px;line-height:1.7;color:{{.MutedCopy}};">
-                Need help? Reply to this email and someone from {{.Theme.StoreName}} will get back to you.
+                {{if .CanReply}}Need help? Reply to this email and someone from {{.Theme.StoreName}} will get back to you.{{else}}Questions about your order? Contact {{.Theme.StoreName}} through their store.{{end}}
               </p>
               {{if .Theme.FooterCopyright}}
                 <p style="margin:8px 0 0 0;font-size:11px;line-height:1.6;color:{{.FaintCopy}};">

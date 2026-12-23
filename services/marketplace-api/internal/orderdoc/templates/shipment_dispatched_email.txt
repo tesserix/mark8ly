@@ -12,7 +12,7 @@ SHIPPED
 {{end}}{{if .EstimatedDelivery}}Estimated:    {{.EstimatedDelivery}}
 {{end}}Order:        {{.OrderNumber}}
 Items:        {{.ItemCount}}
-Total:        {{.GrandTotal}} {{.CurrencyCode}}
+Total:        {{.GrandTotal}}
 
 {{if .OrderURL}}View order: {{.OrderURL}}{{end}}
 

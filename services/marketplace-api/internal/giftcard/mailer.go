@@ -9,10 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shopspring/decimal"
-
 	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/emailtemplates"
+	"github.com/mark8ly/marketplace-api/pkg/money"
 )
 
 // Mailer sends gift-card lifecycle emails. The initial implementation
@@ -114,6 +113,7 @@ func (t GiftCardEmailTheme) WithDefaults() GiftCardEmailTheme {
 var templateFS embed.FS
 
 type deliveryData struct {
+	CanReply bool
 	// Subject removed — rendered via the loader from a separate
 	// subject-template column. See RegisterFallbacks below.
 	DisplayCode    string
@@ -171,7 +171,8 @@ func renderDelivery(ctx context.Context, loader *emailtemplates.Loader, in Deliv
 
 	data := deliveryData{
 		DisplayCode:    FormatCodeDisplay(in.Card.Code),
-		Balance:        formatMoney(in.Card.InitialBalance),
+		Balance:        money.Format(in.Card.InitialBalance, in.Card.CurrencyCode),
+		CanReply:       email.CanReply(in.Theme.StoreContactEmail),
 		CurrencyCode:   in.Card.CurrencyCode,
 		ExpiresAt:      formatExpiry(in.Card.ExpiresAt),
 		SenderName:     deref(in.Card.SenderName),
@@ -203,10 +204,6 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
-}
-
-func formatMoney(d decimal.Decimal) string {
-	return d.StringFixed(2)
 }
 
 func formatExpiry(t *time.Time) string {

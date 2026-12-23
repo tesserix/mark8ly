@@ -28,6 +28,7 @@ import (
 
 	"github.com/mark8ly/marketplace-api/internal/email"
 	"github.com/mark8ly/marketplace-api/internal/emailtemplates"
+	"github.com/mark8ly/marketplace-api/pkg/money"
 )
 
 // Kind discriminates the lifecycle email this package is dispatching.
@@ -130,6 +131,10 @@ type DocumentInput struct {
 	// unattended noreply box. Empty falls back to the platform address.
 	StoreContactEmail string
 
+	// AlreadyShipped: the order has shipped, been delivered, cancelled or
+	// refunded, so an invoice (re)send must not say "getting it ready".
+	AlreadyShipped bool
+
 	// Personalisation echoes back what the buyer filled in (#968).
 	//
 	// On the confirmation email specifically, because this is the last
@@ -227,6 +232,9 @@ func (t Theme) withDefaults() Theme {
 var templateFS embed.FS
 
 type renderData struct {
+	// CanReply: the store has a valid support email, so Reply-To reaches a person.
+	CanReply bool
+
 	// InStore: a counter-sale receipt (#1107), so no "delivered" wording.
 	InStore bool
 
@@ -405,7 +413,7 @@ func buildRenderData(kind Kind, in DocumentInput, hasAttachment bool) renderData
 		} else {
 			heading = "A partial refund has been issued."
 		}
-		lede = fmt.Sprintf("We've issued a refund of %s %s against order %s. It typically takes 3–10 business days to appear on your statement, depending on your bank.", in.RefundAmount.StringFixed(2), in.CurrencyCode, in.OrderNumber)
+		lede = fmt.Sprintf("We've issued a refund of %s against order %s. It typically takes 3–10 business days to appear on your statement, depending on your bank.", money.Format(in.RefundAmount, in.CurrencyCode), in.OrderNumber)
 		cta = "View order"
 	case KindShipmentDispatched:
 		heading = "Your order is on the way."
@@ -416,8 +424,13 @@ func buildRenderData(kind Kind, in DocumentInput, hasAttachment bool) renderData
 		}
 		cta = "Track order"
 	default: // KindInvoice
-		heading = "Your order is confirmed."
-		lede = fmt.Sprintf("This is your invoice for order %s. We're getting it ready and will let you know when it ships.", in.OrderNumber)
+		if in.AlreadyShipped {
+			heading = "Your invoice"
+			lede = fmt.Sprintf("This is your invoice for order %s.", in.OrderNumber)
+		} else {
+			heading = "Your order is confirmed."
+			lede = fmt.Sprintf("This is your invoice for order %s. We're getting it ready and will let you know when it ships.", in.OrderNumber)
+		}
 		cta = "View invoice"
 	}
 
@@ -437,15 +450,16 @@ func buildRenderData(kind Kind, in DocumentInput, hasAttachment bool) renderData
 		DocumentURL:        in.DocumentURL,
 		PlacedAt:           in.PlacedAt.Format("January 2, 2006"),
 		DeliveredAt:        deliveredAt,
-		GrandTotal:         in.GrandTotal.StringFixed(2),
+		GrandTotal:         money.Format(in.GrandTotal, in.CurrencyCode),
+		CanReply:           email.CanReply(in.StoreContactEmail),
 		CurrencyCode:       in.CurrencyCode,
 		ItemCount:          in.ItemCount,
 		HasAttachment:      hasAttachment,
 		AdminNote:          in.AdminNote,
 		Personalisation:    in.Personalisation,
 		CancellationReason: in.CancellationReason,
-		RefundAmount:       in.RefundAmount.StringFixed(2),
-		TotalRefunded:      in.TotalRefunded.StringFixed(2),
+		RefundAmount:       money.Format(in.RefundAmount, in.CurrencyCode),
+		TotalRefunded:      money.Format(in.TotalRefunded, in.CurrencyCode),
 		IsFullRefund:       in.IsFullRefund,
 		Carrier:            in.Carrier,
 		TrackingNumber:     in.TrackingNumber,

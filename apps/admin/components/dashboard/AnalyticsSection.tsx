@@ -348,7 +348,7 @@ function CustomersTab({
               >
                 <span className="text-foreground">{c.email}</span>
                 <div className="flex items-baseline gap-4 text-foreground-secondary">
-                  <span>{c.order_count} orders</span>
+                  <span>{c.order_count} {c.order_count === 1 ? "order" : "orders"}</span>
                   <span
                     className="font-serif text-base text-foreground"
                     style={{ fontFeatureSettings: '"tnum" 1' }}
@@ -374,7 +374,7 @@ function ReviewsTab({ data }: { data: ReviewsMetricsResponse }) {
         <AnalyticsKPI
           label="Average rating"
           value={data.avg_rating > 0 ? data.avg_rating.toFixed(2) : "—"}
-          subtitle={data.total_reviews > 0 ? `${data.total_reviews} reviews` : undefined}
+          subtitle={data.total_reviews > 0 ? `${data.total_reviews} ${data.total_reviews === 1 ? "review" : "reviews"}` : undefined}
         />
         <AnalyticsKPI
           label="Reviews in period"

@@ -55,7 +55,7 @@ export function MemberDetailPanel({
         setAdjustPoints("");
         setAdjustDescription("");
         toast.success(
-          `${points > 0 ? "+" : ""}${points} points ${points > 0 ? "credited" : "debited"}`,
+          `${points > 0 ? "+" : ""}${points} ${Math.abs(points) === 1 ? "point" : "points"} ${points > 0 ? "credited" : "debited"}`,
         );
       } else {
         const msg = "Failed to adjust points. Please try again.";

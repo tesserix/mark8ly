@@ -120,6 +120,20 @@ it("clearing a long-text field sends an empty string so the server clears it", a
   await waitFor(() => expect(updateBrandingAction).toHaveBeenCalledWith({ seo_json_ld: "" }));
 });
 
+it("clearing a social link sends an empty string so the server clears it", async () => {
+  tabQuery = "tab=footer";
+  render(
+    <BrandingSettingsClient
+      branding={{ ...branding, social_instagram: "https://instagram.com/golive_test_store" } as StoreBranding}
+      editable
+      store={{ name: "Bondi", slug: "bondi", countryCode: "AU" }}
+    />,
+  );
+  await userEvent.clear(screen.getByLabelText("Instagram"));
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(updateBrandingAction).toHaveBeenCalledWith({ social_instagram: "" }));
+});
+
 it("follows a search deep link while branding is already open", () => {
   const { rerender } = renderClient();
   expect(screen.getByRole("switch", { name: "Watermark product images" })).toBeVisible();

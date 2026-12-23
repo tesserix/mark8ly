@@ -73,6 +73,9 @@ const (
 	CodeSegmentInvalidRules  Code = "segment_invalid_rules"
 	CodeCampaignNoRecipients Code = "campaign_no_recipients"
 	CodeCampaignSchedulePast Code = "campaign_schedule_past"
+	// CodeCampaignNoContactEmail — the store has no contact email, so a
+	// shopper's reply to the campaign would bounce.
+	CodeCampaignNoContactEmail Code = "campaign_no_contact_email"
 	// CodeSegmentInUse — the segment is still referenced by at least one
 	// campaign. campaigns.segment_id is a plain FK with no ON DELETE
 	// clause, so the delete is refused by Postgres; this code turns that
@@ -202,7 +205,7 @@ var knownCodes = []Code{
 	CodeInsufficientLoyaltyPoints, CodeLoyaltyNotEnrolled,
 	CodeCampaignNotFound, CodeCampaignNotDraft, CodeCampaignNotSending,
 	CodeCampaignNotPaused, CodeSegmentNotFound, CodeSegmentInvalidRules,
-	CodeCampaignNoRecipients, CodeCampaignSchedulePast, CodeSegmentInUse,
+	CodeCampaignNoRecipients, CodeCampaignSchedulePast, CodeCampaignNoContactEmail, CodeSegmentInUse,
 	CodeWarehouseNameTaken, CodeChangeRoundsExhausted,
 }
 

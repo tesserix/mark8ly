@@ -53,7 +53,7 @@ func (l *StoreThemeLoader) LoadTheme(ctx context.Context, storeID uuid.UUID) (Gi
 	}
 	theme.StoreName = store.Name
 	theme.StoreSlug = store.Slug
-	theme.StoreContactEmail = store.ContactEmail
+	theme.StoreContactEmail = store.ReplyTo()
 
 	// Build storefront URL from template if we have a slug + template.
 	if store.Slug != "" && l.storefrontURLBase != "" {

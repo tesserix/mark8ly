@@ -72,3 +72,29 @@ func TestLoad_MissingStore(t *testing.T) {
 	require.NoError(t, err, "a missing store must degrade, not fail the send")
 	require.Equal(t, Store{}, got)
 }
+
+// TestLoad_ReplyToFallsBackToOwner — with no store contact email, a
+// shopper's reply goes to the owner's sign-in address, not to the
+// platform's unattended sending box.
+func TestLoad_ReplyToFallsBackToOwner(t *testing.T) {
+	tx := testdb.NewTx(t)
+	ctx := context.Background()
+
+	tenantID, storeID := uuid.New(), uuid.New()
+	require.NoError(t, tx.Exec(`
+		INSERT INTO platform.tenants (id, name, owner_user_id, owner_email, status)
+		VALUES (?, 'Owner Co', 'owner-sub', 'owner@example.com', 'active')`, tenantID).Error)
+	testdb.SeedStore(t, tx, tenantID, storeID)
+
+	got, err := NewDBLoader(tx).Load(ctx, storeID)
+	require.NoError(t, err)
+	require.Empty(t, got.ContactEmail)
+	require.Equal(t, "owner@example.com", got.ReplyTo())
+
+	require.NoError(t, tx.Exec(`
+		INSERT INTO store_branding (tenant_id, store_id, support_email)
+		VALUES (?, ?, 'help@example.com')`, tenantID, storeID).Error)
+	got, err = NewDBLoader(tx).Load(ctx, storeID)
+	require.NoError(t, err)
+	require.Equal(t, "help@example.com", got.ReplyTo(), "the store contact email wins")
+}

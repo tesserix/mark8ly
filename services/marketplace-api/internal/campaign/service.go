@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/storeidentity"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
@@ -103,6 +105,10 @@ func (s *Service) ScheduleCampaign(ctx context.Context, campaignID uuid.UUID, sc
 		return nil, apperrors.New(apperrors.CodeCampaignNotDraft, "campaign must be in draft status to schedule")
 	}
 
+	if err := s.requireContactEmail(ctx, c.StoreID); err != nil {
+		return nil, err
+	}
+
 	// Resolve segment and create recipients.
 	count, err := s.resolveAndCreateRecipients(ctx, c)
 	if err != nil {
@@ -132,6 +138,10 @@ func (s *Service) SendCampaign(ctx context.Context, campaignID uuid.UUID) (*Camp
 	}
 	if c.Status != StatusDraft && c.Status != StatusScheduled {
 		return nil, apperrors.New(apperrors.CodeCampaignNotDraft, "campaign must be in draft or scheduled status to send")
+	}
+
+	if err := s.requireContactEmail(ctx, c.StoreID); err != nil {
+		return nil, err
 	}
 
 	// Resolve and create recipients if not already done.
@@ -362,4 +372,18 @@ func parseRulesJSON(data []byte, out *[]SegmentRule) error {
 		return nil
 	}
 	return json.Unmarshal(data, out)
+}
+
+// requireContactEmail refuses a campaign from a store with no contact
+// email: campaigns are sent from a no-reply domain, so without one a
+// shopper's reply would bounce.
+func (s *Service) requireContactEmail(ctx context.Context, storeID uuid.UUID) error {
+	store, err := storeidentity.NewDBLoader(s.db).Load(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(store.ContactEmail) == "" {
+		return apperrors.New(apperrors.CodeCampaignNoContactEmail, "add a store contact email before sending a campaign")
+	}
+	return nil
 }

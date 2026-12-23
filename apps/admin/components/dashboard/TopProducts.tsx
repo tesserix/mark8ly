@@ -55,7 +55,7 @@ export function TopProducts({ products, currencyCode }: TopProductsProps) {
                     {product.title}
                   </p>
                   <p className="text-xs text-foreground-secondary">
-                    {product.units_sold} units sold
+                    {product.units_sold} {product.units_sold === 1 ? "unit" : "units"} sold
                   </p>
                 </div>
                 <p className="font-serif text-sm font-medium tabular-nums text-foreground">

@@ -66,6 +66,13 @@ describe("customerSignupErrorMessage", () => {
     const message = customerSignupErrorMessage("some_internal_code_nobody_wrote_copy_for");
 
     expect(message).not.toContain("some_internal_code_nobody_wrote_copy_for");
-    expect(message).toBe("Something went wrong creating your account. Please try again.");
+    expect(message).toBe(
+      "We couldn't create your account just now. Please try again in a few minutes. If it keeps happening, contact the store.",
+    );
+  });
+
+  it("tells the shopper what to do when sign-up is down or rate-limited", () => {
+    expect(customerSignupErrorMessage("unavailable")).toMatch(/temporarily unavailable.*few minutes/);
+    expect(customerSignupErrorMessage("too_many_attempts")).toMatch(/Too many attempts.*wait/);
   });
 });

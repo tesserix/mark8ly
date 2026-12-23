@@ -35,6 +35,7 @@ type fakeCognito struct {
 	sent    []string            // emails a code was sent to
 	meta    []map[string]string // ClientMetadata of each SignUp/ForgotPassword
 	deleted []string
+	signUpErr error // when set, SignUp fails with it
 }
 
 func newFake() *fakeCognito { return &fakeCognito{users: map[string]*fakeUser{}, nextSub: "sub-1"} }
@@ -42,6 +43,9 @@ func newFake() *fakeCognito { return &fakeCognito{users: map[string]*fakeUser{},
 func (f *fakeCognito) SignUp(_ context.Context, in *cip.SignUpInput, _ ...func(*cip.Options)) (*cip.SignUpOutput, error) {
 	if *in.ClientId != testClient {
 		return nil, &types.ResourceNotFoundException{}
+	}
+	if f.signUpErr != nil {
+		return nil, f.signUpErr
 	}
 	if _, ok := f.users[*in.Username]; ok {
 		return nil, &types.UsernameExistsException{}
@@ -319,5 +323,30 @@ func TestStoreNameReachesTheEmail(t *testing.T) {
 	}
 	if f.meta[2] != nil {
 		t.Errorf("no store name: ClientMetadata = %v, want nil", f.meta[2])
+	}
+}
+
+// When the code email can't be sent, by Cognito or by our CustomEmailSender
+// trigger (reported as a Lambda error), the shopper is told to try again.
+func TestRegisterEmailDeliveryFailures(t *testing.T) {
+	for name, err := range map[string]error{
+		"cognito delivery": &types.CodeDeliveryFailureException{},
+		"trigger rejected": &types.UserLambdaValidationException{},
+		"trigger crashed":  &types.UnexpectedLambdaException{},
+		"trigger reply":    &types.InvalidLambdaResponseException{},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFake()
+			f.signUpErr = err
+			code, body := post(t, router(f, testSecret), "register", map[string]string{"email": "new@example.com", "password": "longenough1"}, testSecret)
+			if code != http.StatusServiceUnavailable || errCode(body) != "verification_email_failed" {
+				t.Fatalf("got %d %v", code, body)
+			}
+		})
+	}
+	f := newFake()
+	f.signUpErr = &types.InternalErrorException{}
+	if code, body := post(t, router(f, testSecret), "register", map[string]string{"email": "new@example.com", "password": "longenough1"}, testSecret); errCode(body) != "unavailable" {
+		t.Fatalf("other errors stay unavailable: %d %v", code, body)
 	}
 }

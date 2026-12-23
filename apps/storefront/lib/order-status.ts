@@ -26,3 +26,10 @@ export function isJustPlaced(status: string, payment: string, shipment: string |
 export function needsPaymentPrompt(paymentStatus: string): boolean {
   return paymentStatus === "pending" || paymentStatus === "failed";
 }
+
+// Toast after a shopper cancels: only a paid order has a refund to talk about.
+export function cancelToastDescription(paid: boolean): string {
+  return paid
+    ? "Your refund goes back to your original payment method. Banks usually take 5–7 working days to show it."
+    : "You weren't charged for this order.";
+}

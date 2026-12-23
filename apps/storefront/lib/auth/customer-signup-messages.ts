@@ -41,10 +41,16 @@ const MESSAGES: Record<string, string> = {
     "We couldn't send your verification email, so your account wasn't created. Please try creating your account again.",
   auth_unavailable:
     "Account creation is temporarily unavailable. Please try again shortly.",
+  // marketplace-api's own codes for "auth is down" and rate limiting.
+  unavailable:
+    "Account creation is temporarily unavailable. Please try again in a few minutes.",
+  too_many_attempts:
+    "Too many attempts. Please wait a few minutes, then try again.",
   invalid_request: "Something went wrong with that request. Please try again.",
 };
 
-const DEFAULT_MESSAGE = "Something went wrong creating your account. Please try again.";
+const DEFAULT_MESSAGE =
+  "We couldn't create your account just now. Please try again in a few minutes. If it keeps happening, contact the store.";
 
 /**
  * customerSignupErrorMessage returns the truthful, distinct message for a

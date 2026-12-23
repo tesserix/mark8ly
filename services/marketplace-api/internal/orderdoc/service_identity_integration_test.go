@@ -110,3 +110,40 @@ func (m *countingMailer) SendShipmentDispatched(context.Context, DocumentInput) 
 	m.calls++
 	return nil
 }
+
+// Customer order links follow the store's live custom domain (active + SSL)
+// and stay on the slug URL otherwise.
+func TestIntegration_BuildInput_LinksUseCustomDomainOnlyWhenLive(t *testing.T) {
+	for _, c := range []struct{ name, status, ssl, wantBase string }{
+		{"pending", "pending", "pending", ""},
+		{"active without ssl", "active", "pending", ""},
+		{"active with ssl", "active", "active", "https://shop.example.org"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tx := testdb.NewTx(t)
+			ctx := context.Background()
+			tenantID, storeID, orderID := uuid.New(), uuid.New(), uuid.New()
+			testdb.SeedStore(t, tx, tenantID, storeID)
+			require.NoError(t, tx.Exec(`INSERT INTO custom_domains (tenant_id, store_id, domain, status, ssl_status)
+				VALUES (?, ?, 'shop.example.org', ?, ?)`, tenantID, storeID, c.status, c.ssl).Error)
+			require.NoError(t, tx.Exec(`
+				INSERT INTO orders (id, tenant_id, store_id, order_number, idempotency_key,
+				                    customer_email, subtotal, grand_total, currency_code)
+				VALUES (?, ?, ?, 'ORD-LINK-1', ?, 'buyer@example.com', '42.00', '42.00', 'EUR')`,
+				orderID, tenantID, storeID, uuid.NewString()).Error)
+
+			mailer := &captureMailer{}
+			svc := NewService(tx, mailer, order.NewRepository(),
+				branding.NewService(branding.ServiceConfig{DB: tx, Repo: branding.NewRepository()}),
+				"https://{slug}.mark8ly.com")
+			require.NoError(t, svc.SendInvoice(ctx, orderID))
+
+			base := c.wantBase
+			if base == "" {
+				base = "https://" + mailer.last.StoreSlug + ".mark8ly.com"
+			}
+			require.Equal(t, base+"/account/orders/"+orderID.String(), mailer.last.OrderURL)
+			require.Equal(t, base+"/api/orders/"+orderID.String()+"/invoice", mailer.last.DocumentURL)
+		})
+	}
+}

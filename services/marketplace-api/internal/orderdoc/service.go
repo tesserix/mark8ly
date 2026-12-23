@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/mark8ly/marketplace-api/internal/domain"
 	"html/template"
 	"log/slog"
 	"strings"
@@ -253,7 +254,7 @@ func (s *Service) buildInput(ctx context.Context, orderID uuid.UUID, asReceipt b
 	orderURL := ""
 	documentURL := ""
 	if store.Slug != "" && s.storefrontURLBase != "" {
-		base := strings.TrimRight(strings.ReplaceAll(s.storefrontURLBase, "{slug}", store.Slug), "/")
+		base := domain.StorefrontBaseURL(ctx, s.db, o.StoreID, store.Slug, s.storefrontURLBase)
 		orderURL = base + "/account/orders/" + orderID.String()
 		// Direct PDF download endpoints on the storefront (rendered by
 		// React-PDF in apps/storefront/lib/invoices). Used as the CTA

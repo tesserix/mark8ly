@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/mark8ly/marketplace-api/internal/domain"
 	"net/mail"
 	"strings"
 	"time"
@@ -104,7 +105,7 @@ func (s *ReceiptService) Issue(ctx context.Context, storeID, orderID uuid.UUID) 
 		hashToken(token), orderID, storeID).Error; err != nil {
 		return "", fmt.Errorf("instore: save receipt link: %w", err)
 	}
-	return strings.TrimRight(strings.ReplaceAll(s.urlBase, "{slug}", slug), "/") + "/r/" + token, nil
+	return domain.StorefrontBaseURL(ctx, s.db, storeID, slug, s.urlBase) + "/r/" + token, nil
 }
 
 // SoldBy is who rang up an in-store order of this store; "" if no one is

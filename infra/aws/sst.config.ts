@@ -192,9 +192,27 @@ export default $config({
       code: new $util.asset.AssetArchive({ "index.mjs": new $util.asset.FileAsset(proofBundle) }),
     }, { provider: edgeProvider, dependsOn: [proofPolicy] });
     const proofAssociation = { eventType: "origin-request", lambdaArn: originProof.qualifiedArn, includeBody: false };
+    // Static outage page: origin-response EdgeFn, no dependencies and no SSM access (logs only).
+    const outageName = `${$app.name}-${stage}-OutagePageEdgeFn`;
+    const outageRole = new aws.iam.Role("OutagePageRole", {
+      name: `${$app.name}-${stage}-outage-page`,
+      assumeRolePolicy: JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "sts:AssumeRole", Principal: { Service: ["lambda.amazonaws.com", "edgelambda.amazonaws.com"] } }] }),
+    });
+    const outagePolicy = new aws.iam.RolePolicy("OutagePagePolicy", {
+      role: outageRole.id,
+      policy: JSON.stringify({ Version: "2012-10-17", Statement: [
+        { Effect: "Allow", Action: ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"], Resource: [`arn:aws:logs:*:${account}:log-group:/aws/lambda/*${outageName}*`] },
+      ] }),
+    });
+    const outagePage = new aws.lambda.Function("OutagePage", {
+      name: outageName, role: outageRole.arn, runtime: "nodejs24.x", architectures: ["x86_64"],
+      handler: "index.handler", memorySize: 128, timeout: 5, publish: true,
+      code: new $util.asset.AssetArchive({ "index.mjs": new $util.asset.FileAsset(`${$cli.paths.root}/functions/outage-page.mjs`) }),
+    }, { provider: edgeProvider, dependsOn: [outagePolicy] });
+    const outageAssociation = { eventType: "origin-response", lambdaArn: outagePage.qualifiedArn, includeBody: false };
     $transform(aws.cloudfront.Distribution, (args, _opts, name) => {
       if (name.startsWith("Web") || name.startsWith("Onboarding")) {
-        args.defaultCacheBehavior = $output(args.defaultCacheBehavior).apply(behavior => ({ ...behavior, lambdaFunctionAssociations: [proofAssociation] }));
+        args.defaultCacheBehavior = $output(args.defaultCacheBehavior).apply(behavior => ({ ...behavior, lambdaFunctionAssociations: [proofAssociation, outageAssociation] }));
       }
     });
     $transform(sst.aws.Router, args => { args.edge = { ...args.edge, viewerRequest: { injection: originInjection } }; });
@@ -1307,7 +1325,10 @@ export default $config({
           cachePolicyId: cachingDisabled, originRequestPolicyId: allViewerExceptHost,
           allowedMethods: { items: all, cachedMethods: ["GET", "HEAD"] },
           functionAssociations: fa,
-          lambdaFunctionAssociations: [{ eventType: "origin-request", lambdaFunctionArn: originProof.qualifiedArn, includeBody: false }],
+          lambdaFunctionAssociations: [
+            { eventType: "origin-request", lambdaFunctionArn: originProof.qualifiedArn, includeBody: false },
+            { eventType: "origin-response", lambdaFunctionArn: outagePage.qualifiedArn, includeBody: false },
+          ],
         },
       });
       const group = new aws.cloudfront.ConnectionGroup("CustomDomainsEdge", { name: `${$app.name}-${$app.stage}-edge`, enabled: true });

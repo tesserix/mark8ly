@@ -30,11 +30,11 @@ type fakeUser struct {
 
 // fakeCognito is a tiny shopper pool. Codes are always "123456".
 type fakeCognito struct {
-	users   map[string]*fakeUser // by email
-	nextSub string
-	sent    []string            // emails a code was sent to
-	meta    []map[string]string // ClientMetadata of each SignUp/ForgotPassword
-	deleted []string
+	users     map[string]*fakeUser // by email
+	nextSub   string
+	sent      []string            // emails a code was sent to
+	meta      []map[string]string // ClientMetadata of each SignUp/ForgotPassword
+	deleted   []string
 	signUpErr error // when set, SignUp fails with it
 }
 

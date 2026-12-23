@@ -20,7 +20,8 @@ import { StorefrontNav } from "@/components/StorefrontNav";
 import { SelectMenu } from "@/components/forms/SelectMenu";
 import type { State } from "@/lib/api/platform-api";
 import { toast } from "@/lib/toast";
-import { isIndia, isInPhoneValid, isInPinValid, normalizeInPhone } from "@/lib/checkout/phone";
+import { isIndia, normalizeInPhone } from "@/lib/checkout/phone";
+import { FIELD_INPUT_ID, addressFieldErrors, emailError, type AddressField } from "@/lib/checkout/address-errors";
 import {
   isEmbeddedProvider,
   openEmbeddedCheckout,
@@ -99,28 +100,9 @@ const EMPTY_ADDRESS: AddressFields = {
 // which is derived from this so there's a single source of truth for the
 // rules and the messages the buyer sees.
 function getAddressBlockers(a: AddressFields): string[] {
-  const blockers: string[] = [];
-  // Require both first and last name (two whitespace-separated tokens)
-  // — single-word names previously got duplicated to satisfy carriers
-  // like CouriersPlease, which then printed on the label as "Mahesh
-  // Mahesh". Enforcing first+last at input time makes the duplication
-  // unnecessary.
-  const nameTokens = a.name.trim().split(/\s+/).filter(Boolean);
-  if (nameTokens.length === 0) {
-    blockers.push("Enter your full name");
-  } else if (nameTokens.length < 2) {
-    blockers.push("Enter your last name");
-  }
-  if (a.line1.trim() === "") blockers.push("Enter your street address");
-  if (a.city.trim() === "") blockers.push("Enter your city");
-  if (a.country_code.trim().length !== 2) blockers.push("Select your country");
-  if (isIndia(a.country_code) && !isInPhoneValid(a.phone)) {
-    blockers.push("Enter a valid 10-digit phone number");
-  }
-  if (isIndia(a.country_code) && !isInPinValid(a.postal_code)) {
-    blockers.push("Enter a valid 6-digit PIN code");
-  }
-  return blockers;
+  // Single source of truth: the inline field errors, in page order. First and
+  // last are kept apart so a carrier never needs a padded "Mahesh Mahesh".
+  return Object.values(addressFieldErrors(a));
 }
 
 function isAddressFilled(a: AddressFields): boolean {
@@ -245,7 +227,8 @@ export default function CheckoutPage() {
   // explains itself (e.g. a missing last name) instead of silently blocking.
   const submitBlockers: string[] = [];
   if (items.length === 0) submitBlockers.push("Add an item to your cart");
-  if (email.trim() === "") submitBlockers.push("Enter your email address");
+  const emailProblem = emailError(email);
+  if (emailProblem) submitBlockers.push(emailProblem);
   submitBlockers.push(...getAddressBlockers(address));
   if (selectedShipping === "") submitBlockers.push("Choose a shipping method");
   if (total === null) submitBlockers.push("Updating tax and order total…");
@@ -262,6 +245,26 @@ export default function CheckoutPage() {
     );
   }
   const canSubmit = submitBlockers.length === 0 && !submitting && accepting;
+  // Problems that belong to a field are shown under that field; these are the rest.
+  const fieldBlockers = new Set([...(emailProblem ? [emailProblem] : []), ...getAddressBlockers(address)]);
+  const otherBlockers = submitBlockers.filter((b) => !fieldBlockers.has(b));
+  const [attempted, setAttempted] = useState(false);
+  const [emailTouched, setEmailTouched] = useState(false);
+  const showEmailError = !!emailProblem && (attempted || emailTouched);
+  const onPlaceOrder = () => {
+    if (canSubmit) return void handleSubmit();
+    setAttempted(true);
+    // Take the buyer to the first field that needs them.
+    const errs = addressFieldErrors(address);
+    const first = emailProblem
+      ? "email"
+      : (Object.keys(errs) as AddressField[]).map((f) => FIELD_INPUT_ID[f])[0];
+    if (first) {
+      const el = document.getElementById(first);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus({ preventScroll: true });
+    }
+  };
 
   // Fetch payment methods on mount
   useEffect(() => {
@@ -943,9 +946,13 @@ export default function CheckoutPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                onBlur={() => setEmailTouched(true)}
+                aria-invalid={showEmailError || undefined}
+                aria-describedby={showEmailError ? "email-error" : undefined}
                 className="mt-1 w-full rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/15 bg-[color:var(--storefront-surface)] px-3 py-2 text-sm text-[color:var(--storefront-text,var(--ink-900))] placeholder:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--storefront-accent,var(--moss-700))]"
                 placeholder="you@example.com"
               />
+              {showEmailError && <FieldError id="email-error">{emailProblem}</FieldError>}
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="customer-name" className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]">
@@ -1009,6 +1016,7 @@ export default function CheckoutPage() {
           <AddressForm
             address={address}
             onChange={setAddress}
+            showErrors={attempted}
             shipsToCountries={shipsToCountries}
           />
 
@@ -1342,30 +1350,33 @@ export default function CheckoutPage() {
         <div className="mt-8">
           <button
             type="button"
-            disabled={!canSubmit}
-            onClick={handleSubmit}
+            // Only a running submit or a total still being worked out holds the button;
+            // anything the buyer must fix is shown at the field when they press it.
+            disabled={submitting || !accepting || total === null || items.length === 0}
+            onClick={onPlaceOrder}
             className="w-full rounded-md bg-[color:var(--storefront-accent,var(--ink-900))] px-6 py-3 text-sm font-medium text-[color:var(--storefront-on-accent,var(--paper-200))] transition-opacity duration-150 hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--storefront-accent,var(--moss-700))]"
           >
             {submitting ? "Placing order..." : "Place order"}
           </button>
-          {!submitting && submitBlockers.length > 0 && (
-            <div
-              aria-live="polite"
-              className="mt-3 text-sm text-[color:var(--storefront-text,var(--ink-900))]"
-            >
-              <p className="font-medium opacity-80">
-                Before you can place your order:
-              </p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 opacity-70">
-                {submitBlockers.map((blocker) => (
-                  <li key={blocker}>{blocker}</li>
-                ))}
-              </ul>
+          {!submitting && attempted && submitBlockers.length > 0 && (
+            <div role="alert" className="mt-3 text-sm text-[color:var(--storefront-danger)]">
+              {fieldBlockers.size > 0 && <p>Check the highlighted details above.</p>}
+              {otherBlockers.map((b) => (
+                <p key={b}>{b}</p>
+              ))}
             </div>
           )}
         </div>
       </div>
     </main>
+  );
+}
+
+function FieldError({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <p id={id} className="mt-1.5 text-sm text-[color:var(--storefront-danger)]">
+      {children}
+    </p>
   );
 }
 
@@ -1383,9 +1394,22 @@ interface AddressFormProps {
    * the buyer pick a country the store can't ship to).
    */
   shipsToCountries?: string[];
+  /** Show every field's error (the buyer pressed Place order). */
+  showErrors?: boolean;
 }
 
-function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) {
+function AddressForm({ address, onChange, shipsToCountries, showErrors = false }: AddressFormProps) {
+  // A field's error shows once the buyer leaves it, or after they press Place order.
+  const [touched, setTouched] = useState<Partial<Record<AddressField, boolean>>>({});
+  const errors = addressFieldErrors(address);
+  const errorFor = (f: AddressField) => (showErrors || touched[f] ? errors[f] : undefined);
+  const blur = (f: AddressField) => () => setTouched((t) => (t[f] ? t : { ...t, [f]: true }));
+  const invalid = (f: AddressField) =>
+    errorFor(f) ? { "aria-invalid": true as const, "aria-describedby": `${FIELD_INPUT_ID[f]}-error` } : {};
+  const shownError = (f: AddressField) => {
+    const msg = errorFor(f);
+    return msg ? <FieldError id={`${FIELD_INPUT_ID[f]}-error`}>{msg}</FieldError> : null;
+  };
   const update = (field: keyof AddressFields, value: string) =>
     onChange({ ...address, [field]: value });
 
@@ -1429,13 +1453,6 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
   const inputClass =
     "mt-1 w-full rounded-md border border-[color:var(--storefront-text,var(--ink-900))]/15 bg-[color:var(--storefront-surface)] px-3 py-2 text-sm text-[color:var(--storefront-text,var(--ink-900))] placeholder:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--storefront-accent,var(--moss-700))]";
 
-  // Only complain once they've actually typed something — an empty field
-  // is incomplete, not wrong, and the placeholder already states the
-  // format.
-  const showPhoneError =
-    isIndia(address.country_code) &&
-    address.phone.trim() !== "" &&
-    !isInPhoneValid(address.phone);
 
   return (
     <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -1450,9 +1467,12 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
           autoComplete="shipping given-name"
           value={firstName}
           onChange={(e) => setFirst(e.target.value)}
+          onBlur={blur("first")}
+          {...invalid("first")}
           className={inputClass}
           placeholder="Jane"
         />
+        {shownError("first")}
       </div>
       <div>
         <label htmlFor="ship-last-name" className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]">
@@ -1465,9 +1485,12 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
           autoComplete="shipping family-name"
           value={lastName}
           onChange={(e) => setLast(e.target.value)}
+          onBlur={blur("last")}
+          {...invalid("last")}
           className={inputClass}
           placeholder="Doe"
         />
+        {shownError("last")}
       </div>
       <div className="sm:col-span-2">
         <label htmlFor="ship-line1" className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]">
@@ -1480,9 +1503,12 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
           autoComplete="shipping address-line1"
           value={address.line1}
           onChange={(e) => update("line1", e.target.value)}
+          onBlur={blur("line1")}
+          {...invalid("line1")}
           className={inputClass}
           placeholder="123 Main St"
         />
+        {shownError("line1")}
       </div>
       <div className="sm:col-span-2">
         <label htmlFor="ship-line2" className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]">
@@ -1509,8 +1535,11 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
           autoComplete="shipping address-level2"
           value={address.city}
           onChange={(e) => update("city", e.target.value)}
+          onBlur={blur("city")}
+          {...invalid("city")}
           className={inputClass}
         />
+        {shownError("city")}
       </div>
       <div>
         <label htmlFor="ship-region" className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]">
@@ -1546,8 +1575,11 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
           autoComplete="shipping postal-code"
           value={address.postal_code}
           onChange={(e) => update("postal_code", e.target.value)}
+          onBlur={blur("postal")}
+          {...invalid("postal")}
           className={inputClass}
         />
+        {shownError("postal")}
       </div>
       <div>
         <label htmlFor="ship-phone" className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]">
@@ -1563,26 +1595,14 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
           required={isIndia(address.country_code)}
           value={address.phone}
           onChange={(e) => update("phone", e.target.value)}
-          aria-invalid={showPhoneError || undefined}
-          aria-describedby={showPhoneError ? "ship-phone-error" : undefined}
+          onBlur={blur("phone")}
+          {...invalid("phone")}
           className={inputClass}
           placeholder={
             isIndia(address.country_code) ? "10-digit mobile e.g. 9876543210" : ""
           }
         />
-        {/* Without this the number is silently rejected: the Place order
-            button just stays dead and the shipping section claims the
-            address is missing. */}
-        {showPhoneError && (
-          <p
-            id="ship-phone-error"
-            role="alert"
-            className="mt-1.5 text-sm text-[color:var(--storefront-danger)]"
-          >
-            This store ships to India, so we need a 10-digit Indian mobile
-            starting with 6–9. A +91 prefix, spaces, and dashes are fine.
-          </p>
-        )}
+        {shownError("phone")}
       </div>
       <div>
         <label htmlFor="ship-country" className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]">
@@ -1616,6 +1636,7 @@ function AddressForm({ address, onChange, shipsToCountries }: AddressFormProps) 
             className={inputClass}
           />
         )}
+        {shownError("country")}
       </div>
     </div>
   );

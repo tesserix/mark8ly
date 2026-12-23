@@ -5,6 +5,8 @@
 // read-only summary: order number, status, items, shipping address,
 // payment status, and totals breakdown.
 
+import { StatusChip } from "@/components/ui/StatusChip";
+import { customerOrderStatus } from "@/lib/order-status";
 import Image from "next/image";
 import { ProductImage } from "@/components/ProductImage";
 import Link from "next/link";
@@ -74,8 +76,10 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
 
         {/* Status badges */}
         <div className="mt-4 flex flex-wrap gap-3">
-          <StatusBadge label="Order" value={order.status} />
-          <StatusBadge label="Payment" value={order.payment_status} />
+          {(() => {
+            const st = customerOrderStatus(order.status, order.payment_status, order.shipment?.status ?? null);
+            return <StatusChip tone={st.tone} size="md" withDot>{st.text}</StatusChip>;
+          })()}
         </div>
 
         <PaymentPrompt
@@ -189,22 +193,6 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
 // Sub-components
 // ---------------------------------------------------------------------------
 
-function StatusBadge({ label, value }: { label: string; value: string }) {
-  // Defensive fallback — older orders sometimes come back with an empty
-  // status from the storefront API and would render an invisible pill
-  // (especially on dark merchant themes). Always show something so the
-  // chip isn't a blank affordance.
-  const safe = value && value.trim() ? value : "awaiting_payment";
-  const humanized = safe
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--storefront-text,var(--ink-900))]/25 bg-[color:var(--storefront-text,var(--ink-900))]/5 px-3 py-1 text-xs text-[color:var(--storefront-text,var(--ink-900))]">
-      <span className="opacity-60">{label}:</span>
-      <span className="font-medium">{humanized}</span>
-    </span>
-  );
-}
 
 function OrderItemRow({ item }: { item: OrderItem }) {
   return (

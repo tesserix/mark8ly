@@ -14,7 +14,7 @@ export type UploadJob = {
 const pct = (loaded: number, size: number) => (size > 0 ? Math.min(100, Math.round((loaded / size) * 100)) : 100);
 
 function Bar({ value, tone }: { value: number; tone: "active" | "done" | "failed" }) {
-  const colour = tone === "failed" ? "bg-red-600" : tone === "done" ? "bg-emerald-600" : "bg-[color:var(--moss-700)]";
+  const colour = tone === "failed" ? "bg-[color:var(--danger)]" : tone === "done" ? "bg-[color:var(--moss-700)]" : "bg-[color:var(--moss-700)]";
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
       <div className={`h-full rounded-full transition-[width] duration-200 ${colour}`} style={{ width: `${value}%` }} />
@@ -23,10 +23,10 @@ function Bar({ value, tone }: { value: number; tone: "active" | "done" | "failed
 }
 
 function StateLabel({ job }: { job: UploadJob }) {
-  if (job.state === "done") return <span className="text-emerald-700">✓ Uploaded</span>;
-  if (job.state === "failed") return <span className="text-red-700">Failed</span>;
+  if (job.state === "done") return <span className="text-[color:var(--moss-700)]">✓ Uploaded</span>;
+  if (job.state === "failed") return <span className="text-[color:var(--danger)]">Failed</span>;
   if (job.state === "finalizing") return <span className="text-foreground-secondary">Finishing…</span>;
-  if (job.state === "retrying") return <span className="text-amber-700">Retrying (attempt {job.attempt})…</span>;
+  if (job.state === "retrying") return <span className="text-[color:var(--warning)]">Retrying (attempt {job.attempt})…</span>;
   if (job.state === "queued") return <span className="text-foreground-tertiary">Waiting</span>;
   return <span className="text-foreground-secondary">{pct(job.loaded, job.size)}%</span>;
 }
@@ -52,7 +52,7 @@ export function UploadProgress({ jobs, onRetry, onDismiss }: { jobs: UploadJob[]
     <section aria-live="polite" className="rounded-lg border border-border-subtle bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium text-foreground">
-          {allDone && <span className="mr-1.5 text-emerald-700">✓</span>}
+          {allDone && <span className="mr-1.5 text-[color:var(--moss-700)]">✓</span>}
           {heading}
         </h3>
         <span className="text-xs text-foreground-tertiary">{formatBytes(loaded)} of {formatBytes(total)}</span>
@@ -69,7 +69,7 @@ export function UploadProgress({ jobs, onRetry, onDismiss }: { jobs: UploadJob[]
             {j.state !== "queued" && (
               <div className="mt-1"><Bar value={j.state === "done" ? 100 : pct(j.loaded, j.size)} tone={j.state === "failed" ? "failed" : j.state === "done" ? "done" : "active"} /></div>
             )}
-            {j.state === "failed" && j.error && <p role="alert" className="mt-1 text-red-700">{j.error}</p>}
+            {j.state === "failed" && j.error && <p role="alert" className="mt-1 text-[color:var(--danger)]">{j.error}</p>}
           </li>
         ))}
       </ul>

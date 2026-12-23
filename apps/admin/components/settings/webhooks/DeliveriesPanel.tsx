@@ -1,5 +1,6 @@
 "use client";
 
+import { statusLabel } from "@repo/ui/status-label";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button, Badge } from "@tesserix/web";
 
@@ -139,7 +140,7 @@ export function DeliveriesPanel({ webhookId, editable }: DeliveriesPanelProps) {
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant={STATUS_VARIANT[d.status]}>{d.status}</Badge>
+                <Badge variant={STATUS_VARIANT[d.status]}>{statusLabel(d.status)}</Badge>
                 {editable && d.status === "failed" && (
                   <Button
                     type="button"

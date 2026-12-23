@@ -1,5 +1,6 @@
 "use client";
 
+import { statusLabel } from "@repo/ui/status-label";
 import { useState, useTransition, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { formatDistanceToNow, format } from "date-fns";
@@ -295,7 +296,7 @@ function AuditLogRow({
               SEVERITY_STYLES[entry.severity] ?? SEVERITY_STYLES.info
             }`}
           >
-            {entry.severity}
+            {statusLabel(entry.severity)}
           </span>
         </td>
       </tr>

@@ -53,8 +53,8 @@ describe("CsvImportHistory", () => {
     render(<CsvImportHistory />);
 
     // Wait for the async fetch to resolve
-    expect(await screen.findByText("completed")).toBeInTheDocument();
-    expect(await screen.findByText("failed")).toBeInTheDocument();
+    expect(await screen.findByText("Completed")).toBeInTheDocument();
+    expect(await screen.findByText("Failed")).toBeInTheDocument();
   });
 
   it("extracts filename from gcs_path", async () => {

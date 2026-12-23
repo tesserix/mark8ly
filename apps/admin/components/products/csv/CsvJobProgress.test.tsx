@@ -85,7 +85,7 @@ describe("CsvJobProgress", () => {
       />,
     );
 
-    expect(screen.getByText("completed")).toBeInTheDocument();
+    expect(screen.getByText("Completed")).toBeInTheDocument();
   });
 
   it("shows queued status and cancel button", () => {
@@ -97,7 +97,7 @@ describe("CsvJobProgress", () => {
       />,
     );
 
-    expect(screen.getByText("queued")).toBeInTheDocument();
+    expect(screen.getByText("Queued")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /cancel/i })).toBeInTheDocument();
   });
 });

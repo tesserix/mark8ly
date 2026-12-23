@@ -48,11 +48,11 @@ import { StatusChip, type StatusTone } from "@/components/ui/StatusChip";
 function statusTone(status: string): StatusTone {
   switch (status) {
     case "open":
-      return "success";
+      return "info";
     case "in_progress":
       return "warning";
     case "resolved":
-      return "info";
+      return "success";
     case "closed":
     default:
       return "neutral";

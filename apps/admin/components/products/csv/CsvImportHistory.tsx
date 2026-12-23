@@ -1,5 +1,6 @@
 "use client";
 
+import { statusLabel } from "@repo/ui/status-label";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Eye } from "lucide-react";
@@ -147,7 +148,7 @@ export function CsvImportHistory() {
                       statusColor(job.status),
                     ].join(" ")}
                   >
-                    {job.status}
+                    {statusLabel(job.status)}
                   </span>
                 </td>
                 <td className="px-3 py-2 text-right font-[var(--font-display)] text-[var(--ink-900)]">

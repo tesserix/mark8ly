@@ -227,7 +227,7 @@ export function SupportChat({
           </div>
         ) : (
           <>
-            {error && <p role="alert" className="px-6 pt-2 text-sm text-red-600">{error}</p>}
+            {error && <p role="alert" className="px-6 pt-2 text-sm text-[color:var(--danger)]">{error}</p>}
             <Composer
               value={draft}
               onChange={onDraft}

@@ -1,5 +1,6 @@
 "use client";
 
+import { statusLabel } from "@repo/ui/status-label";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
@@ -34,7 +35,7 @@ interface DomainsSettingsClientProps {
 
 const STATUS_STYLES: Record<string, string> = {
   active: "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]",
-  error: "bg-[color:var(--signal)]/10 text-[color:var(--signal)]",
+  error: "bg-[color:var(--danger)]/10 text-[color:var(--danger)]",
   pending: "bg-[color:var(--ink-900)]/10 text-[color:var(--ink-900)]/60",
   verifying: "bg-[color:var(--ink-900)]/10 text-[color:var(--ink-900)]/60",
   removing: "bg-[color:var(--warning)]/10 text-[color:var(--warning)]",
@@ -42,7 +43,7 @@ const STATUS_STYLES: Record<string, string> = {
 
 const SSL_STYLES: Record<string, string> = {
   active: "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]",
-  error: "bg-[color:var(--signal)]/10 text-[color:var(--signal)]",
+  error: "bg-[color:var(--danger)]/10 text-[color:var(--danger)]",
   pending: "bg-[color:var(--ink-900)]/10 text-[color:var(--ink-900)]/60",
 };
 
@@ -477,13 +478,13 @@ function DomainCard({
           <span
             className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[d.status] ?? STATUS_STYLES.pending}`}
           >
-            {d.status === "active" && d.ssl_status !== "active" ? "DNS verified" : d.status}
+            {d.status === "active" && d.ssl_status !== "active" ? "DNS verified" : statusLabel(d.status)}
           </span>
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${SSL_STYLES[d.ssl_status] ?? SSL_STYLES.pending}`}
           >
             <Lock className="h-3 w-3" aria-hidden="true" />
-            SSL {d.ssl_status}
+            SSL {statusLabel(d.ssl_status).toLowerCase()}
           </span>
         </div>
         <p className="text-xs text-foreground-secondary">

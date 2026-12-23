@@ -249,7 +249,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
     await refresh();
   }
 
-  if (loadError) return <p role="alert" className="text-sm text-red-700">{loadError}</p>;
+  if (loadError) return <p role="alert" className="text-sm text-[color:var(--danger)]">{loadError}</p>;
   if (!req) return <p className="text-sm text-foreground-secondary">Loading…</p>;
 
   const open = req.status === "none" || req.status === "draft";
@@ -299,7 +299,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
                     <button type="button" disabled={!editable || submitting || changeNote.trim() === ""} onClick={() => void review("/request-changes", JSON.stringify({ note: changeNote.trim() }))} className="rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Send changes</button>
                   </div>
                 )}
-                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                {error && <p role="alert" className="text-sm text-[color:var(--danger)]">{error}</p>}
               </div>
             );
           })()}
@@ -355,7 +355,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
       {rejected.length > 0 && (
         <section aria-live="polite" className="space-y-1 text-sm">
           {rejected.map((r) => (
-            <p key={r.name} role="alert" className="text-red-700">{r.name}: {r.reason}</p>
+            <p key={r.name} role="alert" className="text-[color:var(--danger)]">{r.name}: {r.reason}</p>
           ))}
         </section>
       )}
@@ -367,7 +367,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
             {uploaded.map((f) => (
               <li key={f.id} className="flex items-center justify-between gap-3 px-4 py-2">
                 <span className="truncate">{f.relative_path} <span className="text-foreground-tertiary">· {formatBytes(f.size_bytes)}</span></span>
-                <button type="button" onClick={() => void remove(f.id, f.relative_path)} className="text-red-700 underline" aria-label={`Remove ${f.relative_path}`}>Remove</button>
+                <button type="button" onClick={() => void remove(f.id, f.relative_path)} className="text-[color:var(--danger)] underline" aria-label={`Remove ${f.relative_path}`}>Remove</button>
               </li>
             ))}
           </ul>
@@ -385,7 +385,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
           <span>{CONSENT_TEXT}</span>
         </label>
         <p className="text-xs text-foreground-tertiary">One request per store. Files cannot be changed after sending.</p>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm text-[color:var(--danger)]">{error}</p>}
         <button type="button" disabled={!editable || !consent || busy || submitting || (uploaded.length === 0 && note.trim() === "")} onClick={() => void submit()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
           {submitting ? "Sending…" : "Send request"}
         </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { statusLabel } from "@repo/ui/status-label";
 import type { AdminCampaign, CampaignStatus } from "@/lib/api/campaigns-api";
 import { sanitizeRichHtml } from "@/lib/sanitize";
 import { CampaignActions } from "./CampaignActions";
@@ -16,13 +17,13 @@ function statusBadge(status: CampaignStatus) {
     sent: "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]",
     paused: "bg-[color:var(--ink-900)]/5 text-foreground-tertiary",
     cancelled: "bg-[color:var(--ink-900)]/5 text-foreground-tertiary",
-    failed: "bg-[color:var(--signal)]/10 text-[color:var(--signal)]",
+    failed: "bg-[color:var(--danger)]/10 text-[color:var(--danger)]",
   };
   return (
     <span
-      className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium capitalize ${colors[status] ?? "bg-[color:var(--ink-900)]/5 text-foreground-tertiary"}`}
+      className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${colors[status] ?? "bg-[color:var(--ink-900)]/5 text-foreground-tertiary"}`}
     >
-      {status}
+      {statusLabel(status)}
     </span>
   );
 }

@@ -163,7 +163,13 @@ export function OrderActionsBar({ order, shipmentStatus, moneyActions = true }: 
           back in stock when the refund was recorded.
         </p>
       )}
-      {isFullyRefunded && order.channel !== "in_store" && (
+      {isFullyRefunded && order.channel !== "in_store" && order.status === "cancelled" && (
+        <p className="text-sm text-foreground-secondary">
+          <span className="font-medium text-foreground">Cancelled and fully refunded.</span>{" "}
+          The customer has been repaid in full and the items are back in stock.
+        </p>
+      )}
+      {isFullyRefunded && order.channel !== "in_store" && order.status !== "cancelled" && (
         <p className="text-sm text-foreground-secondary">
           <span className="font-medium text-foreground">Fully refunded.</span>{" "}
           The customer has been repaid in full, and any shipment was already

@@ -73,3 +73,12 @@ describe("OrderActionsBar after shipping", () => {
     expect(screen.queryByRole("button", { name: /mark fulfilled/i })).not.toBeInTheDocument();
   });
 });
+
+describe("OrderActionsBar on a cancelled, refunded order", () => {
+  it("says it's done instead of asking the merchant to cancel it", () => {
+    const o = { ...order("online"), status: "cancelled", payment_status: "refunded", refunded_amount: "28" } as AdminOrder;
+    render(<OrderActionsBar order={o} shipmentStatus={null} />);
+    expect(screen.getByText(/cancelled and fully refunded/i)).toBeInTheDocument();
+    expect(screen.queryByText(/cancel the order to close it out/i)).not.toBeInTheDocument();
+  });
+});

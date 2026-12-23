@@ -15,6 +15,7 @@ import { toast } from "@/lib/toast";
 import { customerCarrier, trackingHref } from "@/lib/shipping-display";
 import type { OrderShipment, OrderTimelineEntry } from "@/lib/api/checkout-api";
 import { deliverySteps, historyEvents } from "@/lib/order-progress";
+import { isOwnOrderActionRecent } from "@/lib/own-order-action";
 import { StepList } from "@/components/StepList";
 
 interface Props {
@@ -174,7 +175,7 @@ export function OrderTimeline({ orderId, initialShipment, initialTimeline, await
         const nextKey = nextLast ? `${nextLast.kind}@${nextLast.occurred_at}` : "";
         if (nextKey !== seenKey) {
           // A new event arrived since the last poll — pop a toast.
-          if (nextLast && seenKey !== "" && announceEvent(nextLast.kind)) {
+          if (nextLast && seenKey !== "" && announceEvent(nextLast.kind) && !isOwnOrderActionRecent()) {
             const tone = toneFor(nextLast.kind);
             toast({
               title: shortLabelFor(nextLast.kind, nextLast.description),

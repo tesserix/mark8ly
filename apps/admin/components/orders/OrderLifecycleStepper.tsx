@@ -17,6 +17,9 @@ import { formatDate } from "@/lib/format";
 interface OrderLifecycleStepperProps {
   order: AdminOrder;
   shipmentStatus?: string | null;
+  /** When the parcel left and arrived, from the shipment. */
+  shippedAt?: string | null;
+  deliveredAt?: string | null;
 }
 
 type StageKey = "placed" | "confirmed" | "fulfilled" | "shipped" | "delivered";
@@ -35,6 +38,8 @@ function computeStages(
   shipmentStatus: string | null | undefined,
   placedAt: string,
   fulfilledAt: string | null | undefined,
+  shippedAt?: string | null,
+  deliveredAt?: string | null,
 ): Stage[] {
   const isFulfilled = fulfillment === "fulfilled" || status === "fulfilled";
   const hasShipment = Boolean(shipmentStatus);
@@ -81,11 +86,13 @@ function computeStages(
       key: "shipped",
       label: "Shipped",
       state: mark("shipped", isShipped),
+      timestamp: stageAt(isShipped, shippedAt ?? fulfilledAt),
     },
     {
       key: "delivered",
       label: "Delivered",
       state: mark("delivered", isDelivered),
+      timestamp: stageAt(isDelivered, deliveredAt),
     },
   ];
 }
@@ -93,6 +100,8 @@ function computeStages(
 export function OrderLifecycleStepper({
   order,
   shipmentStatus,
+  shippedAt,
+  deliveredAt,
 }: OrderLifecycleStepperProps) {
   const stages: Stage[] =
     order.status === "cancelled"
@@ -111,6 +120,8 @@ export function OrderLifecycleStepper({
           shipmentStatus,
           order.placed_at,
           order.fulfilled_at,
+          shippedAt,
+          deliveredAt,
         )
           // A counter sale is handed over in person: no Shipped or Delivered.
           .slice(0, order.channel === "in_store" ? 3 : undefined);

@@ -54,6 +54,7 @@ import { BannerStack } from "./banners/BannerStack";
 import { BillingGateFooter } from "./BillingGateFooter";
 import { ReadOnlyLock } from "./ReadOnlyLock";
 import { PlatformAnnouncementBanner } from "./banners/PlatformAnnouncementBanner";
+import { MaintenanceBanner } from "./banners/MaintenanceBanner";
 import { VersionLink } from "./VersionLink";
 import { HelpLauncher } from "@/components/support/HelpLauncher";
 
@@ -284,6 +285,7 @@ function AdminShellFrame({
             BannerStack so platform incidents and scheduled maintenance show
             on every authenticated admin page, including the store list /
             setup flows where currentStoreId is undefined. */}
+        <MaintenanceBanner />
         <PlatformAnnouncementBanner />
 
         {/* Priority-selective banner slot — renders at most one banner at a

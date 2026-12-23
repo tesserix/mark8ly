@@ -18,6 +18,7 @@ export default defineConfig({
       "@": path.resolve(__dirname, "."),
       "@repo/ui/watermark": path.resolve(__dirname, "../../packages/ui/src/watermark.ts"),
       "@repo/ui/user-message": path.resolve(__dirname, "../../packages/ui/src/user-message.ts"),
+      "@repo/ui/maintenance": path.resolve(__dirname, "../../packages/ui/src/maintenance.ts"),
       "@repo/ui/status-label": path.resolve(__dirname, "../../packages/ui/src/status-label.ts"),
     },
   },

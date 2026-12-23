@@ -1,9 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {handler} from './outage-page.mjs';
-const ev=({status='503',method='GET',uri='/shop',accept='text/html,*/*',type}={})=>({Records:[{cf:{
+const MARK='x-mark8ly-maintenance';
+const ev=({status='503',method='GET',uri='/shop',accept='text/html,*/*',type,maintenance}={})=>({Records:[{cf:{
  request:{method,uri,headers:accept===null?{}:{accept:[{key:'Accept',value:accept}]}},
- response:{status,statusDescription:'x',headers:type?{'content-type':[{key:'Content-Type',value:type}]}:{},body:'orig'}}}]});
+ response:{status,statusDescription:'x',headers:{...(type?{'content-type':[{key:'Content-Type',value:type}]}:{}),...(maintenance?{[MARK]:[{key:MARK,value:'1'}]}:{})},body:'orig'}}}]});
 const untouched=async o=>{const e=ev(o);assert.equal(await handler(e),e.Records[0].cf.response);};
 test('503 page request is replaced with the static page',async()=>{
  const r=await handler(ev({type:'text/plain'}));
@@ -29,3 +30,4 @@ test('HEAD is replaced with an empty body and the same headers',async()=>{
  assert.equal(r.status,'503');assert.equal(r.body,'');
  assert.equal(r.headers['retry-after'][0].value,'120');
 });
+test('storefront maintenance page (HTML 503 marked x-mark8ly-maintenance) passes through',()=>untouched({type:'text/html; charset=utf-8',maintenance:true}));

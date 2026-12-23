@@ -840,6 +840,9 @@ export default $config({
           CONSOLE_CATALOG_MODE: TESSERIX_PLATFORM_API.catalogMode,
         }
       : {};
+    // Maintenance mode (#1576): only the backend task polls platform-api (its role holds
+    // read-maintenance) and stores the state for every other process. Unset in development: off.
+    const maintenanceEnv: Record<string, string> = tesserixUrl ? { MAINTENANCE_URL: `${tesserixUrl}/v1/maintenance` } : {};
 
     // Opt in only after provisioning the development support webhook. Only
     // the worker needs access. A missing configured secret must fail deployment.
@@ -904,6 +907,7 @@ export default $config({
             ...fgaEnv("http://localhost:8080"),
             MARKETPLACE_PLATFORM_API_URL: "http://localhost:8087/platform",
             ...catalogEnv,
+            ...maintenanceEnv,
             MARKETPLACE_API_URL: "http://localhost:8087",
             AUTH_BFF_URL: "http://localhost:8087",
           },

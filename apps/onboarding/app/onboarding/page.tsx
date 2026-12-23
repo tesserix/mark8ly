@@ -5,6 +5,8 @@ import { OnboardingForm } from "@/components/onboarding/OnboardingForm";
 import { SlimFooter } from "@/components/onboarding/SlimFooter";
 import { signupCopy } from "@/lib/copy/signup";
 import { isSupportedStoreCountry } from "@repo/ui/shipping-countries";
+import { readMaintenance, signupPaused } from "@/lib/maintenance";
+import { SignupPausedNotice } from "@/components/onboarding/SignupPausedNotice";
 
 // Rendered per request so middleware's CSP nonce reaches the script
 // tags; a prerendered page under that policy would have them blocked.
@@ -30,11 +32,13 @@ const ROMAN = ["i.", "ii.", "iii.", "iv.", "v."] as const;
  * of the onboarding flow, so the whole funnel feels consistent.
  */
 export default async function OnboardingPage() {
-  const [allCountries, currencies, timezones] = await Promise.all([
+  const [allCountries, currencies, timezones, maintenance] = await Promise.all([
     locations.listCountries(),
     locations.listCurrencies(),
     locations.listTimezones(),
+    readMaintenance(),
   ]);
+  const paused = signupPaused(maintenance);
 
   // Only show markets a tested shipping carrier can fulfil.
   const countries = allCountries.filter((c) =>
@@ -83,11 +87,15 @@ export default async function OnboardingPage() {
           </section>
 
           <section className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
-            <OnboardingForm
-              countries={countries}
-              currencies={currencies}
-              timezones={timezones}
-            />
+            {paused ? (
+              <SignupPausedNotice text={paused.text} eta={paused.eta} />
+            ) : (
+              <OnboardingForm
+                countries={countries}
+                currencies={currencies}
+                timezones={timezones}
+              />
+            )}
           </section>
 
           <section

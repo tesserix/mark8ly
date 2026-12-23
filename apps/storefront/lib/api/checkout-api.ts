@@ -11,6 +11,8 @@
  * route handlers which re-issue the upstream request server-side.
  */
 
+import { MAINTENANCE_DEFAULT_MESSAGE } from "@repo/ui/maintenance";
+
 const IS_BROWSER = typeof window !== "undefined";
 
 const MARKETPLACE_API_URL =
@@ -479,12 +481,23 @@ export interface CheckoutAccountBlocked {
   message: string;
 }
 
+/** Mark8ly is in planned maintenance (503 maintenance, #1576); message is the operator's. */
+export interface CheckoutMaintenance {
+  maintenance: true;
+  message: string;
+}
+
 export type CheckoutOutcome =
   | CheckoutResult
   | CheckoutOutOfStock
   | CheckoutNotAcceptingOrders
   | CheckoutAccountBlocked
+  | CheckoutMaintenance
   | null;
+
+export function isMaintenance(o: CheckoutOutcome): o is CheckoutMaintenance {
+  return o !== null && (o as CheckoutMaintenance).maintenance === true;
+}
 
 export function isAccountBlocked(o: CheckoutOutcome): o is CheckoutAccountBlocked {
   return o !== null && (o as CheckoutAccountBlocked).accountBlocked === true;
@@ -538,6 +551,12 @@ export async function submitCheckout(
         return { accountBlocked: true, message: parsed.message ?? ACCOUNT_BLOCKED_MESSAGE };
       }
       return parsed?.error === "store_not_accepting_orders" ? { notAcceptingOrders: true } : null;
+    }
+    if (res.status === 503) {
+      const parsed = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+      return parsed?.error === "maintenance"
+        ? { maintenance: true, message: parsed.message || MAINTENANCE_DEFAULT_MESSAGE }
+        : null;
     }
     if (!res.ok) return null;
     return (await res.json()) as CheckoutResult;

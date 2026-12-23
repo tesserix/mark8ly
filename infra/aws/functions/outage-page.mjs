@@ -14,10 +14,12 @@ a:focus-visible{outline:3px solid #8A5A00;outline-offset:2px}
 <a href="">Try again</a>
 </main></body></html>`;
 
-// shortcut: an app-built error is told apart by its JSON content-type (our API and /api proxies always send JSON); upgrade to a marker header if an app ever returns HTML 5xx on purpose.
+// An app-built error passes through: JSON (our API and /api proxies), or HTML marked
+// x-mark8ly-maintenance (the storefront's own "back soon" page, #1576).
 export async function handler(event) {
   const { request, response } = event.Records[0].cf;
   const type = response.headers['content-type']?.[0]?.value ?? '';
+  if (response.headers['x-mark8ly-maintenance']) return response;
   const accept = request.headers.accept?.map(h => h.value).join(',') ?? '';
   if (!['502', '503', '504'].includes(String(response.status))
     || !['GET', 'HEAD'].includes(request.method)

@@ -419,6 +419,7 @@ var directRoutesOutsideManifest = map[string]string{
 	"POST /webhooks/shippit/:connection": "Shippit staging callback, verified by connection header and canonical tracking lookup",
 	"POST /pubsub/merchant-push":         "Pub/Sub push delivery, OIDC-verified in-handler. The caller is Google, not a browser",
 	"POST /webhooks/stripe-billing":      "Stripe billing webhook, verified by signature over the raw body",
+	"GET /api/v1/maintenance":            "maintenance state (#1576), mounted beside /health on every engine: public, no store or tenant, one handler everywhere",
 }
 
 // nonRouteRegisterCalls are calls in package main whose name matches the

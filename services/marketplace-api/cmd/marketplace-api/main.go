@@ -107,6 +107,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/journal"
 	"github.com/mark8ly/marketplace-api/internal/k8sprov"
 	"github.com/mark8ly/marketplace-api/internal/loyalty"
+	"github.com/mark8ly/marketplace-api/internal/maintenance"
 	"github.com/mark8ly/marketplace-api/internal/media"
 	"github.com/mark8ly/marketplace-api/internal/merchantmail"
 	"github.com/mark8ly/marketplace-api/internal/metrics"
@@ -410,6 +411,9 @@ func main() {
 		log.Error("db open", "err", err)
 		os.Exit(1)
 	}
+	// Maintenance mode (#1576): every engine reads the state the backend
+	// task's poller stores; see startMaintenancePoller.
+	maint := maintenance.NewReader(conn, log)
 
 	// Declared here rather than beside the uploader because the block
 	// that builds the uploader and the blocks that wire tenant purge are
@@ -1990,6 +1994,7 @@ func main() {
 			BreakGlassLoginHandler:      breakGlassLoginHandler,
 			SSOConfigHandler:            ssoConfigHandler,
 			TenantGate:                  adminTenantGateHandler,
+			Maintenance:                 maint,
 			ProductHandler:              productHandler,
 			CategoryHandler:             categoryHandler,
 			VariantHandler:              variantHandler,
@@ -2376,6 +2381,7 @@ func main() {
 
 		storefrontDeps = storefront.Deps{
 			Handler:                storefrontHandler,
+			Maintenance:            maint,
 			CheckoutHandler:        checkoutHandler,
 			CheckoutExtHandler:     checkoutExtHandler,
 			PaymentMethodsHandler:  paymentMethodsHandler,
@@ -2427,13 +2433,16 @@ func main() {
 	// always describing.
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	defer workerCancel()
+	if cfg.RunWorkers {
+		startMaintenancePoller(workerCtx, cfg, conn, log)
+	}
 
 	// The former platform-api, served under /platform in every mode: the storefront reads
 	// store lookups from it too. Its outbox drainer is a worker like the others.
 	var platformHandler http.Handler
 	var platformSend notify.SendFunc
 	if cfg.PlatformEnabled {
-		h, startPlatformWorkers, send, perr := platformserver.Setup()
+		h, startPlatformWorkers, send, perr := platformserver.Setup(maint)
 		if perr != nil {
 			log.Error("platform: setup", "err", perr)
 			os.Exit(1)
@@ -3333,6 +3342,7 @@ func main() {
 		r.Use(otelgin.Middleware(otelServiceName))
 		r.MaxMultipartMemory = 100 << 20 // 100 MB for CSV uploads
 		healthHandler.Register(r)
+		r.GET("/api/v1/maintenance", maint.Handler())
 		if mountAuthRoutes != nil {
 			mountAuthRoutes(r)
 		}
@@ -3520,6 +3530,7 @@ func main() {
 		engine.Use(otelgin.Middleware(otelServiceName))
 		engine.MaxMultipartMemory = 100 << 20 // 100 MB for CSV uploads
 		healthHandler.Register(engine)
+		engine.GET("/api/v1/maintenance", maint.Handler())
 		if m == mode.Admin {
 			if mountAuthRoutes != nil {
 				mountAuthRoutes(engine)

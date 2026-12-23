@@ -37,6 +37,7 @@ import {
   submitCheckout,
   isOutOfStock,
   isNotAcceptingOrders,
+  isMaintenance,
   isAccountBlocked,
   type PaymentMethod,
   type ShippingOption,
@@ -583,6 +584,12 @@ export default function CheckoutPage() {
 
     if (isAccountBlocked(result)) {
       setError(result.message);
+      setSubmitting(false);
+      return;
+    }
+
+    if (isMaintenance(result)) {
+      setError(`${result.message} Your cart is saved and you have not been charged.`);
       setSubmitting(false);
       return;
     }

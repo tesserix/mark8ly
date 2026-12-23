@@ -3,11 +3,13 @@ package admin
 import (
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/mark8ly/marketplace-api/internal/auth"
 	"github.com/mark8ly/marketplace-api/internal/authz"
+	"github.com/mark8ly/marketplace-api/internal/maintenance"
 	"github.com/mark8ly/marketplace-api/internal/ratelimit"
 )
 
@@ -133,6 +135,13 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 		tenantMW = append(tenantMW, deps.TenantGate)
 	}
 	tenantMW = append(tenantMW, rateLimiter)
+	// Maintenance (#1576), as in routes.go. Sign-in (/mobile/admin/auth) is
+	// not behind tenantMW; registering this device for push is part of
+	// signing in, so it stays open too.
+	base := strings.TrimSuffix(router.BasePath(), "/")
+	tenantMW = append(tenantMW, deps.Maintenance.GuardWrites(maintenance.Admin,
+		"POST "+base+"/mobile/admin/stores/:storeId/push-tokens",
+		"DELETE "+base+"/mobile/admin/stores/:storeId/push-tokens/:tokenId"))
 
 	// Account deletion — proxies to platform-api. Not store-scoped: it rides
 	// the caller's tenant + UID from the bearer token, so any tenant member

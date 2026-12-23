@@ -91,6 +91,13 @@ export async function middleware(req: NextRequest) {
   const csp = buildCsp(nonce, process.env.NODE_ENV, req.nextUrl.pathname === "/cli/login");
   const res = await handleRequest(req, nonce, csp);
   res.headers.set("Content-Security-Policy", csp);
+  // A cached redirect or picker sends a user back to "no access" after their membership changed.
+  const { pathname } = req.nextUrl;
+  const dynamic = res.status >= 300 && res.status < 400 || pathname === "/pick-tenant" || pathname.startsWith("/pick-tenant/");
+  if (dynamic && !res.headers.has("cache-control")) {
+    res.headers.set("Cache-Control", "private, no-store, max-age=0");
+    res.headers.append("Vary", "Cookie");
+  }
   return res;
 }
 

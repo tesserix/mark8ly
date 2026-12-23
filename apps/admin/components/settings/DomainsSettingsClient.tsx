@@ -400,7 +400,7 @@ function DomainsList({
         setError(result.message);
         toast.error("Couldn't remove domain", result.message);
       } else {
-        toast.success("Domain removed", "The custom domain has been disconnected.");
+        toast.success("Domain removed", "Your storefront no longer answers on it. You can now delete its DNS records at your DNS provider.");
         setConfirmRemoveId(null);
         router.refresh();
       }

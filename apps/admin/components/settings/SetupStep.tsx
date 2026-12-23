@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+
 export type StepStatus = "done" | "todo" | "optional" | "attention";
 
 const STATUS_LABEL: Record<StepStatus, string> = {
@@ -9,11 +11,11 @@ const STATUS_LABEL: Record<StepStatus, string> = {
   optional: "Optional",
 };
 
-const STATUS_CLASS: Record<StepStatus, string> = {
-  done: "border-[color:var(--moss-700)]/30 text-[color:var(--moss-700)]",
-  todo: "border-[color:var(--signal,#B7410E)]/40 text-[color:var(--signal,#B7410E)]",
-  attention: "border-[color:var(--signal,#B7410E)]/40 text-[color:var(--signal,#B7410E)]",
-  optional: "border-border-subtle text-foreground-secondary",
+const STATUS_TONE: Record<StepStatus, StatusTone> = {
+  done: "success",
+  todo: "pending",
+  attention: "warning",
+  optional: "neutral",
 };
 
 type Props = {
@@ -46,11 +48,7 @@ export function SetupStep({ number, title, summary, status, defaultOpen = false,
               <span className="block text-sm text-foreground-secondary">{summary}</span>
             )}
           </span>
-          <span
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_CLASS[status]}`}
-          >
-            {STATUS_LABEL[status]}
-          </span>
+          <StatusBadge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</StatusBadge>
           <span
             aria-hidden="true"
             className="text-foreground-secondary transition-transform group-open:rotate-180"

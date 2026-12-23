@@ -16,9 +16,6 @@ vi.mock("next/link", () => ({
 }));
 
 // Mock @repo/ui components
-vi.mock("@repo/ui/status-dot", () => ({
-  StatusDot: ({ status }: { status: string }) => <span data-testid="status-dot">{status}</span>,
-}));
 
 vi.mock("@repo/ui/price-display", () => ({
   PriceDisplay: ({ amount }: { amount: string }) => <span data-testid="price">{amount}</span>,

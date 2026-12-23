@@ -27,24 +27,25 @@ import {
 } from "@/app/(admin)/settings/actions";
 import { useToast } from "@/components/feedback/Toaster";
 import { trackEvent } from "@/lib/analytics";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 interface DomainsSettingsClientProps {
   domains: CustomDomain[];
   editable: boolean;
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  active: "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]",
-  error: "bg-[color:var(--danger)]/10 text-[color:var(--danger)]",
-  pending: "bg-[color:var(--ink-900)]/10 text-[color:var(--ink-900)]/60",
-  verifying: "bg-[color:var(--ink-900)]/10 text-[color:var(--ink-900)]/60",
-  removing: "bg-[color:var(--warning)]/10 text-[color:var(--warning)]",
+const STATUS_TONE: Record<string, StatusTone> = {
+  active: "success",
+  error: "danger",
+  pending: "pending",
+  verifying: "pending",
+  removing: "warning",
 };
 
-const SSL_STYLES: Record<string, string> = {
-  active: "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]",
-  error: "bg-[color:var(--danger)]/10 text-[color:var(--danger)]",
-  pending: "bg-[color:var(--ink-900)]/10 text-[color:var(--ink-900)]/60",
+const SSL_TONE: Record<string, StatusTone> = {
+  active: "success",
+  error: "danger",
+  pending: "pending",
 };
 
 export function DomainsSettingsClient({
@@ -475,17 +476,13 @@ function DomainCard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <p className="font-medium text-foreground">{d.domain}</p>
-          <span
-            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[d.status] ?? STATUS_STYLES.pending}`}
-          >
+          <StatusBadge tone={STATUS_TONE[d.status] ?? "pending"}>
             {d.status === "active" && d.ssl_status !== "active" ? "DNS verified" : statusLabel(d.status)}
-          </span>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${SSL_STYLES[d.ssl_status] ?? SSL_STYLES.pending}`}
-          >
+          </StatusBadge>
+          <StatusBadge tone={SSL_TONE[d.ssl_status] ?? "pending"}>
             <Lock className="h-3 w-3" aria-hidden="true" />
             SSL {statusLabel(d.ssl_status).toLowerCase()}
-          </span>
+          </StatusBadge>
         </div>
         <p className="text-xs text-foreground-secondary">
           {d.verified_at

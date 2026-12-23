@@ -7,6 +7,7 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { AlertDialog } from "@tesserix/web";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 // ─────────────────────────────────────────────────────────────────────────
 // Types
@@ -259,38 +260,12 @@ export function ProviderCard({
 // ─────────────────────────────────────────────────────────────────────────
 
 function StatusPill({ active }: { active: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-        active
-          ? "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]"
-          : "bg-[color:var(--ink-900)]/5 text-[color:var(--ink-900)]/50"
-      }`}
-    >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${
-          active ? "bg-[color:var(--moss-700)]" : "bg-[color:var(--ink-900)]/30"
-        }`}
-        aria-hidden="true"
-      />
-      {active ? "Active" : "Inactive"}
-    </span>
-  );
+  return <StatusBadge tone={active ? "success" : "neutral"}>{active ? "Active" : "Inactive"}</StatusBadge>;
 }
 
 function ModeBadge({ mode }: { mode: string }) {
   const isLive = mode === "live";
-  return (
-    <span
-      className={`inline-block rounded-sm px-2 py-0.5 text-[11px] uppercase tracking-wider ${
-        isLive
-          ? "bg-[color:var(--moss-700)]/10 font-bold text-[color:var(--moss-700)]"
-          : "bg-[color:var(--warning)]/10 font-semibold text-[color:var(--warning)]"
-      }`}
-    >
-      {isLive ? "Live mode" : "Test mode"}
-    </span>
-  );
+  return <StatusBadge tone={isLive ? "success" : "warning"}>{isLive ? "Live mode" : "Test mode"}</StatusBadge>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────

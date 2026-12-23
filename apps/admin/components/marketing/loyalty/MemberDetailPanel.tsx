@@ -3,12 +3,19 @@
 import { useState, useTransition } from "react";
 import { useToast } from "@/components/feedback/Toaster";
 import type { LoyaltyMember, LoyaltyTransaction } from "@/lib/api/loyalty-api";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 interface MemberDetailPanelProps {
   member: LoyaltyMember;
   transactions: LoyaltyTransaction[];
   editable: boolean;
   onAdjust: (points: number, description: string) => Promise<boolean>;
+}
+
+function txTone(type: string): StatusTone {
+  if (["earn", "credit", "signup_bonus", "referral_bonus"].includes(type)) return "success";
+  if (["redeem", "debit", "expiry"].includes(type)) return "neutral";
+  return "neutral";
 }
 
 export function MemberDetailPanel({
@@ -208,22 +215,9 @@ export function MemberDetailPanel({
                     className="border-b border-border-subtle last:border-0"
                   >
                     <td className="px-4 py-3">
-                      <span
-                        className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium capitalize ${
-                          tx.type === "earn" ||
-                          tx.type === "credit" ||
-                          tx.type === "signup_bonus" ||
-                          tx.type === "referral_bonus"
-                            ? "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]"
-                            : tx.type === "redeem" ||
-                                tx.type === "debit" ||
-                                tx.type === "expiry"
-                              ? "bg-[color:var(--danger)]/10 text-[color:var(--danger)]"
-                              : "bg-[color:var(--ink-900)]/5 text-foreground-tertiary"
-                        }`}
-                      >
+                      <StatusBadge tone={txTone(tx.type)} className="capitalize">
                         {tx.type.replace(/_/g, " ")}
-                      </span>
+                      </StatusBadge>
                     </td>
                     <td
                       className={`px-4 py-3 text-right font-serif tabular-nums ${

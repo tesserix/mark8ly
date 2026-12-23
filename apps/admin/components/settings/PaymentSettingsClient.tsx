@@ -26,6 +26,7 @@ import {
   removePaymentConfig,
   testPayment,
 } from "@/app/(admin)/settings/payments/actions";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 interface PaymentSettingsClientProps {
   supported: SupportedProviders;
@@ -270,23 +271,9 @@ function TaxSection({ countryCode, taxConfig, editable }: TaxSectionProps) {
                   TaxJar configuration
                 </h3>
                 {taxConfig.taxjar?.configured && (
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                      taxConfig.taxjar.is_active
-                        ? "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]"
-                        : "bg-[color:var(--ink-900)]/5 text-foreground-tertiary"
-                    }`}
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        taxConfig.taxjar.is_active
-                          ? "bg-[color:var(--moss-700)]"
-                          : "bg-[color:var(--ink-900)]/30"
-                      }`}
-                      aria-hidden="true"
-                    />
+                  <StatusBadge tone={taxConfig.taxjar.is_active ? "success" : "neutral"}>
                     {taxConfig.taxjar.is_active ? "Active" : "Inactive"}
-                  </span>
+                  </StatusBadge>
                 )}
               </div>
 

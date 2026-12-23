@@ -7,22 +7,10 @@ import { Eye } from "lucide-react";
 
 import type {
   CsvImportJob,
-  CsvImportJobStatus,
   ListCsvImportsResponse,
 } from "@/lib/api/csvImports";
-
-function statusColor(status: CsvImportJobStatus): string {
-  switch (status) {
-    case "completed":
-      return "bg-[var(--moss-700)] text-[var(--background-elevated)]";
-    case "failed":
-      return "bg-[var(--danger)] text-[var(--background-elevated)]";
-    case "cancelled":
-      return "bg-[var(--ink-900)]/20 text-[var(--ink-900)]";
-    default:
-      return "bg-[var(--moss-700)]/15 text-[var(--moss-700)]";
-  }
-}
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { csvStatusTone } from "./csvStatusTone";
 
 function extractFilename(gcsPath: string): string {
   const parts = gcsPath.split("/");
@@ -142,14 +130,7 @@ export function CsvImportHistory() {
                   {extractFilename(job.gcs_path)}
                 </td>
                 <td className="px-3 py-2">
-                  <span
-                    className={[
-                      "inline-flex rounded-full px-2 py-0.5 text-xs font-medium",
-                      statusColor(job.status),
-                    ].join(" ")}
-                  >
-                    {statusLabel(job.status)}
-                  </span>
+                  <StatusBadge tone={csvStatusTone(job.status)}>{statusLabel(job.status)}</StatusBadge>
                 </td>
                 <td className="px-3 py-2 text-right font-[var(--font-display)] text-[var(--ink-900)]">
                   {job.total_rows ?? "—"}

@@ -18,6 +18,7 @@ import {
 } from "@/app/(admin)/settings/actions";
 import { useToast } from "@/components/feedback/Toaster";
 import { trackEvent } from "@/lib/analytics";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 interface AccountSettingsClientProps {
   profile: AccountProfile | null;
@@ -347,15 +348,7 @@ function MFASection({
             authenticator app.
           </p>
         </div>
-        <span
-          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-            mfaEnabled
-              ? "bg-[color:var(--moss-700)]/10 text-[color:var(--moss-700)]"
-              : "bg-[color:var(--ink-900)]/10 text-[color:var(--ink-900)]/60"
-          }`}
-        >
-          {mfaEnabled ? "Enabled" : "Disabled"}
-        </span>
+        <StatusBadge tone={mfaEnabled ? "success" : "neutral"}>{mfaEnabled ? "Enabled" : "Disabled"}</StatusBadge>
       </div>
 
       {/* "Disabled" above refers ONLY to the authenticator app. New-device
@@ -520,9 +513,7 @@ function SessionsSection({ sessions }: { sessions: AccountSession[] }) {
                   <td className="py-3 pr-4 text-foreground">
                     {s.device}
                     {s.current && (
-                      <span className="ml-2 inline-flex items-center rounded-full bg-[color:var(--moss-700)]/10 px-2 py-0.5 text-xs font-medium text-[color:var(--moss-700)]">
-                        Current
-                      </span>
+                      <StatusBadge tone="success" className="ml-2">Current</StatusBadge>
                     )}
                   </td>
                   <td className="py-3 pr-4 font-mono text-xs text-foreground-secondary">{s.ip_address}</td>

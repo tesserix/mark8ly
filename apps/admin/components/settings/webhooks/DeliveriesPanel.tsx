@@ -2,7 +2,7 @@
 
 import { statusLabel } from "@repo/ui/status-label";
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { Button, Badge } from "@tesserix/web";
+import { Button } from "@tesserix/web";
 
 import type { WebhookDelivery, DeliveryStatus } from "@/lib/api/webhooks";
 import {
@@ -10,16 +10,17 @@ import {
   replayDeliveryAction,
   testSendWebhookAction,
 } from "@/app/(admin)/settings/webhooks/actions";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 interface DeliveriesPanelProps {
   webhookId: string;
   editable: boolean;
 }
 
-const STATUS_VARIANT: Record<DeliveryStatus, "success" | "error" | "neutral"> = {
+const STATUS_TONE: Record<DeliveryStatus, StatusTone> = {
   delivered: "success",
-  failed: "error",
-  pending: "neutral",
+  failed: "danger",
+  pending: "pending",
 };
 
 /**
@@ -140,7 +141,7 @@ export function DeliveriesPanel({ webhookId, editable }: DeliveriesPanelProps) {
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant={STATUS_VARIANT[d.status]}>{statusLabel(d.status)}</Badge>
+                <StatusBadge tone={STATUS_TONE[d.status]}>{statusLabel(d.status)}</StatusBadge>
                 {editable && d.status === "failed" && (
                   <Button
                     type="button"

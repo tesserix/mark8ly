@@ -1,30 +1,16 @@
 import type { ReviewStatus } from "@/lib/api/marketplace-api";
+import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 interface ReviewStatusBadgeProps {
   status: ReviewStatus;
 }
 
-const LABELS: Record<ReviewStatus, string> = {
-  pending: "Pending",
-  approved: "Approved",
-  rejected: "Rejected",
-};
-
-const STYLES: Record<ReviewStatus, string> = {
-  pending:
-    "bg-[color:var(--warning)]/10 text-[color:var(--warning)]",
-  approved:
-    "bg-[color:var(--accent-tint)] text-[color:var(--moss-700)]",
-  rejected:
-    "bg-[color:var(--danger)]/10 text-[color:var(--danger)]",
+const CONFIG: Record<ReviewStatus, { label: string; tone: StatusTone }> = {
+  pending: { label: "Pending", tone: "pending" },
+  approved: { label: "Approved", tone: "success" },
+  rejected: { label: "Rejected", tone: "danger" },
 };
 
 export function ReviewStatusBadge({ status }: ReviewStatusBadgeProps) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-sm px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] ${STYLES[status]}`}
-    >
-      {LABELS[status]}
-    </span>
-  );
+  return <StatusBadge tone={CONFIG[status].tone}>{CONFIG[status].label}</StatusBadge>;
 }

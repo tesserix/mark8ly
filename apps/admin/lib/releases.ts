@@ -21,7 +21,7 @@ export const RELEASES: Release[] = [
     highlights: [
       { title: "Your online store", body: "Products with variants and images, your branding, your own pages, and a custom domain when you are ready." },
       { title: "Get paid", body: "Take card payments through Stripe, or Razorpay in India. Refunds, receipts and tax invoices are handled for you." },
-      { title: "Ship orders", body: "Live carrier rates at checkout, labels and tracking with ShipStation, Shippit, Delhivery and Shiprocket." },
+      { title: "Ship orders", body: "Live carrier rates at checkout, labels and tracking with ShipStation, Shippit and Delhivery." },
       { title: "Grow your sales", body: "Coupons, gift cards, loyalty points, reviews, wishlists and back-in-stock alerts." },
       { title: "Sell in person", body: "Ring up in-store sales from the same stock as your online store." },
       { title: "Help when you need it", body: "Raise a ticket, ask us to set up your store for you, or suggest a feature. We read every request." },

@@ -370,7 +370,7 @@ function DomainsList({
       const result = await verifyDomainAction(domainId);
       if (!result.ok) {
         setError(result.message);
-        toast.error("Verification failed", result.message);
+        toast.error("Couldn't verify domain", result.message);
         return;
       }
       // Action succeeded but the resulting status tells us whether the
@@ -379,7 +379,7 @@ function DomainsList({
       if (result.status === "active") {
         toast.success("Domain verified", "Your custom domain is live.");
       } else if (result.error) {
-        toast.error("DNS not ready yet", result.error);
+        toast.info("DNS not ready yet", result.error);
       } else {
         toast.info(
           "Still verifying",

@@ -45,7 +45,7 @@ export function PagesList({ pages, canManage }: PagesListProps) {
       // redirect() throws — reaching here means an error was returned
       if (result && !result.ok) {
         setError(result.message);
-        toast.error("Could not create page", result.message);
+        toast.error("Couldn't create page", result.message);
       }
     });
   };
@@ -58,7 +58,7 @@ export function PagesList({ pages, canManage }: PagesListProps) {
         toast.success(next ? "Page published" : "Page unpublished");
         router.refresh();
       } else {
-        toast.error("Update failed", result.message);
+        toast.error("Couldn't update page", result.message);
       }
     });
   };
@@ -73,7 +73,7 @@ export function PagesList({ pages, canManage }: PagesListProps) {
         toast.success("Page deleted");
         router.refresh();
       } else {
-        toast.error("Delete failed", result.message);
+        toast.error("Couldn't delete page", result.message);
       }
     });
   };

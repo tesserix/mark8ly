@@ -119,11 +119,6 @@ export function PaymentPrompt({ orderId, paymentStatus, storeName }: Props) {
         onDismiss: () => setBusy(false),
         onError: (message) => {
           setError(message);
-          toast({
-            title: "Payment could not be completed",
-            description: message,
-            tone: "error",
-          });
           setBusy(false);
         },
       },

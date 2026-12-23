@@ -199,10 +199,10 @@ export function AddressBook({ storeCountry }: { storeCountry?: string }) {
   async function remove(id: string) {
     const res = await fetch(`/api/account/addresses/${id}`, { method: "DELETE" });
     if (res.ok) {
-      toast({ title: "Address removed", tone: "info" });
+      toast({ title: "Address removed", tone: "success" });
       await refresh();
     } else {
-      toast({ title: "Couldn't remove", tone: "error" });
+      toast({ title: "Couldn't remove address", tone: "error" });
     }
   }
 

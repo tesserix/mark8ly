@@ -382,7 +382,7 @@ describe('PlanChangeClient', () => {
     })
   })
 
-  it('mutation error shows error toast and inline error message', async () => {
+  it('mutation error shows one inline error message, not a duplicate toast', async () => {
     mockPreflightResult = {
       data: makePreflightReport({ decision: 'allow_upgrade_now' }),
       isLoading: false,
@@ -406,14 +406,11 @@ describe('PlanChangeClient', () => {
     })
 
     await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalledWith(
+      expect(screen.getByRole('alert')).toHaveTextContent(
         "Couldn't change plan. Please try again.",
       )
     })
-
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      "Couldn't change plan. Please try again.",
-    )
+    expect(mockToastError).not.toHaveBeenCalled()
   })
 
   it('a store with no card gets "Add a card first" instead of the generic error', async () => {
@@ -437,9 +434,9 @@ describe('PlanChangeClient', () => {
 
     const msg = 'Add a card first \u2014 use Keep your store on the Billing page.'
     await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalledWith(msg)
+      expect(screen.getByRole('alert')).toHaveTextContent(msg)
     })
-    expect(screen.getByRole('alert')).toHaveTextContent(msg)
+    expect(mockToastError).not.toHaveBeenCalled()
   })
 
   it('blocking decision disables the Apply button', () => {

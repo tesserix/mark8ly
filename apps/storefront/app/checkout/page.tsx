@@ -575,13 +575,6 @@ export default function CheckoutPage() {
       setError(
         `${named} just sold out while you were checking out. Remove it from your cart to continue — your card was not charged.`,
       );
-      toast({
-        title: "Someone else took the last one",
-        description: item
-          ? `${item.title} is no longer available in that quantity.`
-          : "An item in your cart is no longer available in that quantity.",
-        tone: "error",
-      });
       setSubmitting(false);
       return;
     }
@@ -600,11 +593,6 @@ export default function CheckoutPage() {
 
     if (!result) {
       setError("Something went wrong placing your order. Please try again.");
-      toast({
-        title: "Could not place order",
-        description: "Please review your details and try again.",
-        tone: "error",
-      });
       setSubmitting(false);
       return;
     }
@@ -626,11 +614,6 @@ export default function CheckoutPage() {
       setError(
         "We couldn't start the payment for this order. Please contact the store — your card was not charged.",
       );
-      toast({
-        title: "Couldn't start payment",
-        description: `Provider ${result.provider} is not fully configured.`,
-        tone: "error",
-      });
       setSubmitting(false);
       return;
     }
@@ -752,9 +735,9 @@ export default function CheckoutPage() {
         },
         onDismiss: () => {
           toast({
-            title: `Order ${result.order_number} reserved`,
-            description: "Complete payment to confirm.",
-            tone: "success",
+            title: "Payment not finished",
+            description: `Order ${result.order_number} is reserved. Complete payment to confirm it.`,
+            tone: "warn",
           });
           router.push(orderPath);
         },

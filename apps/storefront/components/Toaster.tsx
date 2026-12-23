@@ -8,6 +8,7 @@ import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { TOAST_EVENT, type ToastInput, type ToastTone } from "@/lib/toast";
+import { userMessage } from "@repo/ui/user-message";
 
 interface ToastRecord extends ToastInput {
   id: string;
@@ -56,6 +57,8 @@ export function Toaster() {
         duration: 3500,
         ...ce.detail,
       };
+      // Descriptions often carry a server message; never show one that's technical.
+      if (record.description) record.description = userMessage(record.description, "Please try again.");
       setToasts((prev) => [...prev, record]);
       const id = setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== record.id));

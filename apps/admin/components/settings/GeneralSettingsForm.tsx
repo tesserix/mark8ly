@@ -109,7 +109,7 @@ export function GeneralSettingsForm({
         toast.error("Couldn't save changes", result.message);
         return;
       }
-      toast.success("Saved", "Store settings updated.");
+      toast.success("Settings saved");
       // Refresh so the server component (AdminShell) re-reads the
       // updated tenant name on the next render.
       router.refresh();

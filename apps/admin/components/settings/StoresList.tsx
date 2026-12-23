@@ -310,7 +310,6 @@ function AddStoreForm({
         } else {
           setSubmitError(res.message);
         }
-        toast.error("Couldn't create store", res.message);
         return;
       }
       toast.success("Store created", `Switching to ${res.store.name}`);
@@ -318,7 +317,6 @@ function AddStoreForm({
       const switchRes = await switchToStore(res.store.id);
       if (!switchRes.ok) {
         setSubmitError(switchRes.message);
-        toast.error("Couldn't switch to new store", switchRes.message);
         return;
       }
       window.location.href = "/settings/stores";

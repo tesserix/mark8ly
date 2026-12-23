@@ -123,7 +123,7 @@ export function PageEditor({ page, canManage }: PageEditorProps) {
         toast.success("Page saved");
         router.refresh();
       } else {
-        toast.error("Save failed", result.message);
+        toast.error("Couldn't save page", result.message);
       }
     });
   };
@@ -136,7 +136,7 @@ export function PageEditor({ page, canManage }: PageEditorProps) {
         toast.success("Page deleted");
         router.push("/settings/pages");
       } else {
-        toast.error("Delete failed", result.message);
+        toast.error("Couldn't delete page", result.message);
       }
     });
   };

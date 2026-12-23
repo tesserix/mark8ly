@@ -289,7 +289,7 @@ type storefrontAddressResponse struct {
 func resolveCallerCustomer(c *gin.Context) (profileID, email string, ok bool) {
 	if pv, exists := c.Get(CustomerProfileKey); exists {
 		if p, _ := pv.(*customer.CustomerProfile); p != nil {
-			return p.ID.String(), "", true
+			return p.ID.String(), p.Email, true
 		}
 	}
 	if e := strings.TrimSpace(c.GetHeader("X-Customer-Email")); e != "" {
@@ -302,7 +302,11 @@ func resolveCallerCustomer(c *gin.Context) (profileID, email string, ok bool) {
 // by customer profile id (logged-in) or by email (trusted backend call).
 func orderMatchesCaller(o *order.Order, profileID, email string) bool {
 	if profileID != "" {
-		return o.CustomerID != nil && o.CustomerID.String() == profileID
+		if o.CustomerID != nil {
+			return o.CustomerID.String() == profileID
+		}
+		// A guest order placed with the shopper's sign-in email is theirs too.
+		return email != "" && strings.EqualFold(strings.TrimSpace(o.CustomerEmail), strings.TrimSpace(email))
 	}
 	if email != "" {
 		return strings.EqualFold(strings.TrimSpace(o.CustomerEmail), email)
@@ -927,7 +931,7 @@ func (h *OrderDetailHandler) Cancel(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not_found", "message": "order not found"})
 		return
 	}
-	if o.StoreID.String() != store.ID || o.CustomerID == nil || o.CustomerID.String() != profile.ID.String() {
+	if o.StoreID.String() != store.ID || !orderMatchesCaller(o, profile.ID.String(), profile.Email) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not_found", "message": "order not found"})
 		return
 	}

@@ -262,12 +262,12 @@ function buildHomeJsonLd(currency: Currency) {
         "@id": `${SITE_URL}#tour`,
         name: "How Mark8ly works",
         description:
-          "Online and in-store selling with Mark8ly, free guided onboarding, " +
-          "personal setup help, AI agents in development, and mobile apps coming soon.",
-        thumbnailUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v3.jpg`,
-        contentUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v3.mp4`,
-        duration: "PT57S",
-        uploadDate: "2026-12-16T00:00:00+11:00",
+          "How Mark8ly works: free help setting up your shop, the four steps to get started, " +
+          "and 90 days free. Presented by Prutha, Mark8ly's AI-generated guide.",
+        thumbnailUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v4.jpg`,
+        contentUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v4.mp4`,
+        duration: "PT67S",
+        uploadDate: "2026-12-24T00:00:00+11:00",
       },
       {
         "@type": "FAQPage",
@@ -382,22 +382,25 @@ function Hero() {
               controls
               playsInline
               preload="metadata"
-              poster="/video/mark8ly-guided-onboarding-v3.jpg"
+              poster="/video/mark8ly-guided-onboarding-v4.jpg"
               className="absolute inset-0 h-full w-full object-cover"
-              aria-label="How Mark8ly works: online and in-store selling, free guided onboarding, AI agents in development, and mobile apps coming soon"
+              aria-label="How Mark8ly works: free help setting up your shop, the four steps to get started, and 90 days free"
             >
-              <source src="/video/mark8ly-guided-onboarding-v3.mp4" type="video/mp4" />
+              <source src="/video/mark8ly-guided-onboarding-v4.mp4" type="video/mp4" />
               <track
                 kind="captions"
-                src="/video/mark8ly-guided-onboarding-v3.en.vtt"
+                src="/video/mark8ly-guided-onboarding-v4.en.vtt"
                 srcLang="en"
                 label="English"
               />
             </video>
           </div>
           <figcaption className="mt-3 text-sm text-foreground-secondary">
-            How it works · 57-second video
+            How it works · 67-second video
           </figcaption>
+          <p className="mt-1 text-xs text-foreground-secondary">
+            Prutha is Mark8ly&apos;s AI-generated guide. Screens are from a Mark8ly demo store, edited for clarity.
+          </p>
           <p className="mt-2 text-sm">
             <Link href="/guides/how-to-start-an-online-store" className="text-foreground underline underline-offset-4 hover:no-underline">
               New to selling online? Read how to start an online store →

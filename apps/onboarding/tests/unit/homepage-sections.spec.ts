@@ -64,8 +64,8 @@ test("every public asset the homepage names exists", () => {
 test("the hero carries the video and never the demo store", () => {
   const src = codeOnly(read(HOMEPAGE));
   const hero = src.slice(src.indexOf("function Hero()"), src.indexOf("function HowItWorks()"));
-  expect(hero).toContain('<source src="/video/mark8ly-guided-onboarding-v3.mp4" type="video/mp4" />');
-  expect(hero).toContain('poster="/video/mark8ly-guided-onboarding-v3.jpg"');
+  expect(hero).toContain('<source src="/video/mark8ly-guided-onboarding-v4.mp4" type="video/mp4" />');
+  expect(hero).toContain('poster="/video/mark8ly-guided-onboarding-v4.jpg"');
   expect(hero).toContain('preload="metadata"');
   expect(hero).toMatch(/^\s*controls$/m);
   expect(hero).not.toMatch(/autoplay/i);
@@ -73,7 +73,7 @@ test("the hero carries the video and never the demo store", () => {
   expect(hero).not.toContain("<Image");
   expect(hero).toContain("See an example shop");
   expect(hero).toContain('<p className="mt-5 text-base text-foreground">{HERO.terms}</p>');
-  expect(hero).toContain("How it works · 57-second video");
+  expect(hero).toContain("How it works · 67-second video");
   expect(hero).not.toContain("▶");
 });
 
@@ -88,28 +88,36 @@ test("each how-it-works step is one short line", () => {
 test("captions are available without covering the narrated film by default", () => {
   const src = codeOnly(read(HOMEPAGE));
   const track = src.slice(src.indexOf("<track"), src.indexOf("/>", src.indexOf("<track")));
-  expect(track).toContain('src="/video/mark8ly-guided-onboarding-v3.en.vtt"');
+  expect(track).toContain('src="/video/mark8ly-guided-onboarding-v4.en.vtt"');
   expect(track).not.toMatch(/\bdefault\b/);
 });
 
 test("the structured data describes the new film", () => {
   const src = codeOnly(read(HOMEPAGE));
   expect(src).toContain('name: "How Mark8ly works"');
-  expect(src).toContain('duration: "PT57S"');
+  expect(src).toContain('duration: "PT67S"');
   expect(src).not.toContain('duration: "PT1M"');
-  expect(src).toContain("How it works · 57-second video");
-  expect(src).toContain('contentUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v3.mp4`');
-  expect(src).toContain('thumbnailUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v3.jpg`');
+  expect(src).toContain("How it works · 67-second video");
+  expect(src).toContain('contentUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v4.mp4`');
+  expect(src).toContain('thumbnailUrl: `${SITE_URL}/video/mark8ly-guided-onboarding-v4.jpg`');
 });
 
 test("the film stays small and the captions never name the demo store", () => {
   const dir = path.join(REPO_ROOT, "apps/onboarding/public/video");
-  expect(statSync(path.join(dir, "mark8ly-guided-onboarding-v3.mp4")).size).toBeLessThanOrEqual(6 * 1024 * 1024);
-  const captions = readFileSync(path.join(dir, "mark8ly-guided-onboarding-v3.en.vtt"), "utf8");
+  // Shipped as delivered so its C2PA content credentials survive (owner, 24 Dec); re-encoding strips them.
+  expect(statSync(path.join(dir, "mark8ly-guided-onboarding-v4.mp4")).size).toBeLessThanOrEqual(20 * 1024 * 1024);
+  const captions = readFileSync(path.join(dir, "mark8ly-guided-onboarding-v4.en.vtt"), "utf8");
   expect(captions).toMatch(/^WEBVTT\n/);
-  expect(captions).toContain("Just share your catalogue,");
-  expect(captions).toContain("at no additional onboarding cost.");
+  expect(captions).toContain("The Mark8ly team will help you set it up, free.");
+  expect(captions).toContain("and Mark8ly doesn’t take a cut.");
   expect(captions).not.toMatch(/bondi|demo/i);
+});
+
+test("the film says its guide is AI-generated and keeps the old claims out", () => {
+  const src = codeOnly(read(HOMEPAGE));
+  expect(src).toContain("Prutha is Mark8ly&apos;s AI-generated guide. Screens are from a Mark8ly demo store, edited for clarity.");
+  expect(src).toContain('aria-label="How Mark8ly works: free help setting up your shop, the four steps to get started, and 90 days free"');
+  expect(src).not.toMatch(/AI agents in development|mobile apps coming soon/);
 });
 
 test("small grey print meets 4.5:1 contrast on the page background", () => {

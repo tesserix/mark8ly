@@ -115,9 +115,10 @@ export function ProductDetails({ product, storeSlug }: ProductDetailsProps) {
       )}
 
       <div aria-live="polite">
-        {!inStock && (
-          <p className="text-sm text-[color:var(--storefront-danger)]" role="status">
-            Out of stock
+        {/* The button already says "Out of stock"; this line says what to do. */}
+        {!inStock && !selectedVariant && product.variants.length > 1 && (
+          <p className="text-sm text-[color:var(--storefront-text,var(--ink-900))] opacity-70" role="status">
+            Sold out. Choose a {(product.options[0]?.name ?? "option").toLowerCase()} to get an email when it&apos;s back.
           </p>
         )}
         {inStock && lowStock && (

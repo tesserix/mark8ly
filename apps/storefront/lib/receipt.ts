@@ -39,7 +39,7 @@ const METHOD_LABELS: Record<string, string> = {
 // the viewer's, and must not change with the server's locale.
 const CURRENCY_LOCALE: Record<string, string> = { AUD: "en-AU", NZD: "en-NZ", INR: "en-IN", GBP: "en-GB", USD: "en-US" };
 
-function money(amount: string, currency: string): string {
+export function money(amount: string, currency: string): string {
   const n = Number.parseFloat(amount);
   if (!Number.isFinite(n)) return `${currency} ${amount}`;
   try {

@@ -47,6 +47,7 @@ import {
 } from "@/lib/api/checkout-api";
 import { fallbackParcelWeight } from "@/lib/checkout/parcel-weight";
 import { lineKey } from "@/lib/cart";
+import { useStore } from "@/components/StoreProvider";
 import { toCheckoutPersonalisation } from "@/lib/personalisation";
 import {
   PersonalisationSummary,
@@ -149,6 +150,7 @@ function formatPrice(amount: number, currencyCode: string): string {
 export default function CheckoutPage() {
   const router = useRouter();
   const { storeSlug, items, subtotal, count, clear, holdExpiresAt } = useCart();
+  const { name: storeName } = useStore();
   const accepting = useOrdersAccepting(storeSlug);
   // Re-signed on render: the URLs are short-lived and uncacheable, so the
   // review shows the buyer their own artwork rather than a dead link
@@ -714,7 +716,7 @@ export default function CheckoutPage() {
         publicKey: pending.publicKey,
         amount: pending.amount,
         currencyCode: pending.currencyCode,
-        storeName: "",
+        storeName: storeName ?? "",
         mode: pending.mode,
         customerName: pending.customerName,
         customerEmail: pending.customerEmail,

@@ -218,7 +218,7 @@ func TestIntegration_BackInStockSweep(t *testing.T) {
 	require.Equal(t, "shopper@example.com", msg.To)
 	require.Equal(t, "Linen Shirt is back in stock", msg.Subject)
 	require.Contains(t, msg.HTMLBody, "Size: L")
-	require.Contains(t, msg.HTMLBody, "25.00 EUR")
+	require.Contains(t, msg.HTMLBody, "€25.00")
 	require.Contains(t, msg.HTMLBody, "https://shop.example.com/products/"+f.handle)
 	require.Contains(t, msg.TextBody, "We won't email you about it again.")
 	require.Zero(t, f.pending(t), "the signup is marked notified")

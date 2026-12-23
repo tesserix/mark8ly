@@ -144,6 +144,17 @@ func TestOrderLifecycle_FullJourney(t *testing.T) {
 	require.NoError(t, returnSvc.MarkRefunded(ctx, returnID,
 		decimal.NewFromInt(50), order.PaymentStatusPartiallyRefunded, "return-refund"))
 
+	// One unit is already returned, so asking for the full ordered quantity
+	// again must be refused: the same item can't be refunded twice.
+	again := reqInput
+	again.ReturnSeq = 2
+	again.Items = []order.ReturnItem{{OrderItemID: items[0].ID, Quantity: items[0].Quantity}}
+	_, _, err = returnSvc.Request(ctx, again)
+	require.ErrorIs(t, err, apperrors.ErrReturnItemsExceedOrdered)
+	all, err := returnSvc.AllItemsReturned(ctx, orderID, items)
+	require.NoError(t, err)
+	require.Equal(t, items[0].Quantity == 1, all, "all_items_returned")
+
 	// --- Assert order final state. ---
 	final, _, _, err := repo.GetByID(ctx, db, orderID)
 	require.NoError(t, err)

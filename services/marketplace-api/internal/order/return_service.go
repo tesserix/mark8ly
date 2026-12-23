@@ -192,13 +192,17 @@ func (s *ReturnService) Request(ctx context.Context, in RequestInput) (*Return, 
 		return nil, nil, err
 	}
 
+	already, err := s.returnedQuantities(ctx, in.OrderID)
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, ri := range in.Items {
 		oi, ok := byID[ri.OrderItemID]
 		if !ok {
 			return nil, nil, apperrors.NotFound("order_item")
 		}
-		if ri.Quantity > oi.Quantity {
-			return nil, nil, apperrors.ReturnItemsExceedOrdered(oi.SKUSnapshot, ri.Quantity, oi.Quantity)
+		if left := oi.Quantity - already[ri.OrderItemID]; ri.Quantity > left {
+			return nil, nil, apperrors.ReturnItemsExceedOrdered(oi.SKUSnapshot, ri.Quantity, left)
 		}
 		if _, personalised := personalisedItems[ri.OrderItemID]; personalised {
 			return nil, nil, apperrors.ValidationFailed("items",
@@ -470,6 +474,45 @@ func (s *ReturnService) personalisedOrderItemIDs(
 	out := make(map[uuid.UUID]struct{}, len(ids))
 	for _, id := range ids {
 		out[id] = struct{}{}
+	}
+	return out, nil
+}
+
+// AllItemsReturned reports whether every unit of the order is already in a
+// return that wasn't rejected, so the buyer has nothing left to send back.
+func (s *ReturnService) AllItemsReturned(ctx context.Context, orderID uuid.UUID, items []OrderItem) (bool, error) {
+	already, err := s.returnedQuantities(ctx, orderID)
+	if err != nil {
+		return false, err
+	}
+	for _, oi := range items {
+		if already[oi.ID] < oi.Quantity {
+			return false, nil
+		}
+	}
+	return len(items) > 0, nil
+}
+
+// returnedQuantities is how many of each order item are already in a return
+// that wasn't rejected, so the same unit can't be returned (and refunded) twice.
+func (s *ReturnService) returnedQuantities(ctx context.Context, orderID uuid.UUID) (map[uuid.UUID]int, error) {
+	var rows []struct {
+		OrderItemID uuid.UUID
+		Qty         int
+	}
+	err := s.db.WithContext(ctx).
+		Table("return_items AS ri").
+		Select("ri.order_item_id, SUM(ri.quantity) AS qty").
+		Joins("JOIN returns AS r ON r.id = ri.return_id").
+		Where("r.order_id = ? AND r.status <> ?", orderID, ReturnStatusRejected).
+		Group("ri.order_item_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("order: load returned quantities: %w", err)
+	}
+	out := make(map[uuid.UUID]int, len(rows))
+	for _, r := range rows {
+		out[r.OrderItemID] = r.Qty
 	}
 	return out, nil
 }

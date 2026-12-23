@@ -672,6 +672,7 @@ function ApprovedActions({
 
 // What the buyer paid for the returned items, as the default refund.
 export function suggestedRefund(rma: AdminReturn): string {
+  if (rma.suggested_refund) return rma.suggested_refund;
   let total = 0;
   for (const it of rma.items) {
     if (it.unit_price) total += Number.parseFloat(it.unit_price) * it.quantity;

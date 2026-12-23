@@ -2628,6 +2628,8 @@ export interface AdminReturn {
   pickup_details?: string;
   reject_reason?: string;
   refund_amount?: string;
+  /** What the buyer paid for these items, tax and discount included, shipping not. */
+  suggested_refund?: string;
   currency_code: string;
   items: AdminReturnItem[];
   requested_at: string;

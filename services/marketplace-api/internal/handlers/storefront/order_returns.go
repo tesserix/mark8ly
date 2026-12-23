@@ -262,7 +262,7 @@ func (h *OrderDetailHandler) ListReturnsForOrder(c *gin.Context) {
 	}
 
 	// Scope check — same "not found" shape as Cancel.
-	o, _, _, err := h.orderRepo.GetByID(c.Request.Context(), h.db, orderID)
+	o, orderItems, _, err := h.orderRepo.GetByID(c.Request.Context(), h.db, orderID)
 	if err != nil || o == nil ||
 		o.StoreID.String() != store.ID ||
 		!orderMatchesCaller(o, pid, email) {
@@ -283,7 +283,15 @@ func (h *OrderDetailHandler) ListReturnsForOrder(c *gin.Context) {
 	for i := range rows {
 		out = append(out, toStorefrontReturnResponse(&rows[i]))
 	}
-	c.JSON(http.StatusOK, gin.H{"returns": out})
+	// Whether every item is already in a return, so the page stops offering another.
+	allReturned := false
+	if h.returnSvc != nil {
+		if allReturned, err = h.returnSvc.AllItemsReturned(c.Request.Context(), orderID, orderItems); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "list_failed"})
+			return
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"returns": out, "all_items_returned": allReturned})
 }
 
 func toStorefrontReturnResponse(r *order.Return) StorefrontReturnResponse {

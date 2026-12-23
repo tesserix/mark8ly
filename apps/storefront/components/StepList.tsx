@@ -1,13 +1,5 @@
 import type { Step } from "@/lib/order-progress";
-
-function fmt(iso?: string): string {
-  if (!iso) return "";
-  try {
-    return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  } catch {
-    return iso;
-  }
-}
+import { LocalTime } from "@/components/LocalTime";
 
 /** A short vertical progress tracker: done, current, still to come, or a problem. */
 export function StepList({ steps, className = "mt-5" }: { steps: Step[]; className?: string }) {
@@ -46,7 +38,7 @@ export function StepList({ steps, className = "mt-5" }: { steps: Step[]; classNa
                 {s.label}
                 <span className="sr-only">{s.state === "todo" ? " (not yet)" : s.state === "current" ? " (latest)" : ""}</span>
               </p>
-              {s.at && <p className="text-xs tabular-nums text-[color:var(--storefront-text,var(--ink-900))]/55">{fmt(s.at)}</p>}
+              {s.at && <LocalTime iso={s.at} className="text-xs tabular-nums text-[color:var(--storefront-text,var(--ink-900))]/55" />}
             </div>
           </li>
         );

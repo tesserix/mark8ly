@@ -4,7 +4,7 @@
 // short summary with Edit buttons. Courier cards come from the country's supported carriers,
 // plus "Your own courier" (manual prices, tracking added per order).
 
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
@@ -14,7 +14,7 @@ import type {
 } from "@/lib/api/settings-api";
 import type { Warehouse } from "@/lib/api/warehouses-api";
 import { ShippitConnection } from "./ShippitConnection";
-import { ProviderCard } from "./ProviderCard";
+import { ProviderCard, cardPrimaryBtn, cardSecondaryBtn } from "./ProviderCard";
 import { ShippingConfigForm } from "./ShippingConfigForm";
 import type { DeliverySettings } from "@/lib/api/delivery-api";
 import { OwnDeliverySettings } from "./OwnDeliverySettings";
@@ -51,10 +51,8 @@ const courierName = (id: string) => COURIERS[id]?.name ?? id;
 
 const STEPS = ["Ships from", "Couriers", "Connect"] as const;
 
-const primaryBtn =
-  "rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-40";
-const secondaryBtn =
-  "rounded-md border border-border-subtle px-4 py-2 text-sm text-foreground hover:bg-background-secondary";
+const primaryBtn = cardPrimaryBtn;
+const secondaryBtn = cardSecondaryBtn;
 
 export function ShippingSettingsClient({
   supported,
@@ -133,6 +131,7 @@ export function ShippingSettingsClient({
         maskedKey={cfg?.api_key ?? ""}
         mode={cfg?.mode ?? "test"}
         configured={configured}
+        description={COURIERS[carrier]?.line}
         onRemove={
           configured
             ? async () => {
@@ -171,10 +170,23 @@ export function ShippingSettingsClient({
 
   function connectBody(id: string): ReactNode {
     if (id === OWN) {
-      return delivery ? (
-        <OwnDeliverySettings settings={delivery} editable={editable} hasActiveCourier={activeCourier} />
-      ) : (
-        <p role="alert">Delivery settings could not be loaded. Refresh the page.</p>
+      return (
+        <ProviderCard
+          key={OWN}
+          providerName="Your own courier"
+          configured={enabledOptions > 0}
+          isActive={enabledOptions > 0}
+          maskedKey=""
+          mode=""
+          status={badge(OWN)}
+          description={COURIERS[OWN]!.line}
+        >
+          {delivery ? (
+            <OwnDeliverySettings settings={delivery} editable={editable} hasActiveCourier={activeCourier} />
+          ) : (
+            <p role="alert">Delivery settings could not be loaded. Refresh the page.</p>
+          )}
+        </ProviderCard>
       );
     }
     if (id === "shippit") {
@@ -186,18 +198,6 @@ export function ShippingSettingsClient({
           available
           existing={configByCarrier.get("shippit")}
         />
-      );
-    }
-    if (id === "easyship" && !configByCarrier.has("easyship")) {
-      return editable ? (
-        <ShippingConfigForm
-          provider="easyship"
-          easyshipMode={supported.easyship_mode}
-          easyshipLivePilot={supported.easyship_live_pilot}
-          warehouses={warehouses}
-        />
-      ) : (
-        <p className="text-sm text-foreground-tertiary">Ask a store owner or admin to connect Easyship.</p>
       );
     }
     return carrierCard(id);
@@ -318,18 +318,10 @@ export function ShippingSettingsClient({
       )}
 
       {step === 2 && (
-        <div className="space-y-6">
+        <div>
           {chosen.map((id) => (
-            // Every carrier is a divided row with a name + status header (ProviderCard and Shippit draw their own).
-            <div key={id} className={(id === OWN || (id === "easyship" && !configByCarrier.has("easyship"))) ? "space-y-3 border-b border-border-subtle py-5 last:border-b-0" : undefined}>
-              {(id === OWN || (id === "easyship" && !configByCarrier.has("easyship"))) && (
-                <div className="flex items-center gap-3">
-                  <h3 className="font-serif text-lg font-medium text-foreground">{courierName(id)}</h3>
-                  {badge(id)}
-                </div>
-              )}
-              {connectBody(id)}
-            </div>
+            // Every carrier is the same ProviderCard row (name + status, Set up / Edit, panel).
+            <Fragment key={id}>{connectBody(id)}</Fragment>
           ))}
         </div>
       )}

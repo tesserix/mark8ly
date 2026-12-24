@@ -27,7 +27,7 @@ beforeEach(() => vi.clearAllMocks());
 describe("Shippit manual connection", () => {
   it("offers provider setup documentation before requesting a write-only key", async () => {
     render(<ShippitConnection warehouses={warehouses} editable available />);
-    await userEvent.click(screen.getByText("Set up Shippit"));
+    await userEvent.click(screen.getByRole("button", { name: "Set up" }));
     expect(
       screen.getByRole("link", { name: "Open Shippit staging" }),
     ).toHaveAttribute("href", "https://app.staging.shippit.com/");
@@ -56,7 +56,7 @@ describe("Shippit manual connection", () => {
       message: "Check your Shippit account and try again.",
     });
     render(<ShippitConnection warehouses={warehouses} editable available />);
-    await userEvent.click(screen.getByText("Set up Shippit"));
+    await userEvent.click(screen.getByRole("button", { name: "Set up" }));
     await userEvent.click(
       screen.getByRole("button", { name: "Choose pickup location" }),
     );
@@ -100,7 +100,7 @@ describe("Shippit manual connection", () => {
       />,
     );
     expect(
-      screen.getByText("Verified · fulfilment not enabled"),
+      screen.getByText(/Fulfilment not enabled/),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Verify and connect" }),
@@ -111,7 +111,7 @@ describe("Shippit manual connection", () => {
 it("guides owners through staging, matching a pickup location and checking checkout", async () => {
   connect.mockResolvedValue({ ok: true, state: "ready" });
   render(<ShippitConnection warehouses={warehouses} editable available />);
-  await userEvent.click(screen.getByText("Set up Shippit"));
+  await userEvent.click(screen.getByRole("button", { name: "Set up" }));
   expect(
     screen.getByRole("link", { name: "Open Shippit staging" }),
   ).toHaveAttribute("href", "https://app.staging.shippit.com/");
@@ -134,7 +134,7 @@ it("guides owners through staging, matching a pickup location and checking check
   await userEvent.click(
     screen.getByRole("button", { name: "Verify and connect" }),
   );
-  expect(await screen.findByText("Connected · staging")).toBeInTheDocument();
+  expect(await screen.findByText(/Rates and labels on/)).toBeInTheDocument();
   expect(screen.getByText(/test order/i)).toBeInTheDocument();
   expect(screen.queryByLabelText("Shippit staging API key")).toBeNull();
   expect(refresh).toHaveBeenCalledOnce();
@@ -142,7 +142,7 @@ it("guides owners through staging, matching a pickup location and checking check
 
 it("keeps the key field unavailable without an Australian pickup warehouse", async () => {
   render(<ShippitConnection warehouses={[]} editable available />);
-  await userEvent.click(screen.getByText("Set up Shippit"));
+  await userEvent.click(screen.getByRole("button", { name: "Set up" }));
   expect(
     screen.getByRole("link", { name: "Add an Australian warehouse" }),
   ).toHaveAttribute("href", "#warehouses");
@@ -169,6 +169,7 @@ it("allows only an owner to set up tracking for a ready connection", async () =>
       existing={{ enabled: true } as never}
     />,
   );
+  await userEvent.click(screen.getByRole("button", { name: "Edit" }));
   await userEvent.click(
     screen.getByRole("button", { name: "Set up tracking updates" }),
   );

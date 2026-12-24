@@ -13,6 +13,12 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 // Types
 // ─────────────────────────────────────────────────────────────────────────
 
+/** The two button styles every carrier/provider row and its panel use. */
+export const cardPrimaryBtn =
+  "rounded-md bg-[color:var(--ink-900)] px-3 py-1.5 text-sm font-medium text-[color:var(--primary-foreground)] transition-colors hover:bg-[color:var(--moss-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40";
+export const cardSecondaryBtn =
+  "rounded-md border border-[color:var(--ink-900)]/10 px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-[color:var(--ink-900)]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40";
+
 interface ProviderCardProps {
   initiallyExpanded?: boolean;
   setupLabel?: string;
@@ -38,6 +44,10 @@ interface ProviderCardProps {
   onTest?: () => Promise<{ success: boolean; error?: string }>;
   /** The inline configuration form rendered when expanded. */
   children?: ReactNode;
+  /** One line under the name, the same for every carrier/provider. */
+  description?: ReactNode;
+  /** Replaces the Active / Test mode badges (e.g. "2 options on" for own delivery). */
+  status?: ReactNode;
   /**
    * Always-visible slot, rendered whether or not the card is expanded.
    *
@@ -67,6 +77,8 @@ export function ProviderCard({
   onTest,
   children,
   banner,
+  description,
+  status,
 }: ProviderCardProps) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -117,7 +129,7 @@ export function ProviderCard({
     ? "Close"
     : configured
       ? "Edit"
-      : setupLabel ?? "Add credentials";
+      : setupLabel ?? "Set up";
 
   return (
     <article className="border-b border-border-subtle last:border-b-0">
@@ -128,7 +140,9 @@ export function ProviderCard({
             <h3 className="font-serif text-lg font-medium text-foreground">
               {formatProviderName(providerName)}
             </h3>
-            {configured ? (
+            {status ? (
+              status
+            ) : configured ? (
               <>
                 <StatusPill active={isActive} />
                 <ModeBadge mode={mode} />
@@ -139,10 +153,13 @@ export function ProviderCard({
                   className="h-1.5 w-1.5 rounded-full bg-[color:var(--ink-900)]/30"
                   aria-hidden="true"
                 />
-                Not configured
+                Not connected
               </span>
             )}
           </div>
+          {description && (
+            <p className="text-sm text-foreground-secondary">{description}</p>
+          )}
           {configured && maskedKey && (
             <p className="font-mono text-sm text-foreground-secondary">
               {maskedKey}
@@ -156,7 +173,7 @@ export function ProviderCard({
               type="button"
               onClick={handleTest}
               disabled={testing || !isActive}
-              className="rounded-md border border-[color:var(--ink-900)]/10 px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-[color:var(--ink-900)]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40"
+              className={cardSecondaryBtn}
             >
               {testing ? "Testing..." : "Test connection"}
             </button>
@@ -164,7 +181,7 @@ export function ProviderCard({
           <button
             type="button"
             onClick={handleConfigure}
-            className="rounded-md bg-[color:var(--ink-900)] px-3 py-1.5 text-sm font-medium text-[color:var(--primary-foreground)] transition-colors hover:bg-[color:var(--moss-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
+            className={cardPrimaryBtn}
           >
             {configureLabel}
           </button>

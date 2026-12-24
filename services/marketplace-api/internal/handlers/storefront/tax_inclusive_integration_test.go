@@ -41,8 +41,9 @@ func TestIntegration_PricesIncludeTax_Seeded(t *testing.T) {
 	}
 }
 
-// An inclusive store (AU-like, 10% GST) charges subtotal − discount and
-// records the GST inside it; an exclusive flat store (CA-like) and an India
+// An inclusive store (AU-like, 10% GST) charges the subtotal and records
+// the GST inside it; a discount_total the client sends is ignored (only
+// coupons and points discount at checkout); an exclusive flat store (CA-like) and an India
 // GST store still add their tax.
 func TestIntegration_Checkout_TaxInclusiveTotals(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -82,7 +83,7 @@ func TestIntegration_Checkout_TaxInclusiveTotals(t *testing.T) {
 		body["items"] = []map[string]any{{"title_snapshot": "Candle", "sku_snapshot": "C-1", "variant_id": variantID, "unit_price": "34.95",
 			"quantity": 2, "line_total": "69.90", "currency_code": "EUR"}}
 		body["subtotal"] = "69.90"
-		body["discount_total"] = "9.90"
+		body["discount_total"] = "69.90" // forged: must not discount
 		w := doRequest(t, r, http.MethodPost, "/api/v1/storefront/stores/"+s.Slug+"/checkout", body)
 		require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 		var out struct {
@@ -97,12 +98,12 @@ func TestIntegration_Checkout_TaxInclusiveTotals(t *testing.T) {
 		return result{out.Total, out.TaxTotal, out.Inclusive, o}
 	}
 
-	got := checkout(au) // A$60 paid after A$9.90 off; 60/11 = 5.45 GST inside it
-	require.Equal(t, "60", got.Total.String(), "AU total = subtotal + shipping − discount")
-	require.Equal(t, "5.45", got.Tax.String())
+	got := checkout(au) // A$69.90 paid, the forged discount ignored; 69.90/11 = 6.35 GST inside it
+	require.Equal(t, "69.9", got.Total.String(), "AU total = subtotal + shipping; client discount ignored")
+	require.Equal(t, "6.35", got.Tax.String())
 	require.True(t, got.Inclusive)
 	require.True(t, got.Order.TaxInclusive, "order.tax_inclusive")
-	require.Equal(t, "60", got.Order.GrandTotal.String())
+	require.Equal(t, "69.9", got.Order.GrandTotal.String())
 
 	w := doRequest(t, r, http.MethodPost, "/api/v1/storefront/stores/"+au.Slug+"/tax-preview", map[string]any{
 		"items": []map[string]any{{"title_snapshot": "Candle", "sku_snapshot": "C-1", "unit_price": "34.95",
@@ -114,14 +115,14 @@ func TestIntegration_Checkout_TaxInclusiveTotals(t *testing.T) {
 	require.JSONEq(t, `{"tax_total":"4.09","tax_inclusive":true,"currency_code":"EUR"}`, w.Body.String(),
 		"preview: A$3.18 in the candle + A$0.91 in shipping, flagged inclusive")
 
-	got = checkout(ca) // 10% added on the A$60 paid
-	require.Equal(t, "66", got.Total.String(), "CA still adds tax")
-	require.Equal(t, "6", got.Tax.String())
+	got = checkout(ca) // 10% added on the A$69.90 paid
+	require.Equal(t, "76.89", got.Total.String(), "CA still adds tax")
+	require.Equal(t, "6.99", got.Tax.String())
 	require.False(t, got.Inclusive)
 	require.False(t, got.Order.TaxInclusive)
 
-	got = checkout(in) // 18% IGST added on 60
-	require.Equal(t, "70.8", got.Total.String(), "India unchanged")
-	require.Equal(t, "10.8", got.Tax.String())
+	got = checkout(in) // 18% IGST added on 69.90
+	require.Equal(t, "82.48", got.Total.String(), "India unchanged")
+	require.Equal(t, "12.58", got.Tax.String())
 	require.False(t, got.Order.TaxInclusive)
 }

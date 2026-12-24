@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"log"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,7 +40,34 @@ type Input struct {
 type Output struct {
 	Status string `json:"status,omitempty"`
 	Error  string `json:"error,omitempty"`
+	// Fields lists mismatched pickup-address fields for address_mismatch.
+	Fields []string `json:"fields,omitempty"`
 }
+
+// verifyFailureCode turns a provider check error into a closed code the admin can explain.
+func verifyFailureCode(err error) string {
+	var status *shipping.ShippitHTTPError
+	var mismatch *shipping.ShippitAddressMismatch
+	switch {
+	case errors.As(err, &mismatch):
+		return "address_mismatch"
+	case errors.As(err, &status) && (status.Status == 401 || status.Status == 403):
+		return "key_rejected"
+	case errors.As(err, &status):
+		return "provider_unavailable"
+	default:
+		return "verification_failed"
+	}
+}
+
+func mismatchFields(err error) []string {
+	var mismatch *shipping.ShippitAddressMismatch
+	if errors.As(err, &mismatch) {
+		return mismatch.Fields
+	}
+	return nil
+}
+
 type OriginVerifier interface {
 	VerifyOrigin(context.Context, shipping.Address) error
 }
@@ -91,10 +119,14 @@ func (p *Provisioner) Connect(ctx context.Context, in Input) Output {
 	}
 	verifier, err := p.verify(in.APIKey, grant.Mode)
 	if err != nil {
+		log.Printf("shippit connect: grant %s: verification_failed: %v", grant.ID, err)
 		return failure("verification_failed")
 	}
 	if err = verifier.VerifyOrigin(ctx, shipping.Address{Line1: wh.Line1, Line2: wh.Line2, City: wh.City, Region: wh.Region, PostalCode: wh.PostalCode, CountryCode: wh.CountryCode}); err != nil {
-		return failure("verification_failed")
+		code := verifyFailureCode(err)
+		// Errors carry an HTTP status or mismatched field names only, never the key or an address.
+		log.Printf("shippit connect: grant %s: %s: %v", grant.ID, code, err)
+		return Output{Error: failure(code).Error, Fields: mismatchFields(err)}
 	}
 	var count int64
 	if err = p.db.WithContext(ctx).Model(&shipping.CarrierConfig{}).Where("tenant_id=? AND store_id=? AND provider='shippit'", grant.TenantID, grant.StoreID).Count(&count).Error; err != nil {

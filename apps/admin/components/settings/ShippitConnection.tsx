@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/feedback/Toaster";
 import type { Warehouse } from "@/lib/api/warehouses-api";
 import { ProviderCard, cardPrimaryBtn } from "./ProviderCard";
 import { ConnectionLine, ModeToggle, PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
@@ -29,6 +30,7 @@ export function ShippitConnection({
   const [secure, setSecure] = useState(false);
   useEffect(() => setSecure(window.location.protocol === "https:"), []);
   const router = useRouter();
+  const { toast } = useToast();
   const eligible = warehouses.filter(
     (wh) => wh.country_code?.toUpperCase() === "AU" && !wh.archived_at,
   );
@@ -68,14 +70,15 @@ export function ShippitConnection({
         });
         if (!result.ok) {
           setError(result.message);
+          toast.error("Shippit didn't connect. See the message above Save.");
           return;
         }
         setState(result.state);
         router.refresh();
       } catch {
-        setError(
-          "Setup could not be confirmed. Refresh delivery settings before trying again.",
-        );
+        // Usually a deploy swapped the server while this page was open.
+        setError("Mark8ly was just updated. Refresh the page, then paste the key again.");
+        toast.error("Shippit didn't connect. Refresh the page and try again.");
       }
     });
   }
@@ -267,9 +270,9 @@ export function ShippitConnection({
                 <p>Shippit rates show at checkout once the key is checked.</p>
               </PanelSection>
               {error && (
-                <p role="alert" className="text-sm">
+                <div role="alert" className="rounded-md border border-[color:var(--signal)]/30 bg-[color:var(--signal)]/[0.06] px-4 py-2.5 text-sm text-[color:var(--signal)]">
                   {error}
-                </p>
+                </div>
               )}
               <PanelFooter
                 label={pending ? "Verifying…" : "Save and connect"}

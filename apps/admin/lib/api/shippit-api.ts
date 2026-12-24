@@ -45,14 +45,19 @@ export async function submitShippitConnection(
         message:
           "Use a dedicated Shippit account for this store and pickup location. Contact support if setup remains unavailable.",
       };
-    if (!response.ok)
+    if (response.status === 401 || response.status === 403)
+      return { ok: false, message: "Your session or owner permission changed. Sign in again." };
+    if (!response.ok) {
+      // The API writes these messages for merchants; they never contain the key.
+      const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
+      const message = typeof body?.message === "string" && body.message.length < 400 ? body.message : null;
       return {
         ok: false,
         message:
-          response.status === 401 || response.status === 403
-            ? "Your session or owner permission changed. Sign in again."
-            : "Could not finish setup. Refresh delivery settings before retrying. Check your staging key and matching Shippit pickup address; contact support if setup remains incomplete.",
+          message ??
+          "Could not finish setup. Refresh delivery settings before retrying. Check your staging key and matching Shippit pickup address; contact support if setup remains incomplete.",
       };
+    }
     const data = (await response.json()) as { data?: { state?: string } };
     if (data.data?.state === "verified" || data.data?.state === "ready")
       return { ok: true, state: data.data.state };

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"gorm.io/gorm"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -72,13 +73,24 @@ func (h *ShippingSettingsHandler) ConnectShippit(c *gin.Context) {
 			c.JSON(http.StatusConflict, gin.H{"error": "shippit_credential_unavailable", "message": "Use a dedicated Shippit account for this store and pickup location. Contact support if setup remains unavailable."})
 			return
 		}
-		if out.Error == "already_connected" {
+		switch out.Error {
+		case "already_connected":
 			message = "This store already has a Shippit connection. Review it before connecting another account."
+		case "key_rejected":
+			message = "Shippit didn't accept this key. Use a key from app.staging.shippit.com (not app.shippit.com) with the permissions listed in the setup steps."
+		case "address_mismatch":
+			message = "Shippit's pickup address doesn't match this warehouse"
+			if len(out.Fields) > 0 {
+				message += " (" + strings.Join(out.Fields, ", ") + " differ)"
+			}
+			message += ". Make them identical in Shippit staging or in Ships from, then try again."
+		case "provider_unavailable":
+			message = "Shippit staging didn't respond properly. Try again in a few minutes."
 		}
 		if out.Error == "reconciliation_required" || out.Error == "provisioner_unavailable" || out.Error == "grant_unavailable" {
 			message = "Setup may still be processing. Refresh delivery settings before submitting another key; contact support if it remains incomplete."
 		}
-		c.JSON(502, gin.H{"error": "shippit_connection_failed", "message": message, "operation_id": grant.ID})
+		c.JSON(502, gin.H{"error": "shippit_connection_failed", "code": out.Error, "message": message, "operation_id": grant.ID})
 		return
 	}
 	c.JSON(200, gin.H{"data": gin.H{"provider": "shippit", "mode": "test", "state": out.Status, "booking_enabled": out.Status == "ready"}})

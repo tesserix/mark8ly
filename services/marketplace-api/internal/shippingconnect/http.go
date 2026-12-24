@@ -49,8 +49,10 @@ func (r *Remote) Connect(ctx context.Context, in Input) Output {
 	// Only closed codes cross back into the application, even if a downstream service misbehaves.
 	if out.Error != "" {
 		switch out.Error {
-		case "invalid_request", "invalid_grant", "grant_unavailable", "verification_failed", "storage_failed", "already_connected", "credential_store_unavailable", "credential_unavailable", "reconciliation_required":
-			return out
+		case "invalid_request", "invalid_grant", "grant_unavailable", "verification_failed", "storage_failed", "already_connected", "credential_store_unavailable", "credential_unavailable", "reconciliation_required", "key_rejected", "provider_unavailable":
+			return Output{Error: out.Error}
+		case "address_mismatch":
+			return Output{Error: out.Error, Fields: knownFields(out.Fields)}
 		default:
 			return Output{Error: "provisioner_unavailable"}
 		}
@@ -87,4 +89,16 @@ func Handler(connector Connector) http.Handler {
 		}()
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// knownFields passes only the five address field names back, whatever the provisioner sent.
+func knownFields(in []string) []string {
+	var out []string
+	for _, f := range in {
+		switch f {
+		case "address", "suburb", "state", "postcode", "country":
+			out = append(out, f)
+		}
+	}
+	return out
 }

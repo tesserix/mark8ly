@@ -91,7 +91,7 @@ export function StorefrontThemeForm({
       }
       setSuccess(true);
       trackEvent("storefront_theme_saved");
-      toast.success("Storefront theme saved", "Changes appear on your storefront within a minute.");
+      toast.success("Storefront theme saved", "Changes appear on your storefront within a few minutes.");
       setTimeout(() => setSuccess(false), 3000);
     });
   }

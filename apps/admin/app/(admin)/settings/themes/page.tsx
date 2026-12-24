@@ -40,7 +40,7 @@ export default async function ThemesSettingsPage() {
           <AdminPage
         eyebrow="Store"
         title="Branding"
-        description="Identity, theme, homepage, pages, footer, and advanced options for your storefront. Changes appear on your storefront within a minute."
+        description="Identity, theme, homepage, pages, footer, and advanced options for your storefront. Changes appear on your storefront within a few minutes."
         readOnlyNotice={!editable && role ? <ReadOnlyNotice role={role} /> : undefined}
       >
         {currentStore && branding ? (

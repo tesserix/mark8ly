@@ -153,3 +153,19 @@ describe("VariantRow — the disclosure", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true");
   });
 });
+
+describe("VariantRow — after Save stock", () => {
+  it("updates the summary without a reload", async () => {
+    renderRow({ stockByLocation: { "wh-1": 7 }, variant: variant({ stock: 12 }) });
+    expect(screen.getByText("5 unassigned")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Expand to edit/ }));
+    const main = screen.getByLabelText(/Main/);
+    await userEvent.clear(main);
+    await userEvent.type(main, "12");
+    await userEvent.click(screen.getByRole("button", { name: "Save stock" }));
+
+    await waitFor(() => expect(screen.queryByText("5 unassigned")).toBeNull());
+    expect(screen.getByText("Sydney only")).toBeInTheDocument();
+  });
+});

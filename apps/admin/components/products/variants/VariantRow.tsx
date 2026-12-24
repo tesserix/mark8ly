@@ -42,8 +42,13 @@ export function VariantRow({
   warehouses = [],
   storeId,
   productId,
-  stockByLocation = {},
+  stockByLocation: stockByLocationProp = {},
 }: VariantRowProps): React.ReactElement {
+  // The form's own copy of stock does not follow router.refresh(), so the
+  // summary would stay stale after "Save stock". Hold the saved breakdown.
+  const [savedByLocation, setSavedByLocation] = React.useState<Record<string, number> | null>(null);
+  React.useEffect(() => setSavedByLocation(null), [stockByLocationProp]);
+  const stockByLocation = savedByLocation ?? stockByLocationProp;
   const [splitOpen, setSplitOpen] = React.useState(false);
   const splitTriggerRef = React.useRef<HTMLButtonElement>(null);
 
@@ -62,7 +67,8 @@ export function VariantRow({
     (sum, w) => sum + (stockByLocation[w.id] ?? 0),
     0,
   );
-  const unassigned = Math.max(variant.stock - assigned, 0);
+  const stockTotal = savedByLocation ? assigned : variant.stock;
+  const unassigned = Math.max(stockTotal - assigned, 0);
   const stocked = warehouses.filter((w) => (stockByLocation[w.id] ?? 0) > 0);
 
   let splitSummary: string;
@@ -91,7 +97,7 @@ export function VariantRow({
   // WCAG 1.4.1: colour alone never carries the state, so the accessible
   // name says it too.
   const stockLabel =
-    `Stock, ${variant.stock} units — ${splitSummary}. Expand to edit by warehouse.`;
+    `Stock, ${stockTotal} units — ${splitSummary}. Expand to edit by warehouse.`;
   const [price, setPrice] = React.useState(variant.price);
   const [sku, setSku] = React.useState(variant.sku);
   const [stock, setStock] = React.useState(String(variant.stock));
@@ -236,7 +242,7 @@ export function VariantRow({
                 style={tabularNum}
                 className="font-[family-name:var(--font-serif,'Source_Serif_4',serif)] text-sm text-[var(--ink-900)]"
               >
-                {variant.stock}
+                {stockTotal}
               </span>
               <svg
                 width="10"
@@ -319,6 +325,7 @@ export function VariantRow({
             warehouses={warehouses}
             byLocation={stockByLocation}
             autoFocus
+            onSaved={setSavedByLocation}
           />
           </div>
         </td>

@@ -66,7 +66,7 @@ describe("BrandingSettingsClient save", () => {
     expect(beforeUnloadBlocked()).toBe(true);
 
     await userEvent.click(save);
-    await waitFor(() => expect(success).toHaveBeenCalledWith("Branding saved", "Changes appear on your storefront within a minute."));
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Branding saved", "Changes appear on your storefront within a few minutes."));
     expect(updateBrandingAction).toHaveBeenCalledTimes(1);
     expect(updateBrandingAction).toHaveBeenCalledWith({
       watermark_enabled: true,

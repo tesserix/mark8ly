@@ -35,6 +35,8 @@ interface VariantStockByWarehouseProps {
    * changed.
    */
   autoFocus?: boolean;
+  /** Called with the saved breakdown so a parent can update its summary. */
+  onSaved?: (byLocation: Record<string, number>) => void;
 }
 
 export function VariantStockByWarehouse({
@@ -44,6 +46,7 @@ export function VariantStockByWarehouse({
   warehouses,
   byLocation,
   autoFocus = false,
+  onSaved,
 }: VariantStockByWarehouseProps) {
   const router = useRouter();
   const firstInputRef = useRef<HTMLInputElement>(null);
@@ -104,6 +107,7 @@ export function VariantStockByWarehouse({
         return;
       }
       setSaved(true);
+      onSaved?.(byWarehouse);
       router.refresh();
     });
   }

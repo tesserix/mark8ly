@@ -27,6 +27,7 @@ import {
 import { Check, CreditCard, PackageCheck, XCircle } from "lucide-react";
 
 import { useToast } from "@/components/feedback/Toaster";
+import { formatMoney } from "@/lib/format";
 import type { AdminOrder, PaymentStatus } from "@/lib/api/marketplace-api";
 import { shipmentCancellationCopy } from "@/lib/copy/shipmentCancellation";
 
@@ -640,7 +641,7 @@ function RefundForm({
         return;
       }
       onDone(
-        `${currencyCode} ${amount} refunded to ${customerEmail}.`,
+        `${formatMoney(amount, currencyCode)} refunded to ${customerEmail}.`,
         paymentStatus === "refunded",
       );
     });
@@ -657,7 +658,7 @@ function RefundForm({
         <div className="flex flex-col gap-3 text-sm text-[color:var(--ink-900)]">
           <p>
             You are about to refund{" "}
-            <strong>{currencyCode} {amount}</strong> to {customerEmail}.
+            <strong>{formatMoney(amount, currencyCode)}</strong> to {customerEmail}.
             The order will be marked <strong>{label}</strong>.
           </p>
           <p className="text-[color:var(--danger)]">
@@ -680,7 +681,7 @@ function RefundForm({
   return (
     <PanelShell title="Issue a refund">
       <p className="text-sm text-foreground-secondary">
-        Refundable: {currencyCode} {remaining}
+        Refundable: {formatMoney(remaining, currencyCode)}
       </p>
       <form
         onSubmit={(e) => {

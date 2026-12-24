@@ -490,11 +490,8 @@ func buildCustomerName(p *customer.CustomerProfile) string {
 		parts = append(parts, *p.LastName)
 	}
 	if len(parts) == 0 {
-		// Fallback to email prefix.
-		email := p.Email
-		if idx := strings.Index(email, "@"); idx > 0 {
-			return email[:idx]
-		}
+		// Never the email or its local part: this name is shown publicly
+		// on the product page (S1 F176).
 		return "Customer"
 	}
 	return strings.Join(parts, " ")

@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from "@tesserix/web";
 import { ToggleSwitch } from "./BrandingSettingsClient";
-import { ModeToggle, PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
+import { ConnectionLine, ModeToggle, PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
 import { cardSecondaryBtn } from "./ProviderCard";
 
 import { saveShippingConfig } from "@/app/(admin)/settings/shipping/actions";
@@ -197,6 +197,12 @@ export function ShippingConfigForm({
             <li>Copy your API V2 key (test keys start with TEST_).</li>
           </ol>
         )}
+        {provider === "delhivery" && (
+          <ol className="list-decimal space-y-1 pl-5 text-sm">
+            <li>Sign in to your Delhivery account and find your API token.</li>
+            <li>Paste it below. Your Delhivery account manager can send it if you can't find it.</li>
+          </ol>
+        )}
         {pilot && (
           <div className="space-y-2 text-sm">
             <label className="flex items-center gap-2 font-medium">
@@ -265,16 +271,22 @@ export function ShippingConfigForm({
             />
           </Field>}
         </div>
-        {!easyship && (
+        {!pilot && (
           <ModeToggle
             value={mode}
-            disabled={pending}
+            disabled={pending || easyship}
             onChange={(value) => { setReadiness(undefined); setMode(value); setSuccess(false); }}
-            hint={station && mode === "live" ? "Live labels use your postage balance." : undefined}
+            hint={
+              easyship
+                ? "Set by Mark8ly for your store."
+                : mode === "live"
+                  ? station ? "Live labels use your postage balance." : "Live books real labels."
+                  : undefined
+            }
           />
         )}
-        {station && (
-          <div className="flex flex-wrap items-center gap-3">
+        {station ? (
+          <ConnectionLine>
             <button type="button" className={cardSecondaryBtn}
               disabled={pending || !warehouseId || (!apiKey.trim() && needsKey)}
               onClick={() => submit(true)}>
@@ -293,7 +305,13 @@ export function ShippingConfigForm({
                 })[readiness.warehouse]}</p>
               </div>
             )}
-          </div>
+          </ConnectionLine>
+        ) : (
+          <ConnectionLine>
+            {easyship
+              ? "Checked when you save (one sample rate)."
+              : "Checked when you create your first label. Try one in Test mode first."}
+          </ConnectionLine>
         )}
       </PanelSection>
 

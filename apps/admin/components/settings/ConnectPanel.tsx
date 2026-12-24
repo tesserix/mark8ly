@@ -26,12 +26,15 @@ export function PanelSection({
   children: ReactNode;
 }) {
   return (
-    <section className="space-y-3 border-b border-border-subtle pb-5 last:border-b-0" aria-label={title}>
+    <section
+      className="grid gap-3 border-b border-dashed border-border-subtle pb-5 last:border-b-0 sm:grid-cols-[11rem_1fr] sm:gap-6"
+      aria-label={title}
+    >
       <div>
-        <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-foreground-tertiary">{title}</h4>
-        {hint && <p className="mt-1 text-sm text-foreground-secondary">{hint}</p>}
+        <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+        {hint && <p className="mt-1 text-xs text-foreground-tertiary">{hint}</p>}
       </div>
-      {children}
+      <div className="min-w-0 space-y-3">{children}</div>
     </section>
   );
 }
@@ -137,6 +140,16 @@ export function ModeToggle({
         {btn("live", "Live")}
       </div>
       {hint && <p className="text-xs text-foreground-secondary">{hint}</p>}
+    </div>
+  );
+}
+
+/** The last line of every Account section: how this courier's key gets checked. */
+export function ConnectionLine({ children }: { children: ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <span className="block text-sm font-medium">Connection</span>
+      <div className="flex flex-wrap items-center gap-3 text-sm text-foreground-secondary">{children}</div>
     </div>
   );
 }

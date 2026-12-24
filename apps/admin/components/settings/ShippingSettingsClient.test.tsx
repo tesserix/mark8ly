@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("@/app/(admin)/settings/shipping/delivery-actions", () => ({
   setShippingMode: vi.fn(),
@@ -8,8 +8,10 @@ vi.mock("@/app/(admin)/settings/shipping/delivery-actions", () => ({
   updateCourier: vi.fn(),
   deleteCourier: vi.fn(),
 }));
+const { saveShippingConfig } = vi.hoisted(() => ({ saveShippingConfig: vi.fn() }));
 vi.mock("@/app/(admin)/settings/shipping/actions", () => ({
   removeShippingConfig: vi.fn(),
+  saveShippingConfig,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/components/feedback/Toaster", () => ({
@@ -117,4 +119,29 @@ it("manual delivery shows only the own-delivery settings", () => {
   });
   expect(screen.queryByText("ShipStation")).toBeNull();
   expect(screen.getByText(/add tracking to each order/)).toBeInTheDocument();
+});
+
+describe("closed courier cards", () => {
+  const station = {
+    provider: "shipengine", enabled: true, mode: "test", api_key: "TEST_••••3f2a",
+    warehouse_id: "w1", handling_fee: "0", free_shipping_threshold: "0", shipstation: { carriers: 2, warehouse: "matched" },
+  } as never;
+  const us = { country_code: "US", country_name: "United States", shipping_carriers: ["shipengine"] } as never;
+
+  it("reads warehouse · key · fact once connected, and Delhivery has no Test connection", () => {
+    setup({ warehouses: [wh], delivery: ownOn, configs: [{ provider: "delhivery", enabled: true, mode: "live", api_key: "••••7c1e", warehouse_id: "w1", auto_schedule_pickup: true } as never] });
+    fireEvent.click(screen.getByRole("button", { name: "Edit Delhivery" }));
+    expect(screen.getByText("Bengaluru Warehouse · ••••7c1e · Pickups booked automatically")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Test connection" })).toBeNull();
+  });
+
+  it("tests a saved ShipStation key without saving, and reports no carriers as a failure", async () => {
+    saveShippingConfig.mockResolvedValueOnce({ ok: true, shipstation: { carriers: 0, warehouse: "matched" } });
+    setup({ supported: us, storeCountry: "US", warehouses: [wh], delivery: ownOn, configs: [station] });
+    fireEvent.click(screen.getByRole("button", { name: "Edit ShipStation" }));
+    expect(screen.getByText("Bengaluru Warehouse · TEST_••••3f2a · 2 carriers ready")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/no carriers ready/));
+    expect(saveShippingConfig).toHaveBeenCalledWith("shipengine", expect.objectContaining({ check_shipstation: true, api_key: "" }));
+  });
 });

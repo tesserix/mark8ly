@@ -29,7 +29,7 @@ import { API_ACCESS } from "@/lib/plans";
 export const metadata: Metadata = {
   title: "Integrations",
   description:
-    "What Mark8ly actually connects to: Stripe and Razorpay for payments, Delhivery and ShipEngine for shipping, TaxJar for tax, and SendGrid or Resend for email.",
+    "What Mark8ly actually connects to: Stripe and Razorpay for payments, Delhivery, Shippit and ShipStation for shipping, TaxJar for tax, and SendGrid or Resend for email.",
   alternates: { canonical: "/integrations" },
   openGraph: {
     title: "Integrations · Mark8ly",
@@ -90,7 +90,7 @@ const SHIPPING: IntegrationGroup = {
         "Domestic carrier for shipments within India, including rate calculation and label generation.",
     },
     {
-      name: "ShipEngine",
+      name: "ShipStation",
       description:
         "A carrier aggregator that brings USPS, UPS, FedEx, DHL, and others in through a single connection — useful for merchants shipping outside India.",
     },

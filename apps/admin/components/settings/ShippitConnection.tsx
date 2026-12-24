@@ -159,7 +159,7 @@ export function ShippitConnection({
               <h5 className="font-medium">Check your connection</h5>
               <ol className="list-decimal pl-5 space-y-1">
                 <li>
-                  Under Your delivery options, select ShipEngine and connected
+                  Under Your delivery options, select ShipStation and connected
                   couriers or Mark8ly couriers, whichever appears. Keep your
                   other delivery options configured.
                 </li>

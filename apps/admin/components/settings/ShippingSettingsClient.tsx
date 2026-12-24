@@ -6,6 +6,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { Check } from "lucide-react";
 
 import type {
   ShippingConfig,
@@ -283,7 +284,7 @@ export function ShippingSettingsClient({
 
       {step === 1 && (
         <div className="space-y-3">
-          <p className="text-sm text-foreground-secondary">How will you deliver? Pick one or more.</p>
+          <p className="text-sm text-foreground-secondary">How will you deliver? Tick every option you use.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {courierIds.map((id) => {
               const on = chosen.includes(id);
@@ -297,7 +298,12 @@ export function ShippingSettingsClient({
                   className={`flex flex-col items-start gap-1 rounded-lg border p-4 text-left ${on ? "border-foreground bg-background-secondary" : "border-border-subtle"}`}
                 >
                   <span className="flex w-full items-center justify-between gap-2">
-                    <span className="font-medium text-foreground">{courierName(id)}</span>
+                    <span className="flex items-center gap-2 font-medium text-foreground">
+                      <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? "border-foreground bg-foreground text-background" : "border-border-strong"}`}>
+                        {on && <Check className="h-3 w-3" strokeWidth={3} />}
+                      </span>
+                      {courierName(id)}
+                    </span>
                     {badge(id)}
                   </span>
                   <span className="text-sm text-foreground-secondary">{COURIERS[id]?.line}</span>

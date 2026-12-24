@@ -48,8 +48,8 @@ export function rateLabel(rate: {
     const courier = customerCarrier(rate.carrier || "Delivery");
     return rate.name || rate.service_name ? `${courier} · ${label}` : courier;
   }
-  if (rate.provider === "mark8ly_mock_shipengine") return `Simulation · ShipEngine · ${label}`;
-  if (rate.provider === "shipengine" && !rate.simulation) return `${label} via ShipEngine`;
+  if (rate.provider === "mark8ly_mock_shipengine") return `Simulation · ShipStation · ${label}`;
+  if (rate.provider === "shipengine" && !rate.simulation) return `${label} via ShipStation`;
   return rate.simulation ? `Simulation · ${label}` : label;
 }
 
@@ -90,11 +90,11 @@ export function isOwnDelivery(
 // back to a capitalized version for unknown providers.
 export function prettyCarrier(slug: string): string {
   if (slug === "mark8ly_mock_shiprocket") return "Shiprocket (simulation)";
-  if (slug === "mark8ly_mock_shipengine") return "ShipEngine (simulation)";
+  if (slug === "mark8ly_mock_shipengine") return "ShipStation (simulation)";
   if (slug.startsWith("mark8ly_")) return "Mark8ly shipping";
   const map: Record<string, string> = {
     own: "Store delivery",
-    shipengine: "ShipEngine",
+    shipengine: "ShipStation",
     delhivery: "Delhivery",
     ninjavan: "Ninja Van",
     fedex: "FedEx",

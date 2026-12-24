@@ -9,7 +9,7 @@ describe("shipping connection display", () => {
     expect(shippingConnectionName("mark8ly_mock_delhivery")).toBe(
       "Mark8ly shipping · Simulation",
     );
-    expect(shippingConnectionName("shipengine")).toBe("ShipEngine");
+    expect(shippingConnectionName("shipengine")).toBe("ShipStation");
   });
   it("shows the service name while preserving its opaque account selection", () => {
     const value =

@@ -7,7 +7,7 @@ export function shippingConnectionName(provider: string): string {
     (
       {
         shippit: "Shippit",
- shipengine: "ShipEngine",
+ shipengine: "ShipStation",
         delhivery: "Delhivery",
         ninjavan: "Ninja Van",
       } as Record<string, string>

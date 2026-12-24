@@ -44,7 +44,7 @@ func (h *ShipmentsHandler) ShippingConnections(c *gin.Context) {
 		if !eligible {
 			continue
 		}
-		name := map[string]string{"shippit": "Shippit", "shipengine": "ShipEngine", "delhivery": "Delhivery", "ninjavan": "Ninja Van"}[shipping.AdapterProvider(cfg.Provider)]
+		name := map[string]string{"shippit": "Shippit", "shipengine": "ShipStation", "delhivery": "Delhivery", "ninjavan": "Ninja Van"}[shipping.AdapterProvider(cfg.Provider)]
 		ownership := "merchant"
 		if shipping.IsManagedProvider(cfg.Provider) {
 			name = "Mark8ly shipping"

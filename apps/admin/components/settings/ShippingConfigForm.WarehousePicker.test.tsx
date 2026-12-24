@@ -131,7 +131,7 @@ describe("ShippingConfigForm — ships from", () => {
 
     expect(warehousePicker()).toBeNull();
     const link = screen.getByRole("link", { name: /add a warehouse/i });
-    expect(link).toHaveAttribute("href", "/settings/warehouses");
+    expect(link).toHaveAttribute("href", "/settings/shipping#warehouses");
   });
 
   it("refuses to save when several warehouses exist and none is chosen", async () => {

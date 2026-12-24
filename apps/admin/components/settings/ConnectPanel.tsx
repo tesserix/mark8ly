@@ -4,7 +4,7 @@
 // ShipStation, other couriers and Your own courier read the same way:
 // Ships from → Account → At checkout, then Cancel · Save.
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Select,
@@ -42,6 +42,9 @@ export function PanelSection({
 export const addressLine = (w: Warehouse) =>
   [w.line1, w.line2, w.city, w.region, w.postal_code, w.country_code].filter(Boolean).join(", ");
 
+/** On the Shipping page: go back to step 1, Ships from. Elsewhere Change links there. */
+export const ShipsFromChange = createContext<(() => void) | null>(null);
+
 /** One warehouse: a read-only line. Several: a picker. None: add one. */
 export function ShipsFrom({
   id,
@@ -58,11 +61,12 @@ export function ShipsFrom({
   disabled?: boolean;
   emptyText?: string;
 }) {
+  const goShipsFrom = useContext(ShipsFromChange);
   if (warehouses.length === 0) {
     return (
       <p className="text-sm">
         {emptyText}{" "}
-        <Link href="/settings/warehouses" className="underline underline-offset-4">
+        <Link href="/settings/shipping#warehouses" className="underline underline-offset-4">
           Add a warehouse
         </Link>
       </p>
@@ -98,9 +102,15 @@ export function ShipsFrom({
           )}
         </div>
       )}
-      <Link href="/settings/warehouses" className="text-sm underline underline-offset-4">
-        Change
-      </Link>
+      {goShipsFrom ? (
+        <button type="button" onClick={goShipsFrom} className="text-sm underline underline-offset-4">
+          Change
+        </button>
+      ) : (
+        <Link href="/settings/shipping#warehouses" className="text-sm underline underline-offset-4">
+          Change
+        </Link>
+      )}
     </div>
   );
 }

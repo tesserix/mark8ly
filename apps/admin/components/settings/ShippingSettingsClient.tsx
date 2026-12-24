@@ -4,7 +4,8 @@
 // short summary with Edit buttons. Courier cards come from the country's supported carriers,
 // plus "Your own courier" (manual prices, tracking added per order).
 
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { ShipsFromChange } from "./ConnectPanel";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
@@ -87,8 +88,23 @@ export function ShippingSettingsClient({
   const ready = warehouses.length > 0 && (activeCourier || enabledOptions > 0);
 
   const [mode, setMode] = useState<"setup" | "summary">(ready ? "summary" : "setup");
-  const [step, setStep] = useState(warehouses.length > 0 ? 1 : 0);
+  // Setup always starts at step 1, Ships from.
+  const [step, setStep] = useState(0);
   const [chosen, setChosen] = useState<string[]>(() => courierIds.filter(isOn));
+
+  // "#warehouses" (nav search, old /settings/warehouses links, "Add a warehouse") opens Ships from.
+  useEffect(() => {
+    const go = () => {
+      if (window.location.hash === "#warehouses") {
+        setStep(0);
+        setMode("setup");
+      }
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, []);
+
 
   if (supported.manual_delivery || delivery?.manual_delivery) {
     return (
@@ -377,12 +393,14 @@ export function ShippingSettingsClient({
       )}
 
       {step === 2 && (
+        <ShipsFromChange.Provider value={() => { setStep(0); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
         <div>
           {chosen.map((id) => (
             // Every carrier is the same ProviderCard row (name + status, Set up / Edit, panel).
             <Fragment key={id}>{connectBody(id)}</Fragment>
           ))}
         </div>
+        </ShipsFromChange.Provider>
       )}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border-subtle pt-4">

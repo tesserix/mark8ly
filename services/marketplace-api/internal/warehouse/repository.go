@@ -242,9 +242,10 @@ func (r *Repository) ByStoreAndName(ctx context.Context, db *gorm.DB, storeID, n
 // List returns a store's warehouses, most preferred first.
 //
 // Ordered by priority then name: priority is the allocator's own ordering
-// (000118), and name breaks ties so two warehouses at the same priority do
-// not swap places between calls. An unstable list would make the admin
-// reorder UI jump under the merchant's cursor.
+// (000118), with ties broken exactly as allocation.InPriorityOrder does
+// (default, then oldest, then id), so the list shows the order stock is
+// really taken in. Sorting ties by name showed one warehouse first while
+// orders shipped from another.
 //
 // Archived warehouses are excluded unless includeArchived. They must never
 // reach the allocator or a picker; the flag exists for an audit view.
@@ -254,7 +255,7 @@ func (r *Repository) List(ctx context.Context, db *gorm.DB, storeID string, incl
 		q = q.Where("archived_at IS NULL")
 	}
 	var out []Warehouse
-	if err := q.Order("priority ASC, name ASC").Find(&out).Error; err != nil {
+	if err := q.Order("priority ASC, is_default DESC, created_at ASC, id ASC").Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("warehouse: list: %w", err)
 	}
 	return out, nil

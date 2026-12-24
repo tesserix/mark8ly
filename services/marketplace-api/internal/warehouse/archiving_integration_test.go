@@ -219,22 +219,30 @@ func TestArchive_UnknownIDIsNotFound(t *testing.T) {
 	require.ErrorIs(t, repo.Archive(context.Background(), db, uuid.NewString()), warehouse.ErrNotFound)
 }
 
-// Ordering must be stable: two warehouses at the same priority would
-// otherwise swap places between calls and make the reorder UI jump.
-func TestList_OrdersByPriorityThenName(t *testing.T) {
+// The list must show the order stock is taken in (allocation.InPriorityOrder):
+// at equal priority the default warehouse first, then the oldest. Sorting
+// ties by name showed one warehouse first while orders shipped from another.
+func TestList_OrdersLikeTheAllocator(t *testing.T) {
 	db := testdb.NewDB(t, "warehouses")
 	repo := warehouse.NewRepository()
 	ctx := context.Background()
 	tenantID, storeID := seedStore(t, db)
 
-	for _, n := range []string{"Bravo", "Alpha", "Charlie"} {
-		_, err := repo.Upsert(ctx, db, sample(tenantID, storeID, n))
+	ids := map[string]string{}
+	for _, n := range []string{"Sydney", "Kings Park", "Alpha"} {
+		w, err := repo.Upsert(ctx, db, sample(tenantID, storeID, n))
 		require.NoError(t, err)
+		ids[n] = w.ID
 	}
-	// All at priority 0 → name breaks the tie.
+	require.NoError(t, db.Exec("UPDATE warehouses SET is_default = false WHERE store_id = ?", storeID).Error)
 	got, err := repo.List(ctx, db, storeID, false)
 	require.NoError(t, err)
-	require.Equal(t, []string{"Alpha", "Bravo", "Charlie"}, namesOf(got))
+	require.Equal(t, []string{"Sydney", "Kings Park", "Alpha"}, namesOf(got), "oldest first, not by name")
+
+	require.NoError(t, repo.SetDefault(ctx, db, storeID, ids["Kings Park"]))
+	got, err = repo.List(ctx, db, storeID, false)
+	require.NoError(t, err)
+	require.Equal(t, "Kings Park", namesOf(got)[0], "the default warehouse fills first")
 }
 
 func TestSetPriorities_ReordersInOneTransaction(t *testing.T) {

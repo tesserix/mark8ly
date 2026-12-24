@@ -857,8 +857,10 @@ export default $config({
         { actions: ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], resources: [mailEventsQueue.arn] },
       ],
       architecture: "arm64",
-      cpu: prod ? "0.5 vCPU" : "0.25 vCPU",
-      memory: prod ? "1 GB" : "0.5 GB",
+      cpu: "0.25 vCPU",
+      memory: "0.5 GB",
+      // Scheduled sweeps share this worker. HTTP traffic scales independently on Lambda.
+      scaling: { min: 1, max: 1 },
       wait: true,
       // Rollout 1's tasks fail until MarketplaceMigrate runs (exact schema version); a rollback
       // would leave ECS on the old revision, which then fails too. Keep the new one.
@@ -1616,7 +1618,7 @@ export default $config({
         period: 300,
         evaluationPeriods: 2,
       });
-      // Production's instance serves mark8ly alone (aws-foundation shared/prod).
+      // RDS metrics include every product on the shared production instance.
       const dbDims = { DBInstanceIdentifier: sharedPostgres("instance-id") };
       alarm("DbCpu", "Postgres CPU above 80% for 15 minutes", {
         namespace: "AWS/RDS",

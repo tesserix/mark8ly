@@ -13,7 +13,7 @@ import type {
   PersonalisationKind,
 } from "@/lib/api/marketplace-api";
 import { Field } from "@/components/products/form/Field";
-import { inputClass, KIND_CHOICES, keyFromLabel } from "./kinds";
+import { inputClass, KIND_CHOICES, KIND_EXAMPLES, keyFromLabel } from "./kinds";
 
 interface OptionDraft {
   value: string;
@@ -141,7 +141,7 @@ export function AddPersonalisationField({
             type="text"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Upload your photo"
+            placeholder={KIND_EXAMPLES[kind].label}
             className={inputClass}
           />
         </Field>
@@ -166,7 +166,7 @@ export function AddPersonalisationField({
             type="text"
             value={helpText}
             onChange={(e) => setHelpText(e.target.value)}
-            placeholder="A clear, well-lit photo works best."
+            placeholder={KIND_EXAMPLES[kind].help}
             className={inputClass}
           />
         </Field>

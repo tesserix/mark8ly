@@ -146,6 +146,14 @@ export function ProductCategoriesPicker({
                 setQuery(e.target.value);
                 setIsOpen(true);
               }}
+              onKeyDown={(e) => {
+                // Enter picks the first match or creates the category; it must not submit the product form.
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                const first = available[0];
+                if (first) add(first.id);
+                else if (canCreate && !creating) handleCreate();
+              }}
               onFocus={() => setIsOpen(true)}
               onBlur={() => setTimeout(() => setIsOpen(false), 120)}
               className="w-full rounded-md border border-[color:var(--ink-900)]/20 bg-[color:var(--background-elevated,white)] py-2 pl-10 pr-3 text-sm text-[color:var(--ink-900)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"

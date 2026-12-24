@@ -103,6 +103,11 @@ export function VariantMatrixTable({
           ))}
         </tbody>
       </table>
+      {variants.length > 1 && variants.every((v) => v.stock === 0) && (
+        <p role="status" className="px-3 py-2 text-sm text-[color:var(--signal)]">
+          Every variant has 0 in stock, so shoppers can&apos;t buy any of them. Set stock for each one, or use Set all stock.
+        </p>
+      )}
     </div>
   );
 }

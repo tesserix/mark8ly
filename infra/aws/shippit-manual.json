@@ -1,4 +1,4 @@
 {
-  "development": { "enabled": true, "fulfilment_enabled": true, "store_id": "7b34fdba-71aa-4585-879c-1a6fa45022e6" },
+  "development": { "enabled": true, "fulfilment_enabled": true, "store_id": "13a9c5e5-30cb-4a4e-aadb-23544883fbdd" },
   "production": { "enabled": false, "fulfilment_enabled": false }
 }

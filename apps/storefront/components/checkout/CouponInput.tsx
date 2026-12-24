@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { money } from "@/lib/receipt";
 
 interface CouponInputProps {
   storeSlug: string;
@@ -107,7 +108,7 @@ export function CouponInput({
           <span className="ml-2 text-[color:var(--storefront-text,var(--ink-900))]/60">
             {applied.free_shipping
               ? "Free shipping"
-              : `-${currencyCode} ${applied.discount_amount}`}
+              : `−${money(applied.discount_amount, currencyCode)}`}
           </span>
         </div>
         <button

@@ -463,6 +463,10 @@ func (h *ShippingRatesHandler) quoteConnection(ctx context.Context, store *store
 		}
 	} else if len(groups) > 1 && cfg.Provider == "easyship" {
 		return nil, nil
+	} else if cfg.Provider == "shippit" && !shipsOnlyFrom(groups, cfg.WarehouseID) {
+		// A Shippit account books from its one verified pickup address; an
+		// order that ships from another warehouse could never get a label.
+		return nil, nil
 	} else if len(groups) > 1 {
 		toAddr := shipping.Address{
 			Line1:       req.ShipTo.Line1,
@@ -697,4 +701,17 @@ func rateServiceName(r shipping.Rate) string {
 		return r.Name
 	}
 	return strings.ReplaceAll(r.Service, "_", " ")
+}
+
+// shipsOnlyFrom reports whether every parcel leaves from the given warehouse.
+func shipsOnlyFrom(groups []originGroup, warehouseID *string) bool {
+	if warehouseID == nil || len(groups) == 0 {
+		return false
+	}
+	for _, g := range groups {
+		if g.WarehouseID != *warehouseID {
+			return false
+		}
+	}
+	return true
 }

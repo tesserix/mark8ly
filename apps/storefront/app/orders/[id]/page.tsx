@@ -171,6 +171,22 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
                 {formatPrice(order.shipping_total, order.currency_code)}
               </dd>
             </div>
+            {Number(order.discount_total ?? 0) > 0 && (
+              <div className="flex justify-between">
+                <dt className="opacity-60">Discount</dt>
+                <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
+                  −{formatPrice(order.discount_total!, order.currency_code)}
+                </dd>
+              </div>
+            )}
+            {Number(order.gift_card_total ?? 0) > 0 && (
+              <div className="flex justify-between">
+                <dt className="opacity-60">Paid by gift card</dt>
+                <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
+                  −{formatPrice(order.gift_card_total!, order.currency_code)}
+                </dd>
+              </div>
+            )}
             {!order.tax_inclusive && (
               <div className="flex justify-between">
                 <dt className="opacity-60">Tax</dt>

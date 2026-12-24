@@ -1108,7 +1108,7 @@ export default function CheckoutPage() {
                   {rateLabel(shippingRates[0]!)}
                 </span>
                 <span className="block text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-50">
-                  {rateEstimate(shippingRates[0]!) ?? "Delivery estimate unavailable"}
+                  {rateEstimate(shippingRates[0]!)}
                   {deliveryNote(shippingRates[0]!) && <span className="block">{deliveryNote(shippingRates[0]!)}</span>}
                 </span>
               </p>
@@ -1146,7 +1146,7 @@ export default function CheckoutPage() {
                           {rateLabel(rate)}
                         </p>
                         <p className="text-xs text-[color:var(--storefront-text,var(--ink-900))] opacity-50">
-                          {rateEstimate(rate) ?? "Delivery estimate unavailable"}
+                          {rateEstimate(rate)}
                           {deliveryNote(rate) && <span className="block">{deliveryNote(rate)}</span>}
                         </p>
                       </div>

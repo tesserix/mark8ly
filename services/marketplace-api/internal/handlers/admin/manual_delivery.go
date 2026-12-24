@@ -32,6 +32,10 @@ func safeCarrierFailure(err error) string {
 	if errors.Is(err, shipping.ErrShippitLabelPending) {
 		return "Shippit is preparing the label. Retry this order with the same service in a moment."
 	}
+	var rejected *shipping.CarrierRejection
+	if errors.As(err, &rejected) {
+		return "Your delivery account refused the label: " + rejected.Reason + " Nothing was charged. Fix this and try again, or use Ship another way."
+	}
 	if errors.Is(err, shipping.ErrCarrierAuthentication) {
 		return "Your delivery account could not be authenticated. Check its API key in Shipping settings."
 	}

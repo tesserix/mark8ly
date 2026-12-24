@@ -107,97 +107,74 @@ export function ShippitConnection({
       }
     >
       {verified ? (
-        <div className="space-y-3 text-sm">
+        <div className="space-y-5 text-sm">
+          <PanelSection title="Ships from" hint="The pickup address Shippit checked when you connected.">
+            <ShipsFrom
+              id="shippit-connected-warehouse"
+              warehouses={eligible.filter((wh) => wh.id === (existing?.warehouse_id ?? warehouse))}
+              value={existing?.warehouse_id ?? warehouse}
+              onChange={() => {}}
+              disabled
+            />
+          </PanelSection>
           {enabled ? (
             <>
               {editable && available && (
-                <div className="space-y-2">
-                  <p>
-                    Get tracking updates from Shippit (adds one webhook, without
-                    customer addresses).
-                  </p>
+                <PanelSection title="Tracking" hint="Shippit tells Mark8ly when a parcel moves. No customer addresses are shared.">
                   {tracking === "configured" ? (
-                    <p role="status">
-                      Tracking updates are on.
-                    </p>
+                    <p role="status">✓ Tracking updates are on.</p>
                   ) : (
-                    <button
-                      type="button"
-                      className={cardPrimaryBtn}
-                      disabled={pending}
-                      onClick={() =>
-                        startTransition(async () => {
-                          setTracking("idle");
-                          try {
-                            setTracking(
-                              (await enableShippitTracking())
-                                ? "configured"
-                                : "error",
-                            );
-                          } catch {
-                            setTracking("error");
-                          }
-                        })
-                      }
-                    >
-                      {pending
-                        ? "Checking tracking…"
-                        : "Set up tracking updates"}
-                    </button>
+                    <div>
+                      <button
+                        type="button"
+                        className={cardPrimaryBtn}
+                        disabled={pending}
+                        onClick={() =>
+                          startTransition(async () => {
+                            setTracking("idle");
+                            try {
+                              setTracking((await enableShippitTracking()) ? "configured" : "error");
+                            } catch {
+                              setTracking("error");
+                            }
+                          })
+                        }
+                      >
+                        {pending ? "Checking tracking…" : "Set up tracking updates"}
+                      </button>
+                    </div>
                   )}
                   {tracking === "error" && (
                     <p role="alert">
-                      Could not confirm the webhook. Check Shippit permissions
-                      and the six-webhook limit. You can still refresh tracking
-                      from Orders.
+                      Could not confirm the webhook. Check Shippit permissions and the six-webhook
+                      limit. You can still refresh tracking from Orders.
                     </p>
                   )}
-                </div>
+                </PanelSection>
               )}
-              <h5 className="font-medium">Check your connection</h5>
-              <ol className="list-decimal pl-5 space-y-1">
-                <li>
-                  Under Your delivery options, select ShipStation and connected
-                  couriers or Mark8ly couriers, whichever appears. Keep your
-                  other delivery options configured.
-                </li>
-                <li>
-                  Place a test order on your storefront with a physical product
-                  and an Australian delivery address. Select the quoted courier and check the price.
-                </li>
-                <li>
-                  Open{" "}
-                  <a href="/orders" className="underline">
-                    Orders
-                  </a>
-                  , create the shipping label and check the tracking number in{" "}
-                  <a
-                    className="underline"
-                    href="https://app.staging.shippit.com/fulfilment/track_orders"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Shippit staging
-                  </a>
-                  .
-                </li>
-                <li>
-                  Compare the next tracking update in both dashboards. If the
-                  status has not changed, refresh tracking in Orders and ask
-                  Shippit support for a staging scan.
-                </li>
-              </ol>
-              <p>
-                If no quote appears, check carrier coverage, the pickup address
-                and your parcel weight.
-              </p>
+              <PanelSection title="Try it" hint="One test order shows rates, label and tracking end to end.">
+                <ol className="list-decimal space-y-1 pl-5">
+                  <li>On your storefront, order a physical product to an Australian address and pick a Shippit courier.</li>
+                  <li>
+                    In <a href="/orders" className="underline">Orders</a>, create the label and find its tracking number in{" "}
+                    <a
+                      className="underline"
+                      href="https://app.staging.shippit.com/fulfilment/track_orders"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Shippit staging
+                    </a>
+                    .
+                  </li>
+                </ol>
+                <p className="text-foreground-secondary">No Shippit rate at checkout? Check the parcel weight and that a courier covers the address.</p>
+              </PanelSection>
             </>
           ) : (
-            <p>
-              Your pickup address was verified. Checkout rates and fulfilment
-              are disabled for this connection.
-            </p>
+            <p>Your pickup address was verified. Checkout rates and fulfilment are off for this connection.</p>
           )}
+          <PanelFooter />
         </div>
       ) : (
         <div className="space-y-4">

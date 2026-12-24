@@ -19,6 +19,7 @@ import { easyshipOrderEnabled } from "@/lib/settings/easyship-orders";
 import { listShippingConfigs } from "@/lib/api/settings-api";
 import { MarkShippedPanel } from "@/components/orders/MarkShippedPanel";
 import { ShippingLabelPanel } from "@/components/orders/ShippingLabelPanel";
+import { ShipAnotherWay } from "@/components/orders/ShipAnotherWay";
 import { OrderAddressCard } from "@/components/orders/OrderAddressCard";
 import { OrderDetailHeader } from "@/components/orders/OrderDetailHeader";
 import { OrderDocumentsPanel } from "@/components/orders/OrderDocumentsPanel";
@@ -71,7 +72,10 @@ export default async function OrderDetailPage({ params }: PageProps) {
   });
   const manualDelivery = delivery?.manual_delivery ?? true;
   const easyship = order.shipping_carrier === "easyship";
-  const ownDelivery = manualDelivery || easyship || order.shipping_carrier === "own";
+  // A carrier order shipped another way is an own shipment from then on.
+  const shippedAnotherWay = shipment?.provider === "own" && shipment.status !== "cancelled";
+  const ownDelivery = manualDelivery || easyship || order.shipping_carrier === "own" || shippedAnotherWay;
+  const noLiveLabel = !shipment || shipment.status === "cancelled";
   const canShip = order.status !== "cancelled" && (
     order.payment_status === "paid" || order.payment_status === "partially_refunded" ||
     (order.payment_status === "pending" && Number(order.grand_total) === 0)
@@ -185,14 +189,31 @@ export default async function OrderDetailPage({ params }: PageProps) {
                   </p>
                 )
               ) : (
-                <ShippingLabelPanel
-                  storeId={currentStore.id}
-                  orderId={order.id}
-                  orderStatus={order.status}
-                  customerCarrier={order.shipping_carrier}
-                  customerService={order.shipping_service}
-                  readOnly={!canEdit(role, "/orders/[id]")}
-                />
+                <>
+                  <ShippingLabelPanel
+                    storeId={currentStore.id}
+                    orderId={order.id}
+                    orderStatus={order.status}
+                    customerCarrier={order.shipping_carrier}
+                    customerService={order.shipping_service}
+                    readOnly={!canEdit(role, "/orders/[id]")}
+                  />
+                  {noLiveLabel && delivery && canEdit(role, "/orders/[id]") && (
+                    <ShipAnotherWay>
+                      <MarkShippedPanel
+                        key={`${currentStore.id}:${order.id}:another`}
+                        storeId={currentStore.id}
+                        orderId={order.id}
+                        orderStatus={order.status}
+                        couriers={couriers}
+                        initialShipment={null}
+                        optionName={order.shipping_option_name}
+                        optionEstimate={order.shipping_option_estimate}
+                        canManageCouriers={canView(role, "/settings/shipping")}
+                      />
+                    </ShipAnotherWay>
+                  )}
+                </>
               )}
             </div>
           ) : null}

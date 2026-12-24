@@ -183,13 +183,28 @@ func TestManualShipment_CreatesShippedAndEmailsOnce(t *testing.T) {
 	require.Equal(t, 1, e.mailer.emailsAfter())
 }
 
-func TestManualShipment_RefusedForCarrierOrder(t *testing.T) {
-	e := setupManualEnv(t, "delhivery")
-	cid := e.courier(t, e.storeID, "Anjani", nil)
+// Ship another way: a carrier order ships with a saved courier once its label
+// is voided, but never beside a live label.
+func TestManualShipment_CarrierOrderShipsAnotherWayOnlyWithoutLiveLabel(t *testing.T) {
+	e := setupManualEnv(t, "shipengine")
+	cid := e.courier(t, e.storeID, "Local Courier", nil)
+	label := &shipping.ShipmentRecord{
+		TenantID: e.tenantID, StoreID: e.storeID, OrderID: e.orderID, Carrier: "shipengine",
+		TrackingNumber: "MP1", Status: "pending", CurrencyCode: "AUD",
+		ShipFrom: []byte(`{}`), ShipTo: []byte(`{}`),
+	}
+	require.NoError(t, e.db.Create(label).Error)
+
 	w := e.ship(t, gin.H{"courier_id": cid, "tracking_number": "X1"})
 	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
-	require.Equal(t, "not_own_delivery", errCode(t, w))
-	require.Empty(t, e.shipments(t))
+
+	require.NoError(t, e.db.Model(label).Update("status", "cancelled").Error)
+	w = e.ship(t, gin.H{"courier_id": cid, "tracking_number": "X1"})
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+
+	got, err := shipping.NewRepository(e.db).GetShipmentByOrderID(context.Background(), e.orderID)
+	require.NoError(t, err)
+	require.Equal(t, "own", got.Carrier, "the live shipment must win over the voided label")
 }
 
 func TestManualShipment_RefusedWhenActiveShipmentExists(t *testing.T) {

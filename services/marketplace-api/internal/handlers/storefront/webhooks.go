@@ -654,67 +654,76 @@ func (h *WebhookHandler) handlePaymentSucceeded(ctx context.Context, provider st
 				"err", err)
 			return
 		}
-		paidStatus := order.PaymentStatusPaid
-		if err := h.orderSvc.Confirm(ctx, nil, orderID, &paidStatus, "payment webhook: "+provider); err != nil {
-			// Webhooks are at-least-once by contract, and Stripe sends BOTH
-			// checkout.session.completed and payment_intent.succeeded for a
-			// single payment. The second arrives after the first already
-			// confirmed the order, so Confirm refuses it with
-			// invalid_transition "confirmed" → "confirmed".
-			//
-			// That is a duplicate delivery, not a failure: the order is
-			// already in exactly the state we wanted. Logging it at ERROR
-			// put a scary line in the logs for EVERY successful payment,
-			// which is how a real confirm failure would get missed.
-			if isNoOpTransition(err) {
-				h.logInfo("webhook: order already in target state, ignoring duplicate delivery",
-					"order_id", evt.OrderID,
-					"provider", provider)
-				// The first delivery already sent the invoice email and
-				// notifications; repeating them gave the buyer two emails.
-				return
-			} else {
-				h.logError("webhook: order confirm failed",
-					"order_id", evt.OrderID,
-					"err", err)
-				return
-			}
-		}
-
-		// Order placed + paid → the buyer's invoice email goes out now.
-		// Detached goroutine: an email-provider blip must NOT make the
-		// webhook retry, because order.Confirm already committed and a
-		// retry would push the order through invalid-transition guards.
-		// Same fire-and-forget contract the admin
-		// OrdersHandler.dispatchInvoiceEmail uses on the manual-Confirm
-		// path. Nil-safe — when the docMailer isn't wired this is a
-		// no-op and the order still confirms cleanly.
-		if h.docMailer != nil {
-			bgwork.Go(func() {
-				dctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-				defer cancel()
-				if err := h.docMailer.SendInvoice(dctx, orderID); err != nil {
-					h.logError("webhook: invoice email dispatch failed",
-						"order_id", evt.OrderID,
-						"err", err)
-				}
-			})
-		}
-
-		// Award loyalty points (idempotent — no-op if already credited or
-		// customer not enrolled). Non-fatal: an earn failure must not block
-		// the webhook ack.
-		if h.loyaltySvc != nil {
-			h.awardLoyaltyPoints(ctx, orderID)
-		}
-
-		// Emit payment_received notification. Look up tenant/store/order
-		// number off the order so the notification is properly scoped and
-		// the merchant sees which order was paid. Failures are logged and
-		// swallowed — the webhook must not be rejected over notification
-		// issues.
-		h.emitPaymentReceived(ctx, orderID)
+		_ = h.ConfirmPaid(ctx, orderID, "payment webhook: "+provider)
 	}
+}
+
+// ConfirmPaid marks an order confirmed and paid, then sends the invoice
+// email, awards loyalty points and notifies the merchant. The payment
+// webhook and the zero-total checkout both end here. A repeat call is a
+// no-op and returns nil; any other failure is logged and returned.
+func (h *WebhookHandler) ConfirmPaid(ctx context.Context, orderID uuid.UUID, reason string) error {
+	paidStatus := order.PaymentStatusPaid
+	if err := h.orderSvc.Confirm(ctx, nil, orderID, &paidStatus, reason); err != nil {
+		// Webhooks are at-least-once by contract, and Stripe sends BOTH
+		// checkout.session.completed and payment_intent.succeeded for a
+		// single payment. The second arrives after the first already
+		// confirmed the order, so Confirm refuses it with
+		// invalid_transition "confirmed" → "confirmed".
+		//
+		// That is a duplicate delivery, not a failure: the order is
+		// already in exactly the state we wanted. Logging it at ERROR
+		// put a scary line in the logs for EVERY successful payment,
+		// which is how a real confirm failure would get missed.
+		if isNoOpTransition(err) {
+			h.logInfo("webhook: order already in target state, ignoring duplicate delivery",
+				"order_id", orderID.String(),
+				"reason", reason)
+			// The first delivery already sent the invoice email and
+			// notifications; repeating them gave the buyer two emails.
+			return nil
+		} else {
+			h.logError("webhook: order confirm failed",
+				"order_id", orderID.String(),
+				"err", err)
+			return err
+		}
+	}
+
+	// Order placed + paid → the buyer's invoice email goes out now.
+	// Detached goroutine: an email-provider blip must NOT make the
+	// webhook retry, because order.Confirm already committed and a
+	// retry would push the order through invalid-transition guards.
+	// Same fire-and-forget contract the admin
+	// OrdersHandler.dispatchInvoiceEmail uses on the manual-Confirm
+	// path. Nil-safe — when the docMailer isn't wired this is a
+	// no-op and the order still confirms cleanly.
+	if h.docMailer != nil {
+		bgwork.Go(func() {
+			dctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if err := h.docMailer.SendInvoice(dctx, orderID); err != nil {
+				h.logError("webhook: invoice email dispatch failed",
+					"order_id", orderID.String(),
+					"err", err)
+			}
+		})
+	}
+
+	// Award loyalty points (idempotent — no-op if already credited or
+	// customer not enrolled). Non-fatal: an earn failure must not block
+	// the webhook ack.
+	if h.loyaltySvc != nil {
+		h.awardLoyaltyPoints(ctx, orderID)
+	}
+
+	// Emit payment_received notification. Look up tenant/store/order
+	// number off the order so the notification is properly scoped and
+	// the merchant sees which order was paid. Failures are logged and
+	// swallowed — the webhook must not be rejected over notification
+	// issues.
+	h.emitPaymentReceived(ctx, orderID)
+	return nil
 }
 
 // emitPaymentReceived fires the payment_received notification for an

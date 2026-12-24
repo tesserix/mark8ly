@@ -79,6 +79,9 @@ type CheckoutExtHandler struct {
 	// delivery prices own delivery options; nil means a store in own mode
 	// has no options to offer.
 	delivery *delivery.Service
+	// confirmPaid confirms a zero-total order the way a payment webhook
+	// would (WebhookHandler.ConfirmPaid). Nil: those orders go to the provider.
+	confirmPaid func(ctx context.Context, orderID uuid.UUID, reason string) error
 }
 
 // NewCheckoutExtHandler constructs a CheckoutExtHandler.
@@ -125,6 +128,13 @@ func (h *CheckoutExtHandler) WithNotifier(n *notification.Service) *CheckoutExtH
 // WithDelivery wires the own-delivery options service. Chainable.
 func (h *CheckoutExtHandler) WithDelivery(svc *delivery.Service) *CheckoutExtHandler {
 	h.delivery = svc
+	return h
+}
+
+// WithPaidOrderConfirmer wires WebhookHandler.ConfirmPaid so an order the
+// gift card or points cover in full is confirmed without the provider.
+func (h *CheckoutExtHandler) WithPaidOrderConfirmer(fn func(ctx context.Context, orderID uuid.UUID, reason string) error) *CheckoutExtHandler {
+	h.confirmPaid = fn
 	return h
 }
 
@@ -982,8 +992,20 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 	if req.ShippingAddress.Phone != nil {
 		customerPhone = strings.TrimSpace(*req.ShippingAddress.Phone)
 	}
-	paymentToken, paymentRedirect, err := h.createPaymentIntent(
-		ctx, store, req.PaymentProvider, result.Order, grandTotal, returnBase, customerPhone)
+	var paymentToken, paymentRedirect string
+	// F175: nothing left to pay (gift card or points cover it), so confirm
+	// here as the payment webhook would and send the buyer to the order
+	// page. Not when the zero comes from the client's own discount_total.
+	clientDiscount := couponDiscount.IsZero() && req.DiscountTotal.IsPositive()
+	if grandTotal.IsZero() && !clientDiscount && h.confirmPaid != nil {
+		err = h.confirmPaid(ctx, result.Order.ID, "paid in full by gift card or points")
+		if err == nil && returnBase != "" {
+			paymentRedirect = fmt.Sprintf("%s/orders/%s?payment=success", returnBase, result.Order.ID.String())
+		}
+	} else {
+		paymentToken, paymentRedirect, err = h.createPaymentIntent(
+			ctx, store, req.PaymentProvider, result.Order, grandTotal, returnBase, customerPhone)
+	}
 	if err != nil {
 		h.logWarn("checkout_ext: payment intent creation failed",
 			"order_id", result.Order.ID.String(), "err", err)

@@ -2317,6 +2317,9 @@ func main() {
 		// mailer is fire-and-forget on a detached context so a
 		// SendGrid blip never re-queues the webhook.
 		webhookHandler.WithDocMailer(orderDocSvcSF)
+		// F175: an order the gift card or points cover in full skips the
+		// provider and is confirmed through the same path as a paid one.
+		checkoutExtHandler.WithPaidOrderConfirmer(webhookHandler.ConfirmPaid)
 
 		// Refund coordinator for the storefront's own self-cancel auto-refund
 		// (spec §4). Built independently from the admin block's

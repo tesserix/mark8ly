@@ -2369,7 +2369,7 @@
     ]
   },
   "ReorderWarehousesRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/warehouses.go:89",
+    "source": "services/marketplace-api/internal/handlers/admin/warehouses.go:101",
     "fields": [
       {
         "name": "order",
@@ -3479,7 +3479,7 @@
     ]
   },
   "WarehouseWriteRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/warehouses.go:74",
+    "source": "services/marketplace-api/internal/handlers/admin/warehouses.go:86",
     "fields": [
       {
         "name": "name",

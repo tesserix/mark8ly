@@ -59,6 +59,7 @@ export default async function GiftCardsPage({ searchParams }: GiftCardsPageProps
             giftCards={giftCards}
             meta={response?.meta}
             currentStatus={query.status}
+            timeZone={currentStore.timezone}
           />
         )}
       </main>

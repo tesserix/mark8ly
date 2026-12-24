@@ -1,5 +1,6 @@
 "use client";
 
+import { formatStoreDate } from "@/lib/format/date";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
@@ -11,6 +12,7 @@ interface GiftCardsListProps {
   giftCards: AdminGiftCard[];
   meta?: ListProductsMeta;
   currentStatus?: string;
+  timeZone?: string | null;
 }
 
 function statusBadge(status: string) {
@@ -77,7 +79,7 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-export function GiftCardsList({ giftCards, meta, currentStatus }: GiftCardsListProps) {
+export function GiftCardsList({ giftCards, meta, currentStatus, timeZone }: GiftCardsListProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -173,7 +175,7 @@ export function GiftCardsList({ giftCards, meta, currentStatus }: GiftCardsListP
                   {gc.recipient_name ?? gc.recipient_email ?? "\u2014"}
                 </td>
                 <td className="py-3 px-3 pr-4 text-foreground-tertiary">
-                  {new Date(gc.created_at).toLocaleDateString()}
+                  {formatStoreDate(gc.created_at, timeZone)}
                 </td>
               </tr>
             ))}

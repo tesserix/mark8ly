@@ -2,9 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {handler} from './outage-page.mjs';
 const MARK='x-mark8ly-maintenance';
-const ev=({status='503',method='GET',uri='/shop',accept='text/html,*/*',type,maintenance}={})=>({Records:[{cf:{
+const ev=({status='503',method='GET',uri='/shop',accept='text/html,*/*',type,maintenance,amzn}={})=>({Records:[{cf:{
  request:{method,uri,headers:accept===null?{}:{accept:[{key:'Accept',value:accept}]}},
- response:{status,statusDescription:'x',headers:{...(type?{'content-type':[{key:'Content-Type',value:type}]}:{}),...(maintenance?{[MARK]:[{key:MARK,value:'1'}]}:{})},body:'orig'}}}]});
+ response:{status,statusDescription:'x',headers:{...(type?{'content-type':[{key:'Content-Type',value:type}]}:{}),...(maintenance?{[MARK]:[{key:MARK,value:'1'}]}:{}),...(amzn?{'x-amzn-errortype':[{key:'x-amzn-errortype',value:amzn}]}:{})},body:'orig'}}}]});
 const untouched=async o=>{const e=ev(o);assert.equal(await handler(e),e.Records[0].cf.response);};
 test('503 page request is replaced with the static page',async()=>{
  const r=await handler(ev({type:'text/plain'}));
@@ -31,3 +31,9 @@ test('HEAD is replaced with an empty body and the same headers',async()=>{
  assert.equal(r.headers['retry-after'][0].value,'120');
 });
 test('storefront maintenance page (HTML 503 marked x-mark8ly-maintenance) passes through',()=>untouched({type:'text/html; charset=utf-8',maintenance:true}));
+test('Lambda throttle 429 (AWS JSON) gets the outage page',async()=>{
+ const r=await handler(ev({status:'429',type:'application/json',amzn:'TooManyRequestsException'}));
+ assert.equal(r.status,'503');assert.match(r.body,/We'll be right back/);
+});
+test('app-built 429 passes through',()=>untouched({status:'429',type:'text/html'}));
+test('AWS 429 on /api passes through',()=>untouched({status:'429',uri:'/api/x',type:'application/json',amzn:'TooManyRequestsException'}));

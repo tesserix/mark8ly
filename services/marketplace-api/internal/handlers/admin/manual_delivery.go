@@ -2,6 +2,7 @@ package admin
 
 import (
 	"errors"
+	"fmt"
 	"github.com/gin-gonic/gin"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
 )
@@ -44,4 +45,21 @@ func safeCarrierFailure(err error) string {
 		return "Your delivery account could not be authenticated. Check its API key in Shipping settings."
 	}
 	return "Could not confirm label creation. Check your delivery account before trying again, or arrange delivery manually."
+}
+
+// carrierFailureCause is a log-only cause for a failed label. Shippit's errors
+// are fixed text plus an HTTP status, never request data, so they are safe to
+// log; other carriers can echo addresses back, so only their kind is kept.
+func carrierFailureCause(provider string, err error) string {
+	if err == nil {
+		return ""
+	}
+	if shipping.AdapterProvider(provider) != "shippit" {
+		return fmt.Sprintf("%T", errors.Unwrap(err))
+	}
+	msg := err.Error()
+	if r := []rune(msg); len(r) > 300 {
+		msg = string(r[:300])
+	}
+	return msg
 }

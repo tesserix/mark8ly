@@ -12,10 +12,29 @@ come from `aws-foundation`. Secrets rules are in `/AGENTS.md`.
 | Sign-in | Cognito pools `Sellers` and `Shoppers` (username = email, `USER_PASSWORD_AUTH`, app clients without a secret). `IDENTITY_PROVIDER=cognito`, `AUTH_ROUTES_ENABLED=true`, roles in Postgres (`AUTHZ_BACKEND=postgres`) |
 | Mail | Development API/worker and Cognito custom email senders use Resend from `noreply@mark8ly.com`, restricted to `DEV_RECIPIENTS`. One shared Secrets Manager ARN comes from `/platform/development/messaging/resend-api-key-arn`; no credential value is in SST state or Lambda environment variables. SES identity/event resources remain configured separately; SES sandbox approval is not required for Resend delivery. |
 | Media | S3 `Media` (served at `cdn.<base>`) and `MediaPrivate` (presigned URLs only), `MARKETPLACE_MEDIA_STORE=s3` |
-| Postgres | RDS t4g.micro, Postgres 17. Databases `mark8ly_marketplace_api` (platform tables in its `platform` schema) and `openfga` |
+| Postgres | RDS Postgres 17. Databases `mark8ly_marketplace_api` (platform tables in its `platform` schema) and `openfga` |
 
 Service-to-service calls go to the `Backend` task over Cloud Map (`*.mark8ly.internal`), not through
 the function URLs.
+
+## Production capacity
+
+CloudFront serves cache hits. The Next.js servers and Go APIs use on-demand Lambda
+concurrency, so active executions grow with requests and fall to zero when idle.
+For a 20-user check, exercise a representative storefront and admin mix in an isolated
+environment. Compare end-to-end p95 latency, API 5xx responses, Lambda throttles and
+database connections during the ramp, steady load and cooldown. One user can issue
+several requests at once.
+
+Keep the ARM Backend at one desired task (0.25 vCPU, 512 MiB). ECS rolling deployments
+can briefly overlap tasks. Check CPU, memory and job delays before increasing task
+size. Separate scheduled sweeps or coordinate their execution before adding replicas.
+
+The foundation Terraform root `shared/prod` owns the shared single-AZ
+`db.t4g.small`. Its gp3 storage grows from 20 to 100 GiB and cannot shrink in place.
+Compute is fixed. Review the Mark8ly budget of 20 connections against actual pool
+usage before increasing concurrency. RDS connection metrics cover all tenants of
+the instance.
 
 ## Commands
 

@@ -18,7 +18,8 @@ import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LinkDialog } from "@/components/ui/LinkDialog";
 import { marked } from "marked";
 import {
   Bold,
@@ -94,13 +95,17 @@ export function PageBodyEditor({ markdown, onChange, editable }: PageBodyEditorP
     editor?.setEditable(editable);
   }, [editor, editable]);
 
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkInitial, setLinkInitial] = useState("https://");
   if (!editor) return null;
 
   const addLink = () => {
-    const previous = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("URL", previous ?? "https://");
-    if (url === null) return;
-    if (url === "") {
+    setLinkInitial((editor.getAttributes("link").href as string | undefined) ?? "https://");
+    setLinkOpen(true);
+  };
+  const saveLink = (url: string) => {
+    setLinkOpen(false);
+    if (url === "" || url === "https://") {
       editor.chain().focus().unsetLink().run();
       return;
     }
@@ -205,6 +210,7 @@ export function PageBodyEditor({ markdown, onChange, editable }: PageBodyEditorP
       </div>
 
       <EditorContent editor={editor} />
+      <LinkDialog open={linkOpen} initialUrl={linkInitial} onSubmit={saveLink} onClose={() => setLinkOpen(false)} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Warehouse } from "@/lib/api/warehouses-api";
 import { ProviderCard, cardPrimaryBtn } from "./ProviderCard";
-import { ModeToggle, PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
+import { ConnectionLine, ModeToggle, PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
 import type { ShippingConfig } from "@/lib/api/settings-api";
 import {
   connectShippit,
@@ -92,7 +92,7 @@ export function ShippitConnection({
       description={
         verified
           ? [
-              (existing?.warehouse_name || selected?.name) && `Pickup: ${existing?.warehouse_name || selected?.name}`,
+              existing?.warehouse_name || selected?.name,
               enabled ? "Rates and labels on" : "Fulfilment not enabled",
             ]
               .filter(Boolean)
@@ -258,9 +258,10 @@ export function ShippitConnection({
                   />
                 </label>
                 <p id="shippit-key-privacy" className="text-xs text-foreground-secondary">
-                  Stored encrypted. Never share it in chat. Saving checks the key.
+                  Stored encrypted. Never share it in chat.
                 </p>
                 <ModeToggle value="test" onChange={() => {}} liveDisabled hint="Live is not available yet." />
+                <ConnectionLine>Checked when you save.</ConnectionLine>
               </PanelSection>
               <PanelSection title="At checkout" hint="What shoppers see.">
                 <p>Shippit rates show at checkout once the key is checked.</p>

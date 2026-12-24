@@ -19,7 +19,7 @@ import { ShippingConfigForm } from "./ShippingConfigForm";
 import type { DeliverySettings } from "@/lib/api/delivery-api";
 import { OwnDeliverySettings } from "./OwnDeliverySettings";
 import { readinessFor } from "@/lib/settings/shipping-readiness";
-import { removeShippingConfig } from "@/app/(admin)/settings/shipping/actions";
+import { removeShippingConfig, saveShippingConfig } from "@/app/(admin)/settings/shipping/actions";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 
 interface ShippingSettingsClientProps {
@@ -123,15 +123,64 @@ export function ShippingSettingsClient({
     const cfg = configByCarrier.get(carrier);
     const configured = Boolean(cfg);
     const blockers = configured ? readinessFor(cfg, warehouses.length) : [];
+    // Closed and connected, every courier reads the same: where it ships from · which key · one fact.
+    const carriers = cfg?.shipstation?.carriers;
+    const connectedLine = cfg
+      ? [
+          cfg.warehouse_name ?? warehouses.find((w) => w.id === cfg.warehouse_id)?.name,
+          cfg.api_key,
+          !cfg.enabled
+            ? "Rates hidden at checkout"
+            : carriers !== undefined
+              ? `${carriers === 1 ? "1 carrier" : `${carriers} carriers`} ready`
+              : cfg.auto_schedule_pickup && carrier === "delhivery"
+                ? "Pickups booked automatically"
+                : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined;
     return (
       <ProviderCard
         key={carrier}
         providerName={carrier}
         isActive={cfg?.enabled ?? false}
-        maskedKey={cfg?.api_key ?? ""}
+        maskedKey=""
         mode={cfg?.mode ?? "test"}
         configured={configured}
-        description={COURIERS[carrier]?.line}
+        description={connectedLine || COURIERS[carrier]?.line}
+        status={
+          cfg && blockers.length > 0 ? (
+            <StatusBadge tone="warning">Needs attention</StatusBadge>
+          ) : cfg && !cfg.enabled ? (
+            <>
+              <StatusBadge tone="neutral">Paused</StatusBadge>
+              <StatusBadge tone={cfg.mode === "live" ? "success" : "warning"}>
+                {cfg.mode === "live" ? "Live mode" : "Test mode"}
+              </StatusBadge>
+            </>
+          ) : undefined
+        }
+        onTest={
+          // Only ShipStation can check a saved key without saving anything.
+          cfg && carrier === "shipengine" && editable
+            ? async () => {
+                const r = await saveShippingConfig(carrier, {
+                  check_shipstation: true,
+                  api_key: "",
+                  mode: cfg.mode,
+                  is_active: cfg.enabled,
+                  handling_fee: parseFloat(cfg.handling_fee) || 0,
+                  free_shipping_min: parseFloat(cfg.free_shipping_threshold) || 0,
+                  warehouse_id: cfg.warehouse_id,
+                });
+                if (!r.ok) return { success: false, error: r.message };
+                if (r.shipstation?.carriers === 0)
+                  return { success: false, error: "no carriers ready in ShipStation. Turn one on, then test again" };
+                return { success: true };
+              }
+            : undefined
+        }
         onRemove={
           configured
             ? async () => {
@@ -179,7 +228,17 @@ export function ShippingSettingsClient({
           maskedKey=""
           mode=""
           status={badge(OWN)}
-          description={COURIERS[OWN]!.line}
+          description={
+            enabledOptions > 0 && delivery
+              ? [
+                  warehouses.map((w) => w.name).join(", "),
+                  delivery.options.filter((o) => o.enabled).map((o) => o.name).join(", "),
+                  delivery.couriers.length === 1 ? "1 courier" : delivery.couriers.length > 1 ? `${delivery.couriers.length} couriers` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : COURIERS[OWN]!.line
+          }
         >
           {delivery ? (
             <OwnDeliverySettings settings={delivery} editable={editable} hasActiveCourier={activeCourier} warehouses={warehouses} />

@@ -19,6 +19,7 @@ import { useFormContext } from "react-hook-form";
 import type { ProductFormValues } from "@/lib/validation/product-form";
 import type { Warehouse } from "@/lib/api/warehouses-api";
 import { Field } from "./Field";
+import { priceTaxHint } from "@/lib/tax-label";
 import { VariantsTab } from "./VariantsTab";
 import { VariantStockByWarehouse } from "./VariantStockByWarehouse";
 
@@ -91,6 +92,7 @@ export function PricingSection({
         <Field
           label={`Price (${currencyCode})`}
           error={formState.errors.price?.message}
+          helper={priceTaxHint(currencyCode)}
         >
           <input
             type="text"

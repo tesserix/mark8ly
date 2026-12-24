@@ -8,3 +8,13 @@ export function taxRowLabel(inclusive: boolean | undefined, currency: string): s
   const name = TAX_NAME[currency.toUpperCase()];
   return name ? `Includes ${name}` : "Includes tax";
 }
+
+// Currencies whose countries price tax-inclusive (migration 000220: AU, NZ, GB, IE, DE, FR, IT, ES, NL).
+const INCLUSIVE_CURRENCIES = new Set(["AUD", "NZD", "GBP", "EUR"]);
+
+/** Product price hint for stores whose shelf prices include tax; undefined otherwise. */
+export function priceTaxHint(currency: string): string | undefined {
+  const c = currency.toUpperCase();
+  if (!INCLUSIVE_CURRENCIES.has(c)) return undefined;
+  return `Include ${TAX_NAME[c]}. This is the price shoppers pay.`;
+}

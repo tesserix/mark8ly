@@ -4,18 +4,23 @@
 package admin
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/notification"
 	"github.com/mark8ly/marketplace-api/internal/order"
+	"github.com/mark8ly/marketplace-api/internal/orderdoc"
 	"github.com/mark8ly/marketplace-api/internal/orderrefund"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // ReturnsHandler bundles dependencies for the admin returns endpoints.
@@ -27,6 +32,7 @@ type ReturnsHandler struct {
 	orderSvc  *order.Service
 	refunds   *orderrefund.Coordinator // optional — nil disables the refunded endpoint (503)
 	notify    *notification.Service    // optional — nil-safe
+	docMailer *orderdoc.Service        // optional — nil skips the buyer refund email
 	logger    *slog.Logger
 }
 
@@ -39,6 +45,13 @@ func NewReturnsHandler(db *gorm.DB, svc *order.ReturnService, repo order.ReturnR
 // in-app notifications. Nil-safe.
 func (h *ReturnsHandler) WithNotifier(n *notification.Service) *ReturnsHandler {
 	h.notify = n
+	return h
+}
+
+// WithDocMailer attaches the order-document mailer so a return refund emails
+// the buyer, as an order-page refund does. Nil-safe.
+func (h *ReturnsHandler) WithDocMailer(m *orderdoc.Service) *ReturnsHandler {
+	h.docMailer = m
 	return h
 }
 
@@ -374,13 +387,14 @@ func (h *ReturnsHandler) MarkRefunded(c *gin.Context) {
 	}
 
 	amount := req.Amount
-	if _, rerr := h.refunds.Refund(c.Request.Context(), orderrefund.RefundCommand{
+	res, rerr := h.refunds.Refund(c.Request.Context(), orderrefund.RefundCommand{
 		OrderID: r.OrderID,
 		Amount:  &amount,
 		Reason:  req.Reason,
 		Actor:   "user:" + c.GetString("user_id"),
 		ScopeID: id.String(),
-	}); rerr != nil {
+	})
+	if rerr != nil {
 		RespondErr(c, rerr, h.logger)
 		return
 	}
@@ -390,12 +404,38 @@ func (h *ReturnsHandler) MarkRefunded(c *gin.Context) {
 		return
 	}
 
+	// A retry (AlreadyDone) moved no money, so it must not email again.
+	if !res.AlreadyDone {
+		h.dispatchRefundEmail(c.Request.Context(), r.OrderID, res.Amount)
+	}
+
 	full, items, err := h.repo.GetByID(c.Request.Context(), h.db, id)
 	if err != nil {
 		RespondErr(c, err, h.logger)
 		return
 	}
 	h.writeReturn(c, http.StatusOK, full, items)
+}
+
+// dispatchRefundEmail mirrors OrdersHandler.dispatchRefundEmail: fire-and-forget
+// on a detached context, with the order's post-refund running total.
+func (h *ReturnsHandler) dispatchRefundEmail(ctx context.Context, orderID uuid.UUID, refundAmount decimal.Decimal) {
+	if h.docMailer == nil {
+		return
+	}
+	o, _, _, err := h.orderRepo.GetByID(ctx, h.db, orderID)
+	if err != nil {
+		h.logger.Warn("returns: refund email skipped, order unreadable", "order_id", orderID, "err", err)
+		return
+	}
+	total := o.RefundedAmount
+	bgwork.Go(func() {
+		bctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := h.docMailer.SendRefund(bctx, orderID, refundAmount, total); err != nil {
+			h.logger.Warn("orderdoc: refund email dispatch failed", "order_id", orderID, "err", err)
+		}
+	})
 }
 
 // writeReturn answers with one return, its items labelled with the product.

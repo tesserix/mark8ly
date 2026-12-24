@@ -3,7 +3,9 @@
 package admin_test
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -15,8 +17,10 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/authz"
+	"github.com/mark8ly/marketplace-api/internal/branding"
 	"github.com/mark8ly/marketplace-api/internal/handlers/admin"
 	"github.com/mark8ly/marketplace-api/internal/order"
+	"github.com/mark8ly/marketplace-api/internal/orderdoc"
 	"github.com/mark8ly/marketplace-api/internal/outbox"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/pkg/testdb"
@@ -47,6 +51,23 @@ type ordersTestEnv struct {
 	router *gin.Engine
 	db     *gorm.DB
 	fga    *authz.FakeClient
+	// refundMail receives every refund email the returns handler dispatches.
+	refundMail chan orderdoc.DocumentInput
+}
+
+// refundMailRecorder announces each refund email on a channel; the other
+// Mailer methods are unused by these tests.
+type refundMailRecorder struct{ refunds chan orderdoc.DocumentInput }
+
+func (m refundMailRecorder) SendRefund(_ context.Context, in orderdoc.DocumentInput) error {
+	m.refunds <- in
+	return nil
+}
+func (refundMailRecorder) SendInvoice(context.Context, orderdoc.DocumentInput) error      { return nil }
+func (refundMailRecorder) SendReceipt(context.Context, orderdoc.DocumentInput) error      { return nil }
+func (refundMailRecorder) SendCancellation(context.Context, orderdoc.DocumentInput) error { return nil }
+func (refundMailRecorder) SendShipmentDispatched(context.Context, orderdoc.DocumentInput) error {
+	return nil
 }
 
 func setupOrdersRouter(t *testing.T) *ordersTestEnv {
@@ -80,8 +101,12 @@ func setupOrdersRouter(t *testing.T) *ordersTestEnv {
 
 	ordersHandler := admin.NewOrdersHandler(db, orderSvc, orderRepo, nil, nil).
 		WithRefunds(refundCoordinator)
-	returnsHandler := admin.NewReturnsHandler(db, returnSvc, returnRepo, orderRepo, orderSvc, nil).
-		WithRefunds(refundCoordinator)
+	refundMail := make(chan orderdoc.DocumentInput, 4)
+	brandingSvc := branding.NewService(branding.ServiceConfig{DB: db, Repo: branding.NewRepository(), Logger: slog.Default()})
+	docSvc := orderdoc.NewService(db, refundMailRecorder{refunds: refundMail}, orderRepo, brandingSvc, "https://example.test")
+	returnsHandler := admin.NewReturnsHandler(db, returnSvc, returnRepo, orderRepo, orderSvc, slog.Default()).
+		WithRefunds(refundCoordinator).
+		WithDocMailer(docSvc)
 	abandonedCartsHandler := admin.NewAbandonedCartsHandler(abandonedCartSvc, nil)
 
 	r := gin.New()
@@ -94,7 +119,7 @@ func setupOrdersRouter(t *testing.T) *ordersTestEnv {
 		InternalSecret:        "",
 	})
 
-	return &ordersTestEnv{router: r, db: db, fga: fga}
+	return &ordersTestEnv{router: r, db: db, fga: fga, refundMail: refundMail}
 }
 
 // TestAPI_OrdersHappyPath drives the full orders endpoint surface end-to-end:

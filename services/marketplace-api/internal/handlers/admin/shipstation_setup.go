@@ -79,7 +79,10 @@ func (h *ShippingSettingsHandler) prepareStation(c *gin.Context, store *stores.S
 	}
 	carrier, err := shipping.NewCarrier("shipengine", key, "", req.Mode)
 	if err != nil {
-		return fail(400, "Choose Test for a TEST_ key or Live for a production key.")
+		if req.Mode == "test" {
+			return fail(400, "This is a Live key: test keys start with TEST_. Switch Mode to Live, or paste a TEST_ key.")
+		}
+		return fail(400, "This is a test key (it starts with TEST_). Switch Mode to Test, or paste your Live key.")
 	}
 	name := wh.ContactPerson
 	if name == "" {

@@ -230,7 +230,8 @@ func (r *gormRepository) GetShipmentByOrderID(ctx context.Context, orderID uuid.
 	var rec ShipmentRecord
 	err := r.db.WithContext(ctx).
 		Where("order_id = ?", orderID).
-		Order("created_at ASC, id ASC").
+		// A live shipment wins over a voided label it replaced.
+		Order("(status = 'cancelled') ASC, created_at ASC, id ASC").
 		First(&rec).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, fmt.Errorf("shipping: shipment not found for order")

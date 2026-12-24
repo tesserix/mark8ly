@@ -17,6 +17,7 @@ import {
 } from "@tesserix/web";
 
 import { useToast } from "@/components/feedback/Toaster";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import {
   shippingConnectionName,
   shippingServiceName,
@@ -517,7 +518,19 @@ function LabelActions({
   // The cancel endpoint returns only the outcome (action/status/reason),
   // so we refetch the shipment afterwards to pick up the new
   // cancel_action/cancel_status/cancel_reason fields for display.
-  const cancelReturnShipment = useCallback(() => {
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const cancelReturnShipment = useCallback(async () => {
+    // A voided label cannot be un-voided: ask first.
+    const ok = await confirm({
+      title: "Cancel this shipment?",
+      message:
+        shipment.provider === "shipengine"
+          ? "The label is voided in ShipStation and its postage goes back to your ShipStation balance. You can't use this label again."
+          : "The label is cancelled with the courier. Any refund of the postage follows the courier's rules. You can't use this label again.",
+      confirmLabel: "Cancel shipment",
+      cancelLabel: "Keep it",
+    });
+    if (!ok) return;
     cancelShipmentStartTransition(async () => {
       const r = await cancelShipmentAction(storeId, orderId, shipment.id);
       if (!r.ok) {
@@ -533,7 +546,7 @@ function LabelActions({
         onUpdated(fresh);
       }
     });
-  }, [storeId, orderId, shipment.id, onUpdated, toast]);
+  }, [confirm, storeId, orderId, shipment.id, shipment.provider, onUpdated, toast]);
 
   const clearShipment = useCallback(() => {
     deleteStartTransition(async () => {
@@ -550,7 +563,7 @@ function LabelActions({
   if (cancelled) {
     return readOnly ? null : (
       <div className="flex flex-col gap-2 pt-1 text-xs text-foreground-secondary">
-        <p>The carrier cancelled this shipment. Remove it to create a new label.</p>
+        <p>The carrier cancelled this shipment. Remove it to create a new label, or use Ship another way below.</p>
         <div>
           <TextLink onClick={clearShipment} disabled={deletePending} tone="danger">
             {deletePending ? "Removing…" : "Remove shipment"}
@@ -562,6 +575,7 @@ function LabelActions({
 
   return (
     <div className="flex flex-col gap-3 pt-1">
+      {confirmDialog}
       {/* Tier 1 — primary actions. Download is the action a merchant
           reaches for most often, so it takes the ink-filled weight;
           Email is its close sibling in a ghost treatment. */}

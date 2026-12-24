@@ -1521,7 +1521,7 @@
     ]
   },
   "EmailLabelRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:2256",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:2258",
     "fields": [
       {
         "name": "recipient",
@@ -2431,7 +2431,7 @@
     ]
   },
   "SchedulePickupRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1722",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1724",
     "fields": [
       {
         "name": "date",
@@ -3317,7 +3317,7 @@
     ]
   },
   "UpdateStatusRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1901",
+    "source": "services/marketplace-api/internal/handlers/admin/shipments.go:1903",
     "fields": [
       {
         "name": "status",

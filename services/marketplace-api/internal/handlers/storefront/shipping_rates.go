@@ -491,7 +491,7 @@ func (h *ShippingRatesHandler) quoteConnection(ctx context.Context, store *store
 		for _, r := range combined {
 			result = append(result, shippingRateResponse{
 				Service:       shipping.EncodeSelection(cfg.Provider, r.CarrierID, r.Service),
-				ServiceName:   strings.ReplaceAll(r.Service, "_", " "),
+				ServiceName:   rateServiceName(r),
 				Provider:      cfg.Provider,
 				Simulation:    shipping.IsSimulatedProvider(cfg.Provider) || (cfg.Provider == "easyship" && cfg.Mode == "test"),
 				Carrier:       r.Carrier,
@@ -563,7 +563,7 @@ func (h *ShippingRatesHandler) quoteConnection(ctx context.Context, store *store
 	for _, r := range rates {
 		result = append(result, shippingRateResponse{
 			Service:       shipping.EncodeSelection(cfg.Provider, r.CarrierID, r.Service),
-			ServiceName:   strings.ReplaceAll(r.Service, "_", " "),
+			ServiceName:   rateServiceName(r),
 			Provider:      cfg.Provider,
 			Simulation:    shipping.IsSimulatedProvider(cfg.Provider) || (cfg.Provider == "easyship" && cfg.Mode == "test"),
 			Carrier:       r.Carrier,
@@ -689,4 +689,12 @@ func (h *ShippingRatesHandler) dropForeignCurrencyRates(
 func (h *ShippingRatesHandler) WithManagedShipping(catalog *shipping.ManagedCatalog) *ShippingRatesHandler {
 	h.managed = catalog
 	return h
+}
+
+// rateServiceName is the carrier's own "Carrier · Service" when it sends one.
+func rateServiceName(r shipping.Rate) string {
+	if r.Name != "" {
+		return r.Name
+	}
+	return strings.ReplaceAll(r.Service, "_", " ")
 }

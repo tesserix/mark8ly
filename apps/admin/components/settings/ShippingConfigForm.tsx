@@ -307,9 +307,12 @@ export function ShippingConfigForm({
                   missing: "This warehouse is not in ShipStation yet.",
                   matched: "Your warehouse address is already in ShipStation.",
                   created: "Warehouse added to ShipStation.",
-                  conflict: "This warehouse name has another address in ShipStation. Review it before adding.",
+                  conflict: `ShipStation already has a warehouse called "${warehouses.find((w) => w.id === warehouseId)?.name ?? "this"}" at a different address. In ShipStation, open Settings → Ship From Locations and fix or rename it, then check again.`,
                 })[readiness.warehouse]}</p>
               </div>
+            )}
+            {mode === "live" && (
+              <p className="w-full text-xs">Live labels are paid from your ShipStation balance. Add funds in ShipStation before your first order.</p>
             )}
           </ConnectionLine>
         ) : (

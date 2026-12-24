@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -138,4 +139,34 @@ func TestShipStationV2NeverForwardsKeyOnRedirect(t *testing.T) {
 	c.baseURL = server.URL
 	_, err := c.GetRates(t.Context(), RateRequest{})
 	require.Error(t, err)
+}
+
+func TestShipStationV2LabelSendsOrderNumberAndExplainsRefusal(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Shipment map[string]any `json:"shipment"`
+		}
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		assert.Equal(t, "M-AUS-1", body.Shipment["shipment_number"])
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprint(w, `{"errors":[{"message":"Insufficient funds.\n"},{"message":"Insufficient funds."}]}`)
+	}))
+	defer server.Close()
+	c := newShipStationV2Carrier("TEST_fixture")
+	c.baseURL = server.URL
+	_, err := c.CreateShipment(t.Context(), ShipmentRequest{OrderNumber: "M-AUS-1", Service: "aramex_standard"})
+	var rejected *CarrierRejection
+	require.ErrorAs(t, err, &rejected)
+	assert.Equal(t, "Insufficient funds.", rejected.Reason)
+}
+
+func TestShipStationV2RateNameAndEstimate(t *testing.T) {
+	mon := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	r := seRate{CarrierName: "CouriersPlease", ServiceType: "Parcel", EstimatedDelivery: "2026-12-24T00:00:00Z"}
+	assert.Equal(t, "CouriersPlease · Parcel", r.name())
+	assert.Equal(t, 3, r.days(mon))
+	assert.Equal(t, 1, seRate{EstimatedDelivery: "2026-12-28T00:00:00Z"}.days(time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)), "weekend skipped")
+	assert.Equal(t, 2, seRate{DeliveryDays: 2, EstimatedDelivery: "2027-01-30T00:00:00Z"}.days(mon), "delivery_days wins")
+	assert.Equal(t, 0, seRate{}.days(mon))
+	assert.Equal(t, "Aramex", seRate{CarrierName: "Aramex", ServiceType: "Aramex"}.name())
 }

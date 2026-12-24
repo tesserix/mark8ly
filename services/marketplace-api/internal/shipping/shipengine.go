@@ -155,7 +155,9 @@ type seCarriersResponse struct {
 
 type seShipment struct {
 	ExternalID string `json:"external_shipment_id,omitempty"`
-	CarrierID  string `json:"carrier_id,omitempty"`
+	// ShipmentNumber is the order number ShipStation shows in its Order # column.
+	ShipmentNumber string `json:"shipment_number,omitempty"`
+	CarrierID      string `json:"carrier_id,omitempty"`
 	// ServiceCode is REQUIRED on POST /v2/labels and lives INSIDE the
 	// shipment object, not at the root of the body. Putting it at the
 	// root caused ShipStation V2 to fail validation with
@@ -197,6 +199,70 @@ type seRate struct {
 	ConfirmationAmount *seMoney `json:"confirmation_amount"`
 	OtherAmount        *seMoney `json:"other_amount"`
 	DeliveryDays       int      `json:"delivery_days"`
+	EstimatedDelivery  string   `json:"estimated_delivery_date"`
+	CarrierName        string   `json:"carrier_friendly_name"`
+	ServiceType        string   `json:"service_type"`
+}
+
+// days is delivery_days, or the business days until estimated_delivery_date
+// when the carrier sends only a date (most AU carriers).
+func (r seRate) days(now time.Time) int {
+	if r.DeliveryDays > 0 {
+		return r.DeliveryDays
+	}
+	eta, err := time.Parse(time.RFC3339, r.EstimatedDelivery)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for d := now.UTC().Truncate(24 * time.Hour); d.Before(eta.UTC().Truncate(24 * time.Hour)); {
+		d = d.AddDate(0, 0, 1)
+		if wd := d.Weekday(); wd != time.Saturday && wd != time.Sunday {
+			n++
+		}
+	}
+	return n
+}
+
+// name is "CouriersPlease · Parcel" for the buyer; empty when ShipStation sends neither.
+func (r seRate) name() string {
+	parts := make([]string, 0, 2)
+	for _, p := range []string{r.CarrierName, r.ServiceType} {
+		if p = strings.TrimSpace(p); p != "" && !slices.Contains(parts, p) {
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+// CarrierRejection is a refused request with the carrier's own reason, safe to
+// show the merchant. Nothing was bought when a label request is refused.
+type CarrierRejection struct{ Reason string }
+
+func (e *CarrierRejection) Error() string { return "carrier refused the request: " + e.Reason }
+
+// seRejection reads ShipStation's errors[].message from a refused response.
+func seRejection(resp *http.Response) error {
+	var body struct {
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	_ = json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&body)
+	msgs := make([]string, 0, len(body.Errors))
+	for _, e := range body.Errors {
+		if m := strings.Join(strings.Fields(e.Message), " "); m != "" && !slices.Contains(msgs, m) {
+			msgs = append(msgs, m)
+		}
+	}
+	reason := strings.Join(msgs, " ")
+	if reason == "" {
+		return fmt.Errorf("shipstation: request rejected (HTTP %d)", resp.StatusCode)
+	}
+	if r := []rune(reason); len(r) > 300 {
+		reason = string(r[:300]) + "…"
+	}
+	return &CarrierRejection{Reason: reason}
 }
 
 // V2 quotes separate the base postage from fees. rate_details itemizes
@@ -313,7 +379,8 @@ func (c *ShipStationV2Carrier) GetRates(ctx context.Context, in RateRequest) ([]
 			Carrier:       r.CarrierCode,
 			Price:         price,
 			CurrencyCode:  strings.ToUpper(r.ShippingAmount.Currency),
-			EstimatedDays: r.DeliveryDays,
+			EstimatedDays: r.days(time.Now()),
+			Name:          r.name(),
 		})
 	}
 	if len(rates) == 0 {
@@ -348,12 +415,13 @@ func (c *ShipStationV2Carrier) CreateShipment(ctx context.Context, in ShipmentRe
 
 	body := seLabelRequest{LabelFormat: "pdf", LabelDownloadType: "url",
 		Shipment: seShipment{
-			ExternalID:  in.OrderID,
-			CarrierID:   carrierID,
-			ServiceCode: in.Service,
-			ShipDate:    nextBusinessDay(time.Now().UTC()).Format("2006-01-02"),
-			ShipFrom:    toSEAddress(in.FromAddress),
-			ShipTo:      toSEAddress(in.ToAddress),
+			ExternalID:     in.OrderID,
+			ShipmentNumber: in.OrderNumber,
+			CarrierID:      carrierID,
+			ServiceCode:    in.Service,
+			ShipDate:       nextBusinessDay(time.Now().UTC()).Format("2006-01-02"),
+			ShipFrom:       toSEAddress(in.FromAddress),
+			ShipTo:         toSEAddress(in.ToAddress),
 			Packages: []sePackage{
 				{
 					Weight:     seWeight{Value: float64(totalWeightGrams) / 1000.0, Unit: "kilogram"},
@@ -370,6 +438,9 @@ func (c *ShipStationV2Carrier) CreateShipment(ctx context.Context, in ShipmentRe
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+			return nil, seRejection(resp)
+		}
 		return nil, fmt.Errorf("shipstation: label request rejected (HTTP %d)", resp.StatusCode)
 	}
 

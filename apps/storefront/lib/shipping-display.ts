@@ -49,7 +49,6 @@ export function rateLabel(rate: {
     return rate.name || rate.service_name ? `${courier} · ${label}` : courier;
   }
   if (rate.provider === "mark8ly_mock_shipengine") return `Simulation · ShipStation · ${label}`;
-  if (rate.provider === "shipengine" && !rate.simulation) return `${label} via ShipStation`;
   return rate.simulation ? `Simulation · ${label}` : label;
 }
 

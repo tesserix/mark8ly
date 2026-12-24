@@ -840,6 +840,7 @@ func (h *ShipmentsHandler) createSingleShipment(
 	shipment, err := h.svc.CreateShipment(
 		ctx,
 		carrierRef,
+		o.OrderNumber,
 		fromAddress,
 		toAddress,
 		parcelItems,
@@ -895,7 +896,7 @@ func (h *ShipmentsHandler) createSingleShipment(
 					"warehouse", pickup.Name)
 			}
 			shipment, err = h.svc.CreateShipment(
-				ctx, carrierRef, fromAddress, toAddress,
+				ctx, carrierRef, o.OrderNumber, fromAddress, toAddress,
 				parcelItems, req.Service, o.CurrencyCode, carrier,
 			)
 		}
@@ -1334,6 +1335,7 @@ func (h *ShipmentsHandler) createShipmentsPerWarehouse(
 		shipment, err := h.svc.CreateShipment(
 			ctx,
 			carrierRef,
+			o.OrderNumber,
 			fromAddress,
 			toAddress,
 			parcelItems,
@@ -1382,7 +1384,7 @@ func (h *ShipmentsHandler) createShipmentsPerWarehouse(
 						"warehouse", pickup.Name)
 				}
 				shipment, err = h.svc.CreateShipment(
-					ctx, carrierRef, fromAddress, toAddress,
+					ctx, carrierRef, o.OrderNumber, fromAddress, toAddress,
 					parcelItems, req.Service, o.CurrencyCode, carrier,
 				)
 			}

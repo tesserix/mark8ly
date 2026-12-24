@@ -139,9 +139,9 @@ func (h *ShipmentsHandler) CreateManual(c *gin.Context) {
 			}
 			return err
 		}
-		if !h.manualDelivery && (o.ShippingCarrier == nil || (*o.ShippingCarrier != ownCarrier && *o.ShippingCarrier != "easyship")) {
-			return errNotOwnDelivery
-		}
+		// Any order may ship another way once it has no active label (a failed
+		// or voided carrier label must not strand the order); the count below
+		// refuses a second live shipment.
 		if !canCreateShipment(o) {
 			return errNotShippable
 		}

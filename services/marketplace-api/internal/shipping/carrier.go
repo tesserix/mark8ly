@@ -194,11 +194,14 @@ type Rate struct {
 	Price         decimal.Decimal
 	CurrencyCode  string
 	EstimatedDays int
+	// Name is the buyer-facing "Carrier · Service" when the carrier sends one.
+	Name string `json:"name,omitempty"`
 }
 
 // ShipmentRequest creates a shipment with a selected service.
 type ShipmentRequest struct {
 	OrderID      string
+	OrderNumber  string // shown to the merchant in the carrier's dashboard
 	FromAddress  Address
 	ToAddress    Address
 	Items        []ParcelItem

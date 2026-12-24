@@ -83,6 +83,7 @@ func (s *ShippingService) GetShippingRates(
 func (s *ShippingService) CreateShipment(
 	ctx context.Context,
 	orderID string,
+	orderNumber string,
 	fromAddress Address,
 	toAddress Address,
 	items []ParcelItem,
@@ -92,6 +93,7 @@ func (s *ShippingService) CreateShipment(
 ) (*Shipment, error) {
 	shipment, err := carrier.CreateShipment(ctx, ShipmentRequest{
 		OrderID:      orderID,
+		OrderNumber:  orderNumber,
 		FromAddress:  fromAddress,
 		ToAddress:    toAddress,
 		Items:        items,

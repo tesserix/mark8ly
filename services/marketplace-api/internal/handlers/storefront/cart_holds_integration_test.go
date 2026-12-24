@@ -282,3 +282,86 @@ func ensureTestWarehouse(t *testing.T, db *gorm.DB, tenantID, storeID string) st
 		id, tenantID, storeID).Error)
 	return id
 }
+
+// S1 F172: stock only at a second warehouse is sellable — checkout allocates
+// across every warehouse — so the cart must hold it there, not report it sold
+// out (which emptied it from the shopper's cart).
+func TestCartHolds_HoldsAtASecondWarehouseWhenTheDefaultHasNone(t *testing.T) {
+	router, db, store, key := setupHoldsRouter(t)
+	variant := seedHoldVariant(t, db, store, 0) // default warehouse: none
+	second := addTestWarehouse(t, db, store, 1)
+	setStock(t, db, variant, second, 4)
+
+	body := decodeHolds(t, postHolds(t, &router, store.Slug, key, "", []map[string]any{
+		{"variant_id": variant, "quantity": 1},
+	}))
+	require.Equal(t, "held", body.Data.Items[0].Status)
+	require.Equal(t, 1, heldAt(t, db, variant, second))
+
+	// Splitting is checkout's job: 2 + 4 at two warehouses covers 5 but no
+	// single one does, so the line is not capped and nothing stale stays held.
+	def := ensureTestWarehouse(t, db, store.TenantID, store.ID)
+	setStock(t, db, variant, def, 2)
+	body = decodeHolds(t, postHolds(t, &router, store.Slug, key, body.Data.CartToken, []map[string]any{
+		{"variant_id": variant, "quantity": 5},
+	}))
+	require.Equal(t, "unheld", body.Data.Items[0].Status)
+	require.Equal(t, 6, body.Data.Items[0].Available)
+	require.Equal(t, 0, heldAt(t, db, variant, second), "the old reservation is released")
+
+	// Back to 2: the default warehouse (first in fill order) now has it.
+	body = decodeHolds(t, postHolds(t, &router, store.Slug, key, body.Data.CartToken, []map[string]any{
+		{"variant_id": variant, "quantity": 2},
+	}))
+	require.Equal(t, "held", body.Data.Items[0].Status)
+	require.Equal(t, 2, heldAt(t, db, variant, def))
+	require.Equal(t, 0, heldAt(t, db, variant, second))
+
+	// More than every warehouse together is a real shortfall.
+	body = decodeHolds(t, postHolds(t, &router, store.Slug, key, body.Data.CartToken, []map[string]any{
+		{"variant_id": variant, "quantity": 7},
+	}))
+	require.Equal(t, "insufficient", body.Data.Items[0].Status)
+	require.Equal(t, 6, body.Data.Items[0].Available)
+}
+
+func decodeHolds(t *testing.T, rec *httptest.ResponseRecorder) holdsResponse {
+	t.Helper()
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var body holdsResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	require.Len(t, body.Data.Items, 1)
+	return body
+}
+
+func addTestWarehouse(t *testing.T, db *gorm.DB, s *stores.Store, priority int) string {
+	t.Helper()
+	ensureTestWarehouse(t, db, s.TenantID, s.ID)
+	id := uuid.NewString()
+	require.NoError(t, db.Exec(
+		`INSERT INTO warehouses (id, tenant_id, store_id, name, line1, city, region,
+		                         postal_code, country_code, phone, is_default, priority)
+		 VALUES (?, ?, ?, 'Second Warehouse', '2 Dock Rd', 'Pune', 'MH', '411001', 'IN',
+		         '+912200000001', false, ?)`,
+		id, s.TenantID, s.ID, priority).Error)
+	return id
+}
+
+func setStock(t *testing.T, db *gorm.DB, variantID, locationID string, qty int) {
+	t.Helper()
+	require.NoError(t, db.Exec(
+		`INSERT INTO variant_stock (variant_id, location_id, quantity, updated_at)
+		 VALUES (?, ?, ?, now())
+		 ON CONFLICT (variant_id, location_id) DO UPDATE SET quantity = EXCLUDED.quantity`,
+		variantID, locationID, qty).Error)
+}
+
+func heldAt(t *testing.T, db *gorm.DB, variantID, locationID string) int {
+	t.Helper()
+	var n int
+	require.NoError(t, db.Raw(
+		`SELECT COALESCE(SUM(qty),0) FROM stock_holds
+		  WHERE variant_id = ? AND location_id = ? AND state = 'held'`,
+		variantID, locationID).Scan(&n).Error)
+	return n
+}

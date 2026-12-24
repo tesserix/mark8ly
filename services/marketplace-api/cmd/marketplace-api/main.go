@@ -1252,7 +1252,8 @@ func main() {
 			WithReceipts(instore.NewReceiptService(conn, orderDocSvc, cfg.StorefrontBaseURLTemplate)).
 			WithRefunds(instore.NewRefundService(conn))
 		returnsHandler := admin.NewReturnsHandler(conn, returnSvc, returnRepo, orderRepo, orderSvc, log).
-			WithRefunds(refundCoordinator)
+			WithRefunds(refundCoordinator).
+			WithDocMailer(orderDocSvc)
 		abandonedCartsHandler := admin.NewAbandonedCartsHandler(abandonedCartSvc, log)
 
 		storesHandler := admin.NewStoresHandler(storesRepo, log)

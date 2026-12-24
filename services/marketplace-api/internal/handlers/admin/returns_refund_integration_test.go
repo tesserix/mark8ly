@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
@@ -121,6 +122,23 @@ func TestAPI_ReturnRefund_MovesMoney(t *testing.T) {
 	}
 	if refunded.RefundAmount == nil || !refunded.RefundAmount.Equal(decimal.NewFromInt(50)) {
 		t.Fatalf("return refund_amount = %v, want 50", refunded.RefundAmount)
+	}
+
+	// --- buyer refund email: exactly one, carrying the post-refund total ---
+	select {
+	case in := <-env.refundMail:
+		if !in.RefundAmount.Equal(decimal.NewFromInt(50)) || !in.TotalRefunded.Equal(decimal.NewFromInt(50)) {
+			t.Fatalf("refund email amount/total = %s/%s, want 50/50", in.RefundAmount, in.TotalRefunded)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("no refund email sent after a return refund")
+	}
+	// A repeated call is the idempotent retry (AlreadyDone) and must not email again.
+	request(t, env.router, http.MethodPost, "/api/v1/admin/stores/"+storeID+"/returns/"+returnID+"/refunded", refundedBody, headers)
+	select {
+	case <-env.refundMail:
+		t.Fatal("a repeated refunded call sent a second refund email")
+	case <-time.After(2 * time.Second):
 	}
 
 	// --- refund_transactions row ---

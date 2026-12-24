@@ -66,11 +66,12 @@ export function WebhookSecretDialog({ secret, onDismiss }: WebhookSecretDialogPr
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center gap-2 rounded-md border border-border bg-[color:var(--background-elevated)] px-3 py-2.5">
-          <code className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-sm text-foreground">
+        {/* min-w-0 lets the row shrink to the dialog; the secret wraps instead of pushing Copy out. */}
+        <div className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-[color:var(--background-elevated)] px-3 py-2.5">
+          <code className="min-w-0 flex-1 break-all font-mono text-sm text-foreground">
             {secret}
           </code>
-          <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
+          <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={handleCopy}>
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />

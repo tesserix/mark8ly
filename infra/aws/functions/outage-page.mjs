@@ -16,16 +16,20 @@ a:focus-visible{outline:3px solid #8A5A00;outline-offset:2px}
 
 // An app-built error passes through: JSON (our API and /api proxies), or HTML marked
 // x-mark8ly-maintenance (the storefront's own "back soon" page, #1576).
+// An AWS-built error (x-amzn-errortype, e.g. Lambda TooManyRequestsException 429) is
+// infrastructure, not the app, so it gets the page even though its body is JSON.
 export async function handler(event) {
   const { request, response } = event.Records[0].cf;
   const type = response.headers['content-type']?.[0]?.value ?? '';
   if (response.headers['x-mark8ly-maintenance']) return response;
+  const fromAws = Boolean(response.headers['x-amzn-errortype']);
   const accept = request.headers.accept?.map(h => h.value).join(',') ?? '';
-  if (!['502', '503', '504'].includes(String(response.status))
+  const statuses = fromAws ? ['429', '500', '502', '503', '504'] : ['502', '503', '504'];
+  if (!statuses.includes(String(response.status))
     || !['GET', 'HEAD'].includes(request.method)
     || request.uri.startsWith('/api/') || request.uri.startsWith('/_next/')
     || !accept.includes('text/html')
-    || type.includes('application/json')) return response;
+    || (type.includes('application/json') && !fromAws)) return response;
   return {
     status: '503', statusDescription: 'Service Unavailable',
     headers: {

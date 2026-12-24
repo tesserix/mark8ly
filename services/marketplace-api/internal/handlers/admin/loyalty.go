@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/mark8ly/marketplace-api/internal/audit"
 	"github.com/mark8ly/marketplace-api/internal/loyalty"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
@@ -17,6 +18,13 @@ import (
 type LoyaltyHandler struct {
 	svc    *loyalty.Service
 	logger *slog.Logger
+	audit  *audit.Emitter // optional — nil-safe
+}
+
+// WithAudit wires the audit emitter for program and points changes.
+func (h *LoyaltyHandler) WithAudit(e *audit.Emitter) *LoyaltyHandler {
+	h.audit = e
+	return h
 }
 
 // NewLoyaltyHandler constructs a LoyaltyHandler.
@@ -100,6 +108,12 @@ func (h *LoyaltyHandler) UpdateProgram(c *gin.Context) {
 	var parsedTiers []loyalty.Tier
 	_ = json.Unmarshal(program.Tiers, &parsedTiers)
 
+	h.audit.Emit(c, audit.Event{
+		Action:       "loyalty.program_updated",
+		ResourceType: "loyalty_program",
+		ResourceID:   storeID.String(),
+		Metadata:     map[string]any{"is_active": program.IsActive},
+	})
 	c.JSON(http.StatusOK, gin.H{"data": toLoyaltyProgramResponse(program, parsedTiers)})
 }
 
@@ -215,6 +229,12 @@ func (h *LoyaltyHandler) AdjustPoints(c *gin.Context) {
 		RespondErr(c, err, h.logger)
 		return
 	}
+	h.audit.Emit(c, audit.Event{
+		Action:       "loyalty.points_adjusted",
+		ResourceType: "loyalty_member",
+		ResourceID:   memberID.String(),
+		Metadata:     map[string]any{"points": req.Points},
+	})
 	c.JSON(http.StatusOK, gin.H{"message": "points adjusted"})
 }
 

@@ -29,6 +29,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/audit"
 	"github.com/mark8ly/marketplace-api/internal/contactinfo"
 	"github.com/mark8ly/marketplace-api/internal/warehouse"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
@@ -39,6 +40,17 @@ type WarehousesHandler struct {
 	db     *gorm.DB
 	repo   *warehouse.Repository
 	logger *slog.Logger
+	audit  *audit.Emitter // optional — nil-safe
+}
+
+// WithAudit wires the audit emitter for warehouse changes.
+func (h *WarehousesHandler) WithAudit(e *audit.Emitter) *WarehousesHandler {
+	h.audit = e
+	return h
+}
+
+func (h *WarehousesHandler) emit(c *gin.Context, action, id string) {
+	h.audit.Emit(c, audit.Event{Action: action, ResourceType: "warehouse", ResourceID: id})
 }
 
 // NewWarehousesHandler constructs a WarehousesHandler.
@@ -151,6 +163,7 @@ func (h *WarehousesHandler) Create(c *gin.Context) {
 		RespondErr(c, mapWarehouseErr(err, req.Name), h.logger)
 		return
 	}
+	h.emit(c, "warehouse.created", created.ID)
 	c.JSON(http.StatusCreated, gin.H{"data": toWarehouseResponse(created)})
 }
 
@@ -181,6 +194,7 @@ func (h *WarehousesHandler) Update(c *gin.Context) {
 		RespondErr(c, mapWarehouseErr(err, req.Name), h.logger)
 		return
 	}
+	h.emit(c, "warehouse.updated", updated.ID)
 	c.JSON(http.StatusOK, gin.H{"data": toWarehouseResponse(updated)})
 }
 
@@ -214,6 +228,7 @@ func (h *WarehousesHandler) Delete(c *gin.Context) {
 	err = h.repo.Delete(ctx, h.db, id)
 	switch {
 	case err == nil:
+		h.emit(c, "warehouse.deleted", id)
 		c.JSON(http.StatusOK, gin.H{"data": gin.H{
 			"id": id, "outcome": "deleted", "units_remaining": 0,
 		}})
@@ -228,6 +243,7 @@ func (h *WarehousesHandler) Delete(c *gin.Context) {
 			RespondErr(c, mapWarehouseErr(archiveErr, ""), h.logger)
 			return
 		}
+		h.emit(c, "warehouse.archived", id)
 		c.JSON(http.StatusOK, gin.H{"data": gin.H{
 			"id": id, "outcome": "archived", "reason": warehouseRemovalReason(err),
 			"units_remaining": units,

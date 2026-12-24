@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/layout";
 import { formatMoney } from "@/lib/format";
+import { formatStoreDate } from "@/lib/format/date";
 
 interface GiftCardDetailPageProps {
   params: Promise<{ id: string }>;
@@ -146,7 +147,7 @@ export default async function GiftCardDetailPage({ params }: GiftCardDetailPageP
             <div>
               <span className="text-foreground-tertiary">Expires:</span>{" "}
               <span className="text-foreground">
-                {new Date(gc.expires_at).toLocaleDateString()}
+                {formatStoreDate(gc.expires_at, currentStore.timezone)}
               </span>
             </div>
           )}
@@ -180,7 +181,7 @@ export default async function GiftCardDetailPage({ params }: GiftCardDetailPageP
               {gc.transactions.map((txn) => (
                 <tr key={txn.id} className="border-b border-border-subtle">
                   <td className="py-3 pr-4 text-foreground-tertiary">
-                    {new Date(txn.created_at).toLocaleString()}
+                    {formatStoreDate(txn.created_at, currentStore.timezone, true)}
                   </td>
                   <td className="py-3 pr-4">{txnTypeLabel(txn.type)}</td>
                   <td className={`py-3 pr-4 font-serif tabular-nums ${

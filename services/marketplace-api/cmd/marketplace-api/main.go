@@ -1626,6 +1626,7 @@ func main() {
 		reviewsHandler.WithAudit(auditEmitter)
 		couponHandler.WithAudit(auditEmitter)
 		giftCardHandler.WithAudit(auditEmitter)
+		loyaltyHandler.WithAudit(auditEmitter)
 		subscriptionHandler.WithAudit(auditEmitter)
 		paymentSettingsHandler.WithAudit(auditEmitter).WithSetupNotifications(notificationSvc)
 		shippingSettingsHandler.WithSetupNotifications(notificationSvc)
@@ -2011,7 +2012,7 @@ func main() {
 			PaymentSettingsHandler:      paymentSettingsHandler,
 			ShippingSettingsHandler:     shippingSettingsHandler,
 			DeliverySettingsHandler:     admin.NewDeliverySettingsHandler(delivery.NewService(conn).WithManualDelivery(cfg.ManualDelivery), log),
-			WarehousesHandler:           admin.NewWarehousesHandler(conn, log),
+			WarehousesHandler:           admin.NewWarehousesHandler(conn, log).WithAudit(auditEmitter),
 			ShipmentsHandler:            shipmentsHandler,
 			OrderPersonalisationHandler: orderPersonalisationHandler,
 			TaxSettingsHandler:          taxSettingsHandler,

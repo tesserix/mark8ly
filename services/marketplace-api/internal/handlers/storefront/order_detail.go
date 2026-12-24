@@ -151,6 +151,8 @@ type storefrontOrderResponse struct {
 	Subtotal      string `json:"subtotal"`
 	ShippingTotal string `json:"shipping_total"`
 	TaxTotal      string `json:"tax_total"`
+	// TaxInclusive: tax_total is inside the prices, shown not added (F153).
+	TaxInclusive bool `json:"tax_inclusive"`
 	// DiscountTotal is the sum of coupon + loyalty + manual discounts on
 	// the order. Surfaced so customer-rendered PDFs can show the
 	// discount line in the totals block (admin-rendered ones already
@@ -846,6 +848,7 @@ func mapOrderToStorefrontResponse(o *order.Order, items []order.OrderItem, addrs
 		Subtotal:        o.Subtotal.StringFixed(2),
 		ShippingTotal:   decimalStr(o.ShippingTotal),
 		TaxTotal:        decimalStr(o.TaxTotal),
+		TaxInclusive:    o.TaxInclusive,
 		DiscountTotal:   decimalStr(o.DiscountTotal),
 		GrandTotal:      o.GrandTotal.StringFixed(2),
 		RefundedAmount:  o.RefundedAmount.StringFixed(2),

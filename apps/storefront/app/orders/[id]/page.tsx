@@ -16,6 +16,7 @@ import { headers } from "next/headers";
 import { resolveStoreSlug } from "@/lib/slug";
 import { fetchStoreBySlug } from "@/lib/api/platform-api";
 import { fetchOrder, type Order, type OrderItem } from "@/lib/api/checkout-api";
+import { taxRowLabel } from "@/lib/tax-label";
 import { StorefrontNav } from "@/components/StorefrontNav";
 import { PaymentPrompt } from "@/components/PaymentPrompt";
 import { OrderTimeline } from "@/components/OrderTimeline";
@@ -170,12 +171,14 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
                 {formatPrice(order.shipping_total, order.currency_code)}
               </dd>
             </div>
-            <div className="flex justify-between">
-              <dt className="opacity-60">Tax</dt>
-              <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
-                {formatPrice(order.tax_total, order.currency_code)}
-              </dd>
-            </div>
+            {!order.tax_inclusive && (
+              <div className="flex justify-between">
+                <dt className="opacity-60">Tax</dt>
+                <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
+                  {formatPrice(order.tax_total, order.currency_code)}
+                </dd>
+              </div>
+            )}
             <div className="flex justify-between border-t border-[color:var(--storefront-text,var(--ink-900))]/10 pt-2 font-medium">
               <dt>Total</dt>
               <dd
@@ -185,6 +188,15 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
                 {formatPrice(order.grand_total, order.currency_code)}
               </dd>
             </div>
+            {/* Prices include GST/VAT: a note under the total, not added (F153). */}
+            {order.tax_inclusive && (
+              <div className="flex justify-between text-xs opacity-60">
+                <dt>{taxRowLabel(true, order.currency_code)}</dt>
+                <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
+                  {formatPrice(order.tax_total, order.currency_code)}
+                </dd>
+              </div>
+            )}
           </dl>
         </section>
 

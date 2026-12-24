@@ -23,6 +23,9 @@ import (
 type FlatCalculator struct {
 	rate        decimal.Decimal
 	description string // e.g. "VAT", "GST"
+	// inclusive: prices include the tax, which is extracted from them
+	// (gross × rate / (1 + rate)) instead of added on top.
+	inclusive bool
 }
 
 // NewFlatCalculator returns a calculator with rate as the country
@@ -35,11 +38,35 @@ func NewFlatCalculator(rate decimal.Decimal, description string) *FlatCalculator
 	}
 }
 
+// NewInclusiveFlatCalculator is NewFlatCalculator for a country whose
+// prices include the tax.
+func NewInclusiveFlatCalculator(rate decimal.Decimal, description string) *FlatCalculator {
+	return &FlatCalculator{rate: rate, description: description, inclusive: true}
+}
+
 func (c *FlatCalculator) ProviderName() string { return "flat" }
+
+// taxOn is the tax in or on amount at rate, rounded half-up to the cent.
+func (c *FlatCalculator) taxOn(amount, rate decimal.Decimal) decimal.Decimal {
+	if c.inclusive {
+		return amount.Mul(rate).Div(decimal.NewFromInt(1).Add(rate)).Round(2)
+	}
+	return amount.Mul(rate).Round(2)
+}
+
+// label is the tax line text: "GST 10% on items", or "GST 10% included in
+// items" when the prices include it.
+func (c *FlatCalculator) label(rate decimal.Decimal, what string) string {
+	pct := rate.Mul(decimal.NewFromInt(100)).String()
+	if c.inclusive {
+		return fmt.Sprintf("%s %s%% included in %s", c.description, pct, what)
+	}
+	return fmt.Sprintf("%s %s%% on %s", c.description, pct, what)
+}
 
 func (c *FlatCalculator) Calculate(_ context.Context, in TaxRequest) (*TaxBreakdown, error) {
 	if len(in.Items) == 0 {
-		return &TaxBreakdown{TaxTotal: decimal.Zero}, nil
+		return &TaxBreakdown{TaxTotal: decimal.Zero, Inclusive: c.inclusive}, nil
 	}
 
 	// Aggregate item tax by effective rate so we emit one line per
@@ -64,7 +91,7 @@ func (c *FlatCalculator) Calculate(_ context.Context, in TaxRequest) (*TaxBreakd
 		}
 		lineTotal := item.Amount.Mul(decimal.NewFromInt(int64(item.Quantity)))
 		taxableItemsSubtotal = taxableItemsSubtotal.Add(lineTotal)
-		lineTax := lineTotal.Mul(rate).Round(2)
+		lineTax := c.taxOn(lineTotal, rate)
 		key := rate.String()
 		if a, ok := byRate[key]; ok {
 			a.amount = a.amount.Add(lineTax)
@@ -79,9 +106,8 @@ func (c *FlatCalculator) Calculate(_ context.Context, in TaxRequest) (*TaxBreakd
 	total := decimal.Zero
 	lines := make([]TaxLine, 0, len(byRate)+1)
 	for _, a := range byRate {
-		pct := a.rate.Mul(decimal.NewFromInt(100)).String()
 		lines = append(lines, TaxLine{
-			Description: fmt.Sprintf("%s %s%% on items", c.description, pct),
+			Description: c.label(a.rate, "items"),
 			Rate:        a.rate,
 			Amount:      a.amount,
 		})
@@ -93,10 +119,9 @@ func (c *FlatCalculator) Calculate(_ context.Context, in TaxRequest) (*TaxBreakd
 	if in.ShippingAmount.GreaterThan(decimal.Zero) &&
 		taxableItemsSubtotal.GreaterThan(decimal.Zero) &&
 		c.rate.GreaterThan(decimal.Zero) {
-		shippingTax := in.ShippingAmount.Mul(c.rate).Round(2)
-		pct := c.rate.Mul(decimal.NewFromInt(100)).String()
+		shippingTax := c.taxOn(in.ShippingAmount, c.rate)
 		lines = append(lines, TaxLine{
-			Description: fmt.Sprintf("%s %s%% on shipping", c.description, pct),
+			Description: c.label(c.rate, "shipping"),
 			Rate:        c.rate,
 			Amount:      shippingTax,
 		})
@@ -104,7 +129,8 @@ func (c *FlatCalculator) Calculate(_ context.Context, in TaxRequest) (*TaxBreakd
 	}
 
 	return &TaxBreakdown{
-		TaxTotal: total,
-		Lines:    lines,
+		TaxTotal:  total,
+		Lines:     lines,
+		Inclusive: c.inclusive,
 	}, nil
 }

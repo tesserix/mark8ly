@@ -80,6 +80,7 @@ export function buildDocument({
       subtotal: order.subtotal,
       shipping_total: order.shipping_total,
       tax_total: order.tax_total,
+      tax_inclusive: order.tax_inclusive === true,
       tax_lines: (order.tax_lines ?? []).map((l) => ({
         description: l.description,
         rate: l.rate,

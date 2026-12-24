@@ -334,6 +334,7 @@ func (h *OrdersHandler) Create(c *gin.Context) {
 		Subtotal:       req.Subtotal,
 		ShippingTotal:  req.ShippingTotal,
 		TaxTotal:       req.TaxTotal,
+		TaxInclusive:   req.TaxInclusive,
 		DiscountTotal:  req.DiscountTotal,
 		GrandTotal:     req.GrandTotal,
 		CurrencyCode:   req.CurrencyCode,

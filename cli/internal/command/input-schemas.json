@@ -174,7 +174,7 @@
     ]
   },
   "ApproveReturnRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:350",
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:357",
     "fields": [
       {
         "name": "pickup_details",
@@ -375,7 +375,7 @@
     ]
   },
   "CancelOrderRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:97",
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:100",
     "fields": [
       {
         "name": "reason",
@@ -409,7 +409,7 @@
     ]
   },
   "ConfirmOrderRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:91",
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:94",
     "fields": [
       {
         "name": "payment_status",
@@ -915,6 +915,12 @@
         "type": "*string",
         "required": false,
         "validation": ""
+      },
+      {
+        "name": "tax_inclusive",
+        "type": "bool",
+        "required": false,
+        "validation": ""
       }
     ]
   },
@@ -1320,7 +1326,7 @@
     ]
   },
   "CreateReturnRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:338",
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:345",
     "fields": [
       {
         "name": "type",
@@ -1612,7 +1618,7 @@
     ]
   },
   "InStoreReceiptRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/instore.go:502",
+    "source": "services/marketplace-api/internal/handlers/admin/instore.go:503",
     "fields": [
       {
         "name": "send",
@@ -1723,7 +1729,7 @@
     ]
   },
   "InStoreSettingsUpdate": {
-    "source": "services/marketplace-api/internal/handlers/admin/instore.go:397",
+    "source": "services/marketplace-api/internal/handlers/admin/instore.go:398",
     "fields": [
       {
         "name": "cashier_discounts_enabled",
@@ -1926,7 +1932,7 @@
     ]
   },
   "MarkRefundedRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:363",
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:370",
     "fields": [
       {
         "name": "amount",
@@ -2001,7 +2007,7 @@
     ]
   },
   "OutsideRefundRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/instore.go:570",
+    "source": "services/marketplace-api/internal/handlers/admin/instore.go:571",
     "fields": [
       {
         "name": "refund_request_id",
@@ -2329,7 +2335,7 @@
     ]
   },
   "RefundOrderRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:105",
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:108",
     "fields": [
       {
         "name": "amount",
@@ -2358,7 +2364,7 @@
     ]
   },
   "RejectReturnRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:355",
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:362",
     "fields": [
       {
         "name": "reason",
@@ -2391,7 +2397,7 @@
     ]
   },
   "ReturnItemRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:331",
+    "source": "services/marketplace-api/internal/handlers/admin/orders_dto.go:338",
     "fields": [
       {
         "name": "order_item_id",

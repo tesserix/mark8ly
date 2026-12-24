@@ -20,6 +20,7 @@ export type Receipt = {
   tax_total: string;
   grand_total: string;
   tax_label: string;
+  tax_inclusive?: boolean; // tax_total is inside grand_total (F153)
   title?: string; // "Tax invoice" for an AU store with an ABN (#1108)
   abn?: string;
   time_zone?: string;

@@ -104,6 +104,7 @@ type InStoreQuoteRequest struct {
 type InStoreQuoteResponse struct {
 	Subtotal      string `json:"subtotal"`
 	TaxTotal      string `json:"tax_total"`
+	TaxInclusive  bool   `json:"tax_inclusive"` // tax_total is inside grand_total, not added
 	DiscountTotal string `json:"discount_total"`
 	GrandTotal    string `json:"grand_total"`
 	CurrencyCode  string `json:"currency_code"`
@@ -189,7 +190,7 @@ func (h *InStoreHandler) Quote(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, InStoreQuoteResponse{
-		Subtotal: q.Subtotal.StringFixed(2), TaxTotal: q.TaxTotal.StringFixed(2),
+		Subtotal: q.Subtotal.StringFixed(2), TaxTotal: q.TaxTotal.StringFixed(2), TaxInclusive: q.TaxInclusive,
 		DiscountTotal: q.DiscountTotal.StringFixed(2), GrandTotal: q.GrandTotal.StringFixed(2),
 		CurrencyCode: q.CurrencyCode,
 	})

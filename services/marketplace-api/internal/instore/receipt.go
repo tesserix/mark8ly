@@ -18,6 +18,7 @@ import (
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/tax"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
@@ -67,6 +68,8 @@ type Receipt struct {
 	TaxTotal      decimal.Decimal `json:"tax_total"`
 	GrandTotal    decimal.Decimal `json:"grand_total"`
 	TaxLabel      string          `json:"tax_label"`
+	// TaxInclusive: tax_total is inside grand_total (shown, not added).
+	TaxInclusive bool `json:"tax_inclusive"`
 	// Title is "Tax invoice" for an AU store with an ABN, else "Receipt".
 	Title              string  `json:"title"`
 	ABN                string  `json:"abn,omitempty"` // spaced as on the ABN register
@@ -162,6 +165,7 @@ type receiptOrder struct {
 	Subtotal           decimal.Decimal
 	DiscountTotal      decimal.Decimal
 	TaxTotal           decimal.Decimal
+	TaxInclusive       bool
 	GrandTotal         decimal.Decimal
 	CustomerEmail      string
 	PaymentMethod      *string
@@ -176,7 +180,7 @@ func (s *ReceiptService) find(ctx context.Context, storeID uuid.UUID, token stri
 	var o receiptOrder
 	err := s.db.WithContext(ctx).Raw(`
 		SELECT o.id, o.order_number, o.placed_at, o.currency_code, o.subtotal, o.discount_total,
-		       o.tax_total, o.grand_total, o.customer_email, o.payment_method, o.payment_method_label,
+		       o.tax_total, o.tax_inclusive, o.grand_total, o.customer_email, o.payment_method, o.payment_method_label,
 		       st.country_code, st.abn, st.timezone, rl.created_at AS link_created_at
 		  FROM receipt_links rl
 		  JOIN orders o ON o.id = rl.order_id AND o.deleted_at IS NULL
@@ -207,10 +211,15 @@ func (s *ReceiptService) Load(ctx context.Context, storeID uuid.UUID, token stri
 	r := &Receipt{
 		OrderNumber: o.OrderNumber, PlacedAt: o.PlacedAt, CurrencyCode: o.CurrencyCode, Lines: lines,
 		Subtotal: o.Subtotal, DiscountTotal: o.DiscountTotal, TaxTotal: o.TaxTotal, GrandTotal: o.GrandTotal,
-		TaxLabel: "Tax", Title: "Receipt", TimeZone: o.Timezone, Fresh: time.Since(o.LinkCreatedAt) < receiptFreshFor,
+		TaxLabel: "Tax", TaxInclusive: o.TaxInclusive, Title: "Receipt", TimeZone: o.Timezone, Fresh: time.Since(o.LinkCreatedAt) < receiptFreshFor,
+	}
+	if o.TaxInclusive {
+		r.TaxLabel = tax.IncludesLabel(o.CountryCode)
 	}
 	if o.CountryCode == "AU" {
-		r.TaxLabel = "GST included"
+		if !o.TaxInclusive {
+			r.TaxLabel = "GST included" // orders placed before F153
+		}
 		// A tax invoice needs the seller's ABN; GST is already on what was paid.
 		if len(o.ABN) == 11 {
 			r.Title, r.ABN = "Tax invoice", o.ABN[:2]+" "+o.ABN[2:5]+" "+o.ABN[5:8]+" "+o.ABN[8:]

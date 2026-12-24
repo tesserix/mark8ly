@@ -6,6 +6,7 @@
 
 import type { AdminOrder } from "@/lib/api/marketplace-api";
 import { formatMoney } from "@/lib/format";
+import { taxRowLabel } from "@/lib/tax-label";
 
 interface OrderTotalsCardProps {
   order: AdminOrder;
@@ -28,7 +29,7 @@ export function OrderTotalsCard({ order }: OrderTotalsCardProps) {
       <dl className="flex flex-col gap-2 text-sm text-foreground">
         <Row label="Subtotal" value={formatMoney(order.subtotal, order.currency_code)} />
         <Row label="Shipping" value={formatMoney(order.shipping_total, order.currency_code)} />
-        <Row label="Tax" value={formatMoney(order.tax_total, order.currency_code)} />
+        {!order.tax_inclusive && <Row label="Tax" value={formatMoney(order.tax_total, order.currency_code)} />}
         {Number.parseFloat(order.discount_total) > 0 && (
           <Row label="Discount" value={`− ${formatMoney(order.discount_total, order.currency_code)}`} />
         )}
@@ -48,6 +49,14 @@ export function OrderTotalsCard({ order }: OrderTotalsCardProps) {
             {formatMoney(order.grand_total, order.currency_code)}
           </dd>
         </div>
+        {/* Prices include GST/VAT: a note under the total, not added (F153). */}
+        {order.tax_inclusive && (
+          <Row
+            label={taxRowLabel(true, order.currency_code)}
+            value={formatMoney(order.tax_total, order.currency_code)}
+            tone="muted"
+          />
+        )}
       </dl>
     </section>
   );

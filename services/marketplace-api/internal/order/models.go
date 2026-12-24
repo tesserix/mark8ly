@@ -29,6 +29,7 @@ type Order struct {
 	Subtotal               decimal.Decimal `gorm:"column:subtotal;type:numeric(12,2);not null"`
 	ShippingTotal          decimal.Decimal `gorm:"column:shipping_total;type:numeric(12,2);not null;default:0"`
 	TaxTotal               decimal.Decimal `gorm:"column:tax_total;type:numeric(12,2);not null;default:0"`
+	TaxInclusive           bool            `gorm:"column:tax_inclusive;not null;default:false"` // TaxTotal is inside the prices, not added (F153)
 	DiscountTotal          decimal.Decimal `gorm:"column:discount_total;type:numeric(12,2);not null;default:0"`
 	GrandTotal             decimal.Decimal `gorm:"column:grand_total;type:numeric(12,2);not null"`
 	RefundedAmount         decimal.Decimal `gorm:"column:refunded_amount;type:numeric(12,2);not null;default:0"`

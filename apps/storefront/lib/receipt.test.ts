@@ -37,6 +37,16 @@ describe("receiptView", () => {
     expect(receiptView({ ...base, discount_total: "0" }).totals.map(([k]) => k)).not.toContain("Discount");
   });
 
+  it("an inclusive sale shows Includes GST after a total that does not add it (F153)", () => {
+    const v = receiptView({ ...base, tax_total: "6.82", grand_total: "70", tax_label: "Includes GST", tax_inclusive: true });
+    expect(v.totals).toEqual([
+      ["Subtotal", "$75.00"],
+      ["Discount", "−$5.00"],
+      ["Total", "$70.00"],
+      ["Includes GST", "$6.82"],
+    ]);
+  });
+
   it("a fresh link shows how it was paid and where it was sent", () => {
     expect(receiptView(base).contact).toEqual([
       ["Paid by", "Cash"],

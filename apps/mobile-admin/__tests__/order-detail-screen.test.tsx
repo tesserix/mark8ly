@@ -540,3 +540,17 @@ describe("Order detail — cancel/refund haptics", () => {
     expect(adminHaptics.actionSucceeded).toHaveBeenCalled();
   });
 });
+
+describe("Order detail — tax-inclusive totals (F153)", () => {
+  it("shows Includes GST after the total instead of a Tax row", async () => {
+    const utils = await renderOrder({ ...BASE, tax_inclusive: true, tax_total: 8.09, grand_total: 89 });
+    expect(utils.queryByText("Tax")).toBeNull();
+    expect(utils.getByText("Includes GST")).toBeTruthy();
+  });
+
+  it("keeps the Tax row for an exclusive order", async () => {
+    const utils = await renderOrder(BASE);
+    expect(utils.getByText("Tax")).toBeTruthy();
+    expect(utils.queryByText("Includes GST")).toBeNull();
+  });
+});

@@ -187,6 +187,8 @@ export interface CheckoutResult {
   payment_redirect_url?: string;
   provider: string;
   tax_total: string;
+  /** tax_total is inside total (VAT/GST countries), not added to it. */
+  tax_inclusive?: boolean;
   shipping_total: string;
   discount_total?: string;
   coupon_code?: string;
@@ -282,6 +284,9 @@ export interface Order {
   subtotal: string;
   shipping_total: string;
   tax_total: string;
+  // tax_inclusive: tax_total is inside the prices (VAT/GST countries); show
+  // it as "Includes GST" and do not add it. Absent/false on older orders.
+  tax_inclusive?: boolean;
   // discount_total: aggregate of coupon, loyalty, and manual discounts
   // applied at checkout. "0.00" when none. Used by the totals block on
   // the customer-rendered invoice/receipt PDF.
@@ -422,6 +427,8 @@ export interface TaxPreviewBody {
 
 export interface TaxPreviewResult {
   tax_total: string;
+  /** Prices include the tax: show "Includes GST", never add it (F153). */
+  tax_inclusive?: boolean;
   currency_code: string;
 }
 

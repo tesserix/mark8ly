@@ -45,6 +45,11 @@ function setup(props: Partial<Parameters<typeof ShippingSettingsClient>[0]> = {}
   );
 }
 
+/** Setup opens at Ships from; most tests start at Couriers. */
+function toCouriers() {
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+}
+
 const cards = () =>
   screen.getAllByRole("button", { pressed: false }).concat(screen.queryAllByRole("button", { pressed: true }));
 
@@ -57,6 +62,7 @@ describe("guided shipping setup", () => {
 
   it("offers India only Delhivery and Your own courier", () => {
     setup({ warehouses: [wh] });
+    toCouriers();
     const names = cards().map((b) => b.textContent ?? "");
     expect(names.some((n) => n.includes("Delhivery"))).toBe(true);
     expect(names.some((n) => n.includes("Your own courier"))).toBe(true);
@@ -67,6 +73,7 @@ describe("guided shipping setup", () => {
 
   it("needs a courier picked, then shows only the chosen couriers to connect", () => {
     setup({ warehouses: [wh] });
+    toCouriers();
     const next = screen.getByRole("button", { name: "Next" });
     expect(next).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /Delhivery/ }));
@@ -83,6 +90,7 @@ describe("guided shipping setup", () => {
       storeCountry: "AU",
       warehouses: [wh],
     });
+    toCouriers();
     expect(screen.getByRole("button", { name: /Shippit/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /ShipStation/ })).toBeInTheDocument();
   });
@@ -143,5 +151,28 @@ describe("closed courier cards", () => {
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/no carriers ready/));
     expect(saveShippingConfig).toHaveBeenCalledWith("shipengine", expect.objectContaining({ check_shipstation: true, api_key: "" }));
+  });
+});
+
+describe("Ships from navigation", () => {
+  it("starts setup at Ships from even when a warehouse exists", () => {
+    setup({ warehouses: [wh] });
+    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("1. Ships from");
+    expect(screen.getByText("warehouse editor")).toBeInTheDocument();
+  });
+
+  it("opens Ships from for a #warehouses link even when shipping is set up", () => {
+    window.location.hash = "#warehouses";
+    setup({ warehouses: [wh], delivery: ownOn, configs: [{ provider: "delhivery", enabled: true, mode: "live" } as never] });
+    expect(screen.getByText("warehouse editor")).toBeInTheDocument();
+    window.location.hash = "";
+  });
+
+  it("Change in a courier panel goes back to Ships from", () => {
+    setup({ warehouses: [{ ...(wh as object), line1: "1 Example St", city: "Pune" } as never], delivery: ownOn, configs: [{ provider: "delhivery", enabled: true, mode: "live" } as never] });
+    fireEvent.click(screen.getByRole("button", { name: "Edit Delhivery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    expect(screen.getByText("warehouse editor")).toBeInTheDocument();
   });
 });

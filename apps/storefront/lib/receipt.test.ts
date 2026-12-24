@@ -23,16 +23,16 @@ const base: Receipt = {
 describe("receiptView", () => {
   it("lists each line with its summary, quantity and price", () => {
     const v = receiptView(base);
-    expect(v.lines[0]).toMatchObject({ title: "Sandstone Ceramic Mug", imageUrl: "https://img/mug.jpg", detail: "Qty 1", price: "$45.00" });
-    expect(v.lines[1]).toMatchObject({ title: "Hand-painted tile", imageUrl: null, detail: "Blue · Qty 2", price: "$30.00" });
+    expect(v.lines[0]).toMatchObject({ title: "Sandstone Ceramic Mug", imageUrl: "https://img/mug.jpg", detail: "Qty 1", price: "A$45.00" });
+    expect(v.lines[1]).toMatchObject({ title: "Hand-painted tile", imageUrl: null, detail: "Blue · Qty 2", price: "A$30.00" });
   });
 
   it("totals: subtotal, discount when there is one, total, and GST included", () => {
     expect(receiptView(base).totals).toEqual([
-      ["Subtotal", "$75.00"],
-      ["Discount", "−$5.00"],
-      ["Total", "$77.50"],
-      ["GST included", "$7.50"],
+      ["Subtotal", "A$75.00"],
+      ["Discount", "−A$5.00"],
+      ["Total", "A$77.50"],
+      ["GST included", "A$7.50"],
     ]);
     expect(receiptView({ ...base, discount_total: "0" }).totals.map(([k]) => k)).not.toContain("Discount");
   });
@@ -40,10 +40,10 @@ describe("receiptView", () => {
   it("an inclusive sale shows Includes GST after a total that does not add it (F153)", () => {
     const v = receiptView({ ...base, tax_total: "6.82", grand_total: "70", tax_label: "Includes GST", tax_inclusive: true });
     expect(v.totals).toEqual([
-      ["Subtotal", "$75.00"],
-      ["Discount", "−$5.00"],
-      ["Total", "$70.00"],
-      ["Includes GST", "$6.82"],
+      ["Subtotal", "A$75.00"],
+      ["Discount", "−A$5.00"],
+      ["Total", "A$70.00"],
+      ["Includes GST", "A$6.82"],
     ]);
   });
 
@@ -82,7 +82,7 @@ describe("receiptView tax invoice (#1108)", () => {
 describe("money", () => {
   it("formats in the shop's convention, as the Pay now prompt shows it", () => {
     expect(money("1110.82", "INR")).toBe("₹1,110.82");
-    expect(money("45", "AUD")).toBe("$45.00");
+    expect(money("45", "AUD")).toBe("A$45.00");
   });
   it("falls back to code + amount for junk", () => {
     expect(money("abc", "INR")).toBe("INR abc");

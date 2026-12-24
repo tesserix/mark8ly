@@ -39,12 +39,14 @@ const METHOD_LABELS: Record<string, string> = {
 // A receipt reads in the shop's own convention ("$45.00" in Australia), not
 // the viewer's, and must not change with the server's locale.
 const CURRENCY_LOCALE: Record<string, string> = { AUD: "en-AU", NZD: "en-NZ", INR: "en-IN", GBP: "en-GB", USD: "en-US" };
+// Money in AUD/NZD uses "en" so it prints A$/NZ$ like the rest of the store; en-AU prints a bare "$".
+const MONEY_LOCALE: Record<string, string> = { INR: "en-IN", GBP: "en-GB", USD: "en-US" };
 
 export function money(amount: string, currency: string): string {
   const n = Number.parseFloat(amount);
   if (!Number.isFinite(n)) return `${currency} ${amount}`;
   try {
-    return new Intl.NumberFormat(CURRENCY_LOCALE[currency] ?? "en", { style: "currency", currency }).format(n);
+    return new Intl.NumberFormat(MONEY_LOCALE[currency] ?? "en", { style: "currency", currency }).format(n);
   } catch {
     return `${currency} ${amount}`;
   }

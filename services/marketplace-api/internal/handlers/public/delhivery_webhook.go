@@ -42,6 +42,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/crypto"
 	"github.com/mark8ly/marketplace-api/internal/order"
 	"github.com/mark8ly/marketplace-api/internal/shipping"
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // DelhiveryWebhookHandler accepts post-scan events from Delhivery and
@@ -258,14 +259,15 @@ func (h *DelhiveryWebhookHandler) Handle(c *gin.Context) {
 	if h.advance != nil {
 		// Run the advance in a detached goroutine so the 200 comes
 		// back fast even if dispatching the receipt email is slow.
-		go func(rec shipping.ShipmentRecord, t *shipping.Tracking) {
+		rec, t := recCopy, tracking
+		bgwork.Go(func() {
 			bgCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			if _, err := h.advance(bgCtx, &rec, t); err != nil && h.logger != nil {
 				h.logger.Error("delhivery webhook: advance failed",
 					"awb", rec.TrackingNumber, "err", err)
 			}
-		}(recCopy, tracking)
+		})
 	} else {
 		// Fallback path when no advance wired: minimal status-only
 		// update + order_events row. Keeps the handler honest in

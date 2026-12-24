@@ -30,6 +30,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/storeidentity"
 	"github.com/mark8ly/marketplace-api/internal/warehouse"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // ShipmentsHandler bundles dependencies for the admin shipment endpoints.
@@ -401,14 +402,14 @@ func (h *ShipmentsHandler) dispatchReceiptEmail(orderID uuid.UUID) {
 	if h.docMailer == nil {
 		return
 	}
-	go func() {
+	bgwork.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if err := h.docMailer.SendReceipt(ctx, orderID); err != nil {
 			h.logger.Warn("orderdoc: receipt email dispatch failed",
 				"order_id", orderID, "err", err)
 		}
-	}()
+	})
 }
 
 // dispatchShipmentDispatchedEmail fires the customer-facing "your
@@ -457,14 +458,14 @@ func (h *ShipmentsHandler) dispatchShipmentDispatchedEmail(orderID uuid.UUID, re
 	if rec.EstimatedDelivery != nil {
 		info.EstimatedDelivery = rec.EstimatedDelivery.Format("January 2, 2006")
 	}
-	go func() {
+	bgwork.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if err := h.docMailer.SendShipmentDispatched(ctx, orderID, info); err != nil {
 			h.logger.Warn("orderdoc: shipment-dispatched email failed",
 				"order_id", orderID, "err", err)
 		}
-	}()
+	})
 }
 
 // ─────────────────────────────────────────────────────────────────────────

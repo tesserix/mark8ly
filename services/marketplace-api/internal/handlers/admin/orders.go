@@ -25,6 +25,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/internal/tax"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // OrdersHandler bundles dependencies for the admin order endpoints.
@@ -83,14 +84,14 @@ func (h *OrdersHandler) dispatchInvoiceEmail(orderID uuid.UUID) {
 	if h.docMailer == nil {
 		return
 	}
-	go func() {
+	bgwork.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if err := h.docMailer.SendInvoice(ctx, orderID); err != nil {
 			h.logger.Warn("orderdoc: invoice email dispatch failed",
 				"order_id", orderID, "err", err)
 		}
-	}()
+	})
 }
 
 // dispatchCancellationEmail fires the cancellation notification on a
@@ -99,14 +100,14 @@ func (h *OrdersHandler) dispatchCancellationEmail(orderID uuid.UUID, reason stri
 	if h.docMailer == nil {
 		return
 	}
-	go func() {
+	bgwork.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if err := h.docMailer.SendCancellation(ctx, orderID, reason, byCustomer); err != nil {
 			h.logger.Warn("orderdoc: cancellation email dispatch failed",
 				"order_id", orderID, "err", err)
 		}
-	}()
+	})
 }
 
 // dispatchRefundEmail fires the refund-issued notification on a
@@ -115,14 +116,14 @@ func (h *OrdersHandler) dispatchRefundEmail(orderID uuid.UUID, refundAmount, tot
 	if h.docMailer == nil {
 		return
 	}
-	go func() {
+	bgwork.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if err := h.docMailer.SendRefund(ctx, orderID, refundAmount, totalRefundedAfter); err != nil {
 			h.logger.Warn("orderdoc: refund email dispatch failed",
 				"order_id", orderID, "err", err)
 		}
-	}()
+	})
 }
 
 // WithShipmentCanceller wires the best-effort carrier shipment-cancel for the
@@ -518,11 +519,11 @@ func (h *OrdersHandler) Cancel(c *gin.Context) {
 	{
 		oid := id
 		ps := o.PaymentStatus
-		go func() {
+		bgwork.Go(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			h.cancelShipmentsForNonPaid(ctx, oid, ps)
-		}()
+		})
 	}
 	cancelMsg := "Order " + o.OrderNumber + " was cancelled."
 	notification.Emit(c.Request.Context(), h.notify, h.logger, notification.Notification{

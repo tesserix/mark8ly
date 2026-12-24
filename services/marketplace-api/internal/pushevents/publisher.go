@@ -14,6 +14,8 @@ import (
 
 	"cloud.google.com/go/pubsub"
 	"github.com/google/uuid"
+
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // Event is the merchant-push message shape. Kept flat and self-contained so
@@ -66,12 +68,12 @@ func (p *Publisher) PublishPush(ctx context.Context, storeID uuid.UUID, notifTyp
 		return
 	}
 	res := p.topic.Publish(context.WithoutCancel(ctx), &pubsub.Message{Data: data})
-	go func() {
+	bgwork.Go(func() {
 		if _, err := res.Get(context.Background()); err != nil && p.logger != nil {
 			p.logger.Error("push event publish failed",
 				"store_id", storeID.String(), "type", notifType, "err", err)
 		}
-	}()
+	})
 }
 
 // Close flushes and releases the Pub/Sub client.

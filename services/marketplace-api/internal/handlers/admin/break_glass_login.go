@@ -13,6 +13,7 @@ import (
 
 	"github.com/mark8ly/marketplace-api/internal/authbffclient"
 	"github.com/mark8ly/marketplace-api/internal/breakglass"
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // BreakGlassSessionTTL is the lifetime of a session minted by a
@@ -200,11 +201,11 @@ func (h *BreakGlassLoginHandler) Login(c *gin.Context) {
 		h.deps.Audit.EmitLogin(c, tenantID, true, userID.String(), "")
 	}
 	if h.deps.Slack != nil {
-		go func() {
+		bgwork.Go(func() {
 			bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			_ = h.deps.Slack.PostLoginAlert(bgCtx, tenantID, true)
-		}()
+		})
 	}
 
 	// Both windows, because both are consulted: the durable one decides the
@@ -242,11 +243,11 @@ func (h *BreakGlassLoginHandler) recordFailure(c *gin.Context, ipHash []byte, te
 		h.deps.Audit.EmitLogin(c, tenantID, false, "", reason)
 	}
 	if h.deps.Slack != nil && tenantID != uuid.Nil {
-		go func() {
+		bgwork.Go(func() {
 			bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			_ = h.deps.Slack.PostLoginAlert(bgCtx, tenantID, false)
-		}()
+		})
 	}
 }
 

@@ -31,6 +31,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/tax"
 	wmpolicy "github.com/mark8ly/marketplace-api/internal/watermark"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // OrderDetailHandler serves the public order view for storefront
@@ -118,7 +119,7 @@ func (h *OrderDetailHandler) dispatchRefundEmail(orderID uuid.UUID, refundAmount
 	if h.docMailer == nil {
 		return
 	}
-	go func() {
+	bgwork.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		post, _, _, err := h.orderRepo.GetByID(ctx, h.db, orderID)
@@ -131,7 +132,7 @@ func (h *OrderDetailHandler) dispatchRefundEmail(orderID uuid.UUID, refundAmount
 			h.logger.Warn("orderdoc: customer cancel refund email dispatch failed",
 				"order_id", orderID, "err", err)
 		}
-	}()
+	})
 }
 
 // storefrontOrderResponse is the customer-facing DTO.
@@ -1017,14 +1018,14 @@ func (h *OrderDetailHandler) Cancel(c *gin.Context) {
 	// forget contract as the admin path. byCustomer=true switches the
 	// email copy to the self-service tone.
 	if h.docMailer != nil {
-		go func() {
+		bgwork.Go(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			if err := h.docMailer.SendCancellation(ctx, orderID, req.Reason, true); err != nil {
 				h.logger.Warn("orderdoc: customer cancel email dispatch failed",
 					"order_id", orderID, "err", err)
 			}
-		}()
+		})
 	}
 
 	c.JSON(http.StatusOK, gin.H{"cancelled": true, "order_id": orderID.String()})

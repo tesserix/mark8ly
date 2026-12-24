@@ -16,6 +16,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // Path is where the ingest handler is mounted on the handler New is given.
@@ -107,9 +109,9 @@ func (c *Client) EmitAsync(ev Event) {
 	if c == nil || c.ingest == nil {
 		return
 	}
-	go func() {
+	bgwork.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		c.Emit(ctx, ev)
-	}()
+	})
 }

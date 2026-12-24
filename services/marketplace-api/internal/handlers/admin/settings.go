@@ -30,6 +30,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/internal/warehouse"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // ---------------------------------------------------------------------------
@@ -1536,7 +1537,7 @@ func (h *ShippingSettingsHandler) syncWarehouseAsync(
 		// this mirrors the old "skip on blank name" guard exactly.
 		return
 	}
-	go func() {
+	bgwork.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		wh, err := h.resolveWarehouseForSync(ctx, cfg)
@@ -1568,7 +1569,7 @@ func (h *ShippingSettingsHandler) syncWarehouseAsync(
 		h.logger.Info("warehouse sync: upsert succeeded",
 			"provider", provider, "store_id", cfg.StoreID.String(),
 			"warehouse", wh.Name)
-	}()
+	})
 }
 
 // resolveWarehouseForSync builds the shipping.Warehouse pushed to the

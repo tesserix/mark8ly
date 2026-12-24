@@ -43,6 +43,7 @@ import (
 	"github.com/mark8ly/marketplace-api/internal/payment"
 	"github.com/mark8ly/marketplace-api/internal/stores"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // webhookGatewayConfigRow is a read-only projection of payment_gateway_configs
@@ -689,7 +690,7 @@ func (h *WebhookHandler) handlePaymentSucceeded(ctx context.Context, provider st
 		// path. Nil-safe — when the docMailer isn't wired this is a
 		// no-op and the order still confirms cleanly.
 		if h.docMailer != nil {
-			go func() {
+			bgwork.Go(func() {
 				dctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 				defer cancel()
 				if err := h.docMailer.SendInvoice(dctx, orderID); err != nil {
@@ -697,7 +698,7 @@ func (h *WebhookHandler) handlePaymentSucceeded(ctx context.Context, provider st
 						"order_id", evt.OrderID,
 						"err", err)
 				}
-			}()
+			})
 		}
 
 		// Award loyalty points (idempotent — no-op if already credited or

@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // Client posts events to PostHog's capture endpoint. A zero Client (no key)
@@ -64,7 +66,7 @@ func (c *Client) Capture(event, tenantID, storeID string, props map[string]any) 
 	if err != nil {
 		return
 	}
-	go func() {
+	bgwork.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
@@ -80,5 +82,5 @@ func (c *Client) Capture(event, tenantID, storeID string, props map[string]any) 
 			return
 		}
 		resp.Body.Close()
-	}()
+	})
 }

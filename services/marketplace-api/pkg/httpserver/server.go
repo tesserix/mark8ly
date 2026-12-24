@@ -11,11 +11,16 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/mark8ly/marketplace-api/internal/httpguard"
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 
 	"github.com/mark8ly/marketplace-api/internal/middleware"
 	"github.com/mark8ly/marketplace-api/internal/mode"
 	"github.com/mark8ly/marketplace-api/internal/observability"
 )
+
+// bgworkWait caps how long a Lambda response waits for work the request
+// started (bgwork); the Lambda timeout is 30 seconds.
+const bgworkWait = 15 * time.Second
 
 // Engines holds the Gin engines constructed for the current mode.
 // Admin is nil when mode does not run admin; same for Storefront.
@@ -38,6 +43,7 @@ func New(env string, m mode.Mode, log *slog.Logger) Engines {
 			log.Error("invalid proxy trust configuration; forwarded identity disabled")
 		}
 		r.Use(httpguard.Recovery(log))
+		r.Use(bgwork.Middleware(bgworkWait))
 		r.Use(observability.SentryGin())
 		r.Use(middleware.SecurityHeaders())
 		r.Use(middleware.Prometheus())
@@ -69,6 +75,7 @@ func MergedForBoth(env string, log *slog.Logger) *gin.Engine {
 		log.Error("invalid proxy trust configuration; forwarded identity disabled")
 	}
 	r.Use(httpguard.Recovery(log))
+	r.Use(bgwork.Middleware(bgworkWait))
 	r.Use(observability.SentryGin())
 	r.Use(middleware.SecurityHeaders())
 	r.Use(middleware.Prometheus())

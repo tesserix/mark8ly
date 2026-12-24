@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
+	"github.com/mark8ly/marketplace-api/pkg/bgwork"
 )
 
 // ServiceConfig groups dependencies for the ticket service.
@@ -179,7 +180,7 @@ func (s *Service) UpdateStatus(ctx context.Context, storeID, tenantID, id uuid.U
 	// Fire "ticket resolved" email out-of-band when applicable. SMTP
 	// latency must not stretch the HTTP response.
 	if s.notify != nil && target == TicketStatusResolved {
-		go s.notify.NotifyTicketResolved(context.Background(), t)
+		bgwork.Go(func() { s.notify.NotifyTicketResolved(context.Background(), t) })
 	}
 	return t, nil
 }
@@ -324,7 +325,7 @@ func (s *Service) UpdateStatusForCustomer(ctx context.Context, storeID, ticketID
 	// Mirror the merchant-side resolve email: customer self-resolution
 	// is a legitimate "ticket resolved" terminal event.
 	if s.notify != nil && target == TicketStatusResolved {
-		go s.notify.NotifyTicketResolved(context.Background(), t)
+		bgwork.Go(func() { s.notify.NotifyTicketResolved(context.Background(), t) })
 	}
 	return t, nil
 }

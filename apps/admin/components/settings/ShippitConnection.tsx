@@ -1,16 +1,10 @@
 "use client";
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@tesserix/web";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Warehouse } from "@/lib/api/warehouses-api";
-import { ProviderCard, cardPrimaryBtn, cardSecondaryBtn } from "./ProviderCard";
+import { ProviderCard, cardPrimaryBtn } from "./ProviderCard";
+import { ModeToggle, PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
 import type { ShippingConfig } from "@/lib/api/settings-api";
 import {
   connectShippit,
@@ -35,7 +29,6 @@ export function ShippitConnection({
   const [secure, setSecure] = useState(false);
   useEffect(() => setSecure(window.location.protocol === "https:"), []);
   const router = useRouter();
-  const [step, setStep] = useState(1);
   const eligible = warehouses.filter(
     (wh) => wh.country_code?.toUpperCase() === "AU" && !wh.archived_at,
   );
@@ -44,11 +37,6 @@ export function ShippitConnection({
     eligible.length === 1 ? eligible[0]!.id : "",
   );
   const selected = eligible.find((wh) => wh.id === warehouse);
-  function changeStep(next: number) {
-    setKey("");
-    setError(null);
-    setStep(next);
-  }
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<"verified" | "ready" | null>(null);
   const [pending, startTransition] = useTransition();
@@ -59,7 +47,6 @@ export function ShippitConnection({
     if (
       pending ||
       !selected ||
-      step !== 3 ||
       !available ||
       !editable ||
       verified
@@ -222,178 +209,73 @@ export function ShippitConnection({
               before connecting Shippit.
             </p>
           ) : (
-            <div className="space-y-4 text-sm">
-              <p role="status" className="text-xs uppercase tracking-[0.08em] text-foreground-tertiary">
-                Step {step} of 3 ·{" "}
-                {step === 1
-                  ? "Prepare your account"
-                  : step === 2
-                    ? "Match your pickup address"
-                    : "Connect your staging key"}
-              </p>
-              {step === 1 && (
-                <>
-                  <ol className="list-decimal space-y-2 pl-5">
-                    <li>
-                      <a
-                        className="underline"
-                        href="https://app.staging.shippit.com/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Open Shippit staging
-                      </a>{" "}
-                      and sign in. One account per pickup location.
-                    </li>
-                    <li>
-                      Confirm the pickup address and turn on an Australian carrier.
-                    </li>
-                    <li>
-                      Find your key in Settings → Integrations → API keys.
-                      Asked for Billing Settings? Ask Shippit support for
-                      staging access; never enter a real card.
-                    </li>
-                  </ol>
-                  <p>
-                    <a
-                      className="underline"
-                      href="https://developer.shippit.com/dev_guide/using_apis/authentication.html"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Shippit API key guide
-                    </a>
-                  </p>
-                  <button
-                    type="button"
-                    className={cardPrimaryBtn}
-                    onClick={() => changeStep(2)}
-                  >
-                    Choose pickup location
-                  </button>
-                </>
-              )}
-              {step === 2 && (
-                <>
-                  <div className="block space-y-1">
-                    <span id="shippit-warehouse-label">Pickup warehouse</span>
-                    <Select value={warehouse || undefined} onValueChange={setWarehouse}>
-                      <SelectTrigger aria-labelledby="shippit-warehouse-label">
-                        <SelectValue placeholder="Choose a warehouse" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {eligible.map((wh) => (
-                          <SelectItem key={wh.id} value={wh.id}>
-                            {wh.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {selected && (
-                    <p
-                      className="rounded bg-background-secondary p-3 ph-no-capture"
-                      data-private="true"
-                    >
-                      {[
-                        selected.line1,
-                        selected.line2,
-                        selected.city,
-                        selected.region,
-                        selected.postal_code,
-                        selected.country_code,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </p>
-                  )}
-                  <p>
-                    Must match your Shippit pickup address.{" "}
-                    <a className="underline" href="#warehouses">
-                      Review warehouses
-                    </a>
-                  </p>
-                  <div className="flex gap-2">
-                    <button type="button" className={cardSecondaryBtn} onClick={() => changeStep(1)}>
-                      Back
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!selected}
-                      className={cardPrimaryBtn}
-                      onClick={() => changeStep(3)}
-                    >
-                      Continue to API key
-                    </button>
-                  </div>
-                </>
-              )}
-              {step === 3 && (
-                <form
-                  onSubmit={submit}
-                  className="space-y-4 ph-no-capture"
-                  data-private="true"
-                  autoComplete="off"
-                >
-                  <p>
-                    In{" "}
+            <form
+              onSubmit={submit}
+              className="space-y-5 text-sm ph-no-capture"
+              data-private="true"
+              autoComplete="off"
+            >
+              <PanelSection title="Ships from" hint="Must match the pickup address in Shippit. One account per pickup location.">
+                <ShipsFrom
+                  id="shippit-warehouse"
+                  warehouses={eligible}
+                  value={warehouse}
+                  onChange={setWarehouse}
+                  disabled={pending}
+                />
+              </PanelSection>
+              <PanelSection title="Account" hint="Your own Shippit account and key.">
+                <ol className="list-decimal space-y-1 pl-5">
+                  <li>
                     <a
                       className="underline"
                       href="https://app.staging.shippit.com/"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Shippit staging
+                      Open Shippit staging
                     </a>
-                    , copy the API key for {selected?.name} from Settings →
-                    Integrations → API keys.
-                  </p>
-                  <label className="block text-sm">
-                    Shippit staging API key
-                    <input
-                      className="block w-full rounded border p-2 ph-no-capture"
-                      data-private="true"
-                      type="password"
-                      value={key}
-                      onChange={(e) => setKey(e.target.value)}
-                      autoComplete="off"
-                      spellCheck={false}
-                      autoCapitalize="none"
-                      maxLength={4096}
-                      required
-                      disabled={pending}
-                      aria-describedby="shippit-key-privacy"
-                    />
-                  </label>
-                  <p
-                    id="shippit-key-privacy"
-                    className="text-xs text-foreground-secondary"
-                  >
-                    Stored encrypted. Never share it in chat or support messages.
-                  </p>
-                  {error && (
-                    <p role="alert" className="text-sm">
-                      {error}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    className={`${cardSecondaryBtn} mr-2`}
+                    , sign in and turn on an Australian carrier. Asked for Billing Settings?
+                    Ask Shippit support for staging access; never enter a real card.
+                  </li>
+                  <li>Copy your key from Settings → Integrations → API keys.</li>
+                </ol>
+                <label className="block max-w-xl space-y-1.5">
+                  <span className="block font-medium">API key</span>
+                  <input
+                    className="block w-full rounded-md border border-[color:var(--ink-900)]/10 bg-[color:var(--paper-200)] px-3 py-2 ph-no-capture"
+                    data-private="true"
+                    type="password"
+                    value={key}
+                    onChange={(e) => setKey(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    autoCapitalize="none"
+                    maxLength={4096}
+                    required
                     disabled={pending}
-                    onClick={() => changeStep(2)}
-                  >
-                    Back
-                  </button>
-                  <button
-                    className={cardPrimaryBtn}
-                    type="submit"
-                    disabled={pending || !key.trim() || !selected}
-                  >
-                    {pending ? "Verifying…" : "Verify and connect"}
-                  </button>
-                </form>
+                    aria-describedby="shippit-key-privacy"
+                  />
+                </label>
+                <p id="shippit-key-privacy" className="text-xs text-foreground-secondary">
+                  Stored encrypted. Never share it in chat. Saving checks the key.
+                </p>
+                <ModeToggle value="test" onChange={() => {}} liveDisabled hint="Live is not available yet." />
+              </PanelSection>
+              <PanelSection title="At checkout" hint="What shoppers see.">
+                <p>Shippit rates show at checkout once the key is checked.</p>
+              </PanelSection>
+              {error && (
+                <p role="alert" className="text-sm">
+                  {error}
+                </p>
               )}
-            </div>
+              <PanelFooter
+                label={pending ? "Verifying…" : "Save and connect"}
+                pending={pending}
+                disabled={!key.trim() || !selected}
+              />
+            </form>
           )}
         </div>
       )}

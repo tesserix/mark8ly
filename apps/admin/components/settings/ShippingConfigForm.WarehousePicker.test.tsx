@@ -44,7 +44,7 @@ async function saveForm(user: ReturnType<typeof userEvent.setup>) {
   if (apiKey && (apiKey as HTMLInputElement).value === "") {
     await user.type(apiKey, "test-token-1234");
   }
-  await user.click(screen.getByRole("button", { name: /save configuration|connect easyship/i }));
+  await user.click(screen.getByRole("button", { name: /^save( and connect)?$/i }));
 }
 
 // The form has several selects (mode, pickup window). Only ever assert on
@@ -180,9 +180,7 @@ describe("ShippingConfigForm — ships from", () => {
 
 it("explains the ShipStation V2 sandbox credential for ShipEngine", () => {
   render(<ShippingConfigForm provider="shipengine" warehouses={[warehouse()]} />);
-  expect(screen.getByLabelText("API key")).toHaveAccessibleDescription(
-    /ShipStation API V2.*TEST_/,
-  );
+  expect(screen.getByText(/API V2 key \(test keys start with TEST_\)/)).toBeInTheDocument();
 });
 
 it("checks ShipStation without saving or publishing, then allows explicit publication", async () => {
@@ -191,11 +189,11 @@ it("checks ShipStation without saving or publishing, then allows explicit public
   render(<ShippingConfigForm provider="shipengine" warehouses={[warehouse()]} />);
   expect(screen.queryByLabelText("Secret key")).not.toBeInTheDocument();
   await user.type(screen.getByLabelText("API key"),"TEST_fixture");
-  await user.click(screen.getByRole("button",{name:"Check ShipStation account"}));
+  await user.click(screen.getByRole("button",{name:"Check connection"}));
   expect(saveShippingConfig.mock.calls[0][1]).toMatchObject({check_shipstation:true,publish_warehouse:false});
   expect(await screen.findByRole("status")).toHaveTextContent(/No carriers/);
   expect(screen.getByLabelText("API key")).toHaveValue("TEST_fixture");
-  await user.click(screen.getByRole("checkbox",{name:/Create this warehouse/}));
+  await user.click(screen.getByRole("checkbox",{name:/Add this warehouse to ShipStation/}));
   await saveForm(user);
   expect(saveShippingConfig.mock.calls[1][1]).toMatchObject({check_shipstation:false,publish_warehouse:true});
 });
@@ -210,7 +208,7 @@ it("offers Easyship account instructions without a second secret", () => {
 it.each(["test", "live"] as const)("enables a new Easyship connection in %s mode", async (mode) => {
   const user = userEvent.setup();
   render(<ShippingConfigForm provider="easyship" easyshipMode={mode} warehouses={[warehouse()]} />);
-  expect(screen.getByRole("checkbox", {name: /Active/})).toBeChecked();
+  expect(screen.getByRole("switch", {name: /rates at checkout/})).toBeChecked();
   await saveForm(user);
   expect(saveShippingConfig.mock.calls[0][1]).toMatchObject({mode, is_active: true});
 });
@@ -221,7 +219,7 @@ it("requires a separate credential when switching the demo store to live Easyshi
   await user.type(screen.getByLabelText("Easyship sandbox token"), "sandbox-example");
   await user.click(screen.getByRole("checkbox", {name:/Use live Easyship/}));
   expect(screen.getByLabelText("Easyship production token")).toHaveValue("");
-  expect(screen.getByRole("button", {name:"Save configuration"})).toBeDisabled();
+  expect(screen.getByRole("button", {name:/^Save( and connect)?$/})).toBeDisabled();
   await saveForm(user);
   expect(saveShippingConfig.mock.calls[0][1]).toMatchObject({mode:"live"});
 });

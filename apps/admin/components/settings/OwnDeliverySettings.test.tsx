@@ -56,7 +56,7 @@ describe("OwnDeliverySettings", () => {
   it("always sends free_shipping_min, null when blank", async () => {
     const user = userEvent.setup();
     render(<OwnDeliverySettings settings={settings({ options: [opt(1)] })} editable />);
-    await user.click(screen.getByRole("button", { name: "Save options" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saveDeliveryOptions).toHaveBeenCalled());
     expect(saveDeliveryOptions.mock.calls[0][1]).toBeNull();
   });
@@ -65,7 +65,7 @@ describe("OwnDeliverySettings", () => {
     const user = userEvent.setup();
     const { rerender } = render(<OwnDeliverySettings settings={settings()} editable />);
     await user.type(screen.getByLabelText("Option 1 price"), "4");
-    await user.click(screen.getByRole("button", { name: "Save options" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saveDeliveryOptions).toHaveBeenCalledTimes(1));
     expect(saveDeliveryOptions.mock.calls[0][0][0].id).toBeUndefined();
     rerender(
@@ -74,7 +74,7 @@ describe("OwnDeliverySettings", () => {
         editable
       />,
     );
-    await user.click(screen.getByRole("button", { name: "Save options" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saveDeliveryOptions).toHaveBeenCalledTimes(2));
     expect(saveDeliveryOptions.mock.calls[1][0][0].id).toBe("o1");
   });
@@ -119,7 +119,7 @@ it("saves a zero fee and a separate threshold without forcing a paid rate", asyn
   render(<OwnDeliverySettings settings={settings()} editable />);
   await user.type(screen.getByLabelText("Option 1 price"), "0");
   await user.type(screen.getByLabelText(/Free shipping minimum/), "100");
-  await user.click(screen.getByRole("button", { name: "Save options" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(saveDeliveryOptions).toHaveBeenCalledWith(
     [expect.objectContaining({ price: "0", enabled: true })], "100",
   ));

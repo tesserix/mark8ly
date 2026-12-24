@@ -1,7 +1,7 @@
 "use client";
 
 // ShippingConfigForm — inline form for configuring a shipping carrier:
-// API credentials, which warehouse it ships from, and fee settings.
+// Ships from → Account → At checkout, then Cancel · Save (see ConnectPanel).
 //
 // #177 PR 5d took the ADDRESS out of this form. It used to embed
 // AddressFieldset and save a warehouse behind the carrier, keyed on the
@@ -21,6 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@tesserix/web";
+import { ToggleSwitch } from "./BrandingSettingsClient";
+import { ModeToggle, PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
+import { cardSecondaryBtn } from "./ProviderCard";
 
 import { saveShippingConfig } from "@/app/(admin)/settings/shipping/actions";
 import type { ShippingConfig, StationReadiness } from "@/lib/api/settings-api";
@@ -153,13 +156,47 @@ export function ShippingConfigForm({
   const inputClass =
     "w-full rounded-md border border-[color:var(--ink-900)]/10 bg-[color:var(--paper-200)] px-3 py-2 text-sm text-[color:var(--ink-900)] placeholder:text-[color:var(--ink-900)]/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:opacity-50";
 
+  const name = provider === "shipengine" ? "ShipStation" : easyship ? "Easyship" : provider === "delhivery" ? "Delhivery" : provider.charAt(0).toUpperCase() + provider.slice(1);
+
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(false); }} className="space-y-6">
-      {/* Credentials */}
-      <fieldset className="space-y-4">
-        <legend className="text-sm font-semibold uppercase tracking-[0.12em] text-[color:var(--ink-900)]/50 mb-2">
-          Credentials
-        </legend>
+    <form onSubmit={(e) => { e.preventDefault(); submit(false); }} className="space-y-5">
+      <PanelSection
+        title="Ships from"
+        hint={station ? "Your ship-from and return address in ShipStation." : `Where ${name} collects your parcels.`}
+      >
+        <ShipsFrom
+          id={`${provider}-warehouse`}
+          warehouses={warehouses}
+          value={warehouseId}
+          disabled={pending}
+          emptyText="A courier needs an origin address to quote a rate."
+          onChange={(value) => {
+            setReadiness(undefined); setPublish(false); setWarehouseId(value);
+            setSuccess(false);
+          }}
+        />
+        {station && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={publish} disabled={pending || !warehouseId}
+              onChange={(e) => setPublish(e.target.checked)} />
+            Add this warehouse to ShipStation when I save
+          </label>
+        )}
+      </PanelSection>
+
+      <PanelSection title="Account" hint={`Your own ${name} account and key.`}>
+        {station && (
+          <ol className="list-decimal space-y-1 pl-5 text-sm">
+            <li>
+              In{" "}
+              <a href="https://docs.shipstation.com/using-shipstation-carriers" target="_blank" rel="noopener noreferrer" className="underline">
+                ShipStation
+              </a>
+              , turn on at least one carrier.
+            </li>
+            <li>Copy your API V2 key (test keys start with TEST_).</li>
+          </ol>
+        )}
         {pilot && (
           <div className="space-y-2 text-sm">
             <label className="flex items-center gap-2 font-medium">
@@ -176,7 +213,23 @@ export function ShippingConfigForm({
               Exporting a paid test order shares its delivery details with your real Easyship account and creates an unpaid shipment. No postage is purchased.</p>
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {easyship && (
+          <div id="easyship-key-help" className="space-y-2 text-sm text-foreground-secondary">
+            <p className="font-medium text-foreground">
+              {mode === "test" ? "Test mode · Sample rates only" : "Live mode · Customers will see real rates"}
+            </p>
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>Open <a className="underline" target="_blank" rel="noopener noreferrer" href="https://app.easyship.com/api-connections">Easyship APIs &amp; Webhooks</a> and select or create a connection for this store.</li>
+              <li>Under <strong>{mode === "test" ? "Sandbox" : "Production"}</strong>, enable Rates and shipment read and write access.</li>
+              <li>Paste the token starting with <code>{mode === "test" ? "sand_" : "prod_"}</code>.</li>
+            </ol>
+            <p>Saving checks a sample rate. {mode === "live" && "This counts toward your API allowance. "}You buy postage in Easyship.</p>
+            <Link className="inline-block underline" href="/support/help/easyship" target="_blank" rel="noopener noreferrer">
+              Connect Easyship and test one order
+            </Link>
+          </div>
+        )}
+        <div className="grid max-w-xl gap-4 sm:grid-cols-2">
           <Field label={easyship ? (mode === "test" ? "Easyship sandbox token" : "Easyship production token") : "API key"} htmlFor={`${provider}-api-key`}>
             <input
               id={`${provider}-api-key`}
@@ -187,52 +240,18 @@ export function ShippingConfigForm({
               placeholder={!needsKey ? "Enter new key to replace" : easyship ? (mode === "test" ? "sand_…" : "prod_…") : "API key"}
               required={needsKey}
               disabled={pending}
-              aria-describedby={
-                [
-                  provider === "shipengine" && "shipstation-key-help",
-                  easyship && "easyship-key-help",
-                  !needsKey && existing?.api_key && `${provider}-api-key-hint`,
-                ].filter(Boolean).join(" ") || undefined
-              }
+              aria-describedby={`${provider}-api-key-hint`}
               className={inputClass}
             />
-            {provider === "shipengine" && (
-              <p id="shipstation-key-help" className="text-xs text-foreground-secondary">
-                Your ShipStation API V2 key. In test mode, use a sandbox key
-                starting with TEST_.
-              </p>
-            )}
-            {/* Only send a key when the merchant types one — a blank field
-                keeps the stored credential (see the shipping upsert action).
-                Show the masked key so they can tell one is set and aren't
-                left guessing whether the empty box means "no key". */}
-            {!needsKey && existing?.api_key && (
-              <p
-                id={`${provider}-api-key-hint`}
-                className="text-xs text-[color:var(--ink-900)]/55"
-              >
-                A key is saved (<span className="font-mono">{existing.api_key}</span>).
-                Leave this blank to keep it — you only need to enter a key to
-                replace it.
-              </p>
-            )}
+            {/* A blank field keeps the stored key (see the shipping upsert action). */}
+            <p id={`${provider}-api-key-hint`} className="text-xs text-foreground-secondary">
+              {!needsKey && existing?.api_key ? (
+                <>Saved key <span className="font-mono">{existing.api_key}</span>. Leave blank to keep it.</>
+              ) : (
+                "Stored encrypted. Never share it in chat."
+              )}
+            </p>
           </Field>
-          {easyship && (
-            <div id="easyship-key-help" className="space-y-2 text-sm text-foreground-secondary">
-              <p className="font-medium text-foreground">
-                {mode === "test" ? "Test mode · Sample rates only" : "Live mode · Customers will see real rates"}
-              </p>
-              <ol className="list-decimal space-y-1 pl-5">
-                <li>Open <a className="underline" target="_blank" rel="noopener noreferrer" href="https://app.easyship.com/api-connections">Easyship APIs &amp; Webhooks</a> and select or create a connection for this store.</li>
-                <li>Under <strong>{mode === "test" ? "Sandbox" : "Production"}</strong>, enable Rates and shipment read and write access.</li>
-                <li>Paste the token starting with <code>{mode === "test" ? "sand_" : "prod_"}</code>. Confirm your pickup warehouse below.</li>
-              </ol>
-              <p>Saving checks a sample rate. {mode === "live" && "This counts toward your API allowance. "}You buy postage in Easyship.</p>
-              <Link className="inline-block underline" href="/support/help/easyship" target="_blank" rel="noopener noreferrer">
-                Connect Easyship and test one order
-              </Link>
-            </div>
-          )}
           {!station && !easyship && <Field label="Secret key" htmlFor={`${provider}-secret-key`}>
             <input
               id={`${provider}-secret-key`}
@@ -246,268 +265,115 @@ export function ShippingConfigForm({
             />
           </Field>}
         </div>
+        {!easyship && (
+          <ModeToggle
+            value={mode}
+            disabled={pending}
+            onChange={(value) => { setReadiness(undefined); setMode(value); setSuccess(false); }}
+            hint={station && mode === "live" ? "Live labels use your postage balance." : undefined}
+          />
+        )}
+        {station && (
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className={cardSecondaryBtn}
+              disabled={pending || !warehouseId || (!apiKey.trim() && needsKey)}
+              onClick={() => submit(true)}>
+              Check connection
+            </button>
+            {readiness && (
+              <div role="status" className="space-y-1 text-sm">
+                <p>{readiness.carriers === 0
+                  ? "✗ No carriers ready. In ShipStation, open Settings → Shipping Carriers and turn one on."
+                  : `✓ Key works · ${readiness.carriers === 1 ? "1 carrier" : `${readiness.carriers} carriers`} ready`}</p>
+                <p>{({
+                  missing: "This warehouse is not in ShipStation yet.",
+                  matched: "Your warehouse address is already in ShipStation.",
+                  created: "Warehouse added to ShipStation.",
+                  conflict: "This warehouse name has another address in ShipStation. Review it before adding.",
+                })[readiness.warehouse]}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </PanelSection>
 
-        <div className="flex items-center gap-6">
-          <Field label="Mode" htmlFor={`${provider}-mode`}>
+      {/* Only for carriers that implement SchedulePickup (Delhivery). */}
+      {showPickupAutomation && (
+        <PanelSection title="Pickups">
+          <label className="flex items-center gap-2 cursor-pointer select-none text-sm">
+            <input
+              type="checkbox"
+              checked={autoSchedulePickup}
+              onChange={(e) => { setAutoSchedulePickup(e.target.checked); setSuccess(false); }}
+              disabled={pending}
+              className="h-4 w-4"
+            />
+            Book a Delhivery pickup when a label is created
+          </label>
+          <Field label="Pickup window" htmlFor={`${provider}-pickup-slot`}>
             <Select
-              value={mode}
+              value={defaultPickupSlotStart}
               onValueChange={(value) => {
-                setReadiness(undefined);
-                setMode(value as "test" | "live");
+                setDefaultPickupSlotStart(value);
                 setSuccess(false);
               }}
-              disabled={pending || easyship}
+              disabled={pending || !autoSchedulePickup}
             >
-              <SelectTrigger id={`${provider}-mode`} className="w-40">
+              <SelectTrigger id={`${provider}-pickup-slot`} className="w-64">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="test">Test mode</SelectItem>
-                <SelectItem value="live">Live mode</SelectItem>
+                <SelectItem value="10:00:00">Morning (10:00 – 14:00)</SelectItem>
+                <SelectItem value="14:00:00">Afternoon (14:00 – 18:00)</SelectItem>
+                <SelectItem value="16:00:00">Evening (16:00 – 20:00)</SelectItem>
               </SelectContent>
             </Select>
+            <p className="text-xs text-foreground-secondary mt-1">
+              The next business day after the label is created.
+            </p>
           </Field>
+        </PanelSection>
+      )}
 
-        </div>
-
-        {/* Kept out of the Mode row: "Test/Live" and "Active" are
-            unrelated, and sitting on one line read as though Active
-            modified the mode. */}
-        <label className="flex items-start gap-2 cursor-pointer select-none">
-          <input
-            type="checkbox"
+      <PanelSection title="At checkout" hint="What shoppers see.">
+        <div className="flex items-start gap-3">
+          <ToggleSwitch
+            label={`Show ${name} rates at checkout`}
             checked={isActive}
-            onChange={(e) => { setIsActive(e.target.checked); setSuccess(false); }}
+            onChange={(v) => { setIsActive(v); setSuccess(false); }}
             disabled={pending}
-            className="mt-0.5 h-4 w-4 rounded border-[color:var(--ink-900)]/20 text-[color:var(--moss-700)] focus:ring-[color:var(--moss-700)]"
           />
-          <span className="text-sm text-[color:var(--ink-900)]">
-            Active
-            <span className="block text-xs text-[color:var(--ink-900)]/40">
-              Show this courier's rates at checkout.
-            </span>
-          </span>
-        </label>
-      </fieldset>
-
-      {/* Ships from — a picker over real warehouses, never free text.
-          The address itself lives on /settings/warehouses. */}
-      <fieldset className="space-y-4">
-        <legend className="mb-2 text-sm font-semibold uppercase tracking-[0.12em] text-[color:var(--ink-900)]/50">
-          Ships from
-        </legend>
-
-        {warehouses.length === 0 ? (
-          <div className="rounded-md border border-[color:var(--signal,#B7410E)]/25 bg-[color:var(--signal,#B7410E)]/[0.04] px-4 py-3">
-            <p className="text-sm text-[color:var(--ink-900)]">
-              You have no warehouses yet, and a carrier cannot quote a rate
-              without an origin address.
-            </p>
-            <Link
-              href="/settings/warehouses"
-              className="mt-2 inline-block text-sm font-medium text-[color:var(--moss-700)] underline underline-offset-4"
-            >
-              Add a warehouse
-            </Link>
+          <div className="text-sm">
+            <p className="font-medium">Show {name} rates at checkout</p>
+            <p className="text-xs text-foreground-secondary">Turn off to pause without removing the key.</p>
           </div>
-        ) : warehouses.length === 1 ? (
-          <div>
-            <p className="text-sm text-[color:var(--ink-900)]">
-              {warehouses[0]!.name}
-            </p>
-            <p className="mt-0.5 text-sm text-foreground-secondary">
-              {[
-                warehouses[0]!.line1,
-                warehouses[0]!.city,
-                warehouses[0]!.postal_code,
-                warehouses[0]!.country_code,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-            </p>
-            <p className="mt-1.5 text-xs text-[color:var(--ink-900)]/40">
-              Your only warehouse, so this carrier ships from it.{" "}
-              <Link
-                href="/settings/warehouses"
-                className="text-[color:var(--moss-700)] underline underline-offset-4"
-              >
-                Edit the address
-              </Link>
-              .
-            </p>
-          </div>
-        ) : (
-          <Field label="Warehouse" htmlFor={`${provider}-warehouse`}>
-            <Select
-              value={warehouseId}
-              onValueChange={(value) => {
-                setReadiness(undefined); setPublish(false); setWarehouseId(value);
-                setSuccess(false);
-              }}
-              disabled={pending}
-            >
-              <SelectTrigger id={`${provider}-warehouse`} className="w-full">
-                <SelectValue placeholder="Choose a warehouse" />
-              </SelectTrigger>
-              <SelectContent>
-                {warehouses.map((w) => (
-                  <SelectItem key={w.id} value={w.id}>
-                    {w.name} — {w.city}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="mt-1 text-xs text-[color:var(--ink-900)]/40">
-              Addresses are managed on the{" "}
-              <Link
-                href="/settings/warehouses"
-                className="text-[color:var(--moss-700)] underline underline-offset-4"
-              >
-                Warehouses
-              </Link>{" "}
-              page.
-            </p>
-          </Field>
-        )}
-      </fieldset>
-
-      {station && (
-        <section aria-label="ShipStation setup" className="space-y-3 rounded-lg border border-border-subtle p-4 text-sm">
-          <h4 className="font-medium">ShipStation account</h4>
-          <button type="button" disabled={pending || !warehouseId || (!apiKey.trim() && needsKey)}
-            onClick={() => submit(true)} className="underline underline-offset-4 disabled:opacity-50">
-            Check ShipStation account
-          </button>
-          {readiness && (
-            <div role="status" className="space-y-1">
-              <p>{readiness.carriers === 0
-                ? "No carriers available for checkout. In ShipStation, open Settings → Shipping Carriers and activate a service. Check again here before turning on Active. You can save with Active off."
-                : `${readiness.carriers} carrier(s) available for rates.`}</p>
-              {readiness.carriers === 0 && mode === "live" && (
-                <a href="https://ship4.shipstation.com/settings" target="_blank" rel="noopener noreferrer" className="underline">
-                  Open ShipStation settings
-                </a>
-              )}
-              <p>{({
-                missing: "No matching warehouse found.",
-                matched: "Your warehouse address is already in ShipStation.",
-                created: "Warehouse created in ShipStation.",
-                conflict: "This warehouse name has another address in ShipStation. Review it before publishing.",
-              })[readiness.warehouse]}</p>
-            </div>
-          )}
-          <label className="flex items-start gap-2">
-            <input type="checkbox" checked={publish} disabled={pending || !warehouseId}
-              onChange={(e) => setPublish(e.target.checked)} />
-            Create this warehouse in ShipStation as my ship-from and return address
-          </label>
-          {mode === "live" && <p>Live mode writes to your real ShipStation account. Buying a label uses your postage balance.</p>}
-          <a href="https://docs.shipstation.com/using-shipstation-carriers" target="_blank" rel="noopener noreferrer" className="underline">Set up carriers in ShipStation</a>
-        </section>
-      )}
-
-      {/* Pickup automation — only rendered for carriers that implement
-          SchedulePickup. Showing it elsewhere advertised a Delhivery
-          feature to (say) an Australian ShipEngine store, pre-ticked,
-          where it silently no-ops. */}
-      {showPickupAutomation && (
-      <fieldset className="space-y-4">
-        <legend className="text-sm font-semibold uppercase tracking-[0.12em] text-[color:var(--ink-900)]/50 mb-2">
-          Pickup automation
-        </legend>
-        <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={autoSchedulePickup}
-            onChange={(e) => { setAutoSchedulePickup(e.target.checked); setSuccess(false); }}
-            disabled={pending}
-            className="h-4 w-4 rounded border-[color:var(--ink-900)]/20 text-[color:var(--moss-700)] focus:ring-[color:var(--moss-700)]"
-          />
-          <span className="text-sm text-[color:var(--ink-900)]">
-            Auto-schedule Delhivery pickup when a label is created
-          </span>
-        </label>
-        <Field label="Default pickup window" htmlFor={`${provider}-pickup-slot`}>
-          <Select
-            value={defaultPickupSlotStart}
-            onValueChange={(value) => {
-              setDefaultPickupSlotStart(value);
-              setSuccess(false);
-            }}
-            disabled={pending || !autoSchedulePickup}
-          >
-            <SelectTrigger id={`${provider}-pickup-slot`} className="w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="10:00:00">Morning (10:00 – 14:00)</SelectItem>
-              <SelectItem value="14:00:00">Afternoon (14:00 – 18:00)</SelectItem>
-              <SelectItem value="16:00:00">Evening (16:00 – 20:00)</SelectItem>
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-[color:var(--ink-900)]/40 mt-1">
-            Delhivery dispatches a pickup agent during this window on the
-            next business day after the label is created.
-          </p>
-        </Field>
-      </fieldset>
-      )}
-
-      {/* Fees: optional, so collapsed by default. */}
-      <details className="group">
-        <summary className="cursor-pointer text-sm font-medium text-[color:var(--ink-900)]">
-          Fees and default weight (optional)
-        </summary>
-      <fieldset className="mt-4 space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Handling fee" htmlFor={`${provider}-handling-fee`}>
-            <input
-              id={`${provider}-handling-fee`}
-              type="number"
-              step="0.01"
-              min="0"
-              value={handlingFee}
-              onChange={(e) => { setHandlingFee(e.target.value); setSuccess(false); }}
-              disabled={pending}
-              className={inputClass}
-            />
-            <p className="text-xs text-[color:var(--ink-900)]/40 mt-1">
-              Added to every shipment.
-            </p>
-          </Field>
-          <Field label="Free shipping threshold" htmlFor={`${provider}-free-shipping`}>
-            <input
-              id={`${provider}-free-shipping`}
-              type="number"
-              step="0.01"
-              min="0"
-              value={freeShippingMin}
-              onChange={(e) => { setFreeShippingMin(e.target.value); setSuccess(false); }}
-              disabled={pending}
-              className={inputClass}
-            />
-            <p className="text-xs text-[color:var(--ink-900)]/40 mt-1">
-              Orders above this ship free. 0 turns it off.
-            </p>
-          </Field>
-          <Field label="Default parcel weight (g)" htmlFor={`${provider}-parcel-weight`}>
-            <input
-              id={`${provider}-parcel-weight`}
-              type="number"
-              step="1"
-              min="1"
-              value={parcelWeight}
-              onChange={(e) => { setParcelWeight(e.target.value); setSuccess(false); }}
-              disabled={pending}
-              className={inputClass}
-            />
-            <p className="text-xs text-[color:var(--ink-900)]/40 mt-1">
-              Used when a product has no weight set.
-            </p>
-          </Field>
         </div>
-      </fieldset>
-      </details>
+        <details className="group">
+          <summary className="cursor-pointer text-sm font-medium">
+            Fees and default weight (optional)
+          </summary>
+          <div className="mt-4 grid max-w-xl gap-4 sm:grid-cols-2">
+            <Field label="Handling fee" htmlFor={`${provider}-handling-fee`}>
+              <input id={`${provider}-handling-fee`} type="number" step="0.01" min="0" value={handlingFee}
+                onChange={(e) => { setHandlingFee(e.target.value); setSuccess(false); }}
+                disabled={pending} className={inputClass} />
+              <p className="text-xs text-foreground-secondary mt-1">Added to every shipment.</p>
+            </Field>
+            <Field label="Free shipping threshold" htmlFor={`${provider}-free-shipping`}>
+              <input id={`${provider}-free-shipping`} type="number" step="0.01" min="0" value={freeShippingMin}
+                onChange={(e) => { setFreeShippingMin(e.target.value); setSuccess(false); }}
+                disabled={pending} className={inputClass} />
+              <p className="text-xs text-foreground-secondary mt-1">Orders above this ship free. 0 turns it off.</p>
+            </Field>
+            <Field label="Default parcel weight (g)" htmlFor={`${provider}-parcel-weight`}>
+              <input id={`${provider}-parcel-weight`} type="number" step="1" min="1" value={parcelWeight}
+                onChange={(e) => { setParcelWeight(e.target.value); setSuccess(false); }}
+                disabled={pending} className={inputClass} />
+              <p className="text-xs text-foreground-secondary mt-1">Used when a product has no weight set.</p>
+            </Field>
+          </div>
+        </details>
+      </PanelSection>
 
       {error && (
         <div role="alert" className="rounded-md border border-[color:var(--signal)]/30 bg-[color:var(--signal)]/[0.06] px-4 py-2.5 text-sm text-[color:var(--signal)]">
@@ -520,19 +386,15 @@ export function ShippingConfigForm({
             ? isActive
               ? "Easyship connected. Enter a delivery address at checkout to check available rates."
               : "Easyship paused. Your token is saved and shoppers will no longer see these rates."
-            : "Configuration saved."}
+            : "Saved."}
         </div>
       )}
 
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          disabled={pending || ((station || easyship) && warehouses.length === 0) || (!apiKey.trim() && needsKey)}
-          className="rounded-md bg-[color:var(--ink-900)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
-        >
-          {pending ? "Saving..." : easyship && !existing ? "Connect Easyship" : "Save configuration"}
-        </button>
-      </div>
+      <PanelFooter
+        label={existing ? "Save" : "Save and connect"}
+        pending={pending}
+        disabled={((station || easyship) && warehouses.length === 0) || (!apiKey.trim() && needsKey)}
+      />
     </form>
   );
 }

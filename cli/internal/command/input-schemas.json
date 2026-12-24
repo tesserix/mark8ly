@@ -3988,7 +3988,7 @@
     ]
   },
   "shippitConnectRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/shippit_connect.go:22",
+    "source": "services/marketplace-api/internal/handlers/admin/shippit_connect.go:23",
     "fields": [
       {
         "name": "api_key",

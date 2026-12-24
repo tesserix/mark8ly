@@ -209,3 +209,28 @@ func TestShippitQuotesRespectReturnedServiceLevel(t *testing.T) {
 	require.Equal(t, "eParcelExpress", rates[1].CarrierID)
 	require.Equal(t, "30.40", rates[1].Price.StringFixed(2))
 }
+
+func TestShippitVerifyOriginNamesMismatchedFieldsAndAcceptsNumericPostcode(t *testing.T) {
+	merchant := func(body string) *ShippitCarrier {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(body))
+		}))
+		t.Cleanup(server.Close)
+		carrier, err := NewShippitCarrier("synthetic-key", "test", nil)
+		require.NoError(t, err)
+		carrier.baseURL = server.URL
+		return carrier
+	}
+	from := shippitRateRequest().FromAddress
+
+	// Postcode as a JSON number still matches.
+	ok := merchant(`{"response":{"address_1":"1 Example Street","suburb":"Melbourne","state":"VIC","postcode":3000,"country_code":"AU"}}`)
+	require.NoError(t, ok.VerifyOrigin(t.Context(), from))
+
+	bad := merchant(`{"response":{"address_1":"1 Example Street","suburb":"Southbank","state":"Victoria","postcode":"3000","country_code":"AU"}}`)
+	err := bad.VerifyOrigin(t.Context(), from)
+	var mismatch *ShippitAddressMismatch
+	require.ErrorAs(t, err, &mismatch)
+	require.Equal(t, []string{"suburb", "state"}, mismatch.Fields)
+	require.NotContains(t, err.Error(), "Southbank")
+}

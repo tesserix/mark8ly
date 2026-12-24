@@ -37,11 +37,11 @@ func NewShippitCarrier(apiKey, mode string, transport http.RoundTripper) (*Shipp
 }
 
 type shippitMerchant struct {
-	Address  string `json:"address_1"`
-	Suburb   string `json:"suburb"`
-	State    string `json:"state"`
-	Postcode string `json:"postcode"`
-	Country  string `json:"country_code"`
+	Address  string      `json:"address_1"`
+	Suburb   string      `json:"suburb"`
+	State    string      `json:"state"`
+	Postcode shippitText `json:"postcode"`
+	Country  string      `json:"country_code"`
 }
 
 type shippitParcel struct {
@@ -83,11 +83,49 @@ func (c *ShippitCarrier) VerifyOrigin(ctx context.Context, origin Address) error
 		return err
 	}
 	normal := func(s string) string { return strings.ToUpper(strings.Join(strings.Fields(s), " ")) }
-	if normal(merchant.Address) != normal(strings.TrimSpace(origin.Line1+" "+origin.Line2)) ||
-		normal(merchant.Suburb) != normal(origin.City) || normal(merchant.State) != normal(origin.Region) ||
-		merchant.Postcode != origin.PostalCode || normal(merchant.Country) != "AU" {
-		return errors.New("shippit: provider pickup location does not match the selected warehouse")
+	var fields []string
+	if normal(merchant.Address) != normal(strings.TrimSpace(origin.Line1+" "+origin.Line2)) {
+		fields = append(fields, "address")
 	}
+	if normal(merchant.Suburb) != normal(origin.City) {
+		fields = append(fields, "suburb")
+	}
+	if normal(merchant.State) != normal(origin.Region) {
+		fields = append(fields, "state")
+	}
+	if strings.TrimSpace(string(merchant.Postcode)) != origin.PostalCode {
+		fields = append(fields, "postcode")
+	}
+	if normal(merchant.Country) != "AU" {
+		fields = append(fields, "country")
+	}
+	if len(fields) > 0 {
+		return &ShippitAddressMismatch{Fields: fields}
+	}
+	return nil
+}
+
+// ShippitAddressMismatch names which pickup-address fields differ; never the values.
+type ShippitAddressMismatch struct{ Fields []string }
+
+func (e *ShippitAddressMismatch) Error() string {
+	return "shippit: pickup location does not match the selected warehouse (" + strings.Join(e.Fields, ", ") + ")"
+}
+
+// shippitText accepts a JSON string or number (Shippit may send the postcode as either).
+type shippitText string
+
+func (t *shippitText) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) == nil {
+		*t = shippitText(s)
+		return nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(b, &n); err != nil {
+		return err
+	}
+	*t = shippitText(n.String())
 	return nil
 }
 

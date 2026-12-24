@@ -11,6 +11,8 @@ vi.mock("@/app/(admin)/settings/shipping/shippit-actions", () => ({
   enableShippitTracking: vi.fn().mockResolvedValue(false),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("@/components/feedback/Toaster", () => ({ useToast: () => ({ toast: { success: vi.fn(), error: toastError } }) }));
 import { ShippitConnection } from "./ShippitConnection";
 const warehouses = [
   {
@@ -151,4 +153,14 @@ it("allows only an owner to set up tracking for a ready connection", async () =>
   expect(await screen.findByRole("alert")).toHaveTextContent(
     /could not confirm/i,
   );
+});
+
+it("shows the API's reason in a visible alert and a toast", async () => {
+  connect.mockResolvedValue({ ok: false, message: "Shippit's pickup address doesn't match this warehouse (suburb differ)." });
+  render(<ShippitConnection warehouses={warehouses} editable available />);
+  await userEvent.click(screen.getByRole("button", { name: "Set up" }));
+  await userEvent.type(screen.getByLabelText("API key"), "synthetic-only");
+  await userEvent.click(screen.getByRole("button", { name: "Save and connect" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("(suburb differ)");
+  expect(toastError).toHaveBeenCalled();
 });

@@ -25,6 +25,7 @@ import {
   uploadPersonalisationImage,
 } from "@/lib/personalisation-upload";
 import { MockupPreview } from "./MockupPreview";
+import { SelectMenu } from "@/components/forms/SelectMenu";
 import { TextStylePicker } from "./TextStylePicker";
 import { usePersonalisationPreviews } from "./usePersonalisationPreviews";
 import {
@@ -420,22 +421,19 @@ export function PersonalisationForm({
               )}
 
               {field.kind === "select" && (
-                <select
+                <SelectMenu
                   id={field.id}
                   value={answer.optionId ?? ""}
                   aria-invalid={problem ? true : undefined}
                   aria-describedby={describedBy}
-                  onChange={(e) => setAnswer(field.id, { optionId: e.target.value || undefined })}
+                  onChange={(v) => setAnswer(field.id, { optionId: v || undefined })}
+                  placeholder="Choose…"
+                  options={(field.options ?? []).map((o) => ({
+                    value: o.id,
+                    label: o.label + (Number.parseFloat(o.price_delta) > 0 ? ` (+${o.price_delta})` : ""),
+                  }))}
                   className={inputClass}
-                >
-                  <option value="">Choose…</option>
-                  {(field.options ?? []).map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                      {Number.parseFloat(o.price_delta) > 0 ? ` (+${o.price_delta})` : ""}
-                    </option>
-                  ))}
-                </select>
+                />
               )}
 
               {field.kind === "checkbox" && (

@@ -1,8 +1,16 @@
 "use client";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@tesserix/web";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Warehouse } from "@/lib/api/warehouses-api";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { ShippingConfig } from "@/lib/api/settings-api";
 import {
   connectShippit,
@@ -85,21 +93,25 @@ export function ShippitConnection({
     });
   }
   return (
+    // Same layout as the other carriers (ProviderCard): a divided row, not a boxed card.
     <article
       aria-label="Shippit connection"
-      className="rounded-lg border border-border-subtle p-5 space-y-3"
+      className="space-y-3 border-b border-border-subtle py-5 last:border-b-0"
     >
-      <h4 className="font-serif text-xl">Shippit</h4>
-      <p role="status" className="text-sm">
-        {verified
-          ? enabled
-            ? "Connected · staging"
-            : "Verified · fulfilment not enabled"
-          : "Not connected"}
-      </p>
+      <div className="flex items-center gap-3">
+        <h3 className="font-serif text-lg font-medium text-foreground">Shippit</h3>
+        <StatusBadge tone={enabled ? "success" : verified ? "warning" : "neutral"}>
+          <span role="status">
+            {verified
+              ? enabled
+                ? "Connected · staging"
+                : "Verified · fulfilment not enabled"
+              : "Not connected"}
+          </span>
+        </StatusBadge>
+      </div>
       <p className="text-sm text-foreground-secondary">
-        Test Australian delivery rates, labels and tracking with Shippit
-        staging. Live keys and real deliveries are unavailable here.
+        Shippit staging: test rates, labels and tracking. No real deliveries.
       </p>
       {verified ? (
         <div className="rounded-md bg-background-secondary p-4 space-y-2 text-sm">
@@ -113,14 +125,12 @@ export function ShippitConnection({
               {editable && available && (
                 <div className="space-y-2">
                   <p>
-                    Receive tracking updates from Shippit. This adds one webhook
-                    for this store and asks Shippit to omit delivery addresses
-                    and receiver details. Existing webhooks are preserved.
+                    Get tracking updates from Shippit (adds one webhook, without
+                    customer addresses).
                   </p>
                   {tracking === "configured" ? (
                     <p role="status">
-                      Tracking webhook configured. Check a shipment in Orders to
-                      confirm delivery of updates.
+                      Tracking updates are on.
                     </p>
                   ) : (
                     <button
@@ -246,18 +256,15 @@ export function ShippitConnection({
                       >
                         Open Shippit staging
                       </a>{" "}
-                      and sign in to this store’s own merchant account. Use one
-                      Shippit account and key per pickup location.
+                      and sign in. One account per pickup location.
                     </li>
                     <li>
-                      Activate the account, confirm the pickup address and
-                      enable an Australian domestic carrier.
+                      Confirm the pickup address and turn on an Australian carrier.
                     </li>
                     <li>
-                      Check Settings → Integrations → API keys. If you see
-                      Billing Settings, ask Shippit support for staging access
-                      or approved test payment details. Keep live card details
-                      out of staging. Return to API keys after verification.
+                      Find your key in Settings → Integrations → API keys.
+                      Asked for Billing Settings? Ask Shippit support for
+                      staging access; never enter a real card.
                     </li>
                   </ol>
                   <p>
@@ -281,21 +288,21 @@ export function ShippitConnection({
               )}
               {step === 2 && (
                 <>
-                  <label className="block">
-                    Pickup warehouse
-                    <select
-                      className="mt-1 block w-full rounded border p-2"
-                      value={warehouse}
-                      onChange={(e) => setWarehouse(e.target.value)}
-                    >
-                      <option value="">Choose a warehouse</option>
-                      {eligible.map((wh) => (
-                        <option key={wh.id} value={wh.id}>
-                          {wh.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <div className="block space-y-1">
+                    <span id="shippit-warehouse-label">Pickup warehouse</span>
+                    <Select value={warehouse || undefined} onValueChange={setWarehouse}>
+                      <SelectTrigger aria-labelledby="shippit-warehouse-label">
+                        <SelectValue placeholder="Choose a warehouse" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {eligible.map((wh) => (
+                          <SelectItem key={wh.id} value={wh.id}>
+                            {wh.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   {selected && (
                     <p
                       className="rounded bg-background-secondary p-3 ph-no-capture"
@@ -314,8 +321,7 @@ export function ShippitConnection({
                     </p>
                   )}
                   <p>
-                    Check that this matches your Shippit pickup address,
-                    including the suburb, state and postcode.{" "}
+                    Must match your Shippit pickup address.{" "}
                     <a className="underline" href="#warehouses">
                       Review warehouses
                     </a>
@@ -352,19 +358,8 @@ export function ShippitConnection({
                     >
                       Shippit staging
                     </a>
-                    , open Settings → Integrations → API keys. Copy the staging
-                    key for {selected?.name} into the field below and select
-                    Verify and connect.
-                  </p>
-                  <p>
-                    Skip App integrations. The Klaviyo field is for marketing
-                    events. Mark8ly connects directly to the Shippit API and
-                    does not need a Shippit Connect app or CSV import.
-                  </p>
-                  <p>
-                    Mark8ly will verify your pickup address and enable staging
-                    rates and fulfilment for this store. Connecting does not
-                    book a shipment.
+                    , copy the API key for {selected?.name} from Settings →
+                    Integrations → API keys.
                   </p>
                   <label className="block text-sm">
                     Shippit staging API key
@@ -387,8 +382,7 @@ export function ShippitConnection({
                     id="shippit-key-privacy"
                     className="text-xs text-foreground-secondary"
                   >
-                    Sent over HTTPS and stored encrypted. Do not share the key
-                    in chat or support messages.
+                    Stored encrypted. Never share it in chat or support messages.
                   </p>
                   {error && (
                     <p role="alert" className="text-sm">

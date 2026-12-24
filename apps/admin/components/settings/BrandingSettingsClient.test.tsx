@@ -105,6 +105,11 @@ describe("BrandingSettingsClient save", () => {
   });
 });
 
+// Radix Select needs these in jsdom.
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.releasePointerCapture ??= () => {};
+Element.prototype.scrollIntoView ??= () => {};
+
 it("clearing a long-text field sends an empty string so the server clears it", async () => {
   // The API reads null as "leave unchanged", so a cleared field must go as "".
   tabQuery = "tab=seo";
@@ -153,9 +158,10 @@ it("saves announcement alignment without changing the hero or custom CSS", async
       store={{ name: "Bondi", slug: "bondi", countryCode: "AU" }}
     />,
   );
-  const alignment = screen.getByLabelText("Announcement alignment");
-  expect(alignment).toHaveValue("left");
-  await userEvent.selectOptions(alignment, "center");
+  const alignment = screen.getByRole("combobox", { name: "Announcement alignment" });
+  expect(alignment).toHaveTextContent("Left");
+  await userEvent.click(alignment);
+  await userEvent.click(await screen.findByRole("option", { name: "Centre" }));
   await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(updateBrandingAction).toHaveBeenCalledWith({
     homepage_content: { hero, announcement_alignment: "center" },

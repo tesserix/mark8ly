@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { submitSupportTicket } from "./actions";
+import { SelectMenu } from "@/components/forms/SelectMenu";
 
 interface ContactFormProps {
   storeSlug: string;
@@ -21,6 +22,7 @@ export function ContactForm({
   defaultName,
 }: ContactFormProps) {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [priority, setPriority] = useState("medium");
   const [isPending, startTransition] = useTransition();
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -137,17 +139,20 @@ export function ContactForm({
         >
           Priority
         </label>
-        <select
+        <SelectMenu
           id="priority"
           name="priority"
-          defaultValue="medium"
+          value={priority}
+          onChange={setPriority}
+          placeholder="Medium — standard request"
           disabled={disabled}
+          options={[
+            { value: "low", label: "Low — general enquiry" },
+            { value: "medium", label: "Medium — standard request" },
+            { value: "high", label: "High — urgent issue" },
+          ]}
           className="h-11 w-full rounded-[6px] border border-border bg-[color:var(--background-elevated)] px-3 text-sm text-foreground focus-visible:border-[color:var(--moss-700)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--moss-700)]/20 disabled:opacity-60"
-        >
-          <option value="low">Low — general enquiry</option>
-          <option value="medium">Medium — standard request</option>
-          <option value="high">High — urgent issue</option>
-        </select>
+        />
       </div>
 
       <div className="space-y-1.5">

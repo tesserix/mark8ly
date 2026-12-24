@@ -133,9 +133,15 @@ func (c *templateClient) Send(ctx context.Context, template TemplateID, to strin
 		return fmt.Errorf("email: render %s: %w: %w", template, ErrRender, err)
 	}
 
+	name := fromName
+	if template == TemplateNewOrder { // an order is store news, not a bill
+		if s, ok := data["store_name"].(string); ok {
+			name = SafeDisplayName(s)
+		}
+	}
 	msg := Message{
 		From:     c.from,
-		FromName: fromName,
+		FromName: name,
 		To:       strings.TrimSpace(to),
 		Subject:  rendered.Subject,
 		HTMLBody: rendered.HTMLBody,

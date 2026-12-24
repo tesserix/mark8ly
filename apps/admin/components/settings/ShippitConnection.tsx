@@ -10,7 +10,7 @@ import {
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Warehouse } from "@/lib/api/warehouses-api";
-import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ProviderCard, cardPrimaryBtn, cardSecondaryBtn } from "./ProviderCard";
 import type { ShippingConfig } from "@/lib/api/settings-api";
 import {
   connectShippit,
@@ -93,33 +93,28 @@ export function ShippitConnection({
     });
   }
   return (
-    // Same layout as the other carriers (ProviderCard): a divided row, not a boxed card.
-    <article
-      aria-label="Shippit connection"
-      className="space-y-3 border-b border-border-subtle py-5 last:border-b-0"
+    // One carrier pattern: the shared ProviderCard header; setup and the
+    // connected view open in its panel (Set up / Edit), like ShipStation.
+    <ProviderCard
+      providerName="shippit"
+      configured={verified}
+      isActive={Boolean(enabled)}
+      maskedKey=""
+      mode="test"
+      setupLabel="Set up"
+      description={
+        verified
+          ? [
+              (existing?.warehouse_name || selected?.name) && `Pickup: ${existing?.warehouse_name || selected?.name}`,
+              enabled ? "Rates and labels on" : "Fulfilment not enabled",
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "Australian couriers. Staging only on dev."
+      }
     >
-      <div className="flex items-center gap-3">
-        <h3 className="font-serif text-lg font-medium text-foreground">Shippit</h3>
-        <StatusBadge tone={enabled ? "success" : verified ? "warning" : "neutral"}>
-          <span role="status">
-            {verified
-              ? enabled
-                ? "Connected · staging"
-                : "Verified · fulfilment not enabled"
-              : "Not connected"}
-          </span>
-        </StatusBadge>
-      </div>
-      <p className="text-sm text-foreground-secondary">
-        Shippit staging: test rates, labels and tracking. No real deliveries.
-      </p>
       {verified ? (
-        <div className="rounded-md bg-background-secondary p-4 space-y-2 text-sm">
-          {(existing?.warehouse_name || selected?.name) && (
-            <p>
-              Pickup warehouse · {existing?.warehouse_name || selected?.name}
-            </p>
-          )}
+        <div className="space-y-3 text-sm">
           {enabled ? (
             <>
               {editable && available && (
@@ -135,7 +130,7 @@ export function ShippitConnection({
                   ) : (
                     <button
                       type="button"
-                      className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+                      className={cardPrimaryBtn}
                       disabled={pending}
                       onClick={() =>
                         startTransition(async () => {
@@ -212,15 +207,7 @@ export function ShippitConnection({
           )}
         </div>
       ) : (
-        <details
-          className="space-y-4"
-          onToggle={(event) => {
-            if (!event.currentTarget.open) changeStep(1);
-          }}
-        >
-          <summary className="cursor-pointer font-medium focus-visible:outline-2">
-            Set up Shippit
-          </summary>
+        <div className="space-y-4">
           {!editable ? (
             <p>Only the store owner or an admin can connect Shippit.</p>
           ) : !available ? (
@@ -236,7 +223,7 @@ export function ShippitConnection({
             </p>
           ) : (
             <div className="space-y-4 text-sm">
-              <p role="status" className="font-medium">
+              <p role="status" className="text-xs uppercase tracking-[0.08em] text-foreground-tertiary">
                 Step {step} of 3 ·{" "}
                 {step === 1
                   ? "Prepare your account"
@@ -279,7 +266,7 @@ export function ShippitConnection({
                   </p>
                   <button
                     type="button"
-                    className="rounded bg-foreground px-4 py-2 text-background"
+                    className={cardPrimaryBtn}
                     onClick={() => changeStep(2)}
                   >
                     Choose pickup location
@@ -326,14 +313,14 @@ export function ShippitConnection({
                       Review warehouses
                     </a>
                   </p>
-                  <div className="flex gap-4">
-                    <button type="button" onClick={() => changeStep(1)}>
+                  <div className="flex gap-2">
+                    <button type="button" className={cardSecondaryBtn} onClick={() => changeStep(1)}>
                       Back
                     </button>
                     <button
                       type="button"
                       disabled={!selected}
-                      className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+                      className={cardPrimaryBtn}
                       onClick={() => changeStep(3)}
                     >
                       Continue to API key
@@ -391,14 +378,14 @@ export function ShippitConnection({
                   )}
                   <button
                     type="button"
-                    className="mr-4"
+                    className={`${cardSecondaryBtn} mr-2`}
                     disabled={pending}
                     onClick={() => changeStep(2)}
                   >
                     Back
                   </button>
                   <button
-                    className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+                    className={cardPrimaryBtn}
                     type="submit"
                     disabled={pending || !key.trim() || !selected}
                   >
@@ -408,8 +395,8 @@ export function ShippitConnection({
               )}
             </div>
           )}
-        </details>
+        </div>
       )}
-    </article>
+    </ProviderCard>
   );
 }

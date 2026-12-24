@@ -1179,7 +1179,7 @@ func main() {
 		})
 		productHandler := admin.NewProductHandler(productSvc, categoryRepo, log)
 		categoryHandler := admin.NewCategoryHandler(categorySvc, categoryRepo, log)
-		variantHandler := admin.NewVariantHandler(productSvc, log)
+		variantHandler := admin.NewVariantHandler(productSvc, log).WithAudit(auditEmitter)
 		mediaHandler := admin.NewMediaHandler(productSvc, uploader, log)
 		personalisationHandler := admin.NewPersonalisationHandler(productSvc, log)
 

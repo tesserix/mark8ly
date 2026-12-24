@@ -6,6 +6,7 @@
 package admin
 
 import (
+	"github.com/mark8ly/marketplace-api/internal/audit"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -24,7 +25,14 @@ type VariantHandler struct {
 	svc    *product.Service
 	db     *gorm.DB              // used for low-stock crossing pre-read
 	notify *notification.Service // optional — nil-safe
+	audit  *audit.Emitter        // optional — nil-safe
 	logger *slog.Logger
+}
+
+// WithAudit records variant price and stock edits in the audit log (F155).
+func (h *VariantHandler) WithAudit(e *audit.Emitter) *VariantHandler {
+	h.audit = e
+	return h
 }
 
 // NewVariantHandler constructs a VariantHandler.
@@ -89,6 +97,7 @@ func (h *VariantHandler) Patch(c *gin.Context) {
 		}
 	}
 
+	h.audit.Emit(c, audit.Event{Action: "variant.updated", ResourceType: "variant", ResourceID: variantID})
 	c.JSON(http.StatusOK, ToAdminVariantResponse(v))
 }
 

@@ -298,6 +298,8 @@ func (h *WarehousesHandler) Reorder(c *gin.Context) {
 	for _, w := range rows {
 		out = append(out, toWarehouseResponse(w))
 	}
+	// The fill order decides which warehouse ships each order (F155).
+	h.emit(c, "warehouse.reordered", "")
 	c.JSON(http.StatusOK, gin.H{"data": out})
 }
 
@@ -315,6 +317,7 @@ func (h *WarehousesHandler) SetDefault(c *gin.Context) {
 		RespondErr(c, mapWarehouseErr(err, ""), h.logger)
 		return
 	}
+	h.emit(c, "warehouse.default_set", w.ID)
 	c.JSON(http.StatusOK, gin.H{"data": toWarehouseResponse(w)})
 }
 

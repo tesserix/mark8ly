@@ -171,7 +171,7 @@ export function PanelFooter({
   disabled,
   onSave,
 }: {
-  /** Omit when there is nothing to save: the footer is just Close. */
+  /** Omit when there is nothing to save: no footer (the header has Close). */
   label?: string;
   pending?: boolean;
   disabled?: boolean;
@@ -179,12 +179,8 @@ export function PanelFooter({
   onSave?: () => void;
 }) {
   const close = useCloseCard();
-  if (!label)
-    return close ? (
-      <div className="flex justify-end pt-1">
-        <button type="button" className={cardSecondaryBtn} onClick={close}>Close</button>
-      </div>
-    ) : null;
+  // Nothing to save: the card header already has Close, so no footer.
+  if (!label) return null;
   return (
     <div className="flex justify-end gap-2 pt-1">
       {close && (

@@ -4,6 +4,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/feedback/Toaster";
+import { useCloseCard } from "./ProviderCard";
 
 import { ConnectionLine, ModeToggle, PanelFooter, PanelSection } from "./ConnectPanel";
 import { ToggleSwitch } from "./BrandingSettingsClient";
@@ -40,6 +42,8 @@ export function PaymentConfigForm({
 }: PaymentConfigFormProps) {
   const name = provider === "paypal" ? "PayPal" : provider.charAt(0).toUpperCase() + provider.slice(1);
   const router = useRouter();
+  const { toast } = useToast();
+  const closeCard = useCloseCard();
   const [apiKey, setApiKey] = useState(initialApiKey);
   const [secretKey, setSecretKey] = useState("");
   // Webhook secret uses tri-state semantics:
@@ -86,6 +90,8 @@ export function PaymentConfigForm({
       setWebhookSecret("");
       setWebhookSecretTouched(false);
       router.refresh();
+      toast.success(`${name} saved`);
+      closeCard?.();
     });
   }
 

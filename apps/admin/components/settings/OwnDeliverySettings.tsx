@@ -13,7 +13,7 @@ import type {
 import { useToast } from "@/components/feedback/Toaster";
 import type { Warehouse } from "@/lib/api/warehouses-api";
 import { PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
-import { cardPrimaryBtn, cardSecondaryBtn } from "./ProviderCard";
+import { cardPrimaryBtn, cardSecondaryBtn, useCloseCard } from "./ProviderCard";
 import {
   createCourier,
   deleteCourier,
@@ -64,6 +64,7 @@ function OptionsEditor({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const closeCard = useCloseCard();
   const [pending, startTransition] = useTransition();
   const [rows, setRows] = useState<OptionRow[]>(
     settings.options.length > 0
@@ -108,6 +109,7 @@ function OptionsEditor({
       }
       toast.success("Delivery options saved");
       router.refresh();
+      closeCard?.();
     });
   }
 

@@ -683,13 +683,12 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 		shippingTotal = decimal.Zero
 	}
 
-	// Use coupon discount if a coupon was applied, otherwise use client-supplied discount.
-	// Loyalty redemption stacks on top as an additional discount so post-purchase
-	// earn (subtotal − discount_total) excludes the points-paid portion.
-	effectiveDiscount := req.DiscountTotal
-	if couponDiscount.GreaterThan(decimal.Zero) {
-		effectiveDiscount = couponDiscount
-	}
+	// The discount is only what the server validated: the coupon, then
+	// loyalty points stacked on top (so post-purchase earn, subtotal −
+	// discount_total, excludes the points-paid portion). The client's
+	// discount_total is never trusted: anyone could send one equal to the
+	// subtotal and pay only shipping.
+	effectiveDiscount := couponDiscount
 	if loyaltyDiscount.GreaterThan(decimal.Zero) {
 		effectiveDiscount = effectiveDiscount.Add(loyaltyDiscount)
 	}

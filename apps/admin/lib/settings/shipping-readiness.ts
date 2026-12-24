@@ -69,7 +69,7 @@ export function readinessFor(
       code: "inactive",
       message:
         cfg.provider === "shipengine"
-          ? "ShipEngine is paused. Open Edit and select “Check ShipStation account”. Once at least one carrier can quote rates, tick “Active” and save to show ShipEngine at checkout."
+          ? "ShipStation is paused. Open Edit and select “Check ShipStation account”. Once at least one carrier can quote rates, tick “Active” and save to show ShipStation at checkout."
           : "This carrier is inactive, so it is never quoted at checkout. Tick “Active” to enable it.",
     });
   }

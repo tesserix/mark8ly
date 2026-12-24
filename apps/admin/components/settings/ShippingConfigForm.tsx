@@ -198,9 +198,8 @@ export function ShippingConfigForm({
             />
             {provider === "shipengine" && (
               <p id="shipstation-key-help" className="text-xs text-foreground-secondary">
-                Use a ShipStation API V2 key. Test mode requires a sandbox key
-                starting with TEST_ from the ShipStation API dashboard. Live
-                labels can incur postage charges.
+                Your ShipStation API V2 key. In test mode, use a sandbox key
+                starting with TEST_.
               </p>
             )}
             {/* Only send a key when the merchant types one — a blank field
@@ -285,8 +284,7 @@ export function ShippingConfigForm({
           <span className="text-sm text-[color:var(--ink-900)]">
             Active
             <span className="block text-xs text-[color:var(--ink-900)]/40">
-              Only active carriers are quoted at checkout. Untick to pause
-              this carrier without deleting its credentials.
+              Show this courier's rates at checkout.
             </span>
           </span>
         </label>
@@ -376,7 +374,6 @@ export function ShippingConfigForm({
       {station && (
         <section aria-label="ShipStation setup" className="space-y-3 rounded-lg border border-border-subtle p-4 text-sm">
           <h4 className="font-medium">ShipStation account</h4>
-          <p>Check your key, connected carriers and warehouse before saving. Checking does not purchase postage or change your account.</p>
           <button type="button" disabled={pending || !warehouseId || (!apiKey.trim() && needsKey)}
             onClick={() => submit(true)} className="underline underline-offset-4 disabled:opacity-50">
             Check ShipStation account
@@ -402,10 +399,10 @@ export function ShippingConfigForm({
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={publish} disabled={pending || !warehouseId}
               onChange={(e) => setPublish(e.target.checked)} />
-            Create this warehouse in ShipStation when I save. Share the selected location and contact details as the shipping and return address.
+            Create this warehouse in ShipStation as my ship-from and return address
           </label>
           {mode === "live" && <p>Live mode writes to your real ShipStation account. Buying a label uses your postage balance.</p>}
-          <a href="https://docs.shipstation.com/using-shipstation-carriers" target="_blank" rel="noopener noreferrer" className="underline">How to activate carriers in ShipStation</a>
+          <a href="https://docs.shipstation.com/using-shipstation-carriers" target="_blank" rel="noopener noreferrer" className="underline">Set up carriers in ShipStation</a>
         </section>
       )}
 
@@ -456,11 +453,12 @@ export function ShippingConfigForm({
       </fieldset>
       )}
 
-      {/* Fees */}
-      <fieldset className="space-y-4">
-        <legend className="text-sm font-semibold uppercase tracking-[0.12em] text-[color:var(--ink-900)]/50 mb-2">
-          Fees
-        </legend>
+      {/* Fees: optional, so collapsed by default. */}
+      <details className="group">
+        <summary className="cursor-pointer text-sm font-medium text-[color:var(--ink-900)]">
+          Fees and default weight (optional)
+        </summary>
+      <fieldset className="mt-4 space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Handling fee" htmlFor={`${provider}-handling-fee`}>
             <input
@@ -474,7 +472,7 @@ export function ShippingConfigForm({
               className={inputClass}
             />
             <p className="text-xs text-[color:var(--ink-900)]/40 mt-1">
-              A flat fee added to every shipment to cover packaging and processing costs.
+              Added to every shipment.
             </p>
           </Field>
           <Field label="Free shipping threshold" htmlFor={`${provider}-free-shipping`}>
@@ -489,7 +487,7 @@ export function ShippingConfigForm({
               className={inputClass}
             />
             <p className="text-xs text-[color:var(--ink-900)]/40 mt-1">
-              Orders above this amount ship free. Set to 0 to disable.
+              Orders above this ship free. 0 turns it off.
             </p>
           </Field>
           <Field label="Default parcel weight (g)" htmlFor={`${provider}-parcel-weight`}>
@@ -504,13 +502,12 @@ export function ShippingConfigForm({
               className={inputClass}
             />
             <p className="text-xs text-[color:var(--ink-900)]/40 mt-1">
-              Used only when a product has no weight of its own. Carriers price
-              on this, so a wrong value over- or under-charges every such item.
-              Set weights on your products for accurate rates.
+              Used when a product has no weight set.
             </p>
           </Field>
         </div>
       </fieldset>
+      </details>
 
       {error && (
         <div role="alert" className="rounded-md border border-[color:var(--signal)]/30 bg-[color:var(--signal)]/[0.06] px-4 py-2.5 text-sm text-[color:var(--signal)]">

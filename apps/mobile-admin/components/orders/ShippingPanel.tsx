@@ -51,7 +51,7 @@ const ADVANCE_STEPS: Array<{ status: string; label: string }> = [
 
 const KNOWN_CARRIERS = [
   { value: "delhivery", label: "Delhivery" },
-  { value: "shipengine", label: "ShipEngine" },
+  { value: "shipengine", label: "ShipStation" },
   { value: "ninjavan", label: "NinjaVan" },
 ];
 const KNOWN_SERVICES = [

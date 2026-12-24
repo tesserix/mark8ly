@@ -79,9 +79,9 @@ it("labels simulated carrier rates explicitly", () => {
 
 it("identifies the quote source without mislabelling manual or simulated services", () => {
   const rate = { service: "opaque", service_name: "auspost parcel post", provider: "shipengine" };
-  expect(rateLabel(rate)).toBe("Auspost parcel post via ShipEngine");
+  expect(rateLabel(rate)).toBe("Auspost parcel post via ShipStation");
   expect(rateLabel({ ...rate, provider: "mark8ly_mock_shipengine", simulation: true }))
-    .toBe("Simulation · ShipEngine · Auspost parcel post");
+    .toBe("Simulation · ShipStation · Auspost parcel post");
   expect(rateLabel({ ...rate, provider: "own", name: "Local delivery" })).toBe("Local delivery");
 });
 

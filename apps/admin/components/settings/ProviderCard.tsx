@@ -284,7 +284,7 @@ function formatProviderName(provider: string): string {
     paypal: "PayPal",
     // Shipping — carriers for the supported countries
     delhivery: "Delhivery",
-    shipengine: "ShipEngine",
+    shipengine: "ShipStation",
     ninjavan: "Ninja Van",
     // Tax
     taxjar: "TaxJar",

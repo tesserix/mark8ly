@@ -168,7 +168,7 @@ const CATEGORIES: ReadonlyArray<FaqCategory> = [
       {
         question: "What shipping carriers can I use?",
         answer:
-          "Delhivery for domestic shipping within India and ShipEngine for broader coverage — which connects carriers like USPS, UPS, FedEx, and DHL through a single integration. Live rates are calculated at checkout based on the carriers you’ve connected.",
+          "Delhivery for domestic shipping within India, Shippit in Australia, and ShipStation for broader coverage — which connects carriers like USPS, UPS, FedEx, and DHL through a single integration. Live rates are calculated at checkout based on the carriers you’ve connected.",
       },
     ],
   },

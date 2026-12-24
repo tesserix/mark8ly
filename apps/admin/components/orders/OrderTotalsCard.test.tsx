@@ -45,4 +45,16 @@ describe("OrderTotalsCard", () => {
     expect(screen.getByText("Tax")).toBeInTheDocument();
     expect(screen.queryByText(/^Includes/)).toBeNull();
   });
+
+  it("keeps Grand total as the original and adds Net paid after a refund", () => {
+    render(<OrderTotalsCard order={order({ currency_code: "AUD", grand_total: "41.67", refunded_amount: "10.00" })} />);
+    expect(screen.getByText("Net paid")).toBeInTheDocument();
+    expect(screen.getByText("A$31.67")).toBeInTheDocument();
+    expect(screen.getByText("A$41.67")).toBeInTheDocument();
+  });
+
+  it("shows no Net paid line when nothing was refunded", () => {
+    render(<OrderTotalsCard order={order({})} />);
+    expect(screen.queryByText("Net paid")).toBeNull();
+  });
 });

@@ -213,6 +213,22 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
                 </dd>
               </div>
             )}
+            {Number(order.refunded_amount ?? 0) > 0 && (
+              <>
+                <div className="flex justify-between">
+                  <dt className="opacity-60">Refunded</dt>
+                  <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
+                    −{formatPrice(order.refunded_amount!, order.currency_code)}
+                  </dd>
+                </div>
+                <div className="flex justify-between font-medium">
+                  <dt>Net paid</dt>
+                  <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
+                    {formatPrice(String(Math.max(0, Number(order.grand_total) - Number(order.refunded_amount))), order.currency_code)}
+                  </dd>
+                </div>
+              </>
+            )}
           </dl>
         </section>
 

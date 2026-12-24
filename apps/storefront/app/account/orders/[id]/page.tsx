@@ -173,10 +173,10 @@ export default async function AccountOrderPage({ params }: PageProps) {
           <TotalRow label="Shipping" value={order.shipping_total} ccy={order.currency_code} />
           {!order.tax_inclusive && <TotalRow label="Tax" value={order.tax_total} ccy={order.currency_code} />}
           {Number(order.discount_total ?? 0) > 0 && (
-            <TotalRow label="Discount" value={`-${order.discount_total}`} ccy={order.currency_code} />
+            <TotalRow label="Discount" value={order.discount_total!} negative ccy={order.currency_code} />
           )}
           {Number(order.gift_card_total ?? 0) > 0 && (
-            <TotalRow label="Paid by gift card" value={`-${order.gift_card_total}`} ccy={order.currency_code} />
+            <TotalRow label="Paid by gift card" value={order.gift_card_total!} negative ccy={order.currency_code} />
           )}
           <div className="mt-2 flex justify-between border-t border-[color:var(--storefront-text,var(--ink-900))]/10 pt-2 text-base font-medium">
             <dt>Total</dt>
@@ -200,6 +200,13 @@ export default async function AccountOrderPage({ params }: PageProps) {
                 −{formatCurrency(order.refunded_amount, order.currency_code)}
               </dd>
             </div>
+          )}
+          {order.refunded_amount && Number(order.refunded_amount) > 0 && (
+            <TotalRow
+              label="Net paid"
+              value={String(Math.max(0, Number(order.grand_total) - Number(order.refunded_amount)))}
+              ccy={order.currency_code}
+            />
           )}
         </dl>
       </section>
@@ -324,12 +331,12 @@ function OrderItemRow({ item }: { item: OrderItem }) {
   );
 }
 
-function TotalRow({ label, value, ccy }: { label: string; value: string; ccy: string }) {
+function TotalRow({ label, value, ccy, negative }: { label: string; value: string; ccy: string; negative?: boolean }) {
   return (
     <div className="flex justify-between">
       <dt className="opacity-70">{label}</dt>
       <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
-        {formatCurrency(value, ccy)}
+        {negative ? "−" : ""}{formatCurrency(value, ccy)}
       </dd>
     </div>
   );

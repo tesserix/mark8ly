@@ -227,7 +227,7 @@ describe("PersonalisationEditor", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /add personalisation/i }));
     fireEvent.click(screen.getByRole("radio", { name: /choice/i }));
-    fireEvent.change(screen.getByPlaceholderText(/upload your photo/i), {
+    fireEvent.change(screen.getByPlaceholderText("Choose a finish"), {
       target: { value: "Finish" },
     });
     expect(screen.getByRole("button", { name: /add field/i })).toBeDisabled();
@@ -275,5 +275,16 @@ describe("fieldSummary", () => {
         "INR",
       ),
     ).toBe("adds INR 4.00");
+  });
+  it("shows example label and help text that match the chosen kind", () => {
+    render(
+      <PersonalisationEditor storeId="s1" productId="p1" currencyCode="AUD" initialFields={[]} {...noopDeps()} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /add personalisation/i }));
+    expect(screen.getByPlaceholderText("Upload your photo")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /short text/i }));
+    expect(screen.getByPlaceholderText("Name to engrave")).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Upload your photo")).toBeNull();
+    expect(screen.queryByPlaceholderText(/well-lit photo/)).toBeNull();
   });
 });

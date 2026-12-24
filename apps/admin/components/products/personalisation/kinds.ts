@@ -11,6 +11,15 @@ import type {
   PersonalisationKind,
 } from "@/lib/api/marketplace-api";
 
+/** Example label and help text for each kind, shown as placeholders. */
+export const KIND_EXAMPLES: Record<PersonalisationKind, { label: string; help: string }> = {
+  image: { label: "Upload your photo", help: "A clear, well-lit photo works best." },
+  text: { label: "Name to engrave", help: "Up to 20 characters." },
+  textarea: { label: "Your gift message", help: "We print it exactly as written." },
+  select: { label: "Choose a finish", help: "Gloss is shinier; matte hides fingerprints." },
+  checkbox: { label: "Add gift wrap", help: "Wrapped in recycled paper." },
+};
+
 export const KIND_CHOICES: ReadonlyArray<{
   value: PersonalisationKind;
   label: string;

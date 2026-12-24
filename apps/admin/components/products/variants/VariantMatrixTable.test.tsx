@@ -134,4 +134,13 @@ describe("VariantMatrixTable", () => {
     fireEvent.blur(input);
     expect(onPatch).toHaveBeenCalledWith("Red|M", { stock: 42 });
   });
+  it("warns when every variant has no stock", () => {
+    const empty = variants.map((v) => ({ ...v, stock: 0 }));
+    const { rerender } = render(
+      <VariantMatrixTable variants={empty} currencyCode="AUD" media={media} onPatch={() => {}} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/0 in stock/);
+    rerender(<VariantMatrixTable variants={variants} currencyCode="AUD" media={media} onPatch={() => {}} />);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });

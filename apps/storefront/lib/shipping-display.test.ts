@@ -113,3 +113,14 @@ it("names manual delivery in mixed checkout and distinguishes free from invalid 
   expect(isFreeRate({price:"0.01"})).toBe(false);
   expect(isFreeRate({price:"0oops"})).toBe(false);
 });
+
+it("shows a speed-grouped option by speed, with days and courier underneath", () => {
+  const std = { provider: "shippit", carrier: "AramexAuNz", service: "x", service_name: "standard", tier: "standard" as const, name: "Standard", estimated_days: 3 };
+  expect(rateLabel(std)).toBe("Standard");
+  expect(rateEstimate(std)).toBe("3 business days · Aramex");
+  const exp = { provider: "shipengine", carrier: "aramex_au", service: "y", service_name: "Aramex AU · Priority", tier: "express" as const, name: "Express", estimated_days: 0 };
+  expect(rateLabel(exp)).toBe("Express");
+  expect(rateEstimate(exp)).toBe("Aramex AU");
+  expect(rateEstimate({ ...exp, estimated_days: 1 })).toBe("Next business day · Aramex AU");
+  expect(rateEstimate({ estimated_days: 2 })).toBe("Est. 2 business days");
+});

@@ -40,8 +40,10 @@ export function rateLabel(rate: {
   service_name?: string;
   simulation?: boolean;
   provider?: string;
+  tier?: string;
 }): string {
   const label = rate.name || humanizeService(rate.service_name || rate.service);
+  if (rate.tier && rate.name) return rate.simulation ? `Simulation · ${rate.name}` : rate.name;
   if (rate.provider === "mark8ly_mock_shiprocket") return `Simulation · Shiprocket · ${label}`;
   if (rate.provider === "easyship") return rate.name || rate.service_name || "Delivery";
   if (rate.provider === "shippit") {
@@ -55,10 +57,22 @@ export function rateLabel(rate: {
 export function rateEstimate(rate: {
   estimate?: string;
   estimated_days?: number;
+  tier?: string;
+  provider?: string;
+  carrier?: string;
+  service_name?: string;
 }): string | null {
   if (rate.estimate) return rate.estimate;
   const d = rate.estimated_days ?? 0;
-  return d > 0 ? `Est. ${d} business day${d !== 1 ? "s" : ""}` : null;
+  if (!rate.tier) return d > 0 ? `Est. ${d} business day${d !== 1 ? "s" : ""}` : null;
+  const days = d > 0 ? (d === 1 ? "Next business day" : `${d} business days`) : null;
+  // Grouped by speed: say which courier carries it, under the speed.
+  const courier = rate.provider === "shippit"
+    ? customerCarrier(rate.carrier || "")
+    : rate.service_name?.includes(" · ")
+      ? rate.service_name.split(" · ")[0]!
+      : customerCarrier(rate.carrier || "");
+  return [days, courier].filter(Boolean).join(" · ") || null;
 }
 
 export function trackingHref(shipment: {

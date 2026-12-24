@@ -400,7 +400,7 @@ export default function CheckoutPage() {
     });
     if (signal.aborted) return;
     setShippingRates(rates);
-    if (rates.length === 1) setSelectedShipping(rates[0]!.service);
+    if (rates.length === 1 || rates[0]?.tier) setSelectedShipping(rates[0]!.service);
     setLoadingRates(false);
     // fallbackWeightGrams is derived from shippingOptions, which loads
     // asynchronously after mount. Without it here, fetchRates kept the

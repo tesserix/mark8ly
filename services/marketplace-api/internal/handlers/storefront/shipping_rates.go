@@ -154,6 +154,9 @@ type shippingRateResponse struct {
 	International bool   `json:"international,omitempty"`
 	Simulation    bool   `json:"simulation,omitempty"`
 	ServiceName   string `json:"service_name,omitempty"`
+	// Tier is "standard", "express" or "overnight" when carrier quotes are
+	// grouped by speed; Name then holds the shopper-facing label.
+	Tier          string `json:"tier,omitempty"`
 	Service       string `json:"service"`
 	Carrier       string `json:"carrier"`
 	Price         string `json:"price"`
@@ -359,7 +362,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal", "message": "Unable to load shipping connections."})
 		return
 	}
-	result := ownRates
+	var carrierRates []shippingRateResponse
 	successes, attempts := 0, 0
 	for _, cfg := range configs {
 		if !strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode) && cfg.Provider != "easyship" {
@@ -380,8 +383,9 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 		for i := range rates {
 			rates[i].International = !strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode)
 		}
-		result = append(result, rates...)
+		carrierRates = append(carrierRates, rates...)
 	}
+	result := append(ownRates, groupBySpeed(carrierRates)...)
 	if attempts > 0 && successes == 0 && len(result) == 0 {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "shipping_unavailable", "message": "Shipping rates are temporarily unavailable."})
 		return

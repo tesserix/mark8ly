@@ -123,8 +123,17 @@ func (s *Service) Bootstrap(ctx context.Context, in BootstrapInput) (*StoreSubsc
 		return nil, apperrors.ValidationFailed("store_id", "store_id is required")
 	}
 	// Idempotency — return the existing row if one is already in place.
+	email := strings.ToLower(strings.TrimSpace(in.Email))
 	existing, err := s.repo.GetByStoreID(ctx, s.db, in.TenantID, in.StoreID)
 	if err == nil {
+		// A row created before the email was saved here has none; every
+		// merchant email skips a store without one (F170).
+		if existing.Email == nil && email != "" {
+			existing.Email = &email
+			if uerr := s.repo.Update(ctx, s.db, existing); uerr != nil {
+				return nil, fmt.Errorf("bootstrap: save billing email: %w", uerr)
+			}
+		}
 		return existing, nil
 	}
 	if ae, ok := err.(*apperrors.Error); !ok || ae.Code != apperrors.CodeNotFound {
@@ -153,6 +162,12 @@ func (s *Service) Bootstrap(ctx context.Context, in BootstrapInput) (*StoreSubsc
 		// and `trialing → active (card added)` is where the deferred-charge
 		// flow takes them next.
 		Status: StatusTrialing,
+	}
+	// The signup email is the merchant's address until Stripe says
+	// otherwise (customer.updated overwrites it). Without it new-order and
+	// other merchant emails were silently skipped (F170).
+	if email != "" {
+		row.Email = &email
 	}
 	if cur := strings.ToLower(strings.TrimSpace(in.BillingCurrency)); cur != "" {
 		row.BillingCurrency = &cur

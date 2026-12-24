@@ -4,8 +4,8 @@ import { SectionsRenderer } from "@/components/homepage/SectionsRenderer";
 import { defaultCompactContent } from "./CompactLayout.defaults";
 import { resolveLayoutContent, type LayoutProps } from "./shared";
 
-export function CompactLayout({ store, theme, content }: LayoutProps) {
-  const resolved = resolveLayoutContent(content, defaultCompactContent(store));
+export function CompactLayout({ store, theme, content, pageSlugs }: LayoutProps) {
+  const resolved = resolveLayoutContent(content, defaultCompactContent(store), pageSlugs);
   return (
     <article className="space-y-10">
       <HeroSection hero={resolved.hero} theme={theme} fallbackHeading={store.name} />

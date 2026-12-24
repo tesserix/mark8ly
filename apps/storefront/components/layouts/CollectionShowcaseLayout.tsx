@@ -9,8 +9,8 @@ import { resolveLayoutContent, type LayoutProps } from "./shared";
  * product grid. Suits merchants with a strong taxonomy (home goods,
  * apparel with clear collections, beauty with product families).
  */
-export function CollectionShowcaseLayout({ store, theme, content }: LayoutProps) {
-  const resolved = resolveLayoutContent(content, defaultCollectionShowcaseContent(store));
+export function CollectionShowcaseLayout({ store, theme, content, pageSlugs }: LayoutProps) {
+  const resolved = resolveLayoutContent(content, defaultCollectionShowcaseContent(store), pageSlugs);
   return (
     <article className="space-y-14">
       <HeroSection hero={resolved.hero} theme={theme} fallbackHeading={store.name} />

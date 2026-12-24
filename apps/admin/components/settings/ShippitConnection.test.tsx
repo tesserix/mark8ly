@@ -32,21 +32,9 @@ describe("Shippit manual connection", () => {
       screen.getByRole("link", { name: "Open Shippit staging" }),
     ).toHaveAttribute("href", "https://app.staging.shippit.com/");
     expect(
-      screen.getByRole("link", { name: "Shippit API key guide" }),
-    ).toHaveAttribute(
-      "href",
-      "https://developer.shippit.com/dev_guide/using_apis/authentication.html",
-    );
-    expect(
       screen.getByText(/one account per pickup location/i),
     ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Choose pickup location" }),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Continue to API key" }),
-    );
-    const key = screen.getByLabelText("Shippit staging API key");
+    const key = screen.getByLabelText("API key");
     expect(key).toHaveAttribute("type", "password");
     expect(key).toHaveAttribute("autocomplete", "off");
   });
@@ -57,16 +45,10 @@ describe("Shippit manual connection", () => {
     });
     render(<ShippitConnection warehouses={warehouses} editable available />);
     await userEvent.click(screen.getByRole("button", { name: "Set up" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Choose pickup location" }),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Continue to API key" }),
-    );
-    const input = screen.getByLabelText("Shippit staging API key");
+    const input = screen.getByLabelText("API key");
     await userEvent.type(input, "synthetic-private-key");
     await userEvent.click(
-      screen.getByRole("button", { name: "Verify and connect" }),
+      screen.getByRole("button", { name: "Save and connect" }),
     );
     await waitFor(() =>
       expect(connect).toHaveBeenCalledWith({
@@ -103,7 +85,7 @@ describe("Shippit manual connection", () => {
       screen.getByText(/Fulfilment not enabled/),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Verify and connect" }),
+      screen.queryByRole("button", { name: "Save and connect" }),
     ).not.toBeInTheDocument();
   });
 });
@@ -116,27 +98,20 @@ it("guides owners through staging, matching a pickup location and checking check
     screen.getByRole("link", { name: "Open Shippit staging" }),
   ).toHaveAttribute("href", "https://app.staging.shippit.com/");
   expect(screen.getByText(/Billing Settings/)).toBeInTheDocument();
-  expect(screen.queryByLabelText("Shippit staging API key")).toBeNull();
-  await userEvent.click(
-    screen.getByRole("button", { name: "Choose pickup location" }),
-  );
   expect(screen.getByText(/1 Example Street/)).toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole("button", { name: "Continue to API key" }),
-  );
   expect(
     screen.getByText(/Settings → Integrations → API keys/),
   ).toBeInTheDocument();
   await userEvent.type(
-    screen.getByLabelText("Shippit staging API key"),
+    screen.getByLabelText("API key"),
     "synthetic-only",
   );
   await userEvent.click(
-    screen.getByRole("button", { name: "Verify and connect" }),
+    screen.getByRole("button", { name: "Save and connect" }),
   );
   expect(await screen.findByText(/Rates and labels on/)).toBeInTheDocument();
   expect(screen.getByText(/test order/i)).toBeInTheDocument();
-  expect(screen.queryByLabelText("Shippit staging API key")).toBeNull();
+  expect(screen.queryByLabelText("API key")).toBeNull();
   expect(refresh).toHaveBeenCalledOnce();
 });
 
@@ -146,7 +121,7 @@ it("keeps the key field unavailable without an Australian pickup warehouse", asy
   expect(
     screen.getByRole("link", { name: "Add an Australian warehouse" }),
   ).toHaveAttribute("href", "#warehouses");
-  expect(screen.queryByLabelText("Shippit staging API key")).toBeNull();
+  expect(screen.queryByLabelText("API key")).toBeNull();
 });
 
 it("allows only an owner to set up tracking for a ready connection", async () => {

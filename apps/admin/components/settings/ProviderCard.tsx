@@ -5,7 +5,7 @@
 // mode badge, and action buttons. Accepts a children slot for the
 // inline configuration form that expands on "Configure".
 
-import { useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
 import { AlertDialog } from "@tesserix/web";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 
@@ -18,6 +18,10 @@ export const cardPrimaryBtn =
   "rounded-md bg-[color:var(--ink-900)] px-3 py-1.5 text-sm font-medium text-[color:var(--primary-foreground)] transition-colors hover:bg-[color:var(--moss-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40";
 export const cardSecondaryBtn =
   "rounded-md border border-[color:var(--ink-900)]/10 px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-[color:var(--ink-900)]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40";
+
+const CloseCard = createContext<(() => void) | null>(null);
+/** Inside a card's panel: closes the card (the panel's Cancel button). */
+export const useCloseCard = () => useContext(CloseCard);
 
 interface ProviderCardProps {
   initiallyExpanded?: boolean;
@@ -249,7 +253,7 @@ export function ProviderCard({
         <div className="overflow-hidden">
           {expanded && (
             <div className="border-t border-border-subtle px-1 pb-5 pt-5">
-              {children}
+              <CloseCard.Provider value={() => setExpanded(false)}>{children}</CloseCard.Provider>
             </div>
           )}
         </div>

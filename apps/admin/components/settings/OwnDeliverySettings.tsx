@@ -11,6 +11,9 @@ import type {
   DeliverySettings,
 } from "@/lib/api/delivery-api";
 import { useToast } from "@/components/feedback/Toaster";
+import type { Warehouse } from "@/lib/api/warehouses-api";
+import { PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
+import { cardPrimaryBtn, cardSecondaryBtn } from "./ProviderCard";
 import {
   createCourier,
   deleteCourier,
@@ -23,10 +26,9 @@ const MAX_OPTIONS = 5;
 const inputClass =
   "w-full rounded-md border border-[color:var(--ink-900)]/10 bg-[color:var(--paper-200)] px-3 py-2 text-sm text-[color:var(--ink-900)] placeholder:text-[color:var(--ink-900)]/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:opacity-50";
 const labelClass = "mb-1.5 block text-sm text-[color:var(--ink-900)]/70";
-const primaryBtn =
-  "rounded-md bg-[color:var(--ink-900)] px-4 py-2 text-sm font-medium text-[color:var(--primary-foreground)] transition-colors hover:bg-[color:var(--moss-700)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40";
-const secondaryBtn =
-  "rounded-md border border-[color:var(--ink-900)]/10 px-4 py-2 text-sm font-medium text-[color:var(--ink-900)]/70 transition-colors hover:bg-[color:var(--ink-900)]/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40";
+// Same two button styles as every carrier card.
+const primaryBtn = cardPrimaryBtn;
+const secondaryBtn = cardSecondaryBtn;
 
 function ErrorBox({ message }: { message: string | null }) {
   return (
@@ -110,13 +112,8 @@ function OptionsEditor({
   }
 
   return (
-    <section className="space-y-4" aria-labelledby="own-options-h">
-      <h4 id="own-options-h" className="text-sm font-medium text-foreground">
-        Delivery options
-      </h4>
-      <p className="text-sm text-foreground-secondary">
-        Shoppers see each option you turn on. Fee 0 means free delivery.
-      </p>
+    <>
+    <PanelSection title="At checkout" hint="Shoppers see each option you turn on. Price 0 means free.">
       {rows.map((r, i) => (
         <div
           key={r.id ?? i}
@@ -178,11 +175,10 @@ function OptionsEditor({
         </p>
       </div>
 
+    </PanelSection>
       <ErrorBox message={error} />
-      <button type="button" className={primaryBtn} disabled={!editable || pending} onClick={save}>
-        {pending ? "Saving..." : "Save options"}
-      </button>
-    </section>
+      <PanelFooter label="Save" pending={pending} disabled={!editable} onSave={save} />
+    </>
   );
 }
 
@@ -302,15 +298,7 @@ function CouriersEditor({
 }) {
   const [adding, setAdding] = useState(false);
   return (
-    <section className="space-y-4" aria-labelledby="own-couriers-h">
-      <div className="space-y-1">
-        <h3 id="own-couriers-h" className="font-serif text-lg text-[color:var(--ink-900)]">
-          Your couriers
-        </h3>
-        <p className="text-sm text-[color:var(--ink-900)]/60">
-          Pick one when you mark an order shipped. The tracking link is optional.
-        </p>
-      </div>
+    <PanelSection title="Couriers you use" hint="Picked when you mark an order shipped. The tracking link is optional.">
       {couriers.map((c) => (
         <CourierForm key={c.id} courier={c} editable={editable} />
       ))}
@@ -321,7 +309,7 @@ function CouriersEditor({
           Add courier
         </button>
       )}
-    </section>
+    </PanelSection>
   );
 }
 
@@ -329,14 +317,17 @@ export function OwnDeliverySettings({
   hasActiveCourier = false,
   settings,
   editable,
+  warehouses,
 }: {
   settings: DeliverySettings;
   editable: boolean;
   hasActiveCourier?: boolean;
+  /** Shown read-only under "Ships from" when given. */
+  warehouses?: Warehouse[];
 }) {
   const enabledCount = settings.options.filter((o) => o.enabled).length;
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       {enabledCount === 0 && !hasActiveCourier && (
         <div
           role="status"
@@ -345,13 +336,22 @@ export function OwnDeliverySettings({
           Buyers can&apos;t check out until at least one option is on.
         </div>
       )}
+      {warehouses && (
+        <PanelSection title="Ships from" hint="Where your courier collects.">
+          {warehouses.length > 1 ? (
+            <p className="text-sm">{warehouses.map((w) => w.name).join(", ")}</p>
+          ) : (
+            <ShipsFrom id="own-warehouse" warehouses={warehouses} value="" onChange={() => {}} />
+          )}
+        </PanelSection>
+      )}
+      <CouriersEditor couriers={settings.couriers} editable={editable} />
       {/* key remounts after router.refresh() so rows pick up server-assigned ids */}
       <OptionsEditor
         key={JSON.stringify([settings.options, settings.free_shipping_min])}
         settings={settings}
         editable={editable}
       />
-      <CouriersEditor couriers={settings.couriers} editable={editable} />
     </div>
   );
 }

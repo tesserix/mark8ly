@@ -182,7 +182,7 @@ export function ShippingSettingsClient({
           description={COURIERS[OWN]!.line}
         >
           {delivery ? (
-            <OwnDeliverySettings settings={delivery} editable={editable} hasActiveCourier={activeCourier} />
+            <OwnDeliverySettings settings={delivery} editable={editable} hasActiveCourier={activeCourier} warehouses={warehouses} />
           ) : (
             <p role="alert">Delivery settings could not be loaded. Refresh the page.</p>
           )}

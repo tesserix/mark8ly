@@ -193,8 +193,11 @@ func TestGetRates_CarrierModeOffersManualAndCourierOptions(t *testing.T) {
 	require.Equal(t, "Standard", service)
 	require.Equal(t, "delhivery", data[1]["carrier"])
 	require.Equal(t, "5.00", data[1]["price"])
-	_, hasName := data[1]["name"]
-	require.False(t, hasName, "carrier rows carry no own-option name")
+	// Courier quotes are shown by speed; the seller's own options are not grouped.
+	require.Equal(t, "standard", data[1]["tier"])
+	require.Equal(t, "Standard", data[1]["name"])
+	_, ownTier := data[0]["tier"]
+	require.False(t, ownTier, "own options keep the seller's name")
 }
 
 // The rates endpoint shows the price checkout will charge: free once the

@@ -89,6 +89,8 @@ export interface ShippingRate {
   provider?: string;
   simulation?: boolean;
   service_name?: string;
+  /** Set when carrier quotes are grouped by speed; `name` is then Standard/Express/Overnight. */
+  tier?: "standard" | "express" | "overnight";
   service: string;
   carrier: string;
   price: string;

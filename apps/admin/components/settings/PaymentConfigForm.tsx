@@ -1,18 +1,13 @@
 "use client";
 
-// PaymentConfigForm — inline form for configuring a payment provider.
-// Rendered inside ProviderCard's children slot when expanded.
+// PaymentConfigForm: Account → Webhook → At checkout, then Cancel · Save (see ConnectPanel).
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@tesserix/web";
 
+import { ConnectionLine, ModeToggle, PanelFooter, PanelSection } from "./ConnectPanel";
+import { ToggleSwitch } from "./BrandingSettingsClient";
+import { RazorpayGuide } from "./RazorpayGuide";
 import { savePaymentConfig } from "@/app/(admin)/settings/payments/actions";
 import { trackEvent } from "@/lib/analytics";
 import { checkRazorpayKeyId, checkRazorpayKeySecret } from "@/lib/settings/razorpay-keys";
@@ -27,6 +22,10 @@ interface PaymentConfigFormProps {
   // for this provider. Controls the help text on the field — "keep
   // existing" vs "optional, falls back to API secret".
   hasWebhookSecret?: boolean;
+  /** A config is already saved: the footer says Save, not Save and connect. */
+  configured?: boolean;
+  /** Razorpay: the webhook URL its guide asks the seller to paste. */
+  webhookUrl?: string;
 }
 
 export function PaymentConfigForm({
@@ -36,7 +35,10 @@ export function PaymentConfigForm({
   initialMode = "test",
   initialIsActive = false,
   hasWebhookSecret = false,
+  configured = false,
+  webhookUrl,
 }: PaymentConfigFormProps) {
+  const name = provider === "paypal" ? "PayPal" : provider.charAt(0).toUpperCase() + provider.slice(1);
   const router = useRouter();
   const [apiKey, setApiKey] = useState(initialApiKey);
   const [secretKey, setSecretKey] = useState("");
@@ -89,6 +91,8 @@ export function PaymentConfigForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      <PanelSection title="Account" hint={`Your own ${name} account and keys.`}>
+        {isRazorpay && webhookUrl && <RazorpayGuide webhookUrl={webhookUrl} part="account" />}
       {/* Stripe has only ONE non-webhook secret (the "Secret key", sk_…),
           and the REST API explicitly rejects publishable keys (pk_…).
           So we relabel the API key field as "Secret API key" and hide
@@ -161,6 +165,16 @@ export function PaymentConfigForm({
         </div>
       )}
 
+        <ModeToggle
+          value={mode}
+          disabled={pending || Boolean(fixedMode)}
+          onChange={(value) => { setMode(value); setSuccess(false); }}
+          hint={fixedMode ? "Set by Mark8ly for your store." : mode === "live" ? "Live takes real payments." : undefined}
+        />
+        <ConnectionLine>Checked when you save. Use Test connection on the card any time after.</ConnectionLine>
+      </PanelSection>
+      <PanelSection title="Webhook" hint="So paid orders are recorded even if the shopper closes the page.">
+        {isRazorpay && webhookUrl && <RazorpayGuide webhookUrl={webhookUrl} part="webhook" />}
       <FieldGroup
         label="Webhook signing secret"
         htmlFor={`${provider}-webhook-secret`}
@@ -184,38 +198,21 @@ export function PaymentConfigForm({
         </p>
       </FieldGroup>
 
-      <div className="flex items-center gap-6">
-        <FieldGroup label="Mode" htmlFor={`${provider}-mode`}>
-          <Select
-            value={mode}
-            onValueChange={(value) => {
-              setMode(value as "test" | "live");
-              setSuccess(false);
-            }}
-            disabled={pending || Boolean(fixedMode)}
-          >
-            <SelectTrigger id={`${provider}-mode`} className="w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="test">Test mode</SelectItem>
-              <SelectItem value="live">Live mode</SelectItem>
-            </SelectContent>
-          </Select>
-        </FieldGroup>
-
-        <label className="flex items-center gap-2 cursor-pointer select-none pt-5">
-          <input
-            type="checkbox"
+      </PanelSection>
+      <PanelSection title="At checkout" hint="What shoppers see.">
+        <div className="flex items-start gap-3">
+          <ToggleSwitch
+            label={`Take payments with ${name}`}
             checked={isActive}
-            onChange={(e) => { setIsActive(e.target.checked); setSuccess(false); }}
+            onChange={(v) => { setIsActive(v); setSuccess(false); }}
             disabled={pending}
-            className="h-4 w-4 rounded border-[color:var(--ink-900)]/20 text-[color:var(--moss-700)] focus:ring-[color:var(--moss-700)]"
           />
-          <span className="text-sm text-[color:var(--ink-900)]">Active</span>
-        </label>
-      </div>
-
+          <div className="text-sm">
+            <p className="font-medium">Take payments with {name}</p>
+            <p className="text-xs text-foreground-secondary">Turn off to pause without removing the keys.</p>
+          </div>
+        </div>
+      </PanelSection>
       {error && (
         <div
           role="alert"
@@ -233,15 +230,11 @@ export function PaymentConfigForm({
         </div>
       )}
 
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          disabled={pending || !apiKey.trim() || Boolean(keyIdProblem || keySecretProblem)}
-          className="rounded-md bg-[color:var(--ink-900)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
-        >
-          {pending ? "Saving..." : "Save configuration"}
-        </button>
-      </div>
+      <PanelFooter
+        label={configured ? "Save" : "Save and connect"}
+        pending={pending}
+        disabled={!apiKey.trim() || Boolean(keyIdProblem || keySecretProblem)}
+      />
     </form>
   );
 }

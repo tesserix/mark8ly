@@ -16,8 +16,14 @@ import type {
   TaxConfig,
 } from "@/lib/api/settings-api";
 import { ProviderCard } from "./ProviderCard";
+
+// One line under each closed card before it is connected.
+const PROVIDER_LINES: Record<string, string> = {
+  stripe: "Cards, Apple Pay and Google Pay, paid into your Stripe account.",
+  razorpay: "UPI, cards and netbanking across India.",
+  paypal: "PayPal balance and cards, paid into your PayPal account.",
+};
 import { PaymentConfigForm } from "./PaymentConfigForm";
-import { RazorpayGuide } from "./RazorpayGuide";
 import { StripeConnectPanel } from "./StripeConnectPanel";
 import { paymentReadinessFor } from "@/lib/settings/payments-readiness";
 import { TaxJarConfigForm } from "./TaxJarConfigForm";
@@ -77,6 +83,8 @@ export function PaymentSettingsClient({
                 initialMode={cfg?.mode}
                 initialIsActive={cfg?.is_active ?? false}
                 hasWebhookSecret={Boolean(cfg?.webhook_secret)}
+                configured={configured}
+                webhookUrl={provider === "razorpay" ? razorpayWebhookUrl : undefined}
               />
             );
             const returned = guided && editable && (outcome === "connected" || outcome === "failed");
@@ -89,10 +97,31 @@ export function PaymentSettingsClient({
               <ProviderCard
                 key={returned ? provider + outcome : provider}
                 initiallyExpanded={returned}
-                setupLabel={guided && editable ? "Set up Stripe" : undefined}
+                setupLabel="Set up"
                 providerName={provider}
                 isActive={cfg?.is_active ?? false}
-                maskedKey={cfg?.api_key ?? ""}
+                maskedKey=""
+                description={
+                  cfg
+                    ? cfg.connection === "connect"
+                      ? cfg.stripe_account_id
+                      : [cfg.api_key, cfg.webhook_secret ? "Webhook set" : "No webhook secret"].filter(Boolean).join(" · ")
+                    : PROVIDER_LINES[provider]
+                }
+                status={
+                  !cfg ? undefined : cfg.connection === "connect" && !cfg.is_active ? (
+                    <StatusBadge tone="warning">Reconnect needed</StatusBadge>
+                  ) : blockers.length > 0 ? (
+                    <StatusBadge tone="warning">Needs attention</StatusBadge>
+                  ) : !cfg.is_active ? (
+                    <>
+                      <StatusBadge tone="neutral">Paused</StatusBadge>
+                      <StatusBadge tone={cfg.mode === "live" ? "success" : "warning"}>
+                        {cfg.mode === "live" ? "Live mode" : "Test mode"}
+                      </StatusBadge>
+                    </>
+                  ) : undefined
+                }
                 mode={cfg?.mode ?? "test"}
                 configured={configured}
                 onRemove={
@@ -155,15 +184,21 @@ export function PaymentSettingsClient({
               >
                 {editable ? (
                   <>
-                  {provider === "razorpay" && !cfg?.is_active && razorpayWebhookUrl && (
-                    <RazorpayGuide webhookUrl={razorpayWebhookUrl} />
-                  )}
-                  {guided && <StripeConnectPanel key={cfg?.stripe_account_id} config={cfg} />}
-                  {!guided ? form : cfg?.connection !== "connect" && (
-                    <details>
-                      <summary className="mb-3 cursor-pointer text-sm font-medium">Advanced · Configure API keys</summary>
-                      {form}
-                    </details>
+                  {guided ? (
+                    <StripeConnectPanel
+                      key={cfg?.stripe_account_id}
+                      config={cfg}
+                      advanced={
+                        cfg?.connection !== "connect" && (
+                          <details>
+                            <summary className="cursor-pointer text-sm font-medium">Use API keys instead (advanced)</summary>
+                            <div className="mt-4">{form}</div>
+                          </details>
+                        )
+                      }
+                    />
+                  ) : (
+                    form
                   )}
                   </>
                 ) : (

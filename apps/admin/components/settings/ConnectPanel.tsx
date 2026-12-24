@@ -161,13 +161,20 @@ export function PanelFooter({
   disabled,
   onSave,
 }: {
-  label: string;
+  /** Omit when there is nothing to save: the footer is just Close. */
+  label?: string;
   pending?: boolean;
   disabled?: boolean;
   /** Omit for a submit button inside a form. */
   onSave?: () => void;
 }) {
   const close = useCloseCard();
+  if (!label)
+    return close ? (
+      <div className="flex justify-end pt-1">
+        <button type="button" className={cardSecondaryBtn} onClick={close}>Close</button>
+      </div>
+    ) : null;
   return (
     <div className="flex justify-end gap-2 pt-1">
       {close && (

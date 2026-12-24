@@ -29,8 +29,8 @@ import (
 
 // F175: an order the gift card covers in full is confirmed at checkout,
 // through the webhook's confirm path, and the buyer goes straight to the
-// order page. A paid order, or one whose zero comes from the client's own
-// discount_total, still goes to the provider.
+// order page. A paid order, or one with a forged discount_total (ignored),
+// still goes to the provider.
 func TestIntegration_Checkout_ZeroTotalConfirmsWithoutProvider(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
@@ -111,11 +111,11 @@ func TestIntegration_Checkout_ZeroTotalConfirmsWithoutProvider(t *testing.T) {
 	require.Empty(t, got.RedirectURL)
 	require.Equal(t, string(order.OrderStatusPending), o.Status)
 
-	// A zero made by the client's own discount_total is not confirmed.
+	// A forged discount_total is ignored: full price, sent to the provider.
 	forged := checkoutExtBody("forged-"+uuid.NewString(), nil, nil)
 	forged["discount_total"] = "100.00"
 	got, o = checkout(forged)
-	require.True(t, got.Total.IsZero())
+	require.Equal(t, "100", got.Total.String())
 	require.Empty(t, got.RedirectURL)
 	require.Equal(t, string(order.OrderStatusPending), o.Status)
 	require.Equal(t, string(order.PaymentStatusPending), o.PaymentStatus)

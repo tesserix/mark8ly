@@ -108,7 +108,8 @@ func (c *Coupon) HasUsageCapacity() bool {
 func (c *Coupon) CalculateDiscount(subtotal decimal.Decimal) decimal.Decimal {
 	switch c.Type {
 	case CouponTypePercentage:
-		discount := subtotal.Mul(c.Value).Div(decimal.NewFromInt(100))
+		// Round to cents here so checkout, the order and the charge all use one amount.
+		discount := subtotal.Mul(c.Value).Div(decimal.NewFromInt(100)).Round(2)
 		if c.MaxDiscount != nil && discount.GreaterThan(*c.MaxDiscount) {
 			discount = *c.MaxDiscount
 		}

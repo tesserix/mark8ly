@@ -64,8 +64,9 @@ type originLineItem struct {
 
 // originGroup is one fulfilling origin and the parcels it ships.
 type originGroup struct {
-	Address shipping.Address
-	Parcels []shipping.ParcelItem
+	WarehouseID string
+	Address     shipping.Address
+	Parcels     []shipping.ParcelItem
 }
 
 // buildOriginGroups groups items by the warehouse(s) allocation.Plan says
@@ -223,6 +224,7 @@ func groupAssignmentsByWarehouse(
 			return nil, fmt.Errorf("storefront: resolve origin warehouse %s: %w", whID, err)
 		}
 		groups = append(groups, originGroup{
+			WarehouseID: whID,
 			Address: shipping.Address{
 				Name:        wh.Name,
 				Line1:       wh.Line1,

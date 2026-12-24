@@ -32,6 +32,10 @@ func safeCarrierFailure(err error) string {
 	if errors.Is(err, shipping.ErrShippitLabelPending) {
 		return "Shippit is preparing the label. Retry this order with the same service in a moment."
 	}
+	var mismatch *shipping.ShippitAddressMismatch
+	if errors.As(err, &mismatch) {
+		return "This order ships from a warehouse that is not your Shippit pickup address. Shippit can only book from the address it verified. Use Ship another way, or move the stock to your Shippit warehouse for future orders."
+	}
 	var rejected *shipping.CarrierRejection
 	if errors.As(err, &rejected) {
 		return "Your delivery account refused the label: " + rejected.Reason + " Nothing was charged. Fix this and try again, or use Ship another way."

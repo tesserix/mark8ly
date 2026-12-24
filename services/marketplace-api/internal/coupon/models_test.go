@@ -136,6 +136,15 @@ func TestCoupon_CalculateDiscount(t *testing.T) {
 			want:     decimal.NewFromFloat(100.00),
 		},
 		{
+			name: "10% on A$58.95 rounds to cents",
+			coupon: Coupon{
+				Type:  CouponTypePercentage,
+				Value: decimal.NewFromInt(10),
+			},
+			subtotal: decimal.RequireFromString("58.95"),
+			want:     decimal.RequireFromString("5.90"),
+		},
+		{
 			name: "free shipping returns zero",
 			coupon: Coupon{
 				Type: CouponTypeFreeShipping,

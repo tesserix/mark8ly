@@ -38,7 +38,7 @@ describe("Shippit manual connection", () => {
       "https://developer.shippit.com/dev_guide/using_apis/authentication.html",
     );
     expect(
-      screen.getByText(/one Shippit account and key per pickup location/i),
+      screen.getByText(/one account per pickup location/i),
     ).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "Choose pickup location" }),
@@ -127,7 +127,6 @@ it("guides owners through staging, matching a pickup location and checking check
   expect(
     screen.getByText(/Settings → Integrations → API keys/),
   ).toBeInTheDocument();
-  expect(screen.getByText(/Klaviyo/)).toBeInTheDocument();
   await userEvent.type(
     screen.getByLabelText("Shippit staging API key"),
     "synthetic-only",

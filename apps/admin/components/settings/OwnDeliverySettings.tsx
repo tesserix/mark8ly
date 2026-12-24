@@ -111,12 +111,11 @@ function OptionsEditor({
 
   return (
     <section className="space-y-4" aria-labelledby="own-options-h">
-      <h3 id="own-options-h" className="font-serif text-lg text-[color:var(--ink-900)]">
+      <h4 id="own-options-h" className="text-sm font-medium text-foreground">
         Delivery options
-      </h3>
+      </h4>
       <p className="text-sm text-foreground-secondary">
-        Turn on each option you want shoppers to see. Enter a flat fee or 0 for free delivery.
-        Add an estimate to help shoppers compare options.
+        Shoppers see each option you turn on. Fee 0 means free delivery.
       </p>
       {rows.map((r, i) => (
         <div

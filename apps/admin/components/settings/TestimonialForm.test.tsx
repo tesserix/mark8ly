@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TestimonialForm } from "./TestimonialForm";
@@ -7,9 +8,14 @@ vi.mock("@/app/(admin)/settings/testimonial/actions", () => ({
 }));
 afterEach(cleanup);
 
+// Radix Select needs these in jsdom.
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.releasePointerCapture ??= () => {};
+Element.prototype.scrollIntoView ??= () => {};
+
 it("starts with no rating or consent and lets merchants save privately", () => {
   render(<TestimonialForm storeName="My shop" initial={null} />);
-  expect(screen.getByLabelText("Your rating")).toHaveValue("");
+  expect(screen.getByRole("combobox", { name: "Your rating" })).toHaveTextContent("Choose a rating");
   expect(screen.getByRole("checkbox", { name: /honest review/ })).not.toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Show my name on the review" })).not.toBeChecked();
   expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
@@ -17,7 +23,7 @@ it("starts with no rating or consent and lets merchants save privately", () => {
   expect(screen.getByRole("button", { name: "Save privately" })).toBeEnabled();
 });
 
-it("requires fresh consent after editing the review or rating", () => {
+it("requires fresh consent after editing the review or rating", async () => {
   render(
     <TestimonialForm
       storeName="My shop"
@@ -30,7 +36,7 @@ it("requires fresh consent after editing the review or rating", () => {
       }}
     />,
   );
-  expect(screen.getByLabelText("Your rating")).toHaveValue("3");
+  expect(screen.getByRole("combobox", { name: "Your rating" })).toHaveTextContent("3 stars");
   const consent = screen.getByRole("checkbox", { name: /honest review/ });
   fireEvent.click(consent);
   expect(screen.getByRole("button", { name: "Publish review" })).toBeEnabled();
@@ -39,9 +45,8 @@ it("requires fresh consent after editing the review or rating", () => {
   });
   expect(consent).not.toBeChecked();
   fireEvent.click(consent);
-  fireEvent.change(screen.getByLabelText("Your rating"), {
-    target: { value: "2" },
-  });
+  await userEvent.click(screen.getByRole("combobox", { name: "Your rating" }));
+  await userEvent.click(await screen.findByRole("option", { name: "2 stars" }));
   expect(consent).not.toBeChecked();
   expect(
     screen.getByRole("button", { name: "Withdraw and save privately" }),

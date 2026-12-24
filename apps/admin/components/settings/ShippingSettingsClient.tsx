@@ -320,10 +320,13 @@ export function ShippingSettingsClient({
       {step === 2 && (
         <div className="space-y-6">
           {chosen.map((id) => (
-            <div key={id} className="space-y-3">
-              {/* A connected or plain carrier renders ProviderCard, which titles itself. */}
-              {(id === OWN || id === "shippit" || (id === "easyship" && !configByCarrier.has("easyship"))) && (
-                <h3 className="font-serif text-lg text-foreground">{courierName(id)}</h3>
+            // Every carrier is a divided row with a name + status header (ProviderCard and Shippit draw their own).
+            <div key={id} className={(id === OWN || (id === "easyship" && !configByCarrier.has("easyship"))) ? "space-y-3 border-b border-border-subtle py-5 last:border-b-0" : undefined}>
+              {(id === OWN || (id === "easyship" && !configByCarrier.has("easyship"))) && (
+                <div className="flex items-center gap-3">
+                  <h3 className="font-serif text-lg font-medium text-foreground">{courierName(id)}</h3>
+                  {badge(id)}
+                </div>
               )}
               {connectBody(id)}
             </div>

@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@tesserix/web";
 import { useActionState, useState } from "react";
 import { Button, Label } from "@tesserix/web";
 import { saveTestimonial } from "@/app/(admin)/settings/testimonial/actions";
@@ -35,25 +42,27 @@ export function TestimonialForm({
       </p>
       <div className="space-y-2">
         <Label htmlFor="testimonial-rating">Your rating</Label>
-        <select
-          id="testimonial-rating"
+        <Select
           name="rating"
-          value={rating}
+          value={rating || undefined}
           required
           disabled={pending}
-          className="block w-full rounded-md border border-border-subtle bg-background p-3 text-foreground"
-          onChange={(e) => {
-            setRating(e.target.value);
+          onValueChange={(value) => {
+            setRating(value);
             setConsent(false);
           }}
         >
-          <option value="">Choose a rating</option>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <option key={n} value={n}>
-              {n} {n === 1 ? "star" : "stars"}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger id="testimonial-rating">
+            <SelectValue placeholder="Choose a rating" />
+          </SelectTrigger>
+          <SelectContent>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <SelectItem key={n} value={String(n)}>
+                {n} {n === 1 ? "star" : "stars"}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-2">
         <Label htmlFor="testimonial-quote">Your review</Label>

@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@tesserix/web";
 import { useState } from "react";
 import { RotateCcw, Sparkles } from "lucide-react";
 import { AlertDialog } from "@tesserix/web";
@@ -110,22 +117,24 @@ export function HomepageTab({
             </div>
             <div className="space-y-1.5">
               <FieldLabel htmlFor="announcement_alignment">Announcement alignment</FieldLabel>
-              <select
-                id="announcement_alignment"
-                className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground disabled:opacity-60"
+              <Select
                 disabled={!editable}
                 value={content.announcement_alignment ?? "left"}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
+                onValueChange={(value) => {
                   if (value === "left" || value === "center" || value === "right") {
                     setContent({ ...content, announcement_alignment: value });
                   }
                 }}
               >
-                <option value="left">Left</option>
-                <option value="center">Centre</option>
-                <option value="right">Right</option>
-              </select>
+                <SelectTrigger id="announcement_alignment">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="left">Left</SelectItem>
+                  <SelectItem value="center">Centre</SelectItem>
+                  <SelectItem value="right">Right</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">

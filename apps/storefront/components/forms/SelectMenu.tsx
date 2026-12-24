@@ -26,6 +26,10 @@ interface SelectMenuProps {
   placeholder: string;
   disabled?: boolean;
   className: string;
+  /** Submits the value with a surrounding form under this name. */
+  name?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
 }
 
 export function SelectMenu({
@@ -36,6 +40,9 @@ export function SelectMenu({
   placeholder,
   disabled = false,
   className,
+  name,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
 }: SelectMenuProps) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -122,6 +129,7 @@ export function SelectMenu({
 
   return (
     <div ref={rootRef} className="relative">
+      {name && <input type="hidden" name={name} value={value} />}
       <button
         id={id}
         type="button"
@@ -129,6 +137,8 @@ export function SelectMenu({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openMenu())}

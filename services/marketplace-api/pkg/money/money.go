@@ -23,6 +23,10 @@ var locales = map[string]language.Tag{
 	"EUR": language.MustParse("en-IE"),
 }
 
+// prefixes names the dollar a buyer paid in, as the storefront and admin do:
+// en-AU alone would print plain "$" for AUD, indistinguishable from USD.
+var prefixes = map[string]string{"AUD": "A$", "NZD": "NZ$", "CAD": "CA$", "HKD": "HK$", "SGD": "S$"}
+
 // Format renders amount with the currency's symbol and exactly two decimals,
 // e.g. "₹1,10,000.00". An unknown currency renders as "1,234.56 XYZ".
 func Format(amount decimal.Decimal, currencyCode string) string {
@@ -46,5 +50,9 @@ func Format(amount decimal.Decimal, currencyCode string) string {
 		sign = "-"
 	}
 	num := pr.Sprint(number.Decimal(amount.Abs().InexactFloat64(), number.MinFractionDigits(2), number.MaxFractionDigits(2)))
-	return sign + pr.Sprint(currency.Symbol(unit)) + num
+	symbol, ok := prefixes[code]
+	if !ok {
+		symbol = pr.Sprint(currency.Symbol(unit))
+	}
+	return sign + symbol + num
 }

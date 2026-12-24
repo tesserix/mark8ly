@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/feedback/Toaster";
 import type { Warehouse } from "@/lib/api/warehouses-api";
-import { ProviderCard, cardPrimaryBtn } from "./ProviderCard";
+import { ProviderCard, cardPrimaryBtn, useCloseCard } from "./ProviderCard";
 import { ConnectionLine, ModeToggle, PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
 import type { ShippingConfig } from "@/lib/api/settings-api";
 import {
@@ -30,6 +30,7 @@ export function ShippitConnection({
   const [secure, setSecure] = useState(false);
   useEffect(() => setSecure(window.location.protocol === "https:"), []);
   const router = useRouter();
+  const closeCard = useCloseCard();
   const { toast } = useToast();
   const eligible = warehouses.filter(
     (wh) => wh.country_code?.toUpperCase() === "AU" && !wh.archived_at,
@@ -75,6 +76,8 @@ export function ShippitConnection({
         }
         setState(result.state);
         router.refresh();
+        toast.success("Shippit connected");
+        closeCard?.();
       } catch {
         // Usually a deploy swapped the server while this page was open.
         setError("Mark8ly was just updated. Refresh the page, then paste the key again.");

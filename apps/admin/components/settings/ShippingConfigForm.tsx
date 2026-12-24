@@ -14,6 +14,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/feedback/Toaster";
 import {
   Select,
   SelectContent,
@@ -23,7 +24,7 @@ import {
 } from "@tesserix/web";
 import { ToggleSwitch } from "./BrandingSettingsClient";
 import { ConnectionLine, ModeToggle, PanelFooter, PanelSection, ShipsFrom } from "./ConnectPanel";
-import { cardSecondaryBtn } from "./ProviderCard";
+import { cardSecondaryBtn, useCloseCard } from "./ProviderCard";
 
 import { saveShippingConfig } from "@/app/(admin)/settings/shipping/actions";
 import type { ShippingConfig, StationReadiness } from "@/lib/api/settings-api";
@@ -51,6 +52,8 @@ export function ShippingConfigForm({
   warehouses,
 }: ShippingConfigFormProps) {
   const router = useRouter();
+  const { toast } = useToast();
+  const closeCard = useCloseCard();
   const easyship = provider === "easyship";
   const pilot = easyship && easyshipLivePilot && easyshipMode === "test";
   const [apiKey, setApiKey] = useState("");
@@ -150,6 +153,9 @@ export function ShippingConfigForm({
       setApiKey("");
       setSecretKey("");
       router.refresh();
+      // Saving ends the task: say so and close; the card line shows the result.
+      toast.success(`${name} saved`);
+      closeCard?.();
     });
   }
 

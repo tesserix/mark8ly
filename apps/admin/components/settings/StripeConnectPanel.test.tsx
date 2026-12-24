@@ -27,30 +27,25 @@ describe("StripeConnectPanel", () => {
     vi.stubGlobal("location", { ...window.location, assign });
     const user = userEvent.setup();
     render(<StripeConnectPanel />);
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(actions.startStripeConnectAction).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Connect with Stripe" }));
+    await user.click(screen.getByRole("button", { name: "Continue to Stripe" }));
     expect(assign).toHaveBeenCalledWith("https://connect.stripe.com/oauth/authorize?x=1");
     vi.unstubAllGlobals();
   });
 
   it("requires confirmation before replacing keys", async () => {
     render(<StripeConnectPanel config={{ ...connected, connection: "keys", stripe_account_id: undefined }} />);
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    const start = screen.getByRole("button", { name: "Connect with Stripe" });
+    const start = screen.getByRole("button", { name: "Continue to Stripe" });
     expect(start).toBeDisabled();
     await userEvent.click(screen.getByRole("checkbox"));
     expect(start).toBeEnabled();
   });
 
-  it("shows the connected account and disconnects", async () => {
-    actions.disconnectStripeAction.mockResolvedValue({ ok: true });
-    const user = userEvent.setup();
+  it("shows the connected account without a second disconnect or verify button", () => {
     render(<StripeConnectPanel config={connected} />);
     expect(screen.getByText(/Connected with Stripe/)).toBeInTheDocument();
     expect(screen.getByText("acct_1AbCd")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Disconnect Stripe" }));
-    expect(actions.disconnectStripeAction).toHaveBeenCalled();
+    // The card's Remove and Test connection do these jobs.
+    expect(screen.queryByRole("button", { name: /Disconnect|Verify/ })).toBeNull();
   });
 
   it("says when Stripe didn't connect", () => {
@@ -63,9 +58,7 @@ describe("StripeConnectPanel", () => {
     actions.startStripeConnectAction.mockResolvedValue({ ok: false, code: "connect_unavailable", message: "Not yet." });
     const user = userEvent.setup();
     render(<StripeConnectPanel />);
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(actions.startStripeConnectAction).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Connect with Stripe" }));
+    await user.click(screen.getByRole("button", { name: "Continue to Stripe" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Not yet.");
   });
 });
@@ -79,24 +72,18 @@ describe("StripeConnectPanel — revoked", () => {
   });
 });
 
-it("checks access after return and lets the seller retry", async () => {
+it("confirms the connection on return and points to the card's Test connection", () => {
   params.value = new URLSearchParams("stripe=connected");
-  actions.testPayment.mockResolvedValueOnce({ ok: true, success: false, error: "Access denied" })
-    .mockResolvedValueOnce({ ok: true, success: true });
   render(<StripeConnectPanel config={connected} />);
-  const check = screen.getByRole("button", { name: "Verify connection" });
-  await userEvent.click(check);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Access denied");
-  await userEvent.click(check);
-  expect(actions.testPayment).toHaveBeenCalledWith("stripe");
-  expect(await screen.findByText(/Account access verified/)).toBeVisible();
+  expect(screen.getByText(/Stripe is connected/)).toBeVisible();
+  expect(screen.getByText(/Use Test connection on the card/)).toBeVisible();
 });
 
 it("does not trust the return parameter alone", () => {
   params.value = new URLSearchParams("stripe=connected");
   render(<StripeConnectPanel />);
   expect(screen.queryByText(/Stripe is connected/)).toBeNull();
-  expect(screen.queryByRole("button", { name: "Verify connection" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Continue to Stripe" })).toBeInTheDocument();
 });
 
 import { PaymentSettingsClient } from "./PaymentSettingsClient";
@@ -108,9 +95,9 @@ const supported = {
 
 it("keeps manual setup collapsed until requested", async () => {
   render(<PaymentSettingsClient supported={supported} configs={[]} editable stripeConnectEnabled taxConfig={null} />);
-  await userEvent.click(screen.getByRole("button", { name: "Set up Stripe" }));
-  expect(screen.getByText(/Step 1 of 3/)).toBeVisible();
-  const summary = screen.getByText(/Configure API keys/);
+  await userEvent.click(screen.getByRole("button", { name: "Set up" }));
+  expect(screen.getByRole("button", { name: "Continue to Stripe" })).toBeVisible();
+  const summary = screen.getByText(/Use API keys instead/);
   expect(summary.closest("details")).not.toHaveAttribute("open");
   await userEvent.click(summary);
   expect(summary.closest("details")).toHaveAttribute("open");
@@ -119,6 +106,6 @@ it("keeps manual setup collapsed until requested", async () => {
 it("opens the Stripe card on return", () => {
   params.value = new URLSearchParams("stripe=connected");
   render(<PaymentSettingsClient supported={supported} configs={[connected]} editable stripeConnectEnabled taxConfig={null} />);
-  expect(screen.getByText(/Step 3 of 3/)).toBeVisible();
-  expect(screen.queryByText(/Configure API keys/)).toBeNull();
+  expect(screen.getByText(/Connected with Stripe/)).toBeVisible();
+  expect(screen.queryByText(/Use API keys instead/)).toBeNull();
 });

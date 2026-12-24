@@ -8,7 +8,10 @@ import { Check, Copy } from "lucide-react";
 // partner-only, so step 5 gives the exact values to paste.
 const WEBHOOK_EVENTS = ["payment.captured", "payment.failed", "refund.created"] as const;
 
-export function RazorpayGuide({ webhookUrl }: { webhookUrl: string }) {
+/** part "account": steps 1–4 (Account section). part "webhook": step 5 (Webhook section). Default: all. */
+export function RazorpayGuide({ webhookUrl, part }: { webhookUrl: string; part?: "account" | "webhook" }) {
+  const account = part !== "webhook";
+  const webhook = part !== "account";
   const [copied, setCopied] = useState(false);
   const copy = () => {
     navigator.clipboard.writeText(webhookUrl).then(() => {
@@ -18,7 +21,8 @@ export function RazorpayGuide({ webhookUrl }: { webhookUrl: string }) {
   };
 
   return (
-    <ol className="mb-6 space-y-4 text-sm text-foreground-secondary">
+    <ol className="space-y-4 text-sm text-foreground-secondary">
+      {account && (<>
       <Step n={1} title="Create your Razorpay account">
         Sign up at{" "}
         <a
@@ -44,6 +48,8 @@ export function RazorpayGuide({ webhookUrl }: { webhookUrl: string }) {
         Go to Account &amp; Settings &rarr; API Keys &rarr; Generate Key. Copy the Key ID and Key
         Secret into the boxes below. Razorpay shows the secret only once.
       </Step>
+      </>)}
+      {webhook && (
       <Step n={5} title="Add the webhook">
         In Razorpay, go to Account &amp; Settings &rarr; Webhooks &rarr; Add New Webhook. Paste this
         URL, choose a secret, tick these events, then paste the same secret below.
@@ -70,6 +76,7 @@ export function RazorpayGuide({ webhookUrl }: { webhookUrl: string }) {
           ))}
         </ul>
       </Step>
+      )}
     </ol>
   );
 }

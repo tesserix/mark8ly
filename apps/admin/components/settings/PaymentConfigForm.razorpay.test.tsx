@@ -23,7 +23,7 @@ describe("PaymentConfigForm — Razorpay", () => {
     // Announced to screen readers, and tied to the field it is about.
     expect(problem).toHaveAttribute("aria-live", "polite");
     expect(screen.getByLabelText("Key ID")).toHaveAttribute("aria-describedby", problem.id);
-    expect(screen.getByRole("button", { name: "Save configuration" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save and connect" })).toBeDisabled();
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -37,7 +37,7 @@ describe("PaymentConfigForm — Razorpay", () => {
     render(<PaymentConfigForm provider="razorpay" initialMode="live" />);
     await user.type(screen.getByLabelText("Key ID"), "rzp_live_aaaaaaaaaaaaaa");
     await user.type(screen.getByLabelText("Key Secret"), "ssssssssssssssssssssssss");
-    await user.click(screen.getByRole("button", { name: "Save configuration" }));
+    await user.click(screen.getByRole("button", { name: "Save and connect" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Razorpay rejected these keys. Generate new keys in Razorpay and save them here.",
     );

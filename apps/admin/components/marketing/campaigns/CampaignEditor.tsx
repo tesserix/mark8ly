@@ -4,7 +4,8 @@ import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LinkDialog } from "@/components/ui/LinkDialog";
 import {
   Bold,
   Italic,
@@ -59,14 +60,17 @@ export function CampaignEditor({ content, onChange }: CampaignEditorProps) {
     }
   }, [content]);
 
+  const [linkOpen, setLinkOpen] = useState(false);
   if (!editor) return null;
 
   function addLink() {
+    setLinkOpen(true);
+  }
+  function saveLink(url: string) {
+    setLinkOpen(false);
     if (!editor) return;
-    const url = window.prompt("URL");
-    if (url) {
-      editor.chain().focus().setLink({ href: url }).run();
-    }
+    if (url) editor.chain().focus().setLink({ href: url }).run();
+    else editor.chain().focus().unsetLink().run();
   }
 
   return (
@@ -154,6 +158,7 @@ export function CampaignEditor({ content, onChange }: CampaignEditorProps) {
 
       {/* Editor */}
       <EditorContent editor={editor} />
+      <LinkDialog open={linkOpen} onSubmit={saveLink} onClose={() => setLinkOpen(false)} />
     </div>
   );
 }

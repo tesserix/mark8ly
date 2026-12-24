@@ -85,6 +85,9 @@ type CreateOrderRequest struct {
 	GrandTotal     decimal.Decimal          `json:"grand_total"     binding:"required"`
 	CurrencyCode   string                   `json:"currency_code"   binding:"required,len=3"`
 	Notes          *string                  `json:"notes"`
+	// TaxInclusive: the caller's tax_total is inside its prices and
+	// grand_total does not add it (VAT/GST countries, F153).
+	TaxInclusive bool `json:"tax_inclusive"`
 }
 
 // ConfirmOrderRequest carries optional payment status change.
@@ -169,6 +172,9 @@ type AdminOrderResponse struct {
 	Subtotal          decimal.Decimal `json:"subtotal"`
 	ShippingTotal     decimal.Decimal `json:"shipping_total"`
 	TaxTotal          decimal.Decimal `json:"tax_total"`
+	// TaxInclusive: tax_total is inside the prices (VAT/GST countries),
+	// shown as "Includes GST" and not part of grand_total's sum.
+	TaxInclusive bool `json:"tax_inclusive"`
 	// TaxLines is the per-jurisdiction breakdown (CGST/SGST/IGST for
 	// India, VAT for flat-rate countries, state+county+city for TaxJar).
 	// Populated by single-order Get handler; List leaves it nil to keep
@@ -261,6 +267,7 @@ func ToAdminOrderResponse(o *order.Order, items []order.OrderItem, addrs []order
 		Subtotal:          o.Subtotal,
 		ShippingTotal:     o.ShippingTotal,
 		TaxTotal:          o.TaxTotal,
+		TaxInclusive:      o.TaxInclusive,
 		DiscountTotal:     o.DiscountTotal,
 		GrandTotal:        o.GrandTotal,
 		RefundedAmount:    o.RefundedAmount,

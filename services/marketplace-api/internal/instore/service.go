@@ -94,6 +94,7 @@ func (s *Service) RecordSale(ctx context.Context, in SaleInput) (*order.CreateRe
 		Items:          items,
 		Subtotal:       subtotal,
 		TaxTotal:       breakdown.TaxTotal,
+		TaxInclusive:   breakdown.Inclusive,
 		DiscountTotal:  in.Discount,
 		GrandTotal:     grand,
 		CurrencyCode:   in.Store.CurrencyCode,
@@ -176,9 +177,13 @@ func (s *Service) price(ctx context.Context, in SaleInput) (*priced, error) {
 	// Unlike online checkout, tax is on the discounted price: the receipt can
 	// be an AU tax invoice, whose GST must be on what was paid (#1108).
 	breakdown = taxAfterDiscount(breakdown, subtotal, in.Discount)
+	grand := subtotal.Sub(in.Discount)
+	if !breakdown.Inclusive { // GST/VAT-inclusive prices already hold the tax (F153)
+		grand = grand.Add(breakdown.TaxTotal)
+	}
 	return &priced{items: items, stockLines: stockLines, breakdown: breakdown, quote: Quote{
-		Subtotal: subtotal, TaxTotal: breakdown.TaxTotal, DiscountTotal: in.Discount,
-		GrandTotal:   subtotal.Add(breakdown.TaxTotal).Sub(in.Discount),
+		Subtotal: subtotal, TaxTotal: breakdown.TaxTotal, TaxInclusive: breakdown.Inclusive, DiscountTotal: in.Discount,
+		GrandTotal:   grand,
 		CurrencyCode: in.Store.CurrencyCode,
 	}}, nil
 }
@@ -390,7 +395,7 @@ func taxAfterDiscount(bd *tax.TaxBreakdown, subtotal, discount decimal.Decimal) 
 		return bd
 	}
 	share := subtotal.Sub(discount).Div(subtotal)
-	out := &tax.TaxBreakdown{TaxTotal: decimal.Zero, Lines: make([]tax.TaxLine, len(bd.Lines))}
+	out := &tax.TaxBreakdown{TaxTotal: decimal.Zero, Lines: make([]tax.TaxLine, len(bd.Lines)), Inclusive: bd.Inclusive}
 	for i, l := range bd.Lines {
 		l.Amount = l.Amount.Mul(share).Round(2)
 		out.Lines[i] = l

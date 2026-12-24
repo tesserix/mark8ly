@@ -334,6 +334,7 @@ type CheckoutExtResponse struct {
 	PaymentRedirectURL string          `json:"payment_redirect_url,omitempty"`
 	Provider           string          `json:"provider"`
 	TaxTotal           decimal.Decimal `json:"tax_total"`
+	TaxInclusive       bool            `json:"tax_inclusive"` // tax_total is inside total, not added
 	ShippingTotal      decimal.Decimal `json:"shipping_total"`
 	DiscountTotal      decimal.Decimal `json:"discount_total"`
 	Total              decimal.Decimal `json:"total"`
@@ -362,8 +363,11 @@ type TaxPreviewRequest struct {
 
 // TaxPreviewResponse mirrors the totals the buyer cares about pre-submit.
 type TaxPreviewResponse struct {
-	TaxTotal     decimal.Decimal `json:"tax_total"`
-	CurrencyCode string          `json:"currency_code"`
+	TaxTotal decimal.Decimal `json:"tax_total"`
+	// TaxInclusive: tax_total is already in the prices (VAT/GST countries);
+	// show it as "Includes GST", never add it to the total.
+	TaxInclusive bool   `json:"tax_inclusive"`
+	CurrencyCode string `json:"currency_code"`
 }
 
 // TaxPreview handles POST /storefront/stores/:storeSlug/tax-preview.
@@ -427,6 +431,7 @@ func (h *CheckoutExtHandler) TaxPreview(c *gin.Context) {
 		h.logWarn("checkout_ext: tax preview failed", "store_id", store.ID, "err", err)
 		c.JSON(http.StatusOK, TaxPreviewResponse{
 			TaxTotal:     decimal.Zero,
+			TaxInclusive: sc.PricesIncludeTax,
 			CurrencyCode: store.CurrencyCode,
 		})
 		return
@@ -434,6 +439,7 @@ func (h *CheckoutExtHandler) TaxPreview(c *gin.Context) {
 
 	c.JSON(http.StatusOK, TaxPreviewResponse{
 		TaxTotal:     breakdown.TaxTotal,
+		TaxInclusive: breakdown.Inclusive,
 		CurrencyCode: store.CurrencyCode,
 	})
 }
@@ -689,7 +695,12 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 	}
 
 	// ── Step 4: Create order ────────────────────────────────────────────
-	grandTotal := req.Subtotal.Add(shippingTotal).Add(taxBreakdown.TaxTotal).Sub(effectiveDiscount)
+	// Where prices include GST/VAT the tax is already in subtotal and
+	// shipping, so it is shown, not added (F153).
+	grandTotal := req.Subtotal.Add(shippingTotal).Sub(effectiveDiscount)
+	if !taxBreakdown.Inclusive {
+		grandTotal = grandTotal.Add(taxBreakdown.TaxTotal)
+	}
 
 	// ── Step 3.5: Gift card lookup (before tx) ─────────────────────────
 	var giftCardApplied decimal.Decimal
@@ -850,6 +861,7 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 		Subtotal:               req.Subtotal,
 		ShippingTotal:          shippingTotal,
 		TaxTotal:               taxBreakdown.TaxTotal,
+		TaxInclusive:           taxBreakdown.Inclusive,
 		DiscountTotal:          effectiveDiscount,
 		GrandTotal:             grandTotal,
 		CurrencyCode:           store.CurrencyCode,
@@ -926,6 +938,7 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 			PaymentToken:    "", // caller should use the original token
 			Provider:        req.PaymentProvider,
 			TaxTotal:        result.Order.TaxTotal,
+			TaxInclusive:    result.Order.TaxInclusive,
 			ShippingTotal:   result.Order.ShippingTotal,
 			DiscountTotal:   result.Order.DiscountTotal,
 			Total:           result.Order.GrandTotal,
@@ -981,6 +994,7 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 			PaymentToken:    "",
 			Provider:        req.PaymentProvider,
 			TaxTotal:        taxBreakdown.TaxTotal,
+			TaxInclusive:    taxBreakdown.Inclusive,
 			ShippingTotal:   shippingTotal,
 			DiscountTotal:   effectiveDiscount,
 			Total:           grandTotal,
@@ -1009,6 +1023,7 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 		PaymentRedirectURL: paymentRedirect,
 		Provider:           req.PaymentProvider,
 		TaxTotal:           taxBreakdown.TaxTotal,
+		TaxInclusive:       taxBreakdown.Inclusive,
 		ShippingTotal:      shippingTotal,
 		DiscountTotal:      effectiveDiscount,
 		Total:              grandTotal,
@@ -1455,7 +1470,7 @@ func (h *CheckoutExtHandler) QuoteTax(
 		}
 	}
 
-	calc, err := tax.NewCalculator(sc.TaxStrategy, sc.TaxRate, store.CountryCode, taxjarAPIKey, taxjarMode)
+	calc, err := tax.NewCalculator(sc.TaxStrategy, sc.TaxRate, store.CountryCode, sc.PricesIncludeTax, taxjarAPIKey, taxjarMode)
 	if err != nil {
 		return nil, fmt.Errorf("tax calculator init: %w", err)
 	}

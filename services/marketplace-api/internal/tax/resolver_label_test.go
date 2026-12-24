@@ -20,7 +20,7 @@ func TestTaxName(t *testing.T) {
 // "Tax 10%" and the line appends the rate again.
 func TestFlatLineLabelNamesTheTaxOnce(t *testing.T) {
 	rate := 10.0
-	calc, err := NewCalculator("flat", &rate, "AU", "", "")
+	calc, err := NewCalculator("flat", &rate, "AU", false, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

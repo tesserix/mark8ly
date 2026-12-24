@@ -51,6 +51,7 @@ export interface InStoreSaleBody extends InStoreQuoteBody {
 export interface InStoreQuote {
   subtotal: string;
   tax_total: string;
+  tax_inclusive?: boolean; // tax_total is inside grand_total, not added (F153)
   discount_total: string;
   grand_total: string;
   currency_code: string;

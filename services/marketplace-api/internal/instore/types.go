@@ -62,6 +62,7 @@ type SaleInput struct {
 // Quote is what a sale would cost now, before it is recorded.
 type Quote struct {
 	Subtotal, TaxTotal, DiscountTotal, GrandTotal decimal.Decimal
+	TaxInclusive                                  bool // TaxTotal is inside GrandTotal, not added
 	CurrencyCode                                  string
 }
 

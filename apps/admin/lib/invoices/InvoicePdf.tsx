@@ -12,6 +12,8 @@
 
 import { Document, Page, View, Text, Image, StyleSheet } from "@react-pdf/renderer";
 
+import { taxRowLabel } from "@/lib/tax-label";
+
 import type {
   DocumentAddress,
   DocumentLine,
@@ -347,6 +349,9 @@ function Totals({ totals }: { totals: DocumentTotals }) {
   const refunded = totals.refunded_amount ? Number.parseFloat(totals.refunded_amount) : 0;
   const ccy = totals.currency_code;
   const hasBreakdown = !!(totals.tax_lines && totals.tax_lines.length > 0);
+  // Prices include GST/VAT (F153): the tax is a note under the total, not a
+  // row that adds up to it.
+  const inclusive = totals.tax_inclusive === true;
   return (
     <View style={styles.totalsRow}>
       <View style={styles.totalsBox}>
@@ -362,7 +367,7 @@ function Totals({ totals }: { totals: DocumentTotals }) {
             line individually and skip the aggregate "Tax" row to avoid
             double-counting visually. Falls back to a single Tax row for
             orders pre-dating the persistence wiring. */}
-        {hasBreakdown ? (
+        {inclusive ? null : hasBreakdown ? (
           totals.tax_lines!.map((tl, i) => (
             <View key={i} style={styles.totalsLine}>
               <Text style={styles.totalsLabel}>{tl.description}</Text>
@@ -392,6 +397,12 @@ function Totals({ totals }: { totals: DocumentTotals }) {
           <Text style={styles.grandLabel}>Total</Text>
           <Text style={styles.grandValue}>{formatCurrency(totals.grand_total, ccy)}</Text>
         </View>
+        {inclusive && (
+          <View style={[styles.totalsLine, { marginTop: 6 }]}>
+            <Text style={styles.totalsLabel}>{taxRowLabel(true, ccy)}</Text>
+            <Text style={styles.totalsLabel}>{formatCurrency(totals.tax_total, ccy)}</Text>
+          </View>
+        )}
         {refunded > 0 && (
           <View style={[styles.totalsLine, { marginTop: 6 }]}>
             <Text style={styles.totalsLabel}>Refunded</Text>

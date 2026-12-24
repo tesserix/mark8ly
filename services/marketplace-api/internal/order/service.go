@@ -72,6 +72,7 @@ type CreateInput struct {
 	Subtotal       decimal.Decimal
 	ShippingTotal  decimal.Decimal
 	TaxTotal       decimal.Decimal
+	TaxInclusive   bool // TaxTotal is inside the prices, not added (F153)
 	DiscountTotal  decimal.Decimal
 	GrandTotal     decimal.Decimal
 	CurrencyCode   string
@@ -187,6 +188,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*CreateResult, er
 		Subtotal:               in.Subtotal,
 		ShippingTotal:          in.ShippingTotal,
 		TaxTotal:               in.TaxTotal,
+		TaxInclusive:           in.TaxInclusive,
 		DiscountTotal:          in.DiscountTotal,
 		GrandTotal:             in.GrandTotal,
 		RefundedAmount:         decimal.Zero,

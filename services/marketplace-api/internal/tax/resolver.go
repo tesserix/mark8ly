@@ -10,11 +10,13 @@ import (
 // NewCalculator is a factory that returns the correct Calculator for the given
 // strategy string. Accepted strategies:
 //
-//   - "flat"      — FlatCalculator; rate must be non-nil
+//   - "flat"      — FlatCalculator; rate must be non-nil. pricesIncludeTax
+//     (supported_countries.prices_include_tax) extracts the tax from the
+//     prices instead of adding it; the other strategies ignore it.
 //   - "india_gst" — IndiaGSTCalculator; rate and taxjarAPIKey are ignored
 //   - "taxjar"    — TaxJarCalculator; taxjarAPIKey is required, taxjarMode
 //     selects live vs sandbox
-func NewCalculator(strategy string, rate *float64, countryCode string, taxjarAPIKey string, taxjarMode string) (Calculator, error) {
+func NewCalculator(strategy string, rate *float64, countryCode string, pricesIncludeTax bool, taxjarAPIKey string, taxjarMode string) (Calculator, error) {
 	switch strategy {
 	case "flat":
 		if rate == nil {
@@ -32,6 +34,9 @@ func NewCalculator(strategy string, rate *float64, countryCode string, taxjarAPI
 		r := decimal.NewFromFloat(*rate).Div(decimal.NewFromInt(100))
 		// The name only: FlatCalculator appends "N% on items", so putting the
 		// rate here too printed "Tax 10% 10% on items" on invoices.
+		if pricesIncludeTax {
+			return NewInclusiveFlatCalculator(r, TaxName(countryCode)), nil
+		}
 		return NewFlatCalculator(r, TaxName(countryCode)), nil
 
 	case "india_gst":
@@ -59,4 +64,13 @@ func TaxName(countryCode string) string {
 	default:
 		return "Tax"
 	}
+}
+
+// IncludesLabel is the line shown for tax already inside the prices:
+// "Includes GST", "Includes VAT", else "Includes tax".
+func IncludesLabel(countryCode string) string {
+	if n := TaxName(countryCode); n != "Tax" {
+		return "Includes " + n
+	}
+	return "Includes tax"
 }

@@ -8,6 +8,7 @@
 // to /orders/[id].
 
 import { checkoutEstimate } from "@/lib/checkout/estimate";
+import { taxRowLabel } from "@/lib/tax-label";
 import { deliveryNote, isFreeRate, isOwnDelivery, prettyCarrier, rateEstimate, rateLabel } from "@/lib/shipping-display";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -212,6 +213,7 @@ export default function CheckoutPage() {
   // calculator runs at order-submit time, so the number here is what
   // they'll be charged.
   const [taxTotal, setTaxTotal] = useState<number | null>(null);
+  const [taxInclusive, setTaxInclusive] = useState(false);
   const [taxLoading, setTaxLoading] = useState(false);
 
   // Computed totals
@@ -223,6 +225,7 @@ export default function CheckoutPage() {
     taxTotal,
     giftCardAmount,
     taxLoading,
+    taxInclusive,
   );
 
   // Every reason "Place order" can't proceed, in the order the buyer would
@@ -460,6 +463,7 @@ export default function CheckoutPage() {
       if (result) {
         const parsed = Number.parseFloat(result.tax_total);
         setTaxTotal(Number.isFinite(parsed) ? parsed : 0);
+        setTaxInclusive(result.tax_inclusive === true);
       } else {
         setTaxTotal(null);
       }
@@ -651,7 +655,7 @@ export default function CheckoutPage() {
     const grandTotal = (
       subtotal +
       Number.parseFloat(result.shipping_total ?? "0") +
-      Number.parseFloat(result.tax_total ?? "0") -
+      (result.tax_inclusive ? 0 : Number.parseFloat(result.tax_total ?? "0")) -
       Number.parseFloat(result.discount_total ?? "0") -
       Number.parseFloat(result.gift_card_applied ?? "0")
     ).toFixed(2);
@@ -1296,7 +1300,9 @@ export default function CheckoutPage() {
                 three states: "Enter address" before address is filled,
                 "Calculating…" while in flight, and the actual value
                 otherwise. Hidden entirely when address is filled and
-                the resolved tax is zero (US no-tax states, etc.). */}
+                the resolved tax is zero (US no-tax states, etc.).
+                Where prices include GST/VAT it sits under the total as
+                "Includes GST", since it is not added (F153). */}
             {!isAddressFilled(address) ? (
               <div className="flex justify-between">
                 <dt className="opacity-60">Tax</dt>
@@ -1311,7 +1317,7 @@ export default function CheckoutPage() {
                   Calculating…
                 </dd>
               </div>
-            ) : taxTotal !== null && taxTotal > 0 ? (
+            ) : taxTotal !== null && taxTotal > 0 && !taxInclusive ? (
               <div className="flex justify-between">
                 <dt className="opacity-60">Tax</dt>
                 <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
@@ -1328,6 +1334,14 @@ export default function CheckoutPage() {
                 {total === null ? "Calculating…" : formatPrice(total, currencyCode)}
               </dd>
             </div>
+            {isAddressFilled(address) && !taxLoading && taxInclusive && taxTotal !== null && taxTotal > 0 && (
+              <div className="flex justify-between text-xs opacity-60">
+                <dt>{taxRowLabel(true, currencyCode)}</dt>
+                <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
+                  {formatPrice(taxTotal, currencyCode)}
+                </dd>
+              </div>
+            )}
           </dl>
         </section>
 

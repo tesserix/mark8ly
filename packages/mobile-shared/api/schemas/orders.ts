@@ -156,5 +156,7 @@ export const orderDetailSchema = orderSchema.extend({
   items: z.array(orderItemSchema),
   addresses: z.array(orderAddressSchema),
   tax_lines: z.array(orderTaxLineSchema).optional(),
+  // tax_total is inside the prices (VAT/GST countries), not added (F153).
+  tax_inclusive: z.boolean().optional(),
 });
 export type OrderDetail = z.infer<typeof orderDetailSchema>;

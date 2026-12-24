@@ -40,6 +40,7 @@ import {
 import type { ActionSheetItem } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { formatMoney } from "@/lib/money";
+import { taxRowLabel } from "@/lib/tax-label";
 import { useActionFailure } from "@/lib/use-action-failure";
 import { OrderStatusBadges } from "@/components/orders/OrderStatusBadges";
 import { CancelReasonSheet, type CancelReasonSheetHandle } from "@/components/orders/CancelReasonSheet";
@@ -641,15 +642,23 @@ export default function OrderDetailScreen() {
         <View style={styles.card}>
           <TotalRow label="Subtotal" value={formatMoney(order.subtotal, currency)} />
           <TotalRow label="Shipping" value={formatMoney(order.shipping_total, currency)} />
-          <TotalRow label="Tax" value={formatMoney(order.tax_total, currency)} />
-          {order.tax_lines?.map((t, i) => (
-            <TotalRow key={i} label={`  ${t.description}`} value={formatMoney(t.amount, currency)} />
-          ))}
+          {order.tax_inclusive ? null : (
+            <>
+              <TotalRow label="Tax" value={formatMoney(order.tax_total, currency)} />
+              {order.tax_lines?.map((t, i) => (
+                <TotalRow key={i} label={`  ${t.description}`} value={formatMoney(t.amount, currency)} />
+              ))}
+            </>
+          )}
           {order.discount_total > 0 ? (
             <TotalRow label="Discount" value={`−${formatMoney(order.discount_total, currency)}`} />
           ) : null}
           <Hairline />
           <TotalRow label="Total" value={formatMoney(order.grand_total, currency)} emphasis />
+          {/* Prices include GST/VAT: a note under the total, not added (F153). */}
+          {order.tax_inclusive ? (
+            <TotalRow label={taxRowLabel(true, currency)} value={formatMoney(order.tax_total, currency)} />
+          ) : null}
           {refunded ? (
             <TotalRow label="Refunded" value={`−${formatMoney(order.refunded_amount, currency)}`} />
           ) : null}

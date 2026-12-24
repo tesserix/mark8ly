@@ -72,6 +72,9 @@ func (t TaxableItem) IsExempt() bool {
 type TaxBreakdown struct {
 	TaxTotal decimal.Decimal
 	Lines    []TaxLine
+	// Inclusive: TaxTotal is already inside the item and shipping prices
+	// (VAT/GST countries), so it is shown, never added to the total.
+	Inclusive bool
 }
 
 // TaxLine is a single tax line item (one per jurisdiction/tax type).

@@ -1134,6 +1134,9 @@ export interface AdminOrder {
   subtotal: string;
   shipping_total: string;
   tax_total: string;
+  // tax_inclusive: tax_total is inside the prices (VAT/GST countries);
+  // shown as "Includes GST" under the total, not added. False on older orders.
+  tax_inclusive?: boolean;
   // tax_lines: per-jurisdiction breakdown surfaced by Get-by-id endpoint.
   // Empty/undefined for orders pre-dating the persistence wiring; the
   // PDF then falls back to the aggregate Tax line.

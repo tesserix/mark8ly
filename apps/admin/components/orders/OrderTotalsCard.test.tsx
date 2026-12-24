@@ -26,4 +26,23 @@ describe("OrderTotalsCard", () => {
     render(<OrderTotalsCard order={order({ gift_card_total: "0.00", grand_total: "1613.45" })} />);
     expect(screen.queryByText("Paid by gift card")).toBeNull();
   });
+
+  it("an inclusive order shows Includes GST under the grand total, not a Tax row (F153)", () => {
+    render(
+      <OrderTotalsCard
+        order={order({ currency_code: "AUD", tax_inclusive: true, tax_total: "7.27", grand_total: "79.90", discount_total: "0" })}
+      />,
+    );
+    expect(screen.queryByText("Tax")).toBeNull();
+    const note = screen.getByText("Includes GST");
+    const grand = screen.getByText("Grand total");
+    expect(grand.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/7\.27/)).toBeInTheDocument();
+  });
+
+  it("an exclusive order keeps its Tax row", () => {
+    render(<OrderTotalsCard order={order({})} />);
+    expect(screen.getByText("Tax")).toBeInTheDocument();
+    expect(screen.queryByText(/^Includes/)).toBeNull();
+  });
 });

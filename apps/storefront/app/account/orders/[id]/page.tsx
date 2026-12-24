@@ -12,6 +12,7 @@ import { cookies, headers } from "next/headers";
 import { resolveStoreSlug } from "@/lib/slug";
 import { decodeSessionForScope } from "@/lib/session";
 import { fetchOrder, type Order, type OrderItem } from "@/lib/api/checkout-api";
+import { taxRowLabel } from "@/lib/tax-label";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { customerOrderStatus } from "@/lib/order-status";
 import { CancelOrderButton } from "@/components/account/CancelOrderButton";
@@ -170,7 +171,7 @@ export default async function AccountOrderPage({ params }: PageProps) {
         <dl className="mt-3 space-y-1.5 text-sm text-[color:var(--storefront-text,var(--ink-900))]">
           <TotalRow label="Subtotal" value={order.subtotal} ccy={order.currency_code} />
           <TotalRow label="Shipping" value={order.shipping_total} ccy={order.currency_code} />
-          <TotalRow label="Tax" value={order.tax_total} ccy={order.currency_code} />
+          {!order.tax_inclusive && <TotalRow label="Tax" value={order.tax_total} ccy={order.currency_code} />}
           {Number(order.discount_total ?? 0) > 0 && (
             <TotalRow label="Discount" value={`-${order.discount_total}`} ccy={order.currency_code} />
           )}
@@ -183,6 +184,15 @@ export default async function AccountOrderPage({ params }: PageProps) {
               {formatCurrency(order.grand_total, order.currency_code)}
             </dd>
           </div>
+          {/* Prices include GST/VAT: a note under the total, not added (F153). */}
+          {order.tax_inclusive && (
+            <div className="flex justify-between text-xs opacity-60">
+              <dt>{taxRowLabel(true, order.currency_code)}</dt>
+              <dd style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
+                {formatCurrency(order.tax_total, order.currency_code)}
+              </dd>
+            </div>
+          )}
           {order.refunded_amount && Number(order.refunded_amount) > 0 && (
             <div className="mt-1 flex justify-between text-sm text-[color:var(--storefront-accent,var(--moss-700))]">
               <dt>Refunded</dt>

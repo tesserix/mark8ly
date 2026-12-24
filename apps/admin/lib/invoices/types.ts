@@ -73,6 +73,9 @@ export interface DocumentTotals {
   // tax_lines: when populated, the PDF shows each line and suppresses
   // the aggregate "Tax" row in totals (avoids double-counting on screen).
   tax_lines?: DocumentTaxLine[];
+  // tax_inclusive: tax_total is inside the prices (VAT/GST countries), so
+  // it prints as "Includes GST" under the total and is not added (F153).
+  tax_inclusive?: boolean;
   discount_total: string;
   // gift_card_total: paid by gift card; grand_total is already net of it.
   gift_card_total?: string;

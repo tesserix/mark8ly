@@ -31,7 +31,8 @@ type stationWarehouse struct {
 }
 
 func sameOrigin(a, b seAddress) bool {
-	for _, pair := range [][2]string{{a.AddressLine1, b.AddressLine1}, {a.AddressLine2, b.AddressLine2}, {a.CityLocality, b.CityLocality}, {a.StateProvince, b.StateProvince}, {a.PostalCode, b.PostalCode}, {a.CountryCode, b.CountryCode}} {
+	// State compared as a code, so "NSW" and "New South Wales" are the same place.
+	for _, pair := range [][2]string{{a.AddressLine1, b.AddressLine1}, {a.AddressLine2, b.AddressLine2}, {a.CityLocality, b.CityLocality}, {auState(a.StateProvince), auState(b.StateProvince)}, {a.PostalCode, b.PostalCode}, {a.CountryCode, b.CountryCode}} {
 		if !strings.EqualFold(strings.TrimSpace(pair[0]), strings.TrimSpace(pair[1])) {
 			return false
 		}

@@ -239,3 +239,21 @@ func TestShippitVerifyOriginNamesMismatchedFieldsAndAcceptsNumericPostcode(t *te
 	require.Equal(t, []string{"suburb", "state"}, mismatch.Fields)
 	require.NotContains(t, err.Error(), "Southbank")
 }
+
+func TestShipStationAddressUsesAustralianStateCode(t *testing.T) {
+	a := toSEAddress(Address{Line1: "5 Example Place", City: "Kings Park", Region: "New South Wales", PostalCode: "2148", CountryCode: "AU"})
+	require.Equal(t, "NSW", a.StateProvince)
+	require.Equal(t, "KINGS PARK", a.CityLocality)
+	require.Equal(t, "VIC", toSEAddress(Address{Region: "vic", CountryCode: "AU"}).StateProvince)
+	// Other countries are untouched.
+	require.Equal(t, "California", toSEAddress(Address{Region: "California", CountryCode: "US"}).StateProvince)
+}
+
+func TestShipStationOriginMatchesStateNameOrCode(t *testing.T) {
+	a := seAddress{AddressLine1: "5 Example Place", CityLocality: "KINGS PARK", StateProvince: "NSW", PostalCode: "2148", CountryCode: "AU"}
+	b := a
+	b.StateProvince = "New South Wales"
+	require.True(t, sameOrigin(a, b))
+	b.StateProvince = "VIC"
+	require.False(t, sameOrigin(a, b))
+}

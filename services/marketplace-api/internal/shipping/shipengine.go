@@ -653,7 +653,8 @@ func toSEAddress(a Address) seAddress {
 	// Cheap-but-correct normalisation: uppercase the city for AU.
 	if country == "AU" {
 		city = strings.ToUpper(strings.TrimSpace(city))
-		region = strings.ToUpper(strings.TrimSpace(region))
+		// Carriers and ShipStation want the state code: "New South Wales" -> "NSW".
+		region = auState(region)
 	}
 	return seAddress{Residential: "unknown",
 		Name:          ensureFirstLastName(a.Name),

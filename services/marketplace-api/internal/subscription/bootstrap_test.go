@@ -401,3 +401,35 @@ func TestBootstrap_LeavesTheTierAtTheDefaultWhenNoCurrencyIsSupplied(t *testing.
 		t.Errorf("PriceTier = %q, want empty or %q", sub.PriceTier, subscription.PriceTierDeveloped)
 	}
 }
+
+// Merchant emails (new order, payment alerts) go to store_subscriptions.email
+// and skip a store without one. Signup must save it (F170).
+func TestBootstrap_SavesTheSignupEmail(t *testing.T) {
+	repo := &bootstrapRepo{}
+	in := bootstrapInput()
+	in.Email = "  Founder@Example.com "
+	sub, err := newSvc(repo, nil).Bootstrap(context.Background(), in)
+	if err != nil {
+		t.Fatalf("Bootstrap: %v", err)
+	}
+	if sub.Email == nil || *sub.Email != "founder@example.com" {
+		t.Fatalf("email = %v, want founder@example.com", sub.Email)
+	}
+}
+
+func TestBootstrap_FillsAMissingEmailOnAnExistingRow(t *testing.T) {
+	repo := &bootstrapRepo{existing: &subscription.StoreSubscription{Status: subscription.StatusTrialing}}
+	sub, err := newSvc(repo, nil).Bootstrap(context.Background(), bootstrapInput())
+	if err != nil {
+		t.Fatalf("Bootstrap: %v", err)
+	}
+	if sub.Email == nil || len(repo.updated) != 1 {
+		t.Fatalf("email = %v, updates = %d; want the signup email saved once", sub.Email, len(repo.updated))
+	}
+	kept := "billing@example.com"
+	repo = &bootstrapRepo{existing: &subscription.StoreSubscription{Email: &kept}}
+	sub, _ = newSvc(repo, nil).Bootstrap(context.Background(), bootstrapInput())
+	if *sub.Email != kept || len(repo.updated) != 0 {
+		t.Fatal("an email already on file (from Stripe) must not be replaced")
+	}
+}

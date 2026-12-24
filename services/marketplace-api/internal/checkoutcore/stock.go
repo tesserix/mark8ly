@@ -222,8 +222,8 @@ func CommitStock(
 	}
 	// Release any cart-time hold whose (variant, location) is not part of
 	// this plan BEFORE placing the plan's holds and BEFORE Commit runs.
-	// cart_holds.go places holds at the store default warehouse; a placement
-	// plan is free to target a different warehouse, and holds.Commit
+	// cart_holds.go holds each line at the first warehouse that has all of it;
+	// a placement plan is free to split or target a different warehouse, and holds.Commit
 	// decrements EVERY live hold this cart owns regardless of whether it
 	// matches. Left in place, a stale cart-add hold gets decremented a
 	// second time alongside the plan's own hold for the same units.

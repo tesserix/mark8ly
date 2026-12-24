@@ -1,6 +1,7 @@
 package storefront
 
 import (
+	"context"
 	"errors"
 	"github.com/mark8ly/marketplace-api/internal/checkoutcore"
 	"log/slog"
@@ -11,9 +12,9 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/allocation"
 	"github.com/mark8ly/marketplace-api/internal/stockhold"
 	"github.com/mark8ly/marketplace-api/internal/stores"
-	"github.com/mark8ly/marketplace-api/internal/warehouse"
 )
 
 // CartTokenCookie is the first-party cookie carrying the server-minted cart
@@ -51,7 +52,8 @@ type cartHoldsRequest struct {
 
 type cartHoldItemResult struct {
 	VariantID string `json:"variant_id"`
-	// Status is "held" or "insufficient".
+	// Status is "held", "unheld" (in stock only split across warehouses;
+	// checkout splits it) or "insufficient".
 	Status string `json:"status"`
 	// Available is what the shopper can actually have right now. Reported
 	// so the storefront can say "only 2 left" rather than a bare failure.
@@ -97,27 +99,20 @@ func (h *CartHoldsHandler) Place(c *gin.Context) {
 	results := make([]cartHoldItemResult, 0, len(req.Items))
 
 	err := h.db.Transaction(func(tx *gorm.DB) error {
-		// Where this store's stock lives. Read-only on purpose: a shopper
-		// adding to their cart must never create merchant configuration,
-		// so unlike the product write paths this does NOT ensure a
-		// warehouse. A store without one has no stock rows either — every
-		// write path creates one — so there is nothing to hold, and the
-		// items below are reported insufficient rather than held against a
-		// location that names nothing (#177 PR 6 step 2).
-		var holdLocationID string
-		wh, whErr := warehouse.NewRepository().DefaultForStore(c.Request.Context(), tx, storeID)
-		switch {
-		case whErr == nil:
-			holdLocationID = wh.ID
-		case errors.Is(whErr, warehouse.ErrNotFound):
-			// Leave holdLocationID empty and fall through. Returning early
-			// here skipped the per-item ownership check below — which is
-			// the one thing on this unauthenticated surface that stops a
-			// caller probing another store's variants through any store's
-			// slug. A test caught it; the check runs first, always.
-		default:
-			return whErr
+		// Where this store's stock lives, in the order checkout fills it.
+		// Read-only on purpose: a shopper adding to their cart must never
+		// create merchant configuration. A store without a warehouse has no
+		// stock rows either, so its items are reported insufficient.
+		//
+		// Every warehouse, not just the default: a variant stocked only at
+		// a second warehouse is sellable (checkout allocates across all of
+		// them), and holding only at the default reported it as sold out,
+		// which emptied it from the shopper's cart (S1 F172).
+		whs, err := checkoutcore.StoreWarehousesInFillOrder(c.Request.Context(), tx, storeID)
+		if err != nil {
+			return err
 		}
+		var keep []stockhold.VariantLocation
 
 		for _, item := range req.Items {
 			// Ownership check FIRST. This surface is unauthenticated beyond
@@ -134,35 +129,19 @@ func (h *CartHoldsHandler) Place(c *gin.Context) {
 				return errVariantNotInStore
 			}
 
-			if holdLocationID == "" {
-				// The store has no warehouse, so it has no stock rows
-				// either — every write path creates one. Nothing to hold,
-				// and reporting it as insufficient is the truth rather
-				// than holding against a location that names nothing.
-				results = append(results, cartHoldItemResult{
-					VariantID: item.VariantID, Status: "insufficient", Available: 0,
-				})
-				continue
-			}
-
-			err := h.holds.Hold(c.Request.Context(), tx, cartToken, item.VariantID,
-				holdLocationID, item.Quantity, HoldTTL)
-			switch {
-			case err == nil:
-				results = append(results, cartHoldItemResult{
-					VariantID: item.VariantID, Status: "held", Available: item.Quantity,
-				})
-			case errors.Is(err, stockhold.ErrInsufficientStock):
-				avail, aerr := h.holds.Available(c.Request.Context(), tx, item.VariantID, holdLocationID, cartToken)
-				if aerr != nil {
-					return aerr
-				}
-				results = append(results, cartHoldItemResult{
-					VariantID: item.VariantID, Status: "insufficient", Available: avail,
-				})
-			default:
+			res, at, err := holdAtFirstWarehouse(c.Request.Context(), tx, h.holds, cartToken, item.VariantID, item.Quantity, whs)
+			if err != nil {
 				return err
 			}
+			results = append(results, res)
+			if at != "" {
+				keep = append(keep, stockhold.VariantLocation{VariantID: item.VariantID, LocationID: at})
+			}
+		}
+		// A line that moved warehouse, shrank to unheld or left the cart
+		// must not keep its old reservation.
+		if err := h.holds.ReleaseExcept(c.Request.Context(), tx, cartToken, keep); err != nil {
+			return err
 		}
 		return nil
 	})
@@ -212,6 +191,33 @@ func (h *CartHoldsHandler) Release(c *gin.Context) {
 
 	c.SetCookie(CartTokenCookie, "", -1, "/", "", c.Request.TLS != nil, true)
 	c.Status(http.StatusNoContent)
+}
+
+// holdAtFirstWarehouse holds the whole quantity at the first warehouse, in
+// fill order, that has it. When none does alone but together they do, the
+// line is reported "unheld": checkout can still split it across warehouses,
+// so it must not be capped. Only a real shortfall is "insufficient".
+func holdAtFirstWarehouse(ctx context.Context, tx *gorm.DB, holds *stockhold.Repository,
+	cartToken, variantID string, qty int, whs []allocation.Warehouse) (cartHoldItemResult, string, error) {
+	total := 0
+	for _, wh := range whs {
+		err := holds.Hold(ctx, tx, cartToken, variantID, wh.ID, qty, HoldTTL)
+		if err == nil {
+			return cartHoldItemResult{VariantID: variantID, Status: "held", Available: qty}, wh.ID, nil
+		}
+		if !errors.Is(err, stockhold.ErrInsufficientStock) {
+			return cartHoldItemResult{}, "", err
+		}
+		avail, err := holds.Available(ctx, tx, variantID, wh.ID, cartToken)
+		if err != nil {
+			return cartHoldItemResult{}, "", err
+		}
+		total += avail
+	}
+	if total >= qty {
+		return cartHoldItemResult{VariantID: variantID, Status: "unheld", Available: total}, "", nil
+	}
+	return cartHoldItemResult{VariantID: variantID, Status: "insufficient", Available: total}, "", nil
 }
 
 var errVariantNotInStore = errors.New("storefront: variant does not belong to this store")

@@ -58,7 +58,7 @@ func TestNewOrderMailer_SendsTheOrderToTheBillingAddress(t *testing.T) {
 	require.Equal(t, 1, mail.n)
 	assert.Equal(t, addr, mail.to)
 	assert.Equal(t, o.OrderNumber, mail.data["order_number"])
-	assert.Equal(t, "$48.00", mail.data["order_total"])
+	assert.Equal(t, "A$48.00", mail.data["order_total"])
 	assert.Contains(t, mail.data["order_url"], "-admin.example.com/orders/"+o.ID.String())
 	assert.NotEmpty(t, mail.data["store_name"])
 }

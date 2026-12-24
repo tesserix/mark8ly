@@ -90,7 +90,7 @@ func (c *ShippitCarrier) VerifyOrigin(ctx context.Context, origin Address) error
 	if normal(merchant.Suburb) != normal(origin.City) {
 		fields = append(fields, "suburb")
 	}
-	if normal(merchant.State) != normal(origin.Region) {
+	if auState(merchant.State) != auState(origin.Region) {
 		fields = append(fields, "state")
 	}
 	if strings.TrimSpace(string(merchant.Postcode)) != origin.PostalCode {
@@ -103,6 +103,19 @@ func (c *ShippitCarrier) VerifyOrigin(ctx context.Context, origin Address) error
 		return &ShippitAddressMismatch{Fields: fields}
 	}
 	return nil
+}
+
+// auState reads "New South Wales" and "NSW" as the same state; Shippit uses the abbreviation.
+func auState(s string) string {
+	v := strings.ToUpper(strings.Join(strings.Fields(s), " "))
+	if abbr, ok := map[string]string{
+		"NEW SOUTH WALES": "NSW", "VICTORIA": "VIC", "QUEENSLAND": "QLD", "SOUTH AUSTRALIA": "SA",
+		"WESTERN AUSTRALIA": "WA", "TASMANIA": "TAS", "NORTHERN TERRITORY": "NT",
+		"AUSTRALIAN CAPITAL TERRITORY": "ACT",
+	}[v]; ok {
+		return abbr
+	}
+	return v
 }
 
 // ShippitAddressMismatch names which pickup-address fields differ; never the values.

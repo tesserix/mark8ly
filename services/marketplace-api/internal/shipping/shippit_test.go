@@ -227,7 +227,12 @@ func TestShippitVerifyOriginNamesMismatchedFieldsAndAcceptsNumericPostcode(t *te
 	ok := merchant(`{"response":{"address_1":"1 Example Street","suburb":"Melbourne","state":"VIC","postcode":3000,"country_code":"AU"}}`)
 	require.NoError(t, ok.VerifyOrigin(t.Context(), from))
 
-	bad := merchant(`{"response":{"address_1":"1 Example Street","suburb":"Southbank","state":"Victoria","postcode":"3000","country_code":"AU"}}`)
+	// A full state name in the warehouse matches Shippit's abbreviation.
+	full := from
+	full.Region = "Victoria"
+	require.NoError(t, ok.VerifyOrigin(t.Context(), full))
+
+	bad := merchant(`{"response":{"address_1":"1 Example Street","suburb":"Southbank","state":"NSW","postcode":"3000","country_code":"AU"}}`)
 	err := bad.VerifyOrigin(t.Context(), from)
 	var mismatch *ShippitAddressMismatch
 	require.ErrorAs(t, err, &mismatch)

@@ -198,7 +198,8 @@ func TestManualShipment_CarrierOrderShipsAnotherWayOnlyWithoutLiveLabel(t *testi
 	w := e.ship(t, gin.H{"courier_id": cid, "tracking_number": "X1"})
 	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
 
-	require.NoError(t, e.db.Model(label).Update("status", "cancelled").Error)
+	// A carrier void keeps the label's status and records the cancel.
+	require.NoError(t, e.db.Model(label).Updates(map[string]any{"cancel_action": "cancel_forward", "cancel_status": "succeeded"}).Error)
 	w = e.ship(t, gin.H{"courier_id": cid, "tracking_number": "X1"})
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 

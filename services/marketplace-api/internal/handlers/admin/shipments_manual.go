@@ -146,7 +146,7 @@ func (h *ShipmentsHandler) CreateManual(c *gin.Context) {
 			return errNotShippable
 		}
 		var active int64
-		if err := tx.Table("shipments").Where("order_id = ? AND status <> 'cancelled'", orderID).Count(&active).Error; err != nil {
+		if err := tx.Table("shipments").Where("order_id = ? AND NOT ("+shipping.DeadShipmentSQL+")", orderID).Count(&active).Error; err != nil {
 			return err
 		}
 		if active > 0 {

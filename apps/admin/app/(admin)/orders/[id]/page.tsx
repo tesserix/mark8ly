@@ -73,9 +73,12 @@ export default async function OrderDetailPage({ params }: PageProps) {
   const manualDelivery = delivery?.manual_delivery ?? true;
   const easyship = order.shipping_carrier === "easyship";
   // A carrier order shipped another way is an own shipment from then on.
-  const shippedAnotherWay = shipment?.provider === "own" && shipment.status !== "cancelled";
+  // Voided labels keep their status; cancel_* says the carrier cancelled them.
+  const deadShipment = !shipment || shipment.status === "cancelled" ||
+    (shipment.cancel_action === "cancel_forward" && shipment.cancel_status === "succeeded");
+  const shippedAnotherWay = shipment?.provider === "own" && !deadShipment;
   const ownDelivery = manualDelivery || easyship || order.shipping_carrier === "own" || shippedAnotherWay;
-  const noLiveLabel = !shipment || shipment.status === "cancelled";
+  const noLiveLabel = deadShipment;
   const canShip = order.status !== "cancelled" && (
     order.payment_status === "paid" || order.payment_status === "partially_refunded" ||
     (order.payment_status === "pending" && Number(order.grand_total) === 0)

@@ -226,12 +226,16 @@ func (r *gormRepository) GetShipmentByID(ctx context.Context, id uuid.UUID) (*Sh
 // it likes (effectively by primary key), which made this pick an arbitrary
 // parcel. Ordering here matches storefront/order_detail.go's loadShipments
 // (added in #492) so "the shipment" means the same parcel everywhere (#496).
+// DeadShipmentSQL matches a shipment that no longer ships: cancelled, or a
+// label the carrier voided (status is left as it was; cancel_* records it).
+const DeadShipmentSQL = "status = 'cancelled' OR (cancel_action = 'cancel_forward' AND cancel_status = 'succeeded')"
+
 func (r *gormRepository) GetShipmentByOrderID(ctx context.Context, orderID uuid.UUID) (*ShipmentRecord, error) {
 	var rec ShipmentRecord
 	err := r.db.WithContext(ctx).
 		Where("order_id = ?", orderID).
 		// A live shipment wins over a voided label it replaced.
-		Order("(status = 'cancelled') ASC, created_at ASC, id ASC").
+		Order("(" + DeadShipmentSQL + ") ASC, created_at ASC, id ASC").
 		First(&rec).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, fmt.Errorf("shipping: shipment not found for order")

@@ -15,7 +15,7 @@ import { makeTenantMetadata } from "@/lib/seo";
 import { StorefrontLayoutRenderer } from "@/components/layouts";
 import { FeaturedProducts } from "@/components/FeaturedProducts";
 import { StorefrontNav } from "@/components/StorefrontNav";
-import { fetchBranding, type HomepageContent } from "@/lib/api/marketplace-api";
+import { fetchBranding, listPages, type HomepageContent } from "@/lib/api/marketplace-api";
 
 export const dynamic = "force-dynamic";
 
@@ -52,18 +52,23 @@ export default async function StoreHomePage({ searchParams }: PageProps) {
     return <StoreNotFound slug={slug} />;
   }
 
-  const branding = await fetchBranding(store.slug).catch(() => null);
+  const [branding, pages] = await Promise.all([
+    fetchBranding(store.slug).catch(() => null),
+    listPages(store.slug),
+  ]);
   const content = branding?.branding?.homepage_content ?? null;
 
-  return <StoreLanding store={store} content={content} />;
+  return <StoreLanding store={store} content={content} pageSlugs={pages.map((p) => p.slug)} />;
 }
 
 function StoreLanding({
   store,
   content,
+  pageSlugs,
 }: {
   store: PublicStore;
   content: HomepageContent | null;
+  pageSlugs: string[];
 }) {
   const theme = normalizeStorefrontTheme(store.storefront_theme);
   const style = themeStyle(theme);
@@ -82,7 +87,7 @@ function StoreLanding({
     >
       <StorefrontNav storeName={store.name} />
       <div className="mx-auto max-w-6xl px-6 pb-8 sm:px-8">
-        <StorefrontLayoutRenderer store={store} theme={theme} content={content} />
+        <StorefrontLayoutRenderer store={store} theme={theme} content={content} pageSlugs={pageSlugs} />
         {/*
           Default FeaturedProducts strip only when the merchant hasn't authored
           any homepage sections. Once they start authoring (including their

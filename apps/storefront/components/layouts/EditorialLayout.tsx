@@ -4,8 +4,8 @@ import { SectionsRenderer } from "@/components/homepage/SectionsRenderer";
 import { defaultEditorialContent } from "./EditorialLayout.defaults";
 import { resolveLayoutContent, type LayoutProps } from "./shared";
 
-export function EditorialLayout({ store, theme, content }: LayoutProps) {
-  const resolved = resolveLayoutContent(content, defaultEditorialContent(store));
+export function EditorialLayout({ store, theme, content, pageSlugs }: LayoutProps) {
+  const resolved = resolveLayoutContent(content, defaultEditorialContent(store), pageSlugs);
   return (
     <article className="space-y-20">
       <HeroSection hero={resolved.hero} theme={theme} fallbackHeading={store.name} />

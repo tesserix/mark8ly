@@ -27,43 +27,45 @@ export function StorefrontLayoutRenderer({
   store,
   theme,
   content,
+  pageSlugs,
 }: {
   store: PublicStore;
   theme: StorefrontTheme;
   content?: HomepageContent | null;
+  pageSlugs?: string[];
 }) {
   // Cast widens the switch to accept legacy enum values (e.g. "hero-focus")
   // that existed in older branding records. These alias to the closest
   // modern layout rather than silently falling back to editorial.
   switch (theme.layout as string) {
     case "classic-shop":
-      return <ClassicShopLayout store={store} theme={theme} content={content} />;
+      return <ClassicShopLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "split-hero":
     case "hero-focus":
-      return <SplitHeroLayout store={store} theme={theme} content={content} />;
+      return <SplitHeroLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "catalog-first":
-      return <CatalogFirstLayout store={store} theme={theme} content={content} />;
+      return <CatalogFirstLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "story-led":
-      return <StoryLedLayout store={store} theme={theme} content={content} />;
+      return <StoryLedLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "minimal":
-      return <MinimalLayout store={store} theme={theme} content={content} />;
+      return <MinimalLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "bold-promo":
-      return <BoldPromoLayout store={store} theme={theme} content={content} />;
+      return <BoldPromoLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "compact":
-      return <CompactLayout store={store} theme={theme} content={content} />;
+      return <CompactLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "lookbook":
-      return <LookbookLayout store={store} theme={theme} content={content} />;
+      return <LookbookLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "grid-dense":
-      return <GridDenseLayout store={store} theme={theme} content={content} />;
+      return <GridDenseLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "collection-showcase":
-      return <CollectionShowcaseLayout store={store} theme={theme} content={content} />;
+      return <CollectionShowcaseLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "product-spotlight":
-      return <ProductSpotlightLayout store={store} theme={theme} content={content} />;
+      return <ProductSpotlightLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "landing-story":
-      return <LandingStoryLayout store={store} theme={theme} content={content} />;
+      return <LandingStoryLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
     case "editorial":
     default:
-      return <EditorialLayout store={store} theme={theme} content={content} />;
+      return <EditorialLayout store={store} theme={theme} content={content} pageSlugs={pageSlugs} />;
   }
 }
 

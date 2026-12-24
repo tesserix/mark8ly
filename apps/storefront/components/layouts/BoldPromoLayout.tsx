@@ -4,8 +4,8 @@ import { SectionsRenderer } from "@/components/homepage/SectionsRenderer";
 import { defaultBoldPromoContent } from "./BoldPromoLayout.defaults";
 import { resolveLayoutContent, type LayoutProps } from "./shared";
 
-export function BoldPromoLayout({ store, theme, content }: LayoutProps) {
-  const resolved = resolveLayoutContent(content, defaultBoldPromoContent(store));
+export function BoldPromoLayout({ store, theme, content, pageSlugs }: LayoutProps) {
+  const resolved = resolveLayoutContent(content, defaultBoldPromoContent(store), pageSlugs);
   return (
     <article className="space-y-16">
       <HeroSection hero={resolved.hero} theme={theme} fallbackHeading={store.name} />

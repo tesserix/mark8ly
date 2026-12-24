@@ -908,7 +908,7 @@ func (h *ShipmentsHandler) createSingleShipment(
 				"order_id", orderID.String(),
 				"provider", provider,
 				"service", req.Service,
-				"error_class", safeCarrierFailure(err))
+				"error_class", safeCarrierFailure(err), "cause", carrierFailureCause(provider, err))
 		}
 		c.AbortWithStatusJSON(http.StatusBadGateway, gin.H{
 			"error":   "carrier_create_failed",
@@ -1397,7 +1397,7 @@ func (h *ShipmentsHandler) createShipmentsPerWarehouse(
 			if h.logger != nil {
 				h.logger.Error("shipments: carrier create failed for group",
 					"order_id", orderID.String(), "warehouse_id", g.WarehouseID,
-					"created", len(created), "error_class", safeCarrierFailure(err))
+					"created", len(created), "error_class", safeCarrierFailure(err), "cause", carrierFailureCause(provider, err))
 			}
 			c.AbortWithStatusJSON(http.StatusBadGateway, gin.H{
 				"error":   "carrier_create_failed",

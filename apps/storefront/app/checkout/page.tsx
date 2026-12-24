@@ -1261,7 +1261,7 @@ export default function CheckoutPage() {
               <div className="flex justify-between">
                 <dt className="opacity-60">Loyalty discount</dt>
                 <dd className="text-[color:var(--storefront-accent,var(--moss-700))]" style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
-                  -{formatPrice(loyaltyDiscount, currencyCode)}
+                  −{formatPrice(loyaltyDiscount, currencyCode)}
                 </dd>
               </div>
             )}
@@ -1275,7 +1275,7 @@ export default function CheckoutPage() {
               <div className="flex justify-between">
                 <dt className="opacity-60">Discount</dt>
                 <dd className="text-[color:var(--storefront-accent,var(--moss-700))]" style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
-                  -{formatPrice(couponDiscount, currencyCode)}
+                  −{formatPrice(couponDiscount, currencyCode)}
                 </dd>
               </div>
             )}
@@ -1291,7 +1291,7 @@ export default function CheckoutPage() {
               <div className="flex justify-between">
                 <dt className="opacity-60">Gift card</dt>
                 <dd className="text-[color:var(--storefront-accent,var(--moss-700))]" style={{ fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
-                  -{formatPrice(giftCardDeduction, currencyCode)}
+                  −{formatPrice(giftCardDeduction, currencyCode)}
                 </dd>
               </div>
             )}

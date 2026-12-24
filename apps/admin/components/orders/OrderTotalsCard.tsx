@@ -57,6 +57,12 @@ export function OrderTotalsCard({ order }: OrderTotalsCardProps) {
             tone="muted"
           />
         )}
+        {showRefunded && (
+          <Row
+            label="Net paid"
+            value={formatMoney(String(Math.max(0, Number.parseFloat(order.grand_total) - refunded)), order.currency_code)}
+          />
+        )}
       </dl>
     </section>
   );

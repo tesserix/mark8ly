@@ -224,3 +224,19 @@ func TestTemplateClient_Send_RealSenderStillSucceeds(t *testing.T) {
 		t.Fatalf("Send over a real sender: %v", err)
 	}
 }
+
+// F173: an order email is about a store, not about billing, so it goes
+// out under the store's name.
+func TestTemplateClient_Send_NewOrderUsesStoreName(t *testing.T) {
+	sender := &captureSender{}
+	loader := loaderWith(string(email.TemplateNewOrder), "New order", "<p>x</p>", "x")
+	c := email.NewTemplateClient(loader, sender, "noreply@mark8ly.com", slog.Default())
+
+	if err := c.Send(context.Background(), email.TemplateNewOrder, "merchant@example.com",
+		map[string]any{"store_name": "Acme Ceramics"}); err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+	if got := sender.last(t).FromName; got != "Acme Ceramics" {
+		t.Errorf("FromName = %q, want the store name", got)
+	}
+}

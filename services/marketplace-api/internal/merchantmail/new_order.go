@@ -35,6 +35,7 @@ func NewNewOrderMailer(db *gorm.DB, mail email.Client, adminURLTemplate string, 
 type orderFacts struct {
 	OrderNumber  string
 	GrandTotal   decimal.Decimal
+	GiftCards    decimal.Decimal // paid by gift card; grand_total is net of it
 	CurrencyCode string
 	StoreName    string
 	Slug         string
@@ -50,6 +51,8 @@ func (m *NewOrderMailer) MailNotification(ctx context.Context, n *notification.N
 	var f orderFacts
 	err := m.db.WithContext(ctx).Raw(`
 		SELECT o.order_number, o.grand_total, o.currency_code,
+		       COALESCE((SELECT -SUM(t.amount) FROM gift_card_transactions t
+		                 WHERE t.order_id = o.id AND t.type = 'redeem'), 0) AS gift_cards,
 		       s.name AS store_name, s.slug, sub.email
 		FROM orders o
 		JOIN stores s ON s.id = o.store_id
@@ -68,7 +71,7 @@ func (m *NewOrderMailer) MailNotification(ctx context.Context, n *notification.N
 		"tenant_id":    n.TenantID.String(),
 		"store_name":   f.StoreName,
 		"order_number": f.OrderNumber,
-		"order_total":  money.Format(f.GrandTotal, f.CurrencyCode),
+		"order_total":  money.Format(f.GrandTotal.Add(f.GiftCards), f.CurrencyCode),
 		"order_url":    m.orderURL(f.Slug, n.ResourceID.String()),
 	}
 	if err := m.mail.Send(ctx, email.TemplateNewOrder, *f.Email, data); err != nil {

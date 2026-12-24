@@ -111,10 +111,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       const updated = (await res.json()) as AdminReturn;
       setReturns((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
       setTab("approved");
-      toast.success(
-        selected.type === "replace" ? "Replacement approved" : "Return approved",
-        "Customer has been notified.",
-      );
+      toast.success(selected.type === "replace" ? "Replacement approved" : "Return approved");
       router.refresh();
     } catch (err) {
       toast.error("Couldn't approve return", (err as Error).message);
@@ -149,7 +146,7 @@ export function ReturnsInbox({ storeId, initialReturns, editable }: Props) {
       const updated = (await res.json()) as AdminReturn;
       setReturns((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
       setTab("rejected");
-      toast.success("Return rejected", "Customer has been notified.");
+      toast.success("Return rejected");
       router.refresh();
     } catch (err) {
       toast.error("Couldn't reject return", (err as Error).message);
@@ -565,8 +562,8 @@ function PendingActions({
           rows={3}
           placeholder={
             type === "replace"
-              ? "e.g. Replacement ships via Delhivery on Monday, tracking added shortly."
-              : "e.g. Delhivery will collect on Monday 10am–2pm, no packing required."
+              ? "e.g. Courier and tracking number, replacement ships on Monday."
+              : "e.g. Courier and tracking number, collection on Monday 10am–2pm."
           }
           className={fieldClass}
         />

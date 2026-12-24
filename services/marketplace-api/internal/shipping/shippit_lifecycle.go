@@ -155,6 +155,13 @@ func (c *ShippitCarrier) GetTracking(ctx context.Context, id string) (*Tracking,
 
 var ErrShippitLabelPending = errors.New("shippit: label still processing")
 
+// Shippit's guidance: after creating an order, poll the label about once a
+// second, up to 8 times, while it answers "not ready".
+var (
+	shippitLabelPoll  = time.Second
+	shippitLabelTries = 8
+)
+
 type shippitLabel struct {
 	QualifiedURL string `json:"qualified_url"`
 	Order        struct {
@@ -179,13 +186,13 @@ func (c *ShippitCarrier) label(ctx context.Context, id string, requireIdentity b
 		if err == nil {
 			break
 		}
-		if !errors.Is(err, ErrShippitLabelPending) || attempt >= 3 {
+		if !errors.Is(err, ErrShippitLabelPending) || attempt >= shippitLabelTries-1 {
 			return "", err
 		}
 		select {
 		case <-ctx.Done():
 			return "", ctx.Err()
-		case <-time.After(500 * time.Millisecond << attempt):
+		case <-time.After(shippitLabelPoll):
 		}
 	}
 	if (requireIdentity || out.Order.TrackingNumber != "") && out.Order.TrackingNumber != id {

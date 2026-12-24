@@ -291,7 +291,7 @@ func (c *ShippitCarrier) rawRequest(ctx context.Context, method, path string, pa
 				Code string `json:"error"`
 			}
 			if json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&failure) == nil &&
-				(failure.Code == "label_failed_order_processing" || failure.Code == "label_failed_still_generating") {
+				shippitLabelNotReady(failure.Code) {
 				return nil, ErrShippitLabelPending
 			}
 		}
@@ -303,4 +303,15 @@ func (c *ShippitCarrier) rawRequest(ctx context.Context, method, path string, pa
 		return nil, errors.New("shippit: invalid provider response")
 	}
 	return data, nil
+}
+
+// shippitLabelNotReady lists the 422 label codes Shippit says to wait out.
+// order_not_available_to_label is what a just-created order returns until
+// Shippit has processed it (S1 F168: every first label attempt failed).
+func shippitLabelNotReady(code string) bool {
+	switch code {
+	case "order_not_available_to_label", "label_failed_still_generating", "label_failed_order_processing":
+		return true
+	}
+	return false
 }

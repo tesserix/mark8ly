@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestShippitCannotPurchaseWithoutDurableJournal(t *testing.T) {
@@ -152,11 +153,13 @@ func TestShippitPickupIsDistinctFromUnbooked(t *testing.T) {
 }
 
 func TestShippitRetriesOnlyProcessingLabels(t *testing.T) {
+	shippitLabelPoll = time.Millisecond
+	t.Cleanup(func() { shippitLabelPoll = time.Second })
 	for _, tt := range []struct {
 		code  string
 		calls int
 	}{
-		{"label_failed_order_processing", 2}, {"label_failed_still_generating", 2}, {"label_failed_invalid_quote", 1},
+		{"label_failed_order_processing", 2}, {"label_failed_still_generating", 2}, {"order_not_available_to_label", 2}, {"label_failed_invalid_quote", 1},
 	} {
 		t.Run(tt.code, func(t *testing.T) {
 			calls := 0
@@ -181,5 +184,32 @@ func TestShippitRetriesOnlyProcessingLabels(t *testing.T) {
 				require.NoError(t, err)
 			}
 		})
+	}
+}
+
+// A just-created order answers order_not_available_to_label for a few
+// seconds; the label is fetched once it is ready, within Shippit's 8 polls.
+func TestShippitWaitsForANewOrdersLabel(t *testing.T) {
+	shippitLabelPoll = time.Millisecond
+	t.Cleanup(func() { shippitLabelPoll = time.Second })
+	for _, tt := range []struct {
+		notReady int
+		ok       bool
+	}{{7, true}, {8, false}} {
+		calls := 0
+		c, _ := NewShippitCarrier("fixture", "test", shippitTransportFunc(func(r *http.Request) (*http.Response, error) {
+			calls++
+			if calls <= tt.notReady {
+				return &http.Response{StatusCode: 422, Body: io.NopCloser(strings.NewReader(`{"error":"order_not_available_to_label"}`))}, nil
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"response":{"qualified_url":"https://shippit-web-staging.s3.ap-southeast-2.amazonaws.com/uploads/label/example.pdf"}}`))}, nil
+		}))
+		_, err := c.label(t.Context(), "PPexample", false)
+		if tt.ok {
+			require.NoError(t, err)
+		} else {
+			require.ErrorIs(t, err, ErrShippitLabelPending, "still not ready after 8 polls: the merchant is told to retry")
+			require.Equal(t, 8, calls)
+		}
 	}
 }

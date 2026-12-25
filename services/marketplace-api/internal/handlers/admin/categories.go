@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/mark8ly/marketplace-api/internal/category"
+	"github.com/mark8ly/marketplace-api/internal/shipping"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
 )
 
@@ -73,6 +74,10 @@ func (h *CategoryHandler) Patch(c *gin.Context) {
 	var req UpdateCategoryRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		RespondErr(c, apperrors.ValidationFailed("body", err.Error()), h.logger)
+		return
+	}
+	if req.EasyshipCategory != nil && *req.EasyshipCategory != "" && !shipping.IsEasyshipCategory(*req.EasyshipCategory) {
+		RespondErr(c, apperrors.ValidationFailed("easyship_category", "Choose an Easyship item type from the list."), h.logger)
 		return
 	}
 	svcReq := toServiceUpdateCategory(req, id, tenantID, storeID)

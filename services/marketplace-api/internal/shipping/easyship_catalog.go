@@ -17,6 +17,14 @@ accessory_with_battery health_beauty fashion watches home_appliances home_decor 
 bags_luggages audio_video documents jewelry dry_food_supplements books_collectibles pet_accessory
 gaming board_games shoes health_beauty_non_liquid crafts`)
 
+const easyshipDefaultCategory = "home_decor"
+
+// EasyshipCategories lists the item types a seller can choose.
+func EasyshipCategories() []string { return slices.Clone(easyshipCategories) }
+
+// IsEasyshipCategory reports whether v is one of EasyshipCategories.
+func IsEasyshipCategory(v string) bool { return slices.Contains(easyshipCategories, v) }
+
 type easyshipVariant struct {
 	ID, Title, SKU, Currency, Category string
 	Price                              decimal.Decimal
@@ -27,11 +35,9 @@ type easyshipVariant struct {
 func (v easyshipVariant) parcel(qty int, currency, mode string, fallbackWeight int) (ParcelItem, error) {
 	category := strings.ReplaceAll(strings.ToLower(v.Category), "-", "_")
 	if !slices.Contains(easyshipCategories, category) {
-		if mode != "test" {
-			return ParcelItem{}, errEasyship
-		}
-		// Sandbox-only sample data for demo catalogues without classifications.
-		category = "home_decor"
+		// shortcut: an unchosen or unknown type declares home décor so the
+		// product still gets rates; sellers set the real type per category.
+		category = easyshipDefaultCategory
 	}
 	if v.Length <= 0 || v.Width <= 0 || v.Height <= 0 {
 		if mode != "test" {
@@ -71,8 +77,8 @@ func EasyshipParcels(ctx context.Context, db *gorm.DB, storeID, currency, mode s
 	var rows []easyshipVariant
 	err := db.WithContext(ctx).Table("product_variants v").
 		Select("v.id,p.title,v.sku,v.price,v.currency_code AS currency,v.weight_grams AS weight,v.length_cm AS length,v.width_cm AS width,v.height_cm AS height, "+
-			`CASE WHEN p.primary_category_id IS NOT NULL THEN c.slug ELSE (
-            SELECT CASE WHEN COUNT(*) = 1 THEN MIN(linked.slug) END
+			`CASE WHEN p.primary_category_id IS NOT NULL THEN COALESCE(c.easyship_category, c.slug) ELSE (
+            SELECT CASE WHEN COUNT(*) = 1 THEN MIN(COALESCE(linked.easyship_category, linked.slug)) END
             FROM product_categories pc
             JOIN categories linked ON linked.id = pc.category_id
             WHERE pc.product_id = p.id AND linked.store_id = p.store_id

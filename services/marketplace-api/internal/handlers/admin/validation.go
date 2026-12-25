@@ -29,14 +29,16 @@ type CreateCategoryRequest struct {
 
 // UpdateCategoryRequest is the wire body for PATCH admin update category.
 type UpdateCategoryRequest struct {
-	ParentID    *string `json:"parent_id,omitempty"`
-	Name        *string `json:"name,omitempty"`
-	Slug        *string `json:"slug,omitempty"`
-	Description *string `json:"description,omitempty"`
-	ImageURL    *string `json:"image_url,omitempty"`
-	Position    *int    `json:"position,omitempty"`
-	IsActive    *bool   `json:"is_active,omitempty"`
-	Featured    *bool   `json:"featured,omitempty"`
+	// One of shipping.EasyshipCategories, or "" to clear.
+	EasyshipCategory *string `json:"easyship_category,omitempty"`
+	ParentID         *string `json:"parent_id,omitempty"`
+	Name             *string `json:"name,omitempty"`
+	Slug             *string `json:"slug,omitempty"`
+	Description      *string `json:"description,omitempty"`
+	ImageURL         *string `json:"image_url,omitempty"`
+	Position         *int    `json:"position,omitempty"`
+	IsActive         *bool   `json:"is_active,omitempty"`
+	Featured         *bool   `json:"featured,omitempty"`
 }
 
 // UpdateVariantRequest is the wire body for the variant quick-PATCH.
@@ -162,17 +164,18 @@ func toServiceCreateCategory(req CreateCategoryRequest, tenantID, storeID string
 // service UpdateRequest.
 func toServiceUpdateCategory(req UpdateCategoryRequest, id, tenantID, storeID string) category.UpdateRequest {
 	return category.UpdateRequest{
-		ID:          id,
-		StoreID:     storeID,
-		TenantID:    tenantID,
-		ParentID:    req.ParentID,
-		Name:        req.Name,
-		Slug:        req.Slug,
-		Description: req.Description,
-		ImageURL:    req.ImageURL,
-		Position:    req.Position,
-		IsActive:    req.IsActive,
-		Featured:    req.Featured,
+		ID:               id,
+		StoreID:          storeID,
+		TenantID:         tenantID,
+		ParentID:         req.ParentID,
+		Name:             req.Name,
+		Slug:             req.Slug,
+		Description:      req.Description,
+		ImageURL:         req.ImageURL,
+		Position:         req.Position,
+		IsActive:         req.IsActive,
+		Featured:         req.Featured,
+		EasyshipCategory: req.EasyshipCategory,
 	}
 }
 

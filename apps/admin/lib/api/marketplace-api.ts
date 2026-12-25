@@ -286,6 +286,8 @@ export interface AdminCategory {
   position: number;
   is_active: boolean;
   featured: boolean;
+  /** Easyship item type the seller chose; absent means the default. */
+  easyship_category?: string | null;
 }
 
 export interface ListCategoriesResponse {
@@ -499,6 +501,8 @@ export interface UpdateCategoryInput {
   position?: number;
   is_active?: boolean;
   featured?: boolean;
+  /** "" clears the choice. */
+  easyship_category?: string;
 }
 
 export async function deleteCategory(

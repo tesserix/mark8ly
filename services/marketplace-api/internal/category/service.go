@@ -81,6 +81,8 @@ type UpdateRequest struct {
 	Position    *int
 	IsActive    *bool
 	Featured    *bool
+	// "" clears the choice. Callers validate the value.
+	EasyshipCategory *string
 }
 
 // Create inserts a new category and enqueues a category.created outbox
@@ -181,6 +183,13 @@ func (s *Service) Update(ctx context.Context, req UpdateRequest) (*Category, err
 	}
 	if req.ParentID != nil {
 		fields["parent_id"] = *req.ParentID
+	}
+	if req.EasyshipCategory != nil {
+		if *req.EasyshipCategory == "" {
+			fields["easyship_category"] = nil
+		} else {
+			fields["easyship_category"] = *req.EasyshipCategory
+		}
 	}
 
 	if len(fields) > 0 {

@@ -174,6 +174,31 @@ export async function renameCategory(
   return { ok: true };
 }
 
+// Set the Easyship item type a category declares ("" = store default).
+export async function setCategoryEasyshipType(
+  storeId: string,
+  categoryId: string,
+  easyshipCategory: string,
+): Promise<ToggleFeaturedResult> {
+  const h = await headers();
+  const userId = h.get("x-session-user-id") ?? "";
+  const tenantId = h.get("x-session-tenant-id") ?? "";
+  if (!userId || !tenantId || !storeId || !categoryId) {
+    return { ok: false, error: "Session expired." };
+  }
+  const result = await updateCategory(
+    storeId,
+    categoryId,
+    { easyship_category: easyshipCategory },
+    { userId, tenantId },
+  );
+  if (!result.ok) {
+    return { ok: false, error: result.error?.message ?? "Failed to update category." };
+  }
+  revalidatePath("/products/categories");
+  return { ok: true };
+}
+
 // Delete a category. The API refuses while products or sub-categories
 // still use it; say which, so the merchant knows what to move first.
 export async function deleteCategory(

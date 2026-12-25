@@ -48,6 +48,7 @@ function orderStatus(o: OrderSummary) {
 
 import { StatusChip } from "@/components/ui/StatusChip";
 import { customerOrderStatus } from "@/lib/order-status";
+import { moneyLocale } from "@/lib/money-locale";
 
 
 function formatDate(iso: string): string {
@@ -64,7 +65,7 @@ function formatDate(iso: string): string {
 
 function formatCurrency(amount: string, currencyCode: string): string {
   try {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(moneyLocale(currencyCode), {
       style: "currency",
       currency: currencyCode,
     }).format(Number(amount));

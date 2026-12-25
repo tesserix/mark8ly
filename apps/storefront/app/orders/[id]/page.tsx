@@ -21,6 +21,7 @@ import { StorefrontNav } from "@/components/StorefrontNav";
 import { PaymentPrompt } from "@/components/PaymentPrompt";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { ClearCartOnPaymentSuccess } from "@/components/ClearCartOnPaymentSuccess";
+import { moneyLocale } from "@/lib/money-locale";
 
 export const dynamic = "force-dynamic";
 
@@ -342,7 +343,7 @@ function formatPrice(amount: string, currencyCode: string): string {
   const n = Number.parseFloat(amount);
   if (!Number.isFinite(n)) return `${currencyCode} ${amount}`;
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(moneyLocale(currencyCode), {
       style: "currency",
       currency: currencyCode,
     }).format(n);

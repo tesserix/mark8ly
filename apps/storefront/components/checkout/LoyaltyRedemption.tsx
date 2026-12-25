@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { moneyLocale } from "@/lib/money-locale";
 
 interface LoyaltyRedemptionProps {
   pointsBalance: number;
@@ -13,7 +14,7 @@ interface LoyaltyRedemptionProps {
 
 function formatMoney(amount: number, currencyCode: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(moneyLocale(currencyCode), {
       style: "currency",
       currency: currencyCode,
     }).format(amount);

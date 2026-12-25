@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@repo/mobile-shared/api/client";
+import { useAuth } from "@repo/mobile-shared/auth/provider";
 import { useTenantResolver } from "@/lib/hooks/use-tenant-resolver";
 import { StorePicker } from "@/components/StorePicker";
 import { EmptyState, Screen, Text } from "@/components/ui";
@@ -27,6 +28,7 @@ import { controlShape } from "@/lib/material";
  */
 export function TenantGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const { signOut } = useAuth();
   const {
     resolving,
     needsOnboarding,
@@ -99,6 +101,15 @@ export function TenantGate({ children }: { children: ReactNode }) {
               </Text>
             </Pressable>
           )}
+          {/* Always a way out: a wrong or stale account can't be fixed by retrying. */}
+          <Pressable
+            onPress={() => void signOut()}
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
+            hitSlop={12}
+          >
+            <Text preset="bodyEmphasis">Sign out</Text>
+          </Pressable>
         </View>
       </Screen>
     );

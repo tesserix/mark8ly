@@ -33,7 +33,7 @@ const ALERTS_FALLBACK_EMAIL = "alerts@mark8ly.com";
 // Stripe Connect per stage: sellers connect their own Stripe account by OAuth.
 // Turn on only after /mark8ly/<stage>/stripe/connect-{secret-key,client-id,
 // webhook-secret} exist in that account's SSM, or the API cannot start.
-const STRIPE_CONNECT: Record<string, boolean> = { development: true, production: false };
+const STRIPE_CONNECT: Record<string, boolean> = { development: true, production: true };
 // Sentry error reporting per stage. Turn on only after the owner creates, in that account's
 // Secrets Manager, /mark8ly/<stage>/sentry/marketplace-api-dsn and /mark8ly/<stage>/sentry/web-dsn
 // (docs/runbooks/sentry.md): a missing secret fails the deploy. Off, nothing reports.

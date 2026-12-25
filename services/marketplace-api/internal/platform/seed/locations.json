@@ -11,6 +11,7 @@
     { "code": "ES", "name": "Spain",              "native_name": "España",           "calling_code": "+34",  "currency_code": "EUR", "flag_emoji": "🇪🇸", "region": "Europe" },
     { "code": "NL", "name": "Netherlands",        "native_name": "Nederland",        "calling_code": "+31",  "currency_code": "EUR", "flag_emoji": "🇳🇱", "region": "Europe" },
     { "code": "BE", "name": "Belgium",            "native_name": "België",           "calling_code": "+32",  "currency_code": "EUR", "flag_emoji": "🇧🇪", "region": "Europe" },
+    { "code": "IE", "name": "Ireland",            "native_name": "Éire",             "calling_code": "+353", "currency_code": "EUR", "flag_emoji": "🇮🇪", "region": "Europe" },
     { "code": "IN", "name": "India",              "native_name": "भारत",              "calling_code": "+91",  "currency_code": "INR", "flag_emoji": "🇮🇳", "region": "Asia" },
     { "code": "SG", "name": "Singapore",          "native_name": "Singapore",        "calling_code": "+65",  "currency_code": "SGD", "flag_emoji": "🇸🇬", "region": "Asia" },
     { "code": "HK", "name": "Hong Kong",          "native_name": "香港",        "calling_code": "+852",  "currency_code": "HKD", "flag_emoji": "🇭🇰", "region": "Asia" },

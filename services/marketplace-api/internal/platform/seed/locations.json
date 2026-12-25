@@ -177,6 +177,7 @@
     { "id": "Europe/Berlin",       "name": "Central European",    "utc_offset": "+01:00" },
     { "id": "Europe/Paris",        "name": "Central European",    "utc_offset": "+01:00" },
     { "id": "Europe/Brussels",        "name": "Brussels Time",    "utc_offset": "+01:00" },
+    { "id": "Europe/Dublin",        "name": "Dublin Time",    "utc_offset": "+00:00" },
     { "id": "Europe/Rome",         "name": "Central European",    "utc_offset": "+01:00" },
     { "id": "Europe/Madrid",       "name": "Central European",    "utc_offset": "+01:00" },
     { "id": "Europe/Amsterdam",    "name": "Central European",    "utc_offset": "+01:00" },

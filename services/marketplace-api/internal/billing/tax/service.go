@@ -214,7 +214,8 @@ func RegistryFor(country string) string {
 	switch country {
 	case "GB":
 		return "HMRC"
-	case "IE", "DE", "FR", "IT", "ES", "NL", "BE":
+	case "IE", "DE", "FR", "IT", "ES", "NL", "BE",
+		"AT", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "GR", "HU", "LV", "LT", "LU", "MT", "PL", "PT", "RO", "SK", "SI", "SE":
 		return "VIES"
 	case "AU":
 		return "ABR"

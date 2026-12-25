@@ -48,7 +48,7 @@ func BuildDefault(cfg Config) *tax.Registry {
 	r.Set("GB", validators.NewUK(cfg.HTTPClient, cfg.HMRCBaseURL))
 
 	vies := validators.NewEU(cfg.HTTPClient, cfg.VIESBaseURL)
-	for _, c := range []string{"IE", "DE", "FR", "IT", "ES", "NL", "BE"} {
+	for _, c := range []string{"IE", "DE", "FR", "IT", "ES", "NL", "BE", "AT", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "GR", "HU", "LV", "LT", "LU", "MT", "PL", "PT", "RO", "SK", "SI", "SE"} {
 		r.Set(c, vies.WithCountry(c))
 	}
 

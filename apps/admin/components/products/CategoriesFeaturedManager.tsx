@@ -11,6 +11,8 @@ import * as React from "react";
 import { useTransition } from "react";
 import { Pencil, Star, Trash2 } from "lucide-react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@tesserix/web";
+
 import type { AdminCategory } from "@/lib/api/marketplace-api";
 import { deleteCategory, renameCategory, setCategoryEasyshipType, setCategoryFeatured } from "@/app/(admin)/products/category-actions";
 import { useToast } from "@/components/feedback/Toaster";
@@ -31,6 +33,9 @@ export const EASYSHIP_TYPES = [
   "mobile_phones", "pet_accessory", "shoes", "sport_leisure", "tablets", "toys",
   "watches",
 ] as const;
+
+// Select items cannot hold "", so "not set" uses a sentinel.
+const DEFAULT_TYPE = "__default__";
 
 const typeLabel = (t: string): string =>
   (t.charAt(0).toUpperCase() + t.slice(1)).replaceAll("_", " ");
@@ -259,20 +264,26 @@ export function CategoriesFeaturedManager({
                   </td>
                   {showEasyshipType && (
                     <td className="px-3 py-3">
-                      <select
-                        value={cat.easyship_category ?? ""}
-                        onChange={(e) => setType(cat, e.target.value)}
+                      <Select
+                        value={cat.easyship_category ?? DEFAULT_TYPE}
+                        onValueChange={(v) => setType(cat, v === DEFAULT_TYPE ? "" : v)}
                         disabled={isPending}
-                        aria-label={`Easyship item type for ${cat.name}`}
-                        className="h-8 rounded-md border border-[color:var(--ink-900)]/20 bg-[color:var(--background-elevated)] px-2 text-sm text-foreground focus:border-[color:var(--moss-700)] focus:outline-none focus:ring-1 focus:ring-[color:var(--moss-700)] disabled:opacity-50"
                       >
-                        <option value="">Not set (home decor)</option>
-                        {EASYSHIP_TYPES.map((t) => (
-                          <option key={t} value={t}>
-                            {typeLabel(t)}
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger
+                          aria-label={`Easyship item type for ${cat.name}`}
+                          className="h-8 w-52"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={DEFAULT_TYPE}>Not set (home decor)</SelectItem>
+                          {EASYSHIP_TYPES.map((t) => (
+                            <SelectItem key={t} value={t}>
+                              {typeLabel(t)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </td>
                   )}
                   <td className="px-3 pr-4 py-3 text-right">

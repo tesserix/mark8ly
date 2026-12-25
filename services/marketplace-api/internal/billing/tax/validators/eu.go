@@ -15,9 +15,9 @@ import (
 // Full path: /ms/{country}/vat/{vat_number}
 const VIESBaseURL = "https://ec.europa.eu/taxation_customs/vies/rest-api"
 
-// euCountries enumerates the 6 supported VIES countries.
+// euCountries enumerates the supported VIES countries.
 var euCountries = map[string]struct{}{
-	"IE": {}, "DE": {}, "FR": {}, "IT": {}, "ES": {}, "NL": {},
+	"IE": {}, "DE": {}, "FR": {}, "IT": {}, "ES": {}, "NL": {}, "BE": {},
 }
 
 // euVATBareRegex matches the digit/alpha portion of an EU VAT number after the

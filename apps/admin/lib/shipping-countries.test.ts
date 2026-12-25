@@ -6,8 +6,8 @@ import { isSupportedStoreCountry } from "@repo/ui/shipping-countries";
 
 describe("store countries", () => {
   it("accepts carrier countries and refuses the rest", () => {
-    for (const c of ["AU", "in", "IE", "NZ", "US"]) expect(isSupportedStoreCountry(c)).toBe(true);
-    for (const c of ["SG", "BR", "JP", "AE", ""]) expect(isSupportedStoreCountry(c)).toBe(false);
+    for (const c of ["AU", "in", "IE", "NZ", "US", "BE", "HK", "SG"]) expect(isSupportedStoreCountry(c)).toBe(true);
+    for (const c of ["MY", "BR", "JP", "AE", ""]) expect(isSupportedStoreCountry(c)).toBe(false);
   });
 
   it("the add-a-store page filters to the same countries as sign-up", () => {

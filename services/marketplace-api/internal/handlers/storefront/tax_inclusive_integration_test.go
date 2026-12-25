@@ -26,11 +26,12 @@ import (
 )
 
 // Migration 000220 marks the VAT/GST countries; Canada, the US and India
-// keep adding tax at checkout (F153).
+// keep adding tax at checkout (F153). 000222 opens Belgium and Singapore
+// inclusive and Hong Kong, which has no sales tax, exclusive.
 func TestIntegration_PricesIncludeTax_Seeded(t *testing.T) {
 	db := testdb.NewDB(t)
 	want := map[string]bool{"AU": true, "NZ": true, "GB": true, "IE": true, "DE": true, "FR": true,
-		"IT": true, "ES": true, "NL": true, "CA": false, "US": false, "IN": false, "SG": false, "MY": false}
+		"IT": true, "ES": true, "NL": true, "CA": false, "US": false, "IN": false, "SG": true, "BE": true, "HK": false, "MY": false}
 	for cc, incl := range want {
 		var got []bool
 		require.NoError(t, db.Raw(`SELECT prices_include_tax FROM supported_countries WHERE country_code = ?`, cc).Scan(&got).Error)

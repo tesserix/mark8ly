@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { test, expect } from "@playwright/test";
 
+import { SUPPORTED_SHIPPING_COUNTRY_CODES } from "@repo/ui/shipping-countries";
+
 import { COUNTRY_ZONES, storeTimezone } from "../../lib/geo/timezone";
 
 test("country default when the browser is somewhere else", () => {
@@ -28,5 +30,10 @@ test("every zone onboarding can pick is seeded (stores.timezone is a foreign key
   ) as { timezones: { id: string }[] };
   const seeded = new Set(seed.timezones.map((t) => t.id));
   const missing = [...Object.values(COUNTRY_ZONES).flat(), "UTC"].filter((z) => !seeded.has(z));
+  expect(missing).toEqual([]);
+});
+
+test("every sign-up country has a default zone", () => {
+  const missing = [...SUPPORTED_SHIPPING_COUNTRY_CODES].filter((c) => !COUNTRY_ZONES[c]);
   expect(missing).toEqual([]);
 });

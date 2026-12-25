@@ -1622,8 +1622,7 @@ function AddressForm({ address, onChange, shipsToCountries, showErrors = false }
             className={`${inputClass} flex cursor-not-allowed items-center gap-2 bg-[color:var(--storefront-text,var(--ink-900))]/[0.04]`}
           >
             <span>
-              {SUPPORTED_COUNTRIES.find((c) => c.code === address.country_code)?.name ??
-                address.country_code}
+              {countryNames.of(address.country_code) ?? address.country_code}
             </span>
             <span className="ml-auto text-[10px] uppercase tracking-[0.12em] opacity-50">
               Only destination served
@@ -1812,7 +1811,7 @@ function NoShippingFallback({
   country: string;
 }) {
   const pretty = (code: string): string =>
-    SUPPORTED_COUNTRIES.find((c: { code: string; name: string }) => c.code === code)?.name ?? code;
+    countryNames.of(code) ?? code;
   const serviceLabel = (s: string): string =>
     s.charAt(0).toUpperCase() + s.slice(1);
 

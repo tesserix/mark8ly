@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressFieldErrors, emailError } from "./address-errors";
+import { addressFieldErrors, emailError, readyForRates } from "./address-errors";
 
 const ok = { name: "Test Buyer", line1: "21 Marine Drive", city: "Mumbai", postal_code: "400020", phone: "9820012345", country_code: "IN" };
 
@@ -29,4 +29,20 @@ describe("emailError", () => {
   it.each([["", "Enter your email address"], ["asha@", "Enter a valid email address, like you@example.com"], ["asha@example.com", undefined]])(
     "%j", (v, want) => expect(emailError(v)).toBe(want),
   );
+});
+
+// S1 F183: rates were requested for every keystroke of a half-typed postcode,
+// so carriers declined and the buyer saw "temporarily unavailable".
+describe("readyForRates", () => {
+  const au = { postal_code: "2000", region: "NSW", country_code: "AU" };
+  it.each([
+    ["complete AU", au, true],
+    ["half-typed AU postcode", { ...au, postal_code: "20" }, false],
+    ["AU without a state", { ...au, region: "" }, false],
+    ["US ZIP+4", { postal_code: "94105-1234", region: "CA", country_code: "US" }, true],
+    ["UK postcode typed", { postal_code: "SW1A 1AA", region: "", country_code: "GB" }, true],
+    ["UK postcode empty", { postal_code: "", region: "", country_code: "GB" }, false],
+    ["Hong Kong has no postcode", { postal_code: "", region: "", country_code: "HK" }, true],
+    ["Canada partial", { postal_code: "M5V", region: "ON", country_code: "CA" }, false],
+  ])("%s", (_, a, want) => expect(readyForRates(a)).toBe(want));
 });

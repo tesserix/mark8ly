@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/mark8ly/marketplace-api/internal/carriersecrets"
 	"github.com/mark8ly/marketplace-api/internal/crypto"
 	"github.com/mark8ly/marketplace-api/internal/delivery"
 	"github.com/mark8ly/marketplace-api/internal/order"
@@ -315,6 +316,26 @@ func TestGetOptions_ListsManualAndCarrierInBothModes(t *testing.T) {
 	}
 	require.ElementsMatch(t, []string{"carrier", "services", "supported_countries", "default_parcel_weight_grams"}, keys,
 		"public response: no other field may appear")
+}
+
+// Easyship ships within the store's country only, like every carrier, so
+// checkout locks the country instead of listing the world.
+func TestGetOptions_EasyshipListsOnlyStoreCountry(t *testing.T) {
+	r := setupOwnRig(t)
+	ref, err := carriersecrets.Development.EasyshipParameter(r.store.TenantID, r.store.ID, uuid.NewString())
+	require.NoError(t, err)
+	require.NoError(t, r.db.Exec(`UPDATE shipping_carrier_configs SET provider='easyship', api_key_encrypted=? WHERE store_id=?`, "ssm://"+ref, r.store.ID).Error)
+	e := r.router(t, true)
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/options", nil))
+	var easy map[string]any
+	for _, o := range ratesData(t, rec) {
+		if o["carrier"] == "easyship" {
+			easy = o
+		}
+	}
+	require.NotNil(t, easy, "easyship option listed")
+	require.Equal(t, []any{r.store.CountryCode}, easy["supported_countries"])
 }
 
 func TestCheckout_OwnOptionPricedFromServer(t *testing.T) {

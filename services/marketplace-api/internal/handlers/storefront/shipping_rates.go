@@ -365,7 +365,7 @@ func (h *ShippingRatesHandler) GetRates(c *gin.Context) {
 	var carrierRates []shippingRateResponse
 	successes, attempts := 0, 0
 	for _, cfg := range configs {
-		if !strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode) && cfg.Provider != "easyship" {
+		if !strings.EqualFold(req.ShipTo.CountryCode, store.CountryCode) {
 			continue
 		}
 		if !eligibleShippingConnection(cfg.Provider, sc.ShippingCarriers) {

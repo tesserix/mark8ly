@@ -19,7 +19,7 @@ const (
 )
 
 // TaxJarCalculator calls the TaxJar REST API to compute US sales tax. It uses
-// net/http directly (no external SDK). Set mode to "sandbox" for testing; any
+// net/http directly (no external SDK). Set mode to "test" for testing; any
 // other value hits the production endpoint.
 type TaxJarCalculator struct {
 	apiKey  string
@@ -28,11 +28,12 @@ type TaxJarCalculator struct {
 	client  *http.Client
 }
 
-// NewTaxJarCalculator creates a TaxJar calculator. mode "sandbox" routes
-// requests to api.sandbox.taxjar.com; anything else uses the production URL.
+// NewTaxJarCalculator creates a TaxJar calculator. mode "test" (what the
+// settings save) or "sandbox" routes requests to api.sandbox.taxjar.com;
+// anything else uses the production URL.
 func NewTaxJarCalculator(apiKey, mode string) *TaxJarCalculator {
 	base := taxjarLiveURL
-	if mode == "sandbox" {
+	if mode == "test" || mode == "sandbox" {
 		base = taxjarSandboxURL
 	}
 	return &TaxJarCalculator{

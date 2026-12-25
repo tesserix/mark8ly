@@ -37,7 +37,7 @@ const STRIPE_CONNECT: Record<string, boolean> = { development: true, production:
 // Sentry error reporting per stage. Turn on only after the owner creates, in that account's
 // Secrets Manager, /mark8ly/<stage>/sentry/marketplace-api-dsn and /mark8ly/<stage>/sentry/web-dsn
 // (docs/runbooks/sentry.md): a missing secret fails the deploy. Off, nothing reports.
-const SENTRY: Record<string, boolean> = { development: true, production: false };
+const SENTRY: Record<string, boolean> = { development: true, production: true };
 // Live chat with the Tesserix team in the admin. Off: no chat menu, no Chat in the Help
 // button, /support/chat goes to Tickets. Turn on per stage and deploy.
 const LIVE_CHAT: Record<string, boolean> = { development: false, production: false };

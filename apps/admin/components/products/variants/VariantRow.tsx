@@ -45,9 +45,12 @@ export function VariantRow({
   stockByLocation: stockByLocationProp = {},
 }: VariantRowProps): React.ReactElement {
   // The form's own copy of stock does not follow router.refresh(), so the
-  // summary would stay stale after "Save stock". Hold the saved breakdown.
+  // summary would stay stale after "Save stock". Hold the saved breakdown
+  // until the form's stock itself changes (product saved or reloaded). Not
+  // on a new breakdown prop: router.refresh() sends one at once, while the
+  // form total is still the old one (S1 F179).
   const [savedByLocation, setSavedByLocation] = React.useState<Record<string, number> | null>(null);
-  React.useEffect(() => setSavedByLocation(null), [stockByLocationProp]);
+  React.useEffect(() => setSavedByLocation(null), [variant.stock]);
   const stockByLocation = savedByLocation ?? stockByLocationProp;
   const [splitOpen, setSplitOpen] = React.useState(false);
   const splitTriggerRef = React.useRef<HTMLButtonElement>(null);

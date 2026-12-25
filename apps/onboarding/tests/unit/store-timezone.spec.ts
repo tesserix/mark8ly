@@ -37,3 +37,12 @@ test("every sign-up country has a default zone", () => {
   const missing = [...SUPPORTED_SHIPPING_COUNTRY_CODES].filter((c) => !COUNTRY_ZONES[c]);
   expect(missing).toEqual([]);
 });
+
+test("every sign-up country is in the platform locations seed", () => {
+  // The form only lists seeded countries, so a missing row hides the country.
+  const seed = JSON.parse(
+    readFileSync(path.resolve(__dirname, "../../../../services/marketplace-api/internal/platform/seed/locations.json"), "utf8"),
+  ) as { countries: { code: string }[] };
+  const seeded = new Set(seed.countries.map((c) => c.code));
+  expect([...SUPPORTED_SHIPPING_COUNTRY_CODES].filter((c) => !seeded.has(c))).toEqual([]);
+});

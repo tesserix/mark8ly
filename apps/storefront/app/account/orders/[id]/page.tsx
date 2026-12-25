@@ -19,6 +19,7 @@ import { CancelOrderButton } from "@/components/account/CancelOrderButton";
 import { ReturnStatusBanner, fetchOrderReturns } from "@/components/account/ReturnStatusBanner";
 import { RefundProcessingBanner } from "@/components/account/RefundProcessingBanner";
 import { invoiceNumberFromOrder, receiptNumberFromOrder } from "@/lib/invoices/numbering";
+import { moneyLocale } from "@/lib/money-locale";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -344,7 +345,7 @@ function TotalRow({ label, value, ccy, negative }: { label: string; value: strin
 
 function formatCurrency(amount: string, currencyCode: string): string {
   try {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(moneyLocale(currencyCode), {
       style: "currency",
       currency: currencyCode,
     }).format(Number(amount));

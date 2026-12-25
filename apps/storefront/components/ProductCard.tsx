@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { StorefrontProduct } from "@/lib/api/marketplace-api";
 import { AddToCartButton } from "./AddToCartButton";
 import { ProductCardMedia } from "./ProductCardMedia";
+import { moneyLocale } from "@/lib/money-locale";
 
 interface Props {
   product: StorefrontProduct;
@@ -89,7 +90,7 @@ function formatPrice(amount: string, currencyCode: string): string {
   const n = Number.parseFloat(amount);
   if (!Number.isFinite(n)) return `${currencyCode} ${amount}`;
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(moneyLocale(currencyCode), {
       style: "currency",
       currency: currencyCode,
     }).format(n);

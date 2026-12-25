@@ -15,6 +15,7 @@ import { resolveStoreSlug } from "@/lib/slug";
 import Link from "next/link";
 import { StepList } from "@/components/StepList";
 import { returnSteps } from "@/lib/order-progress";
+import { moneyLocale } from "@/lib/money-locale";
 
 interface Props {
   orderId: string;
@@ -107,7 +108,7 @@ function refundLine(r: StorefrontReturn): string {
   if (!r.refund_amount) return "Your refund has been issued to your original payment method.";
   let amount = `${r.currency_code} ${r.refund_amount}`;
   try {
-    amount = new Intl.NumberFormat("en-US", { style: "currency", currency: r.currency_code }).format(Number(r.refund_amount));
+    amount = new Intl.NumberFormat(moneyLocale(r.currency_code), { style: "currency", currency: r.currency_code }).format(Number(r.refund_amount));
   } catch {
     // keep the plain form
   }

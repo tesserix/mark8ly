@@ -18,6 +18,7 @@ import {
 } from "@/components/personalisation/PersonalisationSummary";
 import { usePersonalisationPreviews } from "@/components/personalisation/usePersonalisationPreviews";
 import { emptyPreviewLookup, type PreviewLookup } from "@/lib/personalisation-previews";
+import { moneyLocale } from "@/lib/money-locale";
 
 export default function CartPage() {
   const { storeSlug, items, updateQty, remove, subtotal, count, clear, stockNotice } = useCart();
@@ -259,7 +260,7 @@ function CartRow({ item, previews = emptyPreviewLookup, onQtyChange, onRemove }:
 
 function formatSubtotal(amount: number, currencyCode: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(moneyLocale(currencyCode), {
       style: "currency",
       currency: currencyCode,
     }).format(amount);

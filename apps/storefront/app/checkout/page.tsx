@@ -56,6 +56,7 @@ import {
   hasExpiredUpload,
 } from "@/components/personalisation/PersonalisationSummary";
 import { usePersonalisationPreviews } from "@/components/personalisation/usePersonalisationPreviews";
+import { moneyLocale } from "@/lib/money-locale";
 
 // ---------------------------------------------------------------------------
 // Address form state
@@ -136,7 +137,7 @@ function toCheckoutAddress(a: AddressFields): CheckoutAddressBody {
 
 function formatPrice(amount: number, currencyCode: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(moneyLocale(currencyCode), {
       style: "currency",
       currency: currencyCode,
     }).format(amount);

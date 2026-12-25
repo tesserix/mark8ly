@@ -23,6 +23,7 @@ import {
 } from "@/lib/personalisation";
 import { chooseOptionsLabel } from "@/lib/variant-prompt";
 import { variantTitle } from "@/lib/cart";
+import { moneyLocale } from "@/lib/money-locale";
 
 interface ProductDetailsProps {
   product: StorefrontProduct;
@@ -226,7 +227,7 @@ function formatPrice(amount: string, currencyCode: string): string {
   const n = Number.parseFloat(amount);
   if (!Number.isFinite(n)) return `${currencyCode} ${amount}`;
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(moneyLocale(currencyCode), {
       style: "currency",
       currency: currencyCode,
     }).format(n);

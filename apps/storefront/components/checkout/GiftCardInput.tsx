@@ -5,6 +5,7 @@ import {
   checkGiftCardBalance,
   type GiftCardBalanceResult,
 } from "@/lib/api/checkout-api";
+import { moneyLocale } from "@/lib/money-locale";
 
 interface GiftCardInputProps {
   storeSlug: string;
@@ -15,7 +16,7 @@ interface GiftCardInputProps {
 
 function formatPrice(amount: number, currencyCode: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(moneyLocale(currencyCode), {
       style: "currency",
       currency: currencyCode,
     }).format(amount);

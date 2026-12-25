@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { resolveStoreSlug } from "@/lib/slug";
 import { cookies } from "next/headers";
+import { moneyLocale } from "@/lib/money-locale";
 
 interface MyGiftCard {
   id: string;
@@ -41,7 +42,7 @@ async function fetchMyGiftCards(storeSlug: string): Promise<MyGiftCard[]> {
 
 function formatMoney(amount: string, currency: string) {
   try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
+    return new Intl.NumberFormat(moneyLocale(currency), { style: "currency", currency }).format(
       Number(amount),
     );
   } catch {

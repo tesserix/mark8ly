@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { checkGiftCardBalance, type GiftCardBalanceResult } from "@/lib/api/checkout-api";
+import { moneyLocale } from "@/lib/money-locale";
 
 interface GiftCardBalanceFormProps {
   storeSlug: string;
@@ -141,7 +142,7 @@ function BalanceResult({ result }: { result: GiftCardBalanceResult }) {
 
 function formatMoney(amount: string, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(moneyLocale(currency), {
       style: "currency",
       currency,
     }).format(Number(amount));

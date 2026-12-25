@@ -28,16 +28,15 @@ func (OrderTaxLine) TableName() string { return "order_tax_lines" }
 
 // TaxProviderConfig stores the per-store tax provider configuration.
 type TaxProviderConfig struct {
-	ID              uuid.UUID  `gorm:"column:id;type:uuid;primaryKey;default:gen_random_uuid()"`
-	TenantID        uuid.UUID  `gorm:"column:tenant_id;type:uuid;not null"`
-	StoreID         uuid.UUID  `gorm:"column:store_id;type:uuid;not null"`
-	Provider        string     `gorm:"column:provider;type:varchar(40);not null"`
-	APIKeyEncrypted string     `gorm:"column:api_key_encrypted;type:text"`
-	Mode            string     `gorm:"column:mode;type:varchar(20);not null;default:live"`
-	IsActive        bool       `gorm:"column:is_active;type:boolean;not null;default:true"`
-	CreatedAt       time.Time  `gorm:"column:created_at;not null;default:now()"`
-	UpdatedAt       time.Time  `gorm:"column:updated_at;not null;default:now()"`
-	DeletedAt       *time.Time `gorm:"column:deleted_at"`
+	ID              uuid.UUID `gorm:"column:id;type:uuid;primaryKey;default:gen_random_uuid()"`
+	TenantID        uuid.UUID `gorm:"column:tenant_id;type:uuid;not null"`
+	StoreID         uuid.UUID `gorm:"column:store_id;type:uuid;not null"`
+	Provider        string    `gorm:"column:provider;type:varchar(40);not null"`
+	APIKeyEncrypted string    `gorm:"column:api_key_encrypted;type:text"`
+	Mode            string    `gorm:"column:mode;type:varchar(20);not null;default:live"`
+	IsActive        bool      `gorm:"column:is_active;type:boolean;not null;default:true"`
+	CreatedAt       time.Time `gorm:"column:created_at;not null;default:now()"`
+	UpdatedAt       time.Time `gorm:"column:updated_at;not null;default:now()"`
 }
 
 func (TaxProviderConfig) TableName() string { return "tax_provider_configs" }

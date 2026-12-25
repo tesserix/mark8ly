@@ -137,14 +137,13 @@ func (h *ShippingOptionsHandler) GetOptions(c *gin.Context) {
 		if services == nil {
 			services = []string{"standard"}
 		}
-		// Easyship checks destination eligibility when it quotes the address.
 		countries := []string{}
 		if cfg.Provider == "easyship" {
-			countries = shipping.EasyshipCountries()
 			services = []string{"courier rates by address"}
 		}
-		// Same eligibility rule the rates endpoint quotes with.
-		if cfg.Provider != "easyship" && eligibleShippingConnection(cfg.Provider, carriers) {
+		// Same eligibility rule the rates endpoint quotes with. Every
+		// carrier, Easyship included, ships within the store's country.
+		if eligibleShippingConnection(cfg.Provider, carriers) {
 			countries = []string{storeCountry}
 		}
 		out = append(out, shippingOptionResponse{

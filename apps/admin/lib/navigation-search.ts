@@ -53,7 +53,6 @@ const nested = [
   "/marketing/segments/new",
   "/marketing/coupons/new",
   "/marketing/gift-cards/new",
-  "/settings/webhooks",
   "/settings/tax-id",
   "/support/tickets/new",
   "/support/help/videos",

@@ -81,6 +81,7 @@ export const navigation: NavSection[] = [
       { group: "Selling", label: "In-store sales", href: "/settings/in-store" },
       { group: "Team & access", label: "Team", href: "/settings/team" },
       { group: "Team & access", label: "Audit Logs", href: "/settings/audit-logs" },
+      { group: "Team & access", label: "Webhooks", href: "/settings/webhooks" },
       { group: "Account", label: "Account", href: "/settings/account" },
       { group: "Account", label: "Your testimonial", href: "/settings/testimonial" },
       { group: "Account", label: "Security", href: "/settings/security" },

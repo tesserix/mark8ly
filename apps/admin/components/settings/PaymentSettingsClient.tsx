@@ -66,6 +66,12 @@ export function PaymentSettingsClient({
     <div className="space-y-10">
       {/* Payment providers — one card per country-supported provider */}
       <section className="space-y-3">
+        <div className="space-y-2 border-b border-border-subtle pb-1">
+          <p className="eyebrow">Payments</p>
+          <h2 className="font-serif text-2xl font-medium tracking-tight text-foreground">
+            Payment gateway
+          </h2>
+        </div>
         {supported.payment_providers.length === 0 ? (
           <p className="border-t border-border-subtle py-10 text-sm text-foreground-tertiary">
             No payment providers are currently available for{" "}
@@ -252,7 +258,9 @@ function TaxSection({ countryCode, taxConfig, editable }: TaxSectionProps) {
         </p>
       ) : (
         <div className="space-y-6">
-          {/* Strategy summary — hairline row, not a bordered card */}
+          {/* Strategy summary — hairline row, not a bordered card. TaxJar
+              stores skip it: the TaxJar card below already says the same. */}
+          {taxConfig.strategy !== "taxjar" && (
           <div className="flex items-start gap-4 border-t border-border-subtle pt-5">
             <div className="space-y-1.5">
               <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground-tertiary">
@@ -266,6 +274,7 @@ function TaxSection({ countryCode, taxConfig, editable }: TaxSectionProps) {
               {taxConfig.strategy.replace(/_/g, " ")}
             </span>
           </div>
+          )}
 
           {/* Flat-rate countries */}
           {taxConfig.strategy === "flat_rate" && taxConfig.rate != null && (

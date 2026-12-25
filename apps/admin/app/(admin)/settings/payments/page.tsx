@@ -38,9 +38,8 @@ export default async function PaymentSettingsPage() {
         title="Payments & tax"
         description={
           <>
-            Configure payment gateways for your store
-            {country ? ` (${country})` : ""}. Providers are determined by your
-            store&apos;s country. Set up and activate a provider to accept payments at checkout.
+            How your store{country ? ` (${country})` : ""} takes payments and
+            works out tax at checkout. The options depend on your store&apos;s country.
           </>
         }
         readOnlyNotice={!editable && role ? <ReadOnlyNotice role={role} /> : undefined}

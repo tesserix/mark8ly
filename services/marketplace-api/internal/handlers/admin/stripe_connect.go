@@ -75,6 +75,8 @@ func (h *PaymentSettingsHandler) StartStripeConnect(c *gin.Context) {
 		"scope":         {"read_write"},
 		"state":         {state},
 		"redirect_uri":  {h.connect.RedirectURL},
+		// Without this Stripe opens a new account in the platform's country.
+		"stripe_user[country]": {store.CountryCode},
 	}
 	c.JSON(http.StatusOK, gin.H{"url": h.connect.OAuthBase + "/oauth/authorize?" + q.Encode()})
 }

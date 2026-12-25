@@ -393,3 +393,45 @@ func TestIntegration_PaymentChange_RejectedSaveDoesNotEmailOwner(t *testing.T) {
 		t.Fatalf("owner emailed for a rejected save: %v", mail.to)
 	}
 }
+
+// F184: the first TaxJar save inserted a deleted_at column the table does not
+// have, so every US store got "failed to save TaxJar configuration".
+func TestIntegration_TaxJarUpsert_FirstSaveStoresRow(t *testing.T) {
+	db := testdb.NewDB(t, "tax_provider_configs", "stores")
+	gin.SetMode(gin.TestMode)
+	storeID, tid := seedStoreRow(t, db, "")
+	if err := db.Exec(`UPDATE stores SET country_code = 'US', currency_code = 'USD' WHERE id = ?`, storeID).Error; err != nil {
+		t.Fatal(err)
+	}
+	repo := stores.NewRepository(db)
+	h := admin.NewTaxSettingsHandler(db, country.NewRepository(db), crypto.NewNoopEncryptor(), slog.Default()).
+		WithSecretStore(carriersecrets.NewFakeStore(crypto.NewNoopEncryptor()))
+	e := gin.New()
+	e.PUT("/admin/stores/:storeId/settings/tax/taxjar", func(c *gin.Context) {
+		s, err := repo.GetByIDForTenant(c.Request.Context(), storeID, tid)
+		if err != nil {
+			t.Fatalf("load store: %v", err)
+		}
+		c.Set("tenant_id", tid)
+		c.Set("store", s)
+	}, h.UpsertTaxJar)
+	path := "/admin/stores/" + storeID + "/settings/tax/taxjar"
+
+	for i, body := range []string{`{"api_key":"fake-taxjar-key-one","mode":"test"}`, `{"api_key":"fake-taxjar-key-two","mode":"live"}`} {
+		if w := doPaymentJSON(t, e, http.MethodPut, path, body); w.Code != http.StatusOK {
+			t.Fatalf("save %d: %d %s", i+1, w.Code, w.Body)
+		}
+	}
+	var row struct {
+		Mode     string
+		IsActive bool
+		Count    int
+	}
+	if err := db.Raw(`SELECT max(mode) AS mode, bool_and(is_active) AS is_active, count(*) AS count
+		FROM tax_provider_configs WHERE store_id = ? AND provider = 'taxjar'`, storeID).Scan(&row).Error; err != nil {
+		t.Fatal(err)
+	}
+	if row.Count != 1 || row.Mode != "live" || !row.IsActive {
+		t.Fatalf("row = %+v, want one active live row", row)
+	}
+}

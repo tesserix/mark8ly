@@ -298,38 +298,33 @@ function TaxSection({ countryCode, taxConfig, editable }: TaxSectionProps) {
             </div>
           )}
 
-          {/* US: TaxJar form */}
+          {/* US: TaxJar — the same provider card as the payment gateways */}
           {taxConfig.strategy === "taxjar" && (
-            <div className="space-y-4 border-t border-border-subtle pt-5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-foreground-tertiary">
-                  TaxJar configuration
-                </h3>
-                {taxConfig.taxjar?.configured && (
-                  <StatusBadge tone={taxConfig.taxjar.is_active ? "success" : "neutral"}>
-                    {taxConfig.taxjar.is_active ? "Active" : "Inactive"}
-                  </StatusBadge>
+            <div className="border-t border-border-subtle">
+              <ProviderCard
+                providerName="taxjar"
+                setupLabel="Set up"
+                isActive={taxConfig.taxjar?.is_active ?? false}
+                maskedKey=""
+                mode={taxConfig.taxjar?.mode ?? "live"}
+                configured={taxConfig.taxjar?.configured ?? false}
+                description={
+                  taxConfig.taxjar?.configured
+                    ? taxConfig.taxjar.api_key
+                    : "Sales tax at checkout, worked out by TaxJar from the buyer’s address."
+                }
+              >
+                {editable ? (
+                  <TaxJarConfigForm
+                    existingMode={taxConfig.taxjar?.mode}
+                    isConfigured={taxConfig.taxjar?.configured ?? false}
+                  />
+                ) : (
+                  <p className="text-sm text-foreground-tertiary">
+                    You do not have permission to edit tax configuration.
+                  </p>
                 )}
-              </div>
-
-              <p className="text-sm text-foreground-tertiary leading-6">
-                US stores use TaxJar for sales tax calculation. Enter your
-                TaxJar API key to enable automatic rates at checkout.
-              </p>
-
-              <hr className="border-t border-[color:var(--ink-900)]/6" />
-
-              {editable ? (
-                <TaxJarConfigForm
-                  existingApiKey={taxConfig.taxjar?.api_key}
-                  existingMode={taxConfig.taxjar?.mode}
-                  isConfigured={taxConfig.taxjar?.configured ?? false}
-                />
-              ) : (
-                <p className="text-sm text-foreground-tertiary">
-                  You do not have permission to edit tax configuration.
-                </p>
-              )}
+              </ProviderCard>
             </div>
           )}
         </div>

@@ -1,117 +1,75 @@
 "use client";
 
-// TaxJarConfigForm — inline form for configuring TaxJar API access.
-// Only rendered for US stores where tax_strategy is "taxjar".
+// TaxJarConfigForm — the panel inside the TaxJar provider card (US stores,
+// tax_strategy "taxjar"). Same sections, mode toggle and footer as the
+// payment gateway panels.
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@tesserix/web";
-
+import { useToast } from "@/components/feedback/Toaster";
+import { useCloseCard } from "./ProviderCard";
+import { ModeToggle, PanelFooter, PanelSection } from "./ConnectPanel";
 import { saveTaxJarConfig } from "@/app/(admin)/settings/tax/actions";
 
 interface TaxJarConfigFormProps {
-  existingApiKey?: string;
   existingMode?: string;
   isConfigured: boolean;
 }
 
-export function TaxJarConfigForm({
-  existingApiKey,
-  existingMode,
-  isConfigured,
-}: TaxJarConfigFormProps) {
+export function TaxJarConfigForm({ existingMode, isConfigured }: TaxJarConfigFormProps) {
   const router = useRouter();
+  const { toast } = useToast();
+  const closeCard = useCloseCard();
   const [apiKey, setApiKey] = useState("");
-  const [mode, setMode] = useState<"test" | "live">(
-    (existingMode as "test" | "live") ?? "live",
-  );
+  const [mode, setMode] = useState<"test" | "live">(existingMode === "test" ? "test" : "live");
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setSuccess(false);
-
     startTransition(async () => {
       const result = await saveTaxJarConfig({ api_key: apiKey, mode });
       if (!result.ok) {
         setError(result.message);
         return;
       }
-      setSuccess(true);
       setApiKey("");
       router.refresh();
+      toast.success("TaxJar saved");
+      closeCard?.();
     });
   }
 
-  const inputClass =
-    "w-full rounded-md border border-[color:var(--ink-900)]/10 bg-[color:var(--paper-200)] px-3 py-2 text-sm text-[color:var(--ink-900)] placeholder:text-[color:var(--ink-900)]/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:opacity-50";
-
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      {isConfigured && existingApiKey && (
-        <p className="text-sm text-[color:var(--ink-900)]/60 font-mono">
-          Current key: {existingApiKey}
-        </p>
-      )}
-
-      <div className="grid gap-5 sm:grid-cols-2">
+      <PanelSection title="Account" hint="Your own TaxJar account and API token.">
         <div className="space-y-1.5">
-          <label
-            htmlFor="taxjar-api-key"
-            className="block text-sm font-medium text-[color:var(--ink-900)]"
-          >
-            API Key
+          <label htmlFor="taxjar-api-key" className="block text-sm font-medium text-[color:var(--ink-900)]">
+            API token
           </label>
           <input
             id="taxjar-api-key"
             type="password"
             autoComplete="off"
             value={apiKey}
-            onChange={(e) => {
-              setApiKey(e.target.value);
-              setSuccess(false);
-            }}
-            placeholder={isConfigured ? "Enter new key to update" : "Your TaxJar API key"}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={isConfigured ? "Enter a new token to replace the saved one" : "Your TaxJar API token"}
             required
             disabled={pending}
-            className={inputClass}
+            className="w-full rounded-md border border-[color:var(--ink-900)]/10 bg-[color:var(--paper-200)] px-3 py-2 text-sm text-[color:var(--ink-900)] placeholder:text-[color:var(--ink-900)]/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] disabled:opacity-50"
           />
+          <p className="mt-1 text-xs text-[color:var(--ink-900)]/50">
+            In TaxJar: Account → TaxJar API. Use a sandbox token with Test mode.
+          </p>
         </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="taxjar-mode"
-            className="block text-sm font-medium text-[color:var(--ink-900)]"
-          >
-            Mode
-          </label>
-          <Select
-            value={mode}
-            onValueChange={(value) => {
-              setMode(value as "test" | "live");
-              setSuccess(false);
-            }}
-            disabled={pending}
-          >
-            <SelectTrigger id="taxjar-mode">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="test">Test mode (sandbox)</SelectItem>
-              <SelectItem value="live">Live mode</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+        <ModeToggle
+          value={mode}
+          disabled={pending}
+          onChange={setMode}
+          hint={mode === "live" ? "Live works out real tax for every order." : "Test uses the TaxJar sandbox."}
+        />
+      </PanelSection>
 
       {error && (
         <div
@@ -121,24 +79,8 @@ export function TaxJarConfigForm({
           {error}
         </div>
       )}
-      {success && (
-        <div
-          role="status"
-          className="animate-in fade-in duration-300 rounded-md border border-[color:var(--moss-700)]/20 bg-[color:var(--moss-700)]/5 px-4 py-2.5 text-sm text-[color:var(--moss-700)]"
-        >
-          TaxJar configuration saved.
-        </div>
-      )}
 
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          disabled={pending || !apiKey.trim()}
-          className="rounded-md bg-[color:var(--ink-900)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[color:var(--moss-700)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
-        >
-          {pending ? "Saving..." : "Save TaxJar configuration"}
-        </button>
-      </div>
+      <PanelFooter label={isConfigured ? "Save" : "Save and connect"} pending={pending} disabled={!apiKey.trim()} />
     </form>
   );
 }

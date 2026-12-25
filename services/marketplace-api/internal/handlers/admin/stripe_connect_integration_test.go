@@ -308,3 +308,22 @@ func TestIntegration_StripeConnect_TestConnection(t *testing.T) {
 		t.Fatalf("revoked account: %s", w.Body)
 	}
 }
+
+// A new Stripe account must open in the store's country, not the platform's.
+func TestIntegration_StripeConnect_PrefillsStoreCountry(t *testing.T) {
+	db := testdb.NewDB(t, "payment_gateway_configs", "stores")
+	oauth := newFakeStripeOAuth(t)
+	e, storeID, _ := paymentRouterIn(t, db, connectHandler(t, db, oauth), "GB", "GBP")
+	w := doPaymentJSON(t, e, http.MethodPost, "/admin/stores/"+storeID+"/settings/stripe-connect", ``)
+	var body struct {
+		URL string `json:"url"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &body)
+	u, err := url.Parse(body.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := u.Query().Get("stripe_user[country]"); got != "GB" {
+		t.Fatalf("stripe_user[country] = %q, want GB (url %s)", got, body.URL)
+	}
+}

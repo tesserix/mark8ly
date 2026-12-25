@@ -149,7 +149,7 @@ export function WarehouseForm({
             htmlFor={`${idPrefix}-email`}
             className="mb-1.5 block text-sm text-[color:var(--ink-900)]/70"
           >
-            Contact email (optional)
+            Contact email
           </label>
           <input
             id={`${idPrefix}-email`}
@@ -159,6 +159,9 @@ export function WarehouseForm({
             disabled={pending}
             className={inputClass}
           />
+          <p className="mt-1 text-xs text-[color:var(--ink-900)]/40">
+            Easyship needs this and the phone to book pickups.
+          </p>
         </div>
       </div>
 

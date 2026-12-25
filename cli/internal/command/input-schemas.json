@@ -3703,7 +3703,7 @@
     ]
   },
   "completeConnectRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/stripe_connect.go:82",
+    "source": "services/marketplace-api/internal/handlers/admin/stripe_connect.go:84",
     "fields": [
       {
         "name": "code",

@@ -1532,27 +1532,44 @@ func (h *CheckoutExtHandler) QuoteCounterTax(
 
 // sellerAddress is the store's own tax origin.
 func (h *CheckoutExtHandler) sellerAddress(ctx context.Context, store *stores.Store) tax.Address {
-	// C5 fix: populate SellerAddress.Region from the store's warehouse config
-	// so India GST can determine intra-state vs inter-state correctly.
+	// C5 fix: the origin comes from the store's warehouse so India GST can
+	// tell intra-state from inter-state, and TaxJar (F195) gets the state,
+	// ZIP and city it needs to find the store's nexus.
 	//
-	// #484 removed the legacy warehouse_region column as a read source —
-	// the region now only comes from the store-level warehouses row via
-	// cfg.WarehouseID. No active carrier config, no linked warehouse, or
-	// an unresolvable warehouse_id all just leave sellerRegion blank,
-	// same as before.
-	sellerRegion := ""
+	// #484: the warehouse is the active carrier config's warehouse_id. When
+	// that is missing (own courier only, or ShipStation saved without
+	// publishing the warehouse), fall back to the store's default warehouse
+	// rather than sending no origin. No warehouse at all leaves the origin
+	// as just the country, same as before.
+	origin := tax.Address{CountryCode: store.CountryCode}
+	if h.warehouseRepo == nil {
+		return origin
+	}
 	var cfg carrierConfigRow
 	if err := h.db.WithContext(ctx).
-		Where("store_id = ? AND is_active = true", store.ID).
-		First(&cfg).Error; err == nil && cfg.WarehouseID != nil && h.warehouseRepo != nil {
+		Where("store_id = ? AND is_active = true AND warehouse_id IS NOT NULL", store.ID).
+		First(&cfg).Error; err == nil {
 		if wh, whErr := h.warehouseRepo.ByID(ctx, h.db, *cfg.WarehouseID); whErr == nil {
-			sellerRegion = wh.Region
+			return warehouseOrigin(store, wh)
 		} else if h.logger != nil {
 			h.logger.Warn("checkout: carrier config's warehouse_id has no matching row",
 				"store_id", store.ID, "warehouse_id", *cfg.WarehouseID, "err", whErr)
 		}
 	}
-	return tax.Address{CountryCode: store.CountryCode, Region: sellerRegion}
+	if wh, err := h.warehouseRepo.DefaultForStore(ctx, h.db, store.ID); err == nil {
+		return warehouseOrigin(store, wh)
+	}
+	return origin
+}
+
+func warehouseOrigin(store *stores.Store, wh warehouse.Warehouse) tax.Address {
+	return tax.Address{
+		Line1:       wh.Line1,
+		City:        wh.City,
+		Region:      wh.Region,
+		PostalCode:  wh.PostalCode,
+		CountryCode: store.CountryCode,
+	}
 }
 
 // createPaymentIntent provisions the provider-side payment object and

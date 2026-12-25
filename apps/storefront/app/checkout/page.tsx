@@ -8,6 +8,7 @@
 // to /orders/[id].
 
 import { checkoutEstimate } from "@/lib/checkout/estimate";
+import { regionLabel } from "@/lib/checkout/region-label";
 import { taxRowLabel } from "@/lib/tax-label";
 import { deliveryNote, isFreeRate, isOwnDelivery, prettyCarrier, rateEstimate, rateLabel } from "@/lib/shipping-display";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -1550,7 +1551,7 @@ function AddressForm({ address, onChange, shipsToCountries, showErrors = false }
       </div>
       <div>
         <label htmlFor="ship-region" className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]">
-          State / Region
+          {regionLabel(address.country_code)}
         </label>
         {states.length > 0 ? (
           <SelectMenu

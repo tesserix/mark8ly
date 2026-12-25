@@ -43,6 +43,28 @@ export function addressFieldErrors(a: AddressLike): Partial<Record<AddressField,
   return e;
 }
 
+// Postcode shape per country, where it is fixed. A half-typed one cannot be
+// quoted by any carrier (S1 F183). Countries not listed only need one typed;
+// HK has no postcodes.
+const POSTCODE: Record<string, RegExp> = {
+  AU: /^\d{4}$/, NZ: /^\d{4}$/, BE: /^\d{4}$/, US: /^\d{5}(-?\d{4})?$/,
+  DE: /^\d{5}$/, FR: /^\d{5}$/, IT: /^\d{5}$/, ES: /^\d{5}$/,
+  IN: /^\d{6}$/, SG: /^\d{6}$/, NL: /^\d{4}\s?[A-Za-z]{2}$/,
+  CA: /^[A-Za-z]\d[A-Za-z]\s?\d[A-Za-z]\d$/,
+};
+const NO_POSTCODE = new Set(["HK"]);
+// Carriers in these countries need the state to quote.
+const NEEDS_STATE = new Set(["AU", "US", "CA"]);
+
+/** Whether a destination is complete enough to ask carriers for rates. */
+export function readyForRates(a: { postal_code: string; region: string; country_code: string }): boolean {
+  const cc = a.country_code.trim().toUpperCase();
+  const pc = a.postal_code.trim();
+  if (NEEDS_STATE.has(cc) && a.region.trim() === "") return false;
+  if (NO_POSTCODE.has(cc)) return true;
+  return POSTCODE[cc] ? POSTCODE[cc].test(pc) : pc !== "";
+}
+
 export function emailError(email: string): string | undefined {
   const v = email.trim();
   if (v === "") return "Enter your email address";

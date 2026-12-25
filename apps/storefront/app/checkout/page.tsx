@@ -22,7 +22,7 @@ import { SelectMenu } from "@/components/forms/SelectMenu";
 import type { State } from "@/lib/api/platform-api";
 import { toast } from "@/lib/toast";
 import { isIndia, normalizeInPhone } from "@/lib/checkout/phone";
-import { FIELD_INPUT_ID, addressFieldErrors, emailError, type AddressField } from "@/lib/checkout/address-errors";
+import { FIELD_INPUT_ID, addressFieldErrors, emailError, readyForRates, type AddressField } from "@/lib/checkout/address-errors";
 import {
   isEmbeddedProvider,
   openEmbeddedCheckout,
@@ -372,7 +372,7 @@ export default function CheckoutPage() {
     savedAddresses.length < 5;
 
   // A change to contact details alone must not discard the chosen service.
-  const readyToQuote = isAddressFilled(address) && items.length > 0;
+  const readyToQuote = isAddressFilled(address) && readyForRates(address) && items.length > 0;
   const [quoteAttempt, setQuoteAttempt] = useState(0);
   const destination = useMemo(() => ({
     line1: address.line1.trim(),

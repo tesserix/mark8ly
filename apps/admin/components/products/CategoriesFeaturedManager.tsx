@@ -12,17 +12,33 @@ import { useTransition } from "react";
 import { Pencil, Star, Trash2 } from "lucide-react";
 
 import type { AdminCategory } from "@/lib/api/marketplace-api";
-import { deleteCategory, renameCategory, setCategoryFeatured } from "@/app/(admin)/products/category-actions";
+import { deleteCategory, renameCategory, setCategoryEasyshipType, setCategoryFeatured } from "@/app/(admin)/products/category-actions";
 import { useToast } from "@/components/feedback/Toaster";
 
 export interface CategoriesFeaturedManagerProps {
   storeId: string;
   categories: AdminCategory[];
+  /** Show the Easyship item-type picker (stores that ship with Easyship). */
+  showEasyshipType?: boolean;
 }
+
+// Mirrors shipping.EasyshipCategories in marketplace-api.
+export const EASYSHIP_TYPES = [
+  "accessory_no_battery", "accessory_with_battery", "audio_video", "bags_luggages",
+  "board_games", "books_collectibles", "cameras", "computers_laptops", "crafts",
+  "documents", "dry_food_supplements", "fashion", "gaming", "health_beauty",
+  "health_beauty_non_liquid", "home_appliances", "home_decor", "jewelry",
+  "mobile_phones", "pet_accessory", "shoes", "sport_leisure", "tablets", "toys",
+  "watches",
+] as const;
+
+const typeLabel = (t: string): string =>
+  (t.charAt(0).toUpperCase() + t.slice(1)).replaceAll("_", " ");
 
 export function CategoriesFeaturedManager({
   storeId,
   categories,
+  showEasyshipType = false,
 }: CategoriesFeaturedManagerProps): React.ReactElement {
   const { toast } = useToast();
   const [rows, setRows] = React.useState<AdminCategory[]>(categories);
@@ -71,6 +87,22 @@ export function CategoriesFeaturedManager({
       }
       setRows((prev) => prev.filter((c) => c.id !== cat.id));
       toast.success("Category deleted", cat.name);
+    });
+  };
+
+  const setType = (cat: AdminCategory, next: string): void => {
+    const prev = cat.easyship_category ?? "";
+    setRows((r) => r.map((c) => (c.id === cat.id ? { ...c, easyship_category: next || null } : c)));
+    setPendingId(cat.id);
+    startTransition(async () => {
+      const result = await setCategoryEasyshipType(storeId, cat.id, next);
+      setPendingId(null);
+      if (!result.ok) {
+        setRows((r) => r.map((c) => (c.id === cat.id ? { ...c, easyship_category: prev || null } : c)));
+        toast.error("Couldn't update", result.error ?? "Try again in a moment.");
+        return;
+      }
+      toast.success("Shipping type saved", cat.name);
     });
   };
 
@@ -142,6 +174,9 @@ export function CategoriesFeaturedManager({
             <tr className="border-b border-border-subtle text-xs uppercase tracking-widest text-foreground-tertiary">
               <th className="pl-4 pr-3 py-2 font-normal">Name</th>
               <th className="px-3 py-2 font-normal">Slug</th>
+              {showEasyshipType && (
+                <th className="px-3 py-2 font-normal">Easyship item type</th>
+              )}
               <th className="px-3 pr-4 py-2 text-right font-normal">
                 Featured
               </th>
@@ -222,6 +257,24 @@ export function CategoriesFeaturedManager({
                   <td className="px-3 py-3 font-mono text-xs text-foreground-tertiary">
                     {cat.slug}
                   </td>
+                  {showEasyshipType && (
+                    <td className="px-3 py-3">
+                      <select
+                        value={cat.easyship_category ?? ""}
+                        onChange={(e) => setType(cat, e.target.value)}
+                        disabled={isPending}
+                        aria-label={`Easyship item type for ${cat.name}`}
+                        className="h-8 rounded-md border border-[color:var(--ink-900)]/20 bg-[color:var(--background-elevated)] px-2 text-sm text-foreground focus:border-[color:var(--moss-700)] focus:outline-none focus:ring-1 focus:ring-[color:var(--moss-700)] disabled:opacity-50"
+                      >
+                        <option value="">Not set (home decor)</option>
+                        {EASYSHIP_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {typeLabel(t)}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  )}
                   <td className="px-3 pr-4 py-3 text-right">
                     <button
                       type="button"

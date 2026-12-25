@@ -426,7 +426,7 @@
     ]
   },
   "CopyProductRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:328",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:331",
     "fields": [
       {
         "name": "target_store_id",
@@ -724,7 +724,7 @@
     ]
   },
   "CreateMediaRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:79",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:81",
     "fields": [
       {
         "name": "storage_key",
@@ -1078,7 +1078,7 @@
     ]
   },
   "CreateProductMediaInput": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:295",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:298",
     "fields": [
       {
         "name": "storage_key",
@@ -1113,7 +1113,7 @@
     ]
   },
   "CreateProductOptionInput": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:263",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:266",
     "fields": [
       {
         "name": "name",
@@ -1130,7 +1130,7 @@
     ]
   },
   "CreateProductRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:243",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:246",
     "fields": [
       {
         "name": "handle",
@@ -1225,7 +1225,7 @@
     ]
   },
   "CreateProductVariantInput": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:268",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:271",
     "fields": [
       {
         "name": "id",
@@ -1430,7 +1430,7 @@
     ]
   },
   "CreateVariantOptionRefInput": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:290",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:293",
     "fields": [
       {
         "name": "option_name",
@@ -1464,7 +1464,7 @@
     ]
   },
   "CropBox": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:105",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:107",
     "fields": [
       {
         "name": "x",
@@ -1886,7 +1886,7 @@
     ]
   },
   "ListProductsQuery": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:333",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:336",
     "fields": [
       {
         "name": "status",
@@ -2306,7 +2306,7 @@
     ]
   },
   "RecropMediaRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:117",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:119",
     "fields": [
       {
         "name": "crop_box",
@@ -2974,6 +2974,12 @@
     "source": "services/marketplace-api/internal/handlers/admin/validation.go:31",
     "fields": [
       {
+        "name": "easyship_category",
+        "type": "*string",
+        "required": false,
+        "validation": ""
+      },
+      {
         "name": "parent_id",
         "type": "*string",
         "required": false,
@@ -3089,7 +3095,7 @@
     ]
   },
   "UpdateMediaWireRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:89",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:91",
     "fields": [
       {
         "name": "alt",
@@ -3193,7 +3199,7 @@
     ]
   },
   "UpdateProductRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:308",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:311",
     "fields": [
       {
         "name": "handle",
@@ -3356,7 +3362,7 @@
     ]
   },
   "UpdateVariantRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:43",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:45",
     "fields": [
       {
         "name": "sku",
@@ -3451,7 +3457,7 @@
     ]
   },
   "UploadURLRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/validation.go:65",
+    "source": "services/marketplace-api/internal/handlers/admin/validation.go:67",
     "fields": [
       {
         "name": "content_hash",

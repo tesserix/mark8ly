@@ -12,35 +12,37 @@ import (
 // AdminCategoryResponse is the wire DTO for a category rendered to admin
 // callers. It mirrors the M3 Category model minus soft-delete internals.
 type AdminCategoryResponse struct {
-	ID          string    `json:"id"`
-	StoreID     string    `json:"store_id"`
-	ParentID    *string   `json:"parent_id,omitempty"`
-	Name        string    `json:"name"`
-	Slug        string    `json:"slug"`
-	Description *string   `json:"description,omitempty"`
-	ImageURL    *string   `json:"image_url,omitempty"`
-	Position    int       `json:"position"`
-	IsActive    bool      `json:"is_active"`
-	Featured    bool      `json:"featured"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID               string    `json:"id"`
+	StoreID          string    `json:"store_id"`
+	ParentID         *string   `json:"parent_id,omitempty"`
+	Name             string    `json:"name"`
+	Slug             string    `json:"slug"`
+	Description      *string   `json:"description,omitempty"`
+	ImageURL         *string   `json:"image_url,omitempty"`
+	Position         int       `json:"position"`
+	IsActive         bool      `json:"is_active"`
+	Featured         bool      `json:"featured"`
+	EasyshipCategory *string   `json:"easyship_category,omitempty"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 // ToAdminCategoryResponse converts the domain Category to its wire DTO.
 func ToAdminCategoryResponse(c *category.Category) AdminCategoryResponse {
 	return AdminCategoryResponse{
-		ID:          c.ID,
-		StoreID:     c.StoreID,
-		ParentID:    c.ParentID,
-		Name:        c.Name,
-		Slug:        c.Slug,
-		Description: c.Description,
-		ImageURL:    c.ImageURL,
-		Position:    c.Position,
-		IsActive:    c.IsActive,
-		Featured:    c.Featured,
-		CreatedAt:   c.CreatedAt,
-		UpdatedAt:   c.UpdatedAt,
+		ID:               c.ID,
+		StoreID:          c.StoreID,
+		ParentID:         c.ParentID,
+		Name:             c.Name,
+		Slug:             c.Slug,
+		Description:      c.Description,
+		ImageURL:         c.ImageURL,
+		Position:         c.Position,
+		IsActive:         c.IsActive,
+		Featured:         c.Featured,
+		EasyshipCategory: c.EasyshipCategory,
+		CreatedAt:        c.CreatedAt,
+		UpdatedAt:        c.UpdatedAt,
 	}
 }
 

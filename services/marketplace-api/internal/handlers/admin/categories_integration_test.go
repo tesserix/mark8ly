@@ -148,6 +148,33 @@ func TestAPI_AdminCategories_Patch_UpdatesName(t *testing.T) {
 	}
 }
 
+// F199: sellers set the Easyship item type; only listed types are accepted
+// and "" clears the choice.
+func TestAPI_AdminCategories_Patch_EasyshipType(t *testing.T) {
+	env := setupTestRouter(t)
+	storeID, tenantID := seedStoreRow(t, env.db, "")
+	userID := uuid.NewString()
+	env.fga.Grant(userID, authz.RoleAdmin, tenantID)
+	id := seedCategoryViaRepo(t, env, storeID, tenantID, "Candles", "candles")
+	patch := func(v string) (int, map[string]any) {
+		w := request(t, env.router, http.MethodPatch, categoriesURL(storeID)+"/"+id,
+			map[string]any{"easyship_category": v}, authHeaders(userID, tenantID))
+		var resp map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &resp)
+		data, _ := resp["data"].(map[string]any)
+		return w.Code, data
+	}
+	if code, data := patch("crafts"); code != http.StatusOK || data["easyship_category"] != "crafts" {
+		t.Fatalf("set: %d %v", code, data)
+	}
+	if code, _ := patch("candles"); code != http.StatusBadRequest {
+		t.Fatalf("unlisted type accepted: %d", code)
+	}
+	if code, data := patch(""); code != http.StatusOK || data["easyship_category"] != nil {
+		t.Fatalf("clear: %d %v", code, data)
+	}
+}
+
 func TestAPI_AdminCategories_Delete_Succeeds_204(t *testing.T) {
 	env := setupTestRouter(t)
 	storeID, tenantID := seedStoreRow(t, env.db, "")

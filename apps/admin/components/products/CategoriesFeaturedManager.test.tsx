@@ -10,7 +10,9 @@ vi.mock("@/app/(admin)/products/category-actions", () => ({
   renameCategory: (...a: unknown[]) => renameCategory(...a),
   deleteCategory: (...a: unknown[]) => deleteCategory(...a),
   setCategoryFeatured: vi.fn(),
+  setCategoryEasyshipType: (...a: unknown[]) => setCategoryEasyshipType(...a),
 }));
+const setCategoryEasyshipType = vi.fn();
 const toastError = vi.fn();
 vi.mock("@/components/feedback/Toaster", () => ({
   useToast: () => ({ toast: { success: vi.fn(), error: toastError, info: vi.fn() } }),
@@ -93,5 +95,22 @@ describe("CategoriesFeaturedManager delete", () => {
       ),
     );
     expect(screen.getByText("car", { selector: "span" })).toBeInTheDocument();
+  });
+});
+
+describe("CategoriesFeaturedManager Easyship item type", () => {
+  it("is hidden unless the store ships with Easyship", () => {
+    render(<CategoriesFeaturedManager storeId="s1" categories={[car]} />);
+    expect(screen.queryByLabelText("Easyship item type for car")).toBeNull();
+  });
+
+  it("saves the chosen type, defaulting to not set", async () => {
+    setCategoryEasyshipType.mockResolvedValue({ ok: true });
+    render(<CategoriesFeaturedManager storeId="s1" categories={[car]} showEasyshipType />);
+    const select = screen.getByLabelText("Easyship item type for car") as HTMLSelectElement;
+    expect(select.value).toBe("");
+    await userEvent.selectOptions(select, "crafts");
+    await waitFor(() => expect(setCategoryEasyshipType).toHaveBeenCalledWith("s1", "c1", "crafts"));
+    expect(select.value).toBe("crafts");
   });
 });

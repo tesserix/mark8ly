@@ -20,11 +20,13 @@ type Category struct {
 	// No `default:` tag -- see page.Published (#394). A category created
 	// with IsActive=false was silently stored active, so nothing could be
 	// deactivated. toServiceCreateCategory supplies the true default in Go.
-	IsActive  bool       `gorm:"column:is_active;not null"                                json:"is_active"`
-	Featured  bool       `gorm:"column:featured;not null;default:false"                   json:"featured"`
-	CreatedAt time.Time  `gorm:"column:created_at;not null;default:now()"                 json:"created_at"`
-	UpdatedAt time.Time  `gorm:"column:updated_at;not null;default:now()"                 json:"updated_at"`
-	DeletedAt *time.Time `gorm:"column:deleted_at;index"                                  json:"deleted_at,omitempty"`
+	IsActive bool `gorm:"column:is_active;not null"                                json:"is_active"`
+	Featured bool `gorm:"column:featured;not null;default:false"                   json:"featured"`
+	// Easyship item type the seller chose; nil means use the default.
+	EasyshipCategory *string    `gorm:"column:easyship_category;type:varchar(40)" json:"easyship_category,omitempty"`
+	CreatedAt        time.Time  `gorm:"column:created_at;not null;default:now()"                 json:"created_at"`
+	UpdatedAt        time.Time  `gorm:"column:updated_at;not null;default:now()"                 json:"updated_at"`
+	DeletedAt        *time.Time `gorm:"column:deleted_at;index"                                  json:"deleted_at,omitempty"`
 }
 
 func (Category) TableName() string { return "categories" }

@@ -98,9 +98,11 @@ func TestEasyshipCatalog(t *testing.T) {
 	require.Equal(t, 400, parcel.WeightGrams)
 	_, err = sample.parcel(1, "USD", "test", 500)
 	require.Error(t, err)
-	sample.Category = "miscellaneous"
-	_, err = sample.parcel(1, "AUD", "live", 500)
-	require.Error(t, err)
+	// F199: an unknown type still quotes in live, declared as the default.
+	sample.Category = "candles"
+	parcel, err = sample.parcel(1, "AUD", "live", 500)
+	require.NoError(t, err)
+	require.Equal(t, "home_decor", parcel.EasyshipCategory)
 	sample.Width = 0
 	parcel, err = sample.parcel(1, "AUD", "test", 500)
 	require.NoError(t, err)

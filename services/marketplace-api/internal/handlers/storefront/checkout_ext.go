@@ -994,9 +994,9 @@ func (h *CheckoutExtHandler) Checkout(c *gin.Context) {
 	var paymentToken, paymentRedirect string
 	// F175: nothing left to pay (gift card or points cover it), so confirm
 	// here as the payment webhook would and send the buyer to the order
-	// page. Not when the zero comes from the client's own discount_total.
-	clientDiscount := couponDiscount.IsZero() && req.DiscountTotal.IsPositive()
-	if grandTotal.IsZero() && !clientDiscount && h.confirmPaid != nil {
+	// page. The total is server-computed (the client's discount_total is
+	// ignored), so a zero here is real.
+	if grandTotal.IsZero() && h.confirmPaid != nil {
 		err = h.confirmPaid(ctx, result.Order.ID, "paid in full by gift card or points")
 		if err == nil && returnBase != "" {
 			paymentRedirect = fmt.Sprintf("%s/orders/%s?payment=success", returnBase, result.Order.ID.String())

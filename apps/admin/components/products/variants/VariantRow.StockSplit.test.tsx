@@ -35,8 +35,8 @@ function variant(overrides: Partial<VariantDraft> = {}): VariantDraft {
   };
 }
 
-function renderRow(props: Partial<React.ComponentProps<typeof VariantRow>> = {}) {
-  render(
+function row(props: Partial<React.ComponentProps<typeof VariantRow>> = {}) {
+  return (
     <table>
       <tbody>
         <VariantRow
@@ -52,8 +52,12 @@ function renderRow(props: Partial<React.ComponentProps<typeof VariantRow>> = {})
           {...props}
         />
       </tbody>
-    </table>,
+    </table>
   );
+}
+
+function renderRow(props: Partial<React.ComponentProps<typeof VariantRow>> = {}) {
+  return render(row(props));
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -167,5 +171,22 @@ describe("VariantRow — after Save stock", () => {
 
     await waitFor(() => expect(screen.queryByText("5 unassigned")).toBeNull());
     expect(screen.getByText("Sydney only")).toBeInTheDocument();
+  });
+
+  // "Save stock" also refreshes the page: the row gets a new (fresh)
+  // breakdown object while the product form's own stock stays at the old
+  // total. The count must follow the saved breakdown, not fall back (S1 F179).
+  it("keeps the saved total after the page refresh", async () => {
+    const view = renderRow({ stockByLocation: { "wh-1": 4 }, variant: variant({ stock: 4 }) });
+
+    await userEvent.click(screen.getByRole("button", { name: /Expand to edit/ }));
+    const overflow = screen.getByLabelText(/Overflow/);
+    await userEvent.clear(overflow);
+    await userEvent.type(overflow, "1");
+    await userEvent.click(screen.getByRole("button", { name: "Save stock" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Stock, 5 units/ })).toBeInTheDocument());
+
+    view.rerender(row({ stockByLocation: { "wh-1": 4, "wh-2": 1 }, variant: variant({ stock: 4 }) }));
+    expect(screen.getByRole("button", { name: /Stock, 5 units/ })).toBeInTheDocument();
   });
 });

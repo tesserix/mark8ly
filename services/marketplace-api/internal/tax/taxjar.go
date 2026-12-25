@@ -73,46 +73,21 @@ type taxjarResponse struct {
 }
 
 type taxjarTax struct {
-	AmountToCollect float64           `json:"amount_to_collect"`
-	Shipping        taxjarShippingTax `json:"shipping"`
-	Breakdown       taxjarBreakdown   `json:"breakdown"`
+	AmountToCollect float64         `json:"amount_to_collect"`
+	Breakdown       taxjarBreakdown `json:"breakdown"`
 }
 
-type taxjarShippingTax struct {
-	TaxableAmount   float64 `json:"taxable_amount"`
-	TaxCollectable  float64 `json:"tax_collectable"`
-	CombinedTaxRate float64 `json:"combined_tax_rate"`
-}
-
+// taxjarBreakdown holds the order-level amounts from TaxJar's /v2/taxes
+// response. Each *_tax_collectable already includes any shipping tax.
 type taxjarBreakdown struct {
-	TaxableAmount         float64                  `json:"taxable_amount"`
-	TaxCollectable        float64                  `json:"tax_collectable"`
-	CombinedTaxRate       float64                  `json:"combined_tax_rate"`
-	StateTaxableAmount    float64                  `json:"state_taxable_amount"`
-	StateTaxRate          float64                  `json:"state_tax_rate"`
-	StateTaxCollectable   float64                  `json:"state_amount"`
-	CountyTaxableAmount   float64                  `json:"county_taxable_amount"`
-	CountyTaxRate         float64                  `json:"county_tax_rate"`
-	CountyTaxCollectable  float64                  `json:"county_amount"`
-	CityTaxableAmount     float64                  `json:"city_taxable_amount"`
-	CityTaxRate           float64                  `json:"city_tax_rate"`
-	CityTaxCollectable    float64                  `json:"city_amount"`
-	SpecialTaxRate        float64                  `json:"special_tax_rate"`
-	SpecialTaxCollectable float64                  `json:"special_district_tax_collected"`
-	Shipping              *taxjarShippingBreakdown `json:"shipping,omitempty"`
-}
-
-type taxjarShippingBreakdown struct {
-	TaxableAmount  float64 `json:"taxable_amount"`
-	TaxCollectable float64 `json:"tax_collectable"`
-	StateTaxRate   float64 `json:"state_sales_tax_rate"`
-	StateAmount    float64 `json:"state_amount"`
-	CountyTaxRate  float64 `json:"county_tax_rate"`
-	CountyAmount   float64 `json:"county_amount"`
-	CityTaxRate    float64 `json:"city_tax_rate"`
-	CityAmount     float64 `json:"city_amount"`
-	SpecialTaxRate float64 `json:"special_district_tax_rate"`
-	SpecialAmount  float64 `json:"special_tax_amount"`
+	StateTaxRate          float64 `json:"state_tax_rate"`
+	StateTaxCollectable   float64 `json:"state_tax_collectable"`
+	CountyTaxRate         float64 `json:"county_tax_rate"`
+	CountyTaxCollectable  float64 `json:"county_tax_collectable"`
+	CityTaxRate           float64 `json:"city_tax_rate"`
+	CityTaxCollectable    float64 `json:"city_tax_collectable"`
+	SpecialTaxRate        float64 `json:"special_tax_rate"`
+	SpecialTaxCollectable float64 `json:"special_district_tax_collectable"`
 }
 
 type taxjarErrorResponse struct {
@@ -223,12 +198,11 @@ func (c *TaxJarCalculator) parseBreakdown(resp taxjarResponse, in TaxRequest) *T
 		})
 	}
 
-	// Shipping tax — include if TaxJar reports it.
-	if bd.Shipping != nil && bd.Shipping.TaxCollectable > 0 {
+	if bd.SpecialTaxCollectable > 0 {
 		lines = append(lines, TaxLine{
-			Description:  "Shipping Tax",
-			Rate:         decimal.NewFromFloat(bd.Shipping.StateTaxRate + bd.Shipping.CountyTaxRate + bd.Shipping.CityTaxRate + bd.Shipping.SpecialTaxRate),
-			Amount:       decimal.NewFromFloat(bd.Shipping.TaxCollectable),
+			Description:  "Special District Tax",
+			Rate:         decimal.NewFromFloat(bd.SpecialTaxRate),
+			Amount:       decimal.NewFromFloat(bd.SpecialTaxCollectable),
 			Jurisdiction: jurisdiction,
 		})
 	}

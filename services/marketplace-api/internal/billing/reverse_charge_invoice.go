@@ -18,7 +18,7 @@ import (
 // Tesserix registers for GST, not inherited as settled.
 var ReverseChargeCountries = map[string]bool{
 	"GB": true,
-	"IE": true, "DE": true, "FR": true, "IT": true, "ES": true, "NL": true,
+	"IE": true, "DE": true, "FR": true, "IT": true, "ES": true, "NL": true, "BE": true,
 	"IN": true, "SG": true,
 	"MY": true, "TH": true, "PH": true, "ID": true, "VN": true,
 	// NZ is left out until its validator checks IRD: a format-only check is

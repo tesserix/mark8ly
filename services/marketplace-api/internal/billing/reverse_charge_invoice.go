@@ -19,6 +19,7 @@ import (
 var ReverseChargeCountries = map[string]bool{
 	"GB": true,
 	"IE": true, "DE": true, "FR": true, "IT": true, "ES": true, "NL": true, "BE": true,
+	"AT": true, "BG": true, "HR": true, "CY": true, "CZ": true, "DK": true, "EE": true, "FI": true, "GR": true, "HU": true, "LV": true, "LT": true, "LU": true, "MT": true, "PL": true, "PT": true, "RO": true, "SK": true, "SI": true, "SE": true,
 	"IN": true, "SG": true,
 	"MY": true, "TH": true, "PH": true, "ID": true, "VN": true,
 	// NZ is left out until its validator checks IRD: a format-only check is

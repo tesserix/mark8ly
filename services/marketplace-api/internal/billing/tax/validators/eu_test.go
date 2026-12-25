@@ -180,3 +180,18 @@ func TestEU_VIES_StripsCountryPrefix(t *testing.T) {
 	})
 	require.NoError(t, err)
 }
+
+func TestEU_VIES_GreeceUsesELPrefix(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/ms/EL/vat/123456789", r.URL.Path)
+		_ = json.NewEncoder(w).Encode(map[string]any{"valid": true, "name": "ACME GR", "address": "1 Odos Example"})
+	}))
+	defer srv.Close()
+
+	v := validators.NewEU(srv.Client(), srv.URL).WithCountry("GR")
+	for _, id := range []string{"123456789", "EL123456789"} {
+		res, err := v.Validate(context.Background(), tax.ValidationRequest{Country: "GR", TaxID: id, BusinessName: "Acme GR"})
+		require.NoError(t, err)
+		require.True(t, res.Valid)
+	}
+}

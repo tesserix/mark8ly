@@ -59,7 +59,9 @@ func TaxName(countryCode string) string {
 	switch strings.ToUpper(strings.TrimSpace(countryCode)) {
 	case "AU", "NZ", "IN", "SG":
 		return "GST"
-	case "GB", "IE", "FR", "DE", "IT", "NL", "ES", "BE":
+	case "GB", "IE", "FR", "DE", "IT", "NL", "ES", "BE",
+		"AT", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "GR", "HU", "LV", "LT", "LU", "MT", "PL", "PT", "RO", "SK", "SI", "SE",
+		"NO", "CH", "AE", "TH":
 		return "VAT"
 	default:
 		return "Tax"

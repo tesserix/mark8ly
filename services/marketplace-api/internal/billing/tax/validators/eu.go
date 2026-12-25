@@ -18,6 +18,7 @@ const VIESBaseURL = "https://ec.europa.eu/taxation_customs/vies/rest-api"
 // euCountries enumerates the supported VIES countries.
 var euCountries = map[string]struct{}{
 	"IE": {}, "DE": {}, "FR": {}, "IT": {}, "ES": {}, "NL": {}, "BE": {},
+	"AT": {}, "BG": {}, "HR": {}, "CY": {}, "CZ": {}, "DK": {}, "EE": {}, "FI": {}, "GR": {}, "HU": {}, "LV": {}, "LT": {}, "LU": {}, "MT": {}, "PL": {}, "PT": {}, "RO": {}, "SK": {}, "SI": {}, "SE": {},
 }
 
 // euVATBareRegex matches the digit/alpha portion of an EU VAT number after the
@@ -77,11 +78,18 @@ func (v *EUValidator) Validate(ctx context.Context, req tax.ValidationRequest) (
 
 	id := strings.ToUpper(strings.ReplaceAll(req.TaxID, " ", ""))
 	id = strings.TrimPrefix(id, country) // strip optional country prefix
+	if country == "GR" {
+		id = strings.TrimPrefix(id, "EL")
+	}
 	if !euVATBareRegex.MatchString(id) {
 		return tax.ValidationResult{}, tax.ErrInvalidFormat
 	}
 
-	endpoint := fmt.Sprintf("%s/ms/%s/vat/%s", v.baseURL, country, id)
+	ms := country
+	if ms == "GR" {
+		ms = "EL" // VIES uses Greece's VAT prefix, not its ISO code
+	}
+	endpoint := fmt.Sprintf("%s/ms/%s/vat/%s", v.baseURL, ms, id)
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return tax.ValidationResult{}, fmt.Errorf("eu: build request: %w", err)

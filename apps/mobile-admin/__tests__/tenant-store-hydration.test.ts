@@ -122,4 +122,23 @@ describe('tenant-store hydration', () => {
 
     expect(useTenantStore.getState().activeStore).toBeNull();
   });
+
+  it('keeps the tenant when the active store is dropped, including across a relaunch', async () => {
+    // A rejected store must not cost the tenant: GET /stores needs it, and
+    // only sign-in can learn it again.
+    useTenantStore.getState().setTenantId('tenant_1');
+    useTenantStore.getState().setActiveStore(STORE);
+    await new Promise<void>((resolve) => {
+      setImmediate(() => resolve());
+    });
+
+    await useTenantStore.getState().clearActiveStore();
+    expect(useTenantStore.getState().tenantId).toBe('tenant_1');
+    expect(useTenantStore.getState().activeStore).toBeNull();
+
+    relaunch();
+    await useTenantStore.getState().hydrate();
+    expect(useTenantStore.getState().tenantId).toBe('tenant_1');
+    expect(useTenantStore.getState().activeStore).toBeNull();
+  });
 });

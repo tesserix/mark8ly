@@ -25,6 +25,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { fontMap } from '../lib/fonts';
 import { initCrashReporting } from '../lib/crash-reporting';
 import { useAnalyticsTenant, useScreenTracking } from '../lib/analytics';
+import { identityChanged } from '@/lib/session-reset';
 
 // Before anything else renders, so a crash during startup is still reported.
 // No-ops when EXPO_PUBLIC_SENTRY_DSN is unset, which is every dev, demo and
@@ -94,6 +95,7 @@ function AuthGate() {
   const hydrate = useTenantStore((s) => s.hydrate);
   const clearTenant = useTenantStore((s) => s.clear);
   const previousUid = useRef<string | null>(null);
+  const previousSignedIn = useRef<boolean | null>(null);
 
   useEffect(() => {
     hydrate();
@@ -118,11 +120,17 @@ function AuthGate() {
     // Identity changed → wipe cached queries + tenant so user A's data can't
     // leak into user B's session.
     const currentUid = user?.uid ?? null;
-    if (previousUid.current !== null && previousUid.current !== currentUid) {
+    if (
+      identityChanged(
+        { uid: previousUid.current, signedIn: previousSignedIn.current },
+        { uid: currentUid, signedIn },
+      )
+    ) {
       qc.clear();
       clearTenant();
     }
     previousUid.current = currentUid;
+    previousSignedIn.current = signedIn;
 
     if (!signedIn && !inAuthGroup) {
       router.replace('/login');

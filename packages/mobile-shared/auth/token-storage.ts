@@ -15,6 +15,7 @@ export const tokenStorage = {
   setTenantId: (id: string) => SecureStore.setItemAsync(KEYS.TENANT_ID, id),
   getStoreId: () => SecureStore.getItemAsync(KEYS.STORE_ID),
   setStoreId: (id: string) => SecureStore.setItemAsync(KEYS.STORE_ID, id),
+  clearStoreId: () => SecureStore.deleteItemAsync(KEYS.STORE_ID),
 
   // The whole Store, not just its id, so a cold launch can render before
   // GET /stores answers. Re-validated on read: a payload written by an older

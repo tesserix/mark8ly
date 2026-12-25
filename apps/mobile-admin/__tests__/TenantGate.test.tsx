@@ -9,6 +9,11 @@ jest.mock('@/lib/hooks/use-tenant-resolver', () => ({
   useTenantResolver: jest.fn(),
 }));
 
+const mockSignOut = jest.fn();
+jest.mock('@repo/mobile-shared/auth/provider', () => ({
+  useAuth: () => ({ signOut: mockSignOut }),
+}));
+
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: jest.fn(() => ({ invalidateQueries: jest.fn() })),
 }));
@@ -105,5 +110,18 @@ describe('TenantGate — error states', () => {
 
     expect(getByText("Couldn't load your store")).toBeTruthy();
     expect(getByLabelText('Retry')).toBeTruthy();
+  });
+
+  it('offers Sign out on the error screen, so a stale account is never a dead end', async () => {
+    mockResolverState({ error: new ApiError(404, 'not_found', 'Not found') });
+
+    const { getByLabelText } = await render(
+      <TenantGate>
+        <></>
+      </TenantGate>,
+    );
+
+    await fireEvent.press(getByLabelText('Sign out'));
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
   });
 });

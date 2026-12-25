@@ -13,7 +13,7 @@ interface TenantStoreState {
   hydrate: () => Promise<void>;
   /**
    * Drops the currently selected store and forgets it from secure
-   * storage. Used when the API rejects the active store id (membership
+   * storage. The tenant is kept. Used when the API rejects the active store id (membership
    * revoked, store deleted) so the next render re-runs the resolver.
    */
   clearActiveStore: () => Promise<void>;
@@ -49,8 +49,10 @@ export const useTenantStore = create<TenantStoreState>((set, get) => ({
   },
   setStores: (stores) => set({ stores }),
   clearActiveStore: async () => {
-    set({ activeStore: null, tenantId: null });
-    await tokenStorage.clearAll();
+    // Keeps the tenant: only sign-in learns it, so dropping it here left
+    // GET /stores unanswerable and the app stuck on "Couldn't load your store".
+    set({ activeStore: null });
+    await Promise.all([tokenStorage.clearStoreId(), tokenStorage.clearActiveStore()]);
   },
   hydrate: async () => {
     if (get().hydrated) return;

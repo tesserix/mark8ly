@@ -26,10 +26,6 @@ type SettingsMetaHandler struct {
 	logger         *slog.Logger
 }
 
-// easyshipStoreCountries are the store countries offered Easyship. It reaches the shipping page
-// only where it has been tested (owner, 21 Dec 2026); add a country after its dev test passes.
-var easyshipStoreCountries = map[string]bool{"GB": true}
-
 // NewSettingsMetaHandler constructs a SettingsMetaHandler.
 
 func NewSettingsMetaHandler(countryRepo country.Repository, logger *slog.Logger) *SettingsMetaHandler {
@@ -118,7 +114,9 @@ func (h *SettingsMetaHandler) GetSupportedProviders(c *gin.Context) {
 	if resp.PaymentProviders == nil {
 		resp.PaymentProviders = []string{}
 	}
-	if !h.manualDelivery && h.easyshipMode != "" && easyshipStoreCountries[store.CountryCode] {
+	// Every open country (owner, 26 Dec 2026): the seller's own Easyship account decides the lanes.
+	// The mode must go with it, or the form falls back to test and prod rejects the save.
+	if !h.manualDelivery && h.easyshipMode != "" {
 		resp.EasyshipMode = h.easyshipMode
 		resp.EasyshipLivePilot = h.easyshipMode == "test" && carriersecrets.EasyshipLivePilot(store.TenantID, store.ID)
 		if !containsProvider(resp.ShippingCarriers, "easyship") {

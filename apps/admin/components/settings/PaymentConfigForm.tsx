@@ -171,12 +171,15 @@ export function PaymentConfigForm({
         </div>
       )}
 
-        <ModeToggle
-          value={mode}
-          disabled={pending || Boolean(fixedMode)}
-          onChange={(value) => { setMode(value); setSuccess(false); }}
-          hint={fixedMode ? "Set by Mark8ly for your store." : mode === "live" ? "Live takes real payments." : undefined}
-        />
+        {/* A fixed mode is shown once, on the Connect panel; the key placeholder says which. */}
+        {!fixedMode && (
+          <ModeToggle
+            value={mode}
+            disabled={pending}
+            onChange={(value) => { setMode(value); setSuccess(false); }}
+            hint={mode === "live" ? "Live takes real payments." : undefined}
+          />
+        )}
         <ConnectionLine>Checked when you save. Use Test connection on the card any time after.</ConnectionLine>
       </PanelSection>
       <PanelSection title="Webhook" hint="So paid orders are recorded even if the shopper closes the page.">

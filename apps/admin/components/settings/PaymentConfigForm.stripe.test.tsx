@@ -15,7 +15,7 @@ it.each([true, false])("explains Stripe signing secrets with stored secret %s", 
 it("locks live store credentials to live mode", () => {
   render(<PaymentConfigForm provider="stripe" fixedMode="live" />);
   expect(screen.getByLabelText("Secret API key")).toHaveAttribute("placeholder", expect.stringContaining("rk_live_"));
-  expect(screen.getByRole("button", { name: "Test" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByText(/real payments/i)).toBeVisible();
+  // No second, locked toggle: the Connect panel already shows the mode.
+  expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Live" })).toBeNull();
 });

@@ -6,8 +6,9 @@ import { isSupportedStoreCountry } from "@repo/ui/shipping-countries";
 
 describe("store countries", () => {
   it("accepts carrier countries and refuses the rest", () => {
-    for (const c of ["AU", "in", "IE", "NZ", "US", "BE", "HK", "SG", "JP", "se", "GR", "MX"]) expect(isSupportedStoreCountry(c)).toBe(true);
-    for (const c of ["BR", "ID", "PH", "VN", "LI", ""]) expect(isSupportedStoreCountry(c)).toBe(false);
+    for (const c of ["AU", "in", "IE", "NZ", "US", "gb", "CA", "DE"]) expect(isSupportedStoreCountry(c)).toBe(true);
+    // Easyship-only countries were opened and closed again (26 Dec 2026).
+    for (const c of ["BE", "HK", "SG", "JP", "se", "GR", "MX", "BR", "ID", "PH", "VN", "LI", ""]) expect(isSupportedStoreCountry(c)).toBe(false);
   });
 
   it("the add-a-store page filters to the same countries as sign-up", () => {

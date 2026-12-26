@@ -27,18 +27,20 @@ func (r oneCountry) GetByCode(context.Context, string) (*country.SupportedCountr
 	return &c, nil
 }
 
-func TestSupportedProviders_EasyshipInEveryOpenCountryWithMode(t *testing.T) {
+func TestSupportedProviders_EasyshipOnlyInTestedCountriesWithMode(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	carriers := map[string][]string{"GB": {"shipengine"}, "IN": {"delhivery"}, "AU": {"shipengine", "shippit"}, "BE": {"easyship"}}
+	carriers := map[string][]string{"GB": {"shipengine"}, "IN": {"delhivery"}, "AU": {"shipengine", "shippit"}, "US": {"shipengine"}}
 	for _, mode := range []string{"test", "live"} {
 		for code, existing := range carriers {
 			got := supportedFor(t, code, existing, mode)
-			if n := countOf(got.ShippingCarriers, "easyship"); n != 1 {
-				t.Errorf("%s/%s: easyship offered %d times, want 1 (%v)", mode, code, n, got.ShippingCarriers)
+			want := code == "GB"
+			if n := countOf(got.ShippingCarriers, "easyship"); n != map[bool]int{true: 1, false: 0}[want] {
+				t.Errorf("%s/%s: easyship offered %d times (%v)", mode, code, n, got.ShippingCarriers)
 			}
-			// Without the mode the form falls back to test, which prod rejects (BE et al. on 26 Dec).
-			if got.EasyshipMode != mode {
-				t.Errorf("%s/%s: easyship_mode = %q, want %q", mode, code, got.EasyshipMode, mode)
+			// Where Easyship is offered its mode must go with it: without it the form falls back
+			// to test, which production rejects.
+			if wantMode := map[bool]string{true: mode, false: ""}[want]; got.EasyshipMode != wantMode {
+				t.Errorf("%s/%s: easyship_mode = %q, want %q", mode, code, got.EasyshipMode, wantMode)
 			}
 		}
 	}

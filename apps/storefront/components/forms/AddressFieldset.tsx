@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isIndia, isInPhoneValid } from "@/lib/checkout/phone";
 import { SelectMenu } from "./SelectMenu";
+import { regionLabel } from "@/lib/checkout/region-label";
 
 import type { Country, State } from "@/lib/api/platform-api";
 
@@ -365,7 +366,7 @@ export function AddressFieldset({
             htmlFor={`${idPrefix}-region`}
             className="block text-sm text-[color:var(--storefront-text,var(--ink-900))]"
           >
-            State / Region
+            {regionLabel(value.country)}
           </label>
           {stateInUse ? (
             <SelectMenu

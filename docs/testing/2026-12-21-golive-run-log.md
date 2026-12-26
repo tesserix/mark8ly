@@ -374,9 +374,32 @@ Local GitHub builds (Expo cloud credits used up until 1 Jan 2027), dev API (http
 
 | Finding | Area | Issue | Cause | Fix | Status |
 |---|---|---|---|---|---|
-| F204 | Sign-in / store gate (iOS) | Signed in to Bondi, session lapsed, signed in to aus-store: dashboard flickered, other tabs bounced to it; after killing the app "Couldn't load your store" with Retry looping | Under Zitadel `user` is always null, so the identity-change reset never ran and the old store stayed in memory; its 404 made the client drop the store AND the tenant, after which GET /stores always failed; error screen had only Retry | #1642: reset cache + store when a session ends; dropping a store keeps the tenant; Sign out on the error screen; tests (1781 pass) | merging; new iOS + Android dev builds start on merge |
+| F204 | Sign-in / store gate (iOS) | Signed in to Bondi, session lapsed, signed in to aus-store: dashboard flickered, other tabs bounced to it; after killing the app "Couldn't load your store" with Retry looping | Under Zitadel `user` is always null, so the identity-change reset never ran and the old store stayed in memory; its 404 made the client drop the store AND the tenant, after which GET /stores always failed; error screen had only Retry | #1642: reset cache + store when a session ends; dropping a store keeps the tenant; Sign out on the error screen; tests (1781 pass) | ✅ verified by owner 26 Dec on iOS dev build 1.0.0 (42): signed out and signed in to aus-store |
 
-Pending: owner checks the new builds (sign in aus-store, sign out, sign in Bondi, main tabs).
+Builds with #1642: iOS 1.0.0 (42) on TestFlight; Android https://expo.dev/accounts/tesserix-org/projects/mark8ly-admin/builds/0dcbf101-7a51-425c-9613-203d38751ed4
+Owner 26 Dec: sign out and sign in to aus-store works on iOS (F204 passed). Still to check: Bondi switch, main tabs, Android.
+
+## App Store review history (checked 26 Dec 2026)
+
+Apple's message text is hidden in App Store Connect for withdrawn submissions and the emails only say "there's an issue", so this is rebuilt from the version history, the owner's Slack notes of 27 Oct, and the repo.
+
+| When | Guideline | Meaning | Status |
+|---|---|---|---|
+| Aug–Oct, several rounds | 3.1.1 Payments | app seen as selling or linking to a paid plan outside in-app purchase | fixed: no plan, price or buy link in the app (#1037 removed the last); re-checked 26 Dec |
+| Oct | 2.1 Information needed | demo account, notes, screen recording | notes in `docs/mobile/APP-REVIEW-NOTES.md`; demo account since Sept; recording not done |
+| 27 + 29 Oct | 4.3 Spam + 4.2.6 template apps | Mark8ly, Roamie and CivicLens rejected within minutes for the same reason | open: an account-level judgement, not Mark8ly's code |
+
+**The account flag.** Before 27 Oct Roamie's automated pipeline submitted 1.1.6 for review 10+ times in a week and pulled each one; CivicLens did the same on a smaller scale. To App Review that reads as an app factory, so all three apps on the account were rejected together. Mark8ly had been submitted once (14 Oct) and was waiting. Not a ban: resubmission is open, but every submission from the account is read against that history.
+
+To pass first time:
+1. No other app submitted for review from the account until Mark8ly is approved (TestFlight uploads are fine). Roamie and Fe3dr pipelines pushed builds this week.
+2. Review notes open with: one app that every merchant signs in to; nothing generated or branded per merchant; storefront apps are not part of this submission.
+3. Consider a "Meet with Apple" App Review call before submitting; if 4.3 comes back, appeal to the App Review Board.
+4. Screen recording on a physical iPhone from the production build (owner).
+5. Drop `NSCameraUsageDescription`: no screen opens the camera (5.1.1 risk).
+6. App Privacy: add Diagnostics (Sentry crash data) (owner).
+7. Demo account `demo+appreview@mark8ly.com` signs in on the production build with no emailed code.
+8. Paste the repo notes over the live field (it says "Settings" for the More tab) and select the new production build, not build 25.
 
 ## Production promotion (pending)
 

@@ -62,7 +62,6 @@ module.exports = {
       supportsTablet: false,
       bundleIdentifier: PRODUCTION.bundleIdentifier,
       infoPlist: {
-        NSCameraUsageDescription: 'Take product photos for your store',
         NSPhotoLibraryUsageDescription:
           'Select product images from your library',
         ITSAppUsesNonExemptEncryption: false,
@@ -140,7 +139,10 @@ module.exports = {
       // than because anything depends on it.
       'expo-image',
       'expo-secure-store',
-      'expo-image-picker',
+      // Library only: no screen opens the camera, and a declared camera with no
+      // visible use is an App Review 5.1.1 rejection. false strips the iOS keys
+      // and blocks CAMERA/RECORD_AUDIO on Android.
+      ['expo-image-picker', { cameraPermission: false, microphonePermission: false }],
       'expo-notifications',
       [
         'expo-build-properties',

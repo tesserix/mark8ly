@@ -158,9 +158,7 @@ permission, so no dialog appears and the app never gains access to the
 library. `NSPhotoLibraryUsageDescription` is declared because the binary links
 the image-picker framework.
 
-`NSCameraUsageDescription` is declared for product photo capture. That path is
-not reachable from any screen in this build, so the camera is never opened and
-no camera prompt appears.
+The app does not use the camera or microphone and declares neither.
 
 **In-app purchases**
 

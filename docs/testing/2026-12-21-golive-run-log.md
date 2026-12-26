@@ -10,7 +10,7 @@ Who: **You** = owner (accounts, passwords, OTPs, keys, card entry, placing order
 |---|---|---|---|---|---|---|
 | S6 | India | Razorpay test | Delhivery (live API) | `+in-owner` | `india-store` | ✅ signed off 24 Dec (posted to #mark8ly-supports) |
 | S4 | Germany (EU) | Stripe Connect test | ShipStation | `+de-owner` | — | ⏭ skipped (owner 25 Dec): Stripe proven on S1/S2/S3, ShipStation on S1; shared ShipStation account has AU couriers only; VAT-inclusive rules same as UK |
-| S5 | New Zealand / Canada | Stripe Connect test | ShipStation | `+nz-owner` | — | ⏭ NZ skipped (owner 25 Dec): GST-inclusive like AU. Canada: 15-min smoke (sign-up, product, checkout tax line and province field), owner setting up store |
+| S5 | New Zealand / Canada | Stripe Connect test | ShipStation | `+nz-owner` | `canada-store` | ⏭ NZ skipped (owner 25 Dec): GST-inclusive like AU. Canada: ✅ smoke passed 26 Dec; flat 5% accepted for launch (owner) |
 | S1 | Australia | Stripe Connect test | Shippit staging, ShipStation | `+au-owner` | `aus-store` | ✅ signed off 25 Dec (posted to #mark8ly-supports) |
 | S2 | United States | Stripe Connect test | ShipStation, TaxJar | `+us-owner` | `us-store` | ✅ signed off 25 Dec (posted to #mark8ly-supports) |
 | S3 | United Kingdom | Stripe Connect test | Easyship sandbox, ShipStation | `+uk-owner` | `uk-store` | ✅ signed off 26 Dec (posted to #mark8ly-supports) |
@@ -350,16 +350,51 @@ Owner: C = Claude solo, Y = needs you (payment, password, device).
 | F201 | S3 | Order → Shipping (Easyship store) | To record tracking an Easyship-only seller must first add a courier under "Your own courier"; Easyship status sync shows label/pickup state but does not record tracking or send the shipped email | Easyship tracking is dashboard-only by design | post-launch: pull tracking from Easyship once a label is bought | open, not blocking |
 | F0 | all | logs | Log `level` field shows `[REDACTED]` (AWS Name identifier) | log data protection | after launch | — |
 
+## Country unlock (26 Dec 2026)
+
+Rule (owner): a seller country opens when Stripe or Razorpay supports sellers there AND at least one tested carrier (ShipStation, Easyship, Delhivery, Shippit) ships from it. 42 countries; matrix in `2026-12-26-country-matrix.md`.
+
+| PR | What | Dev |
+|---|---|---|
+| #1638 | Belgium, Hong Kong, Singapore (Stripe + Easyship); SG 9% GST inclusive; BE 21% VAT; HK no tax; sign-up time zones IE/BE/HK; checkout shows country names | ✅ deployed |
+| #1639 | 27 Stripe + Easyship countries: 20 EU + NO, CH, JP, MY, TH, AE, MX; VAT/GST inclusive at standard rate (MY 0%, SST not added by retailers); VIES for EU (Greece = EL) | ✅ deployed |
+| #1641 | Ireland missing from sign-up (no locations seed row); seeded + test that every sign-up country is seeded | ✅ deployed |
+
+Onboarding check on dev (26 Dec, after #1641): country dropdown lists all 42; picking a country fills its currency (IE €, GR €, SE kr, JP ¥, AE د.إ). Every sign-up country has a seeded currency (JPY 0 decimals, BG EUR). "42 seller countries unlocked" posted to #mark8ly-supports as the mark8ly app (HTTP 200).
+
+| Finding | Area | Issue | Fix | Status |
+|---|---|---|---|---|
+| F202 | Sign-up | Ireland not offered: form lists only countries in the locations seed; #1638 seeded Europe/Dublin but not IE | #1641 | ✅ deployed, IE listed with EUR |
+| F203 | Checkout | Region field always "State / Region" (Canada smoke) | #1643 per-country label | auto-merge on |
+
+## Mobile admin (26 Dec 2026)
+
+Local GitHub builds (Expo cloud credits used up until 1 Jan 2027), dev API (https://api.dev.mark8ly.com):
+- First runs (25 Dec) failed during a GitHub outage: iOS got no macOS runner; Android could not download a Gradle plugin. Re-runs passed: Android dev-apk (install link on the EAS build page), iOS dev-testflight submitted to TestFlight.
+
+| Finding | Area | Issue | Cause | Fix | Status |
+|---|---|---|---|---|---|
+| F204 | Sign-in / store gate (iOS) | Signed in to Bondi, session lapsed, signed in to aus-store: dashboard flickered, other tabs bounced to it; after killing the app "Couldn't load your store" with Retry looping | Under Zitadel `user` is always null, so the identity-change reset never ran and the old store stayed in memory; its 404 made the client drop the store AND the tenant, after which GET /stores always failed; error screen had only Retry | #1642: reset cache + store when a session ends; dropping a store keeps the tenant; Sign out on the error screen; tests (1781 pass) | merging; new iOS + Android dev builds start on merge |
+
+Pending: owner checks the new builds (sign in aus-store, sign out, sign in Bondi, main tabs).
+
+## Production promotion (pending)
+
+- Prod needs only the platform Stripe (platform fees), already live. Carrier accounts (Easyship, ShipStation, Shippit, Delhivery) and payment accounts are the sellers' own; prod uses live Easyship mode automatically.
+- After the mobile check: run `promote-prod.yml` (promotes the newest main commit deployed on dev: 42 countries, #1641, #1642, #1643). Its release job reads the latest `vX.Y.Z` tag; confirm the new `v1.27.x` on Releases.
+- Then production App Store / Play Store builds (profile `production`).
+- Release notes after launch (freeze decision).
+
 ## S5 Canada smoke (25 Dec 2026)
 
 Why: Canada is the only non-US country that adds tax at checkout (flat 5% GST) and has provinces. Not a full pass.
-Known gap for owner decision: flat 5% is federal GST only; HST provinces (ON 13%, Atlantic 15%) and PST provinces are under-charged. Decide: open Canada at launch or in the post-launch batch.
+Known gap: flat 5% is federal GST only; HST provinces (ON 13%, Atlantic 15%) and PST provinces are under-charged. **Owner decision 26 Dec: 5% is fine, Canada opens at launch as is.**
 
 | Check | Result |
 |---|---|
 | Sign-up (CAD, Canadian time zone) | ✅ canada-store, CAD, America/Toronto (`+nz-owner`; SES sandbox has no `+ca-` identity) |
 | Product price shows C$ / CAD correctly | ✅ Maple Syrup Gift Box shows CA$40.00; warehouse Toronto (290 Bremner Blvd, ON); own courier Standard CA$10 |
-| Checkout province field and country lock | ✅ country locked to Canada ("Only destination served"); all 13 provinces/territories listed. Minor: field labelled "State / Region", placeholder "Select state" |
+| Checkout province field and country lock | ✅ country locked to Canada ("Only destination served"); all 13 provinces/territories listed. Minor: field labelled "State / Region", placeholder "Select state" → #1643 labels it "Province or territory" (UK/IE "County", AU "State or territory", US/IN/MY/MX "State") |
 | Tax line: 5% GST added on top | ✅ CA$40 + CA$10 shipping → tax CA$2.50 (5% incl. shipping), total CA$52.50; Ontario and Alberta both 5% (HST gap confirmed) |
 | Stripe connect link carries country CA | ✅ connected account acct_…K8WI0 is country CA, CAD (#1634). Test connection fails: blank account, payments/payouts off (same as F197) |
 
@@ -427,6 +462,8 @@ Final run (25 Dec, after #1616–#1623 deployed): order M-AUS-261225-00008 (owne
 ## ShipStation — signed off (owner, 24 Dec 2026)
 
 On dev, Live key, aus-store: connect (3 carriers, warehouse matched), 5 live AU rates at checkout (A$5.69–10.27, GST included), label MP0102074939 created, PDF downloaded, voided from Mark8ly and confirmed in ShipStation's Voided list. Test mode not needed. Real courier pickup was already proven on the old infra with ShipStation v1. Known issues: F160.
+
+**Accepted as proven for every ShipStation country (owner, 26 Dec 2026).** US, UK and DE ShipStation runs were skipped because the shared test account carries AU couriers only (F192); the integration path is the same everywhere, and sellers bring their own ShipStation account with their own carriers.
 
 ## S6 India — signed off (owner, 24 Dec 2026)
 

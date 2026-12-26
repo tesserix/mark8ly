@@ -54,8 +54,6 @@ export function Footer() {
                 { href: "/shopify-alternative", label: "Shopify alternative" },
                 { href: "/etsy-alternative", label: "Etsy alternative" },
                 { href: "/ecommerce-for-makers", label: "For makers" },
-                { href: "/sell-online-india", label: "Sell in India" },
-                { href: "/sell-online-australia", label: "Sell in Australia" },
               ]}
             />
             <FooterColumn

@@ -46,6 +46,13 @@ The `production` profile already uses `https://api.mark8ly.com` and auto-increme
 
 App Review notes: `docs/mobile/APP-REVIEW-NOTES.md`. Recording script: `docs/mobile/APP-REVIEW-RECORDING.md`.
 
+Apple rejected the account's apps under 4.3/4.2.6 on 27 Oct (see run log, "App Store review history"). Before submitting:
+
+- [ ] No other app from the account submitted for review until Mark8ly is approved.
+- [ ] Review notes open with "one app for every merchant, nothing generated per merchant".
+- [ ] Decide on a "Meet with Apple" App Review call before submitting.
+- [ ] `NSCameraUsageDescription` removed (no screen opens the camera).
+- [ ] App Privacy lists Diagnostics (Sentry).
 - [ ] Review demo account exists on **prod** and signs in without a device code (notes: admin role on the demo store, not owner).
 - [ ] Fill the bracketed gaps in the review notes; paste into App Store Connect → App Review Information → Notes.
 - [ ] Screen recording on a physical device from the production build: launch, sign-in, core flows, every permission prompt (You).

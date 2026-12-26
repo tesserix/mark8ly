@@ -16,6 +16,24 @@ on every future submission.
 
 ## Notes field — copy from here
 
+**1. One app, built and maintained by us (Guidelines 4.2.6 and 4.3)**
+
+Mark8ly Admin is a single app that we design, build and maintain ourselves.
+Every merchant on the Mark8ly platform downloads this same app and signs in
+with their own account; the store they manage is chosen at sign-in, the way
+one email app serves many mailboxes.
+
+Nothing is generated, templated or branded per merchant. There is one bundle
+ID, one binary, one icon and one name. No merchant gets their own copy of the
+app, and we do not submit apps on behalf of merchants from this account.
+
+The app is not a wrapper around a website: every screen is native, built on
+our own API, and works with the merchant's live store data (orders,
+products, customers, reviews, marketing).
+
+A screen recording from app launch through sign-in and every core feature is
+attached.
+
 **2. Devices and operating systems tested**
 
 > [FILL IN — e.g. iPhone 15 Pro (iOS 18.1), iPhone SE 3rd gen (iOS 17.6).
@@ -113,11 +131,9 @@ store these credentials are for.
   identifiers, and no tracking across other apps or websites.
 - **Stripe** — subscription billing for the merchant's own Mark8ly plan.
   Not reachable from this app; billing is handled on the web admin only.
-
-<!-- If the production build sets EXPO_PUBLIC_SENTRY_DSN, add:
-- **Sentry** — crash reports (stack traces and device model), so we can fix
-  crashes. No personal data is attached.
-and declare Diagnostics in App Privacy. -->
+- **Sentry** — crash reports (stack trace and device model) so we can fix
+  crashes. No personal data is attached. Declared as Diagnostics in App
+  Privacy.
 
 No AI or machine-learning services are used. No third-party data providers.
 No advertising SDKs and nothing that tracks users across apps, so the app
@@ -158,16 +174,19 @@ permission, so no dialog appears and the app never gains access to the
 library. `NSPhotoLibraryUsageDescription` is declared because the binary links
 the image-picker framework.
 
-`NSCameraUsageDescription` is declared for product photo capture. That path is
-not reachable from any screen in this build, so the camera is never opened and
-no camera prompt appears.
+The app does not use the camera or microphone and declares neither.
 
 **In-app purchases**
 
 There are none. The app contains no StoreKit integration and sells nothing.
 A merchant's subscription to Mark8ly is arranged on the web, outside the app,
-and is not promoted or linked from within it. Guideline 3.1.2 therefore does
-not apply.
+and is not promoted, priced or linked from within it: no screen mentions a
+plan, a price or an upgrade. Guidelines 3.1.1 and 3.1.2 therefore do not
+apply.
+
+The one link to the web admin is "Ask us to set it up" on an empty product
+list. It opens our support page, where a merchant asks our team to help add
+their first products.
 
 ---
 

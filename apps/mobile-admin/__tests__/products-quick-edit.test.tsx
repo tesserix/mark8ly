@@ -16,6 +16,9 @@
 //   MULTI  — three variants, deliberately out of position order. A
 //            single-variant-only fixture passes against a completely absent
 //            picker, so it cannot be the only one.
+jest.mock("@/lib/hooks/use-assisted-setup", () => ({
+  useEmailSetupLink: () => ({ mutate: jest.fn(), isPending: false }),
+}));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 
 jest.mock("expo-image", () => {

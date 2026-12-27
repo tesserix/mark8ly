@@ -12,6 +12,9 @@
 //
 // `SegmentedControl` deliberately survives: products/new.tsx uses it as a
 // form field for product Status inside a Card, which is not a list filter.
+jest.mock("@/lib/hooks/use-assisted-setup", () => ({
+  useEmailSetupLink: () => ({ mutate: jest.fn(), isPending: false }),
+}));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 
 jest.mock("expo-image", () => {

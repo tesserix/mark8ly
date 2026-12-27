@@ -65,6 +65,8 @@ var billingSubjects = map[TemplateID]string{
 
 	TemplateAssistedSetupReviewReady:  `{{.store_name}} is ready for your review`,
 	TemplateAssistedSetupAutoApproved: `We approved the setup of {{.store_name}}`,
+	TemplateAISetupReadyToCheck:       `Your products for {{.store_name}} are ready to check`,
+	TemplateAISetupDone:               `{{.store_name}} is set up`,
 }
 
 // --- HTML fragments -------------------------------------------------
@@ -179,6 +181,12 @@ var billingHTMLFragments = map[TemplateID]string{
 	TemplateAssistedSetupReviewReady: `<h1 ` + h1 + `>Your store is ready for review</h1>
 <p>We have finished setting up <strong>{{.store_name}}</strong>. Approve it, or tell us what to change. If we do not hear from you by {{.auto_approve_on}}, we approve it for you.</p>
 {{if .review_url}}` + ctaOpen + `{{.review_url}}` + ctaMid + `Review your store` + ctaClose + `{{end}}`,
+	TemplateAISetupReadyToCheck: `<h1 ` + h1 + `>Your products are ready to check</h1>
+<p>We have read your files for <strong>{{.store_name}}</strong>. Check the products, fix anything we flagged, then create your store. Nothing is added to your store until you do.</p>
+{{if .review_url}}` + ctaOpen + `{{.review_url}}` + ctaMid + `Check your products` + ctaClose + `{{end}}`,
+	TemplateAISetupDone: `<h1 ` + h1 + `>Your store is set up</h1>
+<p>We have added your products, categories and stock to <strong>{{.store_name}}</strong>. Your products are drafts until you publish them.</p>
+{{if .review_url}}` + ctaOpen + `{{.review_url}}` + ctaMid + `See what we added` + ctaClose + `{{end}}`,
 
 	TemplateAssistedSetupAutoApproved: `<h1 ` + h1 + `>We approved your setup automatically</h1>
 <p>The setup of <strong>{{.store_name}}</strong> waited 7 days for your review, so we approved it. Our team no longer has access to your files, and support can help with any change.</p>
@@ -371,6 +379,20 @@ Mark8ly`,
 We have finished setting up {{.store_name}}. Approve it, or tell us what to change. If we do not hear from you by {{.auto_approve_on}}, we approve it for you.
 
 {{if .review_url}}Review your store: {{.review_url}}{{end}}
+
+Mark8ly`,
+	TemplateAISetupReadyToCheck: `Your products are ready to check
+
+We have read your files for {{.store_name}}. Check the products, fix anything we flagged, then create your store. Nothing is added to your store until you do.
+
+{{if .review_url}}Check your products: {{.review_url}}{{end}}
+
+Mark8ly`,
+	TemplateAISetupDone: `Your store is set up
+
+We have added your products, categories and stock to {{.store_name}}. Your products are drafts until you publish them.
+
+{{if .review_url}}See what we added: {{.review_url}}{{end}}
 
 Mark8ly`,
 

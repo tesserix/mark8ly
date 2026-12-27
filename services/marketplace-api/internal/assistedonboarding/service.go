@@ -477,7 +477,7 @@ func (s *Service) review(ctx context.Context, req Request, to string, change *Ch
 }
 
 // RetentionResult counts what one retention pass did.
-type RetentionResult struct{ AutoApproved, Abandoned, Archived, Purged, DraftsRemoved int }
+type RetentionResult struct{ AutoApproved, Unstuck, Abandoned, Archived, Purged, DraftsRemoved int }
 
 const retentionBatch = 100
 
@@ -503,7 +503,25 @@ func (s *Service) RunRetention(ctx context.Context) (RetentionResult, error) {
 		s.mailOwner(ctx, MailAutoApproved, done)
 	}
 
-	idle, err := s.repo.IdleAIRuns(ctx, now.Add(-AbandonDays*day), retentionBatch)
+	// A stage cut off by a restart: reading fails (retry), creating goes back to the check step.
+	stuck, err := s.repo.IdleAIRuns(ctx, []string{StatusReading, StatusCreating}, now.Add(-StuckAfter), retentionBatch)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range stuck {
+		st, to := r.AI, StatusFailed
+		st.Progress, st.Error = "", "This took too long. Try again, or ask a person."
+		if r.Status == StatusCreating {
+			to, st.Error = StatusReadyToCheck, "Creating your store stopped part way. Create again to finish; nothing is added twice."
+		}
+		if ok, err := s.repo.UpdateAI(ctx, r.ID, []string{r.Status}, to, st); err != nil {
+			return out, err
+		} else if ok {
+			out.Unstuck++
+		}
+	}
+
+	idle, err := s.repo.IdleAIRuns(ctx, []string{StatusReadyToCheck, StatusFailed}, now.Add(-AbandonDays*day), retentionBatch)
 	if err != nil {
 		return out, err
 	}

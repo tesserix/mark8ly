@@ -53,10 +53,10 @@ func (r *fakeRepo) ToStaff(_ context.Context, id string, from []string, note, by
 	return true, nil
 }
 
-func (r *fakeRepo) IdleAIRuns(_ context.Context, before time.Time, _ int) ([]Request, error) {
+func (r *fakeRepo) IdleAIRuns(_ context.Context, statuses []string, before time.Time, _ int) ([]Request, error) {
 	var out []Request
 	for _, q := range r.reqs {
-		if q.Kind == KindAI && (q.Status == StatusReadyToCheck || q.Status == StatusFailed) && !q.UpdatedAt.After(before) {
+		if q.Kind == KindAI && slices.Contains(statuses, q.Status) && !q.UpdatedAt.After(before) {
 			out = append(out, *q)
 		}
 	}

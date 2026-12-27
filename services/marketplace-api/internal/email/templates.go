@@ -38,6 +38,8 @@ var billingTemplateKeys = []TemplateID{
 	TemplatePaymentSettingsChanged,
 	TemplateAssistedSetupReviewReady,
 	TemplateAssistedSetupAutoApproved,
+	TemplateAISetupReadyToCheck,
+	TemplateAISetupDone,
 }
 
 // BillingTemplateKeys returns a copy of the catalog. A copy, so a caller

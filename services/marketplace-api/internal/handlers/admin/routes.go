@@ -317,6 +317,11 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 				assisted.POST("/submit", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.Submit)
 				assisted.POST("/approve", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.Approve)
 				assisted.POST("/request-changes", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.RequestChanges)
+				assisted.POST("/ai/start", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.StartAI)
+				assisted.PUT("/ai/plan", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.SavePlan)
+				assisted.POST("/ai/create", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.CreateAI)
+				assisted.POST("/ai/ask-person", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.AskPerson)
+				assisted.POST("/ai/start-over", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.StartOver)
 			}
 		}
 		categories := storeRoute.Group("/categories")

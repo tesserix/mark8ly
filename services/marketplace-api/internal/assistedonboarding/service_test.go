@@ -508,3 +508,18 @@ func TestIdleAIRunsAbandoned(t *testing.T) {
 	require.Equal(t, 1, res.Abandoned)
 	require.Equal(t, StatusAbandoned, r.reqs["s"].Status)
 }
+
+func TestStuckAIRunsReleased(t *testing.T) {
+	r := newFakeRepo()
+	s := NewService(r, nil, nil, slog.Default())
+	old := time.Now().Add(-time.Hour)
+	r.reqs["a"] = &Request{ID: "id-a", TenantID: "t", StoreID: "a", Kind: KindAI, Status: StatusReading, UpdatedAt: old}
+	r.reqs["b"] = &Request{ID: "id-b", TenantID: "t", StoreID: "b", Kind: KindAI, Status: StatusCreating, UpdatedAt: old}
+	r.reqs["c"] = &Request{ID: "id-c", TenantID: "t", StoreID: "c", Kind: KindAI, Status: StatusReading, UpdatedAt: time.Now()}
+	res, err := s.RunRetention(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 2, res.Unstuck)
+	require.Equal(t, StatusFailed, r.reqs["a"].Status)
+	require.Equal(t, StatusReadyToCheck, r.reqs["b"].Status, "a cut-off Create keeps the checked plan")
+	require.Equal(t, StatusReading, r.reqs["c"].Status, "a running stage is left alone")
+}

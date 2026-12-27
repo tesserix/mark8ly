@@ -384,6 +384,15 @@ type Config struct {
 	// AssistedOnboardingSlackWebhookURL posts a notice when a merchant requests onboarding help. Empty disables the notice, not the feature.
 	AssistedOnboardingSlackWebhookURL string `envconfig:"ASSISTED_ONBOARDING_SLACK_WEBHOOK_URL" default:""`
 
+	// AI setup reads seller files through the Tesserix agent gateway. The client
+	// secret is linked from AWS Secrets Manager at deploy (locally: a git-ignored env file).
+	AISetupEnabled           bool   `envconfig:"AI_SETUP_ENABLED" default:"false"`
+	AgentGatewayURL          string `envconfig:"AGENT_GATEWAY_URL" default:"https://agentgateway.tesserix.app"`
+	AgentGatewayTokenURL     string `envconfig:"AGENT_GATEWAY_TOKEN_URL" default:"https://tesserix-platform-agents.auth.ap-south-1.amazoncognito.com/oauth2/token"`
+	AgentGatewayModel        string `envconfig:"AGENT_GATEWAY_MODEL" default:"vertex-chat"`
+	AgentGatewayClientID     string `envconfig:"AGENT_GATEWAY_CLIENT_ID" default:""`
+	AgentGatewayClientSecret string `envconfig:"AGENT_GATEWAY_CLIENT_SECRET" default:""`
+
 	// Zitadel bearer verifier for mobile admin routes (#524 phase 4).
 	// Mirrors auth-bff's ZITADEL_ENABLED shape: an explicit boolean,
 	// defaulting to false. Since #786 removed the GIP verifier it is a

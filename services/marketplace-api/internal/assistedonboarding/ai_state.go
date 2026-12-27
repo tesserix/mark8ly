@@ -2,6 +2,7 @@ package assistedonboarding
 
 import (
 	"errors"
+	"time"
 
 	"github.com/mark8ly/onboard"
 )
@@ -17,7 +18,9 @@ const (
 	MaxAIRunsPerDay = 3
 	MaxProducts     = 500
 	MaxDataBytes    = 20 << 20
-	AbandonDays     = 7
+	// StuckAfter is well past the longest stage (15 minutes); older reading/creating runs were cut off.
+	StuckAfter  = 30 * time.Minute
+	AbandonDays = 7
 )
 
 // About is what the seller tells us about their business, all optional.
@@ -55,8 +58,8 @@ type AIState struct {
 	Error       string              `json:"error,omitempty"`
 	Progress    string              `json:"progress,omitempty"`
 	// Retries counts restarts of a failed run; each counts toward the daily limit.
-	Retries int `json:"retries,omitempty"`
-	Pages       *PagesState         `json:"pages,omitempty"`
+	Retries int         `json:"retries,omitempty"`
+	Pages   *PagesState `json:"pages,omitempty"`
 }
 
 // PagesState holds the Pages & SEO drafts and the seller's decisions (phase 3).

@@ -43,8 +43,8 @@ func TestRegisterFallbacks_EveryKeyRenders(t *testing.T) {
 	email.RegisterFallbacks(loader)
 
 	keys := email.BillingTemplateKeys()
-	if len(keys) != 19 {
-		t.Fatalf("BillingTemplateKeys() has %d keys, want 19", len(keys))
+	if len(keys) != 21 {
+		t.Fatalf("BillingTemplateKeys() has %d keys, want 21", len(keys))
 	}
 
 	for _, key := range keys {

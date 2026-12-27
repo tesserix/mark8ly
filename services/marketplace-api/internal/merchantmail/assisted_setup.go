@@ -32,6 +32,8 @@ func NewAssistedSetupMailer(db *gorm.DB, mail email.Client, adminURLTemplate str
 var assistedTemplates = map[string]email.TemplateID{
 	assistedonboarding.MailReviewReady:  email.TemplateAssistedSetupReviewReady,
 	assistedonboarding.MailAutoApproved: email.TemplateAssistedSetupAutoApproved,
+	"ready_to_check":                    email.TemplateAISetupReadyToCheck,
+	"setup_done":                        email.TemplateAISetupDone,
 }
 
 // MailOwner implements assistedonboarding.OwnerMailer. Best effort: failures are logged, never returned.

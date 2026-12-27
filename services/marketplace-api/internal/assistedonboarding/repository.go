@@ -46,8 +46,8 @@ type Repository interface {
 	CountAIRuns(ctx context.Context, storeID string, since time.Time) (int64, error)
 	// ToStaff turns an open AI run into a staff request; ErrAlreadyAsked if the store already asked once.
 	ToStaff(ctx context.Context, id string, from []string, note, consentBy string, at time.Time) (bool, error)
-	// IdleAIRuns lists AI runs waiting on the seller since before the given time.
-	IdleAIRuns(ctx context.Context, before time.Time, limit int) ([]Request, error)
+	// IdleAIRuns lists AI runs in one of the statuses, untouched since before the given time.
+	IdleAIRuns(ctx context.Context, statuses []string, before time.Time, limit int) ([]Request, error)
 	// DueForArchive, DueForPurge and StaleDrafts feed the retention worker.
 	DueForArchive(ctx context.Context, completedBefore time.Time, limit int) ([]Request, error)
 	DueForPurge(ctx context.Context, archivedBefore time.Time, limit int) ([]Request, error)
@@ -399,8 +399,11 @@ func (r *gormRepository) ToStaff(ctx context.Context, id string, from []string, 
 	return res.RowsAffected == 1, nil
 }
 
-func (r *gormRepository) IdleAIRuns(ctx context.Context, before time.Time, limit int) ([]Request, error) {
-	return r.due(ctx, "kind = 'ai' AND status IN ('ready_to_check', 'failed') AND updated_at <= ?", before, limit)
+func (r *gormRepository) IdleAIRuns(ctx context.Context, statuses []string, before time.Time, limit int) ([]Request, error) {
+	var out []Request
+	err := r.db.WithContext(ctx).Where("kind = 'ai' AND status IN ? AND updated_at <= ?", statuses, before).
+		Order("updated_at").Limit(limit).Find(&out).Error
+	return out, err
 }
 
 // isUniqueViolation matches Postgres SQLSTATE 23505 in the shapes GORM and pgx return.

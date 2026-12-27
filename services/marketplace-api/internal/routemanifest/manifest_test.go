@@ -420,6 +420,7 @@ var directRoutesOutsideManifest = map[string]string{
 	"POST /pubsub/merchant-push":         "Pub/Sub push delivery, OIDC-verified in-handler. The caller is Google, not a browser",
 	"POST /webhooks/stripe-billing":      "Stripe billing webhook, verified by signature over the raw body",
 	"GET /api/v1/maintenance":            "maintenance state (#1576), mounted beside /health on every engine: public, no store or tenant, one handler everywhere",
+	"POST /events":                       "AI setup queue events from the Lambda Web Adapter, mounted only on the AiSetupWorker Lambda, which has no URL. The caller is SQS, not a browser",
 }
 
 // nonRouteRegisterCalls are calls in package main whose name matches the

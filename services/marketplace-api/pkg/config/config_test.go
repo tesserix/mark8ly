@@ -841,3 +841,16 @@ func TestValidateStripeBillingKeyMatchesCatalogMode(t *testing.T) {
 		})
 	}
 }
+
+func TestLoad_AISetupQueueEnablesAISetup(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x/y")
+	t.Setenv("MARKETPLACE_FGA_API_URL", "http://openfga:8080")
+	t.Setenv("AI_SETUP_ENABLED", "false")
+	if cfg, err := Load(); err != nil || cfg.AISetupEnabled {
+		t.Fatalf("off by default: enabled=%v err=%v", cfg != nil && cfg.AISetupEnabled, err)
+	}
+	t.Setenv("AI_SETUP_QUEUE_URL", "https://sqs.example/q")
+	if cfg, err := Load(); err != nil || !cfg.AISetupEnabled {
+		t.Fatalf("queue set: enabled=%v err=%v", cfg != nil && cfg.AISetupEnabled, err)
+	}
+}

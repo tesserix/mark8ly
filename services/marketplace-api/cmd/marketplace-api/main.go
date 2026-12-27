@@ -3381,6 +3381,7 @@ func main() {
 			mountAuthRoutes(r)
 		}
 		admin.RegisterAdmin(r.Group("/api/v1"), adminDeps)
+		adminRouter.Handler = r
 		admin.RegisterAdminMobile(r.Group("/api/v1"), mobileDeps)
 		var tenantDirectoryClient platformadmin.TenantDirectory
 		var onboardingFunnelClient platformadmin.OnboardingFunnel

@@ -140,7 +140,7 @@ export function AISetupFlow({ req, editable, call, refresh }: Props) {
   }
 
   if (req.status === "completed") {
-    const steps = ai.report?.Steps ?? [];
+    const steps = (ai.report?.Steps ?? []).filter((s) => s.created > 0 || s.already_there > 0);
     return (
       <section className="space-y-4 rounded-lg border border-border-subtle p-5">
         <AIProgress current={3} />

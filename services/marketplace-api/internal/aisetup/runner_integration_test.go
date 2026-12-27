@@ -60,7 +60,9 @@ func (s *store) Call(_ context.Context, method, rel string, payload any) (json.R
 	}
 	return json.RawMessage(`{"data":[]}`), nil
 }
-func (s *store) UploadProductImage(context.Context, string, string, []byte, string, int) error { return nil }
+func (s *store) UploadProductImage(context.Context, string, string, []byte, string, int) error {
+	return nil
+}
 func (s *store) UploadBrandingAsset(context.Context, string, string, []byte, string) (string, error) {
 	return "", nil
 }
@@ -72,7 +74,7 @@ func (noAI) JSON(context.Context, string, string, string, map[string]any, any) (
 }
 
 type queue struct {
-	mu    sync.Mutex
+	mu     sync.Mutex
 	staged []string
 }
 

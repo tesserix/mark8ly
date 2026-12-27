@@ -111,10 +111,11 @@ describe("AI setup", () => {
   });
 
   it("shows the counts when done", async () => {
-    stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report: { Failed: 0, Steps: [{ step: "products", created: 2, already_there: 0 }] } } }));
+    stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report: { Failed: 0, Steps: [{ step: "products", created: 2, already_there: 0 }, { step: "warehouses", created: 0, already_there: 0 }] } } }));
     render(<AssistedSetupClient storeId="s1" editable />);
     expect(await screen.findByRole("heading", { name: "Your catalogue is ready" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "payments" })).toHaveAttribute("href", "/settings/payments");
+    expect(screen.queryByText("warehouses")).toBeNull();
   });
 
   it("a failed run offers retry and start over", async () => {

@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
-import { View, Alert, Linking, RefreshControl, StyleSheet, ActivityIndicator } from "react-native";
-import { getEnv } from "@repo/mobile-shared/config/env";
+import { View, Alert, RefreshControl, StyleSheet, ActivityIndicator } from "react-native";
+import { useEmailSetupLink } from "@/lib/hooks/use-assisted-setup";
 import { useRouter } from "expo-router";
 import { Check, FileText, Plus } from "lucide-react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
@@ -133,6 +133,7 @@ function useDebounce(value: string, delay: number): string {
  * evidence that fresh data arrived.
  */
 export default function ProductsScreen() {
+  const emailLink = useEmailSetupLink();
   const dockPad = useDockClearance();
   const router = useRouter();
   const reduceMotion = useReducedMotion();
@@ -617,12 +618,13 @@ export default function ProductsScreen() {
                   debouncedSearch || activeFilter !== "all"
                     ? undefined
                     : {
-                        label: "Ask us to set it up",
-                        onPress: () => {
-                          void Promise.resolve(
-                            Linking.openURL(`${getEnv().adminWebUrl}/support/assisted-setup`),
-                          ).catch(() => Alert.alert("Couldn't open", "Open admin.mark8ly.com in your browser."));
-                        },
+                        // Setting up from a spreadsheet needs a computer: email the owner the link.
+                        label: "Email me the link",
+                        onPress: () =>
+                          emailLink.mutate(undefined, {
+                            onSuccess: () => Alert.alert("Link sent", "Open the email on a computer to set up your store from your files."),
+                            onError: () => Alert.alert("Couldn't send", "Open admin.mark8ly.com on a computer and go to Support › Assisted setup."),
+                          }),
                       }
                 }
               />

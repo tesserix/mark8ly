@@ -311,12 +311,20 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 			assisted := storeRoute.Group("/assisted-onboarding", deps.AuthzMiddleware.RequireTenantRelation(authz.AssistedOnboardingRole))
 			{
 				assisted.GET("", deps.AssistedOnboarding.Get)
+				assisted.GET("/status", deps.AssistedOnboarding.MobileStatus)
+				assisted.POST("/email-link", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.EmailLink)
 				assisted.POST("/uploads", ratelimit.AssistedUploadPerTenant(), deps.AssistedOnboarding.PrepareUpload)
 				assisted.POST("/uploads/:fileId/complete", ratelimit.AssistedUploadPerTenant(), deps.AssistedOnboarding.CompleteUpload)
 				assisted.DELETE("/files/:fileId", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.RemoveFile)
 				assisted.POST("/submit", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.Submit)
 				assisted.POST("/approve", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.Approve)
 				assisted.POST("/request-changes", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.RequestChanges)
+				assisted.POST("/ai/start", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.StartAI)
+				assisted.PUT("/ai/plan", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.SavePlan)
+				assisted.PUT("/ai/pages", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.SavePages)
+				assisted.POST("/ai/create", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.CreateAI)
+				assisted.POST("/ai/ask-person", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.AskPerson)
+				assisted.POST("/ai/start-over", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.StartOver)
 			}
 		}
 		categories := storeRoute.Group("/categories")

@@ -13,6 +13,20 @@ const (
 	// StatusChangesRequested is back with staff, who keep file access.
 	StatusChangesRequested = "changes_requested"
 	StatusCompleted        = "completed"
+
+	// AI run states: reading (read and map) → ready_to_check → creating → completed.
+	// failed is retryable in place; abandoned closes a run left idle for AbandonDays.
+	StatusReading      = "reading"
+	StatusReadyToCheck = "ready_to_check"
+	StatusCreating     = "creating"
+	StatusFailed       = "failed"
+	StatusAbandoned    = "abandoned"
+)
+
+// Kind of request: an AI run the seller drives, or a staff ("ask a person") request.
+const (
+	KindAI    = "ai"
+	KindStaff = "staff"
 )
 
 // Owner review rules: two rounds of changes, then approve or contact support;
@@ -29,13 +43,16 @@ type ChangeRequest struct {
 	At   time.Time `json:"at"`
 }
 
-// Request is one store's single assistance request.
+// Request is one assistance request: an AI run or a staff request. A store has
+// at most one open request and at most one staff request.
 type Request struct {
 	ID              string     `gorm:"primaryKey;column:id;type:uuid;default:gen_random_uuid()" json:"id"`
 	TenantID        string     `gorm:"column:tenant_id;type:uuid;not null" json:"tenant_id"`
 	StoreID         string     `gorm:"column:store_id;type:uuid;not null" json:"store_id"`
 	RequestedBy     string     `gorm:"column:requested_by;not null" json:"requested_by"`
 	Status          string     `gorm:"column:status;not null;default:draft" json:"status"`
+	Kind            string     `gorm:"column:kind;not null;default:ai" json:"kind"`
+	AI              AIState    `gorm:"column:ai_state;type:jsonb;serializer:json;not null;default:'{}'" json:"ai"`
 	MerchantNote    string     `gorm:"column:merchant_note;not null;default:''" json:"merchant_note"`
 	StaffNote       string     `gorm:"column:staff_note;not null;default:''" json:"staff_note"`
 	Assignee        string     `gorm:"column:assignee;not null;default:''" json:"assignee"`

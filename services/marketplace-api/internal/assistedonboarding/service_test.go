@@ -16,11 +16,13 @@ import (
 )
 
 type fakeRepo struct {
-	reqs     map[string]*Request // by store
-	files    map[string]*File
-	seq      int
-	notified bool
-	actors   []string
+	reqs        map[string]*Request // by store
+	files       map[string]*File
+	aiRuns      int
+	askedPerson bool
+	seq         int
+	notified    bool
+	actors      []string
 }
 
 func newFakeRepo() *fakeRepo {
@@ -46,8 +48,8 @@ func (r *fakeRepo) GetByID(_ context.Context, id string) (*Request, error) {
 	return nil, apperrors.NotFound("assisted_onboarding")
 }
 func (r *fakeRepo) GetOrCreateDraft(_ context.Context, t, s, u string) (*Request, error) {
-	if _, ok := r.reqs[s]; !ok {
-		r.reqs[s] = &Request{ID: r.next(), TenantID: t, StoreID: s, RequestedBy: u, Status: StatusDraft}
+	if q, ok := r.reqs[s]; !ok || q.Status == StatusCompleted || q.Status == StatusAbandoned {
+		r.reqs[s] = &Request{ID: r.next(), TenantID: t, StoreID: s, RequestedBy: u, Status: StatusDraft, Kind: KindAI}
 	}
 	return r.GetByStore(context.Background(), s)
 }
@@ -475,4 +477,49 @@ func TestSlackNoticeLinksAndAccessRules(t *testing.T) {
 	require.NoError(t, NewSlackNotifier(post, "development").Notify(context.Background(), Notice{RequestID: "req"}))
 	require.Contains(t, message, "/req?environment=development")
 	require.Contains(t, message, "development")
+}
+
+func TestAskPersonFromAIRunOnce(t *testing.T) {
+	r := newFakeRepo()
+	s := NewService(r, nil, nil, slog.Default())
+	ctx := context.Background()
+	req, _ := r.GetOrCreateDraft(ctx, "t", "s", "u")
+	r.reqs["s"].Status = StatusReadyToCheck
+	_, err := s.AskPerson(ctx, "other-tenant", "s", "u", "help", true)
+	require.Error(t, err, "another tenant cannot touch the run")
+	got, err := s.AskPerson(ctx, "t", "s", "u", "help", true)
+	require.NoError(t, err)
+	require.Equal(t, StatusRequested, got.Status)
+	require.Equal(t, KindStaff, got.Kind)
+	require.Equal(t, req.ID, got.ID, "the same files and answers go to the team")
+
+	r.reqs["s"] = &Request{ID: "id-9", TenantID: "t", StoreID: "s", Kind: KindAI, Status: StatusFailed}
+	_, err = s.AskPerson(ctx, "t", "s", "u", "again", true)
+	require.ErrorContains(t, err, "already asked")
+}
+
+func TestIdleAIRunsAbandoned(t *testing.T) {
+	r := newFakeRepo()
+	s := NewService(r, nil, nil, slog.Default())
+	old := time.Now().Add(-8 * 24 * time.Hour)
+	r.reqs["s"] = &Request{ID: "id-1", TenantID: "t", StoreID: "s", Kind: KindAI, Status: StatusReadyToCheck, UpdatedAt: old}
+	res, err := s.RunRetention(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 1, res.Abandoned)
+	require.Equal(t, StatusAbandoned, r.reqs["s"].Status)
+}
+
+func TestStuckAIRunsReleased(t *testing.T) {
+	r := newFakeRepo()
+	s := NewService(r, nil, nil, slog.Default())
+	old := time.Now().Add(-time.Hour)
+	r.reqs["a"] = &Request{ID: "id-a", TenantID: "t", StoreID: "a", Kind: KindAI, Status: StatusReading, UpdatedAt: old}
+	r.reqs["b"] = &Request{ID: "id-b", TenantID: "t", StoreID: "b", Kind: KindAI, Status: StatusCreating, UpdatedAt: old}
+	r.reqs["c"] = &Request{ID: "id-c", TenantID: "t", StoreID: "c", Kind: KindAI, Status: StatusReading, UpdatedAt: time.Now()}
+	res, err := s.RunRetention(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 2, res.Unstuck)
+	require.Equal(t, StatusFailed, r.reqs["a"].Status)
+	require.Equal(t, StatusReadyToCheck, r.reqs["b"].Status, "a cut-off Create keeps the checked plan")
+	require.Equal(t, StatusReading, r.reqs["c"].Status, "a running stage is left alone")
 }

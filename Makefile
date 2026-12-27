@@ -108,6 +108,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    ./internal/carriersecrets/... \
 	    ./internal/category/... \
 	    ./internal/assistedonboarding/... \
+	    ./internal/aisetup/... \
 	    ./internal/csvjob/... \
 	    ./internal/coupon/... \
 	    ./internal/customer/... \

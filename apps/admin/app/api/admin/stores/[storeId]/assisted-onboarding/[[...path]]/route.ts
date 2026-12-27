@@ -27,7 +27,7 @@ async function forward(request: Request, { params }: Ctx): Promise<Response> {
     method,
     cache: "no-store",
     headers: commonHeaders({ userId, tenantId, email: h.get("x-session-email") ?? undefined }),
-    body: method === "POST" ? await request.text() : undefined,
+    body: method === "POST" || method === "PUT" ? await request.text() : undefined,
   });
   if (res.status === 204) return new Response(null, { status: 204 });
   const body = await res.text();
@@ -39,4 +39,5 @@ async function forward(request: Request, { params }: Ctx): Promise<Response> {
 
 export const GET = forward;
 export const POST = forward;
+export const PUT = forward;
 export const DELETE = forward;

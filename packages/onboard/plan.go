@@ -14,6 +14,8 @@ type Issue struct {
 	Sheet   string `json:"sheet"`
 	Row     int    `json:"row,omitempty"`
 	Message string `json:"message"`
+	// Ref names the item (product code, SKU, warehouse, discount or category code) when known.
+	Ref string `json:"ref,omitempty"`
 }
 
 type Category struct {
@@ -224,11 +226,11 @@ func planCategories(wb *Workbook, p *Plan) {
 			Description: t.get(row, "Description"), Image: t.get(row, "Image file name")}
 		switch {
 		case !codePattern.MatchString(c.Code):
-			p.Issues = append(p.Issues, Issue{"Categories", n, "category code must be lower-case letters, numbers and dashes"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Categories", Row: n, Message: "category code must be lower-case letters, numbers and dashes"})
 		case c.Name == "" || len(c.Name) > 200:
-			p.Issues = append(p.Issues, Issue{"Categories", n, "category name is required (up to 200 characters)"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Categories", Row: n, Message: "category name is required (up to 200 characters)"})
 		case seen[c.Code]:
-			p.Issues = append(p.Issues, Issue{"Categories", n, "duplicate category code " + c.Code})
+			p.Issues = append(p.Issues, Issue{Sheet: "Categories", Row: n, Message: "duplicate category code " + c.Code})
 		default:
 			seen[c.Code] = true
 			p.Categories = append(p.Categories, c)
@@ -256,29 +258,29 @@ func planProducts(wb *Workbook, p *Plan) {
 		status := strings.ToLower(t.get(row, "Status"))
 		switch {
 		case !codePattern.MatchString(code):
-			p.Issues = append(p.Issues, Issue{"Products", n, "product code must be lower-case letters, numbers and dashes"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: n, Message: "product code must be lower-case letters, numbers and dashes"})
 			continue
 		case sku == "" || len(sku) > 100:
-			p.Issues = append(p.Issues, Issue{"Products", n, "SKU is required (up to 100 characters)"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: n, Message: "SKU is required (up to 100 characters)"})
 			continue
 		case skus[sku]:
-			p.Issues = append(p.Issues, Issue{"Products", n, "duplicate SKU " + sku})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: n, Message: "duplicate SKU " + sku})
 			continue
 		case t.get(row, "Price") == "" || !okPrice:
-			p.Issues = append(p.Issues, Issue{"Products", n, "price must be a number of 0 or more"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: n, Message: "price must be a number of 0 or more"})
 			continue
 		case !okCompare || !okCost || !okWeight:
-			p.Issues = append(p.Issues, Issue{"Products", n, "compare-at price, cost and weight must be numbers of 0 or more"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: n, Message: "compare-at price, cost and weight must be numbers of 0 or more"})
 			continue
 		case status != "active" && status != "draft":
-			p.Issues = append(p.Issues, Issue{"Products", n, "status must be active or draft"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: n, Message: "status must be active or draft"})
 			continue
 		}
 		skus[sku] = true
 		v := Variant{SKU: sku, Barcode: t.get(row, "Barcode"), Price: price, Compare: compare, Cost: cost, Weight: weight,
 			Opt1: t.get(row, "Option 1 name"), Val1: t.get(row, "Option 1 value"), Opt2: t.get(row, "Option 2 name"), Val2: t.get(row, "Option 2 value")}
 		if (v.Opt1 == "") != (v.Val1 == "") || (v.Opt2 == "") != (v.Val2 == "") {
-			p.Issues = append(p.Issues, Issue{"Products", n, "an option needs both a name and a value"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: n, Message: "an option needs both a name and a value"})
 			continue
 		}
 		at, seen := index[code]
@@ -291,7 +293,7 @@ func planProducts(wb *Workbook, p *Plan) {
 			}
 			title := t.get(row, "Product title")
 			if title == "" || len(title) > 300 {
-				p.Issues = append(p.Issues, Issue{"Products", n, "product title is required (up to 300 characters)"})
+				p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: n, Message: "product title is required (up to 300 characters)"})
 				continue
 			}
 			p.Products = append(p.Products, Product{Code: code, Title: title, Description: t.get(row, "Description"), Category: t.get(row, "Category"), Status: status, Tags: tags})
@@ -330,13 +332,13 @@ func planWarehouses(wb *Workbook, p *Plan) {
 			Contact: t.get(row, "Contact name"), Phone: t.get(row, "Contact phone")}
 		switch {
 		case w.Name == "" || w.Line1 == "" || w.City == "" || w.Postcode == "":
-			p.Issues = append(p.Issues, Issue{"Warehouses", n, "name, address line 1, city and postcode are required"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Warehouses", Row: n, Message: "name, address line 1, city and postcode are required"})
 		case len(w.Country) != 2:
-			p.Issues = append(p.Issues, Issue{"Warehouses", n, "country code must be two letters, e.g. AU"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Warehouses", Row: n, Message: "country code must be two letters, e.g. AU"})
 		case w.Phone == "":
-			p.Issues = append(p.Issues, Issue{"Warehouses", n, "contact phone is required; carriers need it to quote and book"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Warehouses", Row: n, Message: "contact phone is required; carriers need it to quote and book"})
 		case seen[strings.ToLower(w.Name)]:
-			p.Issues = append(p.Issues, Issue{"Warehouses", n, "duplicate warehouse name " + w.Name})
+			p.Issues = append(p.Issues, Issue{Sheet: "Warehouses", Row: n, Message: "duplicate warehouse name " + w.Name})
 		default:
 			seen[strings.ToLower(w.Name)] = true
 			p.Warehouses = append(p.Warehouses, w)
@@ -360,11 +362,11 @@ func planStock(wb *Workbook, p *Plan) {
 		key := s.SKU + "\x00" + strings.ToLower(s.Warehouse)
 		switch {
 		case s.SKU == "" || s.Warehouse == "" || t.get(row, "Quantity on hand") == "":
-			p.Issues = append(p.Issues, Issue{"Stock", n, "SKU, warehouse and quantity are required"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Stock", Row: n, Message: "SKU, warehouse and quantity are required"})
 		case !ok:
-			p.Issues = append(p.Issues, Issue{"Stock", n, "quantity must be a whole number, 0 or more"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Stock", Row: n, Message: "quantity must be a whole number, 0 or more"})
 		case seen[key]:
-			p.Issues = append(p.Issues, Issue{"Stock", n, "duplicate stock row for " + s.SKU + " at " + s.Warehouse})
+			p.Issues = append(p.Issues, Issue{Sheet: "Stock", Row: n, Message: "duplicate stock row for " + s.SKU + " at " + s.Warehouse})
 		default:
 			seen[key] = true
 			s.Qty = qty
@@ -397,25 +399,25 @@ func planDiscounts(wb *Workbook, p *Plan) {
 		d.Value, d.MinPurchase, d.Limit, d.Starts, d.Ends = value, minimum, limit, starts, ends
 		switch {
 		case d.Code == "" || len(d.Code) > 50:
-			p.Issues = append(p.Issues, Issue{"Discounts", n, "discount code is required (up to 50 characters)"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: n, Message: "discount code is required (up to 50 characters)"})
 		case d.Type != "percentage" && d.Type != "fixed amount":
-			p.Issues = append(p.Issues, Issue{"Discounts", n, "type must be percentage or fixed amount"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: n, Message: "type must be percentage or fixed amount"})
 		case tb.get(row, "Value") == "" || !okValue:
-			p.Issues = append(p.Issues, Issue{"Discounts", n, "value must be a number of 0 or more"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: n, Message: "value must be a number of 0 or more"})
 		case d.Type == "percentage" && value != "" && mustFloat(value) > 100:
-			p.Issues = append(p.Issues, Issue{"Discounts", n, "a percentage discount cannot be more than 100"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: n, Message: "a percentage discount cannot be more than 100"})
 		case d.Applies != "everything" && d.Applies != "category" && d.Applies != "product":
-			p.Issues = append(p.Issues, Issue{"Discounts", n, "applies to must be everything, category or product"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: n, Message: "applies to must be everything, category or product"})
 		case d.Applies != "everything" && d.Target == "":
-			p.Issues = append(p.Issues, Issue{"Discounts", n, "give the category or product code this discount applies to"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: n, Message: "give the category or product code this discount applies to"})
 		case !okMin || !okLimit:
-			p.Issues = append(p.Issues, Issue{"Discounts", n, "minimum purchase and usage limit must be numbers of 0 or more"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: n, Message: "minimum purchase and usage limit must be numbers of 0 or more"})
 		case !okStart || !okEnd:
-			p.Issues = append(p.Issues, Issue{"Discounts", n, "dates must look like 2027-01-31"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: n, Message: "dates must look like 2027-01-31"})
 		case starts != "" && ends != "" && ends < starts:
-			p.Issues = append(p.Issues, Issue{"Discounts", n, "the end date is before the start date"})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: n, Message: "the end date is before the start date"})
 		case seen[d.Code]:
-			p.Issues = append(p.Issues, Issue{"Discounts", n, "duplicate discount code " + d.Code})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: n, Message: "duplicate discount code " + d.Code})
 		default:
 			seen[d.Code] = true
 			p.Discounts = append(p.Discounts, d)
@@ -434,7 +436,7 @@ func planPolicies(wb *Workbook, p *Plan) {
 		if strings.EqualFold(strings.TrimSpace(row[0]), "return policy") && strings.TrimSpace(row[1]) != "" {
 			text := strings.TrimSpace(row[1])
 			if len([]rune(text)) > 8000 {
-				p.Issues = append(p.Issues, Issue{"Policies", i + 1, "a policy can be up to 8,000 characters"})
+				p.Issues = append(p.Issues, Issue{Sheet: "Policies", Row: i + 1, Message: "a policy can be up to 8,000 characters"})
 				return
 			}
 			p.Policy = text
@@ -471,7 +473,9 @@ func planStorefront(wb *Workbook, p *Plan) {
 			continue
 		}
 		n := i + 1
-		bad := func(msg string) { p.Issues = append(p.Issues, Issue{"Storefront", n, field + ": " + msg}) }
+		bad := func(msg string) {
+			p.Issues = append(p.Issues, Issue{Sheet: "Storefront", Row: n, Message: field + ": " + msg})
+		}
 		switch {
 		case kind == "yesno":
 			v := strings.ToLower(value)
@@ -513,27 +517,27 @@ func CrossCheck(p *Plan) {
 	}
 	for _, c := range p.Categories {
 		if c.Parent != "" && !cats[c.Parent] {
-			p.Issues = append(p.Issues, Issue{"Categories", 0, fmt.Sprintf("category %q has an unknown parent %q", c.Code, c.Parent)})
+			p.Issues = append(p.Issues, Issue{Sheet: "Categories", Row: 0, Message: fmt.Sprintf("category %q has an unknown parent %q", c.Code, c.Parent)})
 		}
 		if c.Parent == c.Code {
-			p.Issues = append(p.Issues, Issue{"Categories", 0, fmt.Sprintf("category %q cannot be its own parent", c.Code)})
+			p.Issues = append(p.Issues, Issue{Sheet: "Categories", Row: 0, Message: fmt.Sprintf("category %q cannot be its own parent", c.Code)})
 		}
 	}
 	if len(categoryOrder(p.Categories)) != len(p.Categories) {
-		p.Issues = append(p.Issues, Issue{"Categories", 0, "parent categories form a loop"})
+		p.Issues = append(p.Issues, Issue{Sheet: "Categories", Row: 0, Message: "parent categories form a loop"})
 	}
 	prods := map[string]bool{}
 	skus := map[string]bool{}
 	for _, pr := range p.Products {
 		prods[pr.Code] = true
 		if !cats[pr.Category] {
-			p.Issues = append(p.Issues, Issue{"Products", 0, fmt.Sprintf("product %q uses category %q, which is not in the Categories tab", pr.Code, pr.Category)})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: 0, Message: fmt.Sprintf("product %q uses category %q, which is not in the Categories tab", pr.Code, pr.Category)})
 		}
 		for _, v := range pr.Variants {
 			skus[v.SKU] = true
 		}
 		if msg := optionProblem(pr); msg != "" {
-			p.Issues = append(p.Issues, Issue{"Products", 0, fmt.Sprintf("product %q: %s", pr.Code, msg)})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: 0, Message: fmt.Sprintf("product %q: %s", pr.Code, msg)})
 		}
 	}
 	whs := map[string]bool{}
@@ -542,22 +546,22 @@ func CrossCheck(p *Plan) {
 	}
 	for _, s := range p.Stock {
 		if !skus[s.SKU] {
-			p.Issues = append(p.Issues, Issue{"Stock", 0, fmt.Sprintf("SKU %q is not in the Products tab", s.SKU)})
+			p.Issues = append(p.Issues, Issue{Sheet: "Stock", Row: 0, Message: fmt.Sprintf("SKU %q is not in the Products tab", s.SKU)})
 		}
 		if !whs[strings.ToLower(s.Warehouse)] {
-			p.Issues = append(p.Issues, Issue{"Stock", 0, fmt.Sprintf("warehouse %q is not in the Warehouses tab", s.Warehouse)})
+			p.Issues = append(p.Issues, Issue{Sheet: "Stock", Row: 0, Message: fmt.Sprintf("warehouse %q is not in the Warehouses tab", s.Warehouse)})
 		}
 	}
 	for _, d := range p.Discounts {
 		if d.Applies == "category" && !cats[d.Target] {
-			p.Issues = append(p.Issues, Issue{"Discounts", 0, fmt.Sprintf("discount %q targets unknown category %q", d.Code, d.Target)})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: 0, Message: fmt.Sprintf("discount %q targets unknown category %q", d.Code, d.Target)})
 		}
 		if d.Applies == "product" && !prods[d.Target] {
-			p.Issues = append(p.Issues, Issue{"Discounts", 0, fmt.Sprintf("discount %q targets unknown product %q", d.Code, d.Target)})
+			p.Issues = append(p.Issues, Issue{Sheet: "Discounts", Row: 0, Message: fmt.Sprintf("discount %q targets unknown product %q", d.Code, d.Target)})
 		}
 	}
 	if len(p.Stock) > 0 && len(p.Warehouses) == 0 {
-		p.Issues = append(p.Issues, Issue{"Warehouses", 0, "add at least one warehouse to use the Stock tab"})
+		p.Issues = append(p.Issues, Issue{Sheet: "Warehouses", Row: 0, Message: "add at least one warehouse to use the Stock tab"})
 	}
 	sort.SliceStable(p.Issues, func(i, j int) bool { return p.Issues[i].Sheet < p.Issues[j].Sheet })
 }

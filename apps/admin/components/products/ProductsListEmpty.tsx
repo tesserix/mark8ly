@@ -15,7 +15,7 @@ export interface ProductsListEmptyProps {
   variant: "no-products" | "no-matches";
   clearFiltersHref?: string;
   /** Set only when this role can open Assisted setup and the state is known. */
-  assistedStatus?: AssistedStatus;
+  assistedStatus?: { status: AssistedStatus; aiEnabled: boolean };
 }
 
 export function ProductsListEmpty({
@@ -44,7 +44,7 @@ export function ProductsListEmpty({
           + New product
         </SafeLink>
         <WatchHowLink placement="empty-products" />
-        {assistedStatus && <AssistedSetupEntry status={assistedStatus} />}
+        {assistedStatus && <AssistedSetupEntry status={assistedStatus.status} aiEnabled={assistedStatus.aiEnabled} />}
       </div>
     );
   }

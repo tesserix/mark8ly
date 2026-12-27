@@ -1,0 +1,224 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { CONSENT_TEXT, MAX_NOTE_CHARS, type AssistedRequest, type SetupPlan } from "@/lib/assistedOnboarding";
+
+import { AISetupCheck } from "./AISetupCheck";
+import { AISetupPages } from "./AISetupPages";
+
+export const AI_STEPS = ["Upload your files", "Check what we found", "Pages and SEO", "Create your store"] as const;
+
+export function AIProgress({ current }: { current: number }) {
+  return (
+    <ol aria-label="Setup progress" className="flex flex-col gap-2 text-sm sm:flex-row sm:gap-6">
+      {AI_STEPS.map((label, i) => (
+        <li key={label} aria-current={i === current ? "step" : undefined} className={i === current ? "font-medium text-foreground" : i < current ? "text-foreground-secondary" : "text-foreground-tertiary"}>
+          <span aria-hidden>{i < current ? "✓ " : i === current ? "● " : "○ "}</span>
+          {label}
+          {i < current && <span className="sr-only"> (done)</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+type Call = (path: string, init?: RequestInit) => Promise<{ ok: true; data: unknown } | { ok: false; message: string }>;
+
+interface Props {
+  req: AssistedRequest;
+  editable: boolean;
+  call: Call;
+  refresh: () => Promise<void>;
+}
+
+const POLL_MS = 3000;
+
+const STEP_LABELS: Record<string, string> = {
+  warehouses: "Warehouses", categories: "Categories", products: "Products", stock: "Stock",
+  discounts: "Discounts", storefront: "Storefront", pages: "Pages", seo: "Search descriptions",
+};
+
+/** An AI run after upload: reading, check, create, done or failed. */
+export function AISetupFlow({ req, editable, call, refresh }: Props) {
+  const ai = req.ai!;
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [onPages, setOnPages] = useState(false);
+  const { confirm, dialog } = useConfirm();
+  const working = req.status === "reading" || req.status === "creating";
+
+  useEffect(() => {
+    if (!working) return;
+    const t = setInterval(() => void refresh(), POLL_MS);
+    return () => clearInterval(t);
+  }, [working, refresh]);
+
+  async function post(path: string, body: unknown, method = "POST") {
+    setSaving(true);
+    setError(null);
+    const r = await call(path, { method, body: JSON.stringify(body ?? {}) });
+    setSaving(false);
+    if (!r.ok) setError(r.message);
+    await refresh();
+    return r.ok;
+  }
+
+  async function startOver() {
+    const go = await confirm({ title: "Start over?", message: "This setup is closed and nothing is added to your store. You can upload your files again.", confirmLabel: "Start over" });
+    if (go) await post("/ai/start-over", {});
+  }
+
+  const pageList = ai.pages?.pages ?? [];
+  const approved = pageList.filter((p) => p.status === "approved").length;
+  const undecided = pageList.filter((p) => p.status === "draft").length;
+  const hasPages = !!ai.pages && (pageList.length > 0 || !!ai.pages.error);
+
+  async function create() {
+    const products = ai.plan?.products?.length ?? 0;
+    const go = await confirm({
+      title: "Create your store?",
+      message: `We add ${products} ${products === 1 ? "product" : "products"} with their categories, stock, warehouses and discounts${approved > 0 ? `, and ${approved} ${approved === 1 ? "page" : "pages"}` : ""}. Anything already in your store is kept, and nothing is added twice.`,
+      confirmLabel: "Create",
+    });
+    if (go) await post("/ai/create", {});
+  }
+
+  const askPerson = (
+    <div className="space-y-3 border-t border-border-subtle pt-4">
+      {!asking ? (
+        <p className="text-sm text-foreground-secondary">
+          Prefer a person?{" "}
+          <button type="button" disabled={!editable} onClick={() => setAsking(true)} className="text-[color:var(--moss-700)] underline disabled:opacity-50">Ask our team instead</button>
+          . They use the files you already uploaded. You can ask once per store.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          <label className="block text-sm">
+            <span className="text-foreground-secondary">Anything we should know? (optional)</span>
+            <textarea value={note} maxLength={MAX_NOTE_CHARS} onChange={(e) => setNote(e.target.value)} rows={3} className="mt-1 w-full rounded border border-border-subtle p-2" />
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />
+            <span>{CONSENT_TEXT}</span>
+          </label>
+          <button type="button" disabled={!editable || !consent || saving} onClick={() => void post("/ai/ask-person", { note, consent })} className="rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Send to our team</button>
+        </div>
+      )}
+    </div>
+  );
+
+  const alert = error && <p role="alert" className="text-sm text-[color:var(--danger)]">{error}</p>;
+
+  if (req.status === "reading") {
+    return (
+      <section className="space-y-4 rounded-lg border border-border-subtle p-5" aria-busy="true">
+        <AIProgress current={0} />
+        <p role="status" className="text-sm text-foreground">{ai.progress || "Reading your files"}…</p>
+        <p className="text-sm text-foreground-secondary">This usually takes under a minute. You can leave this page; we email you when it is ready to check.</p>
+      </section>
+    );
+  }
+
+  if (req.status === "failed") {
+    return (
+      <section className="space-y-4 rounded-lg border border-border-subtle p-5">
+        <AIProgress current={0} />
+        <p role="alert" className="text-sm text-[color:var(--danger)]">{ai.error || "We could not read your files."}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={!editable || saving} onClick={() => void post("/ai/start", { consent: true, about: ai.about })} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">Try again</button>
+          <button type="button" disabled={!editable || saving} onClick={() => void startOver()} className="rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Start over with new files</button>
+        </div>
+        {alert}
+        {askPerson}
+        {dialog}
+      </section>
+    );
+  }
+
+  if (req.status === "creating") {
+    return (
+      <section className="space-y-4 rounded-lg border border-border-subtle p-5" aria-busy="true">
+        <AIProgress current={3} />
+        <p role="status" className="text-sm text-foreground">{ai.progress || "Creating your store"}…</p>
+        <p className="text-sm text-foreground-secondary">Adding products and photos can take a few minutes. You can leave this page; we email you when it is done.</p>
+      </section>
+    );
+  }
+
+  if (req.status === "completed") {
+    const steps = (ai.report?.Steps ?? []).filter((s) => s.created > 0 || s.already_there > 0);
+    return (
+      <section className="space-y-4 rounded-lg border border-border-subtle p-5">
+        <AIProgress current={4} />
+        <h2 className="font-serif text-lg font-medium text-foreground">Your catalogue is ready</h2>
+        <table className="w-full max-w-lg text-sm">
+          <thead><tr className="text-left text-xs uppercase tracking-wider text-foreground-tertiary"><th className="pb-2">What</th><th className="pb-2">Added</th><th className="pb-2">Already there</th></tr></thead>
+          <tbody className="divide-y divide-border-subtle">
+            {steps.map((s) => (
+              <tr key={s.step}><td className="py-1.5">{STEP_LABELS[s.step] ?? s.step}</td><td className="tabular-nums">{s.created}</td><td className="tabular-nums">{s.already_there}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="text-sm text-foreground-secondary">Next: <Link href="/products" className="text-[color:var(--moss-700)] underline">review your products</Link>, then set up <Link href="/settings/payments" className="text-[color:var(--moss-700)] underline">payments</Link> and <Link href="/settings/shipping" className="text-[color:var(--moss-700)] underline">shipping</Link>.</p>
+      </section>
+    );
+  }
+
+  // ready_to_check: the catalogue check, then (when there are drafts) pages and SEO.
+  const issues = ai.plan?.issues?.length ?? 0;
+  const empty = (ai.plan?.products?.length ?? 0) === 0;
+  const pagesStep = hasPages && onPages && issues === 0;
+  const createButton = (
+    <button type="button" disabled={!editable || saving || issues > 0 || empty || (hasPages && undecided > 0)} onClick={() => void create()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
+      Create my store
+    </button>
+  );
+  return (
+    <section className="space-y-5">
+      <div className="space-y-3 rounded-lg border border-border-subtle p-5">
+        <AIProgress current={pagesStep ? 2 : 1} />
+        <p className="text-sm text-foreground-secondary">
+          {pagesStep ? "Approve, edit or skip each page. Nothing is added to your store until you press Create." : "Nothing is added to your store until you press Create. Fix or skip anything marked in red."}
+        </p>
+        {ai.error && <p role="alert" className="text-sm text-[color:var(--danger)]">{ai.error}</p>}
+      </div>
+      {pagesStep ? (
+        <AISetupPages
+          pages={ai.pages!}
+          productCount={ai.plan?.products?.length ?? 0}
+          editable={editable}
+          saving={saving}
+          onSave={(page) => void post("/ai/pages", { pages: [page] }, "PUT")}
+        />
+      ) : (
+        ai.plan && <AISetupCheck ai={ai} editable={editable} saving={saving} onChange={(plan: SetupPlan) => void post("/ai/plan", plan, "PUT")} />
+      )}
+      {alert}
+      <div className="flex flex-wrap items-center gap-3">
+        {pagesStep ? (
+          <>
+            <button type="button" onClick={() => setOnPages(false)} className="rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5">Back to products</button>
+            {createButton}
+            {undecided > 0 && <span className="text-sm text-foreground-secondary">{undecided} {undecided === 1 ? "page" : "pages"} to approve or skip</span>}
+          </>
+        ) : hasPages ? (
+          <button type="button" disabled={issues > 0 || empty} onClick={() => setOnPages(true)} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
+            Next: pages and SEO
+          </button>
+        ) : (
+          createButton
+        )}
+        {!pagesStep && issues > 0 && <span className="text-sm text-foreground-secondary">{issues} {issues === 1 ? "item needs" : "items need"} your attention first</span>}
+        <button type="button" disabled={!editable || saving} onClick={() => void startOver()} className="ml-auto text-sm text-foreground-secondary underline disabled:opacity-50">Start over</button>
+      </div>
+      {askPerson}
+      {dialog}
+    </section>
+  );
+}

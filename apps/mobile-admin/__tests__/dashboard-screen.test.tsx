@@ -58,6 +58,13 @@ const mockRefetchDashboard = jest.fn();
 const mockRefetchReviews = jest.fn();
 const mockRefetchTickets = jest.fn();
 
+let mockAssisted: { status: string; kind: string; ai_enabled: boolean; open: boolean } | undefined;
+const mockEmailLink = jest.fn();
+jest.mock("@/lib/hooks/use-assisted-setup", () => ({
+  useAssistedStatus: () => ({ data: mockAssisted }),
+  useEmailSetupLink: () => ({ mutate: mockEmailLink, isPending: false }),
+}));
+
 jest.mock("@/lib/hooks/use-dashboard", () => ({
   useDashboard: () => ({
     data: mockQueryState.dashboard.data,
@@ -281,6 +288,28 @@ beforeEach(() => {
   mockPending.approveReview = false;
   mockPending.rejectReview = false;
   mockPending.updateTicketStatus = false;
+});
+
+describe("Dashboard — set up from files", () => {
+  afterEach(() => {
+    mockAssisted = undefined;
+    mockEmailLink.mockClear();
+  });
+
+  it("shows where an open setup stands and emails the link, without prices", async () => {
+    mockAssisted = { status: "ready_to_check", kind: "ai", ai_enabled: true, open: true };
+    const { getByText, getByLabelText, getByTestId } = await render(<DashboardScreen />);
+    expect(getByText("Your products are ready to check")).toBeTruthy();
+    await fireEvent.press(getByLabelText("Email me the link"));
+    expect(mockEmailLink).toHaveBeenCalledTimes(1);
+    expect(getByTestId("setup-status-card")).not.toHaveTextContent(/\$|price/i);
+  });
+
+  it("is hidden when no setup is open", async () => {
+    mockAssisted = { status: "completed", kind: "ai", ai_enabled: true, open: false };
+    const { queryByTestId } = await render(<DashboardScreen />);
+    expect(queryByTestId("setup-status-card")).toBeNull();
+  });
 });
 
 describe("Dashboard — header", () => {

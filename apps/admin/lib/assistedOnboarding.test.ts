@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isAllowedProxyCall, planDataFiles, planImageFiles } from "./assistedOnboarding";
+import { isAllowedProxyCall, planDataFiles, planImageFiles, planPhotoFolder } from "./assistedOnboarding";
 
 const file = (name: string, size = 10, rel?: string) => {
   const f = new File([new Uint8Array(size)], name);
@@ -74,5 +74,28 @@ describe("showDashboardAssistedCard", () => {
   });
   it("hides for an older store that has products", () => {
     expect(showDashboardAssistedCard({ hasProduct: true, createdAt: days(31), now })).toBe(false);
+  });
+});
+
+describe("AI setup file rules", () => {
+  it("takes a seller's own export and photo names", () => {
+    expect(planDataFiles([file("Shopify export (1).csv")], { loose: true }).ok[0].path).toBe("data/Shopify export (1).csv");
+    expect(planDataFiles([file("Shopify export (1).csv")]).ok).toHaveLength(0);
+    const r = planPhotoFolder([
+      file("Front (2).jpg", 10, "My Photos/Blue Linen Shirt/Front (2).jpg"),
+      file("red.png", 10, "My Photos/red.png"),
+      file(".DS_Store", 10, "My Photos/.DS_Store"),
+      file("x.svg", 10, "My Photos/x.svg"),
+      file(" a.jpg", 10, "My Photos/ a.jpg"),
+    ]);
+    expect(r.ok.map((p) => p.path)).toEqual(["images/Blue Linen Shirt/Front (2).jpg", "images/red.png"]);
+    expect(r.rejected).toHaveLength(2);
+  });
+  it("proxies only the AI routes it knows", () => {
+    expect(isAllowedProxyCall("POST", ["ai", "start"])).toBe(true);
+    expect(isAllowedProxyCall("PUT", ["ai", "plan"])).toBe(true);
+    expect(isAllowedProxyCall("POST", ["ai", "plan"])).toBe(false);
+    expect(isAllowedProxyCall("PUT", ["ai", "start"])).toBe(false);
+    expect(isAllowedProxyCall("POST", ["ai", "start", "x"])).toBe(false);
   });
 });

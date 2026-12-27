@@ -14,6 +14,10 @@
 //  2. That Archive can be walked back. The long-press menu can archive a
 //     product; the Archived chip is the only route back to it. They ship
 //     together or not at all.
+const mockEmailLink = jest.fn();
+jest.mock("@/lib/hooks/use-assisted-setup", () => ({
+  useEmailSetupLink: () => ({ mutate: mockEmailLink, isPending: false }),
+}));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 
 jest.mock("expo-image", () => {
@@ -701,20 +705,23 @@ describe("Products — empty states", () => {
     expect(getByText("Add your first product to get started.")).toBeTruthy();
   });
 
-  it("offers assisted setup on an empty catalogue and opens the web page", async () => {
+  it("offers to email the setup link on an empty catalogue", async () => {
     mockProducts = [];
-    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true as never);
+    mockEmailLink.mockClear();
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     const { getByLabelText } = await render(<ProductsScreen />);
-    await fireEvent.press(getByLabelText("Ask us to set it up"));
-    expect(open).toHaveBeenCalledWith("https://admin.mark8ly.com/support/assisted-setup");
-    open.mockRestore();
+    await fireEvent.press(getByLabelText("Email me the link"));
+    expect(mockEmailLink).toHaveBeenCalledTimes(1);
+    mockEmailLink.mock.calls[0][1].onSuccess();
+    expect(alert).toHaveBeenCalledWith("Link sent", expect.stringContaining("computer"));
+    alert.mockRestore();
   });
 
   it("does not offer assisted setup when a filter is what came back empty", async () => {
     mockProducts = [DRAFT, ACTIVE];
     const { getByTestId, queryByLabelText } = await render(<ProductsScreen />);
     await fireEvent.press(getByTestId("filter-chip-archived-target"));
-    expect(queryByLabelText("Ask us to set it up")).toBeNull();
+    expect(queryByLabelText("Email me the link")).toBeNull();
   });
 
   it("does not claim an empty catalogue when a FILTER is simply empty", async () => {

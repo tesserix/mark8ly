@@ -23,6 +23,7 @@ WORKDIR /src
 # exist as a module — its own go.sum isn't consulted by the downloader.
 COPY services/marketplace-api/go.mod services/marketplace-api/go.sum ./services/marketplace-api/
 COPY packages/platformauth/go.mod packages/platformauth/go.sum ./packages/platformauth/
+COPY packages/onboard/go.mod ./packages/onboard/
 COPY services/marketplace-api/third_party ./services/marketplace-api/third_party
 WORKDIR /src/services/marketplace-api
 RUN go mod download
@@ -30,6 +31,7 @@ RUN go mod download
 WORKDIR /src
 COPY services/marketplace-api/ ./services/marketplace-api/
 COPY packages/platformauth/ ./packages/platformauth/
+COPY packages/onboard/ ./packages/onboard/
 
 WORKDIR /src/services/marketplace-api
 RUN go build -trimpath -ldflags="-s -w" \

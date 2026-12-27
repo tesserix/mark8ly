@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,6 +20,7 @@ type StoreInfo struct {
 	Name        string
 	Slug        string
 	CountryCode string
+	Currency    string
 }
 
 // Repository is the persistence contract for assistance requests.
@@ -36,6 +38,16 @@ type Repository interface {
 	// Submit moves draft to requested; false means it was no longer a draft.
 	Submit(ctx context.Context, req Request, note, templateVersion, consentBy string, at time.Time) (bool, error)
 	Touch(ctx context.Context, requestID string, at time.Time) error
+	// StartAI moves a draft to reading as an AI run, recording consent; false means it was no longer a draft.
+	StartAI(ctx context.Context, req Request, consentBy string, at time.Time, st AIState) (bool, error)
+	// UpdateAI moves an AI run from one of from to to with new state; false means the state moved on.
+	UpdateAI(ctx context.Context, id string, from []string, to string, st AIState) (bool, error)
+	// CountAIRuns counts AI runs (and retries of failed runs) started for the store since the given time.
+	CountAIRuns(ctx context.Context, storeID string, since time.Time) (int64, error)
+	// ToStaff turns an open AI run into a staff request; ErrAlreadyAsked if the store already asked once.
+	ToStaff(ctx context.Context, id string, from []string, note, consentBy string, at time.Time) (bool, error)
+	// IdleAIRuns lists AI runs in one of the statuses, untouched since before the given time.
+	IdleAIRuns(ctx context.Context, statuses []string, before time.Time, limit int) ([]Request, error)
 	// DueForArchive, DueForPurge and StaleDrafts feed the retention worker.
 	DueForArchive(ctx context.Context, completedBefore time.Time, limit int) ([]Request, error)
 	DueForPurge(ctx context.Context, archivedBefore time.Time, limit int) ([]Request, error)
@@ -72,7 +84,10 @@ func (r *gormRepository) first(ctx context.Context, dest any, query string, args
 
 func (r *gormRepository) GetByStore(ctx context.Context, storeID string) (*Request, error) {
 	var req Request
-	err := r.db.WithContext(ctx).Where("store_id = ?", storeID).First(&req).Error
+	// The open request if there is one, otherwise the newest.
+	err := r.db.WithContext(ctx).Where("store_id = ?", storeID).
+		Order("(status NOT IN ('completed', 'abandoned') AND archived_at IS NULL AND purged_at IS NULL) DESC, created_at DESC").
+		First(&req).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -91,7 +106,8 @@ func (r *gormRepository) GetByID(ctx context.Context, id string) (*Request, erro
 }
 
 func (r *gormRepository) GetOrCreateDraft(ctx context.Context, tenantID, storeID, userID string) (*Request, error) {
-	req := Request{TenantID: tenantID, StoreID: storeID, RequestedBy: userID, Status: StatusDraft, ChangeRequests: []ChangeRequest{}}
+	// A conflict on the open-request index means the store already has one; return it.
+	req := Request{TenantID: tenantID, StoreID: storeID, RequestedBy: userID, Status: StatusDraft, Kind: KindAI, ChangeRequests: []ChangeRequest{}}
 	err := r.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&req).Error
 	if err != nil {
 		return nil, fmt.Errorf("assistedonboarding: create draft: %w", err)
@@ -177,10 +193,13 @@ func (r *gormRepository) Submit(ctx context.Context, req Request, note, template
 	res := r.db.WithContext(ctx).Model(&Request{}).
 		Where("id = ? AND tenant_id = ? AND store_id = ? AND status = ?", req.ID, req.TenantID, req.StoreID, StatusDraft).
 		Updates(map[string]any{
-			"status": StatusRequested, "merchant_note": note, "template_version": templateVersion,
+			"status": StatusRequested, "kind": KindStaff, "merchant_note": note, "template_version": templateVersion,
 			"requested_at": at, "updated_at": at,
 			"consent_at": at, "consent_by": consentBy, "consent_version": ConsentVersion,
 		})
+	if isUniqueViolation(res.Error) {
+		return false, ErrAlreadyAsked
+	}
 	if res.Error != nil {
 		return false, fmt.Errorf("assistedonboarding: submit: %w", res.Error)
 	}
@@ -190,7 +209,7 @@ func (r *gormRepository) Submit(ctx context.Context, req Request, note, template
 func (r *gormRepository) StoreInfo(ctx context.Context, storeID string) (StoreInfo, error) {
 	var info StoreInfo
 	err := r.db.WithContext(ctx).Raw(
-		`SELECT name, slug, country_code FROM stores WHERE id = ?`, storeID).Row().Scan(&info.Name, &info.Slug, &info.CountryCode)
+		`SELECT name, slug, country_code, currency_code FROM stores WHERE id = ?`, storeID).Row().Scan(&info.Name, &info.Slug, &info.CountryCode, &info.Currency)
 	if err != nil {
 		return StoreInfo{}, fmt.Errorf("assistedonboarding: store info: %w", err)
 	}
@@ -245,7 +264,7 @@ func (r *gormRepository) due(ctx context.Context, where string, arg time.Time, l
 }
 
 func (r *gormRepository) DueForArchive(ctx context.Context, before time.Time, limit int) ([]Request, error) {
-	return r.due(ctx, "status = 'completed' AND completed_at <= ? AND archived_at IS NULL", before, limit)
+	return r.due(ctx, "status IN ('completed', 'abandoned') AND completed_at <= ? AND archived_at IS NULL", before, limit)
 }
 
 func (r *gormRepository) DueForPurge(ctx context.Context, before time.Time, limit int) ([]Request, error) {
@@ -328,4 +347,70 @@ func (r *gormRepository) Review(ctx context.Context, req Request, to string, cha
 
 func (r *gormRepository) DueForAutoApprove(ctx context.Context, before time.Time, limit int) ([]Request, error) {
 	return r.due(ctx, "status = 'ready_for_review' AND review_requested_at <= ?", before, limit)
+}
+
+func (r *gormRepository) StartAI(ctx context.Context, req Request, consentBy string, at time.Time, st AIState) (bool, error) {
+	res := r.db.WithContext(ctx).Model(&Request{}).
+		Where("id = ? AND tenant_id = ? AND store_id = ? AND status IN ?", req.ID, req.TenantID, req.StoreID, []string{StatusDraft, StatusFailed}).
+		Updates(map[string]any{
+			"status": StatusReading, "kind": KindAI, "ai_state": st, "template_version": TemplateVersion,
+			"requested_at": at, "updated_at": at, "consent_at": at, "consent_by": consentBy, "consent_version": AIConsentVersion,
+		})
+	if res.Error != nil {
+		return false, fmt.Errorf("assistedonboarding: start ai: %w", res.Error)
+	}
+	return res.RowsAffected == 1, nil
+}
+
+func (r *gormRepository) UpdateAI(ctx context.Context, id string, from []string, to string, st AIState) (bool, error) {
+	fields := map[string]any{"status": to, "ai_state": st, "updated_at": time.Now().UTC()}
+	if to == StatusCompleted || to == StatusAbandoned {
+		fields["completed_at"] = fields["updated_at"]
+	}
+	res := r.db.WithContext(ctx).Model(&Request{}).Where("id = ? AND kind = ? AND status IN ?", id, KindAI, from).Updates(fields)
+	if res.Error != nil {
+		return false, fmt.Errorf("assistedonboarding: update ai: %w", res.Error)
+	}
+	return res.RowsAffected == 1, nil
+}
+
+func (r *gormRepository) CountAIRuns(ctx context.Context, storeID string, since time.Time) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Raw(`SELECT COALESCE(SUM(1 + COALESCE((ai_state->>'retries')::int, 0)), 0)
+		FROM assisted_onboarding_requests WHERE store_id = ? AND kind = ? AND requested_at >= ?`, storeID, KindAI, since).Scan(&n).Error
+	if err != nil {
+		return 0, fmt.Errorf("assistedonboarding: count ai runs: %w", err)
+	}
+	return n, nil
+}
+
+func (r *gormRepository) ToStaff(ctx context.Context, id string, from []string, note, consentBy string, at time.Time) (bool, error) {
+	res := r.db.WithContext(ctx).Model(&Request{}).Where("id = ? AND kind = ? AND status IN ?", id, KindAI, from).
+		Updates(map[string]any{
+			"status": StatusRequested, "kind": KindStaff, "merchant_note": note, "template_version": TemplateVersion,
+			"requested_at": at, "updated_at": at, "consent_at": at, "consent_by": consentBy, "consent_version": ConsentVersion,
+		})
+	if isUniqueViolation(res.Error) {
+		return false, ErrAlreadyAsked
+	}
+	if res.Error != nil {
+		return false, fmt.Errorf("assistedonboarding: ask a person: %w", res.Error)
+	}
+	return res.RowsAffected == 1, nil
+}
+
+func (r *gormRepository) IdleAIRuns(ctx context.Context, statuses []string, before time.Time, limit int) ([]Request, error) {
+	var out []Request
+	err := r.db.WithContext(ctx).Where("kind = 'ai' AND status IN ? AND updated_at <= ?", statuses, before).
+		Order("updated_at").Limit(limit).Find(&out).Error
+	return out, err
+}
+
+// isUniqueViolation matches Postgres SQLSTATE 23505 in the shapes GORM and pgx return.
+func isUniqueViolation(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "SQLSTATE 23505") || strings.Contains(msg, "duplicate key value")
 }

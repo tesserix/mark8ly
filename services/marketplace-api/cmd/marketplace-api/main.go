@@ -44,6 +44,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 	marketplaceapi "github.com/mark8ly/marketplace-api"
+	"github.com/mark8ly/marketplace-api/internal/aigateway"
+	"github.com/mark8ly/marketplace-api/internal/aisetup"
 	"github.com/mark8ly/marketplace-api/internal/analytics"
 	"github.com/mark8ly/marketplace-api/internal/apikeys"
 	"github.com/mark8ly/marketplace-api/internal/assistedonboarding"
@@ -168,6 +170,7 @@ import (
 	"github.com/mark8ly/marketplace-api/pkg/httpserver"
 	"github.com/mark8ly/marketplace-api/pkg/logger"
 	"github.com/mark8ly/marketplace-api/pkg/migrate"
+	"github.com/mark8ly/onboard"
 )
 
 // stripeClientAdapter wraps the package-level billingstripe helpers into the
@@ -440,7 +443,7 @@ func main() {
 			log.Error("media: aws config", "err", aErr)
 			os.Exit(1)
 		}
-		s3Client = s3.NewFromConfig(awsCfg)
+		s3Client = s3.NewFromConfig(awsCfg, func(o *s3.Options) { o.UsePathStyle = cfg.S3PathStyle })
 		s3Presign = s3.NewPresignClient(s3Client)
 	default:
 		log.Error("media: MARKETPLACE_MEDIA_STORE must be gcs or s3", "value", cfg.MediaStore)
@@ -1044,6 +1047,8 @@ func main() {
 	// mode, and csvStore stays nil when no bucket is configured.
 	var csvStore csvjob.ObjectStore
 	var assistedSvc *assistedonboarding.Service
+	// adminRouter is set once the admin engine exists; AI setup calls it in process.
+	adminRouter := &lateHandler{}
 	var csvProductSvc csvjob.ProductCreator
 
 	if m == mode.Admin || m == mode.Both {
@@ -1287,6 +1292,7 @@ func main() {
 		var assistedHandler *admin.AssistedOnboardingHandler
 		if store, ok := privateArtworkUploader.(assistedonboarding.ObjectStore); ok && privateMediaBucket != "" {
 			var notifier assistedonboarding.Notifier
+			var aiAlerts aisetup.SlackAlerts
 			// Defaults to the support-channel notices webhook production already provides.
 			hook := cfg.AssistedOnboardingSlackWebhookURL
 			if hook == "" {
@@ -1301,11 +1307,34 @@ func main() {
 						stage = "production"
 					}
 					notifier = assistedonboarding.NewSlackNotifier(post, stage)
+					aiAlerts = aisetup.SlackAlerts{Post: post, Stage: stage}
 				}
 			}
 			assistedSvc = assistedonboarding.NewService(assistedonboarding.NewRepository(conn), store, notifier, log).
 				WithOwnerMail(merchantmail.NewAssistedSetupMailer(conn, billingEmailClient, cfg.AdminBaseURLTemplate, log))
 			assistedHandler = admin.NewAssistedOnboardingHandler(assistedSvc, log)
+			if cfg.AISetupEnabled {
+				gw := aigateway.Config{BaseURL: cfg.AgentGatewayURL, TokenURL: cfg.AgentGatewayTokenURL, Model: cfg.AgentGatewayModel,
+					ClientID: cfg.AgentGatewayClientID, ClientSecret: cfg.AgentGatewayClientSecret}
+				if err := gw.Check(); err != nil {
+					log.Error("ai setup: AI_SETUP_ENABLED but the agent gateway is not configured", "err", err)
+					os.Exit(1)
+				}
+				if err := aisetup.LocalJobsAllowed(os.Getenv); err != nil {
+					log.Error("ai setup: AI_SETUP_ENABLED is not supported on this runtime yet", "err", err)
+					os.Exit(1)
+				}
+				uploads := &http.Client{Timeout: 2 * time.Minute}
+				runner := aisetup.NewRunner(assistedonboarding.NewRepository(conn), store, aigateway.New(gw), func(r assistedonboarding.Request) onboard.Caller {
+					// In process through the admin router, as the seller who started the run.
+					return &aisetup.RouterCaller{Handler: adminRouter, Base: "/api/v1/admin/stores/" + r.StoreID + "/",
+						Secret: cfg.InternalAuthSecret, UserID: r.ConsentBy, TenantID: r.TenantID, HTTP: uploads, Sleep: time.Sleep}
+				}, log).WithMail(merchantmail.NewAssistedSetupMailer(conn, billingEmailClient, cfg.AdminBaseURLTemplate, log)).WithAlerts(aiAlerts)
+				// shortcut: stages run in this process, so a restart mid-stage leaves the run stuck; move to SQS + Lambda before prod.
+				runner.WithJobs(&aisetup.LocalJobs{Runner: runner, Log: log})
+				assistedHandler.WithAI(runner)
+				log.Info("ai setup: enabled", "gateway", cfg.AgentGatewayURL)
+			}
 		} else {
 			log.Warn("assisted onboarding: no private bucket configured, feature disabled")
 		}
@@ -2492,7 +2521,11 @@ func main() {
 	// Assisted-onboarding file retention: archive, then delete. In-process, so it costs nothing extra.
 	if assistedSvc != nil && cfg.RunWorkers && (m == mode.Admin || m == mode.Both) {
 		go assistedSvc.RunNoticeWorker(workerCtx)
-		_ = assistedSvc.StartRetentionWorker(workerCtx, 6*time.Hour)
+		retention := 6 * time.Hour
+		if cfg.AISetupEnabled {
+			retention = 15 * time.Minute // frees AI runs cut off by a restart within StuckAfter + 15 minutes
+		}
+		_ = assistedSvc.StartRetentionWorker(workerCtx, retention)
 		log.Info("assisted onboarding: retention and auto-approve worker started (6h interval)")
 	}
 
@@ -3352,6 +3385,7 @@ func main() {
 			mountAuthRoutes(r)
 		}
 		admin.RegisterAdmin(r.Group("/api/v1"), adminDeps)
+		adminRouter.Handler = r
 		admin.RegisterAdminMobile(r.Group("/api/v1"), mobileDeps)
 		var tenantDirectoryClient platformadmin.TenantDirectory
 		var onboardingFunnelClient platformadmin.OnboardingFunnel
@@ -3541,6 +3575,7 @@ func main() {
 				mountAuthRoutes(engine)
 			}
 			admin.RegisterAdmin(engine.Group("/api/v1"), adminDeps)
+			adminRouter.Handler = engine
 			admin.RegisterAdminMobile(engine.Group("/api/v1"), mobileDeps)
 			var tenantDirectoryClient platformadmin.TenantDirectory
 			var onboardingFunnelClient platformadmin.OnboardingFunnel
@@ -3926,4 +3961,15 @@ func tenantCounts(conn *gorm.DB) func(ctx context.Context, tenantID string, stor
 		}
 		return tables, nil
 	}
+}
+
+// lateHandler serves through a handler assigned after construction.
+type lateHandler struct{ Handler http.Handler }
+
+func (l *lateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if l.Handler == nil {
+		http.Error(w, "admin router not ready", http.StatusServiceUnavailable)
+		return
+	}
+	l.Handler.ServeHTTP(w, r)
 }

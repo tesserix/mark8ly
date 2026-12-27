@@ -2,6 +2,7 @@ package assistedonboarding
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -63,7 +64,14 @@ type Notifier interface {
 const (
 	MailReviewReady  = "review_ready"
 	MailAutoApproved = "auto_approved"
+	// MailSetupLink sends the owner the link to set up the store from files (asked for in the app).
+	MailSetupLink = "setup_link"
 )
+
+// EmailSetupLink emails the store owner the link to set up the store from their files.
+func (s *Service) EmailSetupLink(ctx context.Context, tenantID, storeID string) {
+	s.mailOwner(ctx, MailSetupLink, &Request{TenantID: tenantID, StoreID: storeID})
+}
 
 // OwnerMailer emails the store owner. Best effort: it logs its own failures.
 type OwnerMailer interface {
@@ -275,6 +283,9 @@ func (s *Service) Submit(ctx context.Context, tenantID, storeID, userID, note st
 	}
 	at := s.now().UTC()
 	ok, err := s.repo.Submit(ctx, *req, note, TemplateVersion, userID, at)
+	if errors.Is(err, ErrAlreadyAsked) {
+		return nil, alreadyAsked()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -473,7 +484,7 @@ func (s *Service) review(ctx context.Context, req Request, to string, change *Ch
 }
 
 // RetentionResult counts what one retention pass did.
-type RetentionResult struct{ AutoApproved, Archived, Purged, DraftsRemoved int }
+type RetentionResult struct{ AutoApproved, Unstuck, Abandoned, Archived, Purged, DraftsRemoved int }
 
 const retentionBatch = 100
 
@@ -497,6 +508,36 @@ func (s *Service) RunRetention(ctx context.Context) (RetentionResult, error) {
 		}
 		out.AutoApproved++
 		s.mailOwner(ctx, MailAutoApproved, done)
+	}
+
+	// A stage cut off by a restart: reading fails (retry), creating goes back to the check step.
+	stuck, err := s.repo.IdleAIRuns(ctx, []string{StatusReading, StatusCreating}, now.Add(-StuckAfter), retentionBatch)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range stuck {
+		st, to := r.AI, StatusFailed
+		st.Progress, st.Error = "", "This took too long. Try again, or ask a person."
+		if r.Status == StatusCreating {
+			to, st.Error = StatusReadyToCheck, "Creating your store stopped part way. Create again to finish; nothing is added twice."
+		}
+		if ok, err := s.repo.UpdateAI(ctx, r.ID, []string{r.Status}, to, st); err != nil {
+			return out, err
+		} else if ok {
+			out.Unstuck++
+		}
+	}
+
+	idle, err := s.repo.IdleAIRuns(ctx, []string{StatusReadyToCheck, StatusFailed}, now.Add(-AbandonDays*day), retentionBatch)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range idle {
+		if ok, err := s.repo.UpdateAI(ctx, r.ID, []string{StatusReadyToCheck, StatusFailed}, StatusAbandoned, r.AI); err != nil {
+			return out, err
+		} else if ok {
+			out.Abandoned++
+		}
 	}
 
 	due, err := s.repo.DueForArchive(ctx, now.Add(-RetainDays*day), retentionBatch)
@@ -580,4 +621,67 @@ func (s *Service) StartRetentionWorker(ctx context.Context, every time.Duration)
 		}
 	}()
 	return done
+}
+
+func alreadyAsked() error {
+	return apperrors.New(apperrors.CodeInvalidTransition, "you have already asked our team to set up this store once")
+}
+
+// openAI returns the store's open AI run, scoped to the tenant.
+func (s *Service) openAI(ctx context.Context, tenantID, storeID string, states ...string) (*Request, error) {
+	req, err := s.repo.GetByStore(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.TenantID != tenantID || req.Kind != KindAI {
+		return nil, apperrors.NotFound("assisted_onboarding")
+	}
+	for _, st := range states {
+		if req.Status == st {
+			return req, nil
+		}
+	}
+	return nil, apperrors.InvalidTransition("assisted_onboarding", req.Status, "")
+}
+
+// AskPerson hands an AI run (its files and answers) to the Mark8ly team as a
+// staff request. A store can do this once.
+func (s *Service) AskPerson(ctx context.Context, tenantID, storeID, userID, note string, consent bool) (*Request, error) {
+	if !consent {
+		return nil, apperrors.ValidationFailed("consent", "you must confirm that Mark8ly staff may access and download these files")
+	}
+	note = strings.TrimSpace(note)
+	if utf8.RuneCountInString(note) > MaxNoteRunes {
+		return nil, apperrors.ValidationFailed("note", "note is too long")
+	}
+	req, err := s.openAI(ctx, tenantID, storeID, StatusDraft, StatusReadyToCheck, StatusFailed)
+	if err != nil {
+		return nil, err
+	}
+	at := s.now().UTC()
+	ok, err := s.repo.ToStaff(ctx, req.ID, []string{StatusDraft, StatusReadyToCheck, StatusFailed}, note, userID, at)
+	if errors.Is(err, ErrAlreadyAsked) {
+		return nil, alreadyAsked()
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, apperrors.InvalidTransition("assisted_onboarding", req.Status, StatusRequested)
+	}
+	s.deliver(ctx, req.ID)
+	return s.repo.GetByID(ctx, req.ID)
+}
+
+// StartOver closes an AI run waiting on the seller so a new one can begin; its
+// files follow the normal retention.
+func (s *Service) StartOver(ctx context.Context, tenantID, storeID string) error {
+	req, err := s.openAI(ctx, tenantID, storeID, StatusReadyToCheck, StatusFailed)
+	if err != nil {
+		return err
+	}
+	if _, err := s.repo.UpdateAI(ctx, req.ID, []string{StatusReadyToCheck, StatusFailed}, StatusAbandoned, req.AI); err != nil {
+		return err
+	}
+	return nil
 }

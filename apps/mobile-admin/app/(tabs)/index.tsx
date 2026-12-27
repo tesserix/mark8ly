@@ -27,6 +27,7 @@ import { QueueRow } from "@/components/dashboard/QueueRow";
 import { MetricsCard } from "@/components/dashboard/MetricsCard";
 import { QueueEmptyState } from "@/components/dashboard/QueueEmptyState";
 import { SourceErrorRow } from "@/components/dashboard/SourceErrorRow";
+import { SetupStatusCard } from "@/components/dashboard/SetupStatusCard";
 import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import {
   CancelReasonSheet,
@@ -583,6 +584,8 @@ export default function DashboardScreen() {
             <MetricsCard stats={dashboard.data.stats} currencyCode={currencyCode} />
           </View>
         ) : null}
+
+        <SetupStatusCard />
 
         <View style={styles.queueHeader}>
           <Text preset="eyebrow" color="textTertiary">

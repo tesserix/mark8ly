@@ -7,14 +7,23 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/mark8ly/marketplace-api/internal/aisetup"
 	"github.com/mark8ly/marketplace-api/internal/assistedonboarding"
 	"github.com/mark8ly/marketplace-api/pkg/apperrors"
+	"github.com/mark8ly/onboard"
 )
 
 // AssistedOnboardingHandler serves the merchant half of assisted onboarding.
 type AssistedOnboardingHandler struct {
 	svc    *assistedonboarding.Service
+	ai     *aisetup.Runner // nil: AI setup off
 	logger *slog.Logger
+}
+
+// WithAI turns on the AI setup routes.
+func (h *AssistedOnboardingHandler) WithAI(r *aisetup.Runner) *AssistedOnboardingHandler {
+	h.ai = r
+	return h
 }
 
 func NewAssistedOnboardingHandler(svc *assistedonboarding.Service, logger *slog.Logger) *AssistedOnboardingHandler {
@@ -30,11 +39,15 @@ type assistedFileResponse struct {
 }
 
 type assistedRequestResponse struct {
-	ID          string     `json:"id,omitempty"`
-	Status      string     `json:"status"`
-	Note        string     `json:"note"`
-	RequestedAt *time.Time `json:"requested_at,omitempty"`
-	CompletedAt *time.Time `json:"completed_at,omitempty"`
+	ID     string `json:"id,omitempty"`
+	Status string `json:"status"`
+	// Kind is "ai" (the seller runs it) or "staff" (our team does it); AIEnabled says whether AI setup can start.
+	Kind        string                      `json:"kind,omitempty"`
+	AIEnabled   bool                        `json:"ai_enabled"`
+	AI          *assistedonboarding.AIState `json:"ai,omitempty"`
+	Note        string                      `json:"note"`
+	RequestedAt *time.Time                  `json:"requested_at,omitempty"`
+	CompletedAt *time.Time                  `json:"completed_at,omitempty"`
 	// FilesRemovedAt is when the uploaded files will be deleted, once the request is completed.
 	FilesRemovedAt *time.Time             `json:"files_removed_at,omitempty"`
 	FilesArchived  bool                   `json:"files_archived"`
@@ -54,11 +67,15 @@ func toAssistedFile(f assistedonboarding.File) assistedFileResponse {
 
 func toAssistedRequest(req *assistedonboarding.Request, files []assistedonboarding.File) assistedRequestResponse {
 	out := assistedRequestResponse{
-		ID: req.ID, Status: req.Status, Note: req.MerchantNote, RequestedAt: req.RequestedAt, CompletedAt: req.CompletedAt,
+		ID: req.ID, Status: req.Status, Kind: req.Kind, Note: req.MerchantNote, RequestedAt: req.RequestedAt, CompletedAt: req.CompletedAt,
 		FilesArchived: req.ArchivedAt != nil, FilesDeleted: req.PurgedAt != nil, Files: []assistedFileResponse{},
 		ReviewRequestedAt: req.ReviewRequestedAt, AutoApproveAt: req.AutoApproveAt(),
 		ChangeRequests: append([]assistedonboarding.ChangeRequest{}, req.ChangeRequests...), ChangeRoundsUsed: len(req.ChangeRequests),
 		ChangeRoundsAllowed: assistedonboarding.MaxChangeRounds,
+	}
+	if req.Kind == assistedonboarding.KindAI {
+		ai := req.AI
+		out.AI = &ai
 	}
 	if req.CompletedAt != nil {
 		gone := req.CompletedAt.AddDate(0, 0, assistedonboarding.RetainDays+assistedonboarding.ArchiveDays)
@@ -78,11 +95,40 @@ func (h *AssistedOnboardingHandler) Get(c *gin.Context) {
 		return
 	}
 	if v.Request == nil || v.Request.TenantID != c.GetString("tenant_id") {
-		c.JSON(http.StatusOK, gin.H{"data": assistedRequestResponse{Status: "none", Files: []assistedFileResponse{},
+		c.JSON(http.StatusOK, gin.H{"data": assistedRequestResponse{Status: "none", AIEnabled: h.ai.Enabled(), Files: []assistedFileResponse{},
 			ChangeRequests: []assistedonboarding.ChangeRequest{}, ChangeRoundsAllowed: assistedonboarding.MaxChangeRounds}})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"data": toAssistedRequest(v.Request, v.Files)})
+	out := toAssistedRequest(v.Request, v.Files)
+	out.AIEnabled = h.ai.Enabled()
+	c.JSON(http.StatusOK, gin.H{"data": out})
+}
+
+// MobileStatus handles GET (mobile) .../assisted-onboarding/status: just enough for the app's
+// status card. No files, plan or prices go to the app.
+func (h *AssistedOnboardingHandler) MobileStatus(c *gin.Context) {
+	v, err := h.svc.Current(c.Request.Context(), c.Param("storeId"))
+	if err != nil {
+		RespondErr(c, err, h.logger)
+		return
+	}
+	out := gin.H{"status": "none", "kind": "", "ai_enabled": h.ai.Enabled(), "open": false}
+	if r := v.Request; r != nil && r.TenantID == c.GetString("tenant_id") {
+		out["status"], out["kind"] = r.Status, r.Kind
+		switch r.Status {
+		case assistedonboarding.StatusDraft, assistedonboarding.StatusCompleted, assistedonboarding.StatusAbandoned:
+		default:
+			out["open"] = true
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"data": out})
+}
+
+// EmailLink handles POST (mobile) .../assisted-onboarding/email-link: setting up from files
+// needs a computer, so the app emails the owner the link.
+func (h *AssistedOnboardingHandler) EmailLink(c *gin.Context) {
+	h.svc.EmailSetupLink(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"))
+	c.Status(http.StatusNoContent)
 }
 
 type assistedUploadBody struct {
@@ -177,4 +223,98 @@ func (h *AssistedOnboardingHandler) RequestChanges(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": toAssistedRequest(req, nil)})
+}
+
+func (h *AssistedOnboardingHandler) reply(c *gin.Context, req *assistedonboarding.Request, err error) {
+	if err != nil {
+		RespondErr(c, err, h.logger)
+		return
+	}
+	out := toAssistedRequest(req, nil)
+	out.AIEnabled = h.ai.Enabled()
+	c.JSON(http.StatusOK, gin.H{"data": out})
+}
+
+type aiStartBody struct {
+	Consent bool                     `json:"consent"`
+	About   assistedonboarding.About `json:"about"`
+}
+
+// StartAI handles POST .../assisted-onboarding/ai/start.
+func (h *AssistedOnboardingHandler) StartAI(c *gin.Context) {
+	var body aiStartBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		RespondErr(c, apperrors.ValidationFailed("body", "invalid JSON"), h.logger)
+		return
+	}
+	if !h.ai.Enabled() {
+		RespondErr(c, apperrors.NotFound("ai_setup"), h.logger)
+		return
+	}
+	req, err := h.ai.Start(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"), c.GetString("user_id"), body.Consent, body.About)
+	h.reply(c, req, err)
+}
+
+// SavePlan handles PUT .../assisted-onboarding/ai/plan: the seller's fixes and skips.
+func (h *AssistedOnboardingHandler) SavePlan(c *gin.Context) {
+	var plan onboard.Plan
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8<<20)
+	if err := c.ShouldBindJSON(&plan); err != nil {
+		RespondErr(c, apperrors.ValidationFailed("body", "invalid plan"), h.logger)
+		return
+	}
+	if !h.ai.Enabled() {
+		RespondErr(c, apperrors.NotFound("ai_setup"), h.logger)
+		return
+	}
+	req, err := h.ai.SavePlan(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"), plan)
+	h.reply(c, req, err)
+}
+
+// SavePages handles PUT .../assisted-onboarding/ai/pages: approve, skip, edit or replace page drafts.
+func (h *AssistedOnboardingHandler) SavePages(c *gin.Context) {
+	var body struct {
+		Pages []assistedonboarding.PageDraftItem `json:"pages"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
+	if err := c.ShouldBindJSON(&body); err != nil {
+		RespondErr(c, apperrors.ValidationFailed("body", "invalid pages"), h.logger)
+		return
+	}
+	if !h.ai.Enabled() {
+		RespondErr(c, apperrors.NotFound("ai_setup"), h.logger)
+		return
+	}
+	req, err := h.ai.SavePages(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"), body.Pages)
+	h.reply(c, req, err)
+}
+
+// CreateAI handles POST .../assisted-onboarding/ai/create.
+func (h *AssistedOnboardingHandler) CreateAI(c *gin.Context) {
+	if !h.ai.Enabled() {
+		RespondErr(c, apperrors.NotFound("ai_setup"), h.logger)
+		return
+	}
+	req, err := h.ai.Create(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"))
+	h.reply(c, req, err)
+}
+
+// AskPerson handles POST .../assisted-onboarding/ai/ask-person: hand the run to our team.
+func (h *AssistedOnboardingHandler) AskPerson(c *gin.Context) {
+	var body assistedSubmitBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		RespondErr(c, apperrors.ValidationFailed("body", "invalid JSON"), h.logger)
+		return
+	}
+	req, err := h.svc.AskPerson(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"), c.GetString("user_id"), body.Note, body.Consent)
+	h.reply(c, req, err)
+}
+
+// StartOver handles POST .../assisted-onboarding/ai/start-over.
+func (h *AssistedOnboardingHandler) StartOver(c *gin.Context) {
+	if err := h.svc.StartOver(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId")); err != nil {
+		RespondErr(c, err, h.logger)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

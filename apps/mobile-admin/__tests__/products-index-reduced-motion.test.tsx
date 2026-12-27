@@ -3,6 +3,9 @@
 // the crossfade is gated on useReducedMotion() the same way every other
 // custom motion site in the app is: instant (undefined `entering`) when
 // reduced motion is on, a real animation otherwise.
+jest.mock("@/lib/hooks/use-assisted-setup", () => ({
+  useEmailSetupLink: () => ({ mutate: jest.fn(), isPending: false }),
+}));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 
 // Grown in inc3 Task 2: the screen now renders a scroll-driven

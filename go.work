@@ -1,6 +1,7 @@
 go 1.26.12
 
 use (
+	./packages/onboard
 	./packages/platformauth
 	./services/marketplace-api
 )

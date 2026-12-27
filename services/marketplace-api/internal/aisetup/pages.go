@@ -244,12 +244,12 @@ func rowsOf(raw json.RawMessage) []json.RawMessage {
 // applyPages adds the approved pages, footer links and SEO. A page the store already has
 // (or a return policy it already wrote) is kept unless the seller chose Replace; product SEO
 // is only written where the product has none.
-func applyPages(ctx context.Context, c onboard.Caller, st *assistedonboarding.PagesState) onboard.StepResult {
+func applyPages(ctx context.Context, c onboard.Caller, st *assistedonboarding.PagesState) []onboard.StepResult {
 	res := onboard.StepResult{Step: "pages"}
 	raw, err := c.Call(ctx, "GET", "branding", nil)
 	if err != nil {
 		res.Failed = append(res.Failed, "cannot read store settings: "+err.Error())
-		return res
+		return []onboard.StepResult{res}
 	}
 	var br struct {
 		ReturnPolicy string                 `json:"return_policy"`
@@ -265,17 +265,17 @@ func applyPages(ctx context.Context, c onboard.Caller, st *assistedonboarding.Pa
 	if br.Data != nil {
 		br.ReturnPolicy, br.Footer, br.SEODesc = br.Data.ReturnPolicy, br.Data.Footer, br.Data.SEODesc
 	}
-	have := map[string]string{}
+	have, titles := map[string]string{}, map[string]string{}
 	if raw, err := c.Call(ctx, "GET", "pages", nil); err == nil {
 		for _, r := range rowsOf(raw) {
-			var p struct{ ID, Slug string }
+			var p struct{ ID, Slug, Title string }
 			if json.Unmarshal(r, &p) == nil {
-				have[p.Slug] = p.ID
+				have[p.Slug], titles[p.Slug] = p.ID, p.Title
 			}
 		}
 	} else {
 		res.Failed = append(res.Failed, "cannot list pages: "+err.Error())
-		return res
+		return []onboard.StepResult{res}
 	}
 
 	update := map[string]any{}
@@ -294,9 +294,13 @@ func applyPages(ctx context.Context, c onboard.Caller, st *assistedonboarding.Pa
 			continue
 		}
 		id, exists := have[p.Slug]
+		label := p.Title
 		switch {
 		case exists && !p.Replace:
 			res.Existing++
+			if titles[p.Slug] != "" {
+				label = titles[p.Slug] // link the seller's own page under its own title
+			}
 		case exists:
 			if _, err := c.Call(ctx, "PATCH", "pages/"+id, map[string]any{"title": p.Title, "body": p.Body, "published": true}); err != nil {
 				res.Failed = append(res.Failed, p.Title+": "+err.Error())
@@ -310,7 +314,7 @@ func applyPages(ctx context.Context, c onboard.Caller, st *assistedonboarding.Pa
 			}
 			res.Created++
 		}
-		linked = append(linked, onboardFooterItem{Label: p.Title, Kind: "page", PageSlug: p.Slug})
+		linked = append(linked, onboardFooterItem{Label: label, Kind: "page", PageSlug: p.Slug})
 	}
 	if footer, changed := addFooterLinks(br.Footer, linked); changed {
 		update["footer_sections"] = footer
@@ -323,8 +327,9 @@ func applyPages(ctx context.Context, c onboard.Caller, st *assistedonboarding.Pa
 			res.Failed = append(res.Failed, "store settings: "+err.Error())
 		}
 	}
-	applyProductSEO(ctx, c, st.ProductSEO, &res)
-	return res
+	seo := onboard.StepResult{Step: "seo"}
+	applyProductSEO(ctx, c, st.ProductSEO, &seo)
+	return []onboard.StepResult{res, seo}
 }
 
 type onboardFooterItem struct {

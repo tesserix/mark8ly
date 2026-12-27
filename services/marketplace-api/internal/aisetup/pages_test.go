@@ -79,7 +79,7 @@ func (s *pagesStore) Call(_ context.Context, method, rel string, payload any) (j
 	case method == "GET" && strings.HasPrefix(rel, "pages"):
 		rows := []map[string]string{}
 		for slug, id := range s.pages {
-			rows = append(rows, map[string]string{"id": id, "slug": slug})
+			rows = append(rows, map[string]string{"id": id, "slug": slug, "title": "Our story"})
 		}
 		b, _ := json.Marshal(map[string]any{"data": rows})
 		return b, nil
@@ -107,7 +107,11 @@ func TestApplyPagesKeepsExisting(t *testing.T) {
 		StoreSEO:   assistedonboarding.SEODraft{Title: "Acme", Description: "Bags"},
 		ProductSEO: map[string]assistedonboarding.SEODraft{"tee": {Title: "Tee", Description: "Soft"}, "mug": {Title: "Mug", Description: "Big"}},
 	}
-	step := applyPages(context.Background(), s, st)
+	steps := applyPages(context.Background(), s, st)
+	if len(steps) != 2 || steps[0].Step != "pages" || steps[1].Step != "seo" {
+		t.Fatalf("want a pages step and a separate seo step, got %+v", steps)
+	}
+	step := steps[0]
 	all := strings.Join(s.calls, "\n")
 	if strings.Contains(all, "AI returns") || strings.Contains(all, "AI about") {
 		t.Errorf("overwrote the seller's own policy or page:\n%s", all)
@@ -124,8 +128,11 @@ func TestApplyPagesKeepsExisting(t *testing.T) {
 	if !strings.Contains(all, "PATCH products/p1") || strings.Contains(all, "PATCH products/p2") {
 		t.Errorf("product SEO only where the seller has none:\n%s", all)
 	}
-	if step.Created == 0 || step.Existing != 2 {
-		t.Errorf("step %+v: want created > 0 and 2 kept", step)
+	if step.Created != 1 || step.Existing != 2 || steps[1].Created != 1 {
+		t.Errorf("steps %+v: want 1 page created, 2 kept, 1 product SEO", steps)
+	}
+	if !strings.Contains(all, `{"label":"Our story","kind":"page","page_slug":"about"}`) {
+		t.Errorf("a kept page is linked under its own title:\n%s", all)
 	}
 
 	// Replace overwrites.

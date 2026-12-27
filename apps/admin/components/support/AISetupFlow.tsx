@@ -36,6 +36,11 @@ interface Props {
 
 const POLL_MS = 3000;
 
+const STEP_LABELS: Record<string, string> = {
+  warehouses: "Warehouses", categories: "Categories", products: "Products", stock: "Stock",
+  discounts: "Discounts", storefront: "Storefront", pages: "Pages", seo: "Search descriptions",
+};
+
 /** An AI run after upload: reading, check, create, done or failed. */
 export function AISetupFlow({ req, editable, call, refresh }: Props) {
   const ai = req.ai!;
@@ -156,7 +161,7 @@ export function AISetupFlow({ req, editable, call, refresh }: Props) {
           <thead><tr className="text-left text-xs uppercase tracking-wider text-foreground-tertiary"><th className="pb-2">What</th><th className="pb-2">Added</th><th className="pb-2">Already there</th></tr></thead>
           <tbody className="divide-y divide-border-subtle">
             {steps.map((s) => (
-              <tr key={s.step}><td className="py-1.5 capitalize">{s.step}</td><td className="tabular-nums">{s.created}</td><td className="tabular-nums">{s.already_there}</td></tr>
+              <tr key={s.step}><td className="py-1.5">{STEP_LABELS[s.step] ?? s.step}</td><td className="tabular-nums">{s.created}</td><td className="tabular-nums">{s.already_there}</td></tr>
             ))}
           </tbody>
         </table>

@@ -444,9 +444,10 @@ func (r *Runner) create(ctx context.Context, id string) error {
 	c := r.callers(*req)
 	report := onboard.Apply(ctx, c, &final, onboard.Options{Images: newPhotoFS(ctx, r, req.AI.Photos, keys)})
 	if st.Pages != nil && len(st.Pages.Pages) > 0 && report.Failed == 0 {
-		step := applyPages(ctx, c, st.Pages)
-		report.Steps = append(report.Steps, &step)
-		report.Failed += len(step.Failed)
+		for _, step := range applyPages(ctx, c, st.Pages) {
+			report.Steps = append(report.Steps, &step)
+			report.Failed += len(step.Failed)
+		}
 	}
 	st.Report, st.Progress = &report, ""
 	to := assistedonboarding.StatusCompleted

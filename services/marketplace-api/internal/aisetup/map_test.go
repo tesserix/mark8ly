@@ -39,7 +39,7 @@ func variant(sku, price, val string, row int) string {
 }
 
 func TestMapMergesChunks(t *testing.T) {
-	files := shopify(ChunkRows + 2) // two calls: rows 2..61, then 62..63
+	files := shopify(ChunkRows + 2) // two calls: rows 2..ChunkRows+1, then the last two
 	first := `{"categories":[{"code":"shirts","name":"Shirts","parent":"","description":""}],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"shirts","status":"active","tags":[],"variants":[` +
 		variant("", "59.00", "S", 2) + `,` + variant("", "59", "M", 3) + `]}],"warehouses":[],"stock":[],"discounts":[],"return_policy":"","notes":["Merged Shirt and Shirts"],"not_imported":[]}`
 	second := `{"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"shirts","status":"active","tags":[],"variants":[` +

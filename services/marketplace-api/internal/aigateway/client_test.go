@@ -40,7 +40,8 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		rf, _ := body["response_format"].(map[string]any)
-		if body["model"] != "vertex-chat" || rf["type"] != "json_schema" {
+		// The gateway refuses vertex-chat without an integer max_tokens of 1-4096.
+		if body["model"] != "vertex-chat" || rf["type"] != "json_schema" || body["max_tokens"] != float64(MaxOutputTokens) {
 			t.Errorf("body = %v", body)
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{

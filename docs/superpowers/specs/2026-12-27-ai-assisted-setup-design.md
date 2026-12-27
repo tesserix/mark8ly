@@ -1,6 +1,6 @@
 # AI assisted setup: design
 
-Date: 27 Dec 2026. Status: approved direction (owner), design for review. Clickable mock: `2026-12-27-ai-assisted-setup-mock/index.html` (flow) and `screens.html` (dashboard, mobile, email, storefront, Google, Pages, console).
+Date: 27 Dec 2026. Status: approved by owner 27 Dec 2026 (post-launch change). Clickable mock: `2026-12-27-ai-assisted-setup-mock/index.html` (flow) and `screens.html` (dashboard, mobile, email, storefront, Google, Pages, console).
 
 ## Why
 
@@ -38,7 +38,7 @@ Success: a seller with an existing shop (Shopify, Etsy, WooCommerce, Square, or 
 
 ## Constraints
 
-- **Code freeze.** Main is frozen for launch (from 21 Dec 2026). This is post-launch work. Before then, today's assisted setup must keep working in production (#1439), because the merchant app's "Ask us to set it up" link opens it and App Review may tap it.
+- **Live today.** Mark8ly launched on 26 Dec 2026. Until phase 2 ships, today's staff assisted setup must keep working in production (#1439): the merchant app's "Ask us to set it up" link opens it, and App Review may tap it while iOS 1.0.0 (43) is in review.
 - **Admin UI patterns.** Use the existing components and tokens: `AdminPage` (eyebrow, serif title, description), `StatusBadge` tones, the products-list table styling, the assisted-setup progress row (✓ ● ○), `UploadProgress`, `useConfirm`, the `@repo/ui` Mark8ly tokens. **No native `<select>` anywhere**: every picker (category, footer column, warehouse, "match photo to product") uses the shared `Select` from `@tesserix/web` (`Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`), as #1589 and #1637 did.
 - **Mobile app.** No prices, plans or purchase links (App Review 3.1.1 / 3.1.3). The app shows status and emails the seller a link; uploading and reviewing happen on the web.
 - **Credentials.** Follow `AGENTS.md`: the gateway client secret lives in AWS Secrets Manager, is read by name, never logged or put in env files committed to Git.
@@ -137,7 +137,7 @@ Add to the request: `kind` (`ai` | `staff`) and AI states `reading` → `ready_t
 - **Cost:** caps above; per-run token budget; cost shown in the console from gateway usage.
 - **Copy:** pages carry "AI draft" until approved; the editor states they are a starting point, not legal advice.
 
-## Phases (post-launch)
+## Phases
 
 1. **Shared planner and apply.** Move CLI planner and apply into a shared package with a client interface (HTTP for the CLI, in-process for the API). CLI behaviour unchanged; its tests move with it.
 2. **AI catalogue.** Gateway client, read and map, preview state, steps 1, 2 and 4 in admin, emails, console states, dashboard entry, consent v2. Pages & SEO step hidden.

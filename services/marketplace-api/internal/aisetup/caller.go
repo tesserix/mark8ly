@@ -113,7 +113,7 @@ func (c *RouterCaller) UploadProductImage(ctx context.Context, productID, filena
 	}
 	target, _ := url.Parse(signed.URL)
 	target.RawQuery, target.ForceQuery = "", false
-	_, err = c.do(ctx, "POST", base, map[string]any{"storage_key": signed.StorageKey, "url": target.String(), "alt": "", "position": position, "media_type": "image"})
+	_, err = c.do(ctx, "POST", base, map[string]any{"storage_key": signed.StorageKey, "url": target.String(), "position": position, "media_type": "image"})
 	return err
 }
 

@@ -89,6 +89,7 @@ func aiRouter(repo *aiRepo, jobs *noJobs, enabled bool) *gin.Engine {
 	g.GET("", h.Get)
 	g.POST("/ai/start", h.StartAI)
 	g.PUT("/ai/plan", h.SavePlan)
+	g.PUT("/ai/pages", h.SavePages)
 	g.POST("/ai/create", h.CreateAI)
 	g.POST("/ai/ask-person", h.AskPerson)
 	g.POST("/ai/start-over", h.StartOver)
@@ -190,4 +191,20 @@ func TestAIAskPersonAndStartOverRoutes(t *testing.T) {
 	require.Equal(t, assistedonboarding.StatusRequested, got.Status)
 	require.Equal(t, assistedonboarding.KindStaff, got.Kind)
 	require.Nil(t, got.AI, "a staff request carries no AI state")
+}
+
+func TestAIPagesRoute(t *testing.T) {
+	repo := &aiRepo{req: assistedonboarding.Request{ID: "r1", TenantID: "t1", StoreID: "s1", Kind: assistedonboarding.KindAI,
+		Status: assistedonboarding.StatusReadyToCheck, AI: assistedonboarding.AIState{Plan: checkedPlan(), Pages: &assistedonboarding.PagesState{
+			Pages: []assistedonboarding.PageDraftItem{{Slug: "faq", Title: "FAQ", Body: "AI faq", Status: "draft", Source: "ai"}}}}}}
+	r := aiRouter(repo, &noJobs{}, true)
+
+	require.Equal(t, http.StatusBadRequest, call(r, "POST", "/stores/s1/assisted-onboarding/ai/create", ``).Code, "a page is still a draft")
+	require.Equal(t, http.StatusBadRequest, call(r, "PUT", "/stores/s1/assisted-onboarding/ai/pages", `{"pages":[{"slug":"careers","status":"approved"}]}`).Code)
+
+	rec := call(r, "PUT", "/stores/s1/assisted-onboarding/ai/pages", `{"pages":[{"slug":"faq","status":"approved","title":"Questions","body":"Edited"}]}`)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	got := aiBody(t, rec.Body.Bytes()).AI.Pages.Pages[0]
+	require.Equal(t, "Edited", got.Body)
+	require.Equal(t, http.StatusOK, call(r, "POST", "/stores/s1/assisted-onboarding/ai/create", ``).Code)
 }

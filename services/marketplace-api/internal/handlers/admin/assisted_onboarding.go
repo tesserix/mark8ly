@@ -244,6 +244,24 @@ func (h *AssistedOnboardingHandler) SavePlan(c *gin.Context) {
 	h.reply(c, req, err)
 }
 
+// SavePages handles PUT .../assisted-onboarding/ai/pages: approve, skip, edit or replace page drafts.
+func (h *AssistedOnboardingHandler) SavePages(c *gin.Context) {
+	var body struct {
+		Pages []assistedonboarding.PageDraftItem `json:"pages"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
+	if err := c.ShouldBindJSON(&body); err != nil {
+		RespondErr(c, apperrors.ValidationFailed("body", "invalid pages"), h.logger)
+		return
+	}
+	if !h.ai.Enabled() {
+		RespondErr(c, apperrors.NotFound("ai_setup"), h.logger)
+		return
+	}
+	req, err := h.ai.SavePages(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"), body.Pages)
+	h.reply(c, req, err)
+}
+
 // CreateAI handles POST .../assisted-onboarding/ai/create.
 func (h *AssistedOnboardingHandler) CreateAI(c *gin.Context) {
 	if !h.ai.Enabled() {

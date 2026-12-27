@@ -2,6 +2,7 @@ package aisetup
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -59,23 +60,23 @@ type Runner struct {
 	log     *slog.Logger
 	http    *http.Client
 	now     func() time.Time
-	pages   PageApplier
+	site    SiteReader
 }
 
-// PageApplier writes approved pages, footer links and SEO after the catalogue (phase 3); nil skips it.
-type PageApplier interface {
-	ApplyPages(ctx context.Context, c onboard.Caller, r assistedonboarding.Request) (*onboard.StepResult, *assistedonboarding.PagesState)
+// SiteReader reads a few pages of the seller's current website (Fetcher in production).
+type SiteReader interface {
+	FetchSite(ctx context.Context, url string) ([]Page, error)
 }
 
 func NewRunner(repo assistedonboarding.Repository, blobs Blobs, ai JSONer, callers func(assistedonboarding.Request) onboard.Caller, log *slog.Logger) *Runner {
-	return &Runner{repo: repo, blobs: blobs, ai: ai, callers: callers, log: log, now: time.Now,
+	return &Runner{repo: repo, blobs: blobs, ai: ai, callers: callers, log: log, now: time.Now, site: NewFetcher(),
 		http: &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
 func (r *Runner) WithJobs(j Jobs) *Runner                           { r.jobs = j; return r }
 func (r *Runner) WithMail(m assistedonboarding.OwnerMailer) *Runner { r.mail = m; return r }
 func (r *Runner) WithAlerts(a Alerts) *Runner                       { r.alerts = a; return r }
-func (r *Runner) WithPages(p PageApplier) *Runner                   { r.pages = p; return r }
+func (r *Runner) WithSite(s SiteReader) *Runner                     { r.site = s; return r }
 
 // Enabled reports whether AI runs can start (a gateway is configured).
 func (r *Runner) Enabled() bool { return r != nil && r.ai != nil }
@@ -251,7 +252,7 @@ func (r *Runner) read(ctx context.Context, id string) error {
 		return err
 	}
 	var sheets []SheetFile
-	var images []string
+	var images, docs []string
 	st := req.AI
 	st.NotImported, st.Notes, st.Error = nil, nil, ""
 	for _, f := range files {
@@ -260,6 +261,18 @@ func (r *Runner) read(ctx context.Context, id string) error {
 		}
 		if strings.HasPrefix(f.RelativePath, "images/") {
 			images = append(images, f.RelativePath)
+			continue
+		}
+		if strings.HasPrefix(f.RelativePath, "docs/") {
+			data, err := r.fetch(ctx, f.StorageKey, assistedonboarding.MaxDataFileBytes)
+			if err == nil {
+				var text string
+				if text, err = ExtractText(f.RelativePath, data); err == nil {
+					docs = append(docs, path.Base(f.RelativePath)+":\n"+text)
+					continue
+				}
+			}
+			st.NotImported = append(st.NotImported, Skipped{What: path.Base(f.RelativePath), Reason: "we could not read the text of this document", File: f.RelativePath})
 			continue
 		}
 		if !isData(f.RelativePath) {
@@ -315,6 +328,7 @@ func (r *Runner) read(ctx context.Context, id string) error {
 	st.Plan, st.Sources, st.Photos, st.Progress = &plan, res.Sources, photos, ""
 	st.Notes = res.Notes
 	st.NotImported = append(st.NotImported, res.NotImported...)
+	st.Pages = r.draftPages(ctx, req, &plan, docs, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency}, &st)
 	if ok, err := r.repo.UpdateAI(ctx, id, []string{assistedonboarding.StatusReading}, assistedonboarding.StatusReadyToCheck, st); err != nil || !ok {
 		return err
 	}
@@ -383,6 +397,9 @@ func (r *Runner) Create(ctx context.Context, tenantID, storeID string) (*assiste
 	if req.AI.Plan == nil || len(req.AI.Plan.Issues) > 0 {
 		return nil, apperrors.ValidationFailed("plan", "fix or skip every row that needs attention first")
 	}
+	if req.AI.Pages != nil && !req.AI.Pages.Decided() {
+		return nil, apperrors.ValidationFailed("pages", "approve or skip each page first")
+	}
 	st := req.AI
 	st.Progress, st.Error = "Creating your store", ""
 	ok, err := r.repo.UpdateAI(ctx, req.ID, []string{assistedonboarding.StatusReadyToCheck}, assistedonboarding.StatusCreating, st)
@@ -426,12 +443,10 @@ func (r *Runner) create(ctx context.Context, id string) error {
 	}
 	c := r.callers(*req)
 	report := onboard.Apply(ctx, c, &final, onboard.Options{Images: newPhotoFS(ctx, r, req.AI.Photos, keys)})
-	if r.pages != nil {
-		if step, pages := r.pages.ApplyPages(ctx, c, *req); step != nil {
-			report.Steps = append(report.Steps, step)
-			report.Failed += len(step.Failed)
-			st.Pages = pages
-		}
+	if st.Pages != nil && len(st.Pages.Pages) > 0 && report.Failed == 0 {
+		step := applyPages(ctx, c, st.Pages)
+		report.Steps = append(report.Steps, &step)
+		report.Failed += len(step.Failed)
 	}
 	st.Report, st.Progress = &report, ""
 	to := assistedonboarding.StatusCompleted
@@ -475,4 +490,130 @@ func check(p onboard.Plan) onboard.Plan {
 	}
 	p.Categories = kept
 	return p
+}
+
+// draftPages drafts store pages and SEO. It never fails the run: a problem leaves a note and
+// an empty draft, and the seller can write pages in Settings › Pages instead.
+func (r *Runner) draftPages(ctx context.Context, req *assistedonboarding.Request, plan *onboard.Plan, docs []string, store Store, st *assistedonboarding.AIState) *assistedonboarding.PagesState {
+	in := DraftInput{Store: store, Plan: plan, Docs: docs}
+	a := req.AI.About
+	for _, s := range []string{a.Description, a.ReturnsRule, a.Note} {
+		if s = strings.TrimSpace(s); s != "" {
+			in.Answers += s + "\n"
+		}
+	}
+	if a.SiteURL != "" && r.site != nil {
+		pages, err := r.site.FetchSite(ctx, a.SiteURL)
+		if err != nil {
+			st.Notes = append(st.Notes, "We could not read your website, so pages are drafted from your answers and documents only.")
+		}
+		in.Site = pages
+	}
+	c := r.callers(*req)
+	if raw, err := c.Call(ctx, "GET", "branding", nil); err == nil {
+		var b struct {
+			Email string `json:"support_email"`
+			Data  *struct {
+				Email string `json:"support_email"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(raw, &b)
+		if b.Data != nil {
+			b.Email = b.Data.Email
+		}
+		in.Contact.Email = b.Email
+	}
+	drafted, err := Draft(ctx, r.ai, in)
+	if err != nil {
+		r.log.Warn("aisetup: draft pages", "request_id", req.ID, "err", err)
+		return &assistedonboarding.PagesState{Error: "We could not draft your pages this time. You can write them in Settings › Pages."}
+	}
+	markExisting(ctx, c, drafted)
+	return drafted
+}
+
+// markExisting flags drafts the store already has (a page with the slug, or a return policy).
+func markExisting(ctx context.Context, c onboard.Caller, st *assistedonboarding.PagesState) {
+	have := map[string]bool{}
+	if raw, err := c.Call(ctx, "GET", "pages", nil); err == nil {
+		for _, row := range rowsOf(raw) {
+			var p struct{ Slug string }
+			if json.Unmarshal(row, &p) == nil {
+				have[p.Slug] = true
+			}
+		}
+	}
+	if raw, err := c.Call(ctx, "GET", "branding", nil); err == nil {
+		var b struct {
+			RP   string `json:"return_policy"`
+			Data *struct {
+				RP string `json:"return_policy"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(raw, &b)
+		if b.Data != nil {
+			b.RP = b.Data.RP
+		}
+		have["returns"] = strings.TrimSpace(b.RP) != ""
+	}
+	for i := range st.Pages {
+		st.Pages[i].Exists = have[st.Pages[i].Slug]
+	}
+}
+
+// SavePages stores the seller's page decisions and edits.
+func (r *Runner) SavePages(ctx context.Context, tenantID, storeID string, edits []assistedonboarding.PageDraftItem) (*assistedonboarding.Request, error) {
+	req, err := r.open(ctx, tenantID, storeID, assistedonboarding.StatusReadyToCheck)
+	if err != nil {
+		return nil, err
+	}
+	if req.AI.Pages == nil {
+		return nil, apperrors.ValidationFailed("pages", "there are no page drafts")
+	}
+	merged, err := mergePages(req.AI.Pages, edits)
+	if err != nil {
+		return nil, err
+	}
+	st := req.AI
+	st.Pages = merged
+	ok, err := r.repo.UpdateAI(ctx, req.ID, []string{assistedonboarding.StatusReadyToCheck}, assistedonboarding.StatusReadyToCheck, st)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, apperrors.InvalidTransition("assisted_onboarding", req.Status, assistedonboarding.StatusReadyToCheck)
+	}
+	return r.repo.GetByID(ctx, req.ID)
+}
+
+// mergePages applies the seller's edits to drafts by slug. The seller sets status, title,
+// body and replace; which pages exist, and where they came from, stay the server's.
+func mergePages(cur *assistedonboarding.PagesState, edits []assistedonboarding.PageDraftItem) (*assistedonboarding.PagesState, error) {
+	out := *cur
+	out.Pages = append([]assistedonboarding.PageDraftItem(nil), cur.Pages...)
+	idx := map[string]int{}
+	for i, p := range out.Pages {
+		idx[p.Slug] = i
+	}
+	for _, e := range edits {
+		i, ok := idx[e.Slug]
+		if !ok {
+			return nil, apperrors.ValidationFailed("pages", "unknown page "+e.Slug)
+		}
+		switch e.Status {
+		case assistedonboarding.PageDraft, assistedonboarding.PageApproved, assistedonboarding.PageSkipped:
+		default:
+			return nil, apperrors.ValidationFailed("pages", "page status must be draft, approved or skipped")
+		}
+		p := &out.Pages[i]
+		p.Status, p.Replace = e.Status, e.Replace
+		if e.Title != "" || e.Body != "" {
+			title, body := strings.TrimSpace(e.Title), strings.TrimSpace(e.Body)
+			if title == "" || body == "" || utf8.RuneCountInString(title) > maxPageTitle || utf8.RuneCountInString(body) > maxPageBody {
+				return nil, apperrors.ValidationFailed("pages", "each page needs a title (up to 60 characters) and text (up to 20,000)")
+			}
+			p.Title, p.Body = title, body
+		}
+	}
+	return &out, nil
 }

@@ -1,0 +1,170 @@
+package aisetup
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/mark8ly/marketplace-api/internal/assistedonboarding"
+	"github.com/mark8ly/onboard"
+)
+
+func TestDraftLengthsEnforced(t *testing.T) {
+	long := strings.Repeat("word ", 60)
+	out := `{"pages":[` +
+		`{"slug":"returns","title":"Returns","body":"## Returns\n**30 days**, unworn."},` +
+		`{"slug":"shipping","title":"` + long + `","body":"Ships in [your dispatch time]."},` +
+		`{"slug":"careers","title":"Jobs","body":"We are hiring"},` +
+		`{"slug":"faq","title":"FAQ","body":""}],` +
+		`"store_seo":{"title":"` + long + `","description":"` + long + `"},"notes":[]}`
+	seo := `{"products":[{"code":"tee","seo_title":"` + long + `","seo_description":"` + long + `"},{"code":"ghost","seo_title":"x","seo_description":"y"}]}`
+	ai := &fakeAI{answers: []string{out, seo}}
+	plan := &onboard.Plan{Products: []onboard.Product{{Code: "tee", Title: "Tee", Variants: []onboard.Variant{{SKU: "T", Price: "1"}}}}}
+	d, err := Draft(context.Background(), ai, DraftInput{Store: Store{Name: "Acme", Country: "AU", Currency: "AUD"}, Plan: plan, Contact: ContactInfo{Email: "hi@acme.example"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slugs := []string{}
+	for _, p := range d.Pages {
+		slugs = append(slugs, p.Slug)
+		if utf8.RuneCountInString(p.Title) > 60 {
+			t.Errorf("%s title too long: %d", p.Slug, utf8.RuneCountInString(p.Title))
+		}
+		if p.Status != assistedonboarding.PageDraft {
+			t.Errorf("%s starts as %q, want draft", p.Slug, p.Status)
+		}
+	}
+	if strings.Join(slugs, ",") != "returns,shipping,contact" {
+		t.Errorf("pages %v: unknown slugs and empty bodies dropped, contact added", slugs)
+	}
+	if strings.ContainsAny(d.Pages[0].Body, "#*") {
+		t.Errorf("returns is plain text (the storefront shows it as text): %q", d.Pages[0].Body)
+	}
+	if c := d.Pages[2]; c.Source != "store" || !strings.Contains(c.Body, "hi@acme.example") {
+		t.Errorf("contact is built from store details: %+v", c)
+	}
+	if n := utf8.RuneCountInString(d.StoreSEO.Title); n > 60 {
+		t.Errorf("store SEO title %d", n)
+	}
+	if n := utf8.RuneCountInString(d.StoreSEO.Description); n > 155 {
+		t.Errorf("store SEO description %d", n)
+	}
+	if s, ok := d.ProductSEO["tee"]; !ok || utf8.RuneCountInString(s.Title) > 60 || utf8.RuneCountInString(s.Description) > 155 {
+		t.Errorf("product SEO %+v", d.ProductSEO)
+	}
+	if _, ok := d.ProductSEO["ghost"]; ok {
+		t.Error("kept SEO for a product that is not in the plan")
+	}
+	if !strings.Contains(ai.prompts[0], "Australian Consumer Law") {
+		t.Error("country notes not given to the drafter")
+	}
+}
+
+// pagesStore is a fake shop for ApplyPages: it has a returns policy and an "about" page already.
+type pagesStore struct {
+	branding map[string]any
+	pages    map[string]string // slug -> id
+	calls    []string
+}
+
+func (s *pagesStore) Call(_ context.Context, method, rel string, payload any) (json.RawMessage, error) {
+	body, _ := json.Marshal(payload)
+	s.calls = append(s.calls, method+" "+rel+" "+string(body))
+	switch {
+	case method == "GET" && rel == "branding":
+		b, _ := json.Marshal(map[string]any{"data": s.branding})
+		return b, nil
+	case method == "GET" && strings.HasPrefix(rel, "pages"):
+		rows := []map[string]string{}
+		for slug, id := range s.pages {
+			rows = append(rows, map[string]string{"id": id, "slug": slug})
+		}
+		b, _ := json.Marshal(map[string]any{"data": rows})
+		return b, nil
+	case method == "GET" && strings.HasPrefix(rel, "products"):
+		return json.RawMessage(`{"data":[{"id":"p1","handle":"tee"},{"id":"p2","handle":"mug","seo_title":"Theirs"}]}`), nil
+	}
+	return json.RawMessage(`{"data":{"id":"new"}}`), nil
+}
+func (s *pagesStore) UploadProductImage(context.Context, string, string, []byte, string, int) error {
+	return nil
+}
+func (s *pagesStore) UploadBrandingAsset(context.Context, string, string, []byte, string) (string, error) {
+	return "", nil
+}
+
+func TestApplyPagesKeepsExisting(t *testing.T) {
+	s := &pagesStore{branding: map[string]any{"return_policy": "Our own policy", "footer_sections": []any{}}, pages: map[string]string{"about": "a1"}}
+	st := &assistedonboarding.PagesState{
+		Pages: []assistedonboarding.PageDraftItem{
+			{Slug: "returns", Title: "Returns", Body: "AI returns", Status: "approved", Exists: true},
+			{Slug: "about", Title: "About", Body: "AI about", Status: "approved", Exists: true},
+			{Slug: "shipping", Title: "Shipping", Body: "AI shipping", Status: "approved"},
+			{Slug: "faq", Title: "FAQ", Body: "AI faq", Status: "skipped"},
+		},
+		StoreSEO:   assistedonboarding.SEODraft{Title: "Acme", Description: "Bags"},
+		ProductSEO: map[string]assistedonboarding.SEODraft{"tee": {Title: "Tee", Description: "Soft"}, "mug": {Title: "Mug", Description: "Big"}},
+	}
+	step := applyPages(context.Background(), s, st)
+	all := strings.Join(s.calls, "\n")
+	if strings.Contains(all, "AI returns") || strings.Contains(all, "AI about") {
+		t.Errorf("overwrote the seller's own policy or page:\n%s", all)
+	}
+	if strings.Contains(all, "AI faq") {
+		t.Errorf("applied a skipped page:\n%s", all)
+	}
+	if !strings.Contains(all, `POST pages {"body":"AI shipping"`) {
+		t.Errorf("did not create the new page:\n%s", all)
+	}
+	if !strings.Contains(all, `"page_slug":"shipping"`) || strings.Contains(all, `"page_slug":"faq"`) {
+		t.Errorf("footer should link created pages only:\n%s", all)
+	}
+	if !strings.Contains(all, "PATCH products/p1") || strings.Contains(all, "PATCH products/p2") {
+		t.Errorf("product SEO only where the seller has none:\n%s", all)
+	}
+	if step.Created == 0 || step.Existing != 2 {
+		t.Errorf("step %+v: want created > 0 and 2 kept", step)
+	}
+
+	// Replace overwrites.
+	st.Pages[0].Replace, st.Pages[1].Replace = true, true
+	s.calls = nil
+	applyPages(context.Background(), s, st)
+	all = strings.Join(s.calls, "\n")
+	if !strings.Contains(all, "AI returns") || !strings.Contains(all, "PATCH pages/a1") {
+		t.Errorf("Replace did not overwrite:\n%s", all)
+	}
+}
+
+func TestMergePageEdits(t *testing.T) {
+	cur := &assistedonboarding.PagesState{Pages: []assistedonboarding.PageDraftItem{
+		{Slug: "returns", Title: "Returns", Body: "AI", Status: "draft", Exists: true, Source: "ai"},
+		{Slug: "faq", Title: "FAQ", Body: "AI faq", Status: "draft", Source: "ai"},
+	}}
+	got, err := mergePages(cur, []assistedonboarding.PageDraftItem{
+		{Slug: "returns", Title: "Our returns", Body: "Edited", Status: "approved", Replace: true, Exists: false, Source: "store"},
+		{Slug: "faq", Status: "skipped"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := got.Pages[0]
+	if r.Body != "Edited" || r.Title != "Our returns" || r.Status != "approved" || !r.Replace || !r.Exists || r.Source != "ai" {
+		t.Errorf("returns merged wrong: %+v (Exists and Source are the server's)", r)
+	}
+	if got.Pages[1].Status != "skipped" || got.Pages[1].Body != "AI faq" {
+		t.Errorf("faq: %+v", got.Pages[1])
+	}
+	for _, bad := range [][]assistedonboarding.PageDraftItem{
+		{{Slug: "careers", Status: "approved", Title: "x", Body: "y"}},
+		{{Slug: "faq", Status: "published"}},
+		{{Slug: "faq", Status: "approved", Title: "x", Body: strings.Repeat("a", 20_001)}},
+		{{Slug: "faq", Status: "approved", Title: "x", Body: "  "}},
+	} {
+		if _, err := mergePages(cur, bad); err == nil {
+			t.Errorf("accepted %+v", bad[0].Slug+"/"+bad[0].Status)
+		}
+	}
+}

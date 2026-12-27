@@ -62,5 +62,45 @@ type AIState struct {
 	Pages   *PagesState `json:"pages,omitempty"`
 }
 
-// PagesState holds the Pages & SEO drafts and the seller's decisions (phase 3).
-type PagesState struct{}
+// Page decisions.
+const (
+	PageDraft    = "draft"
+	PageApproved = "approved"
+	PageSkipped  = "skipped"
+)
+
+// PageDraftItem is one store page: an AI draft (or, for contact, built from store details).
+type PageDraftItem struct {
+	Slug   string `json:"slug"`
+	Title  string `json:"title"`
+	Body   string `json:"body"`
+	Status string `json:"status"`
+	// Exists: the store already has this page (or a return policy); it is kept unless Replace.
+	Exists  bool   `json:"exists,omitempty"`
+	Replace bool   `json:"replace,omitempty"`
+	Source  string `json:"source"` // "ai" or "store"
+}
+
+// SEODraft is a search title (≤ 60) and description (≤ 155).
+type SEODraft struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+// PagesState holds the Pages & SEO drafts and the seller's decisions.
+type PagesState struct {
+	Pages      []PageDraftItem     `json:"pages"`
+	StoreSEO   SEODraft            `json:"store_seo"`
+	ProductSEO map[string]SEODraft `json:"product_seo,omitempty"`
+	Error      string              `json:"error,omitempty"`
+}
+
+// Decided reports whether every page is approved or skipped.
+func (p *PagesState) Decided() bool {
+	for _, pg := range p.Pages {
+		if pg.Status != PageApproved && pg.Status != PageSkipped {
+			return false
+		}
+	}
+	return true
+}

@@ -300,14 +300,14 @@ func (r *Runner) read(ctx context.Context, id string) error {
 		r.fail(ctx, id, assistedonboarding.StatusReading, friendly(err))
 		return nil
 	}
-	plan := onboard.Validate(res.Plan)
+	plan := res.Plan
 	if len(plan.Products) > assistedonboarding.MaxProducts {
 		for _, p := range plan.Products[assistedonboarding.MaxProducts:] {
 			st.NotImported = append(st.NotImported, Skipped{What: p.Title, Reason: "one setup imports up to 500 products"})
 		}
 		plan.Products = plan.Products[:assistedonboarding.MaxProducts]
-		plan = onboard.Validate(plan)
 	}
+	plan = check(plan)
 	photos, unmatched := MatchPhotos(images, plan)
 	for _, p := range unmatched {
 		st.NotImported = append(st.NotImported, Skipped{What: path.Base(p), Reason: "no product with this file or folder name", File: p})
@@ -352,7 +352,7 @@ func (r *Runner) SavePlan(ctx context.Context, tenantID, storeID string, p onboa
 	if len(p.Products) > assistedonboarding.MaxProducts {
 		return nil, apperrors.ValidationFailed("products", "one setup imports up to 500 products")
 	}
-	checked := onboard.Validate(p)
+	checked := check(p)
 	st := req.AI
 	st.Plan = &checked
 	keep := map[string]bool{}
@@ -417,9 +417,15 @@ func (r *Runner) create(ctx context.Context, id string) error {
 			keys[f.RelativePath] = f.StorageKey
 		}
 	}
-	c := r.callers(*req)
-	report := onboard.Apply(ctx, c, req.AI.Plan, onboard.Options{Images: newPhotoFS(ctx, r, req.AI.Photos, keys)})
 	st := req.AI
+	final := onboard.Validate(*req.AI.Plan)
+	if len(final.Issues) > 0 {
+		st.Progress, st.Error = "", "Some rows still need your attention. Fix or skip them, then create again."
+		_, err := r.repo.UpdateAI(ctx, id, []string{assistedonboarding.StatusCreating}, assistedonboarding.StatusReadyToCheck, st)
+		return err
+	}
+	c := r.callers(*req)
+	report := onboard.Apply(ctx, c, &final, onboard.Options{Images: newPhotoFS(ctx, r, req.AI.Photos, keys)})
 	if r.pages != nil {
 		if step, pages := r.pages.ApplyPages(ctx, c, *req); step != nil {
 			report.Steps = append(report.Steps, step)
@@ -443,4 +449,30 @@ func (r *Runner) create(ctx context.Context, id string) error {
 		r.alerts.Alert(ctx, *req, st.Error)
 	}
 	return nil
+}
+
+// check attaches the workbook rules' issues to the plan without dropping any row, so the
+// seller can fix each one in place, and drops categories no product uses (keeping parents).
+// Create runs onboard.Validate again and applies its result.
+func check(p onboard.Plan) onboard.Plan {
+	v := onboard.Validate(p)
+	p.Issues, p.Warnings = v.Issues, v.Warnings
+	used := map[string]bool{}
+	parent := map[string]string{}
+	for _, c := range p.Categories {
+		parent[c.Code] = c.Parent
+	}
+	for _, pr := range p.Products {
+		for c := pr.Category; c != "" && !used[c]; c = parent[c] {
+			used[c] = true
+		}
+	}
+	kept := p.Categories[:0:0]
+	for _, c := range p.Categories {
+		if used[c.Code] {
+			kept = append(kept, c)
+		}
+	}
+	p.Categories = kept
+	return p
 }

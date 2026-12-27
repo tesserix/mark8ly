@@ -253,15 +253,20 @@ func (m *merger) add(c aiChunk, files []SheetFile, byLabel map[string]int, res *
 			case !ok:
 				res.NotImported = append(res.NotImported, Skipped{What: what, Reason: "it points at a row that is not in your files"})
 				continue
-			case !hasMoney(row, v.Price):
-				res.NotImported = append(res.NotImported, Skipped{What: what, Reason: "price " + v.Price + " is not in that row"})
-				continue
 			case v.SKU != "" && !hasText(row, v.SKU):
 				res.NotImported = append(res.NotImported, Skipped{What: what, Reason: "SKU " + v.SKU + " is not in that row"})
 				continue
-			case (v.Compare != "" && !hasMoney(row, v.Compare)) || (v.Cost != "" && !hasMoney(row, v.Cost)):
-				v.Compare, v.Cost = keepIf(hasMoney(row, v.Compare), v.Compare), keepIf(hasMoney(row, v.Cost), v.Cost)
 			}
+			// A price we cannot find in the row is never imported; the row stays with the price blank for the seller.
+			if !hasMoney(row, v.Price) {
+				if v.Price == "" {
+					res.Notes = append(res.Notes, what+": no price in your file, enter it below")
+				} else {
+					res.Notes = append(res.Notes, what+": price "+v.Price+" is not in your file, so we left it blank")
+				}
+				v.Price = ""
+			}
+			v.Compare, v.Cost = keepIf(hasMoney(row, v.Compare), v.Compare), keepIf(hasMoney(row, v.Cost), v.Cost)
 			if _, seen := res.Sources[p.Code]; !seen {
 				i := byLabel[v.Sheet]
 				res.Sources[p.Code] = Source{File: files[i].File, Sheet: files[i].Sheet, Row: v.Row}

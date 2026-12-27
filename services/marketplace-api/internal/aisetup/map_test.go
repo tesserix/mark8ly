@@ -89,13 +89,14 @@ func TestMapRejectsInventedPrice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(res.Plan.Products[0].Variants); n != 0 {
-		t.Errorf("kept %d invented variants", n)
+	// The invented price is never kept: the row stays, price blank, for the seller to fill in.
+	if v := res.Plan.Products[0].Variants; len(v) != 1 || v[0].Price != "" {
+		t.Errorf("want one variant with a blank price, got %+v", v)
 	}
 	if len(res.Plan.Stock) != 0 {
 		t.Errorf("kept a quantity that is not in the row: %+v", res.Plan.Stock)
 	}
-	text := ""
+	text := strings.Join(res.Notes, "|") + "|"
 	for _, s := range res.NotImported {
 		text += s.What + ": " + s.Reason + "|"
 	}

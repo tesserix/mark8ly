@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock: AI assisted setup, other screens</title>
+<style>
+  :root{--bg:#f6f7f9;--line:#e4e7ec;--ink:#101828;--ink2:#475467;--ink3:#98a2b3;--brand:#4f46e5;--brand-soft:#eef2ff;--ok:#067647;--ok-soft:#ecfdf3;--warn:#b54708;--warn-soft:#fffaeb;--bad:#b42318;--bad-soft:#fef3f2;--r:10px}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:var(--ink);background:var(--bg)}
+  .banner{background:#101828;color:#fff;padding:8px 20px;font-size:13px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .banner b{color:#c7d2fe} .banner a{color:#c7d2fe}
+  .switch{display:flex;gap:6px;padding:12px 20px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .switch button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink2)}
+  .switch button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .screen{display:none;padding:24px} .screen.on{display:block}
+  .cap{max-width:1100px;margin:0 auto 14px;color:var(--ink2);font-size:13px;background:#fff;border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:8px;padding:10px 14px}
+  .frame{max-width:1100px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 8px 30px rgba(16,24,40,.06)}
+  .chrome{height:34px;background:#f2f4f7;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:0 12px}
+  .chrome i{width:10px;height:10px;border-radius:50%;background:#d0d5dd;display:inline-block}
+  .chrome span{margin-left:12px;background:#fff;border-radius:6px;padding:2px 12px;font-size:12px;color:var(--ink2);flex:1;max-width:420px}
+  .admin{display:grid;grid-template-columns:200px 1fr;min-height:560px}
+  .admin nav{border-right:1px solid var(--line);padding:14px 10px}
+  .admin nav b{display:block;padding:2px 8px 12px;font-size:16px}
+  .admin nav a{display:block;padding:6px 10px;border-radius:8px;color:var(--ink2);font-size:13px;text-decoration:none}
+  .admin nav a.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .admin nav .g{font-size:11px;text-transform:uppercase;color:var(--ink3);padding:12px 10px 4px;letter-spacing:.04em}
+  .admin main{padding:24px 28px;background:var(--bg)}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:0 0 4px}
+  .muted{color:var(--ink2)} .tiny{font-size:12px;color:var(--ink3)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .btn{border:0;border-radius:8px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit}
+  .btn.p{background:var(--brand);color:#fff} .btn.g{background:#fff;border:1px solid var(--line);color:var(--ink)}
+  .pill{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600;white-space:nowrap}
+  .pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.w{background:var(--warn-soft);color:var(--warn)} .pill.ai{background:var(--brand-soft);color:var(--brand)} .pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.n{background:#f2f4f7;color:var(--ink2)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-weight:600;color:var(--ink2);font-size:12px;padding:8px;border-bottom:1px solid var(--line);background:#fafbfc}
+  td{padding:9px 8px;border-bottom:1px solid #f2f4f7;vertical-align:top}
+  .check li{margin:6px 0} .check{padding-left:0;list-style:none}
+  .check li:before{content:"○";margin-right:8px;color:var(--ink3)} .check li.d:before{content:"✓";color:var(--ok);font-weight:700}
+  .hero-card{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:0}
+  .hero-card .muted{color:#e0e7ff}
+  .hero-card .btn{background:#fff;color:var(--brand)}
+  /* phone */
+  .phones{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+  .phone{width:300px;height:620px;border:10px solid #101828;border-radius:40px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+  .phone .top{height:28px;display:flex;justify-content:center;align-items:center;font-size:11px;font-weight:600}
+  .phone .body{flex:1;overflow:auto;padding:12px 14px;background:#f6f7f9}
+  .phone .tabbar{height:56px;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font-size:10px;color:var(--ink3);background:#fff}
+  .phone .tabbar .on{color:var(--brand);font-weight:600}
+  /* email */
+  .mail{max-width:620px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .mail .hd{padding:14px 20px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink2)}
+  .mail .bd{padding:28px 32px}
+  .mail .stat{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+  .mail .stat div{flex:1;min-width:110px;background:#f9fafb;border-radius:8px;padding:10px}
+  .mail .stat b{font-size:20px;display:block}
+  /* storefront */
+  .sf header{display:flex;justify-content:space-between;align-items:center;padding:16px 28px;border-bottom:1px solid var(--line)}
+  .sf header b{font-family:Georgia,serif;font-size:22px;letter-spacing:.02em}
+  .sf header nav a{margin-left:18px;color:var(--ink2);font-size:13px;text-decoration:none}
+  .sf .page{max-width:720px;margin:0 auto;padding:36px 28px}
+  .sf .page h1{font-family:Georgia,serif;font-size:30px}
+  .sf footer{background:#0f2a3a;color:#cfe3ee;padding:28px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:20px;font-size:13px}
+  .sf footer b{color:#fff;display:block;margin-bottom:8px}
+  .sf footer a{display:block;color:#cfe3ee;text-decoration:none;margin:4px 0}
+  .sf footer a.new{position:relative}
+  .sf footer a.new:after{content:"AI-drafted, seller approved";font-size:10px;background:#4f46e5;color:#fff;border-radius:99px;padding:1px 6px;margin-left:6px}
+  .serp{max-width:640px;margin:24px auto;background:#fff;padding:18px 22px;border:1px solid var(--line);border-radius:12px}
+  .serp .t{color:#1a0dab;font-size:18px} .serp .u{color:#006621;font-size:13px} .serp .d{color:#4d5156;font-size:13px}
+  .serp .rich{font-size:12px;color:#70757a;margin-top:2px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:1100px;margin:0 auto}
+  .tag{font-size:11px;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+</style>
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap" rel="stylesheet">
+<style id="mark8ly-theme">
+/* Mark8ly admin tokens (packages/ui/src/styles/mark8ly-tokens.css) */
+:root{--paper-50:#FDFCF8;--paper-100:#FAF8F2;--paper-200:#F7F6F2;--paper-300:#ECEAE3;--ink-900:#0E0E0C;--ink-600:#45433E;--ink-400:#7A766E;--ink-100:#E2DFD6;--moss-700:#2D4A2B;--moss-100:#E8EEE2;--moss-50:#F3F6EF;--danger:#8B2E20;--warning:#B5751F;
+ --bg:var(--paper-200);--card:#fff;--line:var(--paper-300);--ink:var(--ink-900);--ink2:var(--ink-600);--ink3:var(--ink-400);
+ --brand:var(--moss-700);--brand-soft:var(--moss-50);--ok:var(--moss-700);--ok-soft:rgba(45,74,43,.10);--warn:var(--warning);--warn-soft:rgba(181,117,31,.10);--bad:var(--danger);--bad-soft:rgba(139,46,32,.10);--r:12px}
+body{font-family:"Source Sans 3",-apple-system,sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--ink)}
+h1,h2,.stat b,.mail h1,.serif{font-family:"Source Serif 4",Georgia,serif;font-weight:500;letter-spacing:-.01em}
+main h1,.admin main h1{font-size:30px;line-height:1.1;margin:6px 0 10px}
+h2{font-size:18px}
+.eyebrow{display:inline-block;font-size:12px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3)}
+.sub,.muted{color:var(--ink2)}
+a{color:var(--moss-700)}
+/* sidebar: quiet paper rail, ink text, moss accent on active row */
+nav{background:#fff!important;border-right:1px solid var(--line)!important}
+nav .logo,.admin nav b{font-family:"Source Serif 4",serif;font-weight:500;font-size:20px!important;letter-spacing:-.01em}
+nav a,.admin nav a{color:var(--ink2)!important;border-radius:6px!important}
+nav a.on,.admin nav a.on{background:var(--paper-100)!important;color:var(--ink)!important;font-weight:500!important;box-shadow:inset 2px 0 0 var(--moss-700)}
+nav .grp,.admin nav .g{letter-spacing:.16em!important;color:var(--ink3)!important}
+/* cards: white, subtle paper border, rounded-lg */
+.card,.stat,.frame,.mail,.serp{border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:none!important}
+/* buttons: primary ink, hover moss; secondary bordered */
+.btn{border-radius:8px!important;font-weight:500!important;font-family:inherit;transition:background-color .15s}
+.btn.p{background:var(--ink-900)!important;color:var(--paper-50)!important}
+.btn.p:hover:not(:disabled){background:var(--moss-700)!important}
+.btn.p:disabled{opacity:.4}
+.btn.g{background:#fff!important;border:1px solid var(--line)!important;color:var(--ink)!important}
+.btn.g:hover{background:rgba(14,14,12,.05)!important}
+.btn.link{color:var(--moss-700)!important;text-decoration:underline}
+/* StatusBadge: rounded-full, text-xs, dot */
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px!important;padding:2px 10px!important;font-size:12px!important;font-weight:500!important}
+.pill:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.pill.ok{background:rgba(45,74,43,.10)!important;color:var(--moss-700)!important}
+.pill.w{background:rgba(181,117,31,.10)!important;color:var(--warning)!important}
+.pill.bad{background:rgba(139,46,32,.10)!important;color:var(--danger)!important}
+.pill.ai,.pill.n{background:rgba(14,14,12,.05)!important;color:var(--ink2)!important}
+.pill.ai:before{background:none;content:"✦";width:auto;height:auto;font-size:10px}
+/* tables: text-sm, h-14 rows, ink/5 dividers */
+table{font-size:14px}
+th{background:transparent!important;color:var(--ink3)!important;font-weight:500!important;font-size:12px!important;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid rgba(14,14,12,.08)!important;padding:10px 12px!important}
+td{border-bottom:1px solid rgba(14,14,12,.05)!important;padding:12px!important}
+tr:hover td{background:rgba(14,14,12,.03)}
+tr.attn td{background:rgba(181,117,31,.06)!important}
+.note{color:var(--warning)!important}
+.thumb{border-radius:4px!important;border:1px solid rgba(14,14,12,.10);background:linear-gradient(135deg,#E8EEE2,#ECEAE3)!important}
+.thumb.none{background:var(--paper-200)!important;border:1px dashed var(--ink-100)!important}
+input.cell,select.cell{border:1px solid var(--warning)!important;border-radius:4px!important}
+/* progress steps: same as AssistedSetupClient Progress (✓ done, ● current, ○ next) */
+.steps{gap:28px!important;margin-bottom:28px!important}
+.step{flex:none!important;border:0!important;background:none!important;padding:0!important;font-size:14px!important;color:var(--ink3)!important}
+.step .n{display:none!important}
+.step:before{content:"○ ";margin-right:2px}
+.step.on{color:var(--ink)!important;font-weight:500}
+.step.on:before{content:"● "}
+.step.done{color:var(--ink2)!important}
+.step.done:before{content:"✓ "}
+.progress{background:var(--paper-300)!important;height:6px!important}
+.progress i{background:var(--moss-700)!important}
+.log li.done:before{color:var(--moss-700)!important}
+.log li.run:before{color:var(--ink)!important}
+.tab.on{color:var(--ink)!important;border-color:var(--ink-900)!important;font-weight:500!important}
+.tab .ct.w{background:rgba(181,117,31,.10)!important;color:var(--warning)!important}
+.tab .ct{background:rgba(14,14,12,.05)!important}
+.drop{border:1px dashed var(--ink-100)!important;background:var(--paper-100)!important;border-radius:12px!important}
+.drop:hover{border-color:var(--moss-700)!important;background:var(--moss-50)!important}
+.chip{background:rgba(14,14,12,.05)!important}
+label.consent{background:var(--paper-100)!important;border-radius:8px}
+.retention{border:1px solid var(--line);background:rgba(45,74,43,.05);border-radius:8px;padding:14px 16px;font-size:14px;margin-bottom:16px}
+.success .big{background:rgba(45,74,43,.10)!important;color:var(--moss-700)!important}
+.stat[style*="warn-soft"]{background:rgba(181,117,31,.06)!important;border-color:rgba(181,117,31,.3)!important}
+/* screens page */
+.switch button.on{background:var(--ink-900)!important;border-color:var(--ink-900)!important}
+.cap{border-left-color:var(--moss-700)!important}
+.hero-card{background:var(--moss-50)!important;border:1px solid var(--moss-100)!important;color:var(--ink)!important}
+.hero-card h2{color:var(--ink)!important}
+.hero-card .muted{color:var(--ink2)!important}
+.hero-card .btn{background:var(--ink-900)!important;color:var(--paper-50)!important}
+.check li.d:before{color:var(--moss-700)!important}
+.phone .tabbar .on{color:var(--ink)!important}
+.phone .body{background:var(--paper-200)!important}
+.mail .stat div{background:var(--paper-100)!important}
+.sf footer a.new:after{background:var(--moss-700)!important}
+aside{background:#1C1B19!important}
+aside .flow div.on:before{background:#A8BAA0!important;box-shadow:0 0 0 4px rgba(168,186,160,.2)!important}
+aside pre{color:#CFDAC8!important}
+</style>
+</head>
+<body>
+<div class="banner"><span><b>MOCK</b>: screens around AI assisted setup. Demo data, nothing real.</span><a href="index.html">← Back to the setup flow</a></div>
+<div class="switch" id="sw">
+  <button data-s="entry" class="on">1. Where sellers find it</button>
+  <button data-s="mobile">2. Mobile app</button>
+  <button data-s="email">3. "Your store is ready" email</button>
+  <button data-s="store">4. Storefront result</button>
+  <button data-s="seo">5. In Google</button>
+  <button data-s="pages">6. Pages later</button>
+  <button data-s="staff">7. Staff console</button>
+</div>
+
+<!-- 1 ENTRY -->
+<section class="screen on" id="entry">
+  <div class="cap"><b>Dashboard, new store with no products.</b> The setup checklist puts "Set up from your files" first. The old "Ask us to set it up" link now leads to the AI flow; "a person" is the fallback on that page.</div>
+  <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>bondi-admin.mark8ly.app/dashboard</span></div>
+  <div class="admin">
+    <nav><b>mark8ly</b><a class="on">Dashboard</a><a>Orders</a><a>Products</a><a>Customers</a><div class="g">Support</div><a>Assisted setup</a><a>Help centre</a><div class="g">Settings</div><a>Store</a><a>Payments</a><a>Shipping</a><a>Pages</a></nav>
+    <main>
+      <h1>Welcome, The Bondi Store</h1><p class="muted" style="margin:0 0 16px">Your 90-day trial has started. Let's get your shop ready.</p>
+      <div class="card hero-card">
+        <div style="display:flex;justify-content:space-between;gap:20px;align-items:center">
+          <div><h2 style="font-size:18px;color:#fff">Already selling somewhere? Bring it all over in minutes.</h2>
+          <p class="muted" style="margin:4px 0 0">Upload a Shopify, Etsy or WooCommerce export, or any spreadsheet and your photos. We'll create your products, store pages and SEO. You check everything first.</p></div>
+          <button class="btn" onclick="location.href='index.html'">Set up from your files</button>
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="card"><h2>Setup checklist</h2><ul class="check">
+          <li>Add products <span class="tiny">(or set up from files)</span></li><li>Store pages &amp; policies</li><li>Connect payments</li><li>Set up shipping</li><li>Choose your theme</li></ul></div>
+        <div class="card"><h2>Add products one by one</h2><p class="muted">Prefer to start small? Add your first product by hand.</p><button class="btn g">Add a product</button></div>
+        <div class="card"><h2>Rather we did it?</h2><p class="muted">Send your files to our team and we'll set it up for you, usually in 2–3 working days.</p><button class="btn g">Ask a person</button></div>
+      </div>
+    </main>
+  </div></div>
+</section>
+
+<!-- 2 MOBILE -->
+<section class="screen" id="mobile">
+  <div class="cap"><b>Merchant app (iOS / Android).</b> The app only shows status and opens the web page; uploading folders and reviewing 40 products is a desktop job. No prices or plans shown, so App Review 3.1.3 is unaffected.</div>
+  <div class="phones">
+    <div class="phone"><div class="top">9:41</div><div class="body">
+      <div style="font-weight:700;font-size:18px;margin:4px 0 10px">Products</div>
+      <div class="card" style="text-align:center;padding:22px 14px"><div style="font-size:30px">📦</div><h2>No products yet</h2><p class="muted" style="font-size:13px">Have a spreadsheet or another shop? Set up from your files on a computer.</p>
+      <button class="btn p" style="width:100%">Email me the link</button><div class="tiny" style="margin-top:8px">or add one product here</div></div>
+    </div><div class="tabbar"><span>Home</span><span>Orders</span><span class="on">Products</span><span>Customers</span><span>More</span></div></div>
+    <div class="phone"><div class="top">9:41</div><div class="body">
+      <div style="font-weight:700;font-size:18px;margin:4px 0 10px">Home</div>
+      <div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between"><h2>Setting up from your files</h2><span class="pill ai">Ready to check</span></div>
+      <p class="muted" style="font-size:13px;margin:6px 0">42 products found, 4 need your attention. 6 store pages drafted.</p>
+      <div style="height:6px;background:#f2f4f7;border-radius:9px"><div style="width:66%;height:100%;background:var(--brand);border-radius:9px"></div></div>
+      <div class="tiny" style="margin-top:6px">Step 2 of 4 · continue on a computer</div></div>
+      <div class="card" style="padding:14px"><h2>Today</h2><p class="muted" style="font-size:13px;margin:0">No orders yet</p></div>
+    </div><div class="tabbar"><span class="on">Home</span><span>Orders</span><span>Products</span><span>Customers</span><span>More</span></div></div>
+  </div>
+</section>
+
+<!-- 3 EMAIL -->
+<section class="screen" id="email">
+  <div class="cap"><b>Two emails:</b> "ready to check" when the AI finishes (the seller may have left the page) and this one after Create. Sent through the existing merchant mail, same as today's "ready for review".</div>
+  <div class="mail">
+    <div class="hd"><b>From:</b> Mark8ly &lt;hello@mark8ly.com&gt;<br><b>Subject:</b> Your store is set up: 41 products, 7 pages</div>
+    <div class="bd">
+      <div style="font-weight:700;font-size:18px;margin-bottom:10px">mark8ly</div>
+      <h1>The Bondi Store is set up</h1>
+      <p class="muted">We created everything you checked. Here's what's in your store now:</p>
+      <div class="stat"><div><b>41</b><span class="tiny">products</span></div><div><b>96</b><span class="tiny">variants</span></div><div><b>143</b><span class="tiny">photos</span></div><div><b>7</b><span class="tiny">store pages</span></div></div>
+      <p class="muted"><b>Two things only you can do:</b></p>
+      <ol class="muted"><li>Connect payments so customers can pay you</li><li>Set up shipping rates or connect a carrier</li></ol>
+      <p><button class="btn p">Open my store admin</button></p>
+      <p class="tiny">Your uploaded files will be deleted on 26 January 2027. Store pages were drafted with AI and approved by you; you can change them any time in Settings › Pages.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 STOREFRONT -->
+<section class="screen" id="store">
+  <div class="cap"><b>What shoppers see.</b> The approved pages are live and linked in the footer. Badges here only mark which links the setup created; shoppers don't see them.</div>
+  <div class="frame sf"><div class="chrome"><i></i><i></i><i></i><span>bondi.mark8ly.app/pages/returns</span></div>
+    <header><b>THE BONDI STORE</b><nav><a>Shop</a><a>Linen</a><a>Beach</a><a>Home</a><a>About</a><a>🛒 0</a></nav></header>
+    <div class="page">
+      <div class="tiny">Home › Returns &amp; refunds</div>
+      <h1>Returns &amp; refunds</h1>
+      <p><b>30-day returns.</b> Changed your mind? Send unworn items back with tags on within 30 days of delivery for a refund to your original payment method.</p>
+      <p><b>Faulty or not as described?</b> Under the Australian Consumer Law you're entitled to a repair, replacement or refund. Email hello@bondistore.com.au with your order number and a photo.</p>
+      <p>Return shipping is free for faulty items. For change-of-mind returns it's A$9.95, taken from your refund.</p>
+      <p class="tiny">Last updated 27 December 2026</p>
+    </div>
+    <footer>
+      <div><b>The Bondi Store</b>Small family shop in Bondi since 2016. Beachwear, linen and homewares made in Australia.</div>
+      <div><b>Shop</b><a>Linen</a><a>Beach</a><a>Home</a><a>Gift ideas</a></div>
+      <div><b>Help</b><a class="new">Shipping</a><a class="new">Returns &amp; refunds</a><a class="new">FAQ</a><a>Contact</a></div>
+      <div><b>About</b><a class="new">Our story</a><a class="new">Privacy</a><a class="new">Terms of sale</a></div>
+    </footer>
+  </div>
+</section>
+
+<!-- 5 SEO -->
+<section class="screen" id="seo">
+  <div class="cap"><b>In Google, a few weeks later.</b> Titles and descriptions from the setup, product structured data (price, stock, rating) and a sitemap so Google finds every product.</div>
+  <div class="serp">
+    <div class="tiny">bondi.mark8ly.app</div>
+    <div class="t">The Bondi Store | Beachwear, Linen &amp; Homewares Made in Australia</div>
+    <div class="d">Family-run since 2016. Linen shirts, beach towels, bucket hats and coastal homewares, shipped Australia-wide from Bondi.</div>
+  </div>
+  <div class="serp">
+    <div class="tiny">bondi.mark8ly.app › products › tamarama-linen-shirt</div>
+    <div class="t">Tamarama Linen Shirt, Relaxed Fit | The Bondi Store</div>
+    <div class="rich">A$89.00 · In stock · ★★★★★ 4.8 (12)</div>
+    <div class="d">Breathable French linen shirt for warm days. Relaxed fit, S–XL. Free returns within 30 days.</div>
+  </div>
+  <div class="serp">
+    <div class="tiny">Google Images</div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <div style="width:110px;height:110px;border-radius:8px;background:linear-gradient(135deg,#e0e7ff,#fce7f3)"></div>
+      <div style="font-size:13px" class="muted"><b>alt:</b> "Tamarama linen shirt in sand, front view on a hanger"<br><br>Alt text was written for all 143 photos, which also helps shoppers using screen readers.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 PAGES LATER -->
+<section class="screen" id="pages">
+  <div class="cap"><b>Settings › Pages, any time later.</b> Sellers edit pages, add their own and ask AI to rewrite one. A policy page shows a warning if the country template it was drafted from has changed.</div>
+  <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>bondi-admin.mark8ly.app/settings/pages</span></div>
+  <div class="admin">
+    <nav><b>mark8ly</b><a>Dashboard</a><a>Orders</a><a>Products</a><a>Customers</a><div class="g">Settings</div><a>Store</a><a>Payments</a><a>Shipping</a><a class="on">Pages</a><a>SEO</a><a>Themes</a></nav>
+    <main>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><div><h1>Pages</h1><p class="muted" style="margin:0">Shown in your store's footer and menu.</p></div><span><button class="btn g">✨ Draft a page with AI</button> <button class="btn p">Add page</button></span></div>
+      <div class="card" style="padding:6px 8px">
+      <table>
+        <thead><tr><th>Page</th><th>Footer column</th><th>Status</th><th>Last edited</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><b>Returns &amp; refunds</b><div class="tiny">/pages/returns</div></td><td>Help</td><td><span class="pill ok">Live</span></td><td>27 Dec · by you</td><td><button class="btn g">Edit</button></td></tr>
+          <tr><td><b>Shipping</b><div class="tiny">/pages/shipping</div></td><td>Help</td><td><span class="pill ok">Live</span> <span class="pill w">Mentions carriers; you haven't set up shipping yet</span></td><td>27 Dec · AI draft, approved</td><td><button class="btn g">Edit</button></td></tr>
+          <tr><td><b>FAQ</b><div class="tiny">/pages/faq</div></td><td>Help</td><td><span class="pill ok">Live</span></td><td>27 Dec · AI draft, approved</td><td><button class="btn g">Edit</button></td></tr>
+          <tr><td><b>Our story</b><div class="tiny">/pages/about</div></td><td>About</td><td><span class="pill ok">Live</span></td><td>27 Dec · by you</td><td><button class="btn g">Edit</button></td></tr>
+          <tr><td><b>Privacy</b><div class="tiny">/pages/privacy</div></td><td>About</td><td><span class="pill ok">Live</span></td><td>27 Dec · AI draft, approved</td><td><button class="btn g">Edit</button></td></tr>
+          <tr><td><b>Terms of sale</b><div class="tiny">/pages/terms</div></td><td>About</td><td><span class="pill ok">Live</span></td><td>27 Dec · AI draft, approved</td><td><button class="btn g">Edit</button></td></tr>
+          <tr><td><b>Wholesale enquiries</b><div class="tiny">/pages/wholesale</div></td><td>-</td><td><span class="pill n">Draft</span></td><td>2 Jan · by you</td><td><button class="btn g">Edit</button></td></tr>
+        </tbody>
+      </table></div>
+      <div class="card"><h2>SEO</h2><p class="muted" style="margin:0 0 8px">41 of 41 products have a search title and description · 143 of 143 photos have alt text · sitemap submitted</p><button class="btn g">✨ Write SEO for products missing it</button></div>
+    </main>
+  </div></div>
+</section>
+
+<!-- 7 STAFF -->
+<section class="screen" id="staff">
+  <div class="cap"><b>Tesserix console › Mark8ly › Onboarding assistance.</b> The queue now holds only "ask a person" requests and AI runs that failed or were abandoned. Staff see counts and errors, not the seller's data, until a request is handed to them.</div>
+  <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>console.tesserix.app/mark8ly/onboarding-assistance</span></div>
+  <div style="padding:22px 26px;background:var(--bg);min-height:480px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h1>Onboarding assistance</h1><span class="tiny">Production ▾</span></div>
+    <div class="grid3" style="grid-template-columns:repeat(4,1fr);margin:14px 0">
+      <div class="card"><div class="tiny">AI setups this week</div><b style="font-size:22px">37</b></div>
+      <div class="card"><div class="tiny">Completed without staff</div><b style="font-size:22px">33 <span class="tiny">(89%)</span></b></div>
+      <div class="card"><div class="tiny">Asked for a person</div><b style="font-size:22px">2</b></div>
+      <div class="card"><div class="tiny">AI cost this week</div><b style="font-size:22px">US$4.12</b><div class="tiny">≈ US$0.11 per store</div></div>
+    </div>
+    <div class="card" style="padding:6px 8px">
+    <table>
+      <thead><tr><th>Store</th><th>Country</th><th>Kind</th><th>State</th><th>What happened</th><th>Age</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><b>Kerala Spice Co</b></td><td>IN</td><td><span class="pill n">Ask a person</span></td><td><span class="pill w">Requested</span></td><td>Seller chose our team. 2 files, 210 photos.</td><td>3 h</td><td><button class="btn p">Accept</button></td></tr>
+        <tr><td><b>Brooklyn Ceramics</b></td><td>US</td><td><span class="pill ai">AI</span></td><td><span class="pill bad">Stuck</span></td><td>AI read 0 products from "catalog.pdf" (scanned PDF). Seller notified.</td><td>1 d</td><td><button class="btn g">Offer help</button></td></tr>
+        <tr><td><b>Leeds Bike Parts</b></td><td>GB</td><td><span class="pill ai">AI</span></td><td><span class="pill w">31 need attention</span></td><td>Seller left at step 2 two days ago. Reminder email sent.</td><td>2 d</td><td><button class="btn g">Offer help</button></td></tr>
+        <tr><td><b>Melbourne Plant Studio</b></td><td>AU</td><td><span class="pill ai">AI</span></td><td><span class="pill bad">Create failed</span></td><td>38 of 40 created; 2 failed (duplicate SKU). Re-run will retry only those.</td><td>5 h</td><td><button class="btn g">View errors</button></td></tr>
+        <tr><td><b>The Bondi Store</b></td><td>AU</td><td><span class="pill ai">AI</span></td><td><span class="pill ok">Done</span></td><td>41 products, 7 pages. No staff needed.</td><td>today</td><td></td></tr>
+      </tbody>
+    </table></div>
+    <p class="tiny">Slack (#mark8ly-supports) gets a notice only for "Ask a person", "Stuck" and "Create failed". Gateway usage: CloudWatch /ecs/agentgateway-mumbai, actor mark8ly-api-production.</p>
+  </div></div>
+</section>
+
+<script>
+document.querySelectorAll("#sw button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#sw button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===b.dataset.s));
+  scrollTo(0,0)});
+</script>
+</body>
+</html>

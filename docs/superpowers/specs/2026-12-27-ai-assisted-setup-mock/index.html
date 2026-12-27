@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock: AI assisted setup (Mark8ly admin)</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--line:#e4e7ec;--ink:#101828;--ink2:#475467;--ink3:#98a2b3;--brand:#4f46e5;--brand-soft:#eef2ff;--ok:#067647;--ok-soft:#ecfdf3;--warn:#b54708;--warn-soft:#fffaeb;--bad:#b42318;--bad-soft:#fef3f2;--r:10px}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:var(--ink);background:var(--bg)}
+  .banner{background:#101828;color:#fff;padding:8px 20px;font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .banner b{color:#c7d2fe}
+  .shell{display:grid;grid-template-columns:220px 1fr 360px;min-height:calc(100vh - 37px)}
+  nav{background:#fff;border-right:1px solid var(--line);padding:16px 12px}
+  nav .logo{font-weight:700;font-size:16px;padding:4px 8px 16px}
+  nav a{display:block;padding:7px 10px;border-radius:8px;color:var(--ink2);text-decoration:none;font-size:13px}
+  nav a.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  nav .grp{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink3);padding:14px 10px 4px}
+  main{padding:28px 36px;max-width:900px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--ink2);margin:0 0 22px}
+  .steps{display:flex;gap:8px;margin-bottom:22px}
+  .step{flex:1;display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:#fff;color:var(--ink3);font-size:13px}
+  .step .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#f2f4f7;font-weight:600;font-size:12px;flex:none}
+  .step.on{border-color:var(--brand);color:var(--ink)}
+  .step.on .n{background:var(--brand);color:#fff}
+  .step.done{color:var(--ink2)}
+  .step.done .n{background:var(--ok);color:#fff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 4px}
+  .muted{color:var(--ink2)} .tiny{font-size:12px;color:var(--ink3)}
+  .drop{border:2px dashed #c7cdd8;border-radius:var(--r);padding:28px;text-align:center;background:#fafbfc;cursor:pointer;transition:.15s}
+  .drop:hover{border-color:var(--brand);background:var(--brand-soft)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+  .chip{font-size:12px;padding:3px 9px;border-radius:99px;background:#f2f4f7;color:var(--ink2)}
+  .files{margin-top:14px;display:none}
+  .file{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:8px;margin-top:8px;font-size:13px}
+  .file .ic{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700;margin-right:10px;flex:none}
+  .row{display:flex;align-items:center}
+  label.consent{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px;background:#f9fafb;border-radius:8px;font-size:13px;color:var(--ink2)}
+  .btn{border:0;border-radius:8px;padding:9px 16px;font-weight:600;font-size:14px;cursor:pointer}
+  .btn.p{background:var(--brand);color:#fff} .btn.p:disabled{opacity:.4;cursor:not-allowed}
+  .btn.g{background:#fff;border:1px solid var(--line);color:var(--ink)}
+  .btn.link{background:none;color:var(--brand);padding:0;font-weight:500}
+  .actions{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:18px}
+  .progress{height:8px;background:#f2f4f7;border-radius:99px;overflow:hidden;margin:14px 0 8px}
+  .progress i{display:block;height:100%;width:0;background:var(--brand);transition:width .4s}
+  .log{list-style:none;padding:0;margin:12px 0 0}
+  .log li{padding:6px 0;color:var(--ink3);display:flex;gap:10px;font-size:13px}
+  .log li.done{color:var(--ink)} .log li.done:before{content:"✓";color:var(--ok);font-weight:700}
+  .log li.run:before{content:"●";color:var(--brand)} .log li.wait:before{content:"○"}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px}
+  .stat b{font-size:22px;display:block} .stat span{font-size:12px;color:var(--ink2)}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+  .tab{padding:8px 12px;font-size:13px;color:var(--ink2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tab.on{color:var(--brand);border-color:var(--brand);font-weight:600}
+  .tab .ct{font-size:11px;background:#f2f4f7;border-radius:99px;padding:1px 7px;margin-left:4px}
+  .tab .ct.w{background:var(--warn-soft);color:var(--warn)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-weight:600;color:var(--ink2);font-size:12px;padding:8px;border-bottom:1px solid var(--line);background:#fafbfc}
+  td{padding:8px;border-bottom:1px solid #f2f4f7;vertical-align:middle}
+  tr.attn td{background:var(--warn-soft)}
+  .thumb{width:34px;height:34px;border-radius:6px;background:linear-gradient(135deg,#e0e7ff,#fce7f3);display:inline-block;vertical-align:middle}
+  .thumb.none{background:repeating-linear-gradient(45deg,#f2f4f7,#f2f4f7 4px,#fff 4px,#fff 8px);border:1px dashed #d0d5dd}
+  .pill{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600;white-space:nowrap}
+  .pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.w{background:var(--warn-soft);color:var(--warn)} .pill.ai{background:var(--brand-soft);color:var(--brand)}
+  input.cell{border:1px solid var(--warn);border-radius:6px;padding:4px 7px;font:inherit;width:90px;background:#fff}
+  select.cell{border:1px solid var(--warn);border-radius:6px;padding:4px;font:inherit;background:#fff}
+  .note{font-size:12px;color:var(--warn);margin-top:2px}
+  .success{text-align:center;padding:36px 20px}
+  .success .big{width:56px;height:56px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;font-size:28px;margin:0 auto 12px}
+  .hidden{display:none!important}
+  aside{background:#0b1020;color:#cbd5e1;padding:20px;font-size:13px;border-left:1px solid #1f2937;position:sticky;top:0;height:calc(100vh - 37px);overflow:auto}
+  aside h3{color:#fff;font-size:13px;margin:0 0 2px;letter-spacing:.02em}
+  aside .k{color:#94a3b8;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 6px}
+  aside .flow{border-left:2px solid #334155;margin-left:6px;padding-left:14px}
+  aside .flow div{position:relative;padding:5px 0}
+  aside .flow div:before{content:"";position:absolute;left:-20px;top:11px;width:10px;height:10px;border-radius:50%;background:#334155}
+  aside .flow div.on:before{background:#818cf8;box-shadow:0 0 0 4px rgba(129,140,248,.2)}
+  aside .flow div.on{color:#fff}
+  aside pre{background:#111827;border:1px solid #1f2937;border-radius:8px;padding:10px;font-size:11.5px;color:#a5b4fc;white-space:pre-wrap;margin:6px 0 0;overflow:auto}
+  aside .guard{background:#111827;border:1px solid #1f2937;border-radius:8px;padding:8px 10px;margin-top:6px}
+  aside .guard b{color:#86efac}
+  .toggle{font-size:12px}
+  .toggle input{vertical-align:middle}
+</style>
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap" rel="stylesheet">
+<style id="mark8ly-theme">
+/* Mark8ly admin tokens (packages/ui/src/styles/mark8ly-tokens.css) */
+:root{--paper-50:#FDFCF8;--paper-100:#FAF8F2;--paper-200:#F7F6F2;--paper-300:#ECEAE3;--ink-900:#0E0E0C;--ink-600:#45433E;--ink-400:#7A766E;--ink-100:#E2DFD6;--moss-700:#2D4A2B;--moss-100:#E8EEE2;--moss-50:#F3F6EF;--danger:#8B2E20;--warning:#B5751F;
+ --bg:var(--paper-200);--card:#fff;--line:var(--paper-300);--ink:var(--ink-900);--ink2:var(--ink-600);--ink3:var(--ink-400);
+ --brand:var(--moss-700);--brand-soft:var(--moss-50);--ok:var(--moss-700);--ok-soft:rgba(45,74,43,.10);--warn:var(--warning);--warn-soft:rgba(181,117,31,.10);--bad:var(--danger);--bad-soft:rgba(139,46,32,.10);--r:12px}
+body{font-family:"Source Sans 3",-apple-system,sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--ink)}
+h1,h2,.stat b,.mail h1,.serif{font-family:"Source Serif 4",Georgia,serif;font-weight:500;letter-spacing:-.01em}
+main h1,.admin main h1{font-size:30px;line-height:1.1;margin:6px 0 10px}
+h2{font-size:18px}
+.eyebrow{display:inline-block;font-size:12px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3)}
+.sub,.muted{color:var(--ink2)}
+a{color:var(--moss-700)}
+/* sidebar: quiet paper rail, ink text, moss accent on active row */
+nav{background:#fff!important;border-right:1px solid var(--line)!important}
+nav .logo,.admin nav b{font-family:"Source Serif 4",serif;font-weight:500;font-size:20px!important;letter-spacing:-.01em}
+nav a,.admin nav a{color:var(--ink2)!important;border-radius:6px!important}
+nav a.on,.admin nav a.on{background:var(--paper-100)!important;color:var(--ink)!important;font-weight:500!important;box-shadow:inset 2px 0 0 var(--moss-700)}
+nav .grp,.admin nav .g{letter-spacing:.16em!important;color:var(--ink3)!important}
+/* cards: white, subtle paper border, rounded-lg */
+.card,.stat,.frame,.mail,.serp{border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:none!important}
+/* buttons: primary ink, hover moss; secondary bordered */
+.btn{border-radius:8px!important;font-weight:500!important;font-family:inherit;transition:background-color .15s}
+.btn.p{background:var(--ink-900)!important;color:var(--paper-50)!important}
+.btn.p:hover:not(:disabled){background:var(--moss-700)!important}
+.btn.p:disabled{opacity:.4}
+.btn.g{background:#fff!important;border:1px solid var(--line)!important;color:var(--ink)!important}
+.btn.g:hover{background:rgba(14,14,12,.05)!important}
+.btn.link{color:var(--moss-700)!important;text-decoration:underline}
+/* StatusBadge: rounded-full, text-xs, dot */
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px!important;padding:2px 10px!important;font-size:12px!important;font-weight:500!important}
+.pill:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.pill.ok{background:rgba(45,74,43,.10)!important;color:var(--moss-700)!important}
+.pill.w{background:rgba(181,117,31,.10)!important;color:var(--warning)!important}
+.pill.bad{background:rgba(139,46,32,.10)!important;color:var(--danger)!important}
+.pill.ai,.pill.n{background:rgba(14,14,12,.05)!important;color:var(--ink2)!important}
+.pill.ai:before{background:none;content:"✦";width:auto;height:auto;font-size:10px}
+/* tables: text-sm, h-14 rows, ink/5 dividers */
+table{font-size:14px}
+th{background:transparent!important;color:var(--ink3)!important;font-weight:500!important;font-size:12px!important;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid rgba(14,14,12,.08)!important;padding:10px 12px!important}
+td{border-bottom:1px solid rgba(14,14,12,.05)!important;padding:12px!important}
+tr:hover td{background:rgba(14,14,12,.03)}
+tr.attn td{background:rgba(181,117,31,.06)!important}
+.note{color:var(--warning)!important}
+.thumb{border-radius:4px!important;border:1px solid rgba(14,14,12,.10);background:linear-gradient(135deg,#E8EEE2,#ECEAE3)!important}
+.thumb.none{background:var(--paper-200)!important;border:1px dashed var(--ink-100)!important}
+input.cell,select.cell{border:1px solid var(--warning)!important;border-radius:4px!important}
+/* progress steps: same as AssistedSetupClient Progress (✓ done, ● current, ○ next) */
+.steps{gap:28px!important;margin-bottom:28px!important}
+.step{flex:none!important;border:0!important;background:none!important;padding:0!important;font-size:14px!important;color:var(--ink3)!important}
+.step .n{display:none!important}
+.step:before{content:"○ ";margin-right:2px}
+.step.on{color:var(--ink)!important;font-weight:500}
+.step.on:before{content:"● "}
+.step.done{color:var(--ink2)!important}
+.step.done:before{content:"✓ "}
+.progress{background:var(--paper-300)!important;height:6px!important}
+.progress i{background:var(--moss-700)!important}
+.log li.done:before{color:var(--moss-700)!important}
+.log li.run:before{color:var(--ink)!important}
+.tab.on{color:var(--ink)!important;border-color:var(--ink-900)!important;font-weight:500!important}
+.tab .ct.w{background:rgba(181,117,31,.10)!important;color:var(--warning)!important}
+.tab .ct{background:rgba(14,14,12,.05)!important}
+.drop{border:1px dashed var(--ink-100)!important;background:var(--paper-100)!important;border-radius:12px!important}
+.drop:hover{border-color:var(--moss-700)!important;background:var(--moss-50)!important}
+.chip{background:rgba(14,14,12,.05)!important}
+label.consent{background:var(--paper-100)!important;border-radius:8px}
+.retention{border:1px solid var(--line);background:rgba(45,74,43,.05);border-radius:8px;padding:14px 16px;font-size:14px;margin-bottom:16px}
+.success .big{background:rgba(45,74,43,.10)!important;color:var(--moss-700)!important}
+.stat[style*="warn-soft"]{background:rgba(181,117,31,.06)!important;border-color:rgba(181,117,31,.3)!important}
+/* screens page */
+.switch button.on{background:var(--ink-900)!important;border-color:var(--ink-900)!important}
+.cap{border-left-color:var(--moss-700)!important}
+.hero-card{background:var(--moss-50)!important;border:1px solid var(--moss-100)!important;color:var(--ink)!important}
+.hero-card h2{color:var(--ink)!important}
+.hero-card .muted{color:var(--ink2)!important}
+.hero-card .btn{background:var(--ink-900)!important;color:var(--paper-50)!important}
+.check li.d:before{color:var(--moss-700)!important}
+.phone .tabbar .on{color:var(--ink)!important}
+.phone .body{background:var(--paper-200)!important}
+.mail .stat div{background:var(--paper-100)!important}
+.sf footer a.new:after{background:var(--moss-700)!important}
+aside{background:#1C1B19!important}
+aside .flow div.on:before{background:#A8BAA0!important;box-shadow:0 0 0 4px rgba(168,186,160,.2)!important}
+aside pre{color:#CFDAC8!important}
+.dd{position:relative;display:inline-block}
+.dd-trigger{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid var(--warning);border-radius:6px;background:#fff;font:inherit;font-size:14px;color:var(--ink2);cursor:pointer}
+.dd.done .dd-trigger{border-color:var(--paper-300);color:var(--ink)}
+.dd-menu{display:none;position:absolute;z-index:5;top:36px;left:0;min-width:160px;background:#fff;border:1px solid var(--paper-300);border-radius:8px;box-shadow:0 4px 12px rgba(14,14,12,.06);padding:4px}
+.dd.open .dd-menu{display:block}
+.dd-menu span{display:block;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:14px}
+.dd-menu span:hover{background:rgba(14,14,12,.05)}
+</style>
+</head>
+<body>
+<div class="banner"><span><b>MOCK</b>: AI assisted setup proposal. Nothing here is real; data is The Bondi Store demo.</span><a href="screens.html" style="color:#c7d2fe">Other screens →</a><label class="toggle"><input type="checkbox" id="showPanel" checked> Show "behind the scenes" panel</label></div>
+<div class="shell" id="shell">
+  <nav>
+    <div class="logo">mark8ly</div>
+    <a href="#">Dashboard</a><a href="#">Orders</a><a href="#">Products</a><a href="#">Customers</a>
+    <div class="grp">Support</div>
+    <a href="#" class="on">Assisted setup</a><a href="#">Help centre</a><a href="#">Contact us</a>
+    <div class="grp">Settings</div>
+    <a href="#">Store</a><a href="#">Payments</a><a href="#">Shipping</a>
+  </nav>
+
+  <main>
+    <p class="eyebrow">Support</p>
+    <h1>Set up your store from your files</h1>
+    <p class="sub">Upload what you already have. We'll turn it into categories, products, stock, discounts, your store pages and SEO, and show you everything before anything is created.</p>
+
+    <div class="steps">
+      <div class="step on" id="s1" onclick="go(1)" style="cursor:pointer"><span class="n">1</span>Upload your files</div>
+      <div class="step" id="s2" onclick="go(2)" style="cursor:pointer"><span class="n">2</span>Check what we found</div>
+      <div class="step" id="s3" onclick="go(3)" style="cursor:pointer"><span class="n">3</span>Pages &amp; SEO</div>
+      <div class="step" id="s4" onclick="go(4)" style="cursor:pointer"><span class="n">4</span>Create your store</div>
+    </div>
+
+    <div class="retention">Your files are deleted 30 days after setup is complete. <a href="#">Details</a><div class="tiny" style="margin-top:6px">Do not include payment or bank details, card numbers, passwords or API keys.</div></div>
+    <!-- STEP 1 -->
+    <section id="v1">
+      <div class="card">
+        <h2>Your product files</h2>
+        <p class="muted" style="margin:0 0 14px">Any spreadsheet works: a Shopify, Etsy, WooCommerce or Square export, your own price list, or <a href="#">our template</a>. Add a folder of photos too, named however you like.</p>
+        <div class="drop" id="drop">
+          <div style="font-size:28px">⬆︎</div>
+          <b>Drop files or a folder here</b>
+          <div class="tiny">or click to choose. CSV, XLSX, JPG, PNG, WebP. Up to 20 MB of data and 500 products.</div>
+          <div class="chips"><span class="chip">Shopify export</span><span class="chip">Etsy listings CSV</span><span class="chip">WooCommerce</span><span class="chip">Any spreadsheet</span><span class="chip">Photo folder</span></div>
+        </div>
+        <div class="files" id="files">
+          <div class="file"><span class="row"><span class="ic" style="background:#ecfdf3;color:#067647">CSV</span><span><b>products_export_1.csv</b><br><span class="tiny">Shopify product export · 96 rows · 41 KB</span></span></span><span class="pill ok">Recognised: Shopify</span></div>
+          <div class="file"><span class="row"><span class="ic" style="background:#eff8ff;color:#175cd3">XLS</span><span><b>bondi-stock-dec.xlsx</b><br><span class="tiny">2 sheets · "Stock" and "Locations" · 18 KB</span></span></span><span class="pill ai">Will be read by AI</span></div>
+          <div class="file"><span class="row"><span class="ic" style="background:#fdf2fa;color:#c11574">IMG</span><span><b>photos/</b><br><span class="tiny">143 images in 31 folders · 64 MB · stay on our servers, not sent to AI</span></span></span><span class="pill ok">Ready</span></div>
+        </div>
+        <div class="card" style="margin:14px 0 0;padding:14px;background:#fafbfc">
+          <h2 style="font-size:14px">About your business <span class="tiny">(optional, helps us write your pages)</span></h2>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">
+            <input style="padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit" value="https://bondistore.com.au (your old site, if any)">
+            <input style="padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit" value="Returns within 30 days, unworn, tags on">
+            <textarea style="grid-column:1/3;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit" rows="2">Small family shop in Bondi since 2016. Beachwear, linen and homewares made in Australia. We ship Australia-wide from Bondi and Alexandria.</textarea>
+          </div>
+          <div class="tiny" style="margin-top:6px">Or upload existing policy documents (PDF, Word) with your files.</div>
+        </div>
+        <label class="consent"><input type="checkbox" id="consent"> <span>I agree that Mark8ly may read these files with AI (Google Gemini, processed in India) to prepare my catalogue. Only product data is read; payments, shipping and customer data are never sent. Files are deleted 30 days after setup.</span></label>
+        <div class="actions">
+          <button class="btn link" onclick="human()">Prefer a person? Ask our team instead</button>
+          <button class="btn p" id="go1" disabled onclick="analyse()">Read my files</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 1b: analysing -->
+    <section id="v1b" class="hidden">
+      <div class="card">
+        <h2>Reading your files…</h2>
+        <p class="muted" style="margin:0">Usually under a minute. You can leave this page; we'll email you when it's ready.</p>
+        <div class="progress"><i id="bar"></i></div>
+        <ul class="log" id="log">
+          <li class="wait">Opening products_export_1.csv and bondi-stock-dec.xlsx</li>
+          <li class="wait">Matching columns to Mark8ly fields (title, price, SKU, variants…)</li>
+          <li class="wait">Grouping 96 rows into products and variants</li>
+          <li class="wait">Building categories from "Product Type" and "Tags"</li>
+          <li class="wait">Matching 143 photos to products by file and folder name</li>
+          <li class="wait">Checking every row with the same rules as the product form</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section id="v2" class="hidden">
+      <div class="stats">
+        <div class="stat"><b>6</b><span>Categories</span></div>
+        <div class="stat"><b>42</b><span>Products · 96 variants</span></div>
+        <div class="stat"><b>2</b><span>Warehouses</span></div>
+        <div class="stat"><b>3</b><span>Discounts</span></div>
+        <div class="stat" style="border-color:#fedf89;background:var(--warn-soft)"><b id="attnCount" style="color:var(--warn)">4</b><span>Need your attention</span></div>
+      </div>
+      <div class="card" style="padding:14px 16px">
+        <div class="tabs">
+          <div class="tab on" data-t="0" onclick="tab(0)">Products <span class="ct w" id="tabCt">4</span></div>
+          <div class="tab" data-t="1" onclick="tab(1)">Categories <span class="ct">6</span></div>
+          <div class="tab" data-t="2" onclick="tab(2)">Stock <span class="ct">96</span></div>
+          <div class="tab" data-t="3" onclick="tab(3)">Warehouses <span class="ct">2</span></div>
+          <div class="tab" data-t="4" onclick="tab(4)">Discounts <span class="ct">3</span></div>
+          <div class="tab" data-t="5" onclick="tab(5)">Not imported <span class="ct">3</span></div>
+        </div>
+        <table data-tp="0">
+          <thead><tr><th></th><th>Product</th><th>Category</th><th>Price</th><th>Variants</th><th>Photos</th><th></th></tr></thead>
+          <tbody>
+            <tr class="attn" data-a><td><span class="thumb"></span></td><td><b>Linen Beach Towel</b><div class="note">Price missing in your file</div></td><td>Towels</td><td><input class="cell" placeholder="A$ 0.00" oninput="fix(this)"></td><td>3 colours</td><td>4</td><td><span class="pill w">Add price</span></td></tr>
+            <tr class="attn" data-a><td><span class="thumb none"></span></td><td><b>Coastal Candle, Sea Salt</b><div class="note">No photo matched</div></td><td>Home</td><td>A$ 34.00</td><td>1</td><td><button class="btn g" style="padding:3px 9px;font-size:12px" onclick="fix(this)">Add photo</button></td><td><span class="pill w">No photo</span></td></tr>
+            <tr class="attn" data-a><td><span class="thumb"></span></td><td><b>Bondi Bucket Hat</b><div class="note">"Product Type" was blank; pick a category</div></td><td><span class="dd"><button type="button" class="dd-trigger" onclick="this.parentNode.classList.toggle('open')">Choose… <span aria-hidden="true">⌄</span></button><span class="dd-menu" role="listbox"><span role="option" onclick="pick(this)">Hats</span><span role="option" onclick="pick(this)">Accessories</span><span role="option" onclick="pick(this)">+ New category</span></span></span></td><td>A$ 45.00</td><td>S / M / L</td><td>2</td><td><span class="pill w">Category</span></td></tr>
+            <tr class="attn" data-a><td><span class="thumb"></span></td><td><b>Gift Card</b><div class="note">Looks like a gift card; Mark8ly sells those from Settings › Gift cards</div></td><td>-</td><td>A$ 50–200</td><td>4</td><td>1</td><td><button class="btn g" style="padding:3px 9px;font-size:12px" onclick="fix(this,1)">Skip it</button></td></tr>
+            <tr><td><span class="thumb"></span></td><td><b>Bondi Icebergs Tee</b><div class="tiny">From Shopify "Title", "Variant Price"</div></td><td>T-shirts</td><td>A$ 49.00</td><td>XS–XL · 2 colours</td><td>6</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><span class="thumb"></span></td><td><b>Tamarama Linen Shirt</b></td><td>Shirts</td><td>A$ 89.00</td><td>S–XL</td><td>5</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><span class="thumb"></span></td><td><b>Surf Club Sunscreen SPF50</b><div class="tiny">Stock 34 at Bondi Beach, 12 at Alexandria (from bondi-stock-dec.xlsx)</div></td><td>Skin care</td><td>A$ 24.00</td><td>1</td><td>3</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><span class="thumb"></span></td><td><b>Ceramic Coffee Cup</b></td><td>Home</td><td>A$ 28.00</td><td>3 glazes</td><td>4</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td colspan="7" class="tiny" style="text-align:center;padding:12px">+ 34 more products, all ready</td></tr>
+          </tbody>
+        </table>
+        <div data-tp="1" class="hidden">
+          <p class="tiny" style="margin:0 0 8px">Built from Shopify "Product Type" and "Tags". Rename, merge or drag to change the order.</p>
+          <table><thead><tr><th>Category</th><th>Parent</th><th>Products</th><th>From</th><th>Image</th><th></th></tr></thead><tbody>
+            <tr><td><b>Clothing</b><div class="tiny">/clothing</div></td><td>-</td><td>18</td><td>Tag "clothing"</td><td><span class="thumb"></span></td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td style="padding-left:24px"><b>T-shirts</b></td><td>Clothing</td><td>9</td><td>Product Type "Tee"</td><td><span class="thumb"></span></td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td style="padding-left:24px"><b>Shirts</b></td><td>Clothing</td><td>6</td><td>Product Type "Shirt"</td><td><span class="thumb"></span></td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td style="padding-left:24px"><b>Hats</b></td><td>Clothing</td><td>3</td><td>Product Type "Hat"</td><td><span class="thumb none"></span></td><td><span class="pill ai">Merged "Hat" + "Hats"</span></td></tr>
+            <tr><td><b>Towels</b></td><td>-</td><td>7</td><td>Product Type "Towel"</td><td><span class="thumb"></span></td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><b>Home</b></td><td>-</td><td>11</td><td>Product Type "Homewares"</td><td><span class="thumb"></span></td><td><span class="pill ai">Renamed from "Homewares"</span></td></tr>
+            <tr><td><b>Skin care</b></td><td>-</td><td>6</td><td>Product Type "Sunscreen", "Lotion"</td><td><span class="thumb none"></span></td><td><span class="pill ok">Ready</span></td></tr>
+          </tbody></table>
+        </div>
+        <div data-tp="2" class="hidden">
+          <p class="tiny" style="margin:0 0 8px">From "bondi-stock-dec.xlsx", sheet "Stock". Matched to variants by SKU. Shopify's own "Inventory Qty" was ignored because your spreadsheet is newer (2 Dec vs 14 Nov).</p>
+          <table><thead><tr><th>Variant</th><th>SKU</th><th>Bondi Beach</th><th>Alexandria</th><th>Total</th><th></th></tr></thead><tbody>
+            <tr><td><b>Bondi Icebergs Tee</b> · M / White</td><td>BIT-M-WH</td><td>14</td><td>30</td><td>44</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><b>Bondi Icebergs Tee</b> · L / White</td><td>BIT-L-WH</td><td>9</td><td>22</td><td>31</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><b>Tamarama Linen Shirt</b> · M</td><td>TLS-M</td><td>6</td><td>0</td><td>6</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><b>Surf Club Sunscreen SPF50</b></td><td>SCS-50</td><td>34</td><td>12</td><td>46</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><b>Linen Beach Towel</b> · Sand</td><td>LBT-SND</td><td>0</td><td>0</td><td>0</td><td><span class="pill w">Out of stock, will show "Sold out"</span></td></tr>
+            <tr><td colspan="6" class="tiny" style="text-align:center;padding:10px">+ 91 more variants</td></tr>
+          </tbody></table>
+        </div>
+        <div data-tp="3" class="hidden">
+          <p class="tiny" style="margin:0 0 8px">From sheet "Locations". The first one ships your online orders unless you change it in Shipping.</p>
+          <table><thead><tr><th>Warehouse</th><th>Address</th><th>Ships online orders</th><th></th></tr></thead><tbody>
+            <tr><td><b>Bondi Beach shop</b></td><td>Shop 4, 180 Campbell Parade, Bondi Beach NSW 2026</td><td>Yes (default)</td><td><span class="pill ok">Address checked</span></td></tr>
+            <tr><td><b>Alexandria store room</b></td><td>12 Fountain St, Alexandria NSW 2015</td><td>Yes</td><td><span class="pill ai">Postcode added</span></td></tr>
+          </tbody></table>
+        </div>
+        <div data-tp="4" class="hidden">
+          <p class="tiny" style="margin:0 0 8px">From Shopify's discount export. Usage history isn't copied; counts start at zero.</p>
+          <table><thead><tr><th>Code</th><th>Discount</th><th>Applies to</th><th>Dates</th><th></th></tr></thead><tbody>
+            <tr><td><b>WELCOME10</b></td><td>10% off</td><td>Whole order, first order only</td><td>No end date</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><b>SUMMER25</b></td><td>25% off</td><td>Category: Towels</td><td>1 Dec 2026 – 31 Jan 2027</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><b>FREESHIP</b></td><td>Free shipping</td><td>Orders over A$100</td><td>No end date</td><td><span class="pill w">Works once you set up shipping</span></td></tr>
+          </tbody></table>
+        </div>
+        <div data-tp="5" class="hidden">
+          <p class="tiny" style="margin:0 0 8px">Found in your files but not imported. Nothing here is lost; your files stay available for 30 days.</p>
+          <table><thead><tr><th>What</th><th>Where</th><th>Why</th><th></th></tr></thead><tbody>
+            <tr><td><b>Gift Card</b> (4 values)</td><td>products_export_1.csv, rows 88–91</td><td>Gift cards are set up in Settings › Gift cards, not as a product</td><td><button class="btn g" style="padding:3px 9px;font-size:12px">Open gift cards</button></td></tr>
+            <tr><td><b>Shopify columns</b>: "Google Shopping / AdWords Grouping", "Variant Tax Code", "Cost per item"</td><td>products_export_1.csv</td><td>No matching field in Mark8ly (tax is set by your store's country; cost isn't stored)</td><td></td></tr>
+            <tr><td><b>12 photos</b></td><td>photos/old-season/</td><td>Didn't match any product name, handle or SKU</td><td><button class="btn g" style="padding:3px 9px;font-size:12px">Match by hand</button></td></tr>
+          </tbody></table>
+        </div>
+      </div>
+      <div class="actions">
+        <span class="tiny">Nothing is created until you press Create. You can run this again later; anything already in your store is skipped.</span>
+        <span><button class="btn g" onclick="go(1)">Back</button> <button class="btn p" id="go2" disabled onclick="go(3)">Next: pages &amp; SEO</button></span>
+      </div>
+    </section>
+
+    <!-- STEP 3 pages & seo -->
+    <section id="v3" class="hidden">
+      <div class="card">
+        <h2>Store pages</h2>
+        <p class="muted" style="margin:0 0 12px">Drafted from your answers, your old site and your country's rules (Australia: Australian Consumer Law, Privacy Act). <b>Please read each one.</b> They are a starting point, not legal advice.</p>
+        <table>
+          <thead><tr><th>Page</th><th>Where it shows</th><th>Based on</th><th></th><th></th></tr></thead>
+          <tbody>
+            <tr data-p><td><b>Returns &amp; refunds</b></td><td>Footer · checkout · order emails</td><td>"30 days, unworn, tags on" + ACL rights</td><td><span class="pill ai">AI draft</span></td><td><button class="btn g pv" onclick="preview(0,this)">Review</button></td></tr>
+            <tr data-p><td><b>Shipping</b></td><td>Footer · product page</td><td>Your 2 warehouses, carriers you connect later</td><td><span class="pill ai">AI draft</span></td><td><button class="btn g pv" onclick="preview(1,this)">Review</button></td></tr>
+            <tr data-p><td><b>Privacy</b></td><td>Footer · sign-up</td><td>Mark8ly template + your business name and contact</td><td><span class="pill ai">AI draft</span></td><td><button class="btn g pv" onclick="preview(2,this)">Review</button></td></tr>
+            <tr data-p><td><b>Terms of sale</b></td><td>Footer · checkout</td><td>Mark8ly template + your country</td><td><span class="pill ai">AI draft</span></td><td><button class="btn g pv" onclick="preview(3,this)">Review</button></td></tr>
+            <tr data-p><td><b>About us</b></td><td>Footer · menu</td><td>"Small family shop in Bondi since 2016…" + bondistore.com.au</td><td><span class="pill ai">AI draft</span></td><td><button class="btn g pv" onclick="preview(4,this)">Review</button></td></tr>
+            <tr data-p><td><b>FAQ</b></td><td>Footer</td><td>Your policies + top product questions</td><td><span class="pill ai">AI draft</span></td><td><button class="btn g pv" onclick="preview(5,this)">Review</button></td></tr>
+            <tr><td><b>Contact</b></td><td>Footer</td><td>Your store email and phone (no AI)</td><td><span class="pill ok">Ready</span></td><td></td></tr>
+          </tbody>
+        </table>
+        <div id="pvBox" class="hidden" style="margin-top:14px;border:1px solid var(--line);border-radius:var(--r)">
+          <div style="display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);background:#fafbfc"><b id="pvTitle"></b><span class="tiny">Edit freely, it's your page</span></div>
+          <div id="pvBody" contenteditable="true" style="padding:14px;min-height:120px;outline:none"></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--line)"><button class="btn g" onclick="regen()">Rewrite</button><button class="btn p" onclick="approve()">Looks good</button></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Search engines (SEO)</h2>
+        <p class="muted" style="margin:0 0 12px">How your store and products appear in Google. Written from your product details; edit any line.</p>
+        <div style="border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:12px">
+          <div class="tiny">Google preview · home page</div>
+          <div style="color:#1a0dab;font-size:17px;margin-top:4px">The Bondi Store | Beachwear, Linen &amp; Homewares Made in Australia</div>
+          <div style="color:#006621;font-size:13px">bondi.mark8ly.app</div>
+          <div style="color:#4d5156;font-size:13px">Family-run since 2016. Linen shirts, beach towels, bucket hats and coastal homewares, shipped Australia-wide from Bondi.</div>
+        </div>
+        <table>
+          <thead><tr><th>Product</th><th>Search title (≤ 60)</th><th>Description (≤ 155)</th><th>Image alt text</th></tr></thead>
+          <tbody>
+            <tr><td><b>Bondi Icebergs Tee</b></td><td>Bondi Icebergs Tee, Organic Cotton | The Bondi Store</td><td>Soft organic cotton tee with the Icebergs print. XS–XL, two colours, made in Australia.</td><td>6 / 6</td></tr>
+            <tr><td><b>Tamarama Linen Shirt</b></td><td>Tamarama Linen Shirt, Relaxed Fit | The Bondi Store</td><td>Breathable French linen shirt for warm days. Relaxed fit, S–XL.</td><td>5 / 5</td></tr>
+            <tr><td><b>Surf Club Sunscreen SPF50</b></td><td>Surf Club Sunscreen SPF50 | The Bondi Store</td><td>Water-resistant SPF50 sunscreen, made in Australia. 4-hour protection.</td><td>3 / 3</td></tr>
+            <tr><td colspan="4" class="tiny" style="text-align:center;padding:10px">+ 38 more products · categories get titles and descriptions too · sitemap and Google structured data are added automatically</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <span class="tiny" id="pgLeft">6 pages to review</span>
+        <span><button class="btn g" onclick="go(2)">Back</button> <button class="btn g" onclick="skipPages()">Skip pages for now</button> <button class="btn p" id="go3" disabled onclick="create()">Create my store</button></span>
+      </div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section id="v4" class="hidden">
+      <div class="card" id="creating">
+        <h2>Creating your catalogue…</h2>
+        <div class="progress"><i id="bar2"></i></div>
+        <ul class="log" id="log2">
+          <li class="wait">2 warehouses</li><li class="wait">6 categories</li><li class="wait">42 products, 96 variants</li>
+          <li class="wait">143 photos with alt text</li><li class="wait">Stock at 2 warehouses</li><li class="wait">3 discounts</li><li class="wait">7 store pages + footer links</li><li class="wait">SEO titles, descriptions, sitemap</li>
+        </ul>
+      </div>
+      <div class="card success hidden" id="done">
+        <div class="big">✓</div>
+        <h2 style="font-size:18px">Your catalogue is ready</h2>
+        <p class="muted">6 categories, 41 products, 96 variants, stock at 2 warehouses, 3 discounts, 7 store pages and SEO for every product were created.<br>1 item skipped (Gift Card).</p>
+        <p class="muted" style="margin-top:14px">Next: set up <b>payments</b> and <b>shipping</b>. Those you do yourself.</p>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:14px"><button class="btn g">View my store</button><button class="btn p">Set up payments</button></div>
+        <p class="tiny" style="margin-top:16px">Something not right? <a href="#">Ask our team to fix it</a></p>
+      </div>
+    </section>
+
+    <!-- human fallback -->
+    <section id="vh" class="hidden">
+      <div class="card">
+        <h2>Ask our team instead</h2>
+        <p class="muted">Same files, same consent. Your request goes to the Mark8ly team (today's flow): we set it up, you review and approve. Usually 2–3 working days.</p>
+        <div class="actions"><button class="btn g" onclick="go(1)">Back to AI setup</button><button class="btn p">Send to our team</button></div>
+      </div>
+    </section>
+  </main>
+
+  <aside id="panel">
+    <h3>Behind the scenes</h3>
+    <div class="tiny" style="color:#94a3b8">What the system does at each step</div>
+    <div class="k">Flow</div>
+    <div class="flow" id="flow">
+      <div data-s="1">Admin uploads files to the private bucket (existing upload + consent)</div>
+      <div data-s="1b">marketplace-api sends data rows to AI via agent gateway</div>
+      <div data-s="1b">AI returns a structured plan (JSON schema from workbook-fields.json)</div>
+      <div data-s="2">Plan checked by onboard check rules (shared with CLI); problems become "needs attention"</div>
+      <div data-s="2">Seller fixes / skips rows in the preview</div>
+      <div data-s="3">AI drafts policies, footer pages and SEO from the seller's answers, old site and country rules</div>
+      <div data-s="3">Seller reviews and edits every page; nothing published unreviewed</div>
+      <div data-s="4">onboard apply (shared with CLI) creates it through the admin API: idempotent, skips existing</div>
+      <div data-s="4">Audit entry; files follow existing 30/60-day retention</div>
+    </div>
+    <div id="detail"></div>
+  </aside>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const details={
+ "1":`<div class="k">Step 1: upload</div>
+  <div class="guard"><b>Reused:</b> private S3 upload, path checks, consent record, retention worker. Only new: any CSV/XLSX layout, free photo folders.</div>
+  <div class="guard"><b>Consent v2</b> names AI + Google Gemini (asia-south1). Needed for AU/US/UK sellers.</div>`,
+ "1b":`<div class="k">Step 1b: AI mapping</div>
+  <pre>POST https://agentgateway.tesserix.app/v1/chat/completions
+Authorization: Bearer &lt;client-credentials token,
+  scope agentgateway/invoke&gt;
+
+{ "model": "vertex-chat",
+  "response_format": { "type": "json_schema",
+    "json_schema": { "name": "onboard_plan",
+      "schema": &lt;from workbook-fields.json&gt; } },
+  "messages": [ system: "Map these rows to the
+    Mark8ly catalogue. Never invent prices.",
+    user: &lt;headers + rows, chunked&gt; ] }</pre>
+  <div class="guard"><b>Sent:</b> spreadsheet rows only. <b style="color:#fca5a5">Not sent:</b> photos, payments, customers, owner details.</div>
+  <div class="guard"><b>Limits:</b> 500 products, 20 MB, 3 runs per store per day. Usage logged under mark8ly-api-production.</div>`,
+ "2":`<div class="k">Step 2: preview</div>
+  <pre>onboardPlan {
+  categories: 6, products: 42,
+  variants: 96, warehouses: 2,
+  stock: 96, discounts: 3,
+  issues: [
+   {row: 14, field: "price", msg: "missing"},
+   {product: "coastal-candle", msg: "no photo"},
+   {product: "bucket-hat", msg: "no category"},
+   {product: "gift-card", msg: "unsupported"} ] }</pre>
+  <div class="guard"><b>AI output is untrusted.</b> Every value passes the same checks as the CLI and product form. The AI never fills a price it can't see.</div>
+  <div class="guard"><b>Photos</b> matched by file/folder name to product handle or SKU, not by AI.</div>`,
+ "3":`<div class="k">Step 3: pages &amp; SEO</div>
+  <pre>POST /v1/chat/completions  (vertex-chat)
+schema: { pages: [{slug, title, body_md}],
+  seo: { store: {title, description},
+    products: [{code, title, description,
+      image_alt[]}] } }
+input: business answers, old-site text
+  (fetched server-side), country, the
+  catalogue plan from step 2</pre>
+  <div class="guard"><b>Writes to:</b> return_policy, store pages + footer links, product/category seo_title &amp; seo_description, image alt. Not covered today by the CLI (extra pages, SEO); new apply steps.</div>
+  <div class="guard"><b>Guards:</b> policy pages start from Mark8ly's own country templates; AI fills the business details and tone. Length limits enforced (60 / 155). Every page needs the seller's "Looks good" or Skip.</div>`,
+ "4":`<div class="k">Step 4: create</div>
+  <pre>warehouses → categories (parents first)
+→ products + variants → images
+→ stock per warehouse → discounts</pre>
+  <div class="guard"><b>Idempotent:</b> existing names/slugs/codes skipped; re-run fills only what's missing.</div>
+  <div class="guard"><b>Staff:</b> not involved unless the seller asks. Slack notice only on failure or "ask our team".</div>`
+};
+let stage="1";
+function show(s){stage=s;["v1","v1b","v2","v3","v4","vh"].forEach(v=>$("#"+v).classList.add("hidden"));$("#v"+s).classList.remove("hidden");
+ const n=s==="1b"?1:+s||1;[1,2,3,4].forEach(i=>{const e=$("#s"+i);e.className="step"+(i<n?" done":i===n?" on":"")});
+ document.querySelectorAll("#flow div").forEach(d=>d.classList.toggle("on",d.dataset.s===s));$("#detail").innerHTML=details[s]||"";}
+function go(n){show(String(n))}
+function pick(o){const d=o.closest(".dd");d.querySelector(".dd-trigger").firstChild.nodeValue=o.textContent+" ";d.classList.remove("open");d.classList.add("done");fix(d)}
+function tab(i){document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",+t.dataset.t===i));document.querySelectorAll("[data-tp]").forEach(p=>p.classList.toggle("hidden",+p.dataset.tp!==i))}
+$("#drop").onclick=()=>{$("#files").style.display="block";$("#drop").style.display="none";check()};
+$("#consent").onchange=check;
+function check(){$("#go1").disabled=!($("#consent").checked&&$("#files").style.display==="block")}
+function run(bar,log,done){const items=[...document.querySelectorAll(log+" li")];let i=0;
+ const t=setInterval(()=>{if(i>0)items[i-1].className="done";if(i<items.length){items[i].className="run";$(bar).style.width=((i+1)/items.length*100)+"%";i++}else{clearInterval(t);done()}},650)}
+function analyse(){show("1b");run("#bar","#log",()=>show("2"))}
+function fix(el,skip){const tr=el.closest("tr");if(!tr.hasAttribute("data-a"))return;
+ if(el.tagName==="INPUT"&&!el.value)return;tr.removeAttribute("data-a");tr.classList.remove("attn");
+ tr.querySelector(".pill").className="pill ok";tr.querySelector(".pill").textContent=skip?"Skipped":"Ready";if(skip)tr.style.opacity=.5;
+ const c=document.querySelectorAll("tr[data-a]").length;$("#attnCount").textContent=c;$("#tabCt").textContent=c;$("#go2").disabled=c>0;
+ if(c===0)$("#go2").textContent="Create 41 products"}
+const pages=[
+ ["Returns & refunds","<p><b>30-day returns.</b> Changed your mind? Send unworn items back with tags on within 30 days of delivery for a refund to your original payment method.</p><p><b>Faulty or not as described?</b> Under the Australian Consumer Law you're entitled to a repair, replacement or refund. Email us at hello@bondistore.com.au with your order number and a photo.</p><p>Return shipping is free for faulty items. For change-of-mind returns it's A$9.95, taken from your refund.</p>"],
+ ["Shipping","<p>We ship Australia-wide from Bondi and Alexandria, NSW. Orders placed before 1 pm AEST ship the same business day.</p><p>Delivery times and prices are shown at checkout once you enter your address.</p>"],
+ ["Privacy","<p>The Bondi Store collects your name, address, email and order details to process your orders. We follow the Australian Privacy Principles…</p>"],
+ ["Terms of sale","<p>These terms apply to purchases from The Bondi Store (ABN on request), Bondi NSW. Prices are in Australian dollars and include GST…</p>"],
+ ["About us","<p>We're a small family shop in Bondi, open since 2016. Everything we sell (beachwear, linen and homewares) is made in Australia, and most of it is designed a short walk from the beach.</p>"],
+ ["FAQ","<p><b>How long does delivery take?</b> 2–5 business days across Australia.</p><p><b>Can I return a sale item?</b> Yes, within 30 days, unworn with tags on.</p><p><b>What size should I get?</b> Our linen shirts run relaxed; size down for a closer fit.</p>"]];
+let cur=null;
+function preview(i,btn){cur=btn.closest("tr");$("#pvBox").classList.remove("hidden");$("#pvTitle").textContent=pages[i][0];$("#pvBody").innerHTML=pages[i][1];$("#pvBox").scrollIntoView({behavior:"smooth",block:"nearest"})}
+function regen(){$("#pvBody").style.opacity=.3;setTimeout(()=>$("#pvBody").style.opacity=1,600)}
+function pageDone(tr,txt){if(!tr||!tr.hasAttribute("data-p"))return;tr.removeAttribute("data-p");const p=tr.querySelector(".pill");p.className="pill ok";p.textContent=txt;tr.querySelector(".pv").textContent="Edit";
+ const c=document.querySelectorAll("tr[data-p]").length;$("#pgLeft").textContent=c?c+" pages to review":"All pages reviewed";$("#go3").disabled=c>0}
+function approve(){pageDone(cur,"Approved");$("#pvBox").classList.add("hidden")}
+function skipPages(){document.querySelectorAll("tr[data-p]").forEach(t=>pageDone(t,"Skipped"));}
+function create(){show("4");run("#bar2","#log2",()=>{$("#creating").classList.add("hidden");$("#done").classList.remove("hidden")})}
+function human(){show("h")}
+$("#showPanel").onchange=e=>{$("#panel").style.display=e.target.checked?"":"none";$("#shell").style.gridTemplateColumns=e.target.checked?"220px 1fr 360px":"220px 1fr"};
+show("1");
+</script>
+</body>
+</html>

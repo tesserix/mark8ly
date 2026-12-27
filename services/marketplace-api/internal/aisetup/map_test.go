@@ -1,0 +1,146 @@
+package aisetup
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/mark8ly/marketplace-api/internal/aigateway"
+)
+
+// fakeAI answers each call with the next canned chunk and records the prompts.
+type fakeAI struct {
+	answers []string
+	prompts []string
+}
+
+func (f *fakeAI) JSON(_ context.Context, _, user, _ string, _ map[string]any, out any) (aigateway.Usage, error) {
+	f.prompts = append(f.prompts, user)
+	a := f.answers[0]
+	f.answers = f.answers[1:]
+	return aigateway.Usage{InputTokens: 100, OutputTokens: 50}, json.Unmarshal([]byte(a), out)
+}
+
+func shopify(rows int) []SheetFile {
+	r := [][]string{{"Handle", "Title", "Type", "Option1 Name", "Option1 Value", "Variant SKU", "Variant Price", "Variant Inventory Qty"}}
+	for i := 0; i < rows; i++ {
+		r = append(r, []string{"shirt", "Linen shirt", "Shirts", "Size", []string{"S", "M", "L"}[i%3], "", "59.00", "4"})
+	}
+	return []SheetFile{{File: "products_export.csv", Sheet: "products_export", Rows: r}}
+}
+
+const empty = `"categories":[],"warehouses":[],"stock":[],"discounts":[],"return_policy":"","notes":[],"not_imported":[]`
+
+func variant(sku, price, val string, row int) string {
+	return `{"sku":"` + sku + `","price":"` + price + `","compare_at":"","cost":"","weight_grams":0,"barcode":"","option1_name":"Size","option1_value":"` + val +
+		`","option2_name":"","option2_value":"","sheet":"S1","row":` + itoa(row) + `}`
+}
+
+func TestMapMergesChunks(t *testing.T) {
+	files := shopify(ChunkRows + 2) // two calls: rows 2..61, then 62..63
+	first := `{"categories":[{"code":"shirts","name":"Shirts","parent":"","description":""}],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"shirts","status":"active","tags":[],"variants":[` +
+		variant("", "59.00", "S", 2) + `,` + variant("", "59", "M", 3) + `]}],"warehouses":[],"stock":[],"discounts":[],"return_policy":"","notes":["Merged Shirt and Shirts"],"not_imported":[]}`
+	second := `{"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"shirts","status":"active","tags":[],"variants":[` +
+		variant("", "59.00", "L", ChunkRows+3) + `]}],` + empty + `}`
+	ai := &fakeAI{answers: []string{first, second}}
+	res, err := Map(context.Background(), ai, files, Store{Name: "Acme", Country: "AU"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ai.prompts) != 2 {
+		t.Fatalf("calls = %d, want 2", len(ai.prompts))
+	}
+	if !strings.Contains(ai.prompts[1], "shirts") || !strings.Contains(ai.prompts[1], "row "+itoa(ChunkRows+2)) {
+		t.Errorf("second call must carry the categories found so far and its own rows:\n%s", ai.prompts[1])
+	}
+	if strings.Contains(ai.prompts[1], "\n2\tshirt") {
+		t.Errorf("second call repeats rows from the first")
+	}
+	if len(res.Plan.Products) != 1 || len(res.Plan.Products[0].Variants) != 3 {
+		t.Fatalf("products = %+v", res.Plan.Products)
+	}
+	skus := []string{}
+	for _, v := range res.Plan.Products[0].Variants {
+		skus = append(skus, v.SKU)
+	}
+	if !reflect.DeepEqual(skus, []string{"shirt-1", "shirt-2", "shirt-3"}) {
+		t.Errorf("SKUs made from the product code = %v", skus)
+	}
+	if res.Sources["shirt"] != (Source{File: "products_export.csv", Sheet: "products_export", Row: 2}) {
+		t.Errorf("source = %+v", res.Sources["shirt"])
+	}
+	if !reflect.DeepEqual(res.Notes, []string{"Merged Shirt and Shirts", "3 SKUs were missing; we made them from the product code"}) {
+		t.Errorf("notes = %q", res.Notes)
+	}
+	if res.Usage.InputTokens != 200 {
+		t.Errorf("usage = %+v", res.Usage)
+	}
+}
+
+// The model may only copy values; a price, SKU or quantity not in its source row is not imported.
+func TestMapRejectsInventedPrice(t *testing.T) {
+	files := shopify(2)
+	out := `{"categories":[{"code":"shirts","name":"Shirts","parent":"","description":""}],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"shirts","status":"active","tags":[],"variants":[` +
+		variant("", "49.00", "S", 2) + `,` + variant("FAKE-SKU", "59.00", "M", 3) + `]}],"warehouses":[{"name":"Main","line1":"1 St","line2":"","city":"Sydney","region":"NSW","postcode":"2000","country":"AU","contact":"","phone":""}],` +
+		`"stock":[{"sku":"shirt-1","warehouse":"Main","qty":40,"sheet":"S1","row":2}],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, files, Store{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(res.Plan.Products[0].Variants); n != 0 {
+		t.Errorf("kept %d invented variants", n)
+	}
+	if len(res.Plan.Stock) != 0 {
+		t.Errorf("kept a quantity that is not in the row: %+v", res.Plan.Stock)
+	}
+	text := ""
+	for _, s := range res.NotImported {
+		text += s.What + ": " + s.Reason + "|"
+	}
+	for _, want := range []string{"price 49.00 is not in", "SKU FAKE-SKU is not in", "quantity 40 is not in"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in %s", want, text)
+		}
+	}
+}
+
+func TestMapRejectsUnknownSheet(t *testing.T) {
+	out := `{"categories":[],"products":[{"code":"x","title":"X","description":"","category":"","status":"active","tags":[],"variants":[{"sku":"","price":"1","compare_at":"","cost":"","weight_grams":0,"barcode":"","option1_name":"","option1_value":"","option2_name":"","option2_value":"","sheet":"S9","row":99}]}],"warehouses":[],"stock":[],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(1), Store{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Plan.Products[0].Variants) != 0 || len(res.NotImported) != 1 {
+		t.Errorf("a variant pointing at a row that does not exist must not be imported: %+v %+v", res.Plan.Products, res.NotImported)
+	}
+}
+
+func TestMatchPhotos(t *testing.T) {
+	plan := planWith(
+		prod("blue-shirt", "Blue Linen Shirt", "BS-M", "BS-L"),
+		prod("belt", "Leather belt", "LB-001"),
+	)
+	got, unmatched := MatchPhotos([]string{
+		"images/blue-shirt/2.jpg",
+		"images/blue-shirt/1.jpg",
+		"images/Blue Linen Shirt (3).png",
+		"images/blue-shirt-back.webp",
+		"images/LB-001.jpg",
+		"images/belt_10.jpg",
+		"images/belt_9.jpg",
+		"images/random.jpg",
+		"data/products.csv",
+	}, plan)
+	want := map[string][]string{
+		"blue-shirt": {"images/blue-shirt/1.jpg", "images/blue-shirt/2.jpg", "images/Blue Linen Shirt (3).png", "images/blue-shirt-back.webp"},
+		"belt":       {"images/LB-001.jpg", "images/belt_9.jpg", "images/belt_10.jpg"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("matched\n got %v\nwant %v", got, want)
+	}
+	if !reflect.DeepEqual(unmatched, []string{"images/random.jpg"}) {
+		t.Errorf("unmatched = %v", unmatched)
+	}
+}

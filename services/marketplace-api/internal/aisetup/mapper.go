@@ -37,7 +37,7 @@ type Store struct{ Name, Country, Currency string }
 
 // Mapping limits.
 const (
-	ChunkRows    = 60      // data rows per gateway call
+	ChunkRows    = 25      // data rows per gateway call: the answer must fit 4096 output tokens
 	MaxCalls     = 40      // calls per run
 	MaxRunTokens = 2000000 // input + output tokens per run
 	maxCellRunes = 400

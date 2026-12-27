@@ -20,7 +20,8 @@ func TestDraftLengthsEnforced(t *testing.T) {
 		`{"slug":"faq","title":"FAQ","body":""}],` +
 		`"store_seo":{"title":"` + long + `","description":"` + long + `"},"notes":[]}`
 	seo := `{"products":[{"code":"tee","seo_title":"` + long + `","seo_description":"` + long + `"},{"code":"ghost","seo_title":"x","seo_description":"y"}]}`
-	ai := &fakeAI{answers: []string{out, seo}}
+	policies := `{"pages":[{"slug":"privacy","title":"Privacy","body":"We keep [what you collect]."},{"slug":"about","title":"Again","body":"Not asked for"}],"store_seo":{"title":"","description":""},"notes":[]}`
+	ai := &fakeAI{answers: []string{out, policies, seo}}
 	plan := &onboard.Plan{Products: []onboard.Product{{Code: "tee", Title: "Tee", Variants: []onboard.Variant{{SKU: "T", Price: "1"}}}}}
 	d, err := Draft(context.Background(), ai, DraftInput{Store: Store{Name: "Acme", Country: "AU", Currency: "AUD"}, Plan: plan, Contact: ContactInfo{Email: "hi@acme.example"}})
 	if err != nil {
@@ -36,13 +37,18 @@ func TestDraftLengthsEnforced(t *testing.T) {
 			t.Errorf("%s starts as %q, want draft", p.Slug, p.Status)
 		}
 	}
-	if strings.Join(slugs, ",") != "returns,shipping,contact" {
-		t.Errorf("pages %v: unknown slugs and empty bodies dropped, contact added", slugs)
+	if strings.Join(slugs, ",") != "returns,shipping,privacy,contact" {
+		t.Errorf("pages %v: unknown slugs, empty bodies and pages from the wrong call dropped, contact added", slugs)
+	}
+	// Two page calls, so each answer fits the gateway's 4096 output tokens.
+	if !strings.Contains(ai.prompts[0], "Write only these pages: about, shipping, returns, faq") ||
+		!strings.Contains(ai.prompts[1], "Write only these pages: privacy, terms") {
+		t.Errorf("page calls not split: %q / %q", ai.prompts[0][:40], ai.prompts[1][:40])
 	}
 	if strings.ContainsAny(d.Pages[0].Body, "#*") {
 		t.Errorf("returns is plain text (the storefront shows it as text): %q", d.Pages[0].Body)
 	}
-	if c := d.Pages[2]; c.Source != "store" || !strings.Contains(c.Body, "hi@acme.example") {
+	if c := d.Pages[len(d.Pages)-1]; c.Source != "store" || !strings.Contains(c.Body, "hi@acme.example") {
 		t.Errorf("contact is built from store details: %+v", c)
 	}
 	if n := utf8.RuneCountInString(d.StoreSEO.Title); n > 60 {

@@ -137,9 +137,13 @@ func (c *Client) dropToken() {
 // JSON asks the model for an answer matching schema and decodes it into out.
 // It retries once on a gateway 502/503/504, a network error or an expired token;
 // never on a policy, quota or rate-limit refusal.
+// MaxOutputTokens is the gateway's cap for vertex-chat; it refuses a request without max_tokens.
+const MaxOutputTokens = 4096
+
 func (c *Client) JSON(ctx context.Context, system, user, schemaName string, schema map[string]any, out any) (Usage, error) {
 	body, err := json.Marshal(map[string]any{
-		"model": c.cfg.Model,
+		"model":      c.cfg.Model,
+		"max_tokens": MaxOutputTokens,
 		"messages": []map[string]string{
 			{"role": "system", "content": system},
 			{"role": "user", "content": user},

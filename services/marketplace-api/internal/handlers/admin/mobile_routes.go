@@ -233,6 +233,13 @@ func RegisterAdminMobile(router *gin.RouterGroup, deps MobileDeps) {
 				deps.DashboardHandler.Get)
 		}
 
+		// Set up from files: a status card and "Email me the link" (the setup itself needs a computer).
+		if deps.AssistedOnboarding != nil {
+			assisted := storeRoute.Group("/assisted-onboarding", deps.AuthzMiddleware.RequireTenantRelation(authz.AssistedOnboardingRole))
+			assisted.GET("/status", deps.AssistedOnboarding.MobileStatus)
+			assisted.POST("/email-link", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.EmailLink)
+		}
+
 		// Products (full CRUD)
 		products := storeRoute.Group("/products")
 		{

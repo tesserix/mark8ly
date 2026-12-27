@@ -67,6 +67,7 @@ var billingSubjects = map[TemplateID]string{
 	TemplateAssistedSetupAutoApproved: `We approved the setup of {{.store_name}}`,
 	TemplateAISetupReadyToCheck:       `Your products for {{.store_name}} are ready to check`,
 	TemplateAISetupDone:               `{{.store_name}} is set up`,
+	TemplateAISetupLink:               `Set up {{.store_name}} from your files`,
 }
 
 // --- HTML fragments -------------------------------------------------
@@ -185,8 +186,12 @@ var billingHTMLFragments = map[TemplateID]string{
 <p>We have read your files for <strong>{{.store_name}}</strong>. Check the products, fix anything we flagged, then create your store. Nothing is added to your store until you do.</p>
 {{if .review_url}}` + ctaOpen + `{{.review_url}}` + ctaMid + `Check your products` + ctaClose + `{{end}}`,
 	TemplateAISetupDone: `<h1 ` + h1 + `>Your store is set up</h1>
-<p>We have added your products, categories and stock to <strong>{{.store_name}}</strong>. Your products are drafts until you publish them.</p>
+<p>We have added your products, categories and stock to <strong>{{.store_name}}</strong>. Products keep the status they had in your file, so check them before you open for orders.</p>
 {{if .review_url}}` + ctaOpen + `{{.review_url}}` + ctaMid + `See what we added` + ctaClose + `{{end}}`,
+
+	TemplateAISetupLink: `<h1 ` + h1 + `>Set up your store from your files</h1>
+<p>Open this link on a computer to bring your products and photos into <strong>{{.store_name}}</strong> from a spreadsheet or another shop's export. Nothing is added until you check it and press Create.</p>
+{{if .review_url}}` + ctaOpen + `{{.review_url}}` + ctaMid + `Set up from my files` + ctaClose + `{{end}}`,
 
 	TemplateAssistedSetupAutoApproved: `<h1 ` + h1 + `>We approved your setup automatically</h1>
 <p>The setup of <strong>{{.store_name}}</strong> waited 7 days for your review, so we approved it. Our team no longer has access to your files, and support can help with any change.</p>
@@ -390,9 +395,17 @@ We have read your files for {{.store_name}}. Check the products, fix anything we
 Mark8ly`,
 	TemplateAISetupDone: `Your store is set up
 
-We have added your products, categories and stock to {{.store_name}}. Your products are drafts until you publish them.
+We have added your products, categories and stock to {{.store_name}}. Products keep the status they had in your file, so check them before you open for orders.
 
 {{if .review_url}}See what we added: {{.review_url}}{{end}}
+
+Mark8ly`,
+
+	TemplateAISetupLink: `Set up your store from your files
+
+Open this link on a computer to bring your products and photos into {{.store_name}} from a spreadsheet or another shop's export. Nothing is added until you check it and press Create.
+
+{{if .review_url}}Set up from my files: {{.review_url}}{{end}}
 
 Mark8ly`,
 

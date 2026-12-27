@@ -104,6 +104,33 @@ func (h *AssistedOnboardingHandler) Get(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": out})
 }
 
+// MobileStatus handles GET (mobile) .../assisted-onboarding/status: just enough for the app's
+// status card. No files, plan or prices go to the app.
+func (h *AssistedOnboardingHandler) MobileStatus(c *gin.Context) {
+	v, err := h.svc.Current(c.Request.Context(), c.Param("storeId"))
+	if err != nil {
+		RespondErr(c, err, h.logger)
+		return
+	}
+	out := gin.H{"status": "none", "kind": "", "ai_enabled": h.ai.Enabled(), "open": false}
+	if r := v.Request; r != nil && r.TenantID == c.GetString("tenant_id") {
+		out["status"], out["kind"] = r.Status, r.Kind
+		switch r.Status {
+		case assistedonboarding.StatusDraft, assistedonboarding.StatusCompleted, assistedonboarding.StatusAbandoned:
+		default:
+			out["open"] = true
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"data": out})
+}
+
+// EmailLink handles POST (mobile) .../assisted-onboarding/email-link: setting up from files
+// needs a computer, so the app emails the owner the link.
+func (h *AssistedOnboardingHandler) EmailLink(c *gin.Context) {
+	h.svc.EmailSetupLink(c.Request.Context(), c.GetString("tenant_id"), c.Param("storeId"))
+	c.Status(http.StatusNoContent)
+}
+
 type assistedUploadBody struct {
 	Path        string `json:"path" binding:"required"`
 	ContentType string `json:"content_type" binding:"required"`

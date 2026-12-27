@@ -34,6 +34,7 @@ var assistedTemplates = map[string]email.TemplateID{
 	assistedonboarding.MailAutoApproved: email.TemplateAssistedSetupAutoApproved,
 	"ready_to_check":                    email.TemplateAISetupReadyToCheck,
 	"setup_done":                        email.TemplateAISetupDone,
+	assistedonboarding.MailSetupLink:    email.TemplateAISetupLink,
 }
 
 // MailOwner implements assistedonboarding.OwnerMailer. Best effort: failures are logged, never returned.

@@ -30,6 +30,7 @@ const (
 // Mail kinds for the seller.
 const (
 	MailReadyToCheck = "ready_to_check"
+	MailSetupLink    = assistedonboarding.MailSetupLink
 	MailSetupDone    = "setup_done"
 )
 

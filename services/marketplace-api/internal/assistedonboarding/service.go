@@ -64,7 +64,14 @@ type Notifier interface {
 const (
 	MailReviewReady  = "review_ready"
 	MailAutoApproved = "auto_approved"
+	// MailSetupLink sends the owner the link to set up the store from files (asked for in the app).
+	MailSetupLink = "setup_link"
 )
+
+// EmailSetupLink emails the store owner the link to set up the store from their files.
+func (s *Service) EmailSetupLink(ctx context.Context, tenantID, storeID string) {
+	s.mailOwner(ctx, MailSetupLink, &Request{TenantID: tenantID, StoreID: storeID})
+}
 
 // OwnerMailer emails the store owner. Best effort: it logs its own failures.
 type OwnerMailer interface {

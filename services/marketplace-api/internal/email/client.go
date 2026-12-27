@@ -76,6 +76,7 @@ const (
 	// AI setup: the files were read and are ready to check; the store was created.
 	TemplateAISetupReadyToCheck TemplateID = "ai_setup_ready_to_check"
 	TemplateAISetupDone         TemplateID = "ai_setup_done"
+	TemplateAISetupLink         TemplateID = "ai_setup_link"
 )
 
 // Client is the narrow interface every caller uses.

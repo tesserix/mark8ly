@@ -56,7 +56,6 @@ var webOnlySubtrees = map[string]string{
 	"/stores/:storeId/abandoned-carts":          "no mobile screen — cart recovery is a desktop marketing workflow",
 	"/stores/:storeId/api-keys":                 "developer API key management — secrets are shown once and copy/pasted into a terminal; deliberately desktop-only",
 	"/stores/:storeId/app-credentials":          "white-label app signing certificate upload — file uploads from a laptop only",
-	"/stores/:storeId/assisted-onboarding":      "bulk catalogue and image folder upload for the setup team — desktop file picker, web-only by design",
 	"/stores/:storeId/billing":                  "trial card-add — payment card entry stays on web (PCI surface)",
 	"/stores/:storeId/csv-imports":              "bulk CSV import — file picker + error-report download, web-only by design",
 	"/stores/:storeId/dashboard/metrics":        "analytics tabs — no mobile analytics screen yet; the mobile Home uses GET /dashboard only",
@@ -86,6 +85,20 @@ var webOnlyRoutes = map[string]string{
 	"POST /account/mfa/enable":        "MFA enrolment (QR code) is a desktop flow",
 	"POST /account/mfa/verify":        "MFA enrolment (QR code) is a desktop flow",
 	"POST /account/mfa/disable":       "MFA enrolment (QR code) is a desktop flow",
+
+	"GET /stores/:storeId/assisted-onboarding":                           "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"POST /stores/:storeId/assisted-onboarding/uploads":                  "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"POST /stores/:storeId/assisted-onboarding/uploads/:fileId/complete": "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"DELETE /stores/:storeId/assisted-onboarding/files/:fileId":          "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"POST /stores/:storeId/assisted-onboarding/submit":                   "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"POST /stores/:storeId/assisted-onboarding/approve":                  "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"POST /stores/:storeId/assisted-onboarding/request-changes":          "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"POST /stores/:storeId/assisted-onboarding/ai/start":                 "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"PUT /stores/:storeId/assisted-onboarding/ai/plan":                   "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"PUT /stores/:storeId/assisted-onboarding/ai/pages":                  "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"POST /stores/:storeId/assisted-onboarding/ai/create":                "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"POST /stores/:storeId/assisted-onboarding/ai/ask-person":            "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
+	"POST /stores/:storeId/assisted-onboarding/ai/start-over":            "set up from files: uploads, checking and creating need a computer; the app shows status and emails the link",
 
 	"GET /stores/:storeId/audit-logs/export": "CSV download stream — no mobile file-save target",
 

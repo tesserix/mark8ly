@@ -208,3 +208,32 @@ func TestAIPagesRoute(t *testing.T) {
 	require.Equal(t, "Edited", got.Body)
 	require.Equal(t, http.StatusOK, call(r, "POST", "/stores/s1/assisted-onboarding/ai/create", ``).Code)
 }
+
+type recMail struct{ kinds []string }
+
+func (m *recMail) MailOwner(_ context.Context, kind string, r assistedonboarding.Request) {
+	m.kinds = append(m.kinds, kind+":"+r.StoreID)
+}
+
+func TestMobileAssistedStatusAndEmailLink(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	repo := &aiRepo{req: assistedonboarding.Request{ID: "r1", TenantID: "t1", StoreID: "s1", Kind: assistedonboarding.KindAI,
+		Status: assistedonboarding.StatusReadyToCheck, AI: assistedonboarding.AIState{Plan: checkedPlan()}}}
+	mail := &recMail{}
+	h := NewAssistedOnboardingHandler(assistedonboarding.NewService(repo, nil, nil, log).WithOwnerMail(mail), log).
+		WithAI(aisetup.NewRunner(repo, nil, stubAI{}, nil, log))
+	r := gin.New()
+	r.Use(func(c *gin.Context) { c.Set("tenant_id", "t1"); c.Set("user_id", "u1"); c.Next() })
+	g := r.Group("/stores/:storeId/assisted-onboarding")
+	g.GET("/status", h.MobileStatus)
+	g.POST("/email-link", h.EmailLink)
+
+	rec := call(r, "GET", "/stores/s1/assisted-onboarding/status", ``)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.JSONEq(t, `{"data":{"status":"ready_to_check","kind":"ai","ai_enabled":true,"open":true}}`, rec.Body.String(), "no plan, files or prices for the app")
+
+	rec = call(r, "POST", "/stores/s1/assisted-onboarding/email-link", ``)
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+	require.Equal(t, []string{aisetup.MailSetupLink + ":s1"}, mail.kinds)
+}

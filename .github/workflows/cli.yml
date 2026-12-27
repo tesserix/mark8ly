@@ -5,6 +5,7 @@ on:
     paths:
       [
         "cli/**",
+        "packages/onboard/**",
         "apps/admin/**",
         ".github/workflows/cli.yml",
         ".github/workflows/cli-production-release.yml",
@@ -24,6 +25,7 @@ on:
     paths:
       [
         "cli/**",
+        "packages/onboard/**",
         "apps/admin/**",
         ".github/workflows/cli.yml",
         ".github/workflows/cli-production-release.yml",

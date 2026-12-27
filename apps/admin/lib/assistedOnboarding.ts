@@ -53,6 +53,27 @@ export interface AIState {
   report?: { Steps: SetupStep[] | null; Failed: number };
   error?: string;
   progress?: string;
+  pages?: PagesState;
+}
+
+export type PageStatus = "draft" | "approved" | "skipped";
+
+export interface PageDraft {
+  slug: string;
+  title: string;
+  body: string;
+  status: PageStatus;
+  /** The store already has this page (or a return policy); kept unless replace. */
+  exists?: boolean;
+  replace?: boolean;
+  source: "ai" | "store";
+}
+
+export interface PagesState {
+  pages: PageDraft[] | null;
+  store_seo: { title: string; description: string };
+  product_seo?: Record<string, { title: string; description: string }>;
+  error?: string;
 }
 
 export interface AssistedFile {
@@ -176,7 +197,7 @@ const ALLOWED: { method: string; re: RegExp }[] = [
   { method: "POST", re: /^approve$/ },
   { method: "POST", re: /^request-changes$/ },
   { method: "POST", re: /^ai\/(start|create|ask-person|start-over)$/ },
-  { method: "PUT", re: /^ai\/plan$/ },
+  { method: "PUT", re: /^ai\/(plan|pages)$/ },
 ];
 
 /** Only these sub-paths may be proxied to marketplace-api. */

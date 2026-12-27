@@ -127,6 +127,59 @@ describe("AI setup", () => {
   });
 });
 
+describe("Pages & SEO step", () => {
+  const clean: SetupPlan = { ...plan, products: [plan.products![0]], stock: [plan.stock![0]], issues: [] };
+  const pages = {
+    pages: [
+      { slug: "returns", title: "Returns", body: "Return within [number of days].", status: "draft" as const, exists: true, source: "ai" as const },
+      { slug: "faq", title: "FAQ", body: "## Shipping\nWe ship fast.", status: "draft" as const, source: "ai" as const },
+    ],
+    store_seo: { title: "Acme", description: "Hand-made bags from Sydney." },
+    product_seo: { blue: { title: "Blue shirt", description: "Soft" } },
+  };
+
+  it("goes from the check to the pages, which are drafts the seller must decide", async () => {
+    stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: clean, pages } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    expect(screen.queryByRole("button", { name: "Create my store" })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Next: pages and SEO" }));
+    expect(screen.getByText(/not legal advice/)).toBeInTheDocument();
+    expect(screen.getAllByText("AI draft")).toHaveLength(2);
+    expect(screen.getByText(/You already have a return policy/)).toBeInTheDocument();
+    expect(screen.getByText("Hand-made bags from Sydney.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create my store" })).toBeDisabled();
+    expect(screen.getByText("2 pages to approve or skip")).toBeInTheDocument();
+  });
+
+  it("approving, replacing, editing and skipping save each page", async () => {
+    const calls = stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: clean, pages } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    await userEvent.click(await screen.findByRole("button", { name: "Next: pages and SEO" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Replace my return policy" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve Returns" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/admin/stores/s1/assisted-onboarding/ai/pages" });
+    expect(JSON.parse(calls[0].body!)).toEqual({ pages: [{ slug: "returns", status: "approved", replace: true, title: "Returns", body: "Return within [number of days]." }] });
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit FAQ" }));
+    const body = screen.getByRole("textbox", { name: "Text of FAQ" });
+    await userEvent.clear(body);
+    await userEvent.type(body, "Ask us anything.");
+    await userEvent.click(screen.getByRole("button", { name: "Save and approve FAQ" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(JSON.parse(calls[1].body!).pages[0]).toMatchObject({ slug: "faq", status: "approved", body: "Ask us anything." });
+  });
+
+  it("Create is enabled once every page is approved or skipped", async () => {
+    const decided = { ...pages, pages: [{ ...pages.pages[0], status: "skipped" as const }, { ...pages.pages[1], status: "approved" as const }] };
+    stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: clean, pages: decided } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    await userEvent.click(await screen.findByRole("button", { name: "Next: pages and SEO" }));
+    expect(screen.getByRole("button", { name: "Create my store" })).toBeEnabled();
+    expect(screen.getByText("Skipped")).toBeInTheDocument();
+  });
+});
+
 describe("skipProduct", () => {
   it("drops the product and only its stock", () => {
     const out = skipProduct(plan, "blue");

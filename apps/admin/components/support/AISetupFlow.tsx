@@ -7,8 +7,9 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { CONSENT_TEXT, MAX_NOTE_CHARS, type AssistedRequest, type SetupPlan } from "@/lib/assistedOnboarding";
 
 import { AISetupCheck } from "./AISetupCheck";
+import { AISetupPages } from "./AISetupPages";
 
-export const AI_STEPS = ["Upload your files", "Check what we found", "Create your store"] as const;
+export const AI_STEPS = ["Upload your files", "Check what we found", "Pages and SEO", "Create your store"] as const;
 
 export function AIProgress({ current }: { current: number }) {
   return (
@@ -43,6 +44,7 @@ export function AISetupFlow({ req, editable, call, refresh }: Props) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
   const [consent, setConsent] = useState(false);
+  const [onPages, setOnPages] = useState(false);
   const { confirm, dialog } = useConfirm();
   const working = req.status === "reading" || req.status === "creating";
 
@@ -67,11 +69,16 @@ export function AISetupFlow({ req, editable, call, refresh }: Props) {
     if (go) await post("/ai/start-over", {});
   }
 
+  const pageList = ai.pages?.pages ?? [];
+  const approved = pageList.filter((p) => p.status === "approved").length;
+  const undecided = pageList.filter((p) => p.status === "draft").length;
+  const hasPages = !!ai.pages && (pageList.length > 0 || !!ai.pages.error);
+
   async function create() {
     const products = ai.plan?.products?.length ?? 0;
     const go = await confirm({
       title: "Create your store?",
-      message: `We add ${products} ${products === 1 ? "product" : "products"} with their categories, stock, warehouses and discounts. Anything already in your store is kept, and nothing is added twice.`,
+      message: `We add ${products} ${products === 1 ? "product" : "products"} with their categories, stock, warehouses and discounts${approved > 0 ? `, and ${approved} ${approved === 1 ? "page" : "pages"}` : ""}. Anything already in your store is kept, and nothing is added twice.`,
       confirmLabel: "Create",
     });
     if (go) await post("/ai/create", {});
@@ -132,7 +139,7 @@ export function AISetupFlow({ req, editable, call, refresh }: Props) {
   if (req.status === "creating") {
     return (
       <section className="space-y-4 rounded-lg border border-border-subtle p-5" aria-busy="true">
-        <AIProgress current={2} />
+        <AIProgress current={3} />
         <p role="status" className="text-sm text-foreground">{ai.progress || "Creating your store"}…</p>
         <p className="text-sm text-foreground-secondary">Adding products and photos can take a few minutes. You can leave this page; we email you when it is done.</p>
       </section>
@@ -143,7 +150,7 @@ export function AISetupFlow({ req, editable, call, refresh }: Props) {
     const steps = (ai.report?.Steps ?? []).filter((s) => s.created > 0 || s.already_there > 0);
     return (
       <section className="space-y-4 rounded-lg border border-border-subtle p-5">
-        <AIProgress current={3} />
+        <AIProgress current={4} />
         <h2 className="font-serif text-lg font-medium text-foreground">Your catalogue is ready</h2>
         <table className="w-full max-w-lg text-sm">
           <thead><tr className="text-left text-xs uppercase tracking-wider text-foreground-tertiary"><th className="pb-2">What</th><th className="pb-2">Added</th><th className="pb-2">Already there</th></tr></thead>
@@ -158,25 +165,51 @@ export function AISetupFlow({ req, editable, call, refresh }: Props) {
     );
   }
 
-  // ready_to_check
+  // ready_to_check: the catalogue check, then (when there are drafts) pages and SEO.
   const issues = ai.plan?.issues?.length ?? 0;
   const empty = (ai.plan?.products?.length ?? 0) === 0;
+  const pagesStep = hasPages && onPages && issues === 0;
+  const createButton = (
+    <button type="button" disabled={!editable || saving || issues > 0 || empty || (hasPages && undecided > 0)} onClick={() => void create()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
+      Create my store
+    </button>
+  );
   return (
     <section className="space-y-5">
       <div className="space-y-3 rounded-lg border border-border-subtle p-5">
-        <AIProgress current={1} />
-        <p className="text-sm text-foreground-secondary">Nothing is added to your store until you press Create. Fix or skip anything marked in red.</p>
+        <AIProgress current={pagesStep ? 2 : 1} />
+        <p className="text-sm text-foreground-secondary">
+          {pagesStep ? "Approve, edit or skip each page. Nothing is added to your store until you press Create." : "Nothing is added to your store until you press Create. Fix or skip anything marked in red."}
+        </p>
         {ai.error && <p role="alert" className="text-sm text-[color:var(--danger)]">{ai.error}</p>}
       </div>
-      {ai.plan && (
-        <AISetupCheck ai={ai} editable={editable} saving={saving} onChange={(plan: SetupPlan) => void post("/ai/plan", plan, "PUT")} />
+      {pagesStep ? (
+        <AISetupPages
+          pages={ai.pages!}
+          productCount={ai.plan?.products?.length ?? 0}
+          editable={editable}
+          saving={saving}
+          onSave={(page) => void post("/ai/pages", { pages: [page] }, "PUT")}
+        />
+      ) : (
+        ai.plan && <AISetupCheck ai={ai} editable={editable} saving={saving} onChange={(plan: SetupPlan) => void post("/ai/plan", plan, "PUT")} />
       )}
       {alert}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" disabled={!editable || saving || issues > 0 || empty} onClick={() => void create()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
-          Create my store
-        </button>
-        {issues > 0 && <span className="text-sm text-foreground-secondary">{issues} {issues === 1 ? "item needs" : "items need"} your attention first</span>}
+        {pagesStep ? (
+          <>
+            <button type="button" onClick={() => setOnPages(false)} className="rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5">Back to products</button>
+            {createButton}
+            {undecided > 0 && <span className="text-sm text-foreground-secondary">{undecided} {undecided === 1 ? "page" : "pages"} to approve or skip</span>}
+          </>
+        ) : hasPages ? (
+          <button type="button" disabled={issues > 0 || empty} onClick={() => setOnPages(true)} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
+            Next: pages and SEO
+          </button>
+        ) : (
+          createButton
+        )}
+        {!pagesStep && issues > 0 && <span className="text-sm text-foreground-secondary">{issues} {issues === 1 ? "item needs" : "items need"} your attention first</span>}
         <button type="button" disabled={!editable || saving} onClick={() => void startOver()} className="ml-auto text-sm text-foreground-secondary underline disabled:opacity-50">Start over</button>
       </div>
       {askPerson}

@@ -1047,6 +1047,8 @@ func main() {
 	// mode, and csvStore stays nil when no bucket is configured.
 	var csvStore csvjob.ObjectStore
 	var assistedSvc *assistedonboarding.Service
+	// Set only on the AI setup worker Lambda; serves POST /events.
+	var aiWorker http.Handler
 	// adminRouter is set once the admin engine exists; AI setup calls it in process.
 	adminRouter := &lateHandler{}
 	var csvProductSvc csvjob.ProductCreator
@@ -1316,13 +1318,26 @@ func main() {
 			if cfg.AISetupEnabled {
 				gw := aigateway.Config{BaseURL: cfg.AgentGatewayURL, TokenURL: cfg.AgentGatewayTokenURL, Model: cfg.AgentGatewayModel,
 					ClientID: cfg.AgentGatewayClientID, ClientSecret: cfg.AgentGatewayClientSecret}
-				if err := gw.Check(); err != nil {
-					log.Error("ai setup: AI_SETUP_ENABLED but the agent gateway is not configured", "err", err)
-					os.Exit(1)
+				if cfg.AgentGatewayClient != "" {
+					id, secret, cerr := aisetup.GatewayClient(cfg.AgentGatewayClient)
+					if cerr != nil {
+						log.Error("ai setup: agent gateway client secret is malformed", "err", cerr)
+						os.Exit(1)
+					}
+					gw.ClientID, gw.ClientSecret = id, secret
 				}
-				if err := aisetup.LocalJobsAllowed(os.Getenv); err != nil {
-					log.Error("ai setup: AI_SETUP_ENABLED is not supported on this runtime yet", "err", err)
-					os.Exit(1)
+				// Only a process that runs stages calls the gateway: the worker, or a local process.
+				if cfg.AISetupWorker || cfg.AISetupQueueURL == "" {
+					if err := gw.Check(); err != nil {
+						log.Error("ai setup: AI_SETUP_ENABLED but the agent gateway is not configured", "err", err)
+						os.Exit(1)
+					}
+				}
+				if cfg.AISetupQueueURL == "" {
+					if err := aisetup.LocalJobsAllowed(os.Getenv); err != nil {
+						log.Error("ai setup: AI_SETUP_QUEUE_URL is required on this runtime", "err", err)
+						os.Exit(1)
+					}
 				}
 				uploads := &http.Client{Timeout: 2 * time.Minute}
 				runner := aisetup.NewRunner(assistedonboarding.NewRepository(conn), store, aigateway.New(gw), func(r assistedonboarding.Request) onboard.Caller {
@@ -1330,8 +1345,20 @@ func main() {
 					return &aisetup.RouterCaller{Handler: adminRouter, Base: "/api/v1/admin/stores/" + r.StoreID + "/",
 						Secret: cfg.InternalAuthSecret, UserID: r.ConsentBy, TenantID: r.TenantID, HTTP: uploads, Sleep: time.Sleep}
 				}, log).WithMail(merchantmail.NewAssistedSetupMailer(conn, billingEmailClient, cfg.AdminBaseURLTemplate, log)).WithAlerts(aiAlerts)
-				// shortcut: stages run in this process, so a restart mid-stage leaves the run stuck; move to SQS + Lambda before prod.
-				runner.WithJobs(&aisetup.LocalJobs{Runner: runner, Log: log})
+				if cfg.AISetupQueueURL != "" {
+					awsCfg, aerr := awsconfig.LoadDefaultConfig(context.Background())
+					if aerr != nil {
+						log.Error("ai setup: aws config for the stage queue", "err", aerr)
+						os.Exit(1)
+					}
+					runner.WithJobs(&aisetup.QueueJobs{SQS: sqs.NewFromConfig(awsCfg), URL: cfg.AISetupQueueURL})
+				} else {
+					// shortcut: stages run in this process, so a restart mid-stage leaves the run stuck; local only.
+					runner.WithJobs(&aisetup.LocalJobs{Runner: runner, Log: log})
+				}
+				if cfg.AISetupWorker {
+					aiWorker = aisetup.EventsHandler(runner, log)
+				}
 				assistedHandler.WithAI(runner)
 				log.Info("ai setup: enabled", "gateway", cfg.AgentGatewayURL)
 			}
@@ -3576,6 +3603,10 @@ func main() {
 			}
 			admin.RegisterAdmin(engine.Group("/api/v1"), adminDeps)
 			adminRouter.Handler = engine
+			if aiWorker != nil {
+				// The Lambda Web Adapter's pass-through path for the queue's events. The worker has no URL.
+				engine.POST("/events", gin.WrapH(aiWorker))
+			}
 			admin.RegisterAdminMobile(engine.Group("/api/v1"), mobileDeps)
 			var tenantDirectoryClient platformadmin.TenantDirectory
 			var onboardingFunnelClient platformadmin.OnboardingFunnel

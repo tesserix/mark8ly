@@ -392,6 +392,12 @@ type Config struct {
 	AgentGatewayModel        string `envconfig:"AGENT_GATEWAY_MODEL" default:"vertex-chat"`
 	AgentGatewayClientID     string `envconfig:"AGENT_GATEWAY_CLIENT_ID" default:""`
 	AgentGatewayClientSecret string `envconfig:"AGENT_GATEWAY_CLIENT_SECRET" default:""`
+	// Secrets Manager JSON {client_id, client_secret}; deployed stages set this instead of the two above.
+	AgentGatewayClient string `envconfig:"AGENT_GATEWAY_CLIENT" default:""`
+	// Deployed stages queue AI setup stages here; empty runs them in process (local only).
+	AISetupQueueURL string `envconfig:"AI_SETUP_QUEUE_URL" default:""`
+	// The worker Lambda: runs queued stages from POST /events. Only it holds the gateway client.
+	AISetupWorker bool `envconfig:"AI_SETUP_WORKER" default:"false"`
 
 	// Zitadel bearer verifier for mobile admin routes (#524 phase 4).
 	// Mirrors auth-bff's ZITADEL_ENABLED shape: an explicit boolean,
@@ -564,6 +570,10 @@ func Load() (*Config, error) {
 	var cfg Config
 	if err := envconfig.Process("", &cfg); err != nil {
 		return nil, err
+	}
+	// Deployed stages switch AI setup on by giving it a queue (MarketplaceAdmin's env is near 4 KB).
+	if cfg.AISetupQueueURL != "" {
+		cfg.AISetupEnabled = true
 	}
 
 	// Trim whitespace on internal-auth shared secrets. GCP Secret Manager

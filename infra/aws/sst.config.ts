@@ -508,6 +508,23 @@ export default $config({
     const mailEventsDlq = new sst.aws.Queue("MailEventsDlq");
     const mailEventsQueue = new sst.aws.Queue("MailEventsQueue", { dlq: mailEventsDlq.arn });
     mailEvents.subscribeQueue("MailEventsQueue", mailEventsQueue);
+    // AI-assisted setup (internal/aisetup): the APIs queue each stage, AiSetupWorker runs it.
+    // Development opt-in until the gateway client exists; a missing client secret fails the deploy.
+    // One receive: a redelivered create would import the products twice. Failures go to the DLQ (alarmed).
+    const aiSetup = !prod && process.env.DEV_AI_SETUP === "true"
+      ? (() => {
+          const dlq = new sst.aws.Queue("AiSetupDlq");
+          const queue = new sst.aws.Queue("AiSetupQueue", { visibilityTimeout: "15 minutes", dlq: { queue: dlq.arn, retry: 1 } });
+          // MarketplaceAdmin's environment is near 4 KB: the URL goes through SSM_ENV.
+          const url = new aws.ssm.Parameter("AiSetupQueueUrl", { name: `${ssmPrefix}/ai-setup/queue-url`, type: "String", value: queue.url });
+          return { dlq, queue, url };
+        })()
+      : undefined;
+    const aiGatewayClient = aiSetup
+      ? (await aws.secretsmanager.getSecret({ name: `/mark8ly/${stage}/ai-gateway/client` })).arn
+      : undefined;
+    if (aiSetup) adminRuntimeDependencies.push(aiSetup.url);
+    const aiSetupSend = aiSetup ? [{ actions: ["sqs:SendMessage"], resources: [aiSetup.queue.arn] }] : [];
     const mail = new sst.aws.Email("Mail", {
       sender: base,
       // Production: the primary sender (production access). mark8ly.com is on Cloudflare, so its
@@ -855,6 +872,7 @@ export default $config({
       permissions: [
         ...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, quotaAccess, mediaObjects, ...authPermissions, ...domainPermissions, ...tesserixInvoke,
         { actions: ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], resources: [mailEventsQueue.arn] },
+        ...aiSetupSend,
       ],
       architecture: "arm64",
       cpu: "0.25 vCPU",
@@ -898,6 +916,7 @@ export default $config({
             // the binary; this image is built without .git, so it is passed here.
             MARK8LY_RELEASE_SHA: releaseRevision,
             MAIL_EVENTS_QUEUE_URL: mailEventsQueue.url,
+            ...(aiSetup ? { AI_SETUP_QUEUE_URL: aiSetup.queue.url } : {}),
             // Campaign mail only (internal/campaign); the 4 KB-limited Lambdas never send campaigns.
             CAMPAIGN_EMAIL_FROM: `news@${campaignDomain}`,
             CAMPAIGN_SES_CONFIGURATION_SET: campaignMail.configSet,
@@ -1016,6 +1035,7 @@ export default $config({
       env: Record<string, $util.Input<string>>,
       secrets: Record<string, string>,
       tesserix?: { role: string },
+      extra: { permissions?: typeof aiSetupSend; args?: Partial<sst.aws.FunctionArgs> } = {},
     ) =>
       new sst.aws.Function(name, {
         runtime: "provided.al2023",
@@ -1041,10 +1061,11 @@ export default $config({
           TRUSTED_PROXY_CIDRS: "127.0.0.1/32,::1/128",
           TRUSTED_VIEWER_IP_HEADER: "true",
           AWS_LWA_READINESS_CHECK_PATH: "/health",
-          ...lambdaSsm(ssmPrefix, secrets, shippitManual.enabled || name === "MarketplaceAdmin"),
+          ...lambdaSsm(ssmPrefix, secrets, shippitManual.enabled || name !== "MarketplaceStorefront"),
         },
-        permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : [])],
+        permissions: [...managedShipping.permissions, ...shippitManual.readerPermissions, ...stationRead, ...(name === "MarketplaceAdmin" ? shippitSandbox.permissions : []), quotaAccess, ...ssmRead(secrets), mediaObjects, ...authPermissions, ...domainPermissions, ...(tesserix ? tesserixInvoke : []), ...(extra.permissions ?? [])],
         ...(tesserix ? { transform: pinnedRole(tesserix.role) } : {}),
+        ...extra.args,
       }, { dependsOn: adminRuntimeDependencies });
 
     // Dedicated control-plane function: API/site/worker roles never receive PutParameter.
@@ -1108,9 +1129,25 @@ export default $config({
         ...marketplaceSecrets,
         ...(androidCertsParam ? { WEBAUTHN_ANDROID_CERT_SHA256: "webauthn/android-certs" } : {}),
         ...allowlistSecret,
+        ...(aiSetup ? { AI_SETUP_QUEUE_URL: "ai-setup/queue-url" } : {}),
       },
       { role: TESSERIX_CALLERS.marketplaceAdmin },
+      { permissions: aiSetupSend },
     );
+    // Runs queued AI setup stages (POST /events through the Web Adapter). No URL: only the queue invokes it.
+    // The only function holding the gateway client. 2 × DB_MAX_OPEN_CONNS 2 more connections.
+    if (aiSetup && aiGatewayClient) {
+      const worker = api(
+        "AiSetupWorker",
+        marketplaceBin,
+        8087,
+        { ...apiLambdaEnv, MODE: "admin", AI_SETUP_WORKER: "true" },
+        { ...marketplaceSecrets, ...allowlistSecret, AI_SETUP_QUEUE_URL: "ai-setup/queue-url", AGENT_GATEWAY_CLIENT: aiGatewayClient },
+        undefined,
+        { args: { url: false, timeout: "15 minutes", memory: "512 MB", concurrency: { reserved: 2 } } },
+      );
+      aiSetup.queue.subscribe(worker.arn, { batch: { size: 1 } });
+    }
     {
       // Resource-policy half of the cross-account call, same conditions as tesserix-home's
       // crossAccountUrlGrants: InvokeFunction only via the URL, so the role cannot hand the Invoke
@@ -1470,6 +1507,13 @@ export default $config({
       comparisonOperator: "GreaterThanOrEqualToThreshold", treatMissingData: "notBreaching",
     });
     const fiveMin = { period: 300, evaluationPeriods: 1 };
+    if (aiSetup) {
+      alarm("AiSetupDlq", "An AI setup stage crashed or timed out; the seller's run needs a person", {
+        namespace: "AWS/SQS", metricName: "ApproximateNumberOfMessagesVisible",
+        dimensions: { QueueName: aiSetup.dlq.nodes.queue.name }, statistic: "Maximum",
+        comparisonOperator: "GreaterThanOrEqualToThreshold", threshold: 1, treatMissingData: "notBreaching", ...fiveMin,
+      });
+    }
     for (const [label, fn] of [
       ["Admin", marketplaceAdmin],
       ["Storefront", marketplaceStorefront],

@@ -63,6 +63,8 @@ jobs:
       # because the list holds personal addresses that stay out of git.
       DEV_RECIPIENTS: ${{ secrets.DEV_RECIPIENTS }}
       DEV_ASSISTED_NOTICES: ${{ vars.DEV_ASSISTED_NOTICES }}
+      # Opt-in: needs Secrets Manager /mark8ly/development/ai-gateway/client first.
+      DEV_AI_SETUP: ${{ vars.DEV_AI_SETUP }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

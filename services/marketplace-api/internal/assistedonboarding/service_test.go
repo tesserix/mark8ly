@@ -478,3 +478,33 @@ func TestSlackNoticeLinksAndAccessRules(t *testing.T) {
 	require.Contains(t, message, "/req?environment=development")
 	require.Contains(t, message, "development")
 }
+
+func TestAskPersonFromAIRunOnce(t *testing.T) {
+	r := newFakeRepo()
+	s := NewService(r, nil, nil, slog.Default())
+	ctx := context.Background()
+	req, _ := r.GetOrCreateDraft(ctx, "t", "s", "u")
+	r.reqs["s"].Status = StatusReadyToCheck
+	_, err := s.AskPerson(ctx, "other-tenant", "s", "u", "help", true)
+	require.Error(t, err, "another tenant cannot touch the run")
+	got, err := s.AskPerson(ctx, "t", "s", "u", "help", true)
+	require.NoError(t, err)
+	require.Equal(t, StatusRequested, got.Status)
+	require.Equal(t, KindStaff, got.Kind)
+	require.Equal(t, req.ID, got.ID, "the same files and answers go to the team")
+
+	r.reqs["s"] = &Request{ID: "id-9", TenantID: "t", StoreID: "s", Kind: KindAI, Status: StatusFailed}
+	_, err = s.AskPerson(ctx, "t", "s", "u", "again", true)
+	require.ErrorContains(t, err, "already asked")
+}
+
+func TestIdleAIRunsAbandoned(t *testing.T) {
+	r := newFakeRepo()
+	s := NewService(r, nil, nil, slog.Default())
+	old := time.Now().Add(-8 * 24 * time.Hour)
+	r.reqs["s"] = &Request{ID: "id-1", TenantID: "t", StoreID: "s", Kind: KindAI, Status: StatusReadyToCheck, UpdatedAt: old}
+	res, err := s.RunRetention(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 1, res.Abandoned)
+	require.Equal(t, StatusAbandoned, r.reqs["s"].Status)
+}

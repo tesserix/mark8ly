@@ -218,7 +218,7 @@ type merger struct {
 	discSeen map[string]bool
 	stockAt  map[string]bool
 	rowSKU   map[string][2]int // "S1:5" → product and variant index from that row
-	pending  []aiStock                   // stock lines whose SKU is filled in from the row once SKUs exist
+	pending  []aiStock         // stock lines whose SKU is filled in from the row once SKUs exist
 }
 
 func newMerger() *merger {

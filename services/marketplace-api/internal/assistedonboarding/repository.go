@@ -20,6 +20,7 @@ type StoreInfo struct {
 	Name        string
 	Slug        string
 	CountryCode string
+	Currency    string
 }
 
 // Repository is the persistence contract for assistance requests.
@@ -41,7 +42,7 @@ type Repository interface {
 	StartAI(ctx context.Context, req Request, consentBy string, at time.Time, st AIState) (bool, error)
 	// UpdateAI moves an AI run from one of from to to with new state; false means the state moved on.
 	UpdateAI(ctx context.Context, id string, from []string, to string, st AIState) (bool, error)
-	// CountAIRuns counts AI runs started for the store since the given time.
+	// CountAIRuns counts AI runs (and retries of failed runs) started for the store since the given time.
 	CountAIRuns(ctx context.Context, storeID string, since time.Time) (int64, error)
 	// ToStaff turns an open AI run into a staff request; ErrAlreadyAsked if the store already asked once.
 	ToStaff(ctx context.Context, id string, from []string, note, consentBy string, at time.Time) (bool, error)
@@ -208,7 +209,7 @@ func (r *gormRepository) Submit(ctx context.Context, req Request, note, template
 func (r *gormRepository) StoreInfo(ctx context.Context, storeID string) (StoreInfo, error) {
 	var info StoreInfo
 	err := r.db.WithContext(ctx).Raw(
-		`SELECT name, slug, country_code FROM stores WHERE id = ?`, storeID).Row().Scan(&info.Name, &info.Slug, &info.CountryCode)
+		`SELECT name, slug, country_code, currency_code FROM stores WHERE id = ?`, storeID).Row().Scan(&info.Name, &info.Slug, &info.CountryCode, &info.Currency)
 	if err != nil {
 		return StoreInfo{}, fmt.Errorf("assistedonboarding: store info: %w", err)
 	}
@@ -375,8 +376,8 @@ func (r *gormRepository) UpdateAI(ctx context.Context, id string, from []string,
 
 func (r *gormRepository) CountAIRuns(ctx context.Context, storeID string, since time.Time) (int64, error) {
 	var n int64
-	err := r.db.WithContext(ctx).Model(&Request{}).
-		Where("store_id = ? AND kind = ? AND requested_at >= ?", storeID, KindAI, since).Count(&n).Error
+	err := r.db.WithContext(ctx).Raw(`SELECT COALESCE(SUM(1 + COALESCE((ai_state->>'retries')::int, 0)), 0)
+		FROM assisted_onboarding_requests WHERE store_id = ? AND kind = ? AND requested_at >= ?`, storeID, KindAI, since).Scan(&n).Error
 	if err != nil {
 		return 0, fmt.Errorf("assistedonboarding: count ai runs: %w", err)
 	}

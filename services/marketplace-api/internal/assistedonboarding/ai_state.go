@@ -54,6 +54,8 @@ type AIState struct {
 	Report      *onboard.Report     `json:"report,omitempty"`
 	Error       string              `json:"error,omitempty"`
 	Progress    string              `json:"progress,omitempty"`
+	// Retries counts restarts of a failed run; each counts toward the daily limit.
+	Retries int `json:"retries,omitempty"`
 	Pages       *PagesState         `json:"pages,omitempty"`
 }
 

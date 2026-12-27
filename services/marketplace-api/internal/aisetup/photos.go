@@ -16,7 +16,9 @@ var (
 	photoExt    = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
 )
 
-func slug(s string) string { return strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(s), "-"), "-") }
+func slug(s string) string {
+	return strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(s), "-"), "-")
+}
 
 // MatchPhotos matches uploaded photos (paths under images/) to products by folder
 // or file name against the product code, title or a SKU. Photos are never sent
@@ -40,7 +42,9 @@ func MatchPhotos(paths []string, p onboard.Plan) (map[string][]string, []string)
 	for k := range keys {
 		byLen = append(byLen, k)
 	}
-	sort.Slice(byLen, func(i, j int) bool { return len(byLen[i]) > len(byLen[j]) || (len(byLen[i]) == len(byLen[j]) && byLen[i] < byLen[j]) })
+	sort.Slice(byLen, func(i, j int) bool {
+		return len(byLen[i]) > len(byLen[j]) || (len(byLen[i]) == len(byLen[j]) && byLen[i] < byLen[j])
+	})
 
 	type photo struct {
 		path string

@@ -18,15 +18,20 @@ const (
 	maxPathLen       = 200
 )
 
-var segmentRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$`)
-
-var imageSections = map[string]bool{
-	"products": true, "categories": true, "brand": true, "storefront": true, "other": true,
-}
+// Sellers' own folder and file names: letters, digits, spaces and common punctuation; no leading dot.
+var segmentRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._()+,&'-]{0,99}$`)
 
 var dataTypes = map[string][]string{
 	".csv":  {"text/csv", "application/vnd.ms-excel", "text/plain"},
 	".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+}
+
+// docTypes are policy documents read for the Pages step (text only, never stored on the storefront).
+var docTypes = map[string][]string{
+	".pdf":  {"application/pdf"},
+	".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+	".txt":  {"text/plain"},
+	".md":   {"text/markdown", "text/plain"},
 }
 
 var imageTypes = map[string]string{
@@ -35,7 +40,7 @@ var imageTypes = map[string]string{
 }
 
 // ValidatePath checks a merchant-supplied relative path against the layout
-// data/<file> or images/<section>/<...>/<file>, and returns its size cap.
+// data/<file>, docs/<file> or images/<any folders>/<file>, and returns its size cap.
 func ValidatePath(rel, contentType string) (maxBytes int64, err error) {
 	bad := func(msg string) error { return apperrors.ValidationFailed("path", msg) }
 	if rel == "" || len(rel) > maxPathLen || strings.ContainsAny(rel, "\\\x00") {
@@ -43,11 +48,11 @@ func ValidatePath(rel, contentType string) (maxBytes int64, err error) {
 	}
 	segs := strings.Split(rel, "/")
 	if len(segs) < 2 || len(segs) > maxPathDepth {
-		return 0, bad("path must look like data/<file> or images/<section>/<file>")
+		return 0, bad("path must look like data/<file>, docs/<file> or images/<file>")
 	}
 	for _, s := range segs {
-		if !segmentRe.MatchString(s) || strings.Contains(s, "..") {
-			return 0, bad("path segments may only use letters, digits, dot, dash and underscore")
+		if !segmentRe.MatchString(s) || strings.Contains(s, "..") || s != strings.TrimSpace(s) {
+			return 0, bad("file and folder names may use letters, digits, spaces and . _ ( ) + , & ' -")
 		}
 	}
 	ext := strings.ToLower(path.Ext(rel))
@@ -65,16 +70,22 @@ func ValidatePath(rel, contentType string) (maxBytes int64, err error) {
 		}
 		return MaxDataFileBytes, nil
 	case "images":
-		if len(segs) < 3 || !imageSections[segs[1]] {
-			return 0, bad("images go under images/products, categories, brand, storefront or other")
-		}
+		// Any folder layout: AI setup matches photos by folder and file name.
 		want, ok := imageTypes[ext]
 		if !ok || contentType != want {
 			return 0, apperrors.UnsupportedMediaType(rel, contentType)
 		}
 		return MaxImageBytes, nil
+	case "docs":
+		if len(segs) != 2 {
+			return 0, bad("documents go directly under docs/")
+		}
+		if allowed, ok := docTypes[ext]; !ok || !contains(allowed, contentType) {
+			return 0, apperrors.UnsupportedMediaType(rel, contentType)
+		}
+		return MaxDataFileBytes, nil
 	}
-	return 0, bad("path must start with data/ or images/")
+	return 0, bad("path must start with data/, docs/ or images/")
 }
 
 func contains(list []string, v string) bool {

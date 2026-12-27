@@ -16,11 +16,13 @@ import (
 )
 
 type fakeRepo struct {
-	reqs     map[string]*Request // by store
-	files    map[string]*File
-	seq      int
-	notified bool
-	actors   []string
+	reqs        map[string]*Request // by store
+	files       map[string]*File
+	aiRuns      int
+	askedPerson bool
+	seq         int
+	notified    bool
+	actors      []string
 }
 
 func newFakeRepo() *fakeRepo {
@@ -46,8 +48,8 @@ func (r *fakeRepo) GetByID(_ context.Context, id string) (*Request, error) {
 	return nil, apperrors.NotFound("assisted_onboarding")
 }
 func (r *fakeRepo) GetOrCreateDraft(_ context.Context, t, s, u string) (*Request, error) {
-	if _, ok := r.reqs[s]; !ok {
-		r.reqs[s] = &Request{ID: r.next(), TenantID: t, StoreID: s, RequestedBy: u, Status: StatusDraft}
+	if q, ok := r.reqs[s]; !ok || q.Status == StatusCompleted || q.Status == StatusAbandoned {
+		r.reqs[s] = &Request{ID: r.next(), TenantID: t, StoreID: s, RequestedBy: u, Status: StatusDraft, Kind: KindAI}
 	}
 	return r.GetByStore(context.Background(), s)
 }

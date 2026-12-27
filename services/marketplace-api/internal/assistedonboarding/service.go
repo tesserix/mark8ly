@@ -2,6 +2,7 @@ package assistedonboarding
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -275,6 +276,9 @@ func (s *Service) Submit(ctx context.Context, tenantID, storeID, userID, note st
 	}
 	at := s.now().UTC()
 	ok, err := s.repo.Submit(ctx, *req, note, TemplateVersion, userID, at)
+	if errors.Is(err, ErrAlreadyAsked) {
+		return nil, alreadyAsked()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -580,4 +584,8 @@ func (s *Service) StartRetentionWorker(ctx context.Context, every time.Duration)
 		}
 	}()
 	return done
+}
+
+func alreadyAsked() error {
+	return apperrors.New(apperrors.CodeInvalidTransition, "you have already asked our team to set up this store once")
 }

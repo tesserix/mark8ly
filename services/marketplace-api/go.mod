@@ -31,6 +31,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/kelseyhightower/envconfig v1.4.0
 	github.com/lib/pq v1.12.3
+	github.com/mark8ly/onboard v0.0.0-00010101000000-000000000000
 	github.com/mark8ly/platformauth v0.0.0-00010101000000-000000000000
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/mr-tron/base58 v1.3.0
@@ -201,5 +202,7 @@ require (
 )
 
 replace github.com/mark8ly/platformauth => ../../packages/platformauth
+
+replace github.com/mark8ly/onboard => ../../packages/onboard
 
 replace github.com/crewjam/saml => ./third_party/saml

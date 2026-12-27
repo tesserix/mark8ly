@@ -80,6 +80,8 @@ type Config struct {
 	MediaStore      string `envconfig:"MARKETPLACE_MEDIA_STORE" default:"gcs"`
 	S3Bucket        string `envconfig:"MARKETPLACE_S3_BUCKET" default:""`
 	PrivateS3Bucket string `envconfig:"MARKETPLACE_PRIVATE_S3_BUCKET" default:""`
+	// S3PathStyle addresses buckets as host/bucket/key: needed by local S3 stand-ins (AWS_ENDPOINT_URL_S3), never set on AWS.
+	S3PathStyle bool `envconfig:"MARKETPLACE_S3_PATH_STYLE" default:"false"`
 	// MediaPublicBaseURL is the externally-reachable URL prefix that the
 	// service prepends to a storage_key when persisting product_media.url.
 	// Examples:

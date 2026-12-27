@@ -440,7 +440,7 @@ func main() {
 			log.Error("media: aws config", "err", aErr)
 			os.Exit(1)
 		}
-		s3Client = s3.NewFromConfig(awsCfg)
+		s3Client = s3.NewFromConfig(awsCfg, func(o *s3.Options) { o.UsePathStyle = cfg.S3PathStyle })
 		s3Presign = s3.NewPresignClient(s3Client)
 	default:
 		log.Error("media: MARKETPLACE_MEDIA_STORE must be gcs or s3", "value", cfg.MediaStore)

@@ -401,12 +401,20 @@ To pass first time:
 7. Demo account `demo+appreview@mark8ly.com` signs in on the production build with no emailed code.
 8. Paste the repo notes over the live field (it says "Settings" for the More tab) and select the new production build, not build 25.
 
-## Production promotion (pending)
+## Production promotion (done 27 Dec, see below)
 
 - Prod needs only the platform Stripe (platform fees), already live. Carrier accounts (Easyship, ShipStation, Shippit, Delhivery) and payment accounts are the sellers' own; prod uses live Easyship mode automatically.
 - After the mobile check: run `promote-prod.yml` (promotes the newest main commit deployed on dev: 42 countries, #1641, #1642, #1643). Its release job reads the latest `vX.Y.Z` tag; confirm the new `v1.27.x` on Releases.
 - Then production App Store / Play Store builds (profile `production`).
 - Release notes after launch (freeze decision).
+
+## Countries, prod promotion, mobile submission (26–27 Dec 2026)
+
+- Store countries back to the original 12 (#1653; migration 224 closes the 30 Easyship-only countries, none had sign-ups). CI test fix in the same PR. Prod promotion run 51909547593; no new stable CLI tag (still 1.27.24). Onboarding on dev and prod shows the 12.
+- Bondi demo store: 12 product photos swapped for compressed JPEGs; 7 lifestyle PNGs (≈4 MB) remain. Owner's test orders anonymised in prod (5 orders, 6 addresses), blocked customer record deleted.
+- Review account `demo+appreview@mark8ly.com` is ADMIN on The Bondi Store; owner signed in on web and Android.
+- Android: production 1.0.0 (build 16) replaces build 13; new phone screenshots (AI label on feature graphic, dashboard, products); Data safety; sign-in details → demo+appreview. Sent for review 27 Dec 1:48 AM; **published 27 Dec** (submission 7: Production, Store Listing, App Content).
+- iOS: build 1.0.0 (43), sign-in demo+appreview (owner tested login), review notes say "free companion app" under 3.1.3 (last rejection 28 Oct was 3.1.1/3.1.3(c)). **Submitted by owner 27 Dec.**
 
 ## S5 Canada smoke (25 Dec 2026)
 

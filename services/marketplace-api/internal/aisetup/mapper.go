@@ -372,21 +372,29 @@ func hasText(row []string, want string) bool {
 	return false
 }
 
-// hasMoney: some cell, stripped of currency symbols and thousands separators, is the same number.
+// hasMoney: some cell, stripped of currency symbols and thousands separators, is the same number
+// (decimal commas are read too).
 func hasMoney(row []string, want string) bool {
 	w, err := strconv.ParseFloat(strings.TrimSpace(want), 64)
 	if err != nil {
 		return false
 	}
 	for _, c := range row {
-		c = strings.Map(func(r rune) rune {
-			if (r >= '0' && r <= '9') || r == '.' || r == '-' {
-				return r
+		// Read the cell both ways: "," as thousands separator (1,234.56) and as decimal (12,50).
+		for _, swap := range []bool{false, true} {
+			v := c
+			if swap {
+				v = strings.NewReplacer(".", "", ",", ".").Replace(v)
 			}
-			return -1
-		}, c)
-		if f, err := strconv.ParseFloat(c, 64); err == nil && math.Abs(f-w) < 0.005 {
-			return true
+			v = strings.Map(func(r rune) rune {
+				if (r >= '0' && r <= '9') || r == '.' || r == '-' {
+					return r
+				}
+				return -1
+			}, v)
+			if f, err := strconv.ParseFloat(v, 64); err == nil && math.Abs(f-w) < 0.005 {
+				return true
+			}
 		}
 	}
 	return false

@@ -30,7 +30,8 @@ type store struct {
 	mu        sync.Mutex
 	products  map[string]bool
 	posts     map[string]int
-	failFirst string // handle whose first create fails
+	failFirst string   // handle whose first create fails
+	branding  []string // bodies of PUT branding
 }
 
 func (s *store) Call(_ context.Context, method, rel string, payload any) (json.RawMessage, error) {
@@ -55,6 +56,9 @@ func (s *store) Call(_ context.Context, method, rel string, payload any) (json.R
 		}
 		s.products[h] = true
 		return json.RawMessage(`{"id":"p-` + h + `","variants":[]}`), nil
+	case "PUT branding":
+		s.branding = append(s.branding, string(body))
+		return json.RawMessage(`{"data":{}}`), nil
 	case "POST warehouses", "POST categories", "POST coupons":
 		return json.RawMessage(`{"data":{"id":"x"}}`), nil
 	}
@@ -179,4 +183,23 @@ func TestStartRateLimited(t *testing.T) {
 	}
 	_, err = r.Start(ctx, req.TenantID, req.StoreID, "u", true, assistedonboarding.About{})
 	require.True(t, errors.Is(err, &apperrors.Error{Code: apperrors.CodeRateLimited}), "fourth run in a day: %v", err)
+}
+
+func TestCreateLeavesReturnPolicyToPagesStep(t *testing.T) {
+	ctx, req, repo, r, s, _ := setup(t)
+	readyToCheck(t, ctx, repo, req)
+	cur, err := repo.GetByID(ctx, req.ID)
+	require.NoError(t, err)
+	st := cur.AI
+	st.Plan.Policy = "Returns from the product file"
+	ok, err := repo.UpdateAI(ctx, req.ID, []string{assistedonboarding.StatusReadyToCheck}, assistedonboarding.StatusReadyToCheck, st)
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	_, err = r.Create(ctx, req.TenantID, req.StoreID)
+	require.NoError(t, err)
+	require.NoError(t, r.Run(ctx, aisetup.StageCreate, req.ID))
+	for _, b := range s.branding {
+		require.NotContains(t, b, "return_policy", "the catalogue step must not write the return policy; only an approved Returns page may")
+	}
 }

@@ -295,9 +295,15 @@ func (r *Runner) read(ctx context.Context, id string) error {
 		}
 		sort.Strings(names)
 		for _, n := range names {
-			if rows := trimRows(got[n]); len(rows) >= 2 && !strings.EqualFold(n, "Guide") {
-				sheets = append(sheets, SheetFile{File: path.Base(f.RelativePath), Sheet: n, Rows: rows})
+			rows := trimRows(got[n])
+			if len(rows) < 2 || strings.EqualFold(n, "Guide") {
+				continue
 			}
+			if personalSheet(rows[0]) {
+				st.NotImported = append(st.NotImported, Skipped{What: path.Base(f.RelativePath) + " › " + n, Reason: "looks like customer or order details, so we did not send it to AI", File: f.RelativePath})
+				continue
+			}
+			sheets = append(sheets, SheetFile{File: path.Base(f.RelativePath), Sheet: n, Rows: rows})
 		}
 	}
 	if len(sheets) == 0 {
@@ -329,6 +335,9 @@ func (r *Runner) read(ctx context.Context, id string) error {
 	st.Plan, st.Sources, st.Photos, st.Progress = &plan, res.Sources, photos, ""
 	st.Notes = res.Notes
 	st.NotImported = append(st.NotImported, res.NotImported...)
+	if p := strings.TrimSpace(plan.Policy); p != "" {
+		docs = append(docs, "Return policy found in your product files:\n"+p)
+	}
 	st.Pages = r.draftPages(ctx, req, &plan, docs, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency}, &st)
 	if ok, err := r.repo.UpdateAI(ctx, id, []string{assistedonboarding.StatusReading}, assistedonboarding.StatusReadyToCheck, st); err != nil || !ok {
 		return err
@@ -442,6 +451,9 @@ func (r *Runner) create(ctx context.Context, id string) error {
 		_, err := r.repo.UpdateAI(ctx, id, []string{assistedonboarding.StatusCreating}, assistedonboarding.StatusReadyToCheck, st)
 		return err
 	}
+	// The return policy is the pages step's: written only from an approved Returns page,
+	// never over the store's own policy unless the seller ticks Replace.
+	final.Policy = ""
 	c := r.callers(*req)
 	report := onboard.Apply(ctx, c, &final, onboard.Options{Images: newPhotoFS(ctx, r, req.AI.Photos, keys)})
 	if st.Pages != nil && len(st.Pages.Pages) > 0 && report.Failed == 0 {
@@ -618,4 +630,19 @@ func mergePages(cur *assistedonboarding.PagesState, edits []assistedonboarding.P
 		}
 	}
 	return &out, nil
+}
+
+// personalSheet spots customer and order exports by their headers. They never go to the AI
+// (spec guard: no customer data); a product sheet rarely has an email or billing column.
+func personalSheet(header []string) bool {
+	for _, h := range header {
+		h = strings.ToLower(strings.TrimSpace(h))
+		switch {
+		case h == "email", h == "e-mail", h == "phone", h == "customer", h == "first name", h == "last name",
+			strings.HasPrefix(h, "billing "), strings.HasPrefix(h, "shipping name"), strings.HasPrefix(h, "shipping address"),
+			h == "order id", h == "order number", strings.Contains(h, "accepts email"), strings.HasPrefix(h, "customer email"):
+			return true
+		}
+	}
+	return false
 }

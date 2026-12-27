@@ -171,6 +171,16 @@ describe("Pages & SEO step", () => {
     expect(JSON.parse(calls[1].body!).pages[0]).toMatchObject({ slug: "faq", status: "approved", body: "Ask us anything." });
   });
 
+  it("ticking Replace on an approved page saves it", async () => {
+    const approved = { ...pages, pages: [{ ...pages.pages[0], status: "approved" as const }, pages.pages[1]] };
+    const calls = stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: clean, pages: approved } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    await userEvent.click(await screen.findByRole("button", { name: "Next: pages and SEO" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Replace my return policy" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(JSON.parse(calls[0].body!).pages[0]).toMatchObject({ slug: "returns", status: "approved", replace: true });
+  });
+
   it("Create is enabled once every page is approved or skipped", async () => {
     const decided = { ...pages, pages: [{ ...pages.pages[0], status: "skipped" as const }, { ...pages.pages[1], status: "approved" as const }] };
     stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: clean, pages: decided } }));

@@ -2,6 +2,7 @@ package aisetup
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 )
@@ -26,5 +27,15 @@ func (j *LocalJobs) Enqueue(_ context.Context, stage, id string) error {
 			j.Wait <- stage
 		}
 	}()
+	return nil
+}
+
+// LocalJobsAllowed refuses LocalJobs on Lambda: a goroutine there freezes once the response
+// is sent (see pkg/bgwork), so every run would sit in "reading" until retention fails it.
+// shortcut: until the SQS consumer exists, AI setup runs only in a long-lived process.
+func LocalJobsAllowed(getenv func(string) string) error {
+	if getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
+		return errors.New("aisetup: AI setup needs the stage queue on Lambda; it is not built yet")
+	}
 	return nil
 }

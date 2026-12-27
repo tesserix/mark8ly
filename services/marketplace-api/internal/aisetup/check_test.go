@@ -33,3 +33,55 @@ func TestCheckKeepsRowsToFix(t *testing.T) {
 		t.Errorf("unused categories go, parents of used ones stay: %v", names)
 	}
 }
+
+func TestLocalJobsRefusedOnLambda(t *testing.T) {
+	if err := LocalJobsAllowed(func(string) string { return "" }); err != nil {
+		t.Errorf("local process refused: %v", err)
+	}
+	if err := LocalJobsAllowed(func(k string) string {
+		if k == "AWS_LAMBDA_FUNCTION_NAME" {
+			return "marketplace-api"
+		}
+		return ""
+	}); err == nil {
+		t.Error("LocalJobs allowed on Lambda, where goroutines freeze after the response")
+	}
+}
+
+func TestCustomerSheetsNotSentToAI(t *testing.T) {
+	for _, h := range [][]string{
+		{"Name", "Email", "Financial Status", "Billing Name", "Billing Address1", "Lineitem name"}, // Shopify orders export
+		{"First Name", "Last Name", "Email", "Phone", "Accepts Email Marketing"},                   // customers export
+		{"Order ID", "Customer", "Total"},
+	} {
+		if !personalSheet(h) {
+			t.Errorf("%v sent to AI", h)
+		}
+	}
+	for _, h := range [][]string{
+		{"Handle", "Title", "Vendor", "Variant SKU", "Variant Price", "Image Src"},
+		{"Product", "Price", "Customer reviews"},
+	} {
+		if personalSheet(h) {
+			t.Errorf("product sheet %v held back", h)
+		}
+	}
+}
+
+func TestHasMoneyDecimalComma(t *testing.T) {
+	for _, c := range []struct {
+		cell, want string
+		ok         bool
+	}{
+		{"12,50 €", "12.50", true},
+		{"1.234,56", "1234.56", true},
+		{"$1,234.56", "1234.56", true},
+		{"59.00", "59", true},
+		{"12,50", "1250", true}, // ambiguous: a thousands comma is still accepted
+		{"12,50", "13.50", false},
+	} {
+		if got := hasMoney([]string{"x", c.cell}, c.want); got != c.ok {
+			t.Errorf("hasMoney(%q, %q) = %v, want %v", c.cell, c.want, got, c.ok)
+		}
+	}
+}

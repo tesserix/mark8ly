@@ -1320,6 +1320,10 @@ func main() {
 					log.Error("ai setup: AI_SETUP_ENABLED but the agent gateway is not configured", "err", err)
 					os.Exit(1)
 				}
+				if err := aisetup.LocalJobsAllowed(os.Getenv); err != nil {
+					log.Error("ai setup: AI_SETUP_ENABLED is not supported on this runtime yet", "err", err)
+					os.Exit(1)
+				}
 				uploads := &http.Client{Timeout: 2 * time.Minute}
 				runner := aisetup.NewRunner(assistedonboarding.NewRepository(conn), store, aigateway.New(gw), func(r assistedonboarding.Request) onboard.Caller {
 					// In process through the admin router, as the seller who started the run.

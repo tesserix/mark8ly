@@ -78,7 +78,11 @@ function PageCard({ page, editable, onSave }: { page: PageDraft; editable: boole
       </div>
       {page.exists && (
         <label className="flex items-start gap-2 text-sm text-foreground-secondary">
-          <input type="checkbox" checked={replace} disabled={!editable} onChange={(e) => setReplace(e.target.checked)} className="mt-1" aria-label={isReturns ? "Replace my return policy" : `Replace my ${page.title} page`} />
+          <input type="checkbox" checked={replace} disabled={!editable} onChange={(e) => {
+              setReplace(e.target.checked);
+              // A decided page has no Approve button left to carry the choice: save it now.
+              if (page.status !== "draft") onSave({ slug: page.slug, status: page.status, replace: e.target.checked, title: page.title, body: page.body });
+            }} className="mt-1" aria-label={isReturns ? "Replace my return policy" : `Replace my ${page.title} page`} />
           <span>{isReturns ? "You already have a return policy." : "You already have this page."} We keep yours unless you tick Replace.</span>
         </label>
       )}

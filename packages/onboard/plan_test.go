@@ -131,3 +131,22 @@ func TestPlanJSONRoundTrip(t *testing.T) {
 		t.Fatalf("issues differ: %+v vs %+v", broken.Issues, again.Issues)
 	}
 }
+
+// The API refuses a warehouse without a phone (carriers need it), so check says so before apply.
+func TestWarehouseNeedsPhone(t *testing.T) {
+	head := []string{"Warehouse name *", "Address line 1 *", "City *", "Postcode *", "Country code *", "Contact phone *"}
+	wb := &Workbook{sheets: map[string][][]string{
+		"Warehouses": sheet(head, []string{"Main", "1 St", "Melbourne", "3000", "AU", "+61400000000"}, []string{"Returns", "2 Rd", "Sydney", "2000", "AU", ""}),
+	}}
+	p := BuildPlan(wb)
+	if len(p.Warehouses) != 1 || p.Warehouses[0].Name != "Main" {
+		t.Fatalf("warehouses = %+v", p.Warehouses)
+	}
+	found := false
+	for _, i := range p.Issues {
+		found = found || (i.Sheet == "Warehouses" && i.Row == 3 && strings.Contains(i.Message, "phone"))
+	}
+	if !found {
+		t.Errorf("no phone issue for row 3: %+v", p.Issues)
+	}
+}

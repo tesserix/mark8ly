@@ -61,7 +61,7 @@ WAREHOUSES = [
     ("Postcode *", True, 11, ""),
     ("Country code *", True, 14, "Two letters, e.g. AU, IN, US."),
     ("Contact name", False, 18, "Optional."),
-    ("Contact phone", False, 18, "Optional."),
+    ("Contact phone *", True, 18, "With country code, e.g. +61 400 000 000. Carriers need it."),
 ]
 STOCK = [
     ("SKU *", True, 18, "Pick from the list. The list comes from the Products tab."),
@@ -95,7 +95,7 @@ STOREFRONT = [
     ("Identity", "Logo file", "logo_url", "file", "File under images/brand/, e.g. brand/logo.png. png, jpg, webp or svg.", "brand/logo.png"),
     ("Identity", "Favicon file", "favicon_url", "file", "Small square icon under images/brand/, e.g. brand/favicon.png.", "brand/favicon.png"),
     ("Identity", "Tagline", "tagline", "text:200", "One short line under your store name. Up to 200 characters.", "Linen shirts, made to last"),
-    ("Identity", "Support email", "support_email", "text:255", "Where customers write to you. Shown on the storefront.", "support@acmeapparel.example"),
+    ("Identity", "Support email", "support_email", "text:255", "Where customers write to you. Shown on the storefront.", ""),
     ("Announcement bar", "Show the announcement bar", "announcement_active", "yesno", "yes or no.", "yes"),
     ("Announcement bar", "Announcement text", "announcement_text", "text:300", "Up to 300 characters.", "Free shipping on orders over $100"),
     ("Announcement bar", "Announcement link", "announcement_link", "url", "Optional. Starts with https:// or /.", "/collections/shirts"),
@@ -172,7 +172,7 @@ EXAMPLE = {
     ],
     "Warehouses": [
         ["Main warehouse", "12 Example St", "", "Melbourne", "VIC", "3000", "AU", "Alex Smith", "+61400000000"],
-        ["Returns store", "4 Sample Rd", "Unit 2", "Sydney", "NSW", "2000", "AU", "", ""],
+        ["Returns store", "4 Sample Rd", "Unit 2", "Sydney", "NSW", "2000", "AU", "", "+61290000000"],
     ],
     "Stock": [
         ["BS-M", "Main warehouse", 40],

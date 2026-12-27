@@ -165,9 +165,9 @@
           "help": "Optional."
         },
         {
-          "header": "Contact phone",
-          "required": false,
-          "help": "Optional."
+          "header": "Contact phone *",
+          "required": true,
+          "help": "With country code, e.g. +61 400 000 000. Carriers need it."
         }
       ]
     },

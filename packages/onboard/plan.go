@@ -333,6 +333,8 @@ func planWarehouses(wb *Workbook, p *Plan) {
 			p.Issues = append(p.Issues, Issue{"Warehouses", n, "name, address line 1, city and postcode are required"})
 		case len(w.Country) != 2:
 			p.Issues = append(p.Issues, Issue{"Warehouses", n, "country code must be two letters, e.g. AU"})
+		case w.Phone == "":
+			p.Issues = append(p.Issues, Issue{"Warehouses", n, "contact phone is required; carriers need it to quote and book"})
 		case seen[strings.ToLower(w.Name)]:
 			p.Issues = append(p.Issues, Issue{"Warehouses", n, "duplicate warehouse name " + w.Name})
 		default:

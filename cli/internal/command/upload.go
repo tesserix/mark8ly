@@ -23,8 +23,16 @@ func uploadImage(ctx context.Context, c *client, s session, productID, file, alt
 	if err != nil {
 		return nil, err
 	}
+	return uploadImageData(ctx, c, s, productID, filepath.Base(file), data, contentType, alt, position)
+}
+
+// uploadImageData uploads image bytes already read and type-checked by the caller.
+func uploadImageData(ctx context.Context, c *client, s session, productID, filename string, data []byte, contentType, alt string, position int) (json.RawMessage, error) {
+	if !pathSegment.MatchString(productID) || position < 0 {
+		return nil, fail("usage", "upload requires --product ID and a nonnegative --position", 2)
+	}
 	digest := sha256.Sum256(data)
-	body, err := json.Marshal(map[string]any{"filename": filepath.Base(file), "content_type": contentType, "content_hash": hex.EncodeToString(digest[:])})
+	body, err := json.Marshal(map[string]any{"filename": filename, "content_type": contentType, "content_hash": hex.EncodeToString(digest[:])})
 	if err != nil {
 		return nil, err
 	}

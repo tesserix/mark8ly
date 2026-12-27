@@ -60,4 +60,6 @@ mark8ly onboard apply --file workbook.xlsx --images ./images             # creat
 
 Order: warehouses, categories (parents first), products with variants and options, product images, stock per warehouse, discounts, then return policy and Storefront settings (logo, favicon, hero banner, colours, fonts, footer, search) in one branding update. The hero banner is merged into the store's existing homepage content. Re-running is safe: warehouses (by name), categories (slug), products (code), and discounts (code) that already exist are skipped, and stock is set to the workbook's values. Failures are listed and the command exits non-zero; run it again to retry only what is missing. Rate limits are waited out automatically; a write that is interrupted is not blindly retried.
 
+The reader, planner and apply live in `packages/onboard` (Go, standard library only), shared by the CLI and marketplace-api.
+
 Not applied yet: Brand / vendor, and category images (the CLI has no category image upload; these are listed as skipped). The workbook is read without a spreadsheet library, so the CLI stays dependency-free.

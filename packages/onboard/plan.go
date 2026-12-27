@@ -1,10 +1,8 @@
-package command
+package onboard
 
 import (
-	"archive/zip"
 	"fmt"
 	"math"
-	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -12,81 +10,106 @@ import (
 	"time"
 )
 
-type issue struct {
+type Issue struct {
 	Sheet   string `json:"sheet"`
 	Row     int    `json:"row,omitempty"`
 	Message string `json:"message"`
 }
 
-type categoryPlan struct {
-	Code, Name, Parent, Description, Image string
+type Category struct {
+	Code        string `json:"code"`
+	Name        string `json:"name"`
+	Parent      string `json:"parent,omitempty"`
+	Description string `json:"description,omitempty"`
+	Image       string `json:"image,omitempty"`
 }
 
-type variantPlan struct {
-	SKU, Barcode           string
-	Price, Compare, Cost   string
-	Weight                 int
-	Opt1, Val1, Opt2, Val2 string
+type Variant struct {
+	SKU     string `json:"sku"`
+	Barcode string `json:"barcode,omitempty"`
+	Price   string `json:"price"`
+	Compare string `json:"compare_at,omitempty"`
+	Cost    string `json:"cost,omitempty"`
+	Weight  int    `json:"weight_grams,omitempty"`
+	Opt1    string `json:"option1_name,omitempty"`
+	Val1    string `json:"option1_value,omitempty"`
+	Opt2    string `json:"option2_name,omitempty"`
+	Val2    string `json:"option2_value,omitempty"`
 }
 
-type productPlan struct {
-	Code, Title, Description, Category, Status string
-	Tags                                       []string
-	Variants                                   []variantPlan
+type Product struct {
+	Code        string    `json:"code"`
+	Title       string    `json:"title"`
+	Description string    `json:"description,omitempty"`
+	Category    string    `json:"category,omitempty"`
+	Status      string    `json:"status,omitempty"`
+	Tags        []string  `json:"tags,omitempty"`
+	Variants    []Variant `json:"variants"`
 }
 
-type warehousePlan struct {
-	Name, Line1, Line2, City, Region, Postcode, Country, Contact, Phone string
+type Warehouse struct {
+	Name     string `json:"name"`
+	Line1    string `json:"line1"`
+	Line2    string `json:"line2,omitempty"`
+	City     string `json:"city"`
+	Region   string `json:"region,omitempty"`
+	Postcode string `json:"postcode,omitempty"`
+	Country  string `json:"country"`
+	Contact  string `json:"contact,omitempty"`
+	Phone    string `json:"phone,omitempty"`
 }
 
-type stockPlan struct {
-	SKU, Warehouse string
-	Qty            int
+type StockLine struct {
+	SKU       string `json:"sku"`
+	Warehouse string `json:"warehouse"`
+	Qty       int    `json:"qty"`
 }
 
-type discountPlan struct {
-	Code, Type, Applies, Target string
-	Value, MinPurchase          string
-	Starts, Ends                string
-	Limit                       int
+type Discount struct {
+	Code        string `json:"code"`
+	Type        string `json:"type"`
+	Applies     string `json:"applies"`
+	Target      string `json:"target,omitempty"`
+	Value       string `json:"value"`
+	MinPurchase string `json:"min_purchase,omitempty"`
+	Starts      string `json:"starts,omitempty"`
+	Ends        string `json:"ends,omitempty"`
+	Limit       int    `json:"limit,omitempty"`
 }
 
-type storefrontSetting struct {
-	Field, Kind, Value string
+type StorefrontSetting struct {
+	Field string `json:"field"`
+	Kind  string `json:"kind"`
+	Value string `json:"value"`
 }
 
-type onboardPlan struct {
-	Categories []categoryPlan
-	Products   []productPlan
-	Warehouses []warehousePlan
-	Stock      []stockPlan
-	Discounts  []discountPlan
-	Policy     string
-	Storefront []storefrontSetting
-	Issues     []issue
-	Warnings   []issue
+// Plan is everything a workbook (or, later, an AI mapping) asks to create in a store.
+type Plan struct {
+	Categories []Category          `json:"categories"`
+	Products   []Product           `json:"products"`
+	Warehouses []Warehouse         `json:"warehouses"`
+	Stock      []StockLine         `json:"stock"`
+	Discounts  []Discount          `json:"discounts"`
+	Policy     string              `json:"policy,omitempty"`
+	Storefront []StorefrontSetting `json:"storefront,omitempty"`
+	Issues     []Issue             `json:"issues,omitempty"`
+	Warnings   []Issue             `json:"warnings,omitempty"`
+}
+
+// Counts summarises a plan for reports.
+func (p *Plan) Counts() map[string]int {
+	variants := 0
+	for _, pr := range p.Products {
+		variants += len(pr.Variants)
+	}
+	return map[string]int{"categories": len(p.Categories), "products": len(p.Products), "variants": variants, "warehouses": len(p.Warehouses),
+		"stock_rows": len(p.Stock), "discounts": len(p.Discounts), "storefront_settings": len(p.Storefront)}
 }
 
 var (
 	codePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,198}$`)
 	hexPattern  = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 )
-
-func loadWorkbook(file string) (*workbook, error) {
-	info, err := os.Stat(file)
-	if err != nil || !info.Mode().IsRegular() {
-		return nil, fail("usage", "--file must be an .xlsx workbook", 2)
-	}
-	if info.Size() > maxWorkbookBytes {
-		return nil, fail("invalid_workbook", "workbook is larger than 25 MB", 2)
-	}
-	zr, err := zip.OpenReader(file)
-	if err != nil {
-		return nil, fail("invalid_workbook", "this is not a valid .xlsx workbook", 2)
-	}
-	defer func() { _ = zr.Close() }()
-	return openWorkbook(&zr.Reader)
-}
 
 // table maps header names (without the required-field star) to column positions.
 type table struct {
@@ -96,10 +119,10 @@ type table struct {
 	first int
 }
 
-func newTable(wb *workbook, sheet string, plan *onboardPlan) *table {
+func newTable(wb *Workbook, sheet string, plan *Plan) *table {
 	rows, ok := wb.sheets[sheet]
 	if !ok || len(rows) == 0 {
-		plan.Issues = append(plan.Issues, issue{Sheet: sheet, Message: "tab is missing; use the Mark8ly template"})
+		plan.Issues = append(plan.Issues, Issue{Sheet: sheet, Message: "tab is missing; use the Mark8ly template"})
 		return nil
 	}
 	t := &table{name: sheet, cols: map[string]int{}, rows: rows}
@@ -117,11 +140,11 @@ func (t *table) get(row []string, header string) string {
 	return strings.TrimSpace(row[i])
 }
 
-func (t *table) need(plan *onboardPlan, headers ...string) bool {
+func (t *table) need(plan *Plan, headers ...string) bool {
 	ok := true
 	for _, h := range headers {
 		if _, found := t.cols[strings.ToLower(h)]; !found {
-			plan.Issues = append(plan.Issues, issue{Sheet: t.name, Message: fmt.Sprintf("column %q is missing; use the Mark8ly template", h)})
+			plan.Issues = append(plan.Issues, Issue{Sheet: t.name, Message: fmt.Sprintf("column %q is missing; use the Mark8ly template", h)})
 			ok = false
 		}
 	}
@@ -173,8 +196,8 @@ func parseDay(s string) (string, bool) {
 	return "", false
 }
 
-func buildPlan(wb *workbook) *onboardPlan {
-	p := &onboardPlan{}
+func BuildPlan(wb *Workbook) *Plan {
+	p := &Plan{}
 	planCategories(wb, p)
 	planProducts(wb, p)
 	planWarehouses(wb, p)
@@ -182,11 +205,11 @@ func buildPlan(wb *workbook) *onboardPlan {
 	planDiscounts(wb, p)
 	planPolicies(wb, p)
 	planStorefront(wb, p)
-	crossCheck(p)
+	CrossCheck(p)
 	return p
 }
 
-func planCategories(wb *workbook, p *onboardPlan) {
+func planCategories(wb *Workbook, p *Plan) {
 	t := newTable(wb, "Categories", p)
 	if t == nil || !t.need(p, "Category code", "Category name") {
 		return
@@ -197,15 +220,15 @@ func planCategories(wb *workbook, p *onboardPlan) {
 		if blank(row) {
 			continue
 		}
-		c := categoryPlan{Code: t.get(row, "Category code"), Name: t.get(row, "Category name"), Parent: t.get(row, "Parent category code"),
+		c := Category{Code: t.get(row, "Category code"), Name: t.get(row, "Category name"), Parent: t.get(row, "Parent category code"),
 			Description: t.get(row, "Description"), Image: t.get(row, "Image file name")}
 		switch {
 		case !codePattern.MatchString(c.Code):
-			p.Issues = append(p.Issues, issue{"Categories", n, "category code must be lower-case letters, numbers and dashes"})
+			p.Issues = append(p.Issues, Issue{"Categories", n, "category code must be lower-case letters, numbers and dashes"})
 		case c.Name == "" || len(c.Name) > 200:
-			p.Issues = append(p.Issues, issue{"Categories", n, "category name is required (up to 200 characters)"})
+			p.Issues = append(p.Issues, Issue{"Categories", n, "category name is required (up to 200 characters)"})
 		case seen[c.Code]:
-			p.Issues = append(p.Issues, issue{"Categories", n, "duplicate category code " + c.Code})
+			p.Issues = append(p.Issues, Issue{"Categories", n, "duplicate category code " + c.Code})
 		default:
 			seen[c.Code] = true
 			p.Categories = append(p.Categories, c)
@@ -213,7 +236,7 @@ func planCategories(wb *workbook, p *onboardPlan) {
 	}
 }
 
-func planProducts(wb *workbook, p *onboardPlan) {
+func planProducts(wb *Workbook, p *Plan) {
 	t := newTable(wb, "Products", p)
 	if t == nil || !t.need(p, "Product code", "Product title", "Category", "Status", "SKU", "Price") {
 		return
@@ -233,29 +256,29 @@ func planProducts(wb *workbook, p *onboardPlan) {
 		status := strings.ToLower(t.get(row, "Status"))
 		switch {
 		case !codePattern.MatchString(code):
-			p.Issues = append(p.Issues, issue{"Products", n, "product code must be lower-case letters, numbers and dashes"})
+			p.Issues = append(p.Issues, Issue{"Products", n, "product code must be lower-case letters, numbers and dashes"})
 			continue
 		case sku == "" || len(sku) > 100:
-			p.Issues = append(p.Issues, issue{"Products", n, "SKU is required (up to 100 characters)"})
+			p.Issues = append(p.Issues, Issue{"Products", n, "SKU is required (up to 100 characters)"})
 			continue
 		case skus[sku]:
-			p.Issues = append(p.Issues, issue{"Products", n, "duplicate SKU " + sku})
+			p.Issues = append(p.Issues, Issue{"Products", n, "duplicate SKU " + sku})
 			continue
 		case t.get(row, "Price") == "" || !okPrice:
-			p.Issues = append(p.Issues, issue{"Products", n, "price must be a number of 0 or more"})
+			p.Issues = append(p.Issues, Issue{"Products", n, "price must be a number of 0 or more"})
 			continue
 		case !okCompare || !okCost || !okWeight:
-			p.Issues = append(p.Issues, issue{"Products", n, "compare-at price, cost and weight must be numbers of 0 or more"})
+			p.Issues = append(p.Issues, Issue{"Products", n, "compare-at price, cost and weight must be numbers of 0 or more"})
 			continue
 		case status != "active" && status != "draft":
-			p.Issues = append(p.Issues, issue{"Products", n, "status must be active or draft"})
+			p.Issues = append(p.Issues, Issue{"Products", n, "status must be active or draft"})
 			continue
 		}
 		skus[sku] = true
-		v := variantPlan{SKU: sku, Barcode: t.get(row, "Barcode"), Price: price, Compare: compare, Cost: cost, Weight: weight,
+		v := Variant{SKU: sku, Barcode: t.get(row, "Barcode"), Price: price, Compare: compare, Cost: cost, Weight: weight,
 			Opt1: t.get(row, "Option 1 name"), Val1: t.get(row, "Option 1 value"), Opt2: t.get(row, "Option 2 name"), Val2: t.get(row, "Option 2 value")}
 		if (v.Opt1 == "") != (v.Val1 == "") || (v.Opt2 == "") != (v.Val2 == "") {
-			p.Issues = append(p.Issues, issue{"Products", n, "an option needs both a name and a value"})
+			p.Issues = append(p.Issues, Issue{"Products", n, "an option needs both a name and a value"})
 			continue
 		}
 		at, seen := index[code]
@@ -268,17 +291,17 @@ func planProducts(wb *workbook, p *onboardPlan) {
 			}
 			title := t.get(row, "Product title")
 			if title == "" || len(title) > 300 {
-				p.Issues = append(p.Issues, issue{"Products", n, "product title is required (up to 300 characters)"})
+				p.Issues = append(p.Issues, Issue{"Products", n, "product title is required (up to 300 characters)"})
 				continue
 			}
-			p.Products = append(p.Products, productPlan{Code: code, Title: title, Description: t.get(row, "Description"), Category: t.get(row, "Category"), Status: status, Tags: tags})
+			p.Products = append(p.Products, Product{Code: code, Title: title, Description: t.get(row, "Description"), Category: t.get(row, "Category"), Status: status, Tags: tags})
 			at = len(p.Products) - 1
 			index[code] = at
 		}
 		p.Products[at].Variants = append(p.Products[at].Variants, v)
 	}
 	if anyValue(t, "Brand / vendor") {
-		p.Warnings = append(p.Warnings, issue{Sheet: "Products", Message: "Brand / vendor is not applied yet; set it in the admin"})
+		p.Warnings = append(p.Warnings, Issue{Sheet: "Products", Message: "Brand / vendor is not applied yet; set it in the admin"})
 	}
 }
 
@@ -291,7 +314,7 @@ func anyValue(t *table, header string) bool {
 	return false
 }
 
-func planWarehouses(wb *workbook, p *onboardPlan) {
+func planWarehouses(wb *Workbook, p *Plan) {
 	t := newTable(wb, "Warehouses", p)
 	if t == nil || !t.need(p, "Warehouse name", "Address line 1", "City", "Postcode", "Country code") {
 		return
@@ -302,16 +325,18 @@ func planWarehouses(wb *workbook, p *onboardPlan) {
 		if blank(row) {
 			continue
 		}
-		w := warehousePlan{Name: t.get(row, "Warehouse name"), Line1: t.get(row, "Address line 1"), Line2: t.get(row, "Address line 2"), City: t.get(row, "City"),
+		w := Warehouse{Name: t.get(row, "Warehouse name"), Line1: t.get(row, "Address line 1"), Line2: t.get(row, "Address line 2"), City: t.get(row, "City"),
 			Region: t.get(row, "State / region"), Postcode: t.get(row, "Postcode"), Country: strings.ToUpper(t.get(row, "Country code")),
 			Contact: t.get(row, "Contact name"), Phone: t.get(row, "Contact phone")}
 		switch {
 		case w.Name == "" || w.Line1 == "" || w.City == "" || w.Postcode == "":
-			p.Issues = append(p.Issues, issue{"Warehouses", n, "name, address line 1, city and postcode are required"})
+			p.Issues = append(p.Issues, Issue{"Warehouses", n, "name, address line 1, city and postcode are required"})
 		case len(w.Country) != 2:
-			p.Issues = append(p.Issues, issue{"Warehouses", n, "country code must be two letters, e.g. AU"})
+			p.Issues = append(p.Issues, Issue{"Warehouses", n, "country code must be two letters, e.g. AU"})
+		case w.Phone == "":
+			p.Issues = append(p.Issues, Issue{"Warehouses", n, "contact phone is required; carriers need it to quote and book"})
 		case seen[strings.ToLower(w.Name)]:
-			p.Issues = append(p.Issues, issue{"Warehouses", n, "duplicate warehouse name " + w.Name})
+			p.Issues = append(p.Issues, Issue{"Warehouses", n, "duplicate warehouse name " + w.Name})
 		default:
 			seen[strings.ToLower(w.Name)] = true
 			p.Warehouses = append(p.Warehouses, w)
@@ -319,7 +344,7 @@ func planWarehouses(wb *workbook, p *onboardPlan) {
 	}
 }
 
-func planStock(wb *workbook, p *onboardPlan) {
+func planStock(wb *Workbook, p *Plan) {
 	t := newTable(wb, "Stock", p)
 	if t == nil || !t.need(p, "SKU", "Warehouse", "Quantity on hand") {
 		return
@@ -330,16 +355,16 @@ func planStock(wb *workbook, p *onboardPlan) {
 		if blank(row) {
 			continue
 		}
-		s := stockPlan{SKU: t.get(row, "SKU"), Warehouse: t.get(row, "Warehouse")}
+		s := StockLine{SKU: t.get(row, "SKU"), Warehouse: t.get(row, "Warehouse")}
 		qty, ok := parseCount(t.get(row, "Quantity on hand"))
 		key := s.SKU + "\x00" + strings.ToLower(s.Warehouse)
 		switch {
 		case s.SKU == "" || s.Warehouse == "" || t.get(row, "Quantity on hand") == "":
-			p.Issues = append(p.Issues, issue{"Stock", n, "SKU, warehouse and quantity are required"})
+			p.Issues = append(p.Issues, Issue{"Stock", n, "SKU, warehouse and quantity are required"})
 		case !ok:
-			p.Issues = append(p.Issues, issue{"Stock", n, "quantity must be a whole number, 0 or more"})
+			p.Issues = append(p.Issues, Issue{"Stock", n, "quantity must be a whole number, 0 or more"})
 		case seen[key]:
-			p.Issues = append(p.Issues, issue{"Stock", n, "duplicate stock row for " + s.SKU + " at " + s.Warehouse})
+			p.Issues = append(p.Issues, Issue{"Stock", n, "duplicate stock row for " + s.SKU + " at " + s.Warehouse})
 		default:
 			seen[key] = true
 			s.Qty = qty
@@ -348,7 +373,7 @@ func planStock(wb *workbook, p *onboardPlan) {
 	}
 }
 
-func planDiscounts(wb *workbook, p *onboardPlan) {
+func planDiscounts(wb *Workbook, p *Plan) {
 	t, ok := wb.sheets["Discounts"]
 	if !ok || len(t) < 2 {
 		return
@@ -363,7 +388,7 @@ func planDiscounts(wb *workbook, p *onboardPlan) {
 		if blank(row) {
 			continue
 		}
-		d := discountPlan{Code: strings.ToUpper(tb.get(row, "Discount code")), Type: strings.ToLower(tb.get(row, "Type")), Applies: strings.ToLower(tb.get(row, "Applies to")), Target: tb.get(row, "Category or product code")}
+		d := Discount{Code: strings.ToUpper(tb.get(row, "Discount code")), Type: strings.ToLower(tb.get(row, "Type")), Applies: strings.ToLower(tb.get(row, "Applies to")), Target: tb.get(row, "Category or product code")}
 		value, okValue := parseMoney(tb.get(row, "Value"))
 		minimum, okMin := parseMoney(tb.get(row, "Minimum purchase"))
 		limit, okLimit := parseCount(tb.get(row, "Usage limit"))
@@ -372,25 +397,25 @@ func planDiscounts(wb *workbook, p *onboardPlan) {
 		d.Value, d.MinPurchase, d.Limit, d.Starts, d.Ends = value, minimum, limit, starts, ends
 		switch {
 		case d.Code == "" || len(d.Code) > 50:
-			p.Issues = append(p.Issues, issue{"Discounts", n, "discount code is required (up to 50 characters)"})
+			p.Issues = append(p.Issues, Issue{"Discounts", n, "discount code is required (up to 50 characters)"})
 		case d.Type != "percentage" && d.Type != "fixed amount":
-			p.Issues = append(p.Issues, issue{"Discounts", n, "type must be percentage or fixed amount"})
+			p.Issues = append(p.Issues, Issue{"Discounts", n, "type must be percentage or fixed amount"})
 		case tb.get(row, "Value") == "" || !okValue:
-			p.Issues = append(p.Issues, issue{"Discounts", n, "value must be a number of 0 or more"})
+			p.Issues = append(p.Issues, Issue{"Discounts", n, "value must be a number of 0 or more"})
 		case d.Type == "percentage" && value != "" && mustFloat(value) > 100:
-			p.Issues = append(p.Issues, issue{"Discounts", n, "a percentage discount cannot be more than 100"})
+			p.Issues = append(p.Issues, Issue{"Discounts", n, "a percentage discount cannot be more than 100"})
 		case d.Applies != "everything" && d.Applies != "category" && d.Applies != "product":
-			p.Issues = append(p.Issues, issue{"Discounts", n, "applies to must be everything, category or product"})
+			p.Issues = append(p.Issues, Issue{"Discounts", n, "applies to must be everything, category or product"})
 		case d.Applies != "everything" && d.Target == "":
-			p.Issues = append(p.Issues, issue{"Discounts", n, "give the category or product code this discount applies to"})
+			p.Issues = append(p.Issues, Issue{"Discounts", n, "give the category or product code this discount applies to"})
 		case !okMin || !okLimit:
-			p.Issues = append(p.Issues, issue{"Discounts", n, "minimum purchase and usage limit must be numbers of 0 or more"})
+			p.Issues = append(p.Issues, Issue{"Discounts", n, "minimum purchase and usage limit must be numbers of 0 or more"})
 		case !okStart || !okEnd:
-			p.Issues = append(p.Issues, issue{"Discounts", n, "dates must look like 2027-01-31"})
+			p.Issues = append(p.Issues, Issue{"Discounts", n, "dates must look like 2027-01-31"})
 		case starts != "" && ends != "" && ends < starts:
-			p.Issues = append(p.Issues, issue{"Discounts", n, "the end date is before the start date"})
+			p.Issues = append(p.Issues, Issue{"Discounts", n, "the end date is before the start date"})
 		case seen[d.Code]:
-			p.Issues = append(p.Issues, issue{"Discounts", n, "duplicate discount code " + d.Code})
+			p.Issues = append(p.Issues, Issue{"Discounts", n, "duplicate discount code " + d.Code})
 		default:
 			seen[d.Code] = true
 			p.Discounts = append(p.Discounts, d)
@@ -400,7 +425,7 @@ func planDiscounts(wb *workbook, p *onboardPlan) {
 
 func mustFloat(s string) float64 { f, _ := strconv.ParseFloat(s, 64); return f }
 
-func planPolicies(wb *workbook, p *onboardPlan) {
+func planPolicies(wb *Workbook, p *Plan) {
 	rows := wb.sheets["Policies"]
 	for i, row := range rows {
 		if i == 0 || len(row) < 2 {
@@ -409,7 +434,7 @@ func planPolicies(wb *workbook, p *onboardPlan) {
 		if strings.EqualFold(strings.TrimSpace(row[0]), "return policy") && strings.TrimSpace(row[1]) != "" {
 			text := strings.TrimSpace(row[1])
 			if len([]rune(text)) > 8000 {
-				p.Issues = append(p.Issues, issue{"Policies", i + 1, "a policy can be up to 8,000 characters"})
+				p.Issues = append(p.Issues, Issue{"Policies", i + 1, "a policy can be up to 8,000 characters"})
 				return
 			}
 			p.Policy = text
@@ -434,7 +459,7 @@ var storefrontKinds = map[string]string{
 	"seo_ai_policy": "list:allow,deny,training-only-denied",
 }
 
-func planStorefront(wb *workbook, p *onboardPlan) {
+func planStorefront(wb *Workbook, p *Plan) {
 	rows := wb.sheets["Storefront"]
 	for i, row := range rows {
 		if i == 0 || len(row) < 5 {
@@ -446,7 +471,7 @@ func planStorefront(wb *workbook, p *onboardPlan) {
 			continue
 		}
 		n := i + 1
-		bad := func(msg string) { p.Issues = append(p.Issues, issue{"Storefront", n, field + ": " + msg}) }
+		bad := func(msg string) { p.Issues = append(p.Issues, Issue{"Storefront", n, field + ": " + msg}) }
 		switch {
 		case kind == "yesno":
 			v := strings.ToLower(value)
@@ -477,38 +502,38 @@ func planStorefront(wb *workbook, p *onboardPlan) {
 				continue
 			}
 		}
-		p.Storefront = append(p.Storefront, storefrontSetting{Field: field, Kind: kind, Value: value})
+		p.Storefront = append(p.Storefront, StorefrontSetting{Field: field, Kind: kind, Value: value})
 	}
 }
 
-func crossCheck(p *onboardPlan) {
+func CrossCheck(p *Plan) {
 	cats := map[string]bool{}
 	for _, c := range p.Categories {
 		cats[c.Code] = true
 	}
 	for _, c := range p.Categories {
 		if c.Parent != "" && !cats[c.Parent] {
-			p.Issues = append(p.Issues, issue{"Categories", 0, fmt.Sprintf("category %q has an unknown parent %q", c.Code, c.Parent)})
+			p.Issues = append(p.Issues, Issue{"Categories", 0, fmt.Sprintf("category %q has an unknown parent %q", c.Code, c.Parent)})
 		}
 		if c.Parent == c.Code {
-			p.Issues = append(p.Issues, issue{"Categories", 0, fmt.Sprintf("category %q cannot be its own parent", c.Code)})
+			p.Issues = append(p.Issues, Issue{"Categories", 0, fmt.Sprintf("category %q cannot be its own parent", c.Code)})
 		}
 	}
 	if len(categoryOrder(p.Categories)) != len(p.Categories) {
-		p.Issues = append(p.Issues, issue{"Categories", 0, "parent categories form a loop"})
+		p.Issues = append(p.Issues, Issue{"Categories", 0, "parent categories form a loop"})
 	}
 	prods := map[string]bool{}
 	skus := map[string]bool{}
 	for _, pr := range p.Products {
 		prods[pr.Code] = true
 		if !cats[pr.Category] {
-			p.Issues = append(p.Issues, issue{"Products", 0, fmt.Sprintf("product %q uses category %q, which is not in the Categories tab", pr.Code, pr.Category)})
+			p.Issues = append(p.Issues, Issue{"Products", 0, fmt.Sprintf("product %q uses category %q, which is not in the Categories tab", pr.Code, pr.Category)})
 		}
 		for _, v := range pr.Variants {
 			skus[v.SKU] = true
 		}
 		if msg := optionProblem(pr); msg != "" {
-			p.Issues = append(p.Issues, issue{"Products", 0, fmt.Sprintf("product %q: %s", pr.Code, msg)})
+			p.Issues = append(p.Issues, Issue{"Products", 0, fmt.Sprintf("product %q: %s", pr.Code, msg)})
 		}
 	}
 	whs := map[string]bool{}
@@ -517,28 +542,28 @@ func crossCheck(p *onboardPlan) {
 	}
 	for _, s := range p.Stock {
 		if !skus[s.SKU] {
-			p.Issues = append(p.Issues, issue{"Stock", 0, fmt.Sprintf("SKU %q is not in the Products tab", s.SKU)})
+			p.Issues = append(p.Issues, Issue{"Stock", 0, fmt.Sprintf("SKU %q is not in the Products tab", s.SKU)})
 		}
 		if !whs[strings.ToLower(s.Warehouse)] {
-			p.Issues = append(p.Issues, issue{"Stock", 0, fmt.Sprintf("warehouse %q is not in the Warehouses tab", s.Warehouse)})
+			p.Issues = append(p.Issues, Issue{"Stock", 0, fmt.Sprintf("warehouse %q is not in the Warehouses tab", s.Warehouse)})
 		}
 	}
 	for _, d := range p.Discounts {
 		if d.Applies == "category" && !cats[d.Target] {
-			p.Issues = append(p.Issues, issue{"Discounts", 0, fmt.Sprintf("discount %q targets unknown category %q", d.Code, d.Target)})
+			p.Issues = append(p.Issues, Issue{"Discounts", 0, fmt.Sprintf("discount %q targets unknown category %q", d.Code, d.Target)})
 		}
 		if d.Applies == "product" && !prods[d.Target] {
-			p.Issues = append(p.Issues, issue{"Discounts", 0, fmt.Sprintf("discount %q targets unknown product %q", d.Code, d.Target)})
+			p.Issues = append(p.Issues, Issue{"Discounts", 0, fmt.Sprintf("discount %q targets unknown product %q", d.Code, d.Target)})
 		}
 	}
 	if len(p.Stock) > 0 && len(p.Warehouses) == 0 {
-		p.Issues = append(p.Issues, issue{"Warehouses", 0, "add at least one warehouse to use the Stock tab"})
+		p.Issues = append(p.Issues, Issue{"Warehouses", 0, "add at least one warehouse to use the Stock tab"})
 	}
 	sort.SliceStable(p.Issues, func(i, j int) bool { return p.Issues[i].Sheet < p.Issues[j].Sheet })
 }
 
 // optionProblem checks a product's variants use the same options and no duplicate combinations.
-func optionProblem(pr productPlan) string {
+func optionProblem(pr Product) string {
 	first := pr.Variants[0]
 	seen := map[string]bool{}
 	for _, v := range pr.Variants {
@@ -555,9 +580,9 @@ func optionProblem(pr productPlan) string {
 }
 
 // categoryOrder returns categories with parents before children.
-func categoryOrder(cats []categoryPlan) []categoryPlan {
+func categoryOrder(cats []Category) []Category {
 	done := map[string]bool{}
-	var out []categoryPlan
+	var out []Category
 	for len(out) < len(cats) {
 		progressed := false
 		for _, c := range cats {

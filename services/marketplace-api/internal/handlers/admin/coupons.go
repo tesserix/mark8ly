@@ -3,6 +3,7 @@
 package admin
 
 import (
+	"github.com/mark8ly/marketplace-api/internal/stores"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -104,7 +105,7 @@ func (h *CouponHandler) Create(c *gin.Context) {
 		Description:  req.Description,
 		Type:         req.Type,
 		Value:        req.Value,
-		CurrencyCode: req.CurrencyCode,
+		CurrencyCode: couponCurrency(req.Type, req.CurrencyCode, storeFrom(c)),
 		MinPurchase:  req.MinPurchase,
 		MaxDiscount:  req.MaxDiscount,
 		UsageLimit:   req.UsageLimit,
@@ -257,4 +258,21 @@ func (h *CouponHandler) Delete(c *gin.Context) {
 		Severity:     audit.SeverityWarning,
 	})
 	c.JSON(http.StatusOK, gin.H{"message": "coupon disabled"})
+}
+
+// storeFrom returns the store StoreMiddleware put on the context, or nil.
+func storeFrom(c *gin.Context) *stores.Store {
+	v, _ := c.Get("store")
+	st, _ := v.(*stores.Store)
+	return st
+}
+
+// couponCurrency fills a fixed-amount coupon's missing currency with the
+// store's, so callers that do not know it (the CLI, assisted setup) still work.
+func couponCurrency(typ string, given *string, store *stores.Store) *string {
+	if typ != "fixed_amount" || (given != nil && *given != "") || store == nil || store.CurrencyCode == "" {
+		return given
+	}
+	cc := store.CurrencyCode
+	return &cc
 }

@@ -1,20 +1,40 @@
-package command
+package onboard
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"io/fs"
 	"net/url"
-	"os"
-	"path/filepath"
+	"path"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 )
 
-type stepResult struct {
+// Caller performs store API calls for Apply. rel is relative to the store's API base
+// (e.g. "warehouses", "products/<id>/variants/<id>"); retries are the Caller's job.
+type Caller interface {
+	Call(ctx context.Context, method, rel string, body any) (json.RawMessage, error)
+	UploadProductImage(ctx context.Context, productID, filename string, data []byte, contentType string, position int) error
+	UploadBrandingAsset(ctx context.Context, kind, filename string, data []byte, contentType string) (string, error)
+}
+
+// Options control an Apply run. Images nil means no images folder was given.
+type Options struct {
+	Images fs.FS
+	DryRun bool
+}
+
+// Report is the outcome of an Apply run.
+type Report struct {
+	DryRun   bool
+	Steps    []*StepResult
+	Failed   int
+	Warnings []Issue
+}
+
+type StepResult struct {
 	Step     string   `json:"step"`
 	Created  int      `json:"created"`
 	Existing int      `json:"already_there"`
@@ -24,44 +44,23 @@ type stepResult struct {
 
 type applier struct {
 	ctx        context.Context
-	c          *client
-	base       string
-	images     string
+	c          Caller
+	images     fs.FS
 	dry        bool
-	plan       *onboardPlan
-	tenant     string
-	store      session
-	steps      []*stepResult
+	plan       *Plan
+	steps      []*StepResult
 	mu         sync.Mutex
 	skuProduct map[string]string
 }
 
-func (a *applier) step(name string) *stepResult {
-	r := &stepResult{Step: name}
+func (a *applier) step(name string) *StepResult {
+	r := &StepResult{Step: name}
 	a.steps = append(a.steps, r)
 	return r
 }
 
 func (a *applier) call(method, rel string, body any) (json.RawMessage, error) {
-	var payload []byte
-	if body != nil {
-		var err error
-		if payload, err = json.Marshal(body); err != nil {
-			return nil, err
-		}
-	}
-	for attempt := 1; ; attempt++ {
-		raw, err := a.c.request(a.ctx, method, a.base+rel, payload)
-		var f *failure
-		if err == nil || !errors.As(err, &f) || attempt >= 4 || !(f.Code == "rate_limited" || (method == "GET" && f.Code == "network_error")) {
-			return raw, err
-		}
-		select {
-		case <-a.ctx.Done():
-			return nil, a.ctx.Err()
-		case <-time.After(time.Duration(attempt*attempt) * 2 * time.Second):
-		}
-	}
+	return a.c.Call(a.ctx, method, rel, body)
 }
 
 type listing struct {
@@ -88,7 +87,7 @@ func (a *applier) listAll(rel string, paged string) ([]json.RawMessage, error) {
 		}
 		var l listing
 		if json.Unmarshal(raw, &l) != nil {
-			return nil, fail("invalid_response", "unexpected list response from "+rel, 1)
+			return nil, &Error{Code: "invalid_response", Message: "unexpected list response from " + rel}
 		}
 		all = append(all, l.Data...)
 		if paged == "" || len(l.Data) < 100 {
@@ -127,7 +126,11 @@ func idOf(raw []byte) string {
 	return v.Data.ID
 }
 
-func (a *applier) run() (map[string]any, int) {
+// Apply creates what the plan describes, in order: warehouses, categories, products (with
+// images), stock, discounts, then return policy and storefront settings in one branding update.
+// Anything already in the store is skipped, so a re-run only adds what is missing.
+func Apply(ctx context.Context, c Caller, p *Plan, opt Options) Report {
+	a := &applier{ctx: ctx, c: c, images: opt.Images, dry: opt.DryRun, plan: p}
 	whIDs := a.warehouses()
 	catIDs := a.categories()
 	skuIDs := a.products(catIDs)
@@ -138,7 +141,7 @@ func (a *applier) run() (map[string]any, int) {
 	for _, s := range a.steps {
 		failures += len(s.Failed)
 	}
-	return map[string]any{"store_id": a.store.Store.ID, "dry_run": a.dry, "steps": a.steps, "failed": failures, "warnings": a.plan.Warnings}, failures
+	return Report{DryRun: a.dry, Steps: a.steps, Failed: failures, Warnings: p.Warnings}
 }
 
 func (a *applier) warehouses() map[string]string {
@@ -304,7 +307,7 @@ func (a *applier) products(catIDs map[string]string) map[string]string {
 	return skuIDs
 }
 
-func productBody(p productPlan, categoryID string) map[string]any {
+func productBody(p Product, categoryID string) map[string]any {
 	body := map[string]any{"handle": p.Code, "title": p.Title, "status": p.Status}
 	if p.Description != "" {
 		body["description"] = p.Description
@@ -368,38 +371,13 @@ func productBody(p productPlan, categoryID string) map[string]any {
 	return body
 }
 
-var imageExt = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
-
-// productImageFiles lists images/products/<code>/ in numeric order.
-func productImageFiles(root, code string) []string {
-	if root == "" {
-		return nil
-	}
-	entries, err := os.ReadDir(filepath.Join(root, "products", code))
-	if err != nil {
-		return nil
-	}
-	var files []string
-	for _, e := range entries {
-		if !e.IsDir() && imageExt[strings.ToLower(filepath.Ext(e.Name()))] {
-			files = append(files, e.Name())
+func (a *applier) productImages(res *StepResult, productID, code string) {
+	for pos, name := range ProductImageFiles(a.images, code) {
+		data, contentType, err := readImage(a.images, path.Join("products", code, name))
+		if err == nil {
+			err = a.c.UploadProductImage(a.ctx, productID, name, data, contentType, pos)
 		}
-	}
-	sort.Slice(files, func(i, j int) bool {
-		a, errA := strconv.Atoi(strings.TrimSuffix(files[i], filepath.Ext(files[i])))
-		b, errB := strconv.Atoi(strings.TrimSuffix(files[j], filepath.Ext(files[j])))
-		if errA == nil && errB == nil && a != b {
-			return a < b
-		}
-		return files[i] < files[j]
-	})
-	return files
-}
-
-func (a *applier) productImages(res *stepResult, productID, code string) {
-	for pos, name := range productImageFiles(a.images, code) {
-		path := filepath.Join(a.images, "products", code, name)
-		if _, err := uploadImage(a.ctx, a.c, a.store, productID, path, "", pos); err != nil {
+		if err != nil {
 			a.mu.Lock()
 			res.Failed = append(res.Failed, "image "+code+"/"+name+": "+err.Error())
 			a.mu.Unlock()
@@ -535,7 +513,7 @@ func (a *applier) storefront() {
 		}
 		if s.Kind == "file" {
 			file := a.imagePath(s.Field, s.Value)
-			if a.images == "" || file == "" {
+			if a.images == nil || file == "" {
 				res.Skipped = append(res.Skipped, s.Field+": image file not found under the images folder ("+s.Value+")")
 				continue
 			}
@@ -577,15 +555,18 @@ func (a *applier) storefront() {
 	res.Created = len(body)
 }
 
+// imagePath finds a Storefront file value under the images folder; values that leave it are ignored.
 func (a *applier) imagePath(field, value string) string {
-	rel := filepath.Clean(value)
-	if filepath.IsAbs(rel) || strings.HasPrefix(rel, "..") {
+	if a.images == nil {
 		return ""
 	}
-	for _, candidate := range []string{rel, filepath.Join("brand", rel), filepath.Join("storefront", rel)} {
-		full := filepath.Join(a.images, candidate)
-		if info, err := os.Stat(full); err == nil && info.Mode().IsRegular() {
-			return full
+	rel := path.Clean(strings.ReplaceAll(value, "\\", "/"))
+	if !fs.ValidPath(rel) {
+		return ""
+	}
+	for _, candidate := range []string{rel, path.Join("brand", rel), path.Join("storefront", rel)} {
+		if info, err := fs.Stat(a.images, candidate); err == nil && info.Mode().IsRegular() {
+			return candidate
 		}
 	}
 	return ""
@@ -611,7 +592,7 @@ func (a *applier) mergeHero(hero map[string]any) (json.RawMessage, error) {
 	content := map[string]json.RawMessage{}
 	if len(existing) > 0 && string(existing) != "null" {
 		if err := json.Unmarshal(existing, &content); err != nil {
-			return nil, fail("invalid_response", "existing homepage content is unreadable", 1)
+			return nil, &Error{Code: "invalid_response", Message: "existing homepage content is unreadable"}
 		}
 	}
 	merged := map[string]json.RawMessage{}
@@ -627,9 +608,9 @@ func (a *applier) mergeHero(hero map[string]any) (json.RawMessage, error) {
 }
 
 func (a *applier) uploadBranding(kind, file string) (string, error) {
-	data, contentType, err := readImage(file)
+	data, contentType, err := readImage(a.images, file)
 	if err != nil {
 		return "", err
 	}
-	return brandingAssetURL(a.ctx, a.c, a.store, kind, filepath.Base(file), data, contentType)
+	return a.c.UploadBrandingAsset(a.ctx, kind, path.Base(file), data, contentType)
 }

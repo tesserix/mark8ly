@@ -1,4 +1,4 @@
-package command
+package onboard
 
 import (
 	"archive/zip"
@@ -15,7 +15,7 @@ const (
 )
 
 // workbook is a read-only view of an .xlsx: sheet name to rows of text cells.
-type workbook struct {
+type Workbook struct {
 	order  []string
 	sheets map[string][][]string
 }
@@ -28,12 +28,24 @@ func readPart(f *zip.File) ([]byte, error) {
 	defer func() { _ = rc.Close() }()
 	data, err := io.ReadAll(io.LimitReader(rc, maxPartBytes+1))
 	if err != nil || len(data) > maxPartBytes {
-		return nil, fail("invalid_workbook", "workbook part is unreadable or too large", 2)
+		return nil, &Error{Code: "invalid_workbook", Message: "workbook part is unreadable or too large"}
 	}
 	return data, nil
 }
 
-func openWorkbook(zr *zip.Reader) (*workbook, error) {
+// OpenWorkbook reads an .xlsx of the given size (at most 25 MB).
+func OpenWorkbook(r io.ReaderAt, size int64) (*Workbook, error) {
+	if size > maxWorkbookBytes {
+		return nil, &Error{Code: "invalid_workbook", Message: "workbook is larger than 25 MB"}
+	}
+	zr, err := zip.NewReader(r, size)
+	if err != nil {
+		return nil, &Error{Code: "invalid_workbook", Message: "this is not a valid .xlsx workbook"}
+	}
+	return openZip(zr)
+}
+
+func openZip(zr *zip.Reader) (*Workbook, error) {
 	parts := map[string]*zip.File{}
 	for _, f := range zr.File {
 		parts[f.Name] = f
@@ -41,7 +53,7 @@ func openWorkbook(zr *zip.Reader) (*workbook, error) {
 	get := func(name string) ([]byte, error) {
 		f, ok := parts[name]
 		if !ok {
-			return nil, fail("invalid_workbook", "this is not a valid .xlsx workbook", 2)
+			return nil, &Error{Code: "invalid_workbook", Message: "this is not a valid .xlsx workbook"}
 		}
 		return readPart(f)
 	}
@@ -57,7 +69,7 @@ func openWorkbook(zr *zip.Reader) (*workbook, error) {
 			} `xml:"si"`
 		}
 		if xml.Unmarshal(raw, &sst) != nil {
-			return nil, fail("invalid_workbook", "cannot read workbook strings", 2)
+			return nil, &Error{Code: "invalid_workbook", Message: "cannot read workbook strings"}
 		}
 		for _, si := range sst.Items {
 			text := si.T
@@ -79,7 +91,7 @@ func openWorkbook(zr *zip.Reader) (*workbook, error) {
 		} `xml:"sheets>sheet"`
 	}
 	if xml.Unmarshal(rawBook, &book) != nil {
-		return nil, fail("invalid_workbook", "cannot read workbook tabs", 2)
+		return nil, &Error{Code: "invalid_workbook", Message: "cannot read workbook tabs"}
 	}
 	rawRels, err := get("xl/_rels/workbook.xml.rels")
 	if err != nil {
@@ -92,7 +104,7 @@ func openWorkbook(zr *zip.Reader) (*workbook, error) {
 		} `xml:"Relationship"`
 	}
 	if xml.Unmarshal(rawRels, &rels) != nil {
-		return nil, fail("invalid_workbook", "cannot read workbook links", 2)
+		return nil, &Error{Code: "invalid_workbook", Message: "cannot read workbook links"}
 	}
 	target := map[string]string{}
 	for _, r := range rels.Items {
@@ -103,7 +115,7 @@ func openWorkbook(zr *zip.Reader) (*workbook, error) {
 		target[r.ID] = t
 	}
 
-	wb := &workbook{sheets: map[string][][]string{}}
+	wb := &Workbook{sheets: map[string][][]string{}}
 	for _, s := range book.Sheets {
 		raw, err := get(target[s.ID])
 		if err != nil {
@@ -137,7 +149,7 @@ func parseSheet(raw []byte, shared []string) ([][]string, error) {
 		} `xml:"sheetData>row"`
 	}
 	if xml.Unmarshal(raw, &sheet) != nil {
-		return nil, fail("invalid_workbook", "cannot read a workbook tab", 2)
+		return nil, &Error{Code: "invalid_workbook", Message: "cannot read a workbook tab"}
 	}
 	var rows [][]string
 	for _, r := range sheet.Rows {

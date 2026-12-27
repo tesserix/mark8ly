@@ -20,4 +20,21 @@ describe("AssistedSetupEntry", () => {
     expect(screen.queryByText("Ask us to set it up")).toBeNull();
     expect(screen.getByRole("link", { name: "View request" })).toHaveAttribute("href", "/support/assisted-setup");
   });
+
+  it.each(["none", "draft", "abandoned"] as const)("offers setup from files when AI is on and status is %s", (status) => {
+    render(<AssistedSetupEntry status={status} aiEnabled />);
+    expect(screen.getByText("Already selling somewhere? Bring it all over in minutes")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Set up from your files" })).toHaveAttribute("href", "/support/assisted-setup");
+  });
+
+  it.each([
+    ["reading", "Reading your files"],
+    ["ready_to_check", "Your products are ready to check"],
+    ["creating", "Creating your store"],
+    ["failed", "Your setup needs another try"],
+  ] as const)("shows the AI %s status", (status, title) => {
+    render(<AssistedSetupEntry status={status} aiEnabled />);
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Continue setup" })).toHaveAttribute("href", "/support/assisted-setup");
+  });
 });

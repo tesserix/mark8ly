@@ -4,7 +4,7 @@ import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { AssistedSetupClient } from "@/components/support/AssistedSetupClient";
 
-/** /support/assisted-setup — hand catalogue data and images to the Mark8ly team (once per store). */
+/** /support/assisted-setup — set the store up from the seller's files, with AI or the Mark8ly team. */
 export default async function AssistedSetupPage() {
   const denied = await noAccess("/support/assisted-setup");
   if (denied) return denied;
@@ -15,8 +15,8 @@ export default async function AssistedSetupPage() {
   return (
     <AdminPage
       eyebrow="Support"
-      title="Get help setting up your store"
-      description="Send us your catalogue and photos — we'll set up your store. You set up payments and shipping."
+      title="Set up your store from your files"
+      description="Bring your products and photos from wherever you sell now. You set up payments and shipping."
       readOnlyNotice={!editable && role ? <ReadOnlyNotice role={role} /> : undefined}
     >
       {currentStore ? (

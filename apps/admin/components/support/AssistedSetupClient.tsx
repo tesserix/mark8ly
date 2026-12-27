@@ -7,7 +7,9 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { UploadProgress, type UploadJob } from "@/components/ui/UploadProgress";
 import { putWithProgress } from "@/lib/putWithProgress";
 import { UploadError, parseRetryAfter, withRetry } from "@/lib/uploadRetry";
+import { AIProgress, AISetupFlow } from "@/components/support/AISetupFlow";
 import {
+  AI_CONSENT_TEXT,
   ARCHIVE_DAYS,
   CONSENT_TEXT,
   MAX_CHANGE_NOTE_CHARS,
@@ -17,6 +19,7 @@ import {
   formatBytes,
   planDataFiles,
   planImageFiles,
+  planPhotoFolder,
   type AssistedRequest,
   type PlanResult,
   type PlannedFile,
@@ -109,13 +112,17 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   const [changeNote, setChangeNote] = useState("");
   const planned = useRef(new Map<string, PlannedFile>());
   const [error, setError] = useState<string | null>(null);
+  const [about, setAbout] = useState({ site_url: "", returns_rule: "", description: "" });
+  const [aiConsent, setAiConsent] = useState(false);
+  const [preferPerson, setPreferPerson] = useState(false);
   const { confirm, dialog } = useConfirm();
   const dataInput = useRef<HTMLInputElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
     const r = await api<AssistedRequest>(storeId, "");
-    if (r.ok) setReq(r.data);
+    // A closed AI run is history: the seller starts again from an empty upload.
+    if (r.ok) setReq(r.data.status === "abandoned" ? { ...r.data, status: "none", files: [], ai: undefined, kind: undefined } : r.data);
     else setLoadError(r.message);
   }, [storeId]);
 
@@ -230,6 +237,19 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
     await refresh();
   }
 
+  async function startAI() {
+    setSubmitting(true);
+    setError(null);
+    const r = await api<AssistedRequest>(storeId, "/ai/start", { method: "POST", body: JSON.stringify({ consent: aiConsent, about }) });
+    setSubmitting(false);
+    if (!r.ok) return setError(r.message);
+    setJobs([]);
+    planned.current.clear();
+    await refresh();
+  }
+
+  const call = useCallback((path: string, init?: RequestInit) => api<unknown>(storeId, path, init), [storeId]);
+
   async function submit() {
     const files = req?.files.filter((f) => f.uploaded_at) ?? [];
     const go = await confirm({
@@ -252,7 +272,12 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   if (loadError) return <p role="alert" className="text-sm text-[color:var(--danger)]">{loadError}</p>;
   if (!req) return <p className="text-sm text-foreground-secondary">Loading…</p>;
 
+  if (req.kind === "ai" && ["reading", "ready_to_check", "creating", "failed", "completed"].includes(req.status) && req.ai) {
+    return <AISetupFlow req={req} editable={editable} call={call} refresh={refresh} />;
+  }
+
   const open = req.status === "none" || req.status === "draft";
+  const ai = !!req.ai_enabled;
   const uploaded = req.files.filter((f) => f.uploaded_at);
   const busy = jobs.some((j) => j.state === "queued" || j.state === "uploading" || j.state === "retrying" || j.state === "finalizing");
 
@@ -313,6 +338,110 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
           </p>
         </section>
         <RetentionNotice />
+        {dialog}
+      </div>
+    );
+  }
+
+  if (ai) {
+    const hasData = uploaded.some((f) => f.relative_path.startsWith("data/"));
+    const input = "mt-1 w-full rounded border border-border-subtle p-2";
+    return (
+      <div className="space-y-8">
+        <AIProgress current={0} />
+        <section aria-labelledby="a1">
+          <h2 id="a1" className="font-serif text-lg font-medium text-foreground">Your product files</h2>
+          <p className="mt-1 text-sm text-foreground-secondary">
+            An export from Shopify, WooCommerce, Etsy or Square, or your own spreadsheet. .csv or .xlsx, up to 10 MB each. We read these with AI.
+          </p>
+          <input ref={dataInput} type="file" multiple accept=".csv,.xlsx" hidden onChange={(e) => { void runUploads(planDataFiles(Array.from(e.target.files ?? []), { loose: true })); e.target.value = ""; }} />
+          <button type="button" disabled={!editable || busy} onClick={() => dataInput.current?.click()} className="mt-3 rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Choose files</button>
+        </section>
+
+        <section aria-labelledby="a2">
+          <h2 id="a2" className="font-serif text-lg font-medium text-foreground">Your photos (optional)</h2>
+          <p className="mt-1 text-sm text-foreground-secondary">
+            One folder, any layout. We match photos to products by folder or file name, for example <code>blue-shirt/1.jpg</code> or <code>blue-shirt-2.jpg</code>. Photos stay on our servers and are not sent to AI.
+          </p>
+          <input ref={imageInput} type="file" multiple hidden {...({ webkitdirectory: "" } as Record<string, string>)} onChange={(e) => { void runUploads(planPhotoFolder(Array.from(e.target.files ?? []))); e.target.value = ""; }} />
+          <button type="button" disabled={!editable || busy} onClick={() => imageInput.current?.click()} className="mt-3 rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Choose photos folder</button>
+        </section>
+
+        <UploadProgress jobs={jobs} onRetry={(paths) => void retry(paths)} onDismiss={() => setJobs([])} />
+        {rejected.length > 0 && (
+          <section aria-live="polite" className="space-y-1 text-sm">
+            {rejected.map((r) => <p key={r.name} role="alert" className="text-[color:var(--danger)]">{r.name}: {r.reason}</p>)}
+          </section>
+        )}
+
+        {uploaded.length > 0 && (
+          <section aria-labelledby="a3">
+            <h2 id="a3" className="font-serif text-lg font-medium text-foreground">Uploaded ({uploaded.length})</h2>
+            <ul className="mt-2 max-h-64 divide-y divide-border-subtle overflow-auto rounded-lg border border-border-subtle text-sm">
+              {uploaded.map((f) => (
+                <li key={f.id} className="flex items-center justify-between gap-3 px-4 py-2">
+                  <span className="truncate">
+                    {f.relative_path.replace(/^(data|images)\//, "")} <span className="text-foreground-tertiary">· {formatBytes(f.size_bytes)} · {f.relative_path.startsWith("data/") ? "read by AI" : "photo, not sent to AI"}</span>
+                  </span>
+                  <button type="button" onClick={() => void remove(f.id, f.relative_path)} className="text-[color:var(--danger)] underline" aria-label={`Remove ${f.relative_path}`}>Remove</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section aria-labelledby="a4" className="space-y-3">
+          <h2 id="a4" className="font-serif text-lg font-medium text-foreground">About your business (optional)</h2>
+          <label className="block text-sm">
+            <span className="text-foreground-secondary">Your current website</span>
+            <input value={about.site_url} maxLength={300} placeholder="https://" onChange={(e) => setAbout((a) => ({ ...a, site_url: e.target.value }))} className={input} />
+          </label>
+          <label className="block text-sm">
+            <span className="text-foreground-secondary">Your returns rule, in your words</span>
+            <textarea value={about.returns_rule} maxLength={MAX_NOTE_CHARS} rows={2} onChange={(e) => setAbout((a) => ({ ...a, returns_rule: e.target.value }))} className={input} />
+          </label>
+          <label className="block text-sm">
+            <span className="text-foreground-secondary">What you sell, in a sentence or two</span>
+            <textarea value={about.description} maxLength={MAX_NOTE_CHARS} rows={2} onChange={(e) => setAbout((a) => ({ ...a, description: e.target.value }))} className={input} />
+          </label>
+        </section>
+
+        <RetentionNotice />
+
+        <section aria-labelledby="a5" className="space-y-3">
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={aiConsent} onChange={(e) => setAiConsent(e.target.checked)} className="mt-1" />
+            <span>{AI_CONSENT_TEXT}</span>
+          </label>
+          {error && <p role="alert" className="text-sm text-[color:var(--danger)]">{error}</p>}
+          <button type="button" disabled={!editable || !aiConsent || busy || submitting || !hasData} onClick={() => void startAI()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
+            {submitting ? "Starting…" : "Read my files"}
+          </button>
+          {!hasData && <p className="text-xs text-foreground-tertiary">Add at least one product file first.</p>}
+        </section>
+
+        <section className="space-y-3 border-t border-border-subtle pt-4">
+          <p className="text-sm text-foreground-secondary">
+            Prefer a person?{" "}
+            <button type="button" aria-expanded={preferPerson} onClick={() => setPreferPerson((v) => !v)} className="text-[color:var(--moss-700)] underline">Ask our team instead</button>
+            . They use the files you upload here. You can ask once per store.
+          </p>
+          {preferPerson && (
+            <div className="space-y-3">
+              <label className="block text-sm">
+                <span className="text-foreground-secondary">Anything we should know? (optional)</span>
+                <textarea value={note} maxLength={MAX_NOTE_CHARS} onChange={(e) => setNote(e.target.value)} rows={3} className={input} />
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />
+                <span>{CONSENT_TEXT}</span>
+              </label>
+              <button type="button" disabled={!editable || !consent || busy || submitting || (uploaded.length === 0 && note.trim() === "")} onClick={() => void submit()} className="rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">
+                {submitting ? "Sending…" : "Send to our team"}
+              </button>
+            </div>
+          )}
+        </section>
         {dialog}
       </div>
     );

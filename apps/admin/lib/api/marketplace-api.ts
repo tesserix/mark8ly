@@ -3055,18 +3055,19 @@ export async function deletePersonalisationOption(
   return { ok: true, data: (await res.json()) as PersonalisationField };
 }
 
-/** Assisted-setup request status for a store; null when unknown or the caller may not read it. */
+/** Assisted-setup status for a store, and whether AI setup is on; null when unknown or the caller may not read it. */
 export async function fetchAssistedStatus(
   storeId: string,
   session: SessionHeaders,
-): Promise<AssistedStatus | null> {
+): Promise<{ status: AssistedStatus; aiEnabled: boolean } | null> {
   try {
     const res = await fetch(
       `${MARKETPLACE_API_URL}/api/v1/admin/stores/${storeId}/assisted-onboarding`,
       { cache: "no-store", headers: readHeaders(session) },
     );
     if (!res.ok) return null;
-    return ((await res.json()) as { status?: AssistedStatus }).status ?? null;
+    const body = (await res.json()) as { data?: { status?: AssistedStatus; ai_enabled?: boolean } };
+    return body.data?.status ? { status: body.data.status, aiEnabled: !!body.data.ai_enabled } : null;
   } catch {
     return null;
   }

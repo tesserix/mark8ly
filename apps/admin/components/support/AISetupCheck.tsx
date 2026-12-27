@@ -1,0 +1,279 @@
+"use client";
+
+import { useState } from "react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@tesserix/web";
+
+import type { AIState, PlanIssue, PlanProduct, SetupPlan } from "@/lib/assistedOnboarding";
+
+type Tab = "products" | "categories" | "stock" | "warehouses" | "discounts" | "not_imported";
+
+const NO_CATEGORY = "__none__";
+
+const list = <T,>(v: T[] | null | undefined): T[] => v ?? [];
+
+/** Issues that belong to a product: by code, or by one of its SKUs. */
+function issuesFor(p: PlanProduct, issues: PlanIssue[]): PlanIssue[] {
+  const keys = new Set([p.code, ...p.variants.map((v) => v.sku)]);
+  return issues.filter((i) => i.ref && keys.has(i.ref));
+}
+
+/** Drops a product and the stock lines of its SKUs (stock for an unknown SKU would itself be an issue). */
+export function skipProduct(plan: SetupPlan, code: string): SetupPlan {
+  const p = list(plan.products).find((x) => x.code === code);
+  const skus = new Set(p?.variants.map((v) => v.sku) ?? []);
+  return {
+    ...plan,
+    products: list(plan.products).filter((x) => x.code !== code),
+    stock: list(plan.stock).filter((s) => !skus.has(s.sku)),
+  };
+}
+
+interface Props {
+  ai: AIState;
+  editable: boolean;
+  saving: boolean;
+  onChange: (plan: SetupPlan) => void;
+}
+
+export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
+  const plan = ai.plan!;
+  const issues = plan.issues ?? [];
+  const products = list(plan.products);
+  const categories = list(plan.categories);
+  const [tab, setTab] = useState<Tab>("products");
+  const [prices, setPrices] = useState<Record<string, string>>({});
+
+  const flagged = new Set(products.filter((p) => issuesFor(p, issues).length > 0).map((p) => p.code));
+  const ordered = [...products].sort((a, b) => Number(flagged.has(b.code)) - Number(flagged.has(a.code)));
+  const placed = new Set(products.flatMap((p) => issuesFor(p, issues)));
+  const general = issues.filter((i) => !placed.has(i));
+  const variants = products.reduce((n, p) => n + p.variants.length, 0);
+
+  const setProduct = (code: string, fn: (p: PlanProduct) => PlanProduct) =>
+    onChange({ ...plan, products: products.map((p) => (p.code === code ? fn(p) : p)) });
+
+  const commitPrice = (code: string, i: number) => {
+    const key = `${code}#${i}`;
+    const value = prices[key];
+    if (value === undefined) return;
+    setProduct(code, (p) => ({ ...p, variants: p.variants.map((v, j) => (j === i ? { ...v, price: value.trim() } : v)) }));
+    setPrices(({ [key]: _, ...rest }) => rest);
+  };
+
+  const tabs: { id: Tab; label: string; count: number }[] = [
+    { id: "products", label: "Products", count: products.length },
+    { id: "categories", label: "Categories", count: categories.length },
+    { id: "stock", label: "Stock", count: list(plan.stock).length },
+    { id: "warehouses", label: "Warehouses", count: list(plan.warehouses).length },
+    { id: "discounts", label: "Discounts", count: list(plan.discounts).length },
+    { id: "not_imported", label: "Not imported", count: list(ai.not_imported).length },
+  ];
+
+  const disabled = !editable || saving;
+  const th = "pb-3 px-3 text-left text-xs font-medium uppercase tracking-wider text-foreground-tertiary";
+  const td = "px-3 py-2 align-top";
+
+  return (
+    <div className="space-y-5">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {[
+          ["Categories", categories.length],
+          ["Products", `${products.length} · ${variants} ${variants === 1 ? "variant" : "variants"}`],
+          ["Warehouses", list(plan.warehouses).length],
+          ["Discounts", list(plan.discounts).length],
+          ["Need your attention", issues.length],
+        ].map(([label, value]) => (
+          <div key={label as string} className="rounded-lg border border-border-subtle p-3">
+            <dt className="text-xs text-foreground-tertiary">{label}</dt>
+            <dd className={`mt-1 text-lg font-medium tabular-nums ${label === "Need your attention" && issues.length > 0 ? "text-[color:var(--danger)]" : "text-foreground"}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {list(ai.notes).length > 0 && (
+        <ul className="space-y-1 rounded-lg border border-border-subtle bg-[color:var(--moss-700)]/5 p-4 text-sm text-foreground-secondary">
+          {list(ai.notes).map((n) => <li key={n}>{n}</li>)}
+        </ul>
+      )}
+
+      {general.length > 0 && (
+        <section aria-label="Needs your attention" className="space-y-1 text-sm">
+          {general.map((i, n) => (
+            <p key={n} className="text-[color:var(--danger)]">
+              {i.sheet}{i.row ? ` row ${i.row}` : ""}: {i.message}
+            </p>
+          ))}
+        </section>
+      )}
+
+      <nav role="tablist" aria-label="What we found" className="flex flex-wrap items-center gap-x-1 border-b border-border-subtle px-1">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={
+              "flex shrink-0 items-baseline gap-1 border-b-2 px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] " +
+              (tab === t.id ? "border-[color:var(--ink-900)] text-foreground" : "border-transparent text-foreground-tertiary hover:text-foreground")
+            }
+          >
+            {t.label} <span className="tabular-nums">{t.count}</span>
+          </button>
+        ))}
+      </nav>
+
+      <div role="tabpanel" className="overflow-x-auto">
+        {tab === "products" && (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-[color:var(--ink-900)]/15">
+                <th className={th}>Product</th>
+                <th className={th}>Category</th>
+                <th className={th}>Price</th>
+                <th className={th}>Photos</th>
+                <th className={th}><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {ordered.map((p) => {
+                const own = issuesFor(p, issues);
+                const src = ai.sources?.[p.code];
+                return (
+                  <tr key={p.code} className={own.length ? "bg-[color:var(--danger)]/5" : undefined}>
+                    <td className={td}>
+                      <div className="font-medium text-foreground">{p.title}</div>
+                      <div className="text-xs text-foreground-tertiary">
+                        {p.variants.length} {p.variants.length === 1 ? "variant" : "variants"}
+                        {src ? ` · from ${src.file}, row ${src.row}` : ""}
+                      </div>
+                      {own.map((i, n) => <div key={n} className="mt-1 text-xs text-[color:var(--danger)]">{i.message}</div>)}
+                    </td>
+                    <td className={`${td} w-48`}>
+                      <Select
+                        value={p.category || NO_CATEGORY}
+                        onValueChange={(v) => setProduct(p.code, (x) => ({ ...x, category: v === NO_CATEGORY ? "" : v }))}
+                        disabled={disabled}
+                      >
+                        <SelectTrigger aria-label={`Category for ${p.title}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NO_CATEGORY}>No category</SelectItem>
+                          {categories.map((c) => <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </td>
+                    <td className={`${td} w-40`}>
+                      {p.variants.map((v, i) => (
+                        <label key={`${v.sku}-${i}`} className="mb-1 flex items-center gap-2">
+                          {p.variants.length > 1 && <span className="w-16 truncate text-xs text-foreground-tertiary">{[v.option1_value, v.option2_value].filter(Boolean).join(" / ") || v.sku}</span>}
+                          <input
+                            inputMode="decimal"
+                            aria-label={`Price for ${p.title}${p.variants.length > 1 ? ` ${v.sku}` : ""}`}
+                            value={prices[`${p.code}#${i}`] ?? v.price}
+                            disabled={disabled}
+                            onChange={(e) => setPrices((all) => ({ ...all, [`${p.code}#${i}`]: e.target.value }))}
+                            onBlur={() => commitPrice(p.code, i)}
+                            onKeyDown={(e) => { if (e.key === "Enter") commitPrice(p.code, i); }}
+                            className="w-24 rounded border border-border-subtle px-2 py-1 tabular-nums"
+                          />
+                        </label>
+                      ))}
+                    </td>
+                    <td className={`${td} tabular-nums`}>{ai.photos?.[p.code]?.length ?? 0}</td>
+                    <td className={`${td} text-right`}>
+                      <button type="button" disabled={disabled} onClick={() => onChange(skipProduct(plan, p.code))} className="text-sm text-foreground-secondary underline disabled:opacity-50" aria-label={`Skip ${p.title}`}>
+                        Skip
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+
+        {tab === "categories" && (
+          <ul className="divide-y divide-border-subtle text-sm">
+            {categories.map((c) => (
+              <li key={c.code} className="flex justify-between gap-3 py-2">
+                <span className="text-foreground">{c.parent ? `${categories.find((x) => x.code === c.parent)?.name ?? c.parent} › ` : ""}{c.name}</span>
+                <span className="tabular-nums text-foreground-tertiary">{products.filter((p) => p.category === c.code).length} products</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {tab === "stock" && (
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-[color:var(--ink-900)]/15"><th className={th}>SKU</th><th className={th}>Warehouse</th><th className={th}>Quantity</th></tr></thead>
+            <tbody className="divide-y divide-border-subtle">
+              {list(plan.stock).map((s) => (
+                <tr key={`${s.sku}@${s.warehouse}`}><td className={td}>{s.sku}</td><td className={td}>{s.warehouse}</td><td className={`${td} tabular-nums`}>{s.qty}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {tab === "warehouses" && (
+          <ul className="divide-y divide-border-subtle text-sm">
+            {list(plan.warehouses).map((w) => {
+              const own = issues.filter((i) => i.ref === w.name);
+              return (
+                <li key={w.name} className="space-y-1 py-3">
+                  <div className="font-medium text-foreground">{w.name}</div>
+                  <div className="text-foreground-secondary">{[w.line1, w.line2, w.city, w.region, w.postcode, w.country].filter(Boolean).join(", ")}</div>
+                  <label className="flex items-center gap-2 text-foreground-secondary">
+                    Phone
+                    <input
+                      defaultValue={w.phone ?? ""}
+                      disabled={disabled}
+                      aria-label={`Phone for ${w.name}`}
+                      onBlur={(e) => {
+                        const phone = e.target.value.trim();
+                        if (phone !== (w.phone ?? "")) onChange({ ...plan, warehouses: list(plan.warehouses).map((x) => (x.name === w.name ? { ...x, phone } : x)) });
+                      }}
+                      className="w-48 rounded border border-border-subtle px-2 py-1"
+                    />
+                  </label>
+                  {own.map((i, n) => <div key={n} className="text-xs text-[color:var(--danger)]">{i.message}</div>)}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {tab === "discounts" && (
+          <ul className="divide-y divide-border-subtle text-sm">
+            {list(plan.discounts).map((d) => (
+              <li key={d.code} className="flex items-start justify-between gap-3 py-2">
+                <span>
+                  <span className="font-medium text-foreground">{d.code}</span>{" "}
+                  <span className="text-foreground-secondary">· {d.type === "percentage" ? `${d.value}% off` : d.type === "free_shipping" ? "Free shipping" : `${d.value} off`}</span>
+                  {issues.filter((i) => i.ref === d.code).map((i, n) => <span key={n} className="block text-xs text-[color:var(--danger)]">{i.message}</span>)}
+                </span>
+                <button type="button" disabled={disabled} onClick={() => onChange({ ...plan, discounts: list(plan.discounts).filter((x) => x.code !== d.code) })} className="text-foreground-secondary underline disabled:opacity-50" aria-label={`Skip ${d.code}`}>
+                  Skip
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {tab === "not_imported" && (
+          list(ai.not_imported).length === 0 ? (
+            <p className="py-3 text-sm text-foreground-secondary">Everything in your files was used.</p>
+          ) : (
+            <ul className="divide-y divide-border-subtle text-sm">
+              {list(ai.not_imported).map((s, n) => (
+                <li key={n} className="py-2"><span className="text-foreground">{s.what}</span> <span className="text-foreground-tertiary">· {s.reason}</span></li>
+              ))}
+            </ul>
+          )
+        )}
+      </div>
+    </div>
+  );
+}

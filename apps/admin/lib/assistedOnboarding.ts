@@ -16,7 +16,44 @@ export const TEMPLATE_FILES = [
   { file: "mark8ly-onboarding-example.xlsx", label: "Filled example", hint: "A sample to copy from. Do not upload it" },
 ] as const;
 
-export type AssistedStatus = "none" | "draft" | "requested" | "in_progress" | "ready_for_review" | "changes_requested" | "completed";
+export type AssistedStatus =
+  | "none" | "draft" | "requested" | "in_progress" | "ready_for_review" | "changes_requested" | "completed"
+  // AI setup
+  | "reading" | "ready_to_check" | "creating" | "failed" | "abandoned";
+
+export const AI_CONSENT_TEXT =
+  "I'm allowed to share these files, and Mark8ly may read them with AI (Google Gemini through Mark8ly's AI gateway, processed in India) to set up my store. Only product and business text is sent; photos, payment, shipping and customer details are not. The AI gateway does not keep the content. Nothing is added to my store until I check it and press Create.";
+
+export interface PlanIssue { sheet: string; row?: number; message: string; ref?: string }
+export interface PlanVariant { sku: string; price: string; compare_at?: string; cost?: string; barcode?: string; weight_grams?: number; option1_name?: string; option1_value?: string; option2_name?: string; option2_value?: string }
+export interface PlanProduct { code: string; title: string; description?: string; category?: string; status?: string; tags?: string[]; variants: PlanVariant[] }
+export interface PlanCategory { code: string; name: string; parent?: string; description?: string; image?: string }
+export interface PlanWarehouse { name: string; line1: string; line2?: string; city: string; region?: string; postcode?: string; country: string; contact?: string; phone?: string }
+export interface PlanStock { sku: string; warehouse: string; qty: number }
+export interface PlanDiscount { code: string; type: string; applies: string; target?: string; value: string; min_purchase?: string; starts?: string; ends?: string; limit?: number }
+export interface SetupPlan {
+  categories: PlanCategory[] | null;
+  products: PlanProduct[] | null;
+  warehouses: PlanWarehouse[] | null;
+  stock: PlanStock[] | null;
+  discounts: PlanDiscount[] | null;
+  policy?: string;
+  storefront?: unknown[];
+  issues?: PlanIssue[];
+  warnings?: PlanIssue[];
+}
+export interface SetupStep { step: string; created: number; already_there: number; skipped?: string[]; failed?: string[] }
+export interface AIState {
+  about: { site_url?: string; returns_rule?: string; description?: string; note?: string };
+  plan?: SetupPlan;
+  sources?: Record<string, { file: string; sheet: string; row: number }>;
+  notes?: string[];
+  not_imported?: { what: string; reason: string; file?: string }[];
+  photos?: Record<string, string[]>;
+  report?: { Steps: SetupStep[] | null; Failed: number };
+  error?: string;
+  progress?: string;
+}
 
 export interface AssistedFile {
   id: string;
@@ -29,6 +66,9 @@ export interface AssistedFile {
 export interface AssistedRequest {
   id?: string;
   status: AssistedStatus;
+  kind?: "ai" | "staff";
+  ai_enabled?: boolean;
+  ai?: AIState;
   note: string;
   requested_at?: string;
   completed_at?: string;
@@ -52,6 +92,9 @@ const DATA_TYPES: Record<string, string> = {
 };
 const IMAGE_SECTIONS = ["products", "categories", "brand", "storefront", "other"];
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+// AI setup takes the seller's own file and folder names (the server allows the same).
+const LOOSE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9 ._()+,&'-]{0,99}$/;
+const looseOk = (s: string) => LOOSE_SEGMENT.test(s) && s === s.trim() && !s.includes("..");
 
 export interface PlannedFile {
   file: File;
@@ -67,12 +110,12 @@ export interface PlanResult {
 const ext = (name: string) => name.split(".").pop()?.toLowerCase() ?? "";
 
 /** Maps chosen data files to data/<name>. */
-export function planDataFiles(files: File[]): PlanResult {
+export function planDataFiles(files: File[], opts: { loose?: boolean } = {}): PlanResult {
   const out: PlanResult = { ok: [], rejected: [] };
   for (const file of files) {
     const type = DATA_TYPES[ext(file.name)];
     if (!type) out.rejected.push({ name: file.name, reason: "Only .csv and .xlsx files are accepted" });
-    else if (!SEGMENT.test(file.name)) out.rejected.push({ name: file.name, reason: "Use letters, digits, dot, dash and underscore only" });
+    else if (opts.loose ? !looseOk(file.name) : !SEGMENT.test(file.name)) out.rejected.push({ name: file.name, reason: opts.loose ? "Rename it using letters, digits, spaces and . _ ( ) - only" : "Use letters, digits, dot, dash and underscore only" });
     else if (file.size > MAX_DATA_BYTES) out.rejected.push({ name: file.name, reason: "Larger than 10 MB" });
     else if (file.size === 0) out.rejected.push({ name: file.name, reason: "File is empty" });
     else out.ok.push({ file, path: `data/${file.name}`, contentType: type });
@@ -102,6 +145,27 @@ export function planImageFiles(files: File[]): PlanResult {
   return out;
 }
 
+/**
+ * AI setup: any photo folder layout (matched to products by folder and file name).
+ * The picked folder itself becomes "images".
+ */
+export function planPhotoFolder(files: File[]): PlanResult {
+  const out: PlanResult = { ok: [], rejected: [] };
+  for (const file of files) {
+    const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+    const parts = rel.split("/").slice(1);
+    if (parts.length === 0) parts.push(file.name);
+    if (parts.some((p) => p.startsWith("."))) continue;
+    const type = IMAGE_TYPES[ext(file.name)];
+    if (!type) out.rejected.push({ name: rel, reason: "Only jpg, png, webp and gif images are accepted" });
+    else if (parts.length > 5 || !parts.every(looseOk)) out.rejected.push({ name: rel, reason: "Rename it using letters, digits, spaces and . _ ( ) - only" });
+    else if (file.size > MAX_IMAGE_BYTES) out.rejected.push({ name: rel, reason: "Larger than 15 MB" });
+    else if (file.size === 0) out.rejected.push({ name: rel, reason: "File is empty" });
+    else out.ok.push({ file, path: `images/${parts.join("/")}`, contentType: type });
+  }
+  return out;
+}
+
 const UUID = "[0-9a-fA-F-]{36}";
 const ALLOWED: { method: string; re: RegExp }[] = [
   { method: "GET", re: /^$/ },
@@ -111,6 +175,8 @@ const ALLOWED: { method: string; re: RegExp }[] = [
   { method: "POST", re: /^submit$/ },
   { method: "POST", re: /^approve$/ },
   { method: "POST", re: /^request-changes$/ },
+  { method: "POST", re: /^ai\/(start|create|ask-person|start-over)$/ },
+  { method: "PUT", re: /^ai\/plan$/ },
 ];
 
 /** Only these sub-paths may be proxied to marketplace-api. */

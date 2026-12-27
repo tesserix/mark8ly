@@ -62,6 +62,7 @@ import type { OrderItem, OrderAddress } from "@repo/mobile-shared/api/types";
 import {
   DOCK_BOTTOM_GAP,
   DOCK_HEIGHT,
+  NAV_OVERLAYS_CONTENT,
   useDockClearance,
 } from "@/components/navigation/dock-metrics";
 import { controlShape } from "@/lib/material";
@@ -288,7 +289,10 @@ export default function OrderDetailScreen() {
   const { fontScale } = useWindowDimensions();
   // The bar sits ABOVE the floating dock, so its own offset is the dock's
   // full footprint plus a hairline gap.
-  const barBottom = insets.bottom + DOCK_BOTTOM_GAP + DOCK_HEIGHT + theme.spacing.xs;
+  // Android's navigation bar sits below the screen, not over it.
+  const barBottom = NAV_OVERLAYS_CONTENT
+    ? insets.bottom + DOCK_BOTTOM_GAP + DOCK_HEIGHT + theme.spacing.xs
+    : theme.spacing.xs;
   const estimatedBarHeight = useStickyBarHeight();
   // `stickyBarHeightFor` assumes a single scaled line box. A primary label
   // that wraps at accessibility sizes makes the real bar taller, and an

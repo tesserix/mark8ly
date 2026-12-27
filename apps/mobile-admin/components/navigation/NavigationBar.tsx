@@ -4,8 +4,9 @@
 // and a ripple on press. iOS keeps the floating Dock (./Dock); the two share
 // the tab list, labels and press behaviour so they cannot drift.
 //
-// Like the Dock it is absolutely positioned, so useDockClearance() pads every
-// screen correctly (dock-metrics switches its numbers on Android).
+// Unlike the floating Dock it is NOT absolutely positioned: bottom-tabs lays it
+// out below the screen, so tab screens (and their scroll indicators) end at
+// its top edge. useDockClearance() knows this (dock-metrics).
 
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -94,10 +95,6 @@ export function NavigationBar({ state, descriptors, emitter, navigateToTab }: Ta
 
 const styles = StyleSheet.create({
   root: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     flexDirection: "row",
     backgroundColor: theme.colors.elevated,
     borderTopWidth: StyleSheet.hairlineWidth,

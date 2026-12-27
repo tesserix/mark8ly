@@ -21,6 +21,7 @@ import {
   titleMinimumFontScale,
   SheetActions,
   SheetActionButton,
+  SheetNavSpacer,
 } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { sheetChrome } from "@/lib/material";
@@ -254,6 +255,7 @@ export const BlockReasonSheet = forwardRef<BlockReasonSheetHandle, BlockReasonSh
               busy={isSubmitting}
             />
           </SheetActions>
+          <SheetNavSpacer />
         </ScrollBody>
       </BottomSheetModal>
     );

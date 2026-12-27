@@ -1,5 +1,6 @@
 import { View, ScrollView, StyleSheet, Linking } from "react-native";
 import { useRouter, type Href } from "expo-router";
+import * as Application from "expo-application";
 import {
   Bell,
   BellRing,
@@ -20,7 +21,10 @@ import { GroupedList, GroupedRow, PageHeader, Screen, Text, type GroupedListSect
 import { theme } from "@/lib/theme";
 import { useDockClearance } from "@/components/navigation/dock-metrics";
 
-const APP_VERSION = "1.0.0";
+// Read from the installed binary, so the line names the exact build a
+// tester is running. Null only outside a native build (tests, web).
+const APP_VERSION = Application.nativeApplicationVersion ?? "—";
+const APP_BUILD = Application.nativeBuildVersion;
 
 // Live legal pages served from mark8ly.com — surfaced in-app so the privacy
 // policy stays reachable post-login (App Store 5.1.1(i) / Play requirement).
@@ -128,7 +132,7 @@ export default function MoreScreen() {
         <View style={styles.footer}>
           <Settings size={14} color={theme.colors.textTertiary} strokeWidth={1.75} />
           <Text preset="caption" color="textTertiary">
-            Mark8ly Admin · v{APP_VERSION}
+            Version {APP_VERSION}{APP_BUILD ? ` (${APP_BUILD})` : ""}
           </Text>
         </View>
       </ScrollView>

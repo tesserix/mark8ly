@@ -26,7 +26,7 @@ import { Hairline } from "./Hairline";
 import { PressableRow } from "./PressableRow";
 import { MAX_FONT_SCALE, Text } from "./Text";
 import { theme } from "@/lib/theme";
-import { sheetChrome } from "@/lib/material";
+import { SHEET_HANDLE_HEIGHT, sheetChrome } from "@/lib/material";
 
 export interface ActionSheetItem {
   key: string;
@@ -125,8 +125,8 @@ const BODY_LINE_HEIGHT = theme.text.body.lineHeight ?? 24;
 // same 4pt stack gap every two-line row in the app uses (see `SegmentRow`).
 const CAPTION_LINE_HEIGHT = theme.text.caption.lineHeight ?? 18;
 const DETAIL_STACK_GAP = theme.spacing.xs;
-// gorhom's built-in handle/grabber area above the content.
-const HANDLE_HEIGHT = 24;
+// The sheet's handle/grabber area above the content (shared with sheetChrome).
+const HANDLE_HEIGHT = SHEET_HANDLE_HEIGHT;
 // Minimum gap kept between the sheet's top edge and the screen's safe-area
 // top inset when a long item list would otherwise push the snap point tall
 // enough to reach (or clip under) the notch.

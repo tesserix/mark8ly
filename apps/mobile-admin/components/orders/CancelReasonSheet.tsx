@@ -15,7 +15,7 @@ import {
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
-import { Text, FieldInput, SheetActions, SheetActionButton } from "@/components/ui";
+import { Text, FieldInput, SheetActions, SheetActionButton, SheetNavSpacer } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { sheetChrome } from "@/lib/material";
 
@@ -213,6 +213,7 @@ export const CancelReasonSheet = forwardRef<CancelReasonSheetHandle, CancelReaso
               busy={isSubmitting}
             />
           </SheetActions>
+          <SheetNavSpacer />
         </ScrollBody>
       </BottomSheetModal>
     );

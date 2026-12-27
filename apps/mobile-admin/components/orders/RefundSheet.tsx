@@ -15,7 +15,7 @@ import {
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
-import { Text, FieldInput, SheetActions, SheetActionButton } from "@/components/ui";
+import { Text, FieldInput, SheetActions, SheetActionButton, SheetNavSpacer } from "@/components/ui";
 import { theme } from "@/lib/theme";
 import { randomId } from "@/lib/id";
 import { formatMoney } from "@/lib/money";
@@ -246,6 +246,7 @@ export const RefundSheet = forwardRef<RefundSheetHandle, RefundSheetProps>(
               busy={isSubmitting}
             />
           </SheetActions>
+          <SheetNavSpacer />
         </ScrollBody>
       </BottomSheetModal>
     );

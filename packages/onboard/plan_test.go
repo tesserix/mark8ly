@@ -1,7 +1,9 @@
 package onboard
 
 import (
+	"encoding/json"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -90,5 +92,42 @@ func TestExcelDateSerialsAndNumbers(t *testing.T) {
 	}
 	if n, ok := parseCount("2.5"); ok {
 		t.Errorf("fractional count accepted: %d", n)
+	}
+}
+
+func roundTrip(t *testing.T, p *Plan) *Plan {
+	t.Helper()
+	raw, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out Plan
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return &out
+}
+
+func TestPlanJSONRoundTrip(t *testing.T) {
+	p := loadTemplate(t, "mark8ly-onboarding-example.xlsx")
+	p.Issues, p.Warnings = nil, nil
+	decoded := roundTrip(t, p)
+	CrossCheck(p)
+	CrossCheck(decoded)
+	if !reflect.DeepEqual(p, decoded) {
+		t.Fatalf("plan changed through JSON:\n%+v\n%+v", p, decoded)
+	}
+	if len(decoded.Issues) != 0 {
+		t.Fatalf("issues after round trip: %+v", decoded.Issues)
+	}
+
+	broken := loadTemplate(t, "mark8ly-onboarding-example.xlsx")
+	broken.Issues, broken.Warnings = nil, nil
+	broken.Products[0].Category = "missing"
+	again := roundTrip(t, broken)
+	CrossCheck(broken)
+	CrossCheck(again)
+	if len(broken.Issues) == 0 || !reflect.DeepEqual(broken.Issues, again.Issues) {
+		t.Fatalf("issues differ: %+v vs %+v", broken.Issues, again.Issues)
 	}
 }

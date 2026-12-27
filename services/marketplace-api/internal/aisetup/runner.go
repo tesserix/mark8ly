@@ -315,7 +315,7 @@ func (r *Runner) read(ctx context.Context, id string) error {
 		return err
 	}
 	res, err := Map(ctx, r.ai, sheets, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency})
-	r.log.Info("aisetup: mapped", "request_id", id, "sheets", len(sheets), "input_tokens", res.Usage.InputTokens, "output_tokens", res.Usage.OutputTokens, "err", err)
+	r.log.Info("aisetup: mapped", "request_id", id, "sheets", len(sheets), "usage_in", res.Usage.InputTokens, "usage_out", res.Usage.OutputTokens, "err", err)
 	if err != nil {
 		r.fail(ctx, id, assistedonboarding.StatusReading, friendly(err))
 		return nil

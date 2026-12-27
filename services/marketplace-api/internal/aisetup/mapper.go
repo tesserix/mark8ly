@@ -121,10 +121,10 @@ func renderChunk(labels []string, files []SheetFile, part chunkPart, known *onbo
 	if known != nil && (len(known.Categories) > 0 || len(known.Warehouses) > 0) {
 		b.WriteString("Already mapped in earlier parts (reuse these codes and names, do not repeat them):\n")
 		for _, c := range known.Categories {
-			fmt.Fprintf(&b, "category %s: %s\n", c.Code, c.Name)
+			b.WriteString("category " + c.Code + ": " + c.Name + "\n")
 		}
 		for _, w := range known.Warehouses {
-			fmt.Fprintf(&b, "warehouse: %s\n", w.Name)
+			b.WriteString("warehouse: " + w.Name + "\n")
 		}
 		b.WriteString("\n")
 	}
@@ -133,7 +133,7 @@ func renderChunk(labels []string, files []SheetFile, part chunkPart, known *onbo
 		if from >= to {
 			continue
 		}
-		fmt.Fprintf(&b, "%s (file %q, sheet %q): row %d to row %d of %d\n", labels[i], f.File, f.Sheet, from+1, to, len(f.Rows))
+		b.WriteString(fmt.Sprintf("%s (file %q, sheet %q): row %d to row %d of %d\n", labels[i], f.File, f.Sheet, from+1, to, len(f.Rows)))
 		b.WriteString("row\t" + cells(f.Rows[0]) + "\n")
 		for r := from; r < to; r++ {
 			b.WriteString(itoa(r+1) + "\t" + cells(f.Rows[r]) + "\n")

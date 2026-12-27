@@ -3,7 +3,6 @@ package aisetup
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -92,7 +91,7 @@ var seoSchema = map[string]any{
 // not in the plan is ignored. Every page starts as a draft the seller must approve.
 func Draft(ctx context.Context, ai JSONer, in DraftInput) (*assistedonboarding.PagesState, error) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Store: %s\nCountry: %s\nCurrency: %s\n\nConsumer-law points for this country:\n", in.Store.Name, in.Store.Country, in.Store.Currency)
+	b.WriteString("Store: " + in.Store.Name + "\nCountry: " + in.Store.Country + "\nCurrency: " + in.Store.Currency + "\n\nConsumer-law points for this country:\n")
 	for _, n := range countrynotes.For(in.Store.Country) {
 		b.WriteString("- " + n + "\n")
 	}
@@ -164,7 +163,7 @@ func productSEO(ctx context.Context, ai JSONer, plan *onboard.Plan) map[string]a
 		b.WriteString("<data>\n")
 		for _, p := range plan.Products[i:end] {
 			known[p.Code] = true
-			fmt.Fprintf(&b, "code=%s | name=%s | category=%s | %s\n", p.Code, p.Title, cats[p.Category], cut(strings.ReplaceAll(p.Description, "\n", " "), 300))
+			b.WriteString("code=" + p.Code + " | name=" + p.Title + " | category=" + cats[p.Category] + " | " + cut(strings.ReplaceAll(p.Description, "\n", " "), 300) + "\n")
 		}
 		b.WriteString("</data>")
 		var out struct {

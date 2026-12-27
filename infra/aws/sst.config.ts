@@ -1203,6 +1203,14 @@ export default $config({
       new sst.aws.Nextjs(name, {
         path: `../../apps/${app}`,
         openNextVersion: "4.3.1", // 3.x image optimizer breaks on Next >=16.2.6 (sst#6867)
+        // SST's type table has no .mp4/.vtt, so they went out as application/octet-stream (#1585).
+        // Cache header repeats SST's default for unversioned files, which these entries replace.
+        assets: {
+          fileOptions: [
+            { files: "**/*.mp4", contentType: "video/mp4" },
+            { files: "**/*.vtt", contentType: "text/vtt; charset=UTF-8" },
+          ].map((o) => ({ ...o, cacheControl: "public,max-age=0,s-maxage=86400,stale-while-revalidate=86400" })),
+        },
         ...(where.domain ? { domain: domain(where.domain.name, where.domain.aliases, where.domain.redirects) } : where),
         // SST ignores server.install for Next.js (the bundle is prebuilt), so the storefront's
         // watermark route had no sharp. Install the linux-arm64 build into a temp dir and merge it

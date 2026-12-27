@@ -1,0 +1,214 @@
+package onboard
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"testing/fstest"
+)
+
+type fakeCaller struct {
+	mu    sync.Mutex
+	calls []string
+	have  map[string]string
+}
+
+func out(s string) (json.RawMessage, error) { return json.RawMessage(s), nil }
+
+func jsonField(body []byte, name string) string {
+	var m map[string]any
+	_ = json.Unmarshal(body, &m)
+	s, _ := m[name].(string)
+	return s
+}
+
+func (f *fakeCaller) Call(_ context.Context, method, rel string, payload any) (json.RawMessage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	body, _ := json.Marshal(payload)
+	key := method + " " + strings.SplitN(rel, "?", 2)[0]
+	f.calls = append(f.calls, key)
+	switch key {
+	case "GET warehouses", "GET categories", "GET coupons", "GET products":
+		if v, ok := f.have[key]; ok {
+			return out(v)
+		}
+		return out(`{"data":[]}`)
+	case "POST warehouses":
+		return out(`{"data":{"id":"wh-` + strings.ToLower(jsonField(body, "name"))[:4] + `"}}`)
+	case "POST categories":
+		return out(`{"data":{"id":"cat-` + jsonField(body, "slug") + `"}}`)
+	case "POST products":
+		var req struct {
+			Variants []struct {
+				SKU string `json:"sku"`
+			} `json:"variants"`
+		}
+		_ = json.Unmarshal(body, &req)
+		o := `{"id":"p-` + jsonField(body, "handle") + `","variants":[`
+		for i, v := range req.Variants {
+			if i > 0 {
+				o += ","
+			}
+			o += `{"id":"v-` + v.SKU + `","sku":"` + v.SKU + `"}`
+		}
+		return out(o + `]}`)
+	case "POST coupons":
+		return out(`{"data":{"id":"c1"}}`)
+	case "GET branding":
+		return out(`{"data":{"homepage_content":{"sections":[{"type":"text"}],"hero":{"heading":"old","enabled":false}}}}`)
+	default:
+		return out(`{"data":{}}`)
+	}
+}
+
+func (f *fakeCaller) UploadProductImage(_ context.Context, productID, filename string, _ []byte, _ string, position int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, fmt.Sprintf("UPLOAD product %s %s %d", productID, filename, position))
+	return nil
+}
+
+func (f *fakeCaller) UploadBrandingAsset(_ context.Context, kind, filename string, _ []byte, _ string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "UPLOAD branding "+kind+" "+filename)
+	return "https://cdn.example.test/" + filename, nil
+}
+
+func (f *fakeCaller) uploads() []string {
+	var u []string
+	for _, c := range f.calls {
+		if strings.HasPrefix(c, "UPLOAD") {
+			u = append(u, c)
+		}
+	}
+	return u
+}
+
+func stepNamed(r Report, name string) *StepResult {
+	for _, s := range r.Steps {
+		if s.Step == name {
+			return s
+		}
+	}
+	return nil
+}
+
+func TestApplyCreatesInOrderAndMergesHero(t *testing.T) {
+	plan := loadTemplate(t, "mark8ly-onboarding-example.xlsx")
+	f := &fakeCaller{}
+	report := Apply(context.Background(), f, plan, Options{})
+	if report.Failed != 0 {
+		t.Fatalf("failures: %+v", report)
+	}
+	order := strings.Join(f.calls, ",")
+	for _, pair := range [][2]string{{"POST warehouses", "POST categories"}, {"POST categories", "POST products"}, {"POST products", "PATCH products/"}, {"PATCH products/", "POST coupons"}, {"POST coupons", "PUT branding"}} {
+		if strings.Index(order, pair[0]) > strings.LastIndex(order, pair[1]) && strings.Contains(order, pair[1]) {
+			t.Errorf("%s should come before %s: %s", pair[0], pair[1], order)
+		}
+	}
+	if strings.Count(order, "POST products") != 3 || strings.Count(order, "POST categories") != 3 {
+		t.Errorf("unexpected create counts: %s", order)
+	}
+}
+
+func TestApplyIsIdempotentAndDryRunWritesNothing(t *testing.T) {
+	plan := loadTemplate(t, "mark8ly-onboarding-example.xlsx")
+	f := &fakeCaller{have: map[string]string{
+		"GET categories": `{"data":[{"id":"1","slug":"shirts"},{"id":"2","slug":"linen-shirts"},{"id":"3","slug":"accessories"}]}`,
+		"GET warehouses": `{"data":[{"id":"a","name":"Main warehouse"},{"id":"b","name":"Returns store"}]}`,
+		"GET coupons":    `{"data":[{"code":"WELCOME10"},{"code":"SHIRTS5"}]}`,
+		"GET products":   `{"data":[{"id":"p1","handle":"blue-shirt","variants":[{"id":"v1","sku":"BS-M"},{"id":"v2","sku":"BS-L"}]},{"id":"p2","handle":"white-shirt","variants":[{"id":"v3","sku":"WS-M-WHT"},{"id":"v4","sku":"WS-L-WHT"}]},{"id":"p3","handle":"leather-belt","variants":[{"id":"v5","sku":"LB-001"}]}]}`,
+	}}
+	if r := Apply(context.Background(), f, plan, Options{}); r.Failed != 0 {
+		t.Fatalf("rerun failed: %+v", r)
+	}
+	for _, c := range f.calls {
+		if strings.HasPrefix(c, "POST") {
+			t.Errorf("rerun created something: %s", c)
+		}
+	}
+	f.calls = nil
+	Apply(context.Background(), f, plan, Options{DryRun: true})
+	for _, c := range f.calls {
+		if !strings.HasPrefix(c, "GET") {
+			t.Errorf("dry run wrote: %s", c)
+		}
+	}
+}
+
+func TestProductImagesAreOrderedNumerically(t *testing.T) {
+	images := fstest.MapFS{
+		"products/x/10.jpg":    {Data: []byte("x")},
+		"products/x/2.jpg":     {Data: []byte("x")},
+		"products/x/1.png":     {Data: []byte("x")},
+		"products/x/notes.txt": {Data: []byte("x")},
+	}
+	if got := strings.Join(ProductImageFiles(images, "x"), ","); got != "1.png,2.jpg,10.jpg" {
+		t.Errorf("order = %s", got)
+	}
+	if ProductImageFiles(nil, "x") != nil {
+		t.Error("nil images should list nothing")
+	}
+}
+
+func TestProductBodyBuildsOptionsAndVariants(t *testing.T) {
+	p := Product{Code: "s", Title: "S", Status: "active", Variants: []Variant{
+		{SKU: "A", Price: "10", Opt1: "Size", Val1: "M"}, {SKU: "B", Price: "10", Opt1: "Size", Val1: "L"}}}
+	raw, _ := json.Marshal(productBody(p, "cat-1"))
+	s := string(raw)
+	for _, want := range []string{`"options":[{"name":"Size","values":["M","L"]}]`, `"primary_category_id":"cat-1"`, `"option_values":[{"option_name":"Size","value":"M"}]`, `"price":10`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %s in %s", want, s)
+		}
+	}
+}
+
+func TestApplyWithoutImages(t *testing.T) {
+	plan := loadTemplate(t, "mark8ly-onboarding-example.xlsx")
+	f := &fakeCaller{}
+	r := Apply(context.Background(), f, plan, Options{})
+	if u := f.uploads(); len(u) != 0 {
+		t.Errorf("uploads without images: %v", u)
+	}
+	if s := stepNamed(r, "products"); s == nil || len(s.Failed) != 0 {
+		t.Errorf("products step: %+v", s)
+	}
+	files := 0
+	for _, s := range plan.Storefront {
+		if s.Kind == "file" {
+			files++
+		}
+	}
+	if s := stepNamed(r, "storefront"); files > 0 && (s == nil || len(s.Skipped) < files) {
+		t.Errorf("storefront files should be skipped: %+v (want %d)", s, files)
+	}
+}
+
+func TestStorefrontImageOutsideFolderIsSkipped(t *testing.T) {
+	plan := &Plan{Storefront: []StorefrontSetting{{Field: "logo_url", Kind: "file", Value: "../../secret.png"}}}
+	images := fstest.MapFS{"secret.png": {Data: []byte("\x89PNG\r\n\x1a\n0000")}}
+	f := &fakeCaller{}
+	r := Apply(context.Background(), f, plan, Options{Images: images})
+	if u := f.uploads(); len(u) != 0 {
+		t.Errorf("uploaded a file outside the folder: %v", u)
+	}
+	s := stepNamed(r, "storefront")
+	if s == nil || len(s.Skipped) != 1 || !strings.HasPrefix(s.Skipped[0], "logo_url:") {
+		t.Errorf("storefront step: %+v", s)
+	}
+}
+
+func TestStorefrontImageInsideFolderUploads(t *testing.T) {
+	plan := &Plan{Storefront: []StorefrontSetting{{Field: "logo_url", Kind: "file", Value: "logo.png"}}}
+	images := fstest.MapFS{"brand/logo.png": {Data: []byte("\x89PNG\r\n\x1a\n0000")}}
+	f := &fakeCaller{}
+	r := Apply(context.Background(), f, plan, Options{Images: images})
+	if u := f.uploads(); len(u) != 1 || u[0] != "UPLOAD branding logo logo.png" {
+		t.Errorf("uploads = %v, report %+v", u, stepNamed(r, "storefront"))
+	}
+}

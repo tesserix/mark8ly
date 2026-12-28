@@ -60,6 +60,7 @@ type Repository interface {
 	FinishNotice(ctx context.Context, notice Notice, delivered bool) error
 	StoreInfo(ctx context.Context, storeID string) (StoreInfo, error)
 	List(ctx context.Context, status string, limit, offset int) ([]Summary, int64, error)
+	AIUsageTotals(ctx context.Context, since time.Time) (AIUsageTotals, error)
 	UpdateStaff(ctx context.Context, id, from, to, staffNote, assignee string) (bool, error)
 	// Review applies an owner decision from ready_for_review with its audit row; an empty actor is the system.
 	// change appends a note and must keep the request within MaxChangeRounds. False means the state moved on.
@@ -235,6 +236,19 @@ func (r *gormRepository) List(ctx context.Context, status string, limit, offset 
 		return nil, 0, fmt.Errorf("assistedonboarding: list: %w", err)
 	}
 	return rows, total, nil
+}
+
+func (r *gormRepository) AIUsageTotals(ctx context.Context, since time.Time) (AIUsageTotals, error) {
+	t := AIUsageTotals{Since: since}
+	err := r.db.WithContext(ctx).Raw(`SELECT COUNT(*), COUNT(DISTINCT store_id),
+		COALESCE(SUM((ai_state->'usage'->>'calls')::int), 0), COALESCE(SUM((ai_state->'usage'->>'input_tokens')::bigint), 0),
+		COALESCE(SUM((ai_state->'usage'->>'output_tokens')::bigint), 0), COALESCE(SUM((ai_state->'usage'->>'usd')::numeric), 0)::float8
+		FROM assisted_onboarding_requests WHERE kind = ? AND ai_state->'usage' IS NOT NULL AND requested_at >= ?`, KindAI, since).
+		Row().Scan(&t.Runs, &t.Stores, &t.Calls, &t.InputTokens, &t.OutputTokens, &t.USD)
+	if err != nil {
+		return t, fmt.Errorf("assistedonboarding: ai usage totals: %w", err)
+	}
+	return t, nil
 }
 
 func (r *gormRepository) UpdateStaff(ctx context.Context, id, from, to, staffNote, assignee string) (bool, error) {

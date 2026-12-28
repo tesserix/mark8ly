@@ -445,6 +445,7 @@
         "GET /api/v1/platform/admin/onboarding-requests",
         "GET /api/v1/platform/admin/onboarding-requests/:id",
         "GET /api/v1/platform/admin/onboarding-requests/:id/files/:fileId/download",
+        "GET /api/v1/platform/admin/onboarding-requests/ai-usage",
         "GET /api/v1/platform/admin/onboarding/funnel",
         "GET /api/v1/platform/admin/onboarding/sessions",
         "GET /api/v1/platform/admin/outbox",

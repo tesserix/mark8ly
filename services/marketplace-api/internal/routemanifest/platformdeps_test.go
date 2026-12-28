@@ -136,6 +136,10 @@ func (stubOutboxWriter) DeadLetterOne(context.Context, *gorm.DB, string, string)
 
 type stubOnboardingRequests struct{}
 
+func (stubOnboardingRequests) AIUsageTotals(context.Context, time.Time) (assistedonboarding.AIUsageTotals, error) {
+	return assistedonboarding.AIUsageTotals{}, nil
+}
+
 func (stubOnboardingRequests) List(context.Context, string, int, int) ([]assistedonboarding.Summary, int64, error) {
 	panic(notCalled)
 }

@@ -129,6 +129,10 @@ func (r *fakeRepo) FinishNotice(_ context.Context, _ Notice, delivered bool) err
 func (r *fakeRepo) StoreInfo(context.Context, string) (StoreInfo, error) {
 	return StoreInfo{Name: "Acme", Slug: "acme", CountryCode: "AU"}, nil
 }
+func (r *fakeRepo) AIUsageTotals(context.Context, time.Time) (AIUsageTotals, error) {
+	return AIUsageTotals{}, nil
+}
+
 func (r *fakeRepo) List(context.Context, string, int, int) ([]Summary, int64, error) {
 	return nil, 0, nil
 }

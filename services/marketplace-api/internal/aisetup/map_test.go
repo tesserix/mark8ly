@@ -203,3 +203,17 @@ func TestMapAddsWarehouseNamedByStock(t *testing.T) {
 		t.Errorf("warehouses = %+v, stock = %+v; want %+v and the stock line kept", res.Plan.Warehouses, res.Plan.Stock, want)
 	}
 }
+
+// The model sometimes repeats the warehouse name as its address; that is no address.
+func TestMapClearsAddressThatIsTheName(t *testing.T) {
+	out := `{"categories":[],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"","status":"active","tags":[],"variants":[` + variant("", "59.00", "S", 2) + `]}],` +
+		`"warehouses":[{"name":"Main warehouse","line1":" main warehouse ","line2":"","city":"","region":"","postcode":"","country":"BE","contact":"","phone":""}],` +
+		`"stock":[],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(1), Store{Country: "BE"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.Plan.Warehouses[0].Line1; got != "" {
+		t.Errorf("line1 = %q, want it cleared", got)
+	}
+}

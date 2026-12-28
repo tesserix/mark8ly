@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@tesserix/web";
 
-import type { AIState, PlanIssue, PlanProduct, SetupPlan } from "@/lib/assistedOnboarding";
+import type { AIState, PlanIssue, PlanProduct, PlanWarehouse, SetupPlan } from "@/lib/assistedOnboarding";
 
 type Tab = "products" | "categories" | "stock" | "warehouses" | "discounts" | "not_imported";
 
@@ -43,6 +43,8 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
   const categories = list(plan.categories);
   const [tab, setTab] = useState<Tab>("products");
   const [prices, setPrices] = useState<Record<string, string>>({});
+  // Warehouse edits kept here so each save carries every field typed so far, even before the last save returns.
+  const [whEdits, setWhEdits] = useState<Record<string, Partial<PlanWarehouse>>>({});
 
   const flagged = new Set(products.filter((p) => issuesFor(p, issues).length > 0).map((p) => p.code));
   const ordered = [...products].sort((a, b) => Number(flagged.has(b.code)) - Number(flagged.has(a.code)));
@@ -232,11 +234,16 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
                         {label}
                         <input
                           defaultValue={w[field] ?? ""}
-                          disabled={disabled}
+                          // Not disabled while saving: disabling the field just tabbed into drops keyboard focus.
+                          disabled={!editable}
                           aria-label={`${label} for ${w.name}`}
                           onBlur={(e) => {
                             const value = e.target.value.trim();
-                            if (value !== (w[field] ?? "")) onChange({ ...plan, warehouses: list(plan.warehouses).map((x) => (x.name === w.name ? { ...x, [field]: value } : x)) });
+                            const mine = { ...whEdits[w.name], [field]: value };
+                            if (value === ((whEdits[w.name]?.[field] ?? w[field]) ?? "")) return;
+                            const edits = { ...whEdits, [w.name]: mine };
+                            setWhEdits(edits);
+                            onChange({ ...plan, warehouses: list(plan.warehouses).map((x) => ({ ...x, ...edits[x.name] })) });
                           }}
                           className="rounded border border-border-subtle px-2 py-1 text-foreground"
                         />

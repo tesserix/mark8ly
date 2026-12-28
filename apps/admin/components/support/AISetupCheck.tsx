@@ -221,7 +221,8 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
         )}
 
         {tab === "warehouses" && (
-          <ul className="divide-y divide-border-subtle text-sm">
+          // px-1: the panel scrolls sideways, which clips the fields' 4px focus ring at its edges.
+          <ul className="divide-y divide-border-subtle px-1 text-sm">
             {list(plan.warehouses).map((w) => {
               const own = issues.filter((i) => i.ref === w.name);
               return (

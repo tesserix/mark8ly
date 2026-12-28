@@ -103,7 +103,8 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
         <section aria-label="Needs your attention" className="space-y-1 text-sm">
           {general.map((i, n) => (
             <p key={n} className="text-[color:var(--danger)]">
-              {i.sheet}{i.row ? ` row ${i.row}` : ""}: {i.message}
+              {/* Rows are the validator's spreadsheet rows; an AI run has no spreadsheet, so name the item instead. */}
+              {i.sheet}{i.ref ? `, ${i.ref}` : ""}: {i.message}
             </p>
           ))}
         </section>

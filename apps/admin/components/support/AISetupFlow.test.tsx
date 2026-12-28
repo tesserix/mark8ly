@@ -148,6 +148,19 @@ describe("AI setup", () => {
     expect(JSON.parse(calls[1].body!).warehouses[0]).toMatchObject({ line1: "Veldstraat 1", city: "Gent" });
   });
 
+  it("names the warehouse in an error, not a spreadsheet row the seller never saw", async () => {
+    const issues = [
+      { sheet: "Warehouses", row: 2, message: "contact phone is required", ref: "Main warehouse" },
+      { sheet: "Warehouses", message: "add at least one warehouse to use the Stock tab" },
+    ];
+    stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: { ...plan, issues } as SetupPlan } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    const summary = await screen.findByRole("region", { name: "Needs your attention" });
+    expect(summary).toHaveTextContent("Warehouses, Main warehouse: contact phone is required");
+    expect(summary).toHaveTextContent("Warehouses: add at least one warehouse to use the Stock tab");
+    expect(summary).not.toHaveTextContent(/row \d/);
+  });
+
   it("fixing a price saves on Enter", async () => {
     const calls = stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan } }));
     render(<AssistedSetupClient storeId="s1" editable />);

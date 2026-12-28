@@ -50,6 +50,8 @@ interface Props {
   editable: boolean;
   call: Call;
   refresh: () => Promise<void>;
+  /** Leaves a finished run for a fresh upload; the next run only adds what is missing. */
+  onAgain?: () => void;
 }
 
 const POLL_MS = 3000;
@@ -60,7 +62,7 @@ const STEP_LABELS: Record<string, string> = {
 };
 
 /** An AI run after upload: reading, check, create, done or failed. */
-export function AISetupFlow({ req, editable, call, refresh }: Props) {
+export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
   const ai = req.ai!;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -185,6 +187,11 @@ export function AISetupFlow({ req, editable, call, refresh }: Props) {
           </tbody>
         </table>
         <p className="text-sm text-foreground-secondary">Next: <Link href="/products" className="text-[color:var(--moss-700)] underline">review your products</Link>, then set up <Link href="/settings/payments" className="text-[color:var(--moss-700)] underline">payments</Link> and <Link href="/settings/shipping" className="text-[color:var(--moss-700)] underline">shipping</Link>.</p>
+        {editable && onAgain && (
+          <button type="button" onClick={onAgain} className="rounded border border-border-subtle px-4 py-2 text-sm font-medium text-foreground">
+            Add more from files
+          </button>
+        )}
       </section>
     );
   }

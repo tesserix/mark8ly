@@ -101,6 +101,8 @@ function unwrap<T>(r: ApiResult<T>): T {
 
 export function AssistedSetupClient({ storeId, editable }: Props) {
   const [req, setReq] = useState<AssistedRequest | null>(null);
+  // Set by "Add more from files": a completed run is then history, like an abandoned one.
+  const again = useRef(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [rejected, setRejected] = useState<PlanResult["rejected"]>([]);
@@ -122,7 +124,8 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   const refresh = useCallback(async () => {
     const r = await api<AssistedRequest>(storeId, "");
     // A closed AI run is history: the seller starts again from an empty upload.
-    if (r.ok) setReq(r.data.status === "abandoned" ? { ...r.data, status: "none", files: [], ai: undefined, kind: undefined } : r.data);
+    const closed = r.ok && (r.data.status === "abandoned" || (again.current && r.data.status === "completed" && r.data.kind === "ai"));
+    if (r.ok) setReq(closed ? { ...r.data, status: "none", files: [], ai: undefined, kind: undefined } : r.data);
     else setLoadError(r.message);
   }, [storeId]);
 
@@ -273,7 +276,10 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   if (!req) return <p className="text-sm text-foreground-secondary">Loading…</p>;
 
   if (req.kind === "ai" && ["reading", "ready_to_check", "creating", "failed", "completed"].includes(req.status) && req.ai) {
-    return <AISetupFlow req={req} editable={editable} call={call} refresh={refresh} />;
+    return (
+      <AISetupFlow req={req} editable={editable} call={call} refresh={refresh}
+        onAgain={() => { again.current = true; setReq({ ...req, status: "none", files: [], ai: undefined, kind: undefined }); }} />
+    );
   }
 
   const open = req.status === "none" || req.status === "draft";
@@ -349,6 +355,9 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
     return (
       <div className="space-y-8">
         <AIProgress current={0} />
+        {again.current && (
+          <p className="text-sm text-foreground-secondary">This run only adds what is missing. Products, pages and settings already in your store are kept as they are.</p>
+        )}
         <section aria-labelledby="a1">
           <h2 id="a1" className="font-serif text-lg font-medium text-foreground">Your product files</h2>
           <p className="mt-1 text-sm text-foreground-secondary">

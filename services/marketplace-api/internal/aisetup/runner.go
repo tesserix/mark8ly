@@ -162,7 +162,7 @@ func (r *Runner) Start(ctx context.Context, tenantID, storeID, userID string, co
 	if n >= assistedonboarding.MaxAIRunsPerDay {
 		return nil, apperrors.New(apperrors.CodeRateLimited, "you can start 3 AI setups a day; try again tomorrow or ask a person")
 	}
-	st := assistedonboarding.AIState{About: about, Progress: "Reading your files"}
+	st := assistedonboarding.AIState{About: about, Progress: ProgressReading}
 	if req.Status == assistedonboarding.StatusFailed {
 		st.Retries = req.AI.Retries + 1
 	}
@@ -240,6 +240,21 @@ func friendly(err error) string {
 	return "Something went wrong while reading your files. Try again, or ask a person."
 }
 
+// Progress lines the seller sees while a run reads; the admin page shows them as steps, matched by prefix.
+const (
+	ProgressReading  = "Reading your files"
+	ProgressMatching = "Matching your products"
+	ProgressPages    = "Writing your pages and search descriptions"
+)
+
+// progress saves the step a reading run is on. Best effort: a failed write only leaves the page one step behind.
+func (r *Runner) progress(ctx context.Context, id string, st *assistedonboarding.AIState, msg string) {
+	st.Progress = msg
+	if _, err := r.repo.UpdateAI(ctx, id, []string{assistedonboarding.StatusReading}, assistedonboarding.StatusReading, *st); err != nil {
+		r.log.Warn("aisetup: save progress", "request_id", id, "err", err)
+	}
+}
+
 func (r *Runner) read(ctx context.Context, id string) error {
 	req, err := r.repo.GetByID(ctx, id)
 	if err != nil {
@@ -314,7 +329,13 @@ func (r *Runner) read(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	res, err := Map(ctx, r.ai, sheets, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency})
+	res, err := Map(ctx, r.ai, sheets, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency}, func(part, parts int) {
+		msg := ProgressMatching
+		if parts > 1 {
+			msg += fmt.Sprintf(" (part %d of %d)", part, parts)
+		}
+		r.progress(ctx, id, &st, msg)
+	})
 	r.log.Info("aisetup: mapped", "request_id", id, "sheets", len(sheets), "usage_in", res.Usage.InputTokens, "usage_out", res.Usage.OutputTokens, "err", err)
 	if err != nil {
 		r.fail(ctx, id, assistedonboarding.StatusReading, friendly(err))
@@ -332,13 +353,15 @@ func (r *Runner) read(ctx context.Context, id string) error {
 	for _, p := range unmatched {
 		st.NotImported = append(st.NotImported, Skipped{What: path.Base(p), Reason: "no product with this file or folder name", File: p})
 	}
-	st.Plan, st.Sources, st.Photos, st.Progress = &plan, res.Sources, photos, ""
+	st.Plan, st.Sources, st.Photos = &plan, res.Sources, photos
 	st.Notes = res.Notes
 	st.NotImported = append(st.NotImported, res.NotImported...)
 	if p := strings.TrimSpace(plan.Policy); p != "" {
 		docs = append(docs, "Return policy found in your product files:\n"+p)
 	}
+	r.progress(ctx, id, &st, ProgressPages)
 	st.Pages = r.draftPages(ctx, req, &plan, docs, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency}, &st)
+	st.Progress = ""
 	if ok, err := r.repo.UpdateAI(ctx, id, []string{assistedonboarding.StatusReading}, assistedonboarding.StatusReadyToCheck, st); err != nil || !ok {
 		return err
 	}

@@ -177,8 +177,8 @@ func parts(files []SheetFile) []chunkPart {
 }
 
 // Map asks the gateway to map the files, chunk by chunk, merges the answers and
-// drops every value that is not in the row it claims to come from.
-func Map(ctx context.Context, ai JSONer, files []SheetFile, store Store) (Result, error) {
+// drops every value that is not in the row it claims to come from. onPart, if set, hears each part before its call.
+func Map(ctx context.Context, ai JSONer, files []SheetFile, store Store, onPart func(part, parts int)) (Result, error) {
 	labels := make([]string, len(files))
 	byLabel := map[string]int{}
 	for i := range files {
@@ -192,7 +192,10 @@ func Map(ctx context.Context, ai JSONer, files []SheetFile, store Store) (Result
 	}
 	res := Result{Sources: map[string]Source{}}
 	m := newMerger()
-	for _, part := range ps {
+	for i, part := range ps {
+		if onPart != nil {
+			onPart(i+1, len(ps))
+		}
 		user := fmt.Sprintf("Store: %s, country %s, currency %s.\n\n", store.Name, store.Country, store.Currency) + renderChunk(labels, files, part, &m.plan)
 		var out aiChunk
 		u, err := ai.JSON(ctx, mapSystem, user, "catalogue_plan", mapSchema, &out)

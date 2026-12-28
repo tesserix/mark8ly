@@ -45,12 +45,16 @@ func TestMapMergesChunks(t *testing.T) {
 	second := `{"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"shirts","status":"active","tags":[],"variants":[` +
 		variant("", "59.00", "L", ChunkRows+3) + `]}],` + empty + `}`
 	ai := &fakeAI{answers: []string{first, second}}
-	res, err := Map(context.Background(), ai, files, Store{Name: "Acme", Country: "AU"})
+	var seen []string
+	res, err := Map(context.Background(), ai, files, Store{Name: "Acme", Country: "AU"}, func(part, parts int) { seen = append(seen, itoa(part)+"/"+itoa(parts)) })
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(ai.prompts) != 2 {
 		t.Fatalf("calls = %d, want 2", len(ai.prompts))
+	}
+	if !reflect.DeepEqual(seen, []string{"1/2", "2/2"}) {
+		t.Errorf("progress = %v, want each part announced before its call", seen)
 	}
 	if !strings.Contains(ai.prompts[1], "shirts") || !strings.Contains(ai.prompts[1], "row "+itoa(ChunkRows+2)) {
 		t.Errorf("second call must carry the categories found so far and its own rows:\n%s", ai.prompts[1])
@@ -85,7 +89,7 @@ func TestMapRejectsInventedPrice(t *testing.T) {
 	out := `{"categories":[{"code":"shirts","name":"Shirts","parent":"","description":""}],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"shirts","status":"active","tags":[],"variants":[` +
 		variant("", "49.00", "S", 2) + `,` + variant("FAKE-SKU", "59.00", "M", 3) + `]}],"warehouses":[{"name":"Main","line1":"1 St","line2":"","city":"Sydney","region":"NSW","postcode":"2000","country":"AU","contact":"","phone":""}],` +
 		`"stock":[{"sku":"shirt-1","warehouse":"Main","qty":40,"sheet":"S1","row":2}],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
-	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, files, Store{})
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, files, Store{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +147,7 @@ func TestMapAcceptsSheetOrFileNameForLabel(t *testing.T) {
 	out := `{"categories":[],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"","status":"active","tags":[],"variants":[` +
 		v("products_export", 2) + `,` + v("Products_Export.csv", 3) + `,` + v(" s1 ", 4) + `]}],"warehouses":[],` +
 		`"stock":[{"sku":"","warehouse":"Main warehouse","qty":4,"sheet":"products_export","row":2}],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
-	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(3), Store{})
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(3), Store{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +162,7 @@ func TestMapAcceptsSheetOrFileNameForLabel(t *testing.T) {
 // A row on an unknown sheet is not imported; a product left with no rows moves to not imported too.
 func TestMapRejectsUnknownSheet(t *testing.T) {
 	out := `{"categories":[],"products":[{"code":"x","title":"X","description":"","category":"","status":"active","tags":[],"variants":[{"sku":"","price":"1","compare_at":"","cost":"","weight_grams":0,"barcode":"","option1_name":"","option1_value":"","option2_name":"","option2_value":"","sheet":"S9","row":99}]}],"warehouses":[],"stock":[],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
-	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(1), Store{})
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(1), Store{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

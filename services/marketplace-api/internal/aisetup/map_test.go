@@ -206,6 +206,24 @@ func TestMapAddsWarehouseNamedByStock(t *testing.T) {
 	}
 }
 
+// With a warehouse in the store, stock the files give no address for goes there, and a
+// category name used as a code becomes the code.
+func TestMapUsesTheStoreWarehouseAndCategoryCodes(t *testing.T) {
+	out := `{"categories":[{"code":"shirts","name":"Shirts","parent":"","description":""}],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"Shirts","status":"active","tags":[],"variants":[` + variant("", "59.00", "S", 2) + `]}],"warehouses":[],` +
+		`"stock":[{"sku":"","warehouse":"Main warehouse","qty":4,"sheet":"S1","row":2}],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
+	shop := onboard.Warehouse{Name: "Gent shop", Line1: "Veldstraat 1", City: "Gent", Postcode: "9000", Country: "BE", Phone: "1"}
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(1), Store{Country: "BE", Warehouses: []onboard.Warehouse{shop}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(res.Plan.Warehouses, []onboard.Warehouse{shop}) || res.Plan.Stock[0].Warehouse != "Gent shop" {
+		t.Errorf("warehouses = %+v, stock = %+v", res.Plan.Warehouses, res.Plan.Stock)
+	}
+	if res.Plan.Products[0].Category != "shirts" {
+		t.Errorf("category = %q, want the code", res.Plan.Products[0].Category)
+	}
+}
+
 // The model sometimes repeats the warehouse name as its address; that is no address.
 func TestMapClearsAddressThatIsTheName(t *testing.T) {
 	out := `{"categories":[],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"","status":"active","tags":[],"variants":[` + variant("", "59.00", "S", 2) + `]}],` +

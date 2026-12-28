@@ -337,7 +337,7 @@ func (r *Runner) read(ctx context.Context, id string) error {
 		ai.u = *st.Usage // a retried run keeps counting from its earlier attempts
 		ai.u.USD = 0
 	}
-	res, err := Map(ctx, ai, sheets, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency}, func(part, parts int) {
+	res, err := Map(ctx, ai, sheets, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency, Warehouses: info.Warehouses}, func(part, parts int) {
 		msg := ProgressMatching
 		if parts > 1 {
 			msg += fmt.Sprintf(" (part %d of %d)", part, parts)

@@ -76,3 +76,20 @@ func TestReadSheetsCSV(t *testing.T) {
 		t.Error("a .txt file must be refused")
 	}
 }
+
+func TestValidateNamesEveryMissingWarehouseFieldAtOnce(t *testing.T) {
+	v := Validate(Plan{Warehouses: []Warehouse{{Name: "Main warehouse", Country: "BE"}}})
+	if len(v.Issues) != 1 || v.Issues[0].Message != "address line 1, city, postcode and contact phone are required; carriers need the phone to quote and book" {
+		t.Fatalf("issues = %+v", v.Issues)
+	}
+}
+
+func TestValidatePointsAnUnknownCategoryAtItsProduct(t *testing.T) {
+	v := Validate(Plan{Products: []Product{{Code: "moss-scarf", Title: "Moss Scarf", Status: "active", Category: "Scarves", Variants: []Variant{{SKU: "M1", Price: "25.00"}}}}})
+	for _, is := range v.Issues {
+		if is.Sheet == "Products" && is.Ref == "moss-scarf" && strings.Contains(is.Message, "Scarves") {
+			return
+		}
+	}
+	t.Fatalf("no issue points at moss-scarf: %+v", v.Issues)
+}

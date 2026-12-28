@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mark8ly/onboard"
 	"strings"
 	"time"
 
@@ -21,6 +22,8 @@ type StoreInfo struct {
 	Slug        string
 	CountryCode string
 	Currency    string
+	// Warehouses are the store's own, default first: AI setup puts stock there when the files give no address.
+	Warehouses []onboard.Warehouse
 }
 
 // Repository is the persistence contract for assistance requests.
@@ -213,6 +216,12 @@ func (r *gormRepository) StoreInfo(ctx context.Context, storeID string) (StoreIn
 		`SELECT name, slug, country_code, currency_code FROM stores WHERE id = ?`, storeID).Row().Scan(&info.Name, &info.Slug, &info.CountryCode, &info.Currency)
 	if err != nil {
 		return StoreInfo{}, fmt.Errorf("assistedonboarding: store info: %w", err)
+	}
+	err = r.db.WithContext(ctx).Raw(
+		`SELECT name, line1, line2, city, region, postal_code AS postcode, country_code AS country, COALESCE(contact_person, '') AS contact, phone
+		   FROM warehouses WHERE store_id = ? AND archived_at IS NULL ORDER BY is_default DESC, priority, created_at`, storeID).Scan(&info.Warehouses).Error
+	if err != nil {
+		return StoreInfo{}, fmt.Errorf("assistedonboarding: store warehouses: %w", err)
 	}
 	return info, nil
 }

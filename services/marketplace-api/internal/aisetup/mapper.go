@@ -284,6 +284,9 @@ func (m *merger) add(c aiChunk, files []SheetFile, byLabel map[string]int, res *
 	for _, w := range c.Warehouses {
 		if k := strings.ToLower(w.Name); w.Name != "" && !m.whSeen[k] {
 			m.whSeen[k] = true
+			if strings.EqualFold(strings.TrimSpace(w.Line1), strings.TrimSpace(w.Name)) {
+				w.Line1 = "" // the name repeated as an address is no address
+			}
 			m.plan.Warehouses = append(m.plan.Warehouses, w)
 		}
 	}

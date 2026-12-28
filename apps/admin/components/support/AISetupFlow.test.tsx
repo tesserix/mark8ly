@@ -133,6 +133,21 @@ describe("AI setup", () => {
     for (const f of ["City", "Postcode", "Phone"]) expect(screen.getByRole("textbox", { name: `${f} for Main warehouse` })).toBeInTheDocument();
   });
 
+  it("tabbing through the warehouse fields keeps focus and keeps every field", async () => {
+    const noAddress = { ...plan, warehouses: [{ name: "Main warehouse", line1: "", city: "", country: "BE" }] } as SetupPlan;
+    const calls = stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: noAddress } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    await userEvent.click(await screen.findByRole("tab", { name: /Warehouses/ }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Address for Main warehouse" }), "Veldstraat 1");
+    await userEvent.tab();
+    const city = screen.getByRole("textbox", { name: "City for Main warehouse" });
+    expect(city).toHaveFocus();
+    await userEvent.type(city, "Gent");
+    await userEvent.tab();
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(JSON.parse(calls[1].body!).warehouses[0]).toMatchObject({ line1: "Veldstraat 1", city: "Gent" });
+  });
+
   it("fixing a price saves on Enter", async () => {
     const calls = stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan } }));
     render(<AssistedSetupClient storeId="s1" editable />);

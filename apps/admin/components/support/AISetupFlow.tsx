@@ -25,6 +25,24 @@ export function AIProgress({ current }: { current: number }) {
   );
 }
 
+// The worker's progress lines (aisetup.Progress*); the current one may add detail, e.g. "(part 2 of 5)".
+const READING_STEPS = ["Reading your files", "Matching your products", "Writing your pages and search descriptions"] as const;
+
+function ReadingSteps({ progress }: { progress?: string }) {
+  const at = Math.max(0, READING_STEPS.findIndex((s) => progress?.startsWith(s)));
+  return (
+    <ol aria-label="What we are doing" className="space-y-1.5 text-sm">
+      {READING_STEPS.map((label, i) => (
+        <li key={label} aria-current={i === at ? "step" : undefined} className={i === at ? "font-medium text-foreground" : i < at ? "text-foreground-secondary" : "text-foreground-tertiary"}>
+          <span aria-hidden>{i < at ? "✓ " : i === at ? "● " : "○ "}</span>
+          {i === at && progress ? progress : label}
+          {i < at && <span className="sr-only"> (done)</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 type Call = (path: string, init?: RequestInit) => Promise<{ ok: true; data: unknown } | { ok: false; message: string }>;
 
 interface Props {
@@ -119,7 +137,8 @@ export function AISetupFlow({ req, editable, call, refresh }: Props) {
     return (
       <section className="space-y-4 rounded-lg border border-border-subtle p-5" aria-busy="true">
         <AIProgress current={0} />
-        <p role="status" className="text-sm text-foreground">{ai.progress || "Reading your files"}…</p>
+        <ReadingSteps progress={ai.progress} />
+        <p role="status" className="sr-only">{ai.progress || READING_STEPS[0]}</p>
         <p className="text-sm text-foreground-secondary">This usually takes under a minute. You can leave this page; we email you when it is ready to check.</p>
       </section>
     );

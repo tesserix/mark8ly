@@ -76,6 +76,18 @@ describe("AI setup", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Reading your files");
   });
 
+  it("shows the reading steps, with the part being matched", async () => {
+    stub(base({ status: "reading", kind: "ai", ai: { about: {}, progress: "Matching your products (part 2 of 5)" } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    const steps = within(await screen.findByRole("list", { name: "What we are doing" })).getAllByRole("listitem");
+    expect(steps.map((s) => s.textContent)).toEqual([
+      "✓ Reading your files (done)",
+      "● Matching your products (part 2 of 5)",
+      "○ Writing your pages and search descriptions",
+    ]);
+    expect(steps[1]).toHaveAttribute("aria-current", "step");
+  });
+
   it("lists rows needing attention first, blocks Create, and uses the shared Select", async () => {
     stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan } }));
     const { container } = render(<AssistedSetupClient storeId="s1" editable />);

@@ -348,6 +348,40 @@ def build(path: Path, example: bool):
     wb.save(path)
 
 
+# AI setup's starter sheet: one sheet, plain headers. The AI reads any layout, so no codes or validation.
+SIMPLE = [
+    ("Product", 26), ("Category", 16), ("Size or colour", 16), ("Price", 10), ("Stock", 8), ("Description", 44),
+]
+SIMPLE_ROWS = [
+    ("Linen shirt", "Shirts", "S", 59.00, 4, "Washed linen, relaxed fit"),
+    ("Linen shirt", "Shirts", "M", 59.00, 6, ""),
+    ("Canvas tote", "Bags", "", 25.00, 12, "Heavy cotton canvas"),
+]
+SIMPLE_NOTE = ("One row per size or colour. Prices in your store's currency. Leave a cell blank if you don't know; "
+               "we ask before anything is added. Replace these example rows with your own.")
+
+
+def build_simple(path):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Products"
+    for c, (h, w) in enumerate(SIMPLE, 1):
+        cell = ws.cell(row=1, column=c, value=h)
+        cell.font, cell.fill, cell.border = Font(bold=True, color="FFFFFF"), HEAD, BOX
+        ws.column_dimensions[get_column_letter(c)].width = w
+    for r, row in enumerate(SIMPLE_ROWS, 2):
+        for c, v in enumerate(row, 1):
+            cell = ws.cell(row=r, column=c, value=v)
+            cell.border = BOX
+            if c == 4:
+                cell.number_format = "0.00"
+    ws.freeze_panes = "A2"
+    # A comment, not a row: a note row would be read as a product if the seller leaves it in.
+    ws["A1"].comment = Comment(SIMPLE_NOTE, "Mark8ly", width=320, height=110)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path)
+
+
 API = {
     "Categories": "POST categories",
     "Products": "POST products (one product per Product code, one variant per row)",
@@ -377,5 +411,6 @@ if __name__ == "__main__":
     out = Path(sys.argv[1])
     build(out / "mark8ly-onboarding-template.xlsx", example=False)
     build(out / "mark8ly-onboarding-example.xlsx", example=True)
+    build_simple(out / "mark8ly-simple-sheet.xlsx")
     (out / "workbook-fields.json").write_text(json.dumps(manifest(), indent=2) + "\n")
     print("built", out)

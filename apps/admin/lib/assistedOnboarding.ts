@@ -219,3 +219,24 @@ export function showDashboardAssistedCard(a: { hasProduct: boolean; createdAt?: 
   if (Number.isNaN(created)) return false;
   return (a.now ?? new Date()).getTime() - created < RETAIN_DAYS * 86_400_000;
 }
+
+/** AI setup: one picker for everything. Spreadsheets go to data/, everything else is treated as a photo. */
+export function planAIFiles(files: File[]): PlanResult {
+  const isData = (f: File) => ext(f.name) in DATA_TYPES;
+  const data = planDataFiles(files.filter(isData), { loose: true });
+  const photos = planPhotoFolder(files.filter((f) => !isData(f)));
+  return { ok: [...data.ok, ...photos.ok], rejected: [...data.rejected, ...photos.rejected] };
+}
+
+// Same rule as the server's (aisetup.placeholder): bracketed text with letters, not a markdown link or checkbox.
+const BLANK = /\[[^\]\n]*[A-Za-z]{2}[^\]\n]*\](?!\()/g;
+
+/** The [placeholders] an AI page draft asks the seller to fill in, each once. */
+export function blanks(body: string): string[] {
+  return [...new Set(body.match(BLANK) ?? [])];
+}
+
+/** Replaces every copy of each filled placeholder; blank answers leave it in place. */
+export function fillBlanks(body: string, values: Record<string, string>): string {
+  return body.replace(BLANK, (m) => values[m]?.trim() || m);
+}

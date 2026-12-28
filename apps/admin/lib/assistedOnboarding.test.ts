@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isAllowedProxyCall, planDataFiles, planImageFiles, planPhotoFolder } from "./assistedOnboarding";
+import { blanks, fillBlanks, isAllowedProxyCall, planAIFiles, planDataFiles, planImageFiles, planPhotoFolder } from "./assistedOnboarding";
 
 const file = (name: string, size = 10, rel?: string) => {
   const f = new File([new Uint8Array(size)], name);
@@ -97,5 +97,31 @@ describe("AI setup file rules", () => {
     expect(isAllowedProxyCall("POST", ["ai", "plan"])).toBe(false);
     expect(isAllowedProxyCall("PUT", ["ai", "start"])).toBe(false);
     expect(isAllowedProxyCall("POST", ["ai", "start", "x"])).toBe(false);
+  });
+});
+
+describe("planAIFiles", () => {
+  it("sends spreadsheets to data/ and photos to images/, from loose files or a folder", () => {
+    const r = planAIFiles([
+      file("catalogue.xlsx"),
+      file("black-tee-1.jpg"),
+      file("prices.csv", 10, "Shop/prices.csv"),
+      file("1.jpg", 10, "Shop/black-tee/1.jpg"),
+      file("notes.pdf"),
+    ]);
+    expect(r.ok.map((p) => p.path)).toEqual(["data/catalogue.xlsx", "data/prices.csv", "images/black-tee-1.jpg", "images/black-tee/1.jpg"]);
+    expect(r.rejected.map((x) => x.name)).toEqual(["notes.pdf"]);
+  });
+});
+
+describe("blanks", () => {
+  const body = "Email [email address] or [email address]. Paid by [customer or store]. See [our terms](/pages/terms). - [x] done";
+  it("lists each placeholder once, skipping links and checkboxes", () => {
+    expect(blanks(body)).toEqual(["[email address]", "[customer or store]"]);
+  });
+  it("fills every copy of a placeholder and leaves the rest", () => {
+    expect(fillBlanks(body, { "[email address]": "hi@shop.be", "[customer or store]": " " })).toBe(
+      "Email hi@shop.be or hi@shop.be. Paid by [customer or store]. See [our terms](/pages/terms). - [x] done",
+    );
   });
 });

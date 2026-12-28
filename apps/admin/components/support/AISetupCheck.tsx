@@ -42,6 +42,7 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
   const products = list(plan.products).map((p) => ({ ...p, variants: list(p.variants) }));
   const categories = list(plan.categories);
   const [tab, setTab] = useState<Tab>("products");
+  const [all, setAll] = useState(false);
   const [prices, setPrices] = useState<Record<string, string>>({});
   // Warehouse edits kept here so each save carries every field typed so far, even before the last save returns.
   const [whEdits, setWhEdits] = useState<Record<string, Partial<PlanWarehouse>>>({});
@@ -51,6 +52,7 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
   const placed = new Set(products.flatMap((p) => issuesFor(p, issues)));
   const general = issues.filter((i) => !placed.has(i));
   const variants = products.reduce((n, p) => n + p.variants.length, 0);
+  const photos = Object.values(ai.photos ?? {}).reduce((n, l) => n + l.length, 0);
 
   const setProduct = (code: string, fn: (p: PlanProduct) => PlanProduct) =>
     onChange({ ...plan, products: products.map((p) => (p.code === code ? fn(p) : p)) });
@@ -76,60 +78,7 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
   const th = "pb-3 px-3 text-left text-xs font-medium uppercase tracking-wider text-foreground-tertiary";
   const td = "px-3 py-2 align-top";
 
-  return (
-    <div className="space-y-5">
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {[
-          ["Categories", categories.length],
-          ["Products", `${products.length} · ${variants} ${variants === 1 ? "variant" : "variants"}`],
-          ["Warehouses", list(plan.warehouses).length],
-          ["Discounts", list(plan.discounts).length],
-          ["Need your attention", issues.length],
-        ].map(([label, value]) => (
-          <div key={label as string} className="rounded-lg border border-border-subtle p-3">
-            <dt className="text-xs text-foreground-tertiary">{label}</dt>
-            <dd className={`mt-1 text-lg font-medium tabular-nums ${label === "Need your attention" && issues.length > 0 ? "text-[color:var(--danger)]" : "text-foreground"}`}>{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {list(ai.notes).length > 0 && (
-        <ul className="space-y-1 rounded-lg border border-border-subtle bg-[color:var(--moss-700)]/5 p-4 text-sm text-foreground-secondary">
-          {list(ai.notes).map((n) => <li key={n}>{n}</li>)}
-        </ul>
-      )}
-
-      {general.length > 0 && (
-        <section aria-label="Needs your attention" className="space-y-1 text-sm">
-          {general.map((i, n) => (
-            <p key={n} className="text-[color:var(--danger)]">
-              {/* Rows are the validator's spreadsheet rows; an AI run has no spreadsheet, so name the item instead. */}
-              {i.sheet}{i.ref ? `, ${i.ref}` : ""}: {i.message}
-            </p>
-          ))}
-        </section>
-      )}
-
-      <nav role="tablist" aria-label="What we found" className="flex flex-wrap items-center gap-x-1 border-b border-border-subtle px-1">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={
-              "flex shrink-0 items-baseline gap-1 border-b-2 px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] " +
-              (tab === t.id ? "border-[color:var(--ink-900)] text-foreground" : "border-transparent text-foreground-tertiary hover:text-foreground")
-            }
-          >
-            {t.label} <span className="tabular-nums">{t.count}</span>
-          </button>
-        ))}
-      </nav>
-
-      <div role="tabpanel" className="overflow-x-auto">
-        {tab === "products" && (
+  const productTable = (rows: PlanProduct[]) => (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[color:var(--ink-900)]/15">
@@ -141,7 +90,7 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
-              {ordered.map((p) => {
+              {rows.map((p) => {
                 const own = issuesFor(p, issues);
                 const src = ai.sources?.[p.code];
                 return (
@@ -197,7 +146,74 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
               })}
             </tbody>
           </table>
-        )}
+  );
+
+  const needs = issues.length;
+  return (
+    <div className="space-y-5">
+      <ul aria-label="What we found" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          [products.length, products.length === 1 ? "product" : "products"],
+          [variants, "sizes and colours"],
+          [categories.length, categories.length === 1 ? "category" : "categories"],
+          [photos, "photos matched"],
+        ].map(([n, label]) => (
+          <li key={label as string} className="rounded-lg border border-border-subtle p-3">
+            <span className="block font-serif text-2xl tabular-nums text-foreground">{n}</span>
+            <span className="text-xs text-foreground-secondary">{label}</span>
+          </li>
+        ))}
+      </ul>
+
+      {list(ai.notes).length > 0 && (
+        <ul className="space-y-1 rounded-lg border border-border-subtle bg-[color:var(--moss-700)]/5 p-4 text-sm text-foreground-secondary">
+          {list(ai.notes).map((n) => <li key={n}>{n}</li>)}
+        </ul>
+      )}
+
+      {general.length > 0 && (
+        <section aria-label="Needs your attention" className="space-y-1 text-sm">
+          {general.map((i, n) => (
+            <p key={n} className="text-[color:var(--danger)]">
+              {/* Rows are the validator's spreadsheet rows; an AI run has no spreadsheet, so name the item instead. */}
+              {i.sheet}{i.ref ? `, ${i.ref}` : ""}: {i.message}
+            </p>
+          ))}
+        </section>
+      )}
+
+      {!all && needs > 0 && flagged.size > 0 && (
+        <section aria-label={`${needs} ${needs === 1 ? "thing needs" : "things need"} you`} className="space-y-2">
+          <h3 className="font-medium text-foreground">{needs} {needs === 1 ? "thing needs" : "things need"} you</h3>
+          <div className="overflow-x-auto">{productTable(ordered.filter((p) => flagged.has(p.code)))}</div>
+        </section>
+      )}
+
+      <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className="text-sm text-[color:var(--moss-700)] underline">
+        {all ? "Hide the details" : "See everything"}
+      </button>
+
+      {all && (<>
+      <nav role="tablist" aria-label="Everything we found" className="flex flex-wrap items-center gap-x-1 border-b border-border-subtle px-1">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={
+              "flex shrink-0 items-baseline gap-1 border-b-2 px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)] " +
+              (tab === t.id ? "border-[color:var(--ink-900)] text-foreground" : "border-transparent text-foreground-tertiary hover:text-foreground")
+            }
+          >
+            {t.label} <span className="tabular-nums">{t.count}</span>
+          </button>
+        ))}
+      </nav>
+
+      <div role="tabpanel" className="overflow-x-auto">
+        {tab === "products" && productTable(ordered)}
 
         {tab === "categories" && (
           <ul className="divide-y divide-border-subtle text-sm">
@@ -289,6 +305,7 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
           )
         )}
       </div>
+      </>)}
     </div>
   );
 }

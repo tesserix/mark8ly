@@ -69,11 +69,16 @@ func (s *Service) AddMedia(ctx context.Context, req AddMediaRequest) (*Media, er
 	}
 	// Pre-tx upload verification.
 	if s.uploader != nil {
-		if _, err := s.uploader.Verify(ctx, req.StorageKey); err != nil {
+		attrs, err := s.uploader.Verify(ctx, req.StorageKey)
+		if err != nil {
 			if errors.Is(err, media.ErrNotFound) {
 				return nil, apperrors.UploadNotFound(req.StorageKey)
 			}
 			return nil, apperrors.UploadNotFound(req.StorageKey)
+		}
+		// Clients never send bytes; the stored object's size is what per-store cost estimates split storage by.
+		if req.Bytes == nil && attrs != nil {
+			req.Bytes = &attrs.Size
 		}
 	}
 
@@ -153,8 +158,12 @@ func (s *Service) UpdateMedia(ctx context.Context, req UpdateMediaRequest) error
 		// pristine source. url follows the key, or the shop keeps showing
 		// the uncropped image.
 		if s.uploader != nil {
-			if _, err := s.uploader.Verify(ctx, *req.StorageKey); err != nil {
+			attrs, err := s.uploader.Verify(ctx, *req.StorageKey)
+			if err != nil {
 				return apperrors.UploadNotFound(*req.StorageKey)
+			}
+			if attrs != nil {
+				fields["bytes"] = attrs.Size
 			}
 		}
 		fields["storage_key"] = *req.StorageKey

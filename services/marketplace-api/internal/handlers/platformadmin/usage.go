@@ -44,6 +44,8 @@ type usageRow struct {
 	EmailsSent    int64             `json:"emailsSent"`
 	MediaBytes    int64             `json:"mediaBytes"`
 	CustomDomains int64             `json:"customDomains"`
+	// AIUSD is the estimated AI setup spend (gateway list price) of runs requested in the window.
+	AIUSD float64 `json:"aiUsd"`
 }
 
 type usageResponse struct {
@@ -197,6 +199,25 @@ func tenantUsage(ctx context.Context, db *gorm.DB, start, end time.Time) ([]usag
 			if r := byID[x.TenantID]; r != nil {
 				q.set(r, x.N)
 			}
+		}
+	}
+	// AI setup runs bill to the AI gateway, not AWS, so they are reported beside the AWS split, never in it.
+	var ai []struct {
+		TenantID string
+		USD      float64
+	}
+	if err := db.Raw(`
+		SELECT tenant_id::text AS tenant_id,
+		       SUM((ai_state->'usage'->>'usd')::numeric)::float8 AS usd
+		  FROM assisted_onboarding_requests
+		 WHERE kind = 'ai' AND ai_state->'usage' IS NOT NULL
+		   AND requested_at >= ? AND requested_at < ?
+		 GROUP BY tenant_id`, start, end).Scan(&ai).Error; err != nil {
+		return nil, err
+	}
+	for _, x := range ai {
+		if r := byID[x.TenantID]; r != nil {
+			r.AIUSD = x.USD
 		}
 	}
 	return rows, nil

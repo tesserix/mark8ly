@@ -62,6 +62,10 @@ func TestIntegration_Service_AddMedia_HappyPath(t *testing.T) {
 	if got.GcsPathOriginal != "k-happy" {
 		t.Fatalf("gcs_path_original = %q, want %q", got.GcsPathOriginal, "k-happy")
 	}
+	// The stored object's size is recorded: clients send none, and per-store cost splits storage by it.
+	if got.Bytes == nil || *got.Bytes != 123 {
+		t.Fatalf("bytes = %v, want 123", got.Bytes)
+	}
 	fresh, err := svc.Get(context.Background(), agg.Product.ID, storeID, tenantID)
 	if err != nil {
 		t.Fatalf("get: %v", err)

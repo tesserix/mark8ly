@@ -105,6 +105,16 @@ func TestTenantUsagePinsEveryFigure(t *testing.T) {
 	domain("active")
 	domain("pending")
 
+	// Finished runs, so the one-open-run-per-store index allows several.
+	aiRun := func(usd string, requested time.Time) {
+		exec(`INSERT INTO assisted_onboarding_requests (tenant_id, store_id, requested_by, kind, status, requested_at, ai_state)
+		      VALUES (?, ?, 'owner', 'ai', 'abandoned', ?, jsonb_build_object('usage', jsonb_build_object('usd', ?::numeric)))`,
+			busy, store, requested, usd)
+	}
+	aiRun("0.25", inMonth)
+	aiRun("0.5", inMonth)
+	aiRun("9", before)
+
 	rows, err := tenantUsage(ctx, db, start, end)
 	require.NoError(t, err)
 
@@ -122,6 +132,7 @@ func TestTenantUsagePinsEveryFigure(t *testing.T) {
 		EmailsSent:    3,
 		MediaBytes:    1000 + 500 + 200 + 1024,
 		CustomDomains: 1,
+		AIUSD:         0.75,
 	}, got[busy])
 
 	require.Equal(t, usageRow{

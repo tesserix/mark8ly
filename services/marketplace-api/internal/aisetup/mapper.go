@@ -315,6 +315,13 @@ func (m *merger) add(c aiChunk, files []SheetFile, byLabel map[string]int, res *
 				v.Price = ""
 			}
 			v.Compare, v.Cost = keepIf(hasMoney(row, v.Compare), v.Compare), keepIf(hasMoney(row, v.Cost), v.Cost)
+			// A blank cell under an option column is no option; a name without a value fails the workbook check.
+			if strings.TrimSpace(v.Val1) == "" {
+				v.Opt1, v.Val1 = "", ""
+			}
+			if strings.TrimSpace(v.Val2) == "" {
+				v.Opt2, v.Val2 = "", ""
+			}
 			if _, seen := res.Sources[p.Code]; !seen {
 				i := byLabel[v.Sheet]
 				res.Sources[p.Code] = Source{File: files[i].File, Sheet: files[i].Sheet, Row: v.Row}

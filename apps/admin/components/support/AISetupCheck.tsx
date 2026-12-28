@@ -225,20 +225,25 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
               return (
                 <li key={w.name} className="space-y-1 py-3">
                   <div className="font-medium text-foreground">{w.name}</div>
-                  <div className="text-foreground-secondary">{[w.line1, w.line2, w.city, w.region, w.postcode, w.country].filter(Boolean).join(", ")}</div>
-                  <label className="flex items-center gap-2 text-foreground-secondary">
-                    Phone
-                    <input
-                      defaultValue={w.phone ?? ""}
-                      disabled={disabled}
-                      aria-label={`Phone for ${w.name}`}
-                      onBlur={(e) => {
-                        const phone = e.target.value.trim();
-                        if (phone !== (w.phone ?? "")) onChange({ ...plan, warehouses: list(plan.warehouses).map((x) => (x.name === w.name ? { ...x, phone } : x)) });
-                      }}
-                      className="w-48 rounded border border-border-subtle px-2 py-1"
-                    />
-                  </label>
+                  {/* Files rarely carry an address; the seller types it here rather than the AI guessing one. */}
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {([["line1", "Address"], ["city", "City"], ["postcode", "Postcode"], ["phone", "Phone"]] as const).map(([field, label]) => (
+                      <label key={field} className="flex flex-col gap-1 text-foreground-secondary">
+                        {label}
+                        <input
+                          defaultValue={w[field] ?? ""}
+                          disabled={disabled}
+                          aria-label={`${label} for ${w.name}`}
+                          onBlur={(e) => {
+                            const value = e.target.value.trim();
+                            if (value !== (w[field] ?? "")) onChange({ ...plan, warehouses: list(plan.warehouses).map((x) => (x.name === w.name ? { ...x, [field]: value } : x)) });
+                          }}
+                          className="rounded border border-border-subtle px-2 py-1 text-foreground"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  {w.country && <div className="text-xs text-foreground-tertiary">Country: {w.country}</div>}
                   {own.map((i, n) => <div key={n} className="text-xs text-[color:var(--danger)]">{i.message}</div>)}
                 </li>
               );

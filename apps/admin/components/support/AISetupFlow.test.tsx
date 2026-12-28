@@ -121,6 +121,18 @@ describe("AI setup", () => {
     expect(sent.stock!.map((s) => s.sku)).toEqual(["B-1"]);
   });
 
+  it("the seller can fill in a warehouse address the files did not have", async () => {
+    const noAddress = { ...plan, warehouses: [{ name: "Main warehouse", line1: "", city: "", country: "BE" }] } as SetupPlan;
+    const calls = stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: noAddress } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    await userEvent.click(await screen.findByRole("tab", { name: /Warehouses/ }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Address for Main warehouse" }), "Veldstraat 1");
+    await userEvent.tab();
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(JSON.parse(calls[0].body!).warehouses[0]).toMatchObject({ name: "Main warehouse", line1: "Veldstraat 1", country: "BE" });
+    for (const f of ["City", "Postcode", "Phone"]) expect(screen.getByRole("textbox", { name: `${f} for Main warehouse` })).toBeInTheDocument();
+  });
+
   it("fixing a price saves on Enter", async () => {
     const calls = stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan } }));
     render(<AssistedSetupClient storeId="s1" editable />);

@@ -18,6 +18,7 @@ import {
   TEMPLATE_FILES,
   formatBytes,
   planAIFiles,
+  shownRequest,
   planDataFiles,
   planImageFiles,
   type AssistedRequest,
@@ -126,7 +127,7 @@ function unwrap<T>(r: ApiResult<T>): T {
 export function AssistedSetupClient({ storeId, editable }: Props) {
   const [req, setReq] = useState<AssistedRequest | null>(null);
   // Set by "Add more from files": a completed run is then history, like an abandoned one.
-  const again = useRef(false);
+  const again = useRef<string | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [rejected, setRejected] = useState<PlanResult["rejected"]>([]);
@@ -150,9 +151,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
 
   const refresh = useCallback(async () => {
     const r = await api<AssistedRequest>(storeId, "");
-    // A closed AI run is history: the seller starts again from an empty upload.
-    const closed = r.ok && (r.data.status === "abandoned" || (again.current && r.data.status === "completed" && r.data.kind === "ai"));
-    if (r.ok) setReq(closed ? { ...r.data, status: "none", files: [], ai: undefined, kind: undefined } : r.data);
+    if (r.ok) setReq(shownRequest(r.data, again.current));
     else setLoadError(r.message);
   }, [storeId]);
 
@@ -216,7 +215,9 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
     const bytes = plan.ok.reduce((n, p) => n + p.file.size, 0);
     const go = await confirm({
       title: `Upload ${plan.ok.length} ${plan.ok.length === 1 ? "file" : "files"}?`,
-      message: `${formatBytes(bytes)} will be saved to your private storage. The Mark8ly team cannot see anything until you send your request.`,
+      message: req?.ai_enabled
+        ? `${formatBytes(bytes)} will be saved to your private storage. Nothing is read until you press Read my files.`
+        : `${formatBytes(bytes)} will be saved to your private storage. The Mark8ly team cannot see anything until you send your request.`,
       confirmLabel: "Upload",
     });
     if (!go) return;
@@ -305,7 +306,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   if (req.kind === "ai" && ["reading", "ready_to_check", "creating", "failed", "completed"].includes(req.status) && req.ai) {
     return (
       <AISetupFlow req={req} editable={editable} call={call} refresh={refresh}
-        onAgain={() => { again.current = true; setReq({ ...req, status: "none", files: [], ai: undefined, kind: undefined }); }} />
+        onAgain={() => { again.current = req.id ?? ""; setReq({ ...req, status: "none", files: [], ai: undefined, kind: undefined }); }} />
     );
   }
 
@@ -392,7 +393,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
     return (
       <div className="space-y-8">
         <AIProgress current={0} />
-        {again.current && (
+        {again.current !== undefined && (
           <p className="text-sm text-foreground-secondary">This run only adds what is missing. Products, pages and settings already in your store are kept as they are.</p>
         )}
         <section aria-labelledby="a1" className="space-y-4 rounded-lg border border-border-subtle p-5">
@@ -478,7 +479,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
             <button type="button" disabled={!editable || !aiConsent || busy || submitting || !hasData} onClick={() => void startAI()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
               {submitting ? "Starting…" : "Read my files"}
             </button>
-            <span className="text-xs text-foreground-tertiary">{hasData ? "About a minute. We email you when it is ready." : "Add at least one spreadsheet first."}</span>
+            <span className="text-xs text-foreground-tertiary">{hasData ? "A minute or a few, depending on size. We email you when it is ready." : "Add at least one spreadsheet first."}</span>
           </div>
         </section>
 

@@ -240,3 +240,13 @@ export function blanks(body: string): string[] {
 export function fillBlanks(body: string, values: Record<string, string>): string {
   return body.replace(BLANK, (m) => values[m]?.trim() || m);
 }
+
+/**
+ * What the setup page shows for a fetched request. A closed AI run is history, shown as a fresh
+ * upload: an abandoned one, or the finished run the seller left with "Add more from files" (leftId).
+ * A later run is shown as it is, so its Done screen appears.
+ */
+export function shownRequest(r: AssistedRequest, leftId: string | undefined): AssistedRequest {
+  const closed = r.status === "abandoned" || (!!leftId && r.id === leftId && r.status === "completed" && r.kind === "ai");
+  return closed ? { ...r, status: "none", files: [], ai: undefined, kind: undefined } : r;
+}

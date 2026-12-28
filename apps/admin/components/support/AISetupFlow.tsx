@@ -58,7 +58,7 @@ interface Props {
 const POLL_MS = 3000;
 
 const STEP_LABELS: Record<string, string> = {
-  warehouses: "Warehouses", categories: "Categories", products: "Products", stock: "Stock",
+  warehouses: "Warehouses", categories: "Categories", products: "Products", stock: "Stock levels",
   discounts: "Discounts", storefront: "Storefront", pages: "Pages", seo: "Search descriptions",
 };
 
@@ -98,12 +98,14 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
   const published = pageList.filter(isPublished);
   // Ticked pages with [blanks] left would go live with them: Create waits for them.
   const unfilled = published.filter((p) => blanks(p.body).length > 0);
+  // A page the store already has is only added when the seller ticks Replace.
+  const adding = published.filter((p) => !p.exists || p.replace).length;
 
   async function create() {
     const products = ai.plan?.products?.length ?? 0;
     const go = await confirm({
       title: "Create your store?",
-      message: `We add ${products} ${products === 1 ? "product" : "products"} with their categories, stock, warehouses and discounts${published.length > 0 ? `, and ${published.length} ${published.length === 1 ? "page" : "pages"}` : ""}. Anything already in your store is kept, and nothing is added twice.`,
+      message: `We add ${products} ${products === 1 ? "product" : "products"} with their categories, stock, warehouses and discounts${adding > 0 ? `, and ${adding} ${adding === 1 ? "page" : "pages"}` : ""}. Anything already in your store is kept, and nothing is added twice.`,
       confirmLabel: "Create",
     });
     if (!go) return;
@@ -147,7 +149,7 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
         <AIProgress current={0} />
         <ReadingSteps progress={ai.progress} />
         <p role="status" className="sr-only">{ai.progress || READING_STEPS[0]}</p>
-        <p className="text-sm text-foreground-secondary">This usually takes under a minute. You can leave this page; we email you when it is ready to check.</p>
+        <p className="text-sm text-foreground-secondary">Small files take about a minute, large ones a few minutes. You can leave this page; we email you when it is ready to check.</p>
       </section>
     );
   }

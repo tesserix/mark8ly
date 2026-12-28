@@ -51,6 +51,11 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
   const ordered = [...products].sort((a, b) => Number(flagged.has(b.code)) - Number(flagged.has(a.code)));
   const placed = new Set(products.flatMap((p) => issuesFor(p, issues)));
   const general = issues.filter((i) => !placed.has(i));
+  // One line per distinct problem: an AI run can repeat one (a missing warehouse) on every stock line.
+  const grouped = [...general.reduce((m, i) => {
+    const key = `${i.sheet}${i.ref ? `, ${i.ref}` : ""}: ${i.message}`;
+    return m.set(key, (m.get(key) ?? 0) + 1);
+  }, new Map<string, number>())];
   const variants = products.reduce((n, p) => n + p.variants.length, 0);
   const photos = Object.values(ai.photos ?? {}).reduce((n, l) => n + l.length, 0);
 
@@ -165,27 +170,25 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
         ))}
       </ul>
 
-      {list(ai.notes).length > 0 && (
+      {all && list(ai.notes).length > 0 && (
         <ul className="space-y-1 rounded-lg border border-border-subtle bg-[color:var(--moss-700)]/5 p-4 text-sm text-foreground-secondary">
           {list(ai.notes).map((n) => <li key={n}>{n}</li>)}
         </ul>
       )}
 
-      {general.length > 0 && (
-        <section aria-label="Needs your attention" className="space-y-1 text-sm">
-          {general.map((i, n) => (
-            <p key={n} className="text-[color:var(--danger)]">
-              {/* Rows are the validator's spreadsheet rows; an AI run has no spreadsheet, so name the item instead. */}
-              {i.sheet}{i.ref ? `, ${i.ref}` : ""}: {i.message}
-            </p>
-          ))}
-        </section>
-      )}
 
-      {!all && needs > 0 && flagged.size > 0 && (
+
+      {needs > 0 && (
         <section aria-label={`${needs} ${needs === 1 ? "thing needs" : "things need"} you`} className="space-y-2">
           <h3 className="font-medium text-foreground">{needs} {needs === 1 ? "thing needs" : "things need"} you</h3>
-          <div className="overflow-x-auto">{productTable(ordered.filter((p) => flagged.has(p.code)))}</div>
+          {grouped.length > 0 && (
+            <ul className="space-y-1 text-sm text-[color:var(--danger)]">
+              {/* Rows are the validator's spreadsheet rows; an AI run has no spreadsheet, so name the item instead. */}
+              {grouped.map(([text, n]) => <li key={text}>{text}{n > 1 ? ` (${n} lines)` : ""}</li>)}
+            </ul>
+          )}
+          {!all && flagged.size > 0 && <div className="overflow-x-auto">{productTable(ordered.filter((p) => flagged.has(p.code)))}</div>}
+          {!all && grouped.length > 0 && <p className="text-sm text-foreground-secondary">Fix these under See everything, for example the Warehouses tab.</p>}
         </section>
       )}
 

@@ -174,3 +174,16 @@ func TestMapRejectsUnknownSheet(t *testing.T) {
 		t.Errorf("not imported = %+v, want the row and then the product", res.NotImported)
 	}
 }
+
+// A blank cell under an option column ("Colour / size" with no value) is no option at all.
+func TestMapDropsOptionWithNoValue(t *testing.T) {
+	blank := strings.Replace(variant("", "59.00", "", 2), `"option1_name":"Size"`, `"option1_name":"Colour / size"`, 1)
+	out := `{"categories":[],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"","status":"active","tags":[],"variants":[` + blank + `]}],` + empty + `}`
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(1), Store{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := res.Plan.Products[0].Variants[0]; v.Opt1 != "" || v.Val1 != "" {
+		t.Errorf("option = %q/%q, want both empty", v.Opt1, v.Val1)
+	}
+}

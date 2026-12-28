@@ -34,8 +34,8 @@ interface ErrorStateProps {
   /** Optional description under the title. Be honest — don't hide what happened. */
   description?: string;
   /**
-   * Raw error object from the Next.js error boundary. Its digest is
-   * shown in a monospace footer so users can cite it in support.
+   * Raw error object from the Next.js error boundary. Its message is never
+   * shown; its digest is, in a monospace footer, so users can cite it in support.
    */
   error?: Error & { digest?: string };
   /** Called when the user hits "Try again". Usually `reset` from error.tsx. */
@@ -87,7 +87,8 @@ export function ErrorState({
               <p className="text-sm font-medium text-foreground">
                 {isSkew
                   ? "The app was updated since this page loaded."
-                  : error?.message || "Unexpected error"}
+                  : // Never the raw message: client crashes read like "Cannot read properties of null". The digest is the support reference.
+                    "Unexpected error"}
               </p>
               {error?.digest && (
                 <p className="font-mono text-xs text-foreground-tertiary">

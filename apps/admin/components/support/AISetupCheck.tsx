@@ -13,14 +13,14 @@ const list = <T,>(v: T[] | null | undefined): T[] => v ?? [];
 
 /** Issues that belong to a product: by code, or by one of its SKUs. */
 function issuesFor(p: PlanProduct, issues: PlanIssue[]): PlanIssue[] {
-  const keys = new Set([p.code, ...p.variants.map((v) => v.sku)]);
+  const keys = new Set([p.code, ...list(p.variants).map((v) => v.sku)]);
   return issues.filter((i) => i.ref && keys.has(i.ref));
 }
 
 /** Drops a product and the stock lines of its SKUs (stock for an unknown SKU would itself be an issue). */
 export function skipProduct(plan: SetupPlan, code: string): SetupPlan {
   const p = list(plan.products).find((x) => x.code === code);
-  const skus = new Set(p?.variants.map((v) => v.sku) ?? []);
+  const skus = new Set(list(p?.variants).map((v) => v.sku));
   return {
     ...plan,
     products: list(plan.products).filter((x) => x.code !== code),
@@ -38,7 +38,8 @@ interface Props {
 export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
   const plan = ai.plan!;
   const issues = plan.issues ?? [];
-  const products = list(plan.products);
+  // Older runs saved products with variants: null.
+  const products = list(plan.products).map((p) => ({ ...p, variants: list(p.variants) }));
   const categories = list(plan.categories);
   const [tab, setTab] = useState<Tab>("products");
   const [prices, setPrices] = useState<Record<string, string>>({});

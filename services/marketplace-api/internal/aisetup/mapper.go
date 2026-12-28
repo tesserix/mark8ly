@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path"
 	"strconv"
 	"strings"
 
@@ -103,7 +104,7 @@ type aiChunk struct {
 const mapSystem = `You map a shop owner's product files into the Mark8ly catalogue.
 You only copy and tidy: never invent a price, SKU, barcode, stock quantity, discount or date. Leave a field "" (or 0) when the files do not have it.
 Rules:
-- Each data row is shown as "<row number>\t<cells>" under its sheet label (S1, S2, ...). For every variant, stock line and discount, give the sheet label and row number it came from.
+- Each data row is shown as "<row number>\t<cells>" under its sheet label (S1, S2, ...). For every variant, stock line and discount, give that label (e.g. "S1", not the file or sheet name) in "sheet" and the row number in "row".
 - Product code: lower-case letters, numbers and dashes, from the product's handle or title. Rows that are variants of one product share its code.
 - sku: copy it exactly; "" if the row has none. price, compare_at, cost: copy the number from the row without currency symbols.
 - status: "active", or "draft" when the row says draft, archived or unpublished.
@@ -184,6 +185,7 @@ func Map(ctx context.Context, ai JSONer, files []SheetFile, store Store) (Result
 		labels[i] = "S" + itoa(i+1)
 		byLabel[labels[i]] = i
 	}
+	alias := labelAliases(labels, files)
 	ps := parts(files)
 	if len(ps) > MaxCalls {
 		return Result{}, ErrTooBig
@@ -202,10 +204,53 @@ func Map(ctx context.Context, ai JSONer, files []SheetFile, store Store) (Result
 		if res.Usage.InputTokens+res.Usage.OutputTokens > MaxRunTokens {
 			return res, ErrTooBig
 		}
+		out.canonSheets(alias)
 		m.add(out, files, byLabel, &res)
 	}
 	m.finish(&res)
 	return res, nil
+}
+
+// labelAliases maps each label, sheet name and file name (lower case) to its label.
+// The model often answers with the sheet or file name instead of S1; a name two files share stays unresolved.
+func labelAliases(labels []string, files []SheetFile) map[string]string {
+	out, clash := map[string]string{}, map[string]bool{}
+	for i, f := range files {
+		base := path.Base(f.File)
+		for _, k := range []string{labels[i], f.Sheet, f.File, base, strings.TrimSuffix(base, path.Ext(base))} {
+			k = strings.ToLower(strings.TrimSpace(k))
+			if k == "" {
+				continue
+			}
+			if l, ok := out[k]; ok && l != labels[i] {
+				clash[k] = true
+			}
+			out[k] = labels[i]
+		}
+	}
+	for k := range clash {
+		delete(out, k)
+	}
+	return out
+}
+
+func (c *aiChunk) canonSheets(alias map[string]string) {
+	canon := func(s *string) {
+		if l, ok := alias[strings.ToLower(strings.TrimSpace(*s))]; ok {
+			*s = l
+		}
+	}
+	for pi := range c.Products {
+		for vi := range c.Products[pi].Variants {
+			canon(&c.Products[pi].Variants[vi].Sheet)
+		}
+	}
+	for i := range c.Stock {
+		canon(&c.Stock[i].Sheet)
+	}
+	for i := range c.Discounts {
+		canon(&c.Discounts[i].Sheet)
+	}
 }
 
 // --- merging and provenance ---
@@ -345,7 +390,30 @@ func (m *merger) finish(res *Result) {
 		m.stockAt[key] = true
 		m.plan.Stock = append(m.plan.Stock, s.StockLine)
 	}
+	// After stock is linked (rowSKU holds product indexes): a product with no rows left cannot be created.
+	kept := m.plan.Products[:0]
+	for _, p := range m.plan.Products {
+		if len(p.Variants) == 0 {
+			res.NotImported = append(res.NotImported, Skipped{What: p.Title, Reason: "none of its rows could be checked against your files"})
+			continue
+		}
+		kept = append(kept, p)
+	}
+	m.plan.Products = kept
+	// Empty lists, never null: the review screen reads them as arrays.
+	m.plan.Categories = nonNil(m.plan.Categories)
+	m.plan.Products = nonNil(m.plan.Products)
+	m.plan.Warehouses = nonNil(m.plan.Warehouses)
+	m.plan.Stock = nonNil(m.plan.Stock)
+	m.plan.Discounts = nonNil(m.plan.Discounts)
 	res.Plan = m.plan
+}
+
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
 }
 
 func rowOf(files []SheetFile, byLabel map[string]int, label string, row int) ([]string, bool) {

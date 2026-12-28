@@ -10,7 +10,7 @@
  *   1. Skew error → reload button, and clicking it reloads.
  *   2. Skew copy overrides caller-supplied title/description.
  *   3. Ordinary errors keep "Try again" wired to reset.
- *   4. Ordinary errors still surface their raw message.
+ *   4. Ordinary errors never show their raw message; the digest stays for support.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -93,12 +93,20 @@ describe('ErrorState — ordinary errors', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('surfaces the raw message and caller copy unchanged', () => {
+  it('keeps caller copy but never shows the raw message', () => {
     render(
       <ErrorState error={PLAIN_ERROR} title="We couldn't load these settings" />,
     )
 
-    expect(screen.getByText('Upstream timed out')).toBeTruthy()
+    expect(screen.queryByText('Upstream timed out')).toBeNull()
     expect(screen.getByText(/couldn't load these settings/i)).toBeTruthy()
+    expect(screen.getByText('abc123')).toBeTruthy()
+  })
+
+  it('hides a client crash message like "reading \'map\'" from merchants', () => {
+    render(<ErrorState error={new TypeError("Cannot read properties of null (reading 'map')")} />)
+
+    expect(screen.queryByText(/reading 'map'/)).toBeNull()
+    expect(screen.getByText('Unexpected error')).toBeTruthy()
   })
 })

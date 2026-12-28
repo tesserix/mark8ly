@@ -89,6 +89,15 @@ describe("AI setup", () => {
     expect(container.querySelector("select")).toBeNull();
   });
 
+  it("shows the check step when a saved run has null lists (first dev run's shape)", async () => {
+    const nulls = { categories: null, products: [{ code: "tote", title: "Canvas tote", variants: null }], warehouses: null, stock: null, discounts: null } as unknown as SetupPlan;
+    stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: nulls } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    const table = await screen.findByRole("table");
+    expect(table).toHaveTextContent("Canvas tote");
+    expect(table).toHaveTextContent("0 variants");
+  });
+
   it("skipping a row saves the plan without it or its stock", async () => {
     const calls = stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan } }));
     render(<AssistedSetupClient storeId="s1" editable />);

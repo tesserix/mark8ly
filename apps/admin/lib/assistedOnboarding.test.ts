@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { blanks, fillBlanks, isAllowedProxyCall, planAIFiles, planDataFiles, planImageFiles, planPhotoFolder } from "./assistedOnboarding";
+import type { AssistedRequest } from "./assistedOnboarding";
+
+import { blanks, fillBlanks, shownRequest, isAllowedProxyCall, planAIFiles, planDataFiles, planImageFiles, planPhotoFolder } from "./assistedOnboarding";
 
 const file = (name: string, size = 10, rel?: string) => {
   const f = new File([new Uint8Array(size)], name);
@@ -123,5 +125,17 @@ describe("blanks", () => {
     expect(fillBlanks(body, { "[email address]": "hi@shop.be", "[customer or store]": " " })).toBe(
       "Email hi@shop.be or hi@shop.be. Paid by [customer or store]. See [our terms](/pages/terms). - [x] done",
     );
+  });
+});
+
+describe("shownRequest", () => {
+  const r = (id: string, status: AssistedRequest["status"]) => ({ id, status, kind: "ai" as const, note: "", files_archived: false, files_deleted: false, files: [] });
+  it("hides an abandoned run, and the finished run the seller chose to add to", () => {
+    expect(shownRequest(r("a", "abandoned"), undefined).status).toBe("none");
+    expect(shownRequest(r("run-1", "completed"), "run-1").status).toBe("none");
+  });
+  it("shows the next run's result, even after Add more", () => {
+    expect(shownRequest(r("run-2", "completed"), "run-1").status).toBe("completed");
+    expect(shownRequest(r("run-2", "reading"), "run-1").status).toBe("reading");
   });
 });

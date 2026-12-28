@@ -107,17 +107,6 @@ func TestMapRejectsInventedPrice(t *testing.T) {
 	}
 }
 
-func TestMapRejectsUnknownSheet(t *testing.T) {
-	out := `{"categories":[],"products":[{"code":"x","title":"X","description":"","category":"","status":"active","tags":[],"variants":[{"sku":"","price":"1","compare_at":"","cost":"","weight_grams":0,"barcode":"","option1_name":"","option1_value":"","option2_name":"","option2_value":"","sheet":"S9","row":99}]}],"warehouses":[],"stock":[],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
-	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(1), Store{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.Plan.Products[0].Variants) != 0 || len(res.NotImported) != 1 {
-		t.Errorf("a variant pointing at a row that does not exist must not be imported: %+v %+v", res.Plan.Products, res.NotImported)
-	}
-}
-
 func TestMatchPhotos(t *testing.T) {
 	plan := planWith(
 		prod("blue-shirt", "Blue Linen Shirt", "BS-M", "BS-L"),
@@ -143,5 +132,41 @@ func TestMatchPhotos(t *testing.T) {
 	}
 	if !reflect.DeepEqual(unmatched, []string{"images/random.jpg"}) {
 		t.Errorf("unmatched = %v", unmatched)
+	}
+}
+
+// Gemini names rows by sheet or file name rather than the S1 label; both point at the same rows.
+func TestMapAcceptsSheetOrFileNameForLabel(t *testing.T) {
+	v := func(sheet string, row int) string {
+		return strings.Replace(variant("", "59.00", "S", row), `"sheet":"S1"`, `"sheet":"`+sheet+`"`, 1)
+	}
+	out := `{"categories":[],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"","status":"active","tags":[],"variants":[` +
+		v("products_export", 2) + `,` + v("Products_Export.csv", 3) + `,` + v(" s1 ", 4) + `]}],"warehouses":[],` +
+		`"stock":[{"sku":"","warehouse":"Main warehouse","qty":4,"sheet":"products_export","row":2}],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(3), Store{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(res.Plan.Products[0].Variants); n != 3 || len(res.NotImported) != 0 {
+		t.Fatalf("variants = %d, not imported = %+v; want all 3 rows kept", n, res.NotImported)
+	}
+	if len(res.Plan.Stock) != 1 {
+		t.Errorf("stock = %+v, want the line for row 2", res.Plan.Stock)
+	}
+}
+
+// A row on an unknown sheet is not imported; a product left with no rows moves to not imported too.
+func TestMapRejectsUnknownSheet(t *testing.T) {
+	out := `{"categories":[],"products":[{"code":"x","title":"X","description":"","category":"","status":"active","tags":[],"variants":[{"sku":"","price":"1","compare_at":"","cost":"","weight_grams":0,"barcode":"","option1_name":"","option1_value":"","option2_name":"","option2_value":"","sheet":"S9","row":99}]}],"warehouses":[],"stock":[],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(1), Store{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(res.Plan)
+	if len(res.Plan.Products) != 0 || strings.Contains(string(b), "null") {
+		t.Errorf("plan = %s, want no products and no null lists", b)
+	}
+	if len(res.NotImported) != 2 || !strings.Contains(res.NotImported[1].What, "X") {
+		t.Errorf("not imported = %+v, want the row and then the product", res.NotImported)
 	}
 }

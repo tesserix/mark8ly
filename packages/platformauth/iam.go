@@ -178,7 +178,8 @@ func (a IAMAuth) OnboardingOnly() *IAMAuth {
 
 func onboardingCapability(method, path string) string {
 	switch CapabilityKey(method, path) {
-	case "GET " + MountPrefix + "/admin/onboarding-requests", "GET " + MountPrefix + "/admin/onboarding-requests/:id":
+	case "GET " + MountPrefix + "/admin/onboarding-requests", "GET " + MountPrefix + "/admin/onboarding-requests/:id",
+		"GET " + MountPrefix + "/admin/onboarding-requests/ai-usage":
 		return "support"
 	case "GET " + MountPrefix + "/admin/onboarding-requests/:id/files/:fileId/download", "POST " + MountPrefix + "/admin/onboarding-requests/:id/status":
 		return "respond"

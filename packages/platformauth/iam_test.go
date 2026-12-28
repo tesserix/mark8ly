@@ -328,6 +328,7 @@ func TestDevelopmentOnboardingIsolation(t *testing.T) {
 	g := r.Group(platformauth.MountPrefix, platformauth.RequirePlatformAuth(platformauth.AuthConfig{IAM: iam}))
 	ok := func(c *gin.Context) { c.Status(http.StatusOK) }
 	g.GET("/admin/onboarding-requests", ok)
+	g.GET("/admin/onboarding-requests/ai-usage", ok)
 	g.GET("/admin/onboarding-requests/:id/files/:fileId/download", ok)
 	g.POST("/admin/onboarding-requests/:id/status", ok)
 	for _, tc := range []struct {
@@ -337,6 +338,8 @@ func TestDevelopmentOnboardingIsolation(t *testing.T) {
 	}{
 		{"GET", "/admin/onboarding-requests", "support", []string{"support"}, false},
 		{"GET", "/admin/onboarding-requests", "support", []string{"platform", "support"}, true},
+		{"GET", "/admin/onboarding-requests/ai-usage", "support", []string{"platform", "support"}, true},
+		{"GET", "/admin/onboarding-requests/ai-usage", "support", []string{"support"}, false},
 		{"GET", "/admin/tenants", "platform", []string{"platform", "support"}, false},
 		{"POST", "/admin/onboarding-requests/x/status", "support", []string{"platform", "support"}, false},
 		{"GET", "/admin/onboarding-requests/x/files/y/download", "respond", []string{"platform", "respond"}, true},

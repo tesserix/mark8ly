@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mark8ly/marketplace-api/internal/aigateway"
+	"github.com/mark8ly/onboard"
 )
 
 // fakeAI answers each call with the next canned chunk and records the prompts.
@@ -185,5 +186,20 @@ func TestMapDropsOptionWithNoValue(t *testing.T) {
 	}
 	if v := res.Plan.Products[0].Variants[0]; v.Opt1 != "" || v.Val1 != "" {
 		t.Errorf("option = %q/%q, want both empty", v.Opt1, v.Val1)
+	}
+}
+
+// Stock naming a warehouse the answer did not list gets that warehouse, with the store's country and no address
+// for the seller to fill in on the check step; an address is never invented.
+func TestMapAddsWarehouseNamedByStock(t *testing.T) {
+	out := `{"categories":[],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"","status":"active","tags":[],"variants":[` + variant("", "59.00", "S", 2) + `]}],"warehouses":[],` +
+		`"stock":[{"sku":"","warehouse":"Main warehouse","qty":4,"sheet":"S1","row":2}],"discounts":[],"return_policy":"","notes":[],"not_imported":[]}`
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, shopify(1), Store{Country: "BE"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []onboard.Warehouse{{Name: "Main warehouse", Country: "BE"}}
+	if !reflect.DeepEqual(res.Plan.Warehouses, want) || len(res.Plan.Stock) != 1 {
+		t.Errorf("warehouses = %+v, stock = %+v; want %+v and the stock line kept", res.Plan.Warehouses, res.Plan.Stock, want)
 	}
 }

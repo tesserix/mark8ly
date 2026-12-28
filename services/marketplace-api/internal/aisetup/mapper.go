@@ -210,7 +210,7 @@ func Map(ctx context.Context, ai JSONer, files []SheetFile, store Store, onPart 
 		out.canonSheets(alias)
 		m.add(out, files, byLabel, &res)
 	}
-	m.finish(&res)
+	m.finish(&res, store.Country)
 	return res, nil
 }
 
@@ -359,7 +359,7 @@ func (m *merger) add(c aiChunk, files []SheetFile, byLabel map[string]int, res *
 }
 
 // finish makes missing SKUs from the product code, links stock to them and fixes the order.
-func (m *merger) finish(res *Result) {
+func (m *merger) finish(res *Result, country string) {
 	used := map[string]bool{}
 	for _, p := range m.plan.Products {
 		for _, v := range p.Variants {
@@ -399,6 +399,14 @@ func (m *merger) finish(res *Result) {
 		}
 		m.stockAt[key] = true
 		m.plan.Stock = append(m.plan.Stock, s.StockLine)
+	}
+	// Stock may name a warehouse the answer never listed ("Main warehouse" for a sheet with no addresses).
+	// Add it with no address, so the seller fills one in on the check step instead of skipping every line.
+	for _, s := range m.plan.Stock {
+		if k := strings.ToLower(s.Warehouse); s.Warehouse != "" && !m.whSeen[k] {
+			m.whSeen[k] = true
+			m.plan.Warehouses = append(m.plan.Warehouses, onboard.Warehouse{Name: s.Warehouse, Country: country})
+		}
 	}
 	// After stock is linked (rowSKU holds product indexes): a product with no rows left cannot be created.
 	kept := m.plan.Products[:0]

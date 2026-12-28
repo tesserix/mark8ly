@@ -1144,7 +1144,11 @@ export default $config({
         { ...apiLambdaEnv, MODE: "admin", AI_SETUP_WORKER: "true" },
         { ...marketplaceSecrets, ...allowlistSecret, AI_SETUP_QUEUE_URL: "ai-setup/queue-url", AGENT_GATEWAY_CLIENT: aiGatewayClient },
         undefined,
-        { args: { url: false, timeout: "15 minutes", memory: "512 MB", concurrency: { reserved: 2 } } },
+        {
+          // Subscribing by ARN grants nothing; the event source mapping needs these on the role first.
+          permissions: [{ actions: ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ChangeMessageVisibility"], resources: [aiSetup.queue.arn] }],
+          args: { url: false, timeout: "15 minutes", memory: "512 MB", concurrency: { reserved: 2 } },
+        },
       );
       aiSetup.queue.subscribe(worker.arn, { batch: { size: 1 } });
     }

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -38,8 +39,8 @@ type Store struct{ Name, Country, Currency string }
 
 // Mapping limits.
 const (
-	ChunkRows    = 25      // data rows per gateway call: the answer must fit 4096 output tokens
-	MaxCalls     = 40      // calls per run
+	ChunkRows    = 12      // data rows per gateway call: 25 wide rows (title, description, variant, stock) overflowed 4096 output tokens on dev
+	MaxCalls     = 80      // calls per run: about 960 rows, plus room for halving parts that are still cut off
 	MaxRunTokens = 2000000 // input + output tokens per run
 	maxCellRunes = 400
 )
@@ -176,6 +177,26 @@ func parts(files []SheetFile) []chunkPart {
 	return out
 }
 
+// halve splits a part into two with half its rows each; a part of one row cannot be split.
+func (p chunkPart) halve() (a, b chunkPart, ok bool) {
+	n := 0
+	for i := range p.from {
+		n += p.to[i] - p.from[i]
+	}
+	if n < 2 {
+		return p, p, false
+	}
+	a = chunkPart{from: slices.Clone(p.from), to: slices.Clone(p.to)}
+	b = chunkPart{from: slices.Clone(p.from), to: slices.Clone(p.to)}
+	left := n / 2
+	for i := range p.from {
+		k := min(left, p.to[i]-p.from[i])
+		a.to[i], b.from[i] = p.from[i]+k, p.from[i]+k
+		left -= k
+	}
+	return a, b, true
+}
+
 // Map asks the gateway to map the files, chunk by chunk, merges the answers and
 // drops every value that is not in the row it claims to come from. onPart, if set, hears each part before its call.
 func Map(ctx context.Context, ai JSONer, files []SheetFile, store Store, onPart func(part, parts int)) (Result, error) {
@@ -192,18 +213,30 @@ func Map(ctx context.Context, ai JSONer, files []SheetFile, store Store, onPart 
 	}
 	res := Result{Sources: map[string]Source{}}
 	m := newMerger()
-	for i, part := range ps {
+	for calls := 1; len(ps) > 0; calls++ {
+		if calls > MaxCalls {
+			return res, ErrTooBig
+		}
+		part := ps[0]
 		if onPart != nil {
-			onPart(i+1, len(ps))
+			onPart(calls, calls+len(ps)-1)
 		}
 		user := fmt.Sprintf("Store: %s, country %s, currency %s.\n\n", store.Name, store.Country, store.Currency) + renderChunk(labels, files, part, &m.plan)
 		var out aiChunk
 		u, err := ai.JSON(ctx, mapSystem, user, "catalogue_plan", mapSchema, &out)
 		res.Usage.InputTokens += u.InputTokens
 		res.Usage.OutputTokens += u.OutputTokens
+		// Wide rows can need more than the output cap for ChunkRows rows: halve the part and try again.
+		if errors.Is(err, aigateway.ErrCutOff) {
+			if a, b, ok := part.halve(); ok {
+				ps = append([]chunkPart{a, b}, ps[1:]...)
+				continue
+			}
+		}
 		if err != nil {
 			return res, err
 		}
+		ps = ps[1:]
 		if res.Usage.InputTokens+res.Usage.OutputTokens > MaxRunTokens {
 			return res, ErrTooBig
 		}

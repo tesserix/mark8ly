@@ -3,7 +3,9 @@ package aisetup
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -215,5 +217,51 @@ func TestMapClearsAddressThatIsTheName(t *testing.T) {
 	}
 	if got := res.Plan.Warehouses[0].Line1; got != "" {
 		t.Errorf("line1 = %q, want it cleared", got)
+	}
+}
+
+// cutAI cuts off any answer for a part with more than max data rows, like the gateway's output cap.
+type cutAI struct {
+	fakeAI
+	max int
+}
+
+func (c *cutAI) JSON(ctx context.Context, sys, user, name string, schema map[string]any, out any) (aigateway.Usage, error) {
+	if len(regexp.MustCompile(`(?m)^\d+\t`).FindAllString(user, -1)) > c.max {
+		c.prompts = append(c.prompts, user)
+		return aigateway.Usage{InputTokens: 100, OutputTokens: 4096}, aigateway.ErrCutOff
+	}
+	return c.fakeAI.JSON(ctx, sys, user, name, schema, out)
+}
+
+func TestMapSplitsAPartWhoseAnswerIsCutOff(t *testing.T) {
+	half := func(a, b string, ra, rb int) string {
+		return `{"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"","status":"active","tags":[],"variants":[` +
+			variant("", "59.00", a, ra) + `,` + variant("", "59.00", b, rb) + `]}],` + empty + `}`
+	}
+	ai := &cutAI{fakeAI: fakeAI{answers: []string{half("S", "M", 2, 3), half("L", "S", 4, 5)}}, max: 2}
+	var seen []string
+	res, err := Map(context.Background(), ai, shopify(4), Store{}, func(part, parts int) { seen = append(seen, itoa(part)+"/"+itoa(parts)) })
+	if err != nil {
+		t.Fatalf("a cut-off part must be split and retried, got %v", err)
+	}
+	if len(ai.prompts) != 3 {
+		t.Fatalf("calls = %d, want 3 (the cut-off one, then two halves)", len(ai.prompts))
+	}
+	if len(res.Plan.Products) != 1 || len(res.Plan.Products[0].Variants) != 4 {
+		t.Fatalf("want 1 product with 4 variants, got %+v", res.Plan.Products)
+	}
+	if res.Usage.OutputTokens != 4096+50+50 {
+		t.Errorf("the cut-off call's tokens are paid for and must be counted: %d", res.Usage.OutputTokens)
+	}
+	if !reflect.DeepEqual(seen, []string{"1/1", "2/3", "3/3"}) {
+		t.Errorf("progress = %v", seen)
+	}
+}
+
+func TestMapGivesUpWhenOneRowIsCutOff(t *testing.T) {
+	_, err := Map(context.Background(), &cutAI{max: 0}, shopify(2), Store{}, nil)
+	if !errors.Is(err, aigateway.ErrBadOutput) {
+		t.Fatalf("one row that cannot fit is unusable output, got %v", err)
 	}
 }

@@ -33,6 +33,8 @@ var (
 	ErrDenied = errors.New("aigateway: denied")
 	// ErrBadOutput: the model's answer was cut off or did not match the schema's JSON shape.
 	ErrBadOutput = errors.New("aigateway: unusable model output")
+	// ErrCutOff: the answer hit the output token cap; a smaller request may fit. It is also ErrBadOutput.
+	ErrCutOff = fmt.Errorf("%w: answer was cut off", ErrBadOutput)
 )
 
 type Config struct {
@@ -210,7 +212,7 @@ func (c *Client) call(ctx context.Context, body []byte, out any) (Usage, bool, e
 	}
 	u := Usage{InputTokens: r.Usage.Prompt, OutputTokens: r.Usage.Completion}
 	if r.Choices[0].FinishReason == "length" {
-		return u, false, fmt.Errorf("%w: answer was cut off", ErrBadOutput)
+		return u, false, ErrCutOff
 	}
 	if err := json.Unmarshal([]byte(r.Choices[0].Message.Content), out); err != nil {
 		return u, false, fmt.Errorf("%w: %v", ErrBadOutput, err)

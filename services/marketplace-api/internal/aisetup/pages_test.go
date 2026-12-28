@@ -181,3 +181,34 @@ func TestMergePageEdits(t *testing.T) {
 		}
 	}
 }
+
+// A draft's [placeholders] must be filled before it can go live: approving one, or creating
+// with one approved, is refused. Markdown links and checkboxes are not placeholders.
+func TestApprovedPageNeedsPlaceholdersFilled(t *testing.T) {
+	cur := &assistedonboarding.PagesState{Pages: []assistedonboarding.PageDraftItem{
+		{Slug: "returns", Title: "Returns", Body: "Email [email address] to start a return.", Status: "draft", Source: "ai"},
+	}}
+	_, err := mergePages(cur, []assistedonboarding.PageDraftItem{{Slug: "returns", Status: "approved"}})
+	if err == nil || !strings.Contains(err.Error(), "[email address]") {
+		t.Fatalf("approving with a placeholder: err = %v, want it to name [email address]", err)
+	}
+	if _, err := mergePages(cur, []assistedonboarding.PageDraftItem{{Slug: "returns", Status: "skipped"}}); err != nil {
+		t.Errorf("skipping is always allowed: %v", err)
+	}
+	if _, err := mergePages(cur, []assistedonboarding.PageDraftItem{{Slug: "returns", Status: "draft", Title: "Returns", Body: "Still [email address]"}}); err != nil {
+		t.Errorf("saving a draft is always allowed: %v", err)
+	}
+	for _, ok := range []string{
+		"Email help@example.com to start a return.",
+		"See our [shipping page](/pages/shipping).",
+		"- [ ] tick me\n- [x] done",
+	} {
+		if _, err := mergePages(cur, []assistedonboarding.PageDraftItem{{Slug: "returns", Status: "approved", Title: "Returns", Body: ok}}); err != nil {
+			t.Errorf("%q refused: %v", ok, err)
+		}
+	}
+	st := &assistedonboarding.PagesState{Pages: []assistedonboarding.PageDraftItem{{Slug: "terms", Title: "Terms", Body: "Write to [contact information].", Status: "approved"}}}
+	if got := unfilledPages(st); len(got) != 1 || !strings.Contains(got[0], "Terms") {
+		t.Errorf("unfilledPages = %v", got)
+	}
+}

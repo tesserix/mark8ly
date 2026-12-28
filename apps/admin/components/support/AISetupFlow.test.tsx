@@ -180,6 +180,14 @@ describe("AI setup", () => {
     expect(screen.getByText("Search descriptions")).toBeInTheDocument();
   });
 
+  it("after a finished run the seller can add more from new files", async () => {
+    stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report: { Failed: 0, Steps: [{ step: "products", created: 2, already_there: 0 }] } } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add more from files" }));
+    expect(await screen.findByRole("button", { name: "Choose files" })).toBeInTheDocument();
+    expect(screen.getByText(/only adds what is missing/)).toBeInTheDocument();
+  });
+
   it("a failed run offers retry and start over", async () => {
     stub(base({ status: "failed", kind: "ai", ai: { about: {}, error: "Our AI service is busy." } }));
     render(<AssistedSetupClient storeId="s1" editable />);

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -443,6 +444,11 @@ func (r *Runner) Create(ctx context.Context, tenantID, storeID string) (*assiste
 	if req.AI.Pages != nil && !req.AI.Pages.Decided() {
 		return nil, apperrors.ValidationFailed("pages", "approve or skip each page first")
 	}
+	if req.AI.Pages != nil {
+		if left := unfilledPages(req.AI.Pages); len(left) > 0 {
+			return nil, apperrors.ValidationFailed("pages", "fill in the [brackets] first: "+strings.Join(left, ", "))
+		}
+	}
 	st := req.AI
 	st.Progress, st.Error = "Creating your store", ""
 	ok, err := r.repo.UpdateAI(ctx, req.ID, []string{assistedonboarding.StatusReadyToCheck}, assistedonboarding.StatusCreating, st)
@@ -661,8 +667,31 @@ func mergePages(cur *assistedonboarding.PagesState, edits []assistedonboarding.P
 			}
 			p.Title, p.Body = title, body
 		}
+		if p.Status == assistedonboarding.PageApproved {
+			if ph := placeholder.FindStringSubmatch(p.Body); ph != nil {
+				return nil, apperrors.ValidationFailed("pages", fmt.Sprintf("%s still has %s: fill it in, or skip the page", p.Title, ph[1]))
+			}
+		}
 	}
 	return &out, nil
+}
+
+// placeholder is a "[fill me in]" the drafter left: letters inside brackets, not a markdown
+// link "[text](url)" or a checkbox "[ ]" / "[x]".
+var placeholder = regexp.MustCompile(`(\[[^\]\n]*[A-Za-z]{2}[^\]\n]*\])(?:[^(]|$)`)
+
+// unfilledPages names approved pages still holding a placeholder; Create refuses them, so a
+// page approved before this check existed cannot publish one either.
+func unfilledPages(st *assistedonboarding.PagesState) []string {
+	var out []string
+	for _, p := range st.Pages {
+		if p.Status == assistedonboarding.PageApproved {
+			if ph := placeholder.FindStringSubmatch(p.Body); ph != nil {
+				out = append(out, p.Title+" ("+ph[1]+")")
+			}
+		}
+	}
+	return out
 }
 
 // personalSheet spots customer and order exports by their headers. They never go to the AI

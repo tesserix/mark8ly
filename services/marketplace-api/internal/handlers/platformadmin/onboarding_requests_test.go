@@ -28,7 +28,8 @@ type stubOnboardingSvc struct{ status string }
 func (s *stubOnboardingSvc) List(context.Context, string, int, int) ([]assistedonboarding.Summary, int64, error) {
 	now := time.Now()
 	return []assistedonboarding.Summary{{
-		Request:   assistedonboarding.Request{ID: "r1", TenantID: assistTenant, StoreID: assistStore, Status: "requested", RequestedAt: &now},
+		Request: assistedonboarding.Request{ID: "r1", TenantID: assistTenant, StoreID: assistStore, Status: "ready_to_check", Kind: "ai", RequestedAt: &now,
+			AI: assistedonboarding.AIState{Usage: &assistedonboarding.AIUsage{Calls: 4, InputTokens: 9000, OutputTokens: 7000, USD: 0.022}}},
 		StoreName: "Acme", StoreSlug: "acme", CountryCode: "AU", UploadedFiles: 3,
 	}}, 1, nil
 }
@@ -40,10 +41,15 @@ func (s *stubOnboardingSvc) Detail(_ context.Context, id string) (*assistedonboa
 	now := time.Now()
 	sent := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	return &assistedonboarding.View{
-		Request: &assistedonboarding.Request{ID: id, TenantID: assistTenant, StoreID: assistStore, Status: "ready_for_review", MerchantNote: "hi",
+		Request: &assistedonboarding.Request{ID: id, TenantID: assistTenant, StoreID: assistStore, Status: "ready_for_review", MerchantNote: "hi", Kind: "ai",
+			AI:                assistedonboarding.AIState{Usage: &assistedonboarding.AIUsage{Calls: 4, USD: 0.022}},
 			ReviewRequestedAt: &sent, ChangeRequests: []assistedonboarding.ChangeRequest{{Note: "Fix the logo", At: sent.Add(-time.Hour)}}},
 		Files: []assistedonboarding.File{{ID: "f1", RelativePath: "data/products.csv", ContentType: "text/csv", UploadedAt: &now}},
 	}, &assistedonboarding.StoreInfo{Name: "Acme", Slug: "acme", CountryCode: "AU"}, nil
+}
+
+func (s *stubOnboardingSvc) AIUsageTotals(_ context.Context, since time.Time) (assistedonboarding.AIUsageTotals, error) {
+	return assistedonboarding.AIUsageTotals{Since: since, Runs: 12, Stores: 3, AIUsage: assistedonboarding.AIUsage{Calls: 40, InputTokens: 100000, OutputTokens: 80000, USD: 0.253}}, nil
 }
 
 func (s *stubOnboardingSvc) DownloadURL(_ context.Context, rid, fid string) (*assistedonboarding.Download, error) {
@@ -78,6 +84,8 @@ func TestOnboardingRequests_ListAndDetail(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), `"store_name":"Acme"`)
 	require.Contains(t, rec.Body.String(), `"slack_notified":false`)
+	require.Contains(t, rec.Body.String(), `"kind":"ai"`)
+	require.Contains(t, rec.Body.String(), `"ai_usage":{"calls":4,"input_tokens":9000,"output_tokens":7000,"usd":0.022}`)
 
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/r1", nil))
@@ -86,6 +94,7 @@ func TestOnboardingRequests_ListAndDetail(t *testing.T) {
 	require.NotContains(t, rec.Body.String(), "storage_key", "bucket keys must never reach the console")
 	require.Contains(t, rec.Body.String(), `"change_requests":[{"note":"Fix the logo","at":"2026-12-01T08:00:00Z"}]`)
 	require.Contains(t, rec.Body.String(), `"change_rounds_used":1`)
+	require.Contains(t, rec.Body.String(), `"ai_usage":{"calls":4,"input_tokens":0,"output_tokens":0,"usd":0.022}`)
 	require.Contains(t, rec.Body.String(), `"change_rounds_allowed":2`)
 	require.Contains(t, rec.Body.String(), `"review_requested_at":"2026-12-01T09:00:00Z"`)
 	require.Contains(t, rec.Body.String(), `"auto_approve_at":"2026-12-08T09:00:00Z"`)
@@ -153,4 +162,16 @@ func TestOnboardingRequests_WithholdDownloadWhenAuditFails(t *testing.T) {
 	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/r1/files/f1/download", nil))
 	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
 	require.NotContains(t, rec.Body.String(), "signed.example")
+}
+
+func TestOnboardingRequests_AIUsageTotals(t *testing.T) {
+	r := onboardingRouter(t, &recordingRepo{})
+	for _, q := range []string{"", "?days=7", "?days=9999"} {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/ai-usage"+q, nil))
+		require.Equal(t, http.StatusOK, rec.Code, q)
+		require.Contains(t, rec.Body.String(), `"runs":12`)
+		require.Contains(t, rec.Body.String(), `"usd":0.253`)
+		require.Contains(t, rec.Body.String(), `"days":`+map[string]string{"": "30", "?days=7": "7", "?days=9999": "90"}[q])
+	}
 }

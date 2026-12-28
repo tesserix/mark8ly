@@ -164,7 +164,7 @@ func (r *Runner) Start(ctx context.Context, tenantID, storeID, userID string, co
 	}
 	st := assistedonboarding.AIState{About: about, Progress: ProgressReading}
 	if req.Status == assistedonboarding.StatusFailed {
-		st.Retries = req.AI.Retries + 1
+		st.Retries, st.Usage = req.AI.Retries+1, req.AI.Usage // a retry is billed too; keep the spend
 	}
 	ok, err := r.repo.StartAI(ctx, *req, userID, r.now().UTC(), st)
 	if err != nil {
@@ -248,8 +248,10 @@ const (
 )
 
 // progress saves the step a reading run is on. Best effort: a failed write only leaves the page one step behind.
-func (r *Runner) progress(ctx context.Context, id string, st *assistedonboarding.AIState, msg string) {
+func (r *Runner) progress(ctx context.Context, id string, st *assistedonboarding.AIState, msg string, ai *meter) {
 	st.Progress = msg
+	u := ai.Usage()
+	st.Usage = &u // saved as it goes, so a run that fails or is cut off still shows what it spent
 	if _, err := r.repo.UpdateAI(ctx, id, []string{assistedonboarding.StatusReading}, assistedonboarding.StatusReading, *st); err != nil {
 		r.log.Warn("aisetup: save progress", "request_id", id, "err", err)
 	}
@@ -329,15 +331,21 @@ func (r *Runner) read(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	res, err := Map(ctx, r.ai, sheets, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency}, func(part, parts int) {
+	ai := &meter{ai: r.ai}
+	if st.Usage != nil {
+		ai.u = *st.Usage // a retried run keeps counting from its earlier attempts
+		ai.u.USD = 0
+	}
+	res, err := Map(ctx, ai, sheets, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency}, func(part, parts int) {
 		msg := ProgressMatching
 		if parts > 1 {
 			msg += fmt.Sprintf(" (part %d of %d)", part, parts)
 		}
-		r.progress(ctx, id, &st, msg)
+		r.progress(ctx, id, &st, msg, ai)
 	})
 	r.log.Info("aisetup: mapped", "request_id", id, "sheets", len(sheets), "usage_in", res.Usage.InputTokens, "usage_out", res.Usage.OutputTokens, "err", err)
 	if err != nil {
+		r.progress(ctx, id, &st, st.Progress, ai) // keep the spend of the calls that ran; fail reads it back
 		r.fail(ctx, id, assistedonboarding.StatusReading, friendly(err))
 		return nil
 	}
@@ -359,9 +367,11 @@ func (r *Runner) read(ctx context.Context, id string) error {
 	if p := strings.TrimSpace(plan.Policy); p != "" {
 		docs = append(docs, "Return policy found in your product files:\n"+p)
 	}
-	r.progress(ctx, id, &st, ProgressPages)
-	st.Pages = r.draftPages(ctx, req, &plan, docs, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency}, &st)
+	r.progress(ctx, id, &st, ProgressPages, ai)
+	st.Pages = r.draftPages(ctx, ai, req, &plan, docs, Store{Name: info.Name, Country: info.CountryCode, Currency: info.Currency}, &st)
 	st.Progress = ""
+	u := ai.Usage()
+	st.Usage = &u
 	if ok, err := r.repo.UpdateAI(ctx, id, []string{assistedonboarding.StatusReading}, assistedonboarding.StatusReadyToCheck, st); err != nil || !ok {
 		return err
 	}
@@ -531,7 +541,7 @@ func check(p onboard.Plan) onboard.Plan {
 
 // draftPages drafts store pages and SEO. It never fails the run: a problem leaves a note and
 // an empty draft, and the seller can write pages in Settings › Pages instead.
-func (r *Runner) draftPages(ctx context.Context, req *assistedonboarding.Request, plan *onboard.Plan, docs []string, store Store, st *assistedonboarding.AIState) *assistedonboarding.PagesState {
+func (r *Runner) draftPages(ctx context.Context, ai JSONer, req *assistedonboarding.Request, plan *onboard.Plan, docs []string, store Store, st *assistedonboarding.AIState) *assistedonboarding.PagesState {
 	in := DraftInput{Store: store, Plan: plan, Docs: docs}
 	a := req.AI.About
 	for _, s := range []string{a.Description, a.ReturnsRule, a.Note} {
@@ -560,7 +570,7 @@ func (r *Runner) draftPages(ctx context.Context, req *assistedonboarding.Request
 		}
 		in.Contact.Email = b.Email
 	}
-	drafted, err := Draft(ctx, r.ai, in)
+	drafted, err := Draft(ctx, ai, in)
 	if err != nil {
 		r.log.Warn("aisetup: draft pages", "request_id", req.ID, "err", err)
 		return &assistedonboarding.PagesState{Error: "We could not draft your pages this time. You can write them in Settings › Pages."}

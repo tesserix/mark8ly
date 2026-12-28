@@ -19,6 +19,7 @@ import (
 // OnboardingRequestService is the part of assistedonboarding.Service the console needs.
 type OnboardingRequestService interface {
 	List(ctx context.Context, status string, page, limit int) ([]assistedonboarding.Summary, int64, error)
+	AIUsageTotals(ctx context.Context, since time.Time) (assistedonboarding.AIUsageTotals, error)
 	Detail(ctx context.Context, id string) (*assistedonboarding.View, *assistedonboarding.StoreInfo, error)
 	DownloadURL(ctx context.Context, requestID, fileID string) (*assistedonboarding.Download, error)
 	SetStatus(ctx context.Context, id, to, staffNote, assignee string) (*assistedonboarding.Request, error)
@@ -38,6 +39,7 @@ func NewOnboardingRequestsHandler(svc OnboardingRequestService, em *audit.Emitte
 // Register mounts the metadata reads always; downloads and the status write need an audit emitter.
 func (h *OnboardingRequestsHandler) Register(g *gin.RouterGroup) {
 	g.GET("/admin/onboarding-requests", h.List)
+	g.GET("/admin/onboarding-requests/ai-usage", h.AIUsage)
 	g.GET("/admin/onboarding-requests/:id", h.Get)
 	if h.emitter == nil {
 		return
@@ -58,6 +60,9 @@ type onboardingRequestRow struct {
 	UploadedFiles int     `json:"uploaded_files"`
 	SlackNotified bool    `json:"slack_notified"`
 	RequestedAt   *string `json:"requested_at"`
+	Kind          string  `json:"kind"`
+	// AIUsage is what the run's AI calls cost (estimate); absent for staff requests and runs from before tracking.
+	AIUsage *assistedonboarding.AIUsage `json:"ai_usage,omitempty"`
 }
 
 type onboardingFileRow struct {
@@ -90,7 +95,7 @@ func (h *OnboardingRequestsHandler) List(c *gin.Context) {
 		out = append(out, onboardingRequestRow{
 			ID: r.ID, TenantID: r.TenantID, StoreID: r.StoreID, StoreName: r.StoreName, StoreSlug: r.StoreSlug,
 			CountryCode: r.CountryCode, Status: r.Status, Assignee: r.Assignee, UploadedFiles: r.UploadedFiles,
-			SlackNotified: r.SlackNotifiedAt != nil, RequestedAt: rfc3339(r.RequestedAt),
+			SlackNotified: r.SlackNotifiedAt != nil, RequestedAt: rfc3339(r.RequestedAt), Kind: r.Kind, AIUsage: r.AI.Usage,
 		})
 	}
 	if page < 1 {
@@ -126,7 +131,24 @@ func (h *OnboardingRequestsHandler) Get(c *gin.Context) {
 		"review_requested_at": rfc3339(r.ReviewRequestedAt), "auto_approve_at": rfc3339(r.AutoApproveAt()),
 		"change_requests":    append([]assistedonboarding.ChangeRequest{}, r.ChangeRequests...),
 		"change_rounds_used": len(r.ChangeRequests), "change_rounds_allowed": assistedonboarding.MaxChangeRounds,
+		"kind": r.Kind, "ai_usage": r.AI.Usage,
 	}})
+}
+
+// AIUsage handles GET /admin/onboarding-requests/ai-usage?days=N (default 30, at most 90): AI setup spend across stores.
+func (h *OnboardingRequestsHandler) AIUsage(c *gin.Context) {
+	days, _ := strconv.Atoi(c.Query("days"))
+	if days < 1 {
+		days = 30
+	}
+	days = min(days, 90)
+	t, err := h.svc.AIUsageTotals(c.Request.Context(), time.Now().UTC().AddDate(0, 0, -days))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"days": days, "since": t.Since.Format(time.RFC3339), "runs": t.Runs, "stores": t.Stores,
+		"calls": t.Calls, "input_tokens": t.InputTokens, "output_tokens": t.OutputTokens, "usd": t.USD}})
 }
 
 // Download handles GET /admin/onboarding-requests/:id/files/:fileId/download.

@@ -60,6 +60,24 @@ type AIState struct {
 	// Retries counts restarts of a failed run; each counts toward the daily limit.
 	Retries int         `json:"retries,omitempty"`
 	Pages   *PagesState `json:"pages,omitempty"`
+	// Usage is what reading the files cost in AI calls (all attempts of this run); staff only.
+	Usage *AIUsage `json:"usage,omitempty"`
+}
+
+// AIUsageTotals is AI setup spend across all stores since a time, for the staff console.
+type AIUsageTotals struct {
+	Since  time.Time `json:"since"`
+	Runs   int       `json:"runs"`
+	Stores int       `json:"stores"`
+	AIUsage
+}
+
+// AIUsage counts a run's gateway calls; USD is an estimate at list prices.
+type AIUsage struct {
+	Calls        int     `json:"calls"`
+	InputTokens  int     `json:"input_tokens"`
+	OutputTokens int     `json:"output_tokens"`
+	USD          float64 `json:"usd"`
 }
 
 // Page decisions.

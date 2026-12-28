@@ -63,3 +63,33 @@ func TestOneOpenRequestPerStore(t *testing.T) {
 	_, err = repo.Submit(ctx, *third, "again", "v", "u", now)
 	require.ErrorIs(t, err, assistedonboarding.ErrAlreadyAsked)
 }
+
+// Totals add up the usage saved on runs (other runs in the shared test database are taken as a baseline).
+func TestAIUsageTotals(t *testing.T) {
+	db := testdb.NewTx(t)
+	repo := assistedonboarding.NewRepository(db)
+	ctx := context.Background()
+	since := time.Now().UTC().Add(-time.Hour)
+	before, err := repo.AIUsageTotals(ctx, since)
+	require.NoError(t, err)
+
+	for i, usd := range []float64{0.02, 0.5} {
+		tenantID, storeID := uuid.NewString(), uuid.NewString()
+		testdb.SeedStore(t, db, uuid.MustParse(tenantID), uuid.MustParse(storeID))
+		req, err := repo.GetOrCreateDraft(ctx, tenantID, storeID, "u")
+		require.NoError(t, err)
+		st := assistedonboarding.AIState{Usage: &assistedonboarding.AIUsage{Calls: 3 + i, InputTokens: 1000, OutputTokens: 2000, USD: usd}}
+		ok, err := repo.StartAI(ctx, *req, "u", time.Now().UTC(), st)
+		require.NoError(t, err)
+		require.True(t, ok)
+	}
+
+	after, err := repo.AIUsageTotals(ctx, since)
+	require.NoError(t, err)
+	require.Equal(t, 2, after.Runs-before.Runs)
+	require.Equal(t, 2, after.Stores-before.Stores)
+	require.Equal(t, 7, after.Calls-before.Calls)
+	require.Equal(t, 2000, after.InputTokens-before.InputTokens)
+	require.Equal(t, 4000, after.OutputTokens-before.OutputTokens)
+	require.InDelta(t, 0.52, after.USD-before.USD, 1e-9)
+}

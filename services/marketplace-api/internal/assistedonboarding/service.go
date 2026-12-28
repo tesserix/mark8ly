@@ -324,6 +324,11 @@ func (s *Service) deleteBlob(ctx context.Context, key string) {
 
 // --- operator side ---
 
+// AIUsageTotals is AI setup spend since a time, across all stores.
+func (s *Service) AIUsageTotals(ctx context.Context, since time.Time) (AIUsageTotals, error) {
+	return s.repo.AIUsageTotals(ctx, since)
+}
+
 func (s *Service) List(ctx context.Context, status string, page, limit int) ([]Summary, int64, error) {
 	if limit < 1 || limit > 100 {
 		limit = 25

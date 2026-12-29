@@ -215,11 +215,12 @@ func TestApprovedPageNeedsPlaceholdersFilled(t *testing.T) {
 
 // The model leaves the product count as a blank even though the data has it; we fill it.
 func TestFillKnownBlanks(t *testing.T) {
-	plan := &onboard.Plan{Products: make([]onboard.Product, 100)}
+	plan := &onboard.Plan{Products: make([]onboard.Product, 100), Categories: make([]onboard.Category, 5)}
 	for in, want := range map[string]string{
-		"We offer [number of products] products.":                                              "We offer 100 products.",
-		"Over [Number of Products] items, [product count] in all, [total number of products]!": "Over 100 items, 100 in all, 100!",
-		"Returns within [number of days for returns].":                                         "Returns within [number of days for returns].",
+		"Shop [Number of categories] ranges, [category count] in all, [total number of categories].": "Shop 5 ranges, 5 in all, 5.",
+		"We offer [number of products] products.":                                                    "We offer 100 products.",
+		"Over [Number of Products] items, [product count] in all, [total number of products]!":       "Over 100 items, 100 in all, 100!",
+		"Returns within [number of days for returns].":                                               "Returns within [number of days for returns].",
 	} {
 		if got := fillKnownBlanks(in, plan); got != want {
 			t.Errorf("fillKnownBlanks(%q) = %q, want %q", in, got, want)
@@ -227,5 +228,9 @@ func TestFillKnownBlanks(t *testing.T) {
 	}
 	if got := fillKnownBlanks("[number of products]", nil); got != "[number of products]" {
 		t.Errorf("no plan: got %q", got)
+	}
+	// No categories in the file: the blank stays for the owner rather than saying 0.
+	if got := fillKnownBlanks("[number of categories]", &onboard.Plan{Products: make([]onboard.Product, 1)}); got != "[number of categories]" {
+		t.Errorf("no categories: got %q", got)
 	}
 }

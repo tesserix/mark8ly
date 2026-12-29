@@ -84,6 +84,7 @@ test-int: ## Run integration tests against the running `make dev` stack
 	    . \
 	    ./cmd/authz-import/... \
 	    ./cmd/backfill-email/... \
+	    ./cmd/backfill-media-bytes/... \
 	    ./cmd/backfill-trial-start/... \
 	    ./cmd/carrier-secrets-backfill/... \
 	    ./cmd/link-user/... \

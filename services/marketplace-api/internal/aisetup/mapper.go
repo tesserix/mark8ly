@@ -35,7 +35,10 @@ type SheetFile struct {
 }
 
 // Store is what the AI is told about the store.
-type Store struct{ Name, Country, Currency string }
+type Store struct {
+	Name, Country, Currency string
+	Warehouses              []onboard.Warehouse // the store's own, default first
+}
 
 // Mapping limits.
 const (
@@ -244,6 +247,8 @@ func Map(ctx context.Context, ai JSONer, files []SheetFile, store Store, onPart 
 		m.add(out, files, byLabel, &res)
 	}
 	m.finish(&res, store.Country)
+	categoryCodes(&res.Plan)
+	res.Notes = append(res.Notes, useStoreWarehouses(&res.Plan, store.Warehouses)...)
 	return res, nil
 }
 

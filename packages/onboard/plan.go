@@ -331,12 +331,10 @@ func planWarehouses(wb *Workbook, p *Plan) {
 			Region: t.get(row, "State / region"), Postcode: t.get(row, "Postcode"), Country: strings.ToUpper(t.get(row, "Country code")),
 			Contact: t.get(row, "Contact name"), Phone: t.get(row, "Contact phone")}
 		switch {
-		case w.Name == "" || w.Line1 == "" || w.City == "" || w.Postcode == "":
-			p.Issues = append(p.Issues, Issue{Sheet: "Warehouses", Row: n, Message: "name, address line 1, city and postcode are required"})
+		case w.Name == "" || w.Line1 == "" || w.City == "" || w.Postcode == "" || w.Phone == "":
+			p.Issues = append(p.Issues, Issue{Sheet: "Warehouses", Row: n, Message: missingWarehouseFields(w)})
 		case len(w.Country) != 2:
 			p.Issues = append(p.Issues, Issue{Sheet: "Warehouses", Row: n, Message: "country code must be two letters, e.g. AU"})
-		case w.Phone == "":
-			p.Issues = append(p.Issues, Issue{Sheet: "Warehouses", Row: n, Message: "contact phone is required; carriers need it to quote and book"})
 		case seen[strings.ToLower(w.Name)]:
 			p.Issues = append(p.Issues, Issue{Sheet: "Warehouses", Row: n, Message: "duplicate warehouse name " + w.Name})
 		default:
@@ -531,7 +529,7 @@ func CrossCheck(p *Plan) {
 	for _, pr := range p.Products {
 		prods[pr.Code] = true
 		if !cats[pr.Category] {
-			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: 0, Message: fmt.Sprintf("product %q uses category %q, which is not in the Categories tab", pr.Code, pr.Category)})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: 0, Message: fmt.Sprintf("product %q uses category %q, which is not in the Categories tab", pr.Code, pr.Category), Ref: pr.Code})
 		}
 		for _, v := range pr.Variants {
 			skus[v.SKU] = true
@@ -602,4 +600,22 @@ func categoryOrder(cats []Category) []Category {
 		}
 	}
 	return out
+}
+
+// missingWarehouseFields names every empty required field at once, so the seller fixes them in one go.
+func missingWarehouseFields(w Warehouse) string {
+	var miss []string
+	for _, f := range []struct{ name, v string }{{"name", w.Name}, {"address line 1", w.Line1}, {"city", w.City}, {"postcode", w.Postcode}, {"contact phone", w.Phone}} {
+		if f.v == "" {
+			miss = append(miss, f.name)
+		}
+	}
+	msg := miss[0] + " is required"
+	if len(miss) > 1 {
+		msg = strings.Join(miss[:len(miss)-1], ", ") + " and " + miss[len(miss)-1] + " are required"
+	}
+	if w.Phone == "" {
+		msg += "; carriers need the phone to quote and book"
+	}
+	return msg
 }

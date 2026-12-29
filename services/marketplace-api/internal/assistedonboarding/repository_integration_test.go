@@ -265,3 +265,24 @@ func ids(rs []assistedonboarding.Request) []string {
 	}
 	return out
 }
+
+func TestStoreInfoListsLiveWarehousesDefaultFirst(t *testing.T) {
+	db := testdb.NewTx(t)
+	tenantID, storeID := uuid.NewString(), uuid.NewString()
+	testdb.SeedStore(t, db, uuid.MustParse(tenantID), uuid.MustParse(storeID))
+	add := func(name string, isDefault bool, archived bool) {
+		q := `INSERT INTO warehouses (id, tenant_id, store_id, name, line1, line2, city, region, postal_code, country_code, phone, contact_person, is_default, priority, archived_at)
+		      VALUES (?, ?, ?, ?, 'Veldstraat 1', '', 'Gent', '', '9000', 'BE', '+32 9 000 00 00', NULL, ?, 0, CASE WHEN ? THEN now() END)`
+		require.NoError(t, db.Exec(q, uuid.NewString(), tenantID, storeID, name, isDefault, archived).Error)
+	}
+	add("Back room", false, false)
+	add("Gent shop", true, false)
+	add("Old depot", false, true)
+
+	info, err := assistedonboarding.NewRepository(db).StoreInfo(context.Background(), storeID)
+	require.NoError(t, err)
+	require.Len(t, info.Warehouses, 2, "archived warehouses are left out")
+	w := info.Warehouses[0]
+	require.Equal(t, "Gent shop", w.Name, "default first")
+	require.Equal(t, []string{"Veldstraat 1", "Gent", "9000", "BE", "+32 9 000 00 00"}, []string{w.Line1, w.City, w.Postcode, w.Country, w.Phone})
+}

@@ -55,6 +55,8 @@ RUN go build -trimpath -ldflags="-s -w" \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/backfill-trial-start ./cmd/backfill-trial-start \
  && go build -trimpath -ldflags="-s -w" \
+      -o /out/backfill-media-bytes ./cmd/backfill-media-bytes \
+ && go build -trimpath -ldflags="-s -w" \
       -o /out/webhook-replay ./cmd/webhook-replay \
  && go build -trimpath -ldflags="-s -w" \
       -o /out/authz-import ./cmd/authz-import \
@@ -112,6 +114,9 @@ COPY --from=builder --chown=10001:10001 /out/carrier-secrets-backfill /usr/local
 # not be run anywhere the data lives. It reports what it would write and needs
 # -apply to write anything.
 COPY --from=builder --chown=10001:10001 /out/backfill-trial-start /usr/local/bin/backfill-trial-start
+# backfill-media-bytes: a ONE-OFF (BackfillMediaBytes task) that records the size of photos
+# uploaded before AddMedia saved it, so per-store media cost is not 0 for them.
+COPY --from=builder --chown=10001:10001 /out/backfill-media-bytes /usr/local/bin/backfill-media-bytes
 # webhook-replay repeats the mistake recorded directly above, which is why it
 # is here: it shipped in #905 and was left out of this image, so the tool that
 # recovers stuck Stripe events could not be run anywhere the events live.

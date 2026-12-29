@@ -996,6 +996,17 @@ export default $config({
         },
       });
     }
+    // Records the size of product photos uploaded before AddMedia saved it. Reports only;
+    // override the command with ["/usr/local/bin/backfill-media-bytes","-apply"] to write.
+    new sst.aws.Task("BackfillMediaBytes", {
+      cluster,
+      architecture: "arm64",
+      image: maintenanceImage,
+      command: ["/usr/local/bin/backfill-media-bytes"],
+      permissions: [{ actions: ["s3:GetObject"], resources: [$interpolate`${media.arn}/*`] }],
+      environment: { MARKETPLACE_S3_BUCKET: media.name },
+      ssm: { DATABASE_URL: paramArn(marketplaceSecrets.DATABASE_URL) },
+    });
     // Gives an existing user a Cognito sign-in mapped to their old id and emails them a reset
     // code: --email <login email> --user-id <mark8ly user id> (README, "Linking existing users").
     new sst.aws.Task("LinkUser", {

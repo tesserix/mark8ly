@@ -733,6 +733,18 @@
         "validation": ""
       },
       {
+        "name": "starts_on",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
+        "name": "ends_on",
+        "type": "string",
+        "required": false,
+        "validation": ""
+      },
+      {
         "name": "status",
         "type": "string",
         "required": false,
@@ -2065,7 +2077,7 @@
     ]
   },
   "PatchCouponRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/coupons_dto.go:35",
+    "source": "services/marketplace-api/internal/handlers/admin/coupons_dto.go:39",
     "fields": [
       {
         "name": "title",

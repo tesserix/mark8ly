@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -95,6 +96,26 @@ func (h *CouponHandler) Create(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		RespondErr(c, apperrors.ValidationFailed("body", err.Error()), h.logger)
 		return
+	}
+
+	tz := ""
+	if st := storeFrom(c); st != nil {
+		tz = st.Timezone
+	}
+	for _, d := range []struct {
+		day string
+		at  **time.Time
+		end bool
+	}{{req.StartsOn, &req.StartsAt, false}, {req.EndsOn, &req.EndsAt, true}} {
+		if d.day == "" || *d.at != nil {
+			continue
+		}
+		t, err := storeDayBound(d.day, tz, d.end)
+		if err != nil {
+			RespondErr(c, apperrors.ValidationFailed("body", "starts_on and ends_on must be YYYY-MM-DD"), h.logger)
+			return
+		}
+		*d.at = &t
 	}
 
 	in := coupon.CreateInput{
@@ -263,6 +284,20 @@ func (h *CouponHandler) Delete(c *gin.Context) {
 }
 
 // storeFrom returns the store StoreMiddleware put on the context, or nil.
+// storeDayBound is the first (or, for end, the last) second of a YYYY-MM-DD day in the store's
+// timezone; an empty or unknown timezone means UTC.
+func storeDayBound(day, tz string, end bool) (time.Time, error) {
+	loc, err := time.LoadLocation(tz)
+	if tz == "" || err != nil {
+		loc = time.UTC
+	}
+	t, err := time.ParseInLocation("2006-01-02", day, loc)
+	if err != nil || end {
+		return t.AddDate(0, 0, 1).Add(-time.Second), err
+	}
+	return t, nil
+}
+
 func storeFrom(c *gin.Context) *stores.Store {
 	v, _ := c.Get("store")
 	st, _ := v.(*stores.Store)

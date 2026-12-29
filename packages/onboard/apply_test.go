@@ -16,6 +16,7 @@ type fakeCaller struct {
 	have  map[string]string
 	// couponStatus records the status sent with each created coupon.
 	couponStatus []string
+	couponBodies []map[string]any
 }
 
 func out(s string) (json.RawMessage, error) { return json.RawMessage(s), nil }
@@ -60,6 +61,9 @@ func (f *fakeCaller) Call(_ context.Context, method, rel string, payload any) (j
 		return out(o + `]}`)
 	case "POST coupons":
 		f.couponStatus = append(f.couponStatus, jsonField(body, "status"))
+		var m map[string]any
+		_ = json.Unmarshal(body, &m)
+		f.couponBodies = append(f.couponBodies, m)
 		return out(`{"data":{"id":"c1"}}`)
 	case "GET branding":
 		return out(`{"data":{"homepage_content":{"sections":[{"type":"text"}],"hero":{"heading":"old","enabled":false}}}}`)
@@ -280,5 +284,22 @@ func TestApplyPausesDiscountsWhenAsked(t *testing.T) {
 		if s != "disabled" {
 			t.Errorf("paused import sent status %q, want disabled", s)
 		}
+	}
+}
+
+// Dates in a seller's file are days where the store is; the API resolves them in the store's timezone.
+func TestApplySendsDiscountDatesAsStoreDays(t *testing.T) {
+	plan := &Plan{Discounts: []Discount{{Code: "WINTER10", Type: "percentage", Applies: "all", Value: "10", Starts: "2027-01-01", Ends: "2027-02-28"}}}
+	f := &fakeCaller{}
+	Apply(context.Background(), f, plan, Options{})
+	if len(f.couponBodies) != 1 {
+		t.Fatalf("coupons created = %d", len(f.couponBodies))
+	}
+	b := f.couponBodies[0]
+	if b["starts_on"] != "2027-01-01" || b["ends_on"] != "2027-02-28" {
+		t.Errorf("dates sent = %v / %v, want plain days", b["starts_on"], b["ends_on"])
+	}
+	if _, ok := b["ends_at"]; ok {
+		t.Errorf("ends_at = %v, should not be pinned to UTC", b["ends_at"])
 	}
 }

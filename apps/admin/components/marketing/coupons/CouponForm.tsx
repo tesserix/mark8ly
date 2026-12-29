@@ -12,16 +12,19 @@ import {
 import { useToast } from "@/components/feedback/Toaster";
 import { useUnsavedGuard } from "@/lib/hooks/useUnsavedGuard";
 import type { CreateCouponBody } from "@/lib/api/coupons-api";
+import { storeLocalToISO } from "@/lib/format/date";
 
 interface CouponFormProps {
   storeId: string;
   storeCurrency: string;
+  timeZone?: string | null;
   onSubmit: (body: CreateCouponBody) => Promise<boolean>;
 }
 
 export function CouponForm({
   storeId,
   storeCurrency,
+  timeZone,
   onSubmit,
 }: CouponFormProps) {
   const router = useRouter();
@@ -79,8 +82,8 @@ export function CouponForm({
 
       if (description.trim()) body.description = description.trim();
       if (type === "fixed_amount") body.currency_code = storeCurrency;
-      if (endsAt) body.ends_at = new Date(endsAt).toISOString();
-      if (startsAt) body.starts_at = new Date(startsAt).toISOString();
+      if (endsAt) body.ends_at = storeLocalToISO(endsAt, timeZone);
+      if (startsAt) body.starts_at = storeLocalToISO(startsAt, timeZone);
       if (minPurchase) body.min_purchase = minPurchase;
       if (maxDiscount) body.max_discount = maxDiscount;
       if (usageLimit) body.usage_limit = Number(usageLimit);
@@ -108,7 +111,7 @@ export function CouponForm({
     [
       code, type, value, endsAt, title, description, minPurchase,
       maxDiscount, usageLimit, perCustomer, stackable, startsAt,
-      storeCurrency, onSubmit, router, toast,
+      storeCurrency, timeZone, onSubmit, router, toast,
     ],
   );
 
@@ -186,7 +189,9 @@ export function CouponForm({
             onChange={(e) => setEndsAt(e.target.value)}
             className="w-full rounded-md border border-ink-200 px-3 py-2.5 text-sm text-ink-900 focus:border-moss-700 focus:outline-none focus:ring-1 focus:ring-moss-700"
           />
-          <p className="mt-1 text-xs text-ink-500">Leave empty for no expiry</p>
+          <p className="mt-1 text-xs text-ink-500">
+            Leave empty for no expiry.{timeZone ? ` Store time (${timeZone}).` : ""}
+          </p>
         </div>
       </div>
 

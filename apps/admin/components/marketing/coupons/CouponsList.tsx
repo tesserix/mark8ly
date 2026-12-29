@@ -5,9 +5,11 @@ import { useCallback, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import type { AdminCoupon } from "@/lib/api/coupons-api";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { formatStoreDate } from "@/lib/format/date";
 
 interface CouponsListProps {
   coupons: AdminCoupon[];
+  timeZone?: string | null;
 }
 
 function formatType(type: AdminCoupon["type"]): string {
@@ -57,7 +59,7 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-export function CouponsList({ coupons }: CouponsListProps) {
+export function CouponsList({ coupons, timeZone }: CouponsListProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
@@ -105,7 +107,7 @@ export function CouponsList({ coupons }: CouponsListProps) {
               <td className="py-3 px-3">{statusBadge(c.status)}</td>
               <td className="py-3 px-3 pr-4 text-foreground-secondary">
                 {c.ends_at
-                  ? new Date(c.ends_at).toLocaleDateString()
+                  ? formatStoreDate(c.ends_at, timeZone)
                   : "No expiry"}
               </td>
             </tr>

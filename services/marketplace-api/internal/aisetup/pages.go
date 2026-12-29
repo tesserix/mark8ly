@@ -425,13 +425,20 @@ func applyProductSEO(ctx context.Context, c onboard.Caller, seo map[string]assis
 	}
 }
 
-// productCountBlank matches a blank asking for the number of products, which the plan already knows.
-var productCountBlank = regexp.MustCompile(`(?i)\[\s*(?:total\s+)?(?:number\s+of\s+products|product\s+count)\s*\]`)
+// productCountBlank and categoryCountBlank match blanks asking for counts the plan already knows.
+var (
+	productCountBlank  = regexp.MustCompile(`(?i)\[\s*(?:total\s+)?(?:number\s+of\s+products|product\s+count)\s*\]`)
+	categoryCountBlank = regexp.MustCompile(`(?i)\[\s*(?:total\s+)?(?:number\s+of\s+categories|category\s+count)\s*\]`)
+)
 
 // fillKnownBlanks fills blanks the data answers; the model leaves them even when told not to.
 func fillKnownBlanks(body string, plan *onboard.Plan) string {
 	if plan == nil || len(plan.Products) == 0 {
 		return body
 	}
-	return productCountBlank.ReplaceAllString(body, strconv.Itoa(len(plan.Products)))
+	body = productCountBlank.ReplaceAllString(body, strconv.Itoa(len(plan.Products)))
+	if len(plan.Categories) > 0 {
+		body = categoryCountBlank.ReplaceAllString(body, strconv.Itoa(len(plan.Categories)))
+	}
+	return body
 }

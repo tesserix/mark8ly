@@ -93,3 +93,14 @@ func TestValidatePointsAnUnknownCategoryAtItsProduct(t *testing.T) {
 	}
 	t.Fatalf("no issue points at moss-scarf: %+v", v.Issues)
 }
+
+func TestValidatePointsAnOptionProblemAtItsProduct(t *testing.T) {
+	v := Validate(Plan{Products: []Product{{Code: "coral-cap", Title: "Coral Cap", Status: "active", Variants: []Variant{
+		{SKU: "C-S", Price: "15.00", Opt1: "Colour", Val1: "Coral"}, {SKU: "C-M", Price: "15.00", Opt1: "Colour", Val1: "Coral"}}}}})
+	for _, is := range v.Issues {
+		if is.Ref == "coral-cap" && strings.Contains(is.Message, "same option values") {
+			return
+		}
+	}
+	t.Fatalf("no option issue points at coral-cap: %+v", v.Issues)
+}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -305,12 +306,13 @@ type merger struct {
 	stockAt  map[string]bool
 	rowSKU   map[string][2]int // "S1:5" → product and variant index from that row
 	noteSeen map[string]bool
-	pending  []aiStock // stock lines whose SKU is filled in from the row once SKUs exist
+	varRow   map[[2]int]varRow // product and variant index → the header and row it came from
+	pending  []aiStock         // stock lines whose SKU is filled in from the row once SKUs exist
 }
 
 func newMerger() *merger {
 	return &merger{prodAt: map[string]int{}, catSeen: map[string]bool{}, whSeen: map[string]bool{}, discSeen: map[string]bool{},
-		stockAt: map[string]bool{}, rowSKU: map[string][2]int{}, noteSeen: map[string]bool{}}
+		stockAt: map[string]bool{}, rowSKU: map[string][2]int{}, noteSeen: map[string]bool{}, varRow: map[[2]int]varRow{}}
 }
 
 func (m *merger) add(c aiChunk, files []SheetFile, byLabel map[string]int, res *Result) {
@@ -371,6 +373,9 @@ func (m *merger) add(c aiChunk, files []SheetFile, byLabel map[string]int, res *
 			prod := &m.plan.Products[at]
 			prod.Variants = append(prod.Variants, v.Variant)
 			m.rowSKU[v.Sheet+":"+itoa(v.Row)] = [2]int{at, len(prod.Variants) - 1}
+			if r, ok := rowOf(files, byLabel, v.Sheet, v.Row); ok {
+				m.varRow[[2]int{at, len(prod.Variants) - 1}] = varRow{header: files[byLabel[v.Sheet]].Rows[0], row: r}
+			}
 		}
 	}
 	for _, s := range c.Stock {
@@ -406,8 +411,84 @@ func (m *merger) add(c aiChunk, files []SheetFile, byLabel map[string]int, res *
 	res.NotImported = append(res.NotImported, c.NotImported...)
 }
 
+type varRow struct{ header, row []string }
+
+// notOption matches column headers that hold a value per variant but are never an option.
+var notOption = regexp.MustCompile(`(?i)price|cost|stock|qty|quantity|inventory|sku|barcode|ean|upc|gtin|weight|^id$|handle|description|image|url`)
+
+// restoreOptions puts back an option the model dropped (Coral Cap's Size), so rows that differ
+// only by it are not "two rows with the same option values". The option is the first column whose
+// cells are text, differ between the product's rows and tell every variant apart; never the SKU.
+func (m *merger) restoreOptions(res *Result) {
+	added := map[string]int{}
+	for pi := range m.plan.Products {
+		p := &m.plan.Products[pi]
+		if len(p.Variants) < 2 || p.Variants[0].Opt2 != "" || !sameOptions(p.Variants) {
+			continue
+		}
+		rows := make([]varRow, len(p.Variants))
+		ok := true
+		for vi := range p.Variants {
+			if rows[vi], ok = m.varRow[[2]int{pi, vi}]; !ok {
+				break
+			}
+		}
+		if !ok {
+			continue
+		}
+		for col, name := range rows[0].header {
+			if name = strings.TrimSpace(name); name == "" || strings.EqualFold(name, p.Variants[0].Opt1) || notOption.MatchString(name) {
+				continue
+			}
+			vals := make([]string, len(rows))
+			seen := map[string]bool{}
+			for vi, r := range rows {
+				if col < len(r.row) {
+					vals[vi] = strings.TrimSpace(r.row[col])
+				}
+				v := p.Variants[vi]
+				if vals[vi] == "" || seen[v.Val1+"\x00"+vals[vi]] || vals[vi] == v.SKU || vals[vi] == v.Price {
+					vals = nil
+					break
+				}
+				seen[v.Val1+"\x00"+vals[vi]] = true
+			}
+			if vals == nil {
+				continue
+			}
+			for vi := range p.Variants {
+				v := &p.Variants[vi]
+				if v.Opt1 == "" {
+					v.Opt1, v.Val1 = name, vals[vi]
+				} else {
+					v.Opt2, v.Val2 = name, vals[vi]
+				}
+			}
+			added[name]++
+			break
+		}
+	}
+	for name, n := range added {
+		res.Notes = append(res.Notes, fmt.Sprintf("Added the %s option from your file to %d product(s) whose rows had the same options.", name, n))
+	}
+}
+
+// sameOptions reports whether two variants share option values, the case restoreOptions fixes.
+func sameOptions(vs []onboard.Variant) bool {
+	seen := map[string]bool{}
+	for _, v := range vs {
+		k := v.Opt1 + "\x00" + v.Val1 + "\x00" + v.Val2
+		if seen[k] {
+			return true
+		}
+		seen[k] = true
+	}
+	return false
+}
+
 // finish makes missing SKUs from the product code, links stock to them and fixes the order.
 func (m *merger) finish(res *Result, country string) {
+	m.restoreOptions(res)
 	used := map[string]bool{}
 	for _, p := range m.plan.Products {
 		for _, v := range p.Variants {

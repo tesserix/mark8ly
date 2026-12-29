@@ -187,13 +187,16 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
       return n === 1 ? l.replace(/ies$/, "y").replace(/s$/, "") : l;
     };
     const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-    const added = steps.filter((x) => x.created > 0).map((x) => `${x.created} ${label(x.step, x.created)}`);
+    // Stock is set to the file's numbers whether or not the variant had stock, so it is never "added".
+    const set = steps.find((x) => x.step === "stock")?.created ?? 0;
+    const added = steps.filter((x) => x.created > 0 && x.step !== "stock").map((x) => `${x.created} ${label(x.step, x.created)}`);
     const kept = steps.filter((x) => x.already_there > 0).map((x) => `${x.already_there} ${label(x.step, x.already_there)}`);
     return (
       <section className="space-y-4 rounded-lg border border-border-subtle p-5">
         <AIProgress current={3} />
         <h2 className="font-serif text-lg font-medium text-foreground">Your store is set up</h2>
         <p className="text-sm text-foreground">{added.length > 0 ? `Added ${list(added)}.` : "Nothing new to add: everything was already in your store."}</p>
+        {set > 0 && <p className="text-sm text-foreground">Set {set} {label("stock", set)} to the numbers in your file.</p>}
         {kept.length > 0 && <p className="text-sm text-foreground-secondary">Already in your store and kept as it was: {list(kept)}.</p>}
         <p className="text-sm text-foreground-secondary">Next: <Link href="/products" className="text-[color:var(--moss-700)] underline">review your products</Link>, then set up <Link href="/settings/payments" className="text-[color:var(--moss-700)] underline">payments</Link> and <Link href="/settings/shipping" className="text-[color:var(--moss-700)] underline">shipping</Link>.</p>
         {editable && onAgain && (

@@ -14,6 +14,8 @@ type fakeCaller struct {
 	mu    sync.Mutex
 	calls []string
 	have  map[string]string
+	// couponStatus records the status sent with each created coupon.
+	couponStatus []string
 }
 
 func out(s string) (json.RawMessage, error) { return json.RawMessage(s), nil }
@@ -57,6 +59,7 @@ func (f *fakeCaller) Call(_ context.Context, method, rel string, payload any) (j
 		}
 		return out(o + `]}`)
 	case "POST coupons":
+		f.couponStatus = append(f.couponStatus, jsonField(body, "status"))
 		return out(`{"data":{"id":"c1"}}`)
 	case "GET branding":
 		return out(`{"data":{"homepage_content":{"sections":[{"type":"text"}],"hero":{"heading":"old","enabled":false}}}}`)
@@ -252,5 +255,30 @@ func TestApplyKeptProductSkipsItsNewSizesInsteadOfFailing(t *testing.T) {
 	prod := stepNamed(r, "products")
 	if prod.Existing != 1 || len(prod.Skipped) != 1 || !strings.Contains(prod.Skipped[0], "Black Tee") || !strings.Contains(prod.Skipped[0], "TEE-M") {
 		t.Errorf("products step should name the sizes it did not add: %+v", prod)
+	}
+}
+
+// AI setup creates discount codes paused; a staff or CLI import keeps them live.
+func TestApplyPausesDiscountsWhenAsked(t *testing.T) {
+	plan := loadTemplate(t, "mark8ly-onboarding-example.xlsx")
+	if len(plan.Discounts) == 0 {
+		t.Fatal("template has no discounts to test")
+	}
+	live := &fakeCaller{}
+	Apply(context.Background(), live, plan, Options{})
+	for _, s := range live.couponStatus {
+		if s != "" {
+			t.Errorf("default import sent status %q, want none", s)
+		}
+	}
+	held := &fakeCaller{}
+	Apply(context.Background(), held, plan, Options{PauseDiscounts: true})
+	if len(held.couponStatus) != len(plan.Discounts) {
+		t.Fatalf("created %d coupons, want %d", len(held.couponStatus), len(plan.Discounts))
+	}
+	for _, s := range held.couponStatus {
+		if s != "disabled" {
+			t.Errorf("paused import sent status %q, want disabled", s)
+		}
 	}
 }

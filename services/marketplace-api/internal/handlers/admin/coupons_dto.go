@@ -27,6 +27,8 @@ type CreateCouponRequest struct {
 	Stackable    bool             `json:"stackable"`
 	StartsAt     *time.Time       `json:"starts_at"`
 	EndsAt       *time.Time       `json:"ends_at"`
+	// Status "disabled" creates the coupon paused; empty or "active" creates it live.
+	Status string `json:"status" binding:"omitempty,oneof=active disabled"`
 }
 
 // PatchCouponRequest is the JSON body for PATCH /admin/stores/:storeId/coupons/:id.

@@ -105,7 +105,7 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
     const products = ai.plan?.products?.length ?? 0;
     const go = await confirm({
       title: "Create your store?",
-      message: `We add ${products} ${products === 1 ? "product" : "products"} with their categories, stock, warehouses and discounts${adding > 0 ? `, and ${adding} ${adding === 1 ? "page" : "pages"}` : ""}. Anything already in your store is kept, and nothing is added twice.`,
+      message: `We add ${products} ${products === 1 ? "product" : "products"} with their categories, stock, warehouses and discounts (paused)${adding > 0 ? `, and ${adding} ${adding === 1 ? "page" : "pages"}` : ""}. Anything already in your store is kept, and nothing is added twice.`,
       confirmLabel: "Create",
     });
     if (!go) return;
@@ -192,6 +192,7 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
     const added = steps.filter((x) => x.created > 0 && x.step !== "stock").map((x) => `${x.created} ${label(x.step, x.created)}`);
     const kept = steps.filter((x) => x.already_there > 0).map((x) => `${x.already_there} ${label(x.step, x.already_there)}`);
     const notAdded = steps.flatMap((x) => x.skipped ?? []);
+    const paused = steps.find((x) => x.step === "discounts")?.created ?? 0;
     return (
       <section className="space-y-4 rounded-lg border border-border-subtle p-5">
         <AIProgress current={3} />
@@ -201,6 +202,7 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
           {set > 0 && ` Set ${set} ${label("stock", set)} to the numbers in your file.`}
         </p>
         {kept.length > 0 && <p className="text-sm text-foreground-secondary">Already in your store and kept as it was: {list(kept)}.</p>}
+        {paused > 0 && <p className="text-sm text-foreground">Your {paused === 1 ? "discount code is" : `${paused} discount codes are`} paused. Check {paused === 1 ? "it" : "them"}, then turn {paused === 1 ? "it" : "them"} on in <Link href="/marketing/coupons" className="text-[color:var(--moss-700)] underline">Coupons</Link>.</p>}
         {notAdded.length > 0 && (
           <div className="text-sm text-foreground-secondary">
             <p>Not added from your files:</p>

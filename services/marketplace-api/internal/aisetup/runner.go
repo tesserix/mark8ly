@@ -512,7 +512,7 @@ func (r *Runner) create(ctx context.Context, id string) error {
 	// never over the store's own policy unless the seller ticks Replace.
 	final.Policy = ""
 	c := r.callers(*req)
-	report := onboard.Apply(ctx, c, &final, onboard.Options{Images: newPhotoFS(ctx, r, req.AI.Photos, keys)})
+	report := onboard.Apply(ctx, c, &final, onboard.Options{Images: newPhotoFS(ctx, r, req.AI.Photos, keys), PauseDiscounts: true})
 	if st.Pages != nil && len(st.Pages.Pages) > 0 && report.Failed == 0 {
 		for _, step := range applyPages(ctx, c, st.Pages) {
 			report.Steps = append(report.Steps, &step)

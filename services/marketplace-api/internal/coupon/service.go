@@ -59,6 +59,8 @@ type CreateInput struct {
 	Stackable    bool
 	StartsAt     *time.Time
 	EndsAt       *time.Time
+	// Paused creates the coupon disabled; the owner turns it on later.
+	Paused bool
 }
 
 // Create validates and persists a new coupon.
@@ -105,6 +107,9 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Coupon, error) {
 		UsageCount:   0,
 		CreatedAt:    now,
 		UpdatedAt:    now,
+	}
+	if in.Paused {
+		c.Status = CouponStatusDisabled
 	}
 
 	if err := s.repo.Create(ctx, s.db, c); err != nil {

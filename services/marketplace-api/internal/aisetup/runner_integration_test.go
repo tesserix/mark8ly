@@ -185,6 +185,36 @@ func TestStartRateLimited(t *testing.T) {
 	require.True(t, errors.Is(err, &apperrors.Error{Code: apperrors.CodeRateLimited}), "fourth run in a day: %v", err)
 }
 
+// Archiving a store and opening another must not reset the AI budget: runs are capped per tenant too.
+func TestStartRateLimitedPerTenant(t *testing.T) {
+	ctx, req, repo, r, _, _ := setup(t)
+	db := testdb.NewDB(t)
+	now := time.Now().UTC()
+	stores := []string{}
+	for range (assistedonboarding.MaxTenantAIRunsPerDay + assistedonboarding.MaxAIRunsPerDay - 1) / assistedonboarding.MaxAIRunsPerDay {
+		storeID := uuid.NewString()
+		testdb.SeedStore(t, db, uuid.MustParse(req.TenantID), uuid.MustParse(storeID))
+		t.Cleanup(func() { db.Exec(`DELETE FROM assisted_onboarding_requests WHERE store_id = ?`, storeID) })
+		stores = append(stores, storeID)
+	}
+	for i := range assistedonboarding.MaxTenantAIRunsPerDay {
+		d, err := repo.GetOrCreateDraft(ctx, req.TenantID, stores[i/assistedonboarding.MaxAIRunsPerDay], "u")
+		require.NoError(t, err)
+		ok, err := repo.StartAI(ctx, *d, "u", now, assistedonboarding.AIState{})
+		require.NoError(t, err)
+		require.True(t, ok)
+		ok, err = repo.UpdateAI(ctx, d.ID, []string{assistedonboarding.StatusReading}, assistedonboarding.StatusCompleted, d.AI)
+		require.NoError(t, err)
+		require.True(t, ok)
+	}
+	require.NoError(t, repo.UpsertFile(ctx, &assistedonboarding.File{RequestID: req.ID, RelativePath: "data/p.csv", ContentType: "text/csv", StorageKey: "k"}))
+	files, _ := repo.ListFiles(ctx, req.ID)
+	_, err := repo.MarkUploaded(ctx, req.ID, files[0].ID, 10, assistedonboarding.MaxTotalBytes)
+	require.NoError(t, err)
+	_, err = r.Start(ctx, req.TenantID, req.StoreID, "u", true, assistedonboarding.About{})
+	require.True(t, errors.Is(err, &apperrors.Error{Code: apperrors.CodeRateLimited}), "a fresh store of a tenant over its daily runs: %v", err)
+}
+
 func TestCreateLeavesReturnPolicyToPagesStep(t *testing.T) {
 	ctx, req, repo, r, s, _ := setup(t)
 	readyToCheck(t, ctx, repo, req)

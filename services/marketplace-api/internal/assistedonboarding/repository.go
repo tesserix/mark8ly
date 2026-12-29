@@ -47,6 +47,8 @@ type Repository interface {
 	UpdateAI(ctx context.Context, id string, from []string, to string, st AIState) (bool, error)
 	// CountAIRuns counts AI runs (and retries of failed runs) started for the store since the given time.
 	CountAIRuns(ctx context.Context, storeID string, since time.Time) (int64, error)
+	// CountTenantAIRuns is CountAIRuns across every store of the tenant.
+	CountTenantAIRuns(ctx context.Context, tenantID string, since time.Time) (int64, error)
 	// ToStaff turns an open AI run into a staff request; ErrAlreadyAsked if the store already asked once.
 	ToStaff(ctx context.Context, id string, from []string, note, consentBy string, at time.Time) (bool, error)
 	// IdleAIRuns lists AI runs in one of the statuses, untouched since before the given time.
@@ -308,8 +310,11 @@ func (r *gormRepository) MarkPurged(ctx context.Context, requestID string, at ti
 		if err := tx.Where("request_id = ?", requestID).Delete(&File{}).Error; err != nil {
 			return err
 		}
+		// Keep only what the daily limit, the staff cost view and the Done screen read; drop file-derived text.
+		keep := gorm.Expr(`CASE WHEN ai_state IS NULL THEN NULL ELSE jsonb_strip_nulls(jsonb_build_object(
+			'usage', ai_state->'usage', 'retries', ai_state->'retries', 'report', ai_state->'report')) END`)
 		return tx.Model(&Request{}).Where("id = ?", requestID).
-			Updates(map[string]any{"purged_at": at, "updated_at": at}).Error
+			Updates(map[string]any{"purged_at": at, "updated_at": at, "ai_state": keep}).Error
 	})
 }
 
@@ -403,6 +408,16 @@ func (r *gormRepository) CountAIRuns(ctx context.Context, storeID string, since 
 		FROM assisted_onboarding_requests WHERE store_id = ? AND kind = ? AND requested_at >= ?`, storeID, KindAI, since).Scan(&n).Error
 	if err != nil {
 		return 0, fmt.Errorf("assistedonboarding: count ai runs: %w", err)
+	}
+	return n, nil
+}
+
+func (r *gormRepository) CountTenantAIRuns(ctx context.Context, tenantID string, since time.Time) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Raw(`SELECT COALESCE(SUM(1 + COALESCE((ai_state->>'retries')::int, 0)), 0)
+		FROM assisted_onboarding_requests WHERE tenant_id = ? AND kind = ? AND requested_at >= ?`, tenantID, KindAI, since).Scan(&n).Error
+	if err != nil {
+		return 0, fmt.Errorf("assistedonboarding: count tenant ai runs: %w", err)
 	}
 	return n, nil
 }

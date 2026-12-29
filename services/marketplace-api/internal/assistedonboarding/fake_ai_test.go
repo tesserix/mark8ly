@@ -40,6 +40,10 @@ func (r *fakeRepo) CountAIRuns(context.Context, string, time.Time) (int64, error
 	return int64(r.aiRuns), nil
 }
 
+func (r *fakeRepo) CountTenantAIRuns(context.Context, string, time.Time) (int64, error) {
+	return int64(r.aiRuns), nil
+}
+
 func (r *fakeRepo) ToStaff(_ context.Context, id string, from []string, note, by string, at time.Time) (bool, error) {
 	if r.askedPerson {
 		return false, ErrAlreadyAsked

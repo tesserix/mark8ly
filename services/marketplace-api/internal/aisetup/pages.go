@@ -111,7 +111,7 @@ func Draft(ctx context.Context, ai JSONer, in DraftInput) (*assistedonboarding.P
 		}
 		data += "\nProducts: " + strconv.Itoa(len(in.Plan.Products)) + "\n"
 	}
-	b.WriteString("\n<data>\n" + cut(data, maxPromptText) + "\n</data>")
+	b.WriteString("\n<data>\n" + cut(untag(data), maxPromptText) + "\n</data>")
 
 	type pageOut struct {
 		Pages []struct{ Slug, Title, Body string } `json:"pages"`
@@ -182,7 +182,7 @@ func productSEO(ctx context.Context, ai JSONer, plan *onboard.Plan) map[string]a
 		b.WriteString("<data>\n")
 		for _, p := range plan.Products[i:end] {
 			known[p.Code] = true
-			b.WriteString("code=" + p.Code + " | name=" + p.Title + " | category=" + cats[p.Category] + " | " + cut(strings.ReplaceAll(p.Description, "\n", " "), 300) + "\n")
+			b.WriteString(untag("code="+p.Code+" | name="+p.Title+" | category="+cats[p.Category]+" | "+cut(strings.ReplaceAll(p.Description, "\n", " "), 300)) + "\n")
 		}
 		b.WriteString("</data>")
 		var out struct {

@@ -12,6 +12,9 @@ import (
 const (
 	maxWorkbookBytes = 25 << 20
 	maxPartBytes     = 64 << 20
+	// A crafted workbook can list many tabs over one huge sheet; cap the work per workbook.
+	maxSheets = 20
+	maxCells  = 2_000_000
 )
 
 // workbook is a read-only view of an .xlsx: sheet name to rows of text cells.
@@ -115,15 +118,29 @@ func openZip(zr *zip.Reader) (*Workbook, error) {
 		target[r.ID] = t
 	}
 
+	if len(book.Sheets) > maxSheets {
+		return nil, &Error{Code: "invalid_workbook", Message: "workbook has more than 20 tabs"}
+	}
 	wb := &Workbook{sheets: map[string][][]string{}}
+	cells := 0
+	parsed := map[string][][]string{} // tabs pointing at one sheet part are parsed once
 	for _, s := range book.Sheets {
-		raw, err := get(target[s.ID])
-		if err != nil {
-			return nil, err
+		rows, seen := parsed[target[s.ID]]
+		if !seen {
+			raw, err := get(target[s.ID])
+			if err != nil {
+				return nil, err
+			}
+			if rows, err = parseSheet(raw, shared); err != nil {
+				return nil, err
+			}
+			parsed[target[s.ID]] = rows
 		}
-		rows, err := parseSheet(raw, shared)
-		if err != nil {
-			return nil, err
+		for _, r := range rows {
+			cells += len(r)
+		}
+		if cells > maxCells {
+			return nil, &Error{Code: "invalid_workbook", Message: "workbook has too many cells"}
 		}
 		wb.order = append(wb.order, s.Name)
 		wb.sheets[s.Name] = rows

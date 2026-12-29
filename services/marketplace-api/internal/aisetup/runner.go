@@ -163,6 +163,12 @@ func (r *Runner) Start(ctx context.Context, tenantID, storeID, userID string, co
 	if n >= assistedonboarding.MaxAIRunsPerDay {
 		return nil, apperrors.New(apperrors.CodeRateLimited, "you can start 3 AI setups a day; try again tomorrow or ask a person")
 	}
+	if n, err = r.repo.CountTenantAIRuns(ctx, tenantID, r.now().Add(-24*time.Hour)); err != nil {
+		return nil, err
+	}
+	if n >= assistedonboarding.MaxTenantAIRunsPerDay {
+		return nil, apperrors.New(apperrors.CodeRateLimited, "your account has used today's AI setups; try again tomorrow or ask a person")
+	}
 	st := assistedonboarding.AIState{About: about, Progress: ProgressReading}
 	if req.Status == assistedonboarding.StatusFailed {
 		st.Retries, st.Usage = req.AI.Retries+1, req.AI.Usage // a retry is billed too; keep the spend
@@ -407,8 +413,8 @@ func (r *Runner) SavePlan(ctx context.Context, tenantID, storeID string, p onboa
 		return nil, err
 	}
 	p.Issues, p.Warnings = nil, nil
-	if len(p.Products) > assistedonboarding.MaxProducts {
-		return nil, apperrors.ValidationFailed("products", "one setup imports up to 500 products")
+	if field, msg := planTooBig(p); field != "" {
+		return nil, apperrors.ValidationFailed(field, msg)
 	}
 	checked := check(p)
 	st := req.AI

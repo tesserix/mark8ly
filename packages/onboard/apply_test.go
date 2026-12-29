@@ -232,3 +232,25 @@ func TestApplyReusesACategoryWithTheSameName(t *testing.T) {
 		t.Errorf("scarfs maps to %q, want the store's category 9", got)
 	}
 }
+
+// A product already in the store is kept as it was. Its new sizes, their stock and its photos are not
+// added, and that is reported as skipped with a reason: not a failure that "Create again" could fix.
+func TestApplyKeptProductSkipsItsNewSizesInsteadOfFailing(t *testing.T) {
+	plan := &Plan{
+		Warehouses: []Warehouse{{Name: "Main"}},
+		Products:   []Product{{Code: "black-tee", Title: "Black Tee", Status: "active", Variants: []Variant{{SKU: "TEE-M", Price: "20"}, {SKU: "TEE-L", Price: "20"}}}},
+		Stock:      []StockLine{{SKU: "TEE-M", Warehouse: "Main", Qty: 5}, {SKU: "TEE-L", Warehouse: "Main", Qty: 5}},
+	}
+	f := &fakeCaller{have: map[string]string{
+		"GET warehouses": `{"data":[{"id":"w1","name":"Main"}]}`,
+		"GET products":   `{"data":[{"id":"p1","handle":"black-tee","variants":[{"id":"v1","sku":"OLD-1"}]}]}`,
+	}}
+	r := Apply(context.Background(), f, plan, Options{})
+	if r.Failed != 0 {
+		t.Fatalf("kept product's new sizes counted as failures: %+v", stepNamed(r, "stock"))
+	}
+	prod := stepNamed(r, "products")
+	if prod.Existing != 1 || len(prod.Skipped) != 1 || !strings.Contains(prod.Skipped[0], "Black Tee") || !strings.Contains(prod.Skipped[0], "TEE-M") {
+		t.Errorf("products step should name the sizes it did not add: %+v", prod)
+	}
+}

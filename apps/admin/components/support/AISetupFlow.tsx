@@ -195,8 +195,10 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
       <section className="space-y-4 rounded-lg border border-border-subtle p-5">
         <AIProgress current={3} />
         <h2 className="font-serif text-lg font-medium text-foreground">Your store is set up</h2>
-        <p className="text-sm text-foreground">{added.length > 0 ? `Added ${list(added)}.` : "Nothing new to add: everything was already in your store."}</p>
-        {set > 0 && <p className="text-sm text-foreground">Set {set} {label("stock", set)} to the numbers in your file.</p>}
+        <p className="text-sm text-foreground">
+          {added.length > 0 ? `Added ${list(added)}.` : set > 0 ? "Nothing new to add." : "Nothing new to add: everything was already in your store."}
+          {set > 0 && ` Set ${set} ${label("stock", set)} to the numbers in your file.`}
+        </p>
         {kept.length > 0 && <p className="text-sm text-foreground-secondary">Already in your store and kept as it was: {list(kept)}.</p>}
         <p className="text-sm text-foreground-secondary">Next: <Link href="/products" className="text-[color:var(--moss-700)] underline">review your products</Link>, then set up <Link href="/settings/payments" className="text-[color:var(--moss-700)] underline">payments</Link> and <Link href="/settings/shipping" className="text-[color:var(--moss-700)] underline">shipping</Link>.</p>
         {editable && onAgain && (

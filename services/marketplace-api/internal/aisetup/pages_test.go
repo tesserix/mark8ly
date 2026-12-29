@@ -212,3 +212,20 @@ func TestApprovedPageNeedsPlaceholdersFilled(t *testing.T) {
 		t.Errorf("unfilledPages = %v", got)
 	}
 }
+
+// The model leaves the product count as a blank even though the data has it; we fill it.
+func TestFillKnownBlanks(t *testing.T) {
+	plan := &onboard.Plan{Products: make([]onboard.Product, 100)}
+	for in, want := range map[string]string{
+		"We offer [number of products] products.":                                              "We offer 100 products.",
+		"Over [Number of Products] items, [product count] in all, [total number of products]!": "Over 100 items, 100 in all, 100!",
+		"Returns within [number of days for returns].":                                         "Returns within [number of days for returns].",
+	} {
+		if got := fillKnownBlanks(in, plan); got != want {
+			t.Errorf("fillKnownBlanks(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := fillKnownBlanks("[number of products]", nil); got != "[number of products]" {
+		t.Errorf("no plan: got %q", got)
+	}
+}

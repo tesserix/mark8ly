@@ -187,7 +187,7 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
               {grouped.map(([text, n]) => <li key={text}>{text}{n > 1 ? ` (${n} lines)` : ""}</li>)}
             </ul>
           )}
-          {!all && flagged.size > 0 && <div className="overflow-x-auto">{productTable(ordered.filter((p) => flagged.has(p.code)))}</div>}
+          {!all && flagged.size > 0 && <div className="relative overflow-x-auto">{productTable(ordered.filter((p) => flagged.has(p.code)))}</div>}
           {!all && grouped.length > 0 && <p className="text-sm text-foreground-secondary">Fix these under See everything.</p>}
         </section>
       )}
@@ -215,7 +215,7 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
         ))}
       </nav>
 
-      <div role="tabpanel" className="overflow-x-auto">
+      <div role="tabpanel" className="relative overflow-x-auto">
         {tab === "products" && productTable(ordered)}
 
         {tab === "categories" && (

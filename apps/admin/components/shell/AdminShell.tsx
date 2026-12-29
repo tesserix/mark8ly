@@ -207,7 +207,7 @@ function AdminShellFrame({
           topbar and <main>, so page content can dock beneath the sticky
           topbar without hardcoding its height. The topbar consumes it too,
           which is what keeps the two from drifting apart. */}
-      <SidebarInset className="relative bg-background [--admin-topbar-h:4.5rem]">
+      <SidebarInset className="relative min-w-0 bg-background [--admin-topbar-h:4.5rem]">
         <header className="sticky top-0 z-30 border-b border-border-subtle bg-background">
           <button
             type="button"

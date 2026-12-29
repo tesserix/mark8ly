@@ -212,3 +212,23 @@ func TestStorefrontImageInsideFolderUploads(t *testing.T) {
 		t.Errorf("uploads = %v, report %+v", u, stepNamed(r, "storefront"))
 	}
 }
+
+// A category the store already has under the same name is reused, even when the plan's code differs.
+func TestApplyReusesACategoryWithTheSameName(t *testing.T) {
+	plan := &Plan{Categories: []Category{{Code: "scarfs", Name: "Scarves"}}}
+	f := &fakeCaller{have: map[string]string{"GET categories": `{"data":[{"id":"9","slug":"scarves","name":"Scarves "}]}`}}
+	r := Apply(context.Background(), f, plan, Options{})
+	for _, c := range f.calls {
+		if c == "POST categories" {
+			t.Fatal("created a second Scarves category")
+		}
+	}
+	for _, s := range r.Steps {
+		if s.Step == "categories" && s.Existing != 1 {
+			t.Errorf("categories step = %+v, want 1 already there", s)
+		}
+	}
+	if got := (&applier{ctx: context.Background(), c: f, plan: plan}).categories()["scarfs"]; got != "9" {
+		t.Errorf("scarfs maps to %q, want the store's category 9", got)
+	}
+}

@@ -113,7 +113,7 @@ Rules:
 - sku: copy it exactly; "" if the row has none. price, compare_at, cost: copy the number from the row without currency symbols.
 - status: "active", or "draft" when the row says draft, archived or unpublished.
 - Categories: from the product type, collection or category columns. Merge near-duplicates (e.g. "Hat" and "Hats") and say so in notes. Category codes follow the product code rules.
-- Stock: one line per variant and location with the quantity from the row; sku may be "" when the variant has no SKU (the row number links it). If there are quantities but no locations, use warehouse "Main warehouse" and add a note.
+- Stock: one line per variant and location with the quantity from the row; sku may be "" when the variant has no SKU (the row number links it). If there are quantities but no locations, use warehouse "Main warehouse"; do not write a note about it (we tell the seller once).
 - Warehouses: only real locations with an address in the files.
 - Discounts: type "percentage" or "fixed amount"; applies "everything", "category" or "product" with target the category or product code.
 - return_policy: a return or refund policy text found in the files, copied as written, else "".
@@ -304,12 +304,13 @@ type merger struct {
 	discSeen map[string]bool
 	stockAt  map[string]bool
 	rowSKU   map[string][2]int // "S1:5" → product and variant index from that row
-	pending  []aiStock         // stock lines whose SKU is filled in from the row once SKUs exist
+	noteSeen map[string]bool
+	pending  []aiStock // stock lines whose SKU is filled in from the row once SKUs exist
 }
 
 func newMerger() *merger {
 	return &merger{prodAt: map[string]int{}, catSeen: map[string]bool{}, whSeen: map[string]bool{}, discSeen: map[string]bool{},
-		stockAt: map[string]bool{}, rowSKU: map[string][2]int{}}
+		stockAt: map[string]bool{}, rowSKU: map[string][2]int{}, noteSeen: map[string]bool{}}
 }
 
 func (m *merger) add(c aiChunk, files []SheetFile, byLabel map[string]int, res *Result) {
@@ -395,7 +396,13 @@ func (m *merger) add(c aiChunk, files []SheetFile, byLabel map[string]int, res *
 	if m.plan.Policy == "" {
 		m.plan.Policy = strings.TrimSpace(c.ReturnPolicy)
 	}
-	res.Notes = append(res.Notes, c.Notes...)
+	for _, n := range c.Notes {
+		// Every part repeats its tidy-ups, and the warehouse fallback in its own words; the seller hears each once.
+		if k := strings.ToLower(strings.TrimSpace(n)); k != "" && !m.noteSeen[k] && !strings.Contains(k, "main warehouse") {
+			m.noteSeen[k] = true
+			res.Notes = append(res.Notes, n)
+		}
+	}
 	res.NotImported = append(res.NotImported, c.NotImported...)
 }
 

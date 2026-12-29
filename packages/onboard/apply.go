@@ -190,11 +190,19 @@ func (a *applier) categories() map[string]string {
 		res.Failed = append(res.Failed, "cannot list categories: "+err.Error())
 		return ids
 	}
+	byName := map[string]string{}
 	for _, c := range decodeAll[idName](rows) {
 		ids[c.Slug] = c.ID
+		byName[strings.ToLower(strings.TrimSpace(c.Name))] = c.ID
 	}
 	for _, c := range categoryOrder(a.plan.Categories) {
 		if _, ok := ids[c.Code]; ok {
+			res.Existing++
+			continue
+		}
+		// Same name under another code (AI wrote "scarfs" for the store's "scarves"): reuse it, never a second "Scarves".
+		if id, ok := byName[strings.ToLower(strings.TrimSpace(c.Name))]; ok {
+			ids[c.Code] = id
 			res.Existing++
 			continue
 		}

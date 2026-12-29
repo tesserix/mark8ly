@@ -248,6 +248,29 @@ describe("AI setup", () => {
     expect(screen.getByRole("link", { name: "payments" })).toHaveAttribute("href", "/settings/payments");
   });
 
+  it("warns about discount codes on Check and says they will be paused", async () => {
+    const withCodes: SetupPlan = { ...plan, discounts: [
+      { code: "FREE100", type: "percentage", applies: "all", value: "100" },
+      { code: "TAKE20", type: "fixed amount", applies: "all", value: "20" },
+      { code: "SUMMER10", type: "percentage", applies: "all", value: "10", ends: "2027-03-01" },
+    ] };
+    stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: withCodes } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    const box = await screen.findByRole("region", { name: "Discount codes" });
+    expect(box).toHaveTextContent("3 discount codes found. We add them paused: none work until you turn them on in Coupons.");
+    expect(within(box).getByText(/FREE100/)).toHaveTextContent("FREE100: 100% off, on everything, no end date or use limit");
+    // 20 off is more than the cheapest product (10).
+    expect(within(box).getByText(/TAKE20/)).toHaveTextContent("TAKE20: 20 off, as much as a product costs, on everything, no end date or use limit");
+    expect(within(box).queryByText(/SUMMER10/)).toBeNull();
+  });
+
+  it("says added discount codes are paused when done", async () => {
+    stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report: { Failed: 0, Steps: [{ step: "discounts", created: 2, already_there: 0 }] } } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    expect(await screen.findByText(/Your 2 discount codes are paused/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Coupons" })).toHaveAttribute("href", "/marketing/coupons");
+  });
+
   it("after a finished run the seller can add more from new files", async () => {
     stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report: { Failed: 0, Steps: [{ step: "products", created: 2, already_there: 0 }] } } }));
     render(<AssistedSetupClient storeId="s1" editable />);

@@ -731,6 +731,12 @@
         "type": "*time.Time",
         "required": false,
         "validation": ""
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "validation": "omitempty,oneof=active disabled"
       }
     ]
   },
@@ -2059,7 +2065,7 @@
     ]
   },
   "PatchCouponRequest": {
-    "source": "services/marketplace-api/internal/handlers/admin/coupons_dto.go:33",
+    "source": "services/marketplace-api/internal/handlers/admin/coupons_dto.go:35",
     "fields": [
       {
         "name": "title",

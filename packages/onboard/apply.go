@@ -24,6 +24,8 @@ type Caller interface {
 type Options struct {
 	Images fs.FS
 	DryRun bool
+	// PauseDiscounts creates discount codes disabled, so codes read by AI never go live unchecked.
+	PauseDiscounts bool
 }
 
 // Report is the outcome of an Apply run.
@@ -43,14 +45,15 @@ type StepResult struct {
 }
 
 type applier struct {
-	ctx        context.Context
-	c          Caller
-	images     fs.FS
-	dry        bool
-	plan       *Plan
-	steps      []*StepResult
-	mu         sync.Mutex
-	skuProduct map[string]string
+	ctx            context.Context
+	c              Caller
+	images         fs.FS
+	dry            bool
+	pauseDiscounts bool
+	plan           *Plan
+	steps          []*StepResult
+	mu             sync.Mutex
+	skuProduct     map[string]string
 	// keptSKUs are plan SKUs of products already in the store, which are kept as they were.
 	keptSKUs map[string]bool
 }
@@ -132,7 +135,7 @@ func idOf(raw []byte) string {
 // images), stock, discounts, then return policy and storefront settings in one branding update.
 // Anything already in the store is skipped, so a re-run only adds what is missing.
 func Apply(ctx context.Context, c Caller, p *Plan, opt Options) Report {
-	a := &applier{ctx: ctx, c: c, images: opt.Images, dry: opt.DryRun, plan: p}
+	a := &applier{ctx: ctx, c: c, images: opt.Images, dry: opt.DryRun, pauseDiscounts: opt.PauseDiscounts, plan: p}
 	whIDs := a.warehouses()
 	catIDs := a.categories()
 	skuIDs := a.products(catIDs)
@@ -511,6 +514,9 @@ func (a *applier) discounts(catIDs map[string]string) {
 		}
 		if d.Ends != "" {
 			body["ends_at"] = d.Ends + "T23:59:59Z"
+		}
+		if a.pauseDiscounts {
+			body["status"] = "disabled"
 		}
 		if _, err := a.call("POST", "coupons", body); err != nil {
 			res.Failed = append(res.Failed, d.Code+": "+err.Error())

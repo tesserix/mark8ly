@@ -115,6 +115,7 @@ func (h *CouponHandler) Create(c *gin.Context) {
 		Stackable:    req.Stackable,
 		StartsAt:     req.StartsAt,
 		EndsAt:       req.EndsAt,
+		Paused:       req.Status == string(coupon.CouponStatusDisabled),
 	}
 
 	created, err := h.svc.Create(c.Request.Context(), in)
@@ -128,9 +129,10 @@ func (h *CouponHandler) Create(c *gin.Context) {
 		ResourceType: "coupon",
 		ResourceID:   created.ID.String(),
 		Metadata: map[string]any{
-			"code":  created.Code,
-			"type":  created.Type,
-			"value": created.Value,
+			"code":   created.Code,
+			"type":   created.Type,
+			"value":  created.Value,
+			"status": created.Status,
 		},
 	})
 	c.JSON(http.StatusCreated, gin.H{"data": toAdminCouponResponse(created)})

@@ -3,13 +3,25 @@
 import { useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@tesserix/web";
 
-import type { AIState, PlanIssue, PlanProduct, PlanWarehouse, SetupPlan } from "@/lib/assistedOnboarding";
+import type { AIState, PlanDiscount, PlanIssue, PlanProduct, PlanWarehouse, SetupPlan } from "@/lib/assistedOnboarding";
 
 type Tab = "products" | "categories" | "stock" | "warehouses" | "discounts" | "not_imported";
 
 const NO_CATEGORY = "__none__";
 
 const list = <T,>(v: T[] | null | undefined): T[] => v ?? [];
+
+/** Why a discount code read from a file deserves a closer look; empty when it looks ordinary. */
+export function discountRisks(d: PlanDiscount, cheapest: number): string[] {
+  const type = d.type.replace(" ", "_");
+  const value = Number(d.value);
+  const big =
+    type === "percentage" ? (value >= 50 ? `${d.value}% off` : "")
+    : type === "free_shipping" ? (d.applies === "all" || !d.applies ? "free shipping" : "")
+    : cheapest > 0 && value >= cheapest ? `${d.value} off, as much as a product costs` : "";
+  if (!big) return [];
+  return [big, ...(d.applies === "all" || !d.applies ? ["on everything"] : []), ...(!d.ends && !d.limit ? ["no end date or use limit"] : [])];
+}
 
 /** Issues that belong to a product: by code, or by one of its SKUs. */
 function issuesFor(p: PlanProduct, issues: PlanIssue[]): PlanIssue[] {
@@ -169,6 +181,23 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
           </li>
         ))}
       </ul>
+
+      {list(plan.discounts).length > 0 && (() => {
+        const prices = products.flatMap((p) => p.variants.map((v) => Number(v.price))).filter((n) => n > 0);
+        const cheapest = prices.length > 0 ? Math.min(...prices) : 0;
+        const codes = list(plan.discounts);
+        const risky = codes.map((d) => [d.code, discountRisks(d, cheapest)] as const).filter(([, r]) => r.length > 0);
+        return (
+          <section aria-label="Discount codes" className="space-y-1 rounded-lg border border-border-subtle p-4 text-sm">
+            <p className="text-foreground">{codes.length} discount {codes.length === 1 ? "code" : "codes"} found. We add them paused: none work until you turn them on in Coupons.</p>
+            {risky.length > 0 && (
+              <ul className="space-y-1 text-[color:var(--danger)]">
+                {risky.map(([code, r]) => <li key={code}>{code}: {r.join(", ")}</li>)}
+              </ul>
+            )}
+          </section>
+        );
+      })()}
 
       {all && list(ai.notes).length > 0 && (
         <ul className="space-y-1 rounded-lg border border-border-subtle bg-[color:var(--moss-700)]/5 p-4 text-sm text-foreground-secondary">

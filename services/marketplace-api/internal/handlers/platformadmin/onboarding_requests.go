@@ -23,6 +23,8 @@ type OnboardingRequestService interface {
 	Detail(ctx context.Context, id string) (*assistedonboarding.View, *assistedonboarding.StoreInfo, error)
 	DownloadURL(ctx context.Context, requestID, fileID string) (*assistedonboarding.Download, error)
 	SetStatus(ctx context.Context, id, to, staffNote, assignee string) (*assistedonboarding.Request, error)
+	AIRunsLeft(ctx context.Context, storeID string) (int, error)
+	GrantAIRuns(ctx context.Context, requestID string, runs int, by, note string) (*assistedonboarding.Request, int, error)
 }
 
 // OnboardingRequestsHandler serves the console's assisted-onboarding queue.
@@ -46,6 +48,7 @@ func (h *OnboardingRequestsHandler) Register(g *gin.RouterGroup) {
 	}
 	g.GET("/admin/onboarding-requests/:id/files/:fileId/download", h.Download)
 	g.POST("/admin/onboarding-requests/:id/status", h.SetStatus)
+	g.POST("/admin/onboarding-requests/:id/ai-runs", h.GrantAIRuns)
 }
 
 type onboardingRequestRow struct {
@@ -120,8 +123,14 @@ func (h *OnboardingRequestsHandler) Get(c *gin.Context) {
 			SizeBytes: f.SizeBytes, Uploaded: f.UploadedAt != nil})
 	}
 	r := v.Request
+	left, err := h.svc.AIRunsLeft(c.Request.Context(), r.StoreID)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
-		"id": r.ID, "tenant_id": r.TenantID, "store_id": r.StoreID, "status": r.Status,
+		"ai_runs_left": left,
+		"id":           r.ID, "tenant_id": r.TenantID, "store_id": r.StoreID, "status": r.Status,
 		"store_name": info.Name, "store_slug": info.Slug, "country_code": info.CountryCode,
 		"merchant_note": r.MerchantNote, "staff_note": r.StaffNote, "assignee": r.Assignee,
 		"template_version": r.TemplateVersion, "consent_at": rfc3339(r.ConsentAt), "consent_by": r.ConsentBy,
@@ -191,6 +200,31 @@ func (h *OnboardingRequestsHandler) SetStatus(c *gin.Context) {
 		slog.Error("assisted onboarding status audit failed", "request_id", req.ID)
 	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{"id": req.ID, "status": req.Status}})
+}
+
+type grantAIRunsBody struct {
+	Runs int    `json:"runs" binding:"required"`
+	Note string `json:"note"`
+}
+
+// GrantAIRuns handles POST /admin/onboarding-requests/:id/ai-runs: more AI runs for the request's store.
+func (h *OnboardingRequestsHandler) GrantAIRuns(c *gin.Context) {
+	var body grantAIRunsBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request", "message": "runs is required"})
+		return
+	}
+	by := c.GetString(CtxOperatorID)
+	req, left, err := h.svc.GrantAIRuns(c.Request.Context(), c.Param("id"), body.Runs, by, body.Note)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	if err := h.audit(c, *req, "assisted_onboarding.ai_runs_granted", map[string]any{"runs": body.Runs, "note": body.Note}); err != nil {
+		// The grant already committed. Do not invite the operator to repeat it.
+		slog.Error("assisted onboarding ai runs audit failed", "request_id", req.ID)
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"id": req.ID, "ai_runs_left": left}})
 }
 
 func (h *OnboardingRequestsHandler) audit(c *gin.Context, r assistedonboarding.Request, action string, meta map[string]any) error {

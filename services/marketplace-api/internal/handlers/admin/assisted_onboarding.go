@@ -42,8 +42,10 @@ type assistedRequestResponse struct {
 	ID     string `json:"id,omitempty"`
 	Status string `json:"status"`
 	// Kind is "ai" (the seller runs it) or "staff" (our team does it); AIEnabled says whether AI setup can start.
-	Kind        string                      `json:"kind,omitempty"`
-	AIEnabled   bool                        `json:"ai_enabled"`
+	Kind      string `json:"kind,omitempty"`
+	AIEnabled bool   `json:"ai_enabled"`
+	// AIRunsLeft is how many more AI runs the store can use (a run counts once it reaches Check).
+	AIRunsLeft  *int                        `json:"ai_runs_left,omitempty"`
 	AI          *assistedonboarding.AIState `json:"ai,omitempty"`
 	Note        string                      `json:"note"`
 	RequestedAt *time.Time                  `json:"requested_at,omitempty"`
@@ -94,13 +96,22 @@ func (h *AssistedOnboardingHandler) Get(c *gin.Context) {
 		RespondErr(c, err, h.logger)
 		return
 	}
+	var out assistedRequestResponse
 	if v.Request == nil || v.Request.TenantID != c.GetString("tenant_id") {
-		c.JSON(http.StatusOK, gin.H{"data": assistedRequestResponse{Status: "none", AIEnabled: h.ai.Enabled(), Files: []assistedFileResponse{},
-			ChangeRequests: []assistedonboarding.ChangeRequest{}, ChangeRoundsAllowed: assistedonboarding.MaxChangeRounds}})
-		return
+		out = assistedRequestResponse{Status: "none", Files: []assistedFileResponse{},
+			ChangeRequests: []assistedonboarding.ChangeRequest{}, ChangeRoundsAllowed: assistedonboarding.MaxChangeRounds}
+	} else {
+		out = toAssistedRequest(v.Request, v.Files)
 	}
-	out := toAssistedRequest(v.Request, v.Files)
 	out.AIEnabled = h.ai.Enabled()
+	if out.AIEnabled {
+		left, err := h.ai.RunsLeft(c.Request.Context(), c.Param("storeId"))
+		if err != nil {
+			RespondErr(c, err, h.logger)
+			return
+		}
+		out.AIRunsLeft = &left
+	}
 	c.JSON(http.StatusOK, gin.H{"data": out})
 }
 

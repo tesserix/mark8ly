@@ -119,8 +119,8 @@ func TestAllWriteRoutesDeclareACapability(t *testing.T) {
 	// loop above would just see fewer routes and pass on the ones it never
 	// saw, exactly the vacuous-pass hazard this file's doc comments warn
 	// about.
-	require.Equal(t, 12, writeRouteCount,
-		"expected exactly the 12 known write routes to be mounted; got %d — "+
+	require.Equal(t, 13, writeRouteCount,
+		"expected exactly the 13 known write routes to be mounted; got %d — "+
 			"either allWriteRoutesDeps is missing a dependency, or a new "+
 			"write route was added and this test's expected count needs "+
 			"updating alongside its capability declaration in "+

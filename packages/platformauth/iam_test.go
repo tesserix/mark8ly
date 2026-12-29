@@ -331,6 +331,7 @@ func TestDevelopmentOnboardingIsolation(t *testing.T) {
 	g.GET("/admin/onboarding-requests/ai-usage", ok)
 	g.GET("/admin/onboarding-requests/:id/files/:fileId/download", ok)
 	g.POST("/admin/onboarding-requests/:id/status", ok)
+	g.POST("/admin/onboarding-requests/:id/ai-runs", ok)
 	for _, tc := range []struct {
 		method, path, cap string
 		roles             []string
@@ -344,6 +345,8 @@ func TestDevelopmentOnboardingIsolation(t *testing.T) {
 		{"POST", "/admin/onboarding-requests/x/status", "support", []string{"platform", "support"}, false},
 		{"GET", "/admin/onboarding-requests/x/files/y/download", "respond", []string{"platform", "respond"}, true},
 		{"POST", "/admin/onboarding-requests/x/status", "respond", []string{"platform", "respond"}, true},
+		{"POST", "/admin/onboarding-requests/x/ai-runs", "respond", []string{"platform", "respond"}, true},
+		{"POST", "/admin/onboarding-requests/x/ai-runs", "support", []string{"platform", "support"}, false},
 	} {
 		token := iss.Mint(iss.AccessClaims(operatorSub, tc.roles...))
 		rec := serve(r, iamRequest(tc.method, tc.path, platformAPICaller, token, tc.cap))

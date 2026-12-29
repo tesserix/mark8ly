@@ -47,6 +47,10 @@ type Repository interface {
 	UpdateAI(ctx context.Context, id string, from []string, to string, st AIState) (bool, error)
 	// CountAIRuns counts AI runs (and retries of failed runs) started for the store since the given time.
 	CountAIRuns(ctx context.Context, storeID string, since time.Time) (int64, error)
+	// AIRunsLeft is the store's runs for life plus staff grants, less runs that reached Check.
+	AIRunsLeft(ctx context.Context, storeID string) (int, error)
+	// GrantAIRuns gives a store more AI runs (staff only, from the console).
+	GrantAIRuns(ctx context.Context, tenantID, storeID string, runs int, by, note string) error
 	// CountTenantAIRuns is CountAIRuns across every store of the tenant.
 	CountTenantAIRuns(ctx context.Context, tenantID string, since time.Time) (int64, error)
 	// ToStaff turns an open AI run into a staff request; ErrAlreadyAsked if the store already asked once.
@@ -392,6 +396,10 @@ func (r *gormRepository) StartAI(ctx context.Context, req Request, consentBy str
 
 func (r *gormRepository) UpdateAI(ctx context.Context, id string, from []string, to string, st AIState) (bool, error) {
 	fields := map[string]any{"status": to, "ai_state": st, "updated_at": time.Now().UTC()}
+	if to == StatusReadyToCheck {
+		// A run counts toward the store's runs once it reaches Check; the first time only.
+		fields["ai_counted_at"] = gorm.Expr("COALESCE(ai_counted_at, ?)", fields["updated_at"])
+	}
 	if to == StatusCompleted || to == StatusAbandoned {
 		fields["completed_at"] = fields["updated_at"]
 	}
@@ -410,6 +418,26 @@ func (r *gormRepository) CountAIRuns(ctx context.Context, storeID string, since 
 		return 0, fmt.Errorf("assistedonboarding: count ai runs: %w", err)
 	}
 	return n, nil
+}
+
+func (r *gormRepository) AIRunsLeft(ctx context.Context, storeID string) (int, error) {
+	var left int
+	err := r.db.WithContext(ctx).Raw(`SELECT ? + COALESCE((SELECT SUM(runs) FROM assisted_onboarding_ai_grants WHERE store_id = ?), 0)
+		- (SELECT COUNT(*) FROM assisted_onboarding_requests WHERE store_id = ? AND ai_counted_at IS NOT NULL)`,
+		MaxAIRunsPerStore, storeID, storeID).Scan(&left).Error
+	if err != nil {
+		return 0, fmt.Errorf("assistedonboarding: ai runs left: %w", err)
+	}
+	return max(left, 0), nil
+}
+
+func (r *gormRepository) GrantAIRuns(ctx context.Context, tenantID, storeID string, runs int, by, note string) error {
+	err := r.db.WithContext(ctx).Exec(`INSERT INTO assisted_onboarding_ai_grants (tenant_id, store_id, runs, granted_by, note) VALUES (?, ?, ?, ?, ?)`,
+		tenantID, storeID, runs, by, note).Error
+	if err != nil {
+		return fmt.Errorf("assistedonboarding: grant ai runs: %w", err)
+	}
+	return nil
 }
 
 func (r *gormRepository) CountTenantAIRuns(ctx context.Context, tenantID string, since time.Time) (int64, error) {

@@ -153,6 +153,12 @@ func (stubOnboardingRequests) SetStatus(context.Context, string, string, string,
 	panic(notCalled)
 }
 
+func (stubOnboardingRequests) AIRunsLeft(context.Context, string) (int, error) { panic(notCalled) }
+
+func (stubOnboardingRequests) GrantAIRuns(context.Context, string, int, string, string) (*assistedonboarding.Request, int, error) {
+	panic(notCalled)
+}
+
 type stubInboxAggregator struct{}
 
 func (stubInboxAggregator) List(context.Context, inbox.Filter) (inbox.Result, error) {

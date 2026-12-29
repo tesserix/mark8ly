@@ -461,6 +461,7 @@
         "POST /api/v1/platform/admin/break-glass/clear-lockout",
         "POST /api/v1/platform/admin/email-templates/:key/test-send",
         "POST /api/v1/platform/admin/inbox/:kind/:id/actions/:actionId",
+        "POST /api/v1/platform/admin/onboarding-requests/:id/ai-runs",
         "POST /api/v1/platform/admin/onboarding-requests/:id/status",
         "POST /api/v1/platform/admin/outbox/:id/dead-letter",
         "POST /api/v1/platform/admin/outbox/:id/requeue",

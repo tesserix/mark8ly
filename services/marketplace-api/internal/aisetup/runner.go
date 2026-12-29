@@ -160,8 +160,15 @@ func (r *Runner) Start(ctx context.Context, tenantID, storeID, userID string, co
 	if err != nil {
 		return nil, err
 	}
-	if n >= assistedonboarding.MaxAIRunsPerDay {
-		return nil, apperrors.New(apperrors.CodeRateLimited, "you can start 3 AI setups a day; try again tomorrow or ask a person")
+	if n >= assistedonboarding.MaxAIAttemptsPerDay {
+		return nil, apperrors.New(apperrors.CodeRateLimited, "you have tried AI setup 5 times today; try again tomorrow or ask our team")
+	}
+	left, err := r.repo.AIRunsLeft(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	if left <= 0 {
+		return nil, apperrors.New(apperrors.CodeRateLimited, "this store has used its 3 AI setups; ask our team instead, or contact support for more")
 	}
 	if n, err = r.repo.CountTenantAIRuns(ctx, tenantID, r.now().Add(-24*time.Hour)); err != nil {
 		return nil, err
@@ -404,6 +411,11 @@ func (r *Runner) mailOwner(ctx context.Context, kind string, req *assistedonboar
 	if r.mail != nil {
 		r.mail.MailOwner(ctx, kind, *req)
 	}
+}
+
+// RunsLeft is how many more AI runs the store can use; a run counts once it reaches Check.
+func (r *Runner) RunsLeft(ctx context.Context, storeID string) (int, error) {
+	return r.repo.AIRunsLeft(ctx, storeID)
 }
 
 // SavePlan stores the seller's edits (fixes and skips) after checking them with the workbook rules.

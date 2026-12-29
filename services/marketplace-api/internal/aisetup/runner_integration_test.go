@@ -173,7 +173,7 @@ func TestStartRateLimited(t *testing.T) {
 	files, _ := repo.ListFiles(ctx, req.ID)
 	_, err := repo.MarkUploaded(ctx, req.ID, files[0].ID, 10, assistedonboarding.MaxTotalBytes)
 	require.NoError(t, err)
-	for range assistedonboarding.MaxAIRunsPerDay {
+	for range assistedonboarding.MaxAIAttemptsPerDay {
 		_, err := r.Start(ctx, req.TenantID, req.StoreID, "u", true, assistedonboarding.About{})
 		require.NoError(t, err)
 		cur, _ := repo.GetByID(ctx, req.ID)
@@ -182,7 +182,7 @@ func TestStartRateLimited(t *testing.T) {
 		// a new draft is not needed: a failed run is retried in place, and still counts
 	}
 	_, err = r.Start(ctx, req.TenantID, req.StoreID, "u", true, assistedonboarding.About{})
-	require.True(t, errors.Is(err, &apperrors.Error{Code: apperrors.CodeRateLimited}), "fourth run in a day: %v", err)
+	require.True(t, errors.Is(err, &apperrors.Error{Code: apperrors.CodeRateLimited}), "one attempt over the daily limit: %v", err)
 }
 
 // Archiving a store and opening another must not reset the AI budget: runs are capped per tenant too.
@@ -191,14 +191,14 @@ func TestStartRateLimitedPerTenant(t *testing.T) {
 	db := testdb.NewDB(t)
 	now := time.Now().UTC()
 	stores := []string{}
-	for range (assistedonboarding.MaxTenantAIRunsPerDay + assistedonboarding.MaxAIRunsPerDay - 1) / assistedonboarding.MaxAIRunsPerDay {
+	for range (assistedonboarding.MaxTenantAIRunsPerDay + assistedonboarding.MaxAIAttemptsPerDay - 1) / assistedonboarding.MaxAIAttemptsPerDay {
 		storeID := uuid.NewString()
 		testdb.SeedStore(t, db, uuid.MustParse(req.TenantID), uuid.MustParse(storeID))
 		t.Cleanup(func() { db.Exec(`DELETE FROM assisted_onboarding_requests WHERE store_id = ?`, storeID) })
 		stores = append(stores, storeID)
 	}
 	for i := range assistedonboarding.MaxTenantAIRunsPerDay {
-		d, err := repo.GetOrCreateDraft(ctx, req.TenantID, stores[i/assistedonboarding.MaxAIRunsPerDay], "u")
+		d, err := repo.GetOrCreateDraft(ctx, req.TenantID, stores[i/assistedonboarding.MaxAIAttemptsPerDay], "u")
 		require.NoError(t, err)
 		ok, err := repo.StartAI(ctx, *d, "u", now, assistedonboarding.AIState{})
 		require.NoError(t, err)
@@ -213,6 +213,74 @@ func TestStartRateLimitedPerTenant(t *testing.T) {
 	require.NoError(t, err)
 	_, err = r.Start(ctx, req.TenantID, req.StoreID, "u", true, assistedonboarding.About{})
 	require.True(t, errors.Is(err, &apperrors.Error{Code: apperrors.CodeRateLimited}), "a fresh store of a tenant over its daily runs: %v", err)
+}
+
+// countedRun runs the store's open draft to Check and then closes it, as a finished AI run.
+func countedRun(t *testing.T, ctx context.Context, repo assistedonboarding.Repository, tenantID, storeID string) {
+	t.Helper()
+	d, err := repo.GetOrCreateDraft(ctx, tenantID, storeID, "u")
+	require.NoError(t, err)
+	ok, err := repo.StartAI(ctx, *d, "u", time.Now().UTC(), assistedonboarding.AIState{})
+	require.NoError(t, err)
+	require.True(t, ok)
+	for _, step := range [][2]string{{assistedonboarding.StatusReading, assistedonboarding.StatusReadyToCheck}, {assistedonboarding.StatusReadyToCheck, assistedonboarding.StatusCompleted}} {
+		ok, err = repo.UpdateAI(ctx, d.ID, []string{step[0]}, step[1], d.AI)
+		require.NoError(t, err)
+		require.True(t, ok)
+	}
+}
+
+func withDataFile(t *testing.T, ctx context.Context, repo assistedonboarding.Repository, id string) {
+	t.Helper()
+	require.NoError(t, repo.UpsertFile(ctx, &assistedonboarding.File{RequestID: id, RelativePath: "data/p.csv", ContentType: "text/csv", StorageKey: "k"}))
+	files, _ := repo.ListFiles(ctx, id)
+	_, err := repo.MarkUploaded(ctx, id, files[0].ID, 10, assistedonboarding.MaxTotalBytes)
+	require.NoError(t, err)
+}
+
+// A store gets 3 AI runs for life. A run counts once it reaches Check; staff can grant more.
+func TestStoreLifetimeRunsAndGrants(t *testing.T) {
+	ctx, req, repo, r, _, _ := setup(t)
+	require.NoError(t, repo.DeleteDraft(ctx, req.ID))
+	left, err := r.RunsLeft(ctx, req.StoreID)
+	require.NoError(t, err)
+	require.Equal(t, assistedonboarding.MaxAIRunsPerStore, left)
+
+	for range assistedonboarding.MaxAIRunsPerStore {
+		countedRun(t, ctx, repo, req.TenantID, req.StoreID)
+	}
+	left, err = r.RunsLeft(ctx, req.StoreID)
+	require.NoError(t, err)
+	require.Zero(t, left)
+
+	d, err := repo.GetOrCreateDraft(ctx, req.TenantID, req.StoreID, "u")
+	require.NoError(t, err)
+	withDataFile(t, ctx, repo, d.ID)
+	_, err = r.Start(ctx, req.TenantID, req.StoreID, "u", true, assistedonboarding.About{})
+	require.True(t, errors.Is(err, &apperrors.Error{Code: apperrors.CodeRateLimited}), "a store past its runs: %v", err)
+	require.Contains(t, err.Error(), "used its 3 AI setups")
+
+	require.NoError(t, repo.GrantAIRuns(ctx, req.TenantID, req.StoreID, 3, "staff@example.com", "new season"))
+	left, err = r.RunsLeft(ctx, req.StoreID)
+	require.NoError(t, err)
+	require.Equal(t, 3, left)
+	_, err = r.Start(ctx, req.TenantID, req.StoreID, "u", true, assistedonboarding.About{})
+	require.NoError(t, err, "a granted run starts")
+}
+
+// A run that fails before Check (unreadable file, gateway down) does not use up the store's runs.
+func TestFailedRunDoesNotCount(t *testing.T) {
+	ctx, req, repo, r, _, _ := setup(t)
+	withDataFile(t, ctx, repo, req.ID)
+	_, err := r.Start(ctx, req.TenantID, req.StoreID, "u", true, assistedonboarding.About{})
+	require.NoError(t, err)
+	cur, _ := repo.GetByID(ctx, req.ID)
+	ok, err := repo.UpdateAI(ctx, cur.ID, []string{assistedonboarding.StatusReading}, assistedonboarding.StatusFailed, cur.AI)
+	require.NoError(t, err)
+	require.True(t, ok)
+	left, err := r.RunsLeft(ctx, req.StoreID)
+	require.NoError(t, err)
+	require.Equal(t, assistedonboarding.MaxAIRunsPerStore, left)
 }
 
 func TestCreateLeavesReturnPolicyToPagesStep(t *testing.T) {

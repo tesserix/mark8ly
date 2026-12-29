@@ -1003,7 +1003,12 @@ export default $config({
       architecture: "arm64",
       image: maintenanceImage,
       command: ["/usr/local/bin/backfill-media-bytes"],
-      permissions: [{ actions: ["s3:GetObject"], resources: [$interpolate`${media.arn}/*`] }],
+      // ListBucket makes a missing object a 404; without it S3 answers 403, which s3scan
+      // retries for ~8s as a pending scan, and 280 missing photos outlast the 30-minute run.
+      permissions: [
+        { actions: ["s3:GetObject"], resources: [$interpolate`${media.arn}/*`] },
+        { actions: ["s3:ListBucket"], resources: [media.arn] },
+      ],
       environment: { MARKETPLACE_S3_BUCKET: media.name },
       ssm: { DATABASE_URL: paramArn(marketplaceSecrets.DATABASE_URL) },
     });

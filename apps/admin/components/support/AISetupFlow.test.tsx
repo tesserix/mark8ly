@@ -227,7 +227,9 @@ describe("AI setup", () => {
     stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report: { Failed: 0, Steps: [{ step: "products", created: 2, already_there: 0 }, { step: "stock", created: 3, already_there: 0 }, { step: "warehouses", created: 0, already_there: 0 }, { step: "seo", created: 2, already_there: 0 }] } } }));
     render(<AssistedSetupClient storeId="s1" editable />);
     expect(await screen.findByRole("heading", { name: "Your store is set up" })).toBeInTheDocument();
-    expect(screen.getByText("Added 2 products, 3 stock levels and 2 search descriptions.")).toBeInTheDocument();
+    expect(screen.getByText("Added 2 products and 2 search descriptions.")).toBeInTheDocument();
+    // Stock is set to the file's numbers, new or not, so it is never called added.
+    expect(screen.getByText("Set 3 stock levels to the numbers in your file.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "payments" })).toHaveAttribute("href", "/settings/payments");
   });
 

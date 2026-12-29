@@ -535,7 +535,7 @@ func CrossCheck(p *Plan) {
 			skus[v.SKU] = true
 		}
 		if msg := optionProblem(pr); msg != "" {
-			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: 0, Message: fmt.Sprintf("product %q: %s", pr.Code, msg)})
+			p.Issues = append(p.Issues, Issue{Sheet: "Products", Row: 0, Message: fmt.Sprintf("product %q: %s", pr.Code, msg), Ref: pr.Code})
 		}
 	}
 	whs := map[string]bool{}

@@ -188,7 +188,7 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
             </ul>
           )}
           {!all && flagged.size > 0 && <div className="overflow-x-auto">{productTable(ordered.filter((p) => flagged.has(p.code)))}</div>}
-          {!all && grouped.length > 0 && <p className="text-sm text-foreground-secondary">Fix these under See everything, for example the Warehouses tab.</p>}
+          {!all && grouped.length > 0 && <p className="text-sm text-foreground-secondary">Fix these under See everything.</p>}
         </section>
       )}
 

@@ -61,6 +61,59 @@ func TestMapNotesOnceAndOneWarehouseNote(t *testing.T) {
 	}
 }
 
+// The model sometimes drops an option (Size) and leaves rows that differ only by it; the
+// column in the file that tells them apart becomes the option again.
+func TestMapRestoresADroppedOptionFromTheFile(t *testing.T) {
+	files := []SheetFile{{File: "catalogue.xlsx", Sheet: "Sheet1", Rows: [][]string{
+		{"Product", "Category", "Colour", "Size", "SKU", "Price (EUR)", "Stock", "Description"},
+		{"Coral Cap", "Caps", "Coral", "S", "CAP-COR-S", "15.00", "8", "A coral cap."},
+		{"Coral Cap", "Caps", "Coral", "M", "CAP-COR-M", "15.00", "9", ""},
+		{"Coral Cap", "Caps", "Coral", "L", "CAP-COR-L", "20.00", "29", ""},
+	}}}
+	v := func(sku, price string, row int) string {
+		return `{"sku":"` + sku + `","price":"` + price + `","compare_at":"","cost":"","weight_grams":0,"barcode":"","option1_name":"Colour","option1_value":"Coral","option2_name":"","option2_value":"","sheet":"S1","row":` + itoa(row) + `}`
+	}
+	out := `{"categories":[],"products":[{"code":"coral-cap","title":"Coral Cap","description":"","category":"","status":"active","tags":[],"variants":[` +
+		v("CAP-COR-S", "15.00", 2) + `,` + v("CAP-COR-M", "15.00", 3) + `,` + v("CAP-COR-L", "20.00", 4) + `]}],` + empty + `}`
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, files, Store{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, x := range res.Plan.Products[0].Variants {
+		got = append(got, x.Opt1+"="+x.Val1+","+x.Opt2+"="+x.Val2)
+	}
+	if want := []string{"Colour=Coral,Size=S", "Colour=Coral,Size=M", "Colour=Coral,Size=L"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("variants = %v, want %v", got, want)
+	}
+	for _, is := range onboard.Validate(res.Plan).Issues {
+		if strings.Contains(is.Message, "option") {
+			t.Errorf("option issue left: %+v", is)
+		}
+	}
+	if len(res.Notes) != 1 || !strings.Contains(res.Notes[0], "Size option") {
+		t.Errorf("notes = %q, want one note about the Size option", res.Notes)
+	}
+}
+
+// Rows that differ only by SKU and price really are duplicates; nothing is invented to split them.
+func TestMapLeavesRealDuplicateRowsFlagged(t *testing.T) {
+	files := []SheetFile{{File: "c.csv", Sheet: "c", Rows: [][]string{
+		{"Product", "Colour", "SKU", "Price"}, {"Coral Cap", "Coral", "C-1", "15.00"}, {"Coral Cap", "Coral", "C-2", "16.00"},
+	}}}
+	v := func(sku, price string, row int) string {
+		return `{"sku":"` + sku + `","price":"` + price + `","compare_at":"","cost":"","weight_grams":0,"barcode":"","option1_name":"Colour","option1_value":"Coral","option2_name":"","option2_value":"","sheet":"S1","row":` + itoa(row) + `}`
+	}
+	out := `{"categories":[],"products":[{"code":"coral-cap","title":"Coral Cap","description":"","category":"","status":"active","tags":[],"variants":[` + v("C-1", "15.00", 2) + `,` + v("C-2", "16.00", 3) + `]}],` + empty + `}`
+	res, err := Map(context.Background(), &fakeAI{answers: []string{out}}, files, Store{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := res.Plan.Products[0].Variants[1]; o.Opt2 != "" || o.Val2 != "" {
+		t.Errorf("variant = %+v, want no option added", o)
+	}
+}
+
 func TestMapMergesChunks(t *testing.T) {
 	files := shopify(ChunkRows + 2) // two calls: rows 2..ChunkRows+1, then the last two
 	first := `{"categories":[{"code":"shirts","name":"Shirts","parent":"","description":""}],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"shirts","status":"active","tags":[],"variants":[` +

@@ -150,6 +150,7 @@ func Draft(ctx context.Context, ai JSONer, in DraftInput) (*assistedonboarding.P
 			continue
 		}
 		seen[p.Slug] = true
+		body = fillKnownBlanks(body, in.Plan)
 		if p.Slug == "returns" {
 			body = plainText(body) // the storefront shows the return policy as text
 		}
@@ -422,4 +423,15 @@ func applyProductSEO(ctx context.Context, c onboard.Caller, seo map[string]assis
 			return
 		}
 	}
+}
+
+// productCountBlank matches a blank asking for the number of products, which the plan already knows.
+var productCountBlank = regexp.MustCompile(`(?i)\[\s*(?:total\s+)?(?:number\s+of\s+products|product\s+count)\s*\]`)
+
+// fillKnownBlanks fills blanks the data answers; the model leaves them even when told not to.
+func fillKnownBlanks(body string, plan *onboard.Plan) string {
+	if plan == nil || len(plan.Products) == 0 {
+		return body
+	}
+	return productCountBlank.ReplaceAllString(body, strconv.Itoa(len(plan.Products)))
 }

@@ -227,9 +227,8 @@ describe("AI setup", () => {
     stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report: { Failed: 0, Steps: [{ step: "products", created: 2, already_there: 0 }, { step: "stock", created: 3, already_there: 0 }, { step: "warehouses", created: 0, already_there: 0 }, { step: "seo", created: 2, already_there: 0 }] } } }));
     render(<AssistedSetupClient storeId="s1" editable />);
     expect(await screen.findByRole("heading", { name: "Your store is set up" })).toBeInTheDocument();
-    expect(screen.getByText("Added 2 products and 2 search descriptions.")).toBeInTheDocument();
     // Stock is set to the file's numbers, new or not, so it is never called added.
-    expect(screen.getByText("Set 3 stock levels to the numbers in your file.")).toBeInTheDocument();
+    expect(screen.getByText("Added 2 products and 2 search descriptions. Set 3 stock levels to the numbers in your file.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "payments" })).toHaveAttribute("href", "/settings/payments");
   });
 
@@ -302,6 +301,15 @@ describe("Pages on the check screen", () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(JSON.parse(calls[0].body!).pages[0]).toMatchObject({ slug: "returns", status: "skipped" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Create my store" })).toBeEnabled());
+  });
+
+  it("a rerun that only sets stock says so, without claiming nothing happened", async () => {
+    const report = { Failed: 0, Steps: [{ step: "products", created: 0, already_there: 100 }, { step: "stock", created: 300, already_there: 0 }] };
+    stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    expect(await screen.findByText("Nothing new to add. Set 300 stock levels to the numbers in your file.")).toBeInTheDocument();
+    expect(screen.queryByText(/everything was already in your store/)).toBeNull();
+    expect(screen.getByText("Already in your store and kept as it was: 100 products.")).toBeInTheDocument();
   });
 
   it("Create counts only the pages it will add", async () => {

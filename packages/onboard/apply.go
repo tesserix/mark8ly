@@ -509,11 +509,12 @@ func (a *applier) discounts(catIDs map[string]string) {
 		if d.Limit > 0 {
 			body["usage_limit"] = d.Limit
 		}
+		// Whole days in the store's timezone; the coupon API resolves them.
 		if d.Starts != "" {
-			body["starts_at"] = d.Starts + "T00:00:00Z"
+			body["starts_on"] = d.Starts
 		}
 		if d.Ends != "" {
-			body["ends_at"] = d.Ends + "T23:59:59Z"
+			body["ends_on"] = d.Ends
 		}
 		if a.pauseDiscounts {
 			body["status"] = "disabled"

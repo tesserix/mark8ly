@@ -41,6 +41,26 @@ func variant(sku, price, val string, row int) string {
 		`","option2_name":"","option2_value":"","sheet":"S1","row":` + itoa(row) + `}`
 }
 
+// Each part repeats the same tidy-up notes; the seller sees each once, and the warehouse
+// fallback once, from us, not one paraphrase per part.
+func TestMapNotesOnceAndOneWarehouseNote(t *testing.T) {
+	files := shopify(ChunkRows + 2)
+	chunk := func(row int, note string) string {
+		return `{"categories":[],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"","status":"active","tags":[],"variants":[` + variant("", "59.00", "S", row) + `]}],"warehouses":[],` +
+			`"stock":[{"sku":"","warehouse":"Main warehouse","qty":4,"sheet":"S1","row":` + itoa(row) + `}],"discounts":[],"return_policy":"","notes":["Merged Shirt and Shirts","` + note + `"],"not_imported":[]}`
+	}
+	ai := &fakeAI{answers: []string{chunk(2, "Used Main warehouse because no locations were given."), chunk(ChunkRows+2, "Assigned stock to main warehouse as no address was provided.")}}
+	shop := onboard.Warehouse{Name: "Gent shop", Line1: "Veldstraat 1", City: "Gent", Postcode: "9000", Country: "BE", Phone: "1"}
+	res, err := Map(context.Background(), ai, files, Store{Country: "BE", Warehouses: []onboard.Warehouse{shop}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Merged Shirt and Shirts", "2 SKUs were missing; we made them from the product code", "Your files gave no address for Main warehouse, so its stock goes to your warehouse Gent shop."}
+	if !reflect.DeepEqual(res.Notes, want) {
+		t.Errorf("notes = %q, want %q", res.Notes, want)
+	}
+}
+
 func TestMapMergesChunks(t *testing.T) {
 	files := shopify(ChunkRows + 2) // two calls: rows 2..ChunkRows+1, then the last two
 	first := `{"categories":[{"code":"shirts","name":"Shirts","parent":"","description":""}],"products":[{"code":"shirt","title":"Linen shirt","description":"","category":"shirts","status":"active","tags":[],"variants":[` +

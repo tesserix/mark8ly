@@ -475,8 +475,13 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
             )}
           </div>
           {error && <p role="alert" className="text-sm text-[color:var(--danger)]">{error}</p>}
+          {req.ai_runs_left === 0 ? (
+            <p className="text-sm text-foreground">This store has used its AI setups. Ask our team instead below, or contact support if you need more.</p>
+          ) : req.ai_runs_left !== undefined && (
+            <p className="text-xs text-foreground-tertiary">{req.ai_runs_left === 1 ? "1 AI setup" : `${req.ai_runs_left} AI setups`} left for this store. A setup counts once we have read your files.</p>
+          )}
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" disabled={!editable || !aiConsent || busy || submitting || !hasData} onClick={() => void startAI()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
+            <button type="button" disabled={!editable || !aiConsent || busy || submitting || !hasData || req.ai_runs_left === 0} onClick={() => void startAI()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
               {submitting ? "Starting…" : "Read my files"}
             </button>
             <span className="text-xs text-foreground-tertiary">{hasData ? "A minute or a few, depending on size. We email you when it is ready." : "Add at least one spreadsheet first."}</span>

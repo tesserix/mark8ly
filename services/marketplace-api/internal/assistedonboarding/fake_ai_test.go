@@ -40,6 +40,12 @@ func (r *fakeRepo) CountAIRuns(context.Context, string, time.Time) (int64, error
 	return int64(r.aiRuns), nil
 }
 
+func (r *fakeRepo) AIRunsLeft(context.Context, string) (int, error) { return MaxAIRunsPerStore, nil }
+
+func (r *fakeRepo) GrantAIRuns(context.Context, string, string, int, string, string) error {
+	return nil
+}
+
 func (r *fakeRepo) CountTenantAIRuns(context.Context, string, time.Time) (int64, error) {
 	return int64(r.aiRuns), nil
 }

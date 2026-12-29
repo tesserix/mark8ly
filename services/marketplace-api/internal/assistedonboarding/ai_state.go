@@ -15,7 +15,10 @@ const AIConsentVersion = "2026-12-ai"
 
 // AI run limits.
 const (
-	MaxAIRunsPerDay = 3
+	// A store gets MaxAIRunsPerStore runs for life, counted once a run reaches Check; staff can grant more.
+	MaxAIRunsPerStore = 3
+	// Attempts, counted or not (a file we cannot read, a retry), are capped per day so failures cannot loop.
+	MaxAIAttemptsPerDay = 5
 	// Per tenant too: archiving a store and opening another must not reset the AI budget.
 	MaxTenantAIRunsPerDay = 10
 	MaxProducts           = 500

@@ -41,6 +41,10 @@ func (r *aiRepo) ListFiles(context.Context, string) ([]assistedonboarding.File, 
 	return r.files, nil
 }
 func (r *aiRepo) CountAIRuns(context.Context, string, time.Time) (int64, error) { return 0, nil }
+func (r *aiRepo) AIRunsLeft(context.Context, string) (int, error)               { return 3, nil }
+func (r *aiRepo) GrantAIRuns(context.Context, string, string, int, string, string) error {
+	return nil
+}
 func (r *aiRepo) CountTenantAIRuns(context.Context, string, time.Time) (int64, error) {
 	return 0, nil
 }

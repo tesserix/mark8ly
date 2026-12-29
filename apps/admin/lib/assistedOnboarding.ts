@@ -89,6 +89,8 @@ export interface AssistedRequest {
   status: AssistedStatus;
   kind?: "ai" | "staff";
   ai_enabled?: boolean;
+  /** AI runs the store has left; a run counts once its files are read (it reaches Check). */
+  ai_runs_left?: number;
   ai?: AIState;
   note: string;
   requested_at?: string;

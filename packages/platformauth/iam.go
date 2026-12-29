@@ -181,7 +181,8 @@ func onboardingCapability(method, path string) string {
 	case "GET " + MountPrefix + "/admin/onboarding-requests", "GET " + MountPrefix + "/admin/onboarding-requests/:id",
 		"GET " + MountPrefix + "/admin/onboarding-requests/ai-usage":
 		return "support"
-	case "GET " + MountPrefix + "/admin/onboarding-requests/:id/files/:fileId/download", "POST " + MountPrefix + "/admin/onboarding-requests/:id/status":
+	case "GET " + MountPrefix + "/admin/onboarding-requests/:id/files/:fileId/download", "POST " + MountPrefix + "/admin/onboarding-requests/:id/status",
+		"POST " + MountPrefix + "/admin/onboarding-requests/:id/ai-runs":
 		return "respond"
 	}
 	return ""

@@ -124,6 +124,8 @@ var RequiredWriteCapabilities = map[string]string{
 	CapabilityKey(http.MethodPost, "/api/v1/platform/admin/billing/tenants/:tenantID/discount/remove"): "",
 	// Assisted onboarding: staff move a merchant's request through its workflow.
 	CapabilityKey(http.MethodPost, "/api/v1/platform/admin/onboarding-requests/:id/status"): "",
+	// ... and give a store more AI setup runs.
+	CapabilityKey(http.MethodPost, "/api/v1/platform/admin/onboarding-requests/:id/ai-runs"): "",
 }
 
 // RequiredReadCapabilities declares reads that require a specific

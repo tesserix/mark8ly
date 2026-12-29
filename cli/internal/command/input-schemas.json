@@ -3578,7 +3578,7 @@
     ]
   },
   "aiStartBody": {
-    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:238",
+    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:249",
     "fields": [
       {
         "name": "consent",
@@ -3623,7 +3623,7 @@
     ]
   },
   "assistedChangesBody": {
-    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:209",
+    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:220",
     "fields": [
       {
         "name": "note",
@@ -3634,7 +3634,7 @@
     ]
   },
   "assistedSubmitBody": {
-    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:179",
+    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:190",
     "fields": [
       {
         "name": "note",
@@ -3651,7 +3651,7 @@
     ]
   },
   "assistedUploadBody": {
-    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:134",
+    "source": "services/marketplace-api/internal/handlers/admin/assisted_onboarding.go:145",
     "fields": [
       {
         "name": "path",

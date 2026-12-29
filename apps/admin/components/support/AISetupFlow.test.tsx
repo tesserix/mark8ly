@@ -55,6 +55,22 @@ describe("AI setup", () => {
     expect(screen.getByRole("button", { name: "Send to our team" })).toBeInTheDocument();
   });
 
+  it("says how many AI setups the store has left", async () => {
+    stub(base({ ai_runs_left: 2 }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    expect(await screen.findByText("2 AI setups left for this store. A setup counts once we have read your files.")).toBeInTheDocument();
+  });
+
+  it("points to our team once the store has used its AI setups", async () => {
+    const uploaded = { id: "f1", relative_path: "data/p.csv", content_type: "text/csv", size_bytes: 100, uploaded_at: "2026-12-28T00:00:00Z" };
+    stub(base({ status: "draft", kind: "ai", files: [uploaded], ai_runs_left: 0 }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    expect(await screen.findByText(/This store has used its AI setups/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: /may read my files with AI/ }));
+    expect(screen.getByRole("button", { name: "Read my files" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Ask our team instead" })).toBeInTheDocument();
+  });
+
   it("keeps today's staff form when AI is off", async () => {
     stub(base({ ai_enabled: false }));
     render(<AssistedSetupClient storeId="s1" editable />);

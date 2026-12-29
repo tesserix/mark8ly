@@ -23,7 +23,7 @@ const (
 	assistStore  = "5d1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b"
 )
 
-type stubOnboardingSvc struct{ status string }
+type stubOnboardingSvc struct{ status, grantedBy string }
 
 func (s *stubOnboardingSvc) List(context.Context, string, int, int) ([]assistedonboarding.Summary, int64, error) {
 	now := time.Now()
@@ -65,6 +65,16 @@ func (s *stubOnboardingSvc) SetStatus(_ context.Context, id, to, _, _ string) (*
 		return nil, apperrors.InvalidTransition("assisted_onboarding", "requested", to)
 	}
 	return &assistedonboarding.Request{ID: id, TenantID: assistTenant, StoreID: assistStore, Status: to}, nil
+}
+
+func (s *stubOnboardingSvc) AIRunsLeft(context.Context, string) (int, error) { return 0, nil }
+
+func (s *stubOnboardingSvc) GrantAIRuns(_ context.Context, id string, runs int, by, _ string) (*assistedonboarding.Request, int, error) {
+	if runs < 1 || runs > 10 {
+		return nil, 0, apperrors.ValidationFailed("runs", "grant 1 to 10 runs")
+	}
+	s.grantedBy = by
+	return &assistedonboarding.Request{ID: id, TenantID: assistTenant, StoreID: assistStore}, runs, nil
 }
 
 func onboardingRouter(t *testing.T, repo audit.Repository) *gin.Engine {
@@ -174,4 +184,30 @@ func TestOnboardingRequests_AIUsageTotals(t *testing.T) {
 		require.Contains(t, rec.Body.String(), `"usd":0.253`)
 		require.Contains(t, rec.Body.String(), `"days":`+map[string]string{"": "30", "?days=7": "7", "?days=9999": "90"}[q])
 	}
+}
+
+// Staff give a store more AI runs from the console; every grant is audited with who gave it.
+func TestOnboardingRequests_GrantAIRuns(t *testing.T) {
+	repo := &recordingRepo{}
+	r := onboardingRouter(t, repo)
+	post := func(body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := authedRequest(t, http.MethodPost, "/api/v1/platform/admin/onboarding-requests/r1/ai-runs", []byte(body))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+	rec := post(`{"runs":3,"note":"new season"}`)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.JSONEq(t, `{"data":{"id":"r1","ai_runs_left":3}}`, rec.Body.String())
+	require.Equal(t, 1, repo.count())
+	e := repo.first()
+	require.Equal(t, "assisted_onboarding.ai_runs_granted", e.Action)
+	require.NotNil(t, e.ActorOperatorID, "the grant names the operator")
+	require.Equal(t, http.StatusUnprocessableEntity, post(`{"runs":11}`).Code)
+	require.Equal(t, http.StatusBadRequest, post(`{}`).Code)
+
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, authedRequest(t, http.MethodGet, "/api/v1/platform/admin/onboarding-requests/r1", nil))
+	require.Contains(t, rec.Body.String(), `"ai_runs_left":0`)
 }

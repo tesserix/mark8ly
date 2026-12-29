@@ -402,6 +402,30 @@ var staffTransitions = map[string][]string{
 }
 
 // SetStatus applies a staff transition together with the note and assignee.
+// AIRunsLeft is how many more AI runs a store can use.
+func (s *Service) AIRunsLeft(ctx context.Context, storeID string) (int, error) {
+	return s.repo.AIRunsLeft(ctx, storeID)
+}
+
+// GrantAIRuns gives the request's store more AI runs (1 to 10) and returns the request for the audit trail.
+func (s *Service) GrantAIRuns(ctx context.Context, requestID string, runs int, by, note string) (*Request, int, error) {
+	if runs < 1 || runs > 10 {
+		return nil, 0, apperrors.ValidationFailed("runs", "grant 1 to 10 runs")
+	}
+	if utf8.RuneCountInString(note) > MaxNoteRunes {
+		return nil, 0, apperrors.ValidationFailed("note", "value is too long")
+	}
+	req, err := s.repo.GetByID(ctx, requestID)
+	if err != nil {
+		return nil, 0, err
+	}
+	if err := s.repo.GrantAIRuns(ctx, req.TenantID, req.StoreID, runs, by, note); err != nil {
+		return nil, 0, err
+	}
+	left, err := s.repo.AIRunsLeft(ctx, req.StoreID)
+	return req, left, err
+}
+
 func (s *Service) SetStatus(ctx context.Context, id, to, staffNote, assignee string) (*Request, error) {
 	for _, v := range []string{staffNote, assignee} {
 		if utf8.RuneCountInString(v) > MaxNoteRunes {

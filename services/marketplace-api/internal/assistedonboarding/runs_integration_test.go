@@ -93,3 +93,36 @@ func TestAIUsageTotals(t *testing.T) {
 	require.Equal(t, 4000, after.OutputTokens-before.OutputTokens)
 	require.InDelta(t, 0.52, after.USD-before.USD, 1e-9)
 }
+
+// Retention removes what the seller uploaded and what AI wrote from it; only cost and the result counts stay.
+func TestMarkPurgedClearsAIContent(t *testing.T) {
+	db := testdb.NewTx(t)
+	tenantID, storeID := uuid.NewString(), uuid.NewString()
+	testdb.SeedStore(t, db, uuid.MustParse(tenantID), uuid.MustParse(storeID))
+	repo := assistedonboarding.NewRepository(db)
+	ctx := context.Background()
+	d, err := repo.GetOrCreateDraft(ctx, tenantID, storeID, "u")
+	require.NoError(t, err)
+	st := assistedonboarding.AIState{
+		About:   assistedonboarding.About{Note: "secret shop note", SiteURL: "https://example.com"},
+		Notes:   []string{"from the sheet"},
+		Error:   "row 4 said something",
+		Retries: 1,
+		Usage:   &assistedonboarding.AIUsage{Calls: 7},
+		Pages:   &assistedonboarding.PagesState{},
+	}
+	ok, err := repo.StartAI(ctx, *d, "u", time.Now().UTC(), st)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.NoError(t, repo.MarkPurged(ctx, d.ID, time.Now().UTC()))
+	got, err := repo.GetByID(ctx, d.ID)
+	require.NoError(t, err)
+	require.Empty(t, got.AI.About.Note)
+	require.Empty(t, got.AI.About.SiteURL)
+	require.Empty(t, got.AI.Notes)
+	require.Empty(t, got.AI.Error)
+	require.Nil(t, got.AI.Pages)
+	require.Equal(t, 1, got.AI.Retries, "retries still count toward the daily limit")
+	require.NotNil(t, got.AI.Usage)
+	require.Equal(t, 7, got.AI.Usage.Calls, "spend stays for the staff console")
+}

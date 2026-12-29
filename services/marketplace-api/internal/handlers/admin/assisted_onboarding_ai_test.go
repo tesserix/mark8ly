@@ -41,6 +41,9 @@ func (r *aiRepo) ListFiles(context.Context, string) ([]assistedonboarding.File, 
 	return r.files, nil
 }
 func (r *aiRepo) CountAIRuns(context.Context, string, time.Time) (int64, error) { return 0, nil }
+func (r *aiRepo) CountTenantAIRuns(context.Context, string, time.Time) (int64, error) {
+	return 0, nil
+}
 func (r *aiRepo) StartAI(_ context.Context, _ assistedonboarding.Request, by string, _ time.Time, st assistedonboarding.AIState) (bool, error) {
 	if r.req.Status != assistedonboarding.StatusDraft && r.req.Status != assistedonboarding.StatusFailed {
 		return false, nil

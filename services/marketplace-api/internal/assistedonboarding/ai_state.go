@@ -16,8 +16,10 @@ const AIConsentVersion = "2026-12-ai"
 // AI run limits.
 const (
 	MaxAIRunsPerDay = 3
-	MaxProducts     = 500
-	MaxDataBytes    = 20 << 20
+	// Per tenant too: archiving a store and opening another must not reset the AI budget.
+	MaxTenantAIRunsPerDay = 10
+	MaxProducts           = 500
+	MaxDataBytes          = 20 << 20
 	// StuckAfter is well past the longest stage (15 minutes); older reading/creating runs were cut off.
 	StuckAfter  = 30 * time.Minute
 	AbandonDays = 7

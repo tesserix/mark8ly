@@ -112,7 +112,7 @@ func (f *Fetcher) vet(ctx context.Context, host string) (net.IP, error) {
 
 var blockedNets = func() []*net.IPNet {
 	var out []*net.IPNet
-	for _, c := range []string{"100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15", "64:ff9b::/96", "2001:db8::/32"} {
+	for _, c := range []string{"100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15", "64:ff9b::/96", "64:ff9b:1::/48", "2001::/32", "2002::/16", "2001:db8::/32"} {
 		_, n, _ := net.ParseCIDR(c)
 		out = append(out, n)
 	}

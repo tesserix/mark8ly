@@ -191,6 +191,7 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
     const set = steps.find((x) => x.step === "stock")?.created ?? 0;
     const added = steps.filter((x) => x.created > 0 && x.step !== "stock").map((x) => `${x.created} ${label(x.step, x.created)}`);
     const kept = steps.filter((x) => x.already_there > 0).map((x) => `${x.already_there} ${label(x.step, x.already_there)}`);
+    const notAdded = steps.flatMap((x) => x.skipped ?? []);
     return (
       <section className="space-y-4 rounded-lg border border-border-subtle p-5">
         <AIProgress current={3} />
@@ -200,6 +201,14 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
           {set > 0 && ` Set ${set} ${label("stock", set)} to the numbers in your file.`}
         </p>
         {kept.length > 0 && <p className="text-sm text-foreground-secondary">Already in your store and kept as it was: {list(kept)}.</p>}
+        {notAdded.length > 0 && (
+          <div className="text-sm text-foreground-secondary">
+            <p>Not added from your files:</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              {notAdded.map((s) => <li key={s}>{s}</li>)}
+            </ul>
+          </div>
+        )}
         <p className="text-sm text-foreground-secondary">Next: <Link href="/products" className="text-[color:var(--moss-700)] underline">review your products</Link>, then set up <Link href="/settings/payments" className="text-[color:var(--moss-700)] underline">payments</Link> and <Link href="/settings/shipping" className="text-[color:var(--moss-700)] underline">shipping</Link>.</p>
         {editable && onAgain && (
           <button type="button" onClick={onAgain} className="rounded border border-border-subtle px-4 py-2 text-sm font-medium text-foreground">

@@ -51,6 +51,8 @@ type applier struct {
 	steps      []*StepResult
 	mu         sync.Mutex
 	skuProduct map[string]string
+	// keptSKUs are plan SKUs of products already in the store, which are kept as they were.
+	keptSKUs map[string]bool
 }
 
 func (a *applier) step(name string) *StepResult {
@@ -272,6 +274,7 @@ func (a *applier) products(catIDs map[string]string) map[string]string {
 	for _, p := range a.plan.Products {
 		if _, ok := have[p.Code]; ok {
 			res.Existing++
+			a.keep(res, p, skuIDs)
 			continue
 		}
 		if a.dry {
@@ -403,6 +406,9 @@ func (a *applier) stock(whIDs, skuIDs map[string]string) {
 			res.Created++
 			continue
 		}
+		if skuIDs[s.SKU] == "" && a.keptSKUs[s.SKU] {
+			continue // reported on the products step
+		}
 		if wid == "" || skuIDs[s.SKU] == "" {
 			res.Failed = append(res.Failed, s.SKU+" at "+s.Warehouse+": SKU or warehouse is not in the store")
 			continue
@@ -419,6 +425,26 @@ func (a *applier) stock(whIDs, skuIDs map[string]string) {
 			continue
 		}
 		res.Created += len(bySKU[sku])
+	}
+}
+
+// keep notes what a product already in the store does not get from the file: new sizes and photos.
+func (a *applier) keep(res *StepResult, p Product, skuIDs map[string]string) {
+	var missing []string
+	for _, v := range p.Variants {
+		if v.SKU != "" && skuIDs[v.SKU] == "" {
+			missing = append(missing, v.SKU)
+			if a.keptSKUs == nil {
+				a.keptSKUs = map[string]bool{}
+			}
+			a.keptSKUs[v.SKU] = true
+		}
+	}
+	if len(missing) > 0 {
+		res.Skipped = append(res.Skipped, p.Title+": already in your store and kept as it was, so "+strings.Join(missing, ", ")+" and their stock were not added; add them in Products")
+	}
+	if len(ProductImageFiles(a.images, p.Code)) > 0 {
+		res.Skipped = append(res.Skipped, p.Title+": already in your store, so its photos from your files were not added")
 	}
 }
 

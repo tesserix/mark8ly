@@ -312,6 +312,15 @@ describe("Pages on the check screen", () => {
     expect(screen.getByText("Already in your store and kept as it was: 100 products.")).toBeInTheDocument();
   });
 
+  it("says what a kept product did not get from the file", async () => {
+    const skipped = "Black Tee: already in your store and kept as it was, so TEE-M and their stock were not added; add them in Products";
+    const report = { Failed: 0, Steps: [{ step: "products", created: 2, already_there: 1, skipped: [skipped] }, { step: "stock", created: 5, already_there: 0 }] };
+    stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    expect(await screen.findByText("Not added from your files:")).toBeInTheDocument();
+    expect(screen.getByText(skipped)).toBeInTheDocument();
+  });
+
   it("Create counts only the pages it will add", async () => {
     stub(ready({ ...pages, pages: [{ ...pages.pages[0], body: "Return within 14 days.", status: "approved" as const }, pages.pages[1]] }));
     render(<AssistedSetupClient storeId="s1" editable />);

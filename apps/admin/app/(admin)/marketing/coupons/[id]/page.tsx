@@ -1,9 +1,10 @@
-import { noAccess, ReadOnlyFor } from "@/components/layout/NoAccess";
+import { noAccess, ReadOnlyFor, WriteControls } from "@/components/layout/NoAccess";
 import { getServerSessionContext } from "@/lib/auth/serverSession";
 import { getCoupon } from "@/lib/api/coupons-api";
 import { Breadcrumbs } from "@/components/layout";
 import { CouponDetailSummary } from "@/components/marketing/coupons/CouponDetailSummary";
 import { CouponUsageTable } from "@/components/marketing/coupons/CouponUsageTable";
+import { CouponStatusToggle } from "@/components/marketing/coupons/CouponStatusToggle";
 import { notFound } from "next/navigation";
 
 interface CouponDetailPageProps {
@@ -45,6 +46,9 @@ export default async function CouponDetailPage({
         <h1 className="font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
           {response.data.code}
         </h1>
+        <WriteControls route="/marketing/coupons/[id]" className="mt-2">
+          <CouponStatusToggle id={response.data.id} status={response.data.status} />
+        </WriteControls>
       </header>
 
       <CouponDetailSummary coupon={response.data} timeZone={currentStore.timezone} />

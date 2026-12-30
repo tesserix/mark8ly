@@ -1,0 +1,126 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@tesserix/web", () => ({
+  Input: (p: Record<string, unknown>) => <input {...p} />,
+  Select: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SelectContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SelectItem: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SelectTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SelectValue: () => null,
+  Dialog: ({ open, children }: { open?: boolean; children: ReactNode }) =>
+    open ? <div data-testid="dialog">{children}</div> : null,
+  DialogContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  DialogHeader: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
+  DialogDescription: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  DialogFooter: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  AlertDialog: ({ isOpen, title, onConfirm }: { isOpen: boolean; title: string; onConfirm: () => void }) =>
+    isOpen ? (
+      <div role="alertdialog">
+        {title}
+        <button onClick={onConfirm}>Yes, cancel it</button>
+      </div>
+    ) : null,
+}));
+vi.mock("@/app/(admin)/settings/team/actions", () => ({
+  changeMemberRole: vi.fn(),
+  inviteTeammate: vi.fn(),
+  revokeInvite: vi.fn(),
+}));
+const cancelTransfer = vi.fn();
+vi.mock("@/app/(admin)/settings/team/transfer-actions", () => ({
+  startTransfer: vi.fn(),
+  confirmTransfer: vi.fn(),
+  cancelTransfer: () => cancelTransfer(),
+}));
+
+import { TeamSettings } from "./TeamSettings";
+import type { OwnershipTransfer, TeamMember } from "@/lib/api/platform-api";
+
+const members: TeamMember[] = [
+  { email: "owner@example.com", role: "owner", kind: "owner" },
+  { email: "admin@example.com", role: "admin", kind: "invited" },
+  { email: "staff@example.com", role: "staff", kind: "invited" },
+];
+
+function renderAs(role: string, email: string, transfer: OwnershipTransfer | null = null) {
+  return render(
+    <TeamSettings
+      members={members}
+      invitations={[]}
+      canInvite
+      currentRole={role}
+      currentUserEmail={email}
+      stores={[]}
+      transfer={transfer}
+    />,
+  );
+}
+
+function row(email: string) {
+  return screen.getByText(email).closest("li") as HTMLElement;
+}
+
+describe("TeamSettings ownership transfer", () => {
+  beforeEach(() => cancelTransfer.mockReset());
+
+  it("offers Make owner on admin rows to the owner only", () => {
+    renderAs("owner", "owner@example.com");
+    expect(within(row("admin@example.com")).getByRole("button", { name: /make owner/i })).toBeTruthy();
+    expect(within(row("staff@example.com")).queryByRole("button", { name: /make owner/i })).toBeNull();
+    expect(within(row("owner@example.com")).queryByRole("button", { name: /make owner/i })).toBeNull();
+  });
+
+  it("does not offer Make owner to an admin", () => {
+    renderAs("admin", "admin@example.com");
+    expect(screen.queryByRole("button", { name: /make owner/i })).toBeNull();
+  });
+
+  it("no longer tells the owner to contact support", () => {
+    renderAs("owner", "owner@example.com");
+    expect(screen.queryByText(/contact support/i)).toBeNull();
+  });
+
+  it("opens the transfer dialog for that admin", async () => {
+    renderAs("owner", "owner@example.com");
+    await userEvent.click(within(row("admin@example.com")).getByRole("button", { name: /make owner/i }));
+    expect(screen.getByTestId("dialog").textContent).toContain("admin@example.com");
+  });
+
+  it("shows a pending transfer and cancels it after confirming", async () => {
+    cancelTransfer.mockResolvedValue({ ok: true });
+    renderAs("owner", "owner@example.com", {
+      id: "tr-1", from_email: "owner@example.com", to_email: "admin@example.com",
+      status: "pending", expires_at: "2027-01-07T10:00:00Z", created_at: "2026-12-31T10:00:00Z",
+    });
+    const banner = screen.getByRole("status");
+    expect(banner.textContent).toContain("admin@example.com");
+    expect(banner.textContent).toMatch(/7 January 2027|January 7, 2027|07\/01\/2027|1\/7\/2027/);
+    expect(screen.queryByRole("button", { name: /make owner/i })).toBeNull();
+    await userEvent.click(within(banner).getByRole("button", { name: /cancel transfer/i }));
+    expect(cancelTransfer).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /yes, cancel it/i }));
+    expect(cancelTransfer).toHaveBeenCalled();
+  });
+
+  it("lets the owner finish entering the code for a transfer awaiting it", async () => {
+    renderAs("owner", "owner@example.com", {
+      id: "tr-1", from_email: "owner@example.com", to_email: "admin@example.com",
+      status: "awaiting_code", created_at: "2026-12-31T10:00:00Z",
+    });
+    await userEvent.click(within(screen.getByRole("status")).getByRole("button", { name: /enter code/i }));
+    expect(screen.getByLabelText(/code/i)).toBeTruthy();
+  });
+
+  it("tells an admin about a pending transfer without controls", () => {
+    renderAs("admin", "admin@example.com", {
+      id: "tr-1", from_email: "owner@example.com", to_email: "admin@example.com",
+      status: "pending", expires_at: "2027-01-07T10:00:00Z", created_at: "2026-12-31T10:00:00Z",
+    });
+    expect(within(screen.getByRole("status")).queryByRole("button")).toBeNull();
+  });
+});

@@ -141,7 +141,7 @@ export function GeneralSettingsForm({
         <ReadOnlyField
           label="Owner email"
           value={tenant.owner_email}
-          hint="Your sign-in email. Contact support to transfer ownership."
+          hint="Your sign-in email. To hand the store to someone else, go to Settings › Team."
         />
       </Section>
 

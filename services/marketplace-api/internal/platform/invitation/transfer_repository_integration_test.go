@@ -1,0 +1,100 @@
+//go:build integration
+
+package invitation
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/mark8ly/marketplace-api/internal/platform/pkg/testdb"
+	"gorm.io/gorm"
+)
+
+func seedTransferTenant(t *testing.T, tx *gorm.DB, ownerUID, ownerEmail string) string {
+	t.Helper()
+	var id string
+	if err := tx.Raw(`INSERT INTO tenants (name, owner_user_id, owner_email, status)
+		VALUES ('Transfer Co', ?, ?, 'active') RETURNING id`, ownerUID, ownerEmail).Row().Scan(&id); err != nil {
+		t.Fatalf("seed tenant: %v", err)
+	}
+	return id
+}
+
+func newAwaitingTransfer(tenantID string) *OwnershipTransfer {
+	return &OwnershipTransfer{
+		TenantID: tenantID, FromUserID: "uid-owner", FromEmail: "owner@test.local",
+		ToUserID: "uid-admin", ToEmail: "admin@test.local", Status: TransferAwaitingCode,
+		CodeHash: "fakehash", CodeExpiresAt: time.Now().Add(10 * time.Minute),
+	}
+}
+
+func TestIntegration_TransferRepo_OneActivePerTenant(t *testing.T) {
+	tx := testdb.NewTx(t)
+	repo := NewTransferRepository(tx)
+	tid := seedTransferTenant(t, tx, "uid-owner", "owner@test.local")
+	ctx := context.Background()
+	if err := repo.Create(ctx, newAwaitingTransfer(tid)); err != nil {
+		t.Fatalf("first create: %v", err)
+	}
+	tx.Exec("SAVEPOINT sp")
+	if err := repo.Create(ctx, newAwaitingTransfer(tid)); err == nil {
+		t.Fatal("second active transfer for the same tenant was allowed")
+	}
+	tx.Exec("ROLLBACK TO SAVEPOINT sp")
+}
+
+func TestIntegration_TransferRepo_ActiveNoneIsNil(t *testing.T) {
+	tx := testdb.NewTx(t)
+	repo := NewTransferRepository(tx)
+	tid := seedTransferTenant(t, tx, "uid-owner", "owner@test.local")
+	got, err := repo.Active(context.Background(), tid)
+	if err != nil || got != nil {
+		t.Fatalf("Active() = %v, %v; want nil, nil", got, err)
+	}
+}
+
+func TestIntegration_TransferRepo_FinishedDoesNotBlockNew(t *testing.T) {
+	tx := testdb.NewTx(t)
+	repo := NewTransferRepository(tx)
+	tid := seedTransferTenant(t, tx, "uid-owner", "owner@test.local")
+	ctx := context.Background()
+	first := newAwaitingTransfer(tid)
+	if err := repo.Create(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	first.Status = TransferCancelled
+	if err := repo.Save(ctx, nil, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Create(ctx, newAwaitingTransfer(tid)); err != nil {
+		t.Fatalf("new transfer after a cancelled one: %v", err)
+	}
+	got, err := repo.Active(ctx, tid)
+	if err != nil || got == nil || got.ID == first.ID {
+		t.Fatalf("Active() = %+v, %v; want the new transfer", got, err)
+	}
+}
+
+func TestIntegration_TransferRepo_ByTokenHash(t *testing.T) {
+	tx := testdb.NewTx(t)
+	repo := NewTransferRepository(tx)
+	tid := seedTransferTenant(t, tx, "uid-owner", "owner@test.local")
+	ctx := context.Background()
+	tr := newAwaitingTransfer(tid)
+	if err := repo.Create(ctx, tr); err != nil {
+		t.Fatal(err)
+	}
+	h := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
+	tr.Status, tr.TokenHash = TransferPending, &h
+	if err := repo.Save(ctx, nil, tr); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.ByTokenHash(ctx, h)
+	if err != nil || got.ID != tr.ID {
+		t.Fatalf("ByTokenHash = %+v, %v", got, err)
+	}
+	if _, err := repo.ByTokenHash(ctx, "nope"); err == nil {
+		t.Fatal("unknown hash returned no error")
+	}
+}

@@ -71,7 +71,8 @@
     "decode-uri-component": "$decode-uri-component",
     "postcss-selector-parser@^6.0.0": "^6.1.5",
     "glob@>=9 <15": "^14.0.2",
-    "minimatch@>=7 <11": "^11.0.1",
+    "minimatch@>=7 <11": ">=11.0.25 <12",
+    "minimatch@^11.0.0": ">=11.0.25 <12",
     "deepmerge": "$deepmerge",
     "image-size": "$image-size",
     "@expo/cli": {

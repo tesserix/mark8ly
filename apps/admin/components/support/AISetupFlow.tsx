@@ -97,7 +97,9 @@ export function AISetupFlow({ req, editable, currency, call, refresh, onAgain }:
 
   async function startOver() {
     const runs = left === undefined ? "" : ` You have ${left === 1 ? "1 run" : `${left} runs`} left.`;
-    const go = await confirm({ title: "Start over with new files?", message: `Nothing is added to your store, and your files are cleared. Reading new files uses another run.${runs}`, confirmLabel: "Start over", cancelLabel: "Keep checking" });
+    const go = await confirm(left === 0
+      ? { title: "Discard these products?", message: "You have no runs left, so we cannot read your files again. If you start over, these products are not added and your files are cleared. You can still add products one by one.", confirmLabel: "Discard these products", cancelLabel: "Keep checking" }
+      : { title: "Start over with new files?", message: `Nothing is added to your store, and your files are cleared. Reading new files uses another run.${runs}`, confirmLabel: "Start over", cancelLabel: "Keep checking" });
     if (go) await post("/ai/start-over", {});
   }
 

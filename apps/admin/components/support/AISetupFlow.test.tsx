@@ -280,6 +280,17 @@ describe("AI setup", () => {
     expect(steps.map((x) => x.textContent)).toEqual(["✓ Upload (done)", "● Check", "○ Done"]);
   });
 
+  it("with no runs left, start over warns the files cannot be read again", async () => {
+    stub(base({ status: "ready_to_check", kind: "ai", ai_runs_left: 0, ai: { about: {}, plan } }));
+    render(<AssistedSetupClient storeId="s1" editable />);
+    await userEvent.click(await screen.findByRole("button", { name: "Start over" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("You have no runs left");
+    expect(dialog).toHaveTextContent("these products are not added");
+    expect(dialog).not.toHaveTextContent("uses another run");
+    expect(within(dialog).getByRole("button", { name: "Discard these products" })).toBeInTheDocument();
+  });
+
   it("a failed run offers retry and start over", async () => {
     stub(base({ status: "failed", kind: "ai", ai: { about: {}, error: "Our AI service is busy." } }));
     render(<AssistedSetupClient storeId="s1" editable />);

@@ -147,7 +147,7 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
                             onChange={(e) => setPrices((all) => ({ ...all, [`${p.code}#${i}`]: e.target.value }))}
                             onBlur={() => commitPrice(p.code, i)}
                             onKeyDown={(e) => { if (e.key === "Enter") commitPrice(p.code, i); }}
-                            className="w-24 rounded border border-border-subtle px-2 py-1 tabular-nums"
+                            className="w-24 rounded border border-[#8f8c80] bg-white px-2 py-1 tabular-nums"
                           />
                         </label>
                       ))}
@@ -295,7 +295,7 @@ export function AISetupCheck({ ai, editable, saving, onChange }: Props) {
                             setWhEdits(edits);
                             onChange({ ...plan, warehouses: list(plan.warehouses).map((x) => ({ ...x, ...edits[x.name] })) });
                           }}
-                          className="rounded border border-border-subtle px-2 py-1 text-foreground"
+                          className="rounded border border-[#8f8c80] bg-white px-2 py-1 text-foreground"
                         />
                       </label>
                     ))}

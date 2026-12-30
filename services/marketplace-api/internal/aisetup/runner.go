@@ -471,9 +471,7 @@ func (r *Runner) Create(ctx context.Context, tenantID, storeID string) (*assiste
 	if req.AI.Plan == nil || len(req.AI.Plan.Issues) > 0 {
 		return nil, apperrors.ValidationFailed("plan", "fix or skip every row that needs attention first")
 	}
-	if req.AI.Pages != nil && !req.AI.Pages.Decided() {
-		return nil, apperrors.ValidationFailed("pages", "approve or skip each page first")
-	}
+	// A draft (ticked, blanks left) is saved unpublished by applyPages; only an approved page must be complete.
 	if req.AI.Pages != nil {
 		if left := unfilledPages(req.AI.Pages); len(left) > 0 {
 			return nil, apperrors.ValidationFailed("pages", "fill in the [brackets] first: "+strings.Join(left, ", "))

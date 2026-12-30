@@ -167,6 +167,9 @@ describe("blankField", () => {
   it("offers common return conditions", () => {
     expect(blankField("[conditions for change-of-mind returns]", "AUD").suggest).toMatch(/^unused/);
   });
+  it("does not offer return conditions for other conditions", () => {
+    expect(blankField("[conditions of using the store and purchasing products]", "AUD").suggest).toBeUndefined();
+  });
   it("leaves anything else a plain box", () => {
     expect(blankField("[your shop story]", "AUD")).toEqual({ money: false });
   });

@@ -324,3 +324,23 @@ func TestLaterRunReusesConsent(t *testing.T) {
 	_, err = r.Start(ctx, req.TenantID, req.StoreID, "u", false, assistedonboarding.About{})
 	require.NoError(t, err, "a later run starts without the box ticked again")
 }
+
+// A ticked page with blanks left goes in as an unpublished draft, so it must not block Create.
+func TestCreateAcceptsDraftPages(t *testing.T) {
+	ctx, req, repo, r, _, _ := setup(t)
+	readyToCheck(t, ctx, repo, req)
+	cur, err := repo.GetByID(ctx, req.ID)
+	require.NoError(t, err)
+	st := cur.AI
+	st.Pages = &assistedonboarding.PagesState{Pages: []assistedonboarding.PageDraftItem{
+		{Slug: "faq", Title: "FAQ", Body: "Ask us.", Status: assistedonboarding.PageApproved},
+		{Slug: "privacy", Title: "Privacy", Body: "We keep [details of what customer data is collected].", Status: assistedonboarding.PageDraft},
+	}}
+	ok, err := repo.UpdateAI(ctx, req.ID, []string{assistedonboarding.StatusReadyToCheck}, assistedonboarding.StatusReadyToCheck, st)
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	got, err := r.Create(ctx, req.TenantID, req.StoreID)
+	require.NoError(t, err)
+	require.Equal(t, assistedonboarding.StatusCreating, got.Status)
+}

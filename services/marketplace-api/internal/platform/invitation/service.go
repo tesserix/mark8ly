@@ -37,6 +37,12 @@ type Service struct {
 	recorder     TokenRecorder
 	audit        *audit.Client // optional — emits staff lifecycle events
 	provisioner  StaffProvisioner
+
+	// Ownership transfer (#1699). See transfer_service.go.
+	transferRepo      TransferRepository
+	transferAcceptURL func(slug, token string) string
+	now               func() time.Time
+	auditEmit         func(audit.Event)
 }
 
 // StaffProvisioner makes an invited teammate a usable sign-in identity
@@ -97,6 +103,12 @@ type Config struct {
 	// project grant on accept. Nil on the GIP path — see
 	// StaffProvisioner's doc.
 	Provisioner StaffProvisioner
+	// TransferRepo stores ownership transfers (#1699). Nil disables the
+	// transfer endpoints.
+	TransferRepo TransferRepository
+	// TransferAcceptURL builds the accept link for an ownership transfer
+	// from the default-store slug and a plaintext token.
+	TransferAcceptURL func(slug, token string) string
 }
 
 // NewService constructs a Service.
@@ -118,6 +130,11 @@ func NewService(cfg Config) *Service {
 		recorder:     cfg.Recorder,
 		audit:        cfg.Audit,
 		provisioner:  cfg.Provisioner,
+
+		transferRepo:      cfg.TransferRepo,
+		transferAcceptURL: cfg.TransferAcceptURL,
+		now:               time.Now,
+		auditEmit:         cfg.Audit.EmitAsync,
 	}
 }
 

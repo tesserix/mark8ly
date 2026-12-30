@@ -1,0 +1,13 @@
+Your code to transfer {{.StoreName}}
+
+You asked to make {{.ToEmail}} the owner of {{.StoreName}}.
+Enter this code to confirm. It expires in 10 minutes.
+
+   {{.Code}}
+
+If you did not ask for this, ignore this email and nothing changes.
+
+---
+Questions? Contact {{.SupportEmail}}
+
+mark8ly

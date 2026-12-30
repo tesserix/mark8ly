@@ -1,0 +1,12 @@
+{{.ToEmail}} is now the owner of {{.StoreName}}
+
+{{.ToEmail}} is now the owner of {{.StoreName}}.
+{{.FromEmail}} is now an admin.
+
+Payment and shipping accounts connected to the store have not changed.
+Payouts go to the same bank account until the new owner changes them.
+
+---
+Questions? Contact {{.SupportEmail}}
+
+mark8ly

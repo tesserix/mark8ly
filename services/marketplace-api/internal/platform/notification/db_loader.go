@@ -306,7 +306,26 @@ func renderEmbedded(key, to, from, tenantID string, vars any) (Email, error) {
 		msg.TenantID = tenantID
 		return msg, nil
 	}
+	// Keys without a bespoke renderer render their seed row directly.
+	if seed, ok := embeddedTemplate(key); ok {
+		subject, sErr := renderInline("subject:"+key, seed.subject, vars)
+		htmlBody, hErr := renderInline("html:"+key, seed.html, vars)
+		textBody, tErr := renderInline("text:"+key, seed.text, vars)
+		if sErr != nil || hErr != nil || tErr != nil {
+			return Email{}, fmt.Errorf("notification: embedded render %q: subject=%v html=%v text=%v", key, sErr, hErr, tErr)
+		}
+		return Email{To: to, From: from, Subject: subject, HTMLBody: htmlBody, TextBody: textBody, TenantID: tenantID}, nil
+	}
 	return Email{}, fmt.Errorf("notification: no embedded template for key %q", key)
+}
+
+// RenderEmbedded renders a registered template from its embedded copy.
+// Used when no DB-backed Loader is wired (tests, minimal deployments).
+func RenderEmbedded(key, to, from, tenantID string, vars any) (Email, error) {
+	if to == "" {
+		return Email{}, ErrNoRecipient
+	}
+	return renderEmbedded(key, to, from, tenantID, vars)
 }
 
 // SeedFromEmbedded inserts the embedded templates into email_templates
@@ -400,6 +419,34 @@ func embeddedSeed() []seedRow {
 			html:     read("templates/passkey_added.html"),
 			text:     read("templates/passkey_added.txt"),
 			varsJSON: `[{"name":"Device","type":"string","required":true},{"name":"At","type":"string","required":true},{"name":"SecureURL","type":"string","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
+		},
+		{
+			key:      "ownership_transfer_code",
+			subject:  "Your code to transfer {{.StoreName}}",
+			html:     read("templates/ownership_transfer_code.html"),
+			text:     read("templates/ownership_transfer_code.txt"),
+			varsJSON: `[{"name":"StoreName","type":"string","required":true},{"name":"ToEmail","type":"string","required":true},{"name":"Code","type":"string","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
+		},
+		{
+			key:      "ownership_transfer_invite",
+			subject:  "{{.FromEmail}} wants to make you the owner of {{.StoreName}}",
+			html:     read("templates/ownership_transfer_invite.html"),
+			text:     read("templates/ownership_transfer_invite.txt"),
+			varsJSON: `[{"name":"StoreName","type":"string","required":true},{"name":"FromEmail","type":"string","required":true},{"name":"AcceptURL","type":"string","required":true},{"name":"ExpiresOn","type":"string","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
+		},
+		{
+			key:      "ownership_transfer_cancelled",
+			subject:  "The transfer of {{.StoreName}} was cancelled",
+			html:     read("templates/ownership_transfer_cancelled.html"),
+			text:     read("templates/ownership_transfer_cancelled.txt"),
+			varsJSON: `[{"name":"StoreName","type":"string","required":true},{"name":"ToEmail","type":"string","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
+		},
+		{
+			key:      "ownership_transfer_done",
+			subject:  "{{.ToEmail}} is now the owner of {{.StoreName}}",
+			html:     read("templates/ownership_transfer_done.html"),
+			text:     read("templates/ownership_transfer_done.txt"),
+			varsJSON: `[{"name":"StoreName","type":"string","required":true},{"name":"FromEmail","type":"string","required":true},{"name":"ToEmail","type":"string","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
 		},
 	}
 }

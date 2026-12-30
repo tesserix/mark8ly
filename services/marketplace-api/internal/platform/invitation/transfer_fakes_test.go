@@ -244,3 +244,14 @@ func appCode(err error) string {
 	}
 	return ""
 }
+
+func (m *memTransferRepo) MarkAccepted(_ context.Context, _ *gorm.DB, id string, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, ok := m.rows[id]
+	if !ok || r.Status != TransferPending {
+		return apperrors.New(410, "no_transfer", "there is no ownership transfer in progress")
+	}
+	r.Status, r.DecidedAt = TransferAccepted, &at
+	return nil
+}

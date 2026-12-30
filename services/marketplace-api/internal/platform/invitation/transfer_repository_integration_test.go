@@ -98,3 +98,51 @@ func TestIntegration_TransferRepo_ByTokenHash(t *testing.T) {
 		t.Fatal("unknown hash returned no error")
 	}
 }
+
+func TestIntegration_TransferRepo_MarkAcceptedOnlyOnce(t *testing.T) {
+	tx := testdb.NewTx(t)
+	repo := NewTransferRepository(tx)
+	tid := seedTransferTenant(t, tx, "uid-owner", "owner@test.local")
+	ctx := context.Background()
+	tr := newAwaitingTransfer(tid)
+	if err := repo.Create(ctx, tr); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MarkAccepted(ctx, tx, tr.ID, time.Now()); err == nil {
+		t.Fatal("accepted a transfer that was still awaiting its code")
+	}
+	tr.Status = TransferPending
+	if err := repo.Save(ctx, tx, tr); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MarkAccepted(ctx, tx, tr.ID, time.Now()); err != nil {
+		t.Fatalf("first accept: %v", err)
+	}
+	if err := repo.MarkAccepted(ctx, tx, tr.ID, time.Now()); err == nil {
+		t.Fatal("second accept succeeded")
+	}
+}
+
+func TestIntegration_UpsertAcceptedAdmin(t *testing.T) {
+	tx := testdb.NewTx(t)
+	repo := NewRepository(tx)
+	tid := seedTransferTenant(t, tx, "uid-new", "new@test.local")
+	ctx := context.Background()
+
+	// A founder has no row: one is created and lists as an accepted admin.
+	if err := repo.UpsertAcceptedAdmin(ctx, tx, tid, "Old@Test.local", "uid-old", "uid-new"); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := repo.FindAcceptedByEmail(ctx, tid, "old@test.local")
+	if err != nil || inv.Role != "admin" || inv.AcceptedByUserID == nil || *inv.AcceptedByUserID != "uid-old" {
+		t.Fatalf("row = %+v, %v", inv, err)
+	}
+	// Running it again updates the same row rather than adding another.
+	if err := repo.UpsertAcceptedAdmin(ctx, tx, tid, "old@test.local", "uid-old", "uid-new"); err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := repo.ListAcceptedByTenant(ctx, tid)
+	if len(rows) != 1 {
+		t.Fatalf("accepted rows = %d, want 1", len(rows))
+	}
+}

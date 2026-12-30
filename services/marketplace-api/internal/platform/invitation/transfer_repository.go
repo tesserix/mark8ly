@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -18,6 +20,10 @@ type TransferRepository interface {
 	ByTokenHash(ctx context.Context, hash string) (*OwnershipTransfer, error)
 	// Save writes every field. tx may be nil to use the repository's db.
 	Save(ctx context.Context, tx *gorm.DB, t *OwnershipTransfer) error
+	// MarkAccepted moves a pending transfer to accepted inside tx. It
+	// returns a 410 no_transfer error if the row is no longer pending,
+	// so two concurrent accepts cannot both succeed.
+	MarkAccepted(ctx context.Context, tx *gorm.DB, id string, at time.Time) error
 }
 
 type gormTransferRepository struct{ db *gorm.DB }
@@ -70,6 +76,23 @@ func (r *gormTransferRepository) Save(ctx context.Context, tx *gorm.DB, t *Owner
 	}
 	if err := db.WithContext(ctx).Save(t).Error; err != nil {
 		return fmt.Errorf("transfer: save: %w", err)
+	}
+	return nil
+}
+
+func (r *gormTransferRepository) MarkAccepted(ctx context.Context, tx *gorm.DB, id string, at time.Time) error {
+	db := r.db
+	if tx != nil {
+		db = tx
+	}
+	res := db.WithContext(ctx).Model(&OwnershipTransfer{}).
+		Where("id = ? AND status = ?", id, TransferPending).
+		Updates(map[string]any{"status": TransferAccepted, "decided_at": at, "updated_at": at})
+	if res.Error != nil {
+		return fmt.Errorf("transfer: mark accepted: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return apperrors.New(http.StatusGone, "no_transfer", "there is no ownership transfer in progress")
 	}
 	return nil
 }

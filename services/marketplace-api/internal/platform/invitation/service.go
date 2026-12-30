@@ -5,8 +5,11 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/platform/audit"
 	"github.com/mark8ly/marketplace-api/internal/platform/authz"
@@ -43,6 +46,10 @@ type Service struct {
 	transferAcceptURL func(slug, token string) string
 	now               func() time.Time
 	auditEmit         func(audit.Event)
+	runInTx           func(ctx context.Context, fn func(tx *gorm.DB) error) error
+	transferOutbox    func(tx *gorm.DB, kind string, payload any, delay time.Duration) error
+	ownerTransferred  func(ctx context.Context, payload json.RawMessage) error
+	upsertAdminRow    func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error
 }
 
 // StaffProvisioner makes an invited teammate a usable sign-in identity
@@ -109,6 +116,12 @@ type Config struct {
 	// TransferAcceptURL builds the accept link for an ownership transfer
 	// from the default-store slug and a plaintext token.
 	TransferAcceptURL func(slug, token string) string
+	// DB runs the accept transaction. Outbox enqueues the
+	// tenant.owner_transferred event inside it (outbox.EnqueueAfter).
+	DB     *gorm.DB
+	Outbox func(tx *gorm.DB, kind string, payload any, delay time.Duration) error
+	// Billing updates the billing contact on the marketplace side.
+	Billing BillingEmailUpdater
 }
 
 // NewService constructs a Service.
@@ -116,7 +129,7 @@ func NewService(cfg Config) *Service {
 	if cfg.Expiry == 0 {
 		cfg.Expiry = 72 * time.Hour
 	}
-	return &Service{
+	svc := &Service{
 		repo:         cfg.Repo,
 		tenantRepo:   cfg.TenantRepo,
 		storeRepo:    cfg.StoreRepo,
@@ -136,6 +149,18 @@ func NewService(cfg Config) *Service {
 		now:               time.Now,
 		auditEmit:         cfg.Audit.EmitAsync,
 	}
+	svc.runInTx = func(ctx context.Context, fn func(tx *gorm.DB) error) error {
+		if cfg.DB == nil || cfg.Outbox == nil {
+			return apperrors.New(503, "transfers_unavailable", "ownership transfer is not available")
+		}
+		return cfg.DB.WithContext(ctx).Transaction(fn)
+	}
+	svc.transferOutbox = cfg.Outbox
+	svc.ownerTransferred = NewOwnerTransferredHandler(cfg.FGA, cfg.Billing, cfg.Provisioner != nil)
+	svc.upsertAdminRow = func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error {
+		return svc.repo.UpsertAcceptedAdmin(ctx, tx, tenantID, email, uid, invitedBy)
+	}
+	return svc
 }
 
 // defaultStoreSlug returns the slug of the tenant's first store, or

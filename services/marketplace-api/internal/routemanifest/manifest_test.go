@@ -387,6 +387,7 @@ var mountsOutsideManifest = map[string]string{
 	"internalsvc.NewStorefrontStatusHandler.Register":                         "/internal storefront status — read at the edge by the storefront-gate Cloudflare Worker",
 	"internalsvc.NewTenantPurgeHandler.Register":                              "/internal tenant hard-delete — posted by platform-api's outbox drainer",
 	"internalsvc.NewTenantCountHandler.Register":                              "/internal tenant purge-preview counts — called by platform-api before a self-serve delete",
+	"internalsvc.NewBillingEmailHandler.Register":                             "/internal billing-email update — called by platform-api's outbox drainer after an ownership transfer",
 
 	// Seller sign-in (wiring_auth.go, AUTH_ROUTES_ENABLED): auth-bff's routes
 	// at auth-bff's paths. The admin app reaches them through AUTH_BFF_URL,

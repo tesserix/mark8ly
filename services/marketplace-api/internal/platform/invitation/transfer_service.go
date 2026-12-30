@@ -148,19 +148,27 @@ func (s *Service) ConfirmTransfer(ctx context.Context, tenantID, actorUID, code 
 	if now.After(tr.CodeExpiresAt) {
 		return nil, apperrors.New(http.StatusUnprocessableEntity, "code_expired", "this code has expired; cancel and start again")
 	}
-	if bcrypt.CompareHashAndPassword([]byte(tr.CodeHash), []byte(strings.TrimSpace(code))) != nil {
-		tr.CodeAttempts++
-		tr.UpdatedAt = now
-		if tr.CodeAttempts >= transferMaxAttempts {
-			tr.Status, tr.DecidedAt = TransferCancelled, &now
-			if err := s.transferRepo.Save(ctx, nil, tr); err != nil {
-				return nil, err
-			}
-			s.emitTransfer(tr, "ownership.transfer_cancelled", actorUID, "too_many_attempts")
-			return nil, apperrors.New(http.StatusTooManyRequests, "too_many_attempts", "too many wrong codes; the transfer was cancelled")
+	// Count the attempt in the row before comparing, so concurrent guesses
+	// cannot each read the same count and slip past the cap.
+	attempts, err := s.transferRepo.BumpAttempts(ctx, tr.ID)
+	if err != nil {
+		return nil, err
+	}
+	tr.CodeAttempts = attempts
+	tooMany := func() error {
+		tr.Status, tr.DecidedAt, tr.UpdatedAt = TransferCancelled, &now, now
+		if err := s.transferRepo.Save(ctx, nil, tr, TransferAwaitingCode); err != nil && appErrCode(err) != "no_transfer" {
+			return err
 		}
-		if err := s.transferRepo.Save(ctx, nil, tr); err != nil {
-			return nil, err
+		s.emitTransfer(tr, "ownership.transfer_cancelled", actorUID, "too_many_attempts")
+		return apperrors.New(http.StatusTooManyRequests, "too_many_attempts", "too many wrong codes; the transfer was cancelled")
+	}
+	if attempts > transferMaxAttempts {
+		return nil, tooMany()
+	}
+	if bcrypt.CompareHashAndPassword([]byte(tr.CodeHash), []byte(strings.TrimSpace(code))) != nil {
+		if attempts >= transferMaxAttempts {
+			return nil, tooMany()
 		}
 		return nil, apperrors.New(http.StatusUnprocessableEntity, "code_invalid", "that code is not right")
 	}
@@ -171,7 +179,7 @@ func (s *Service) ConfirmTransfer(ctx context.Context, tenantID, actorUID, code 
 	}
 	expires := now.Add(transferAcceptTTL)
 	tr.Status, tr.TokenHash, tr.ExpiresAt, tr.UpdatedAt = TransferPending, &hash, &expires, now
-	if err := s.transferRepo.Save(ctx, nil, tr); err != nil {
+	if err := s.transferRepo.Save(ctx, nil, tr, TransferAwaitingCode); err != nil {
 		return nil, err
 	}
 	url := ""
@@ -201,10 +209,11 @@ func (s *Service) CancelTransfer(ctx context.Context, tenantID, actorUID string)
 	if tr == nil {
 		return errNoTransfer()
 	}
-	wasPending := tr.Status == TransferPending
+	from := tr.Status
+	wasPending := from == TransferPending
 	now := s.now()
 	tr.Status, tr.DecidedAt, tr.UpdatedAt = TransferCancelled, &now, now
-	if err := s.transferRepo.Save(ctx, nil, tr); err != nil {
+	if err := s.transferRepo.Save(ctx, nil, tr, from); err != nil {
 		return err
 	}
 	if wasPending {
@@ -244,7 +253,7 @@ func (s *Service) expireIfLapsed(ctx context.Context, tr *OwnershipTransfer) boo
 		return false
 	}
 	tr.Status, tr.DecidedAt, tr.UpdatedAt = TransferExpired, &now, now
-	if err := s.transferRepo.Save(ctx, nil, tr); err != nil {
+	if err := s.transferRepo.Save(ctx, nil, tr, TransferPending); err != nil {
 		slog.WarnContext(ctx, "ownership transfer: save expiry failed", "transfer_id", tr.ID, "err", err)
 		return true
 	}
@@ -301,4 +310,12 @@ func newTransferCode() (string, string, error) {
 		return "", "", err
 	}
 	return code, string(hash), nil
+}
+
+// appErrCode returns err's apperrors code, or "".
+func appErrCode(err error) string {
+	if ae, ok := apperrors.As(err); ok {
+		return ae.Code
+	}
+	return ""
 }

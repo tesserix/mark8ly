@@ -94,6 +94,11 @@ func (s *Service) AcceptTransfer(ctx context.Context, tenantID, token, actorUID 
 	if actorUID == "" || actorUID != tr.ToUserID {
 		return apperrors.New(http.StatusForbidden, "transfer_not_for_you", "sign in as "+tr.ToEmail+" to accept this transfer")
 	}
+	// The recipient must still be an admin: the owner may have demoted them
+	// in the seven days since the link went out.
+	if role, rerr := s.fga.GetRole(ctx, actorUID, tenantID); rerr != nil || role != authz.RoleAdmin {
+		return apperrors.New(http.StatusForbidden, "target_not_admin", "only an admin of this store can become its owner")
+	}
 	now := s.now()
 	payload := ownerTransferredPayload{
 		TenantID: tenantID, FromUserID: tr.FromUserID, FromEmail: tr.FromEmail, ToUserID: tr.ToUserID, ToEmail: tr.ToEmail,
@@ -112,7 +117,7 @@ func (s *Service) AcceptTransfer(ctx context.Context, tenantID, token, actorUID 
 	})
 	if errors.Is(err, tenant.ErrOwnerChanged) {
 		tr.Status, tr.DecidedAt, tr.UpdatedAt = TransferCancelled, &now, now
-		if serr := s.transferRepo.Save(ctx, nil, tr); serr != nil {
+		if serr := s.transferRepo.Save(ctx, nil, tr, TransferPending); serr != nil {
 			slog.WarnContext(ctx, "ownership transfer: cancel after owner change failed", "transfer_id", tr.ID, "err", serr)
 		}
 		s.emitTransfer(tr, "ownership.transfer_cancelled", "", "owner_changed")
@@ -145,11 +150,22 @@ func (s *Service) AcceptTransfer(ctx context.Context, tenantID, token, actorUID 
 // accepted transfer. Every step is idempotent so a redelivery is safe.
 // dualKeys mirrors the Zitadel path, where role tuples exist under both
 // the user id and the email (see Accept); the GIP path uses the uid only.
-func NewOwnerTransferredHandler(fga authz.Client, billing BillingEmailUpdater, dualKeys bool) func(ctx context.Context, payload json.RawMessage) error {
+// currentOwner reads tenants.owner_user_id: an event whose new owner has
+// since handed the store on is stale and is skipped, or a late retry would
+// make them owner again.
+func NewOwnerTransferredHandler(fga authz.Client, billing BillingEmailUpdater, dualKeys bool, currentOwner func(ctx context.Context, tenantID string) (string, error)) func(ctx context.Context, payload json.RawMessage) error {
 	return func(ctx context.Context, raw json.RawMessage) error {
 		var p ownerTransferredPayload
 		if err := json.Unmarshal(raw, &p); err != nil {
 			return fmt.Errorf("owner transferred: parse payload: %w", err)
+		}
+		owner, err := currentOwner(ctx, p.TenantID)
+		if err != nil {
+			return fmt.Errorf("owner transferred: read owner: %w", err)
+		}
+		if owner != p.ToUserID {
+			slog.WarnContext(ctx, "ownership transfer: stale follow-up skipped", "tenant_id", p.TenantID)
+			return nil
 		}
 		if fga != nil {
 			to, from := []string{p.ToUserID}, []string{p.FromUserID}

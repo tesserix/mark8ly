@@ -156,7 +156,7 @@ func NewService(cfg Config) *Service {
 		return cfg.DB.WithContext(ctx).Transaction(fn)
 	}
 	svc.transferOutbox = cfg.Outbox
-	svc.ownerTransferred = NewOwnerTransferredHandler(cfg.FGA, cfg.Billing, cfg.Provisioner != nil)
+	svc.ownerTransferred = NewOwnerTransferredHandler(cfg.FGA, cfg.Billing, cfg.Provisioner != nil, OwnerOf(cfg.TenantRepo))
 	svc.upsertAdminRow = func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error {
 		return svc.repo.UpsertAcceptedAdmin(ctx, tx, tenantID, email, uid, invitedBy)
 	}
@@ -942,3 +942,14 @@ func hashToken(plain string) string {
 // inviteEmailBody / inviteEmailText have been superseded by
 // notification.RenderInvitation, which renders the Paper · Ink · Moss
 // invitation HTML + text templates from embedded files.
+
+// OwnerOf reads a tenant's current owner uid for NewOwnerTransferredHandler.
+func OwnerOf(repo tenant.Repository) func(ctx context.Context, tenantID string) (string, error) {
+	return func(ctx context.Context, tenantID string) (string, error) {
+		t, err := repo.GetByID(ctx, tenantID)
+		if err != nil {
+			return "", err
+		}
+		return t.OwnerUserID, nil
+	}
+}

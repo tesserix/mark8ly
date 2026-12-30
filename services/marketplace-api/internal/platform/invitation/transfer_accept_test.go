@@ -43,7 +43,7 @@ func newAcceptFixture(t *testing.T) *acceptFixture {
 		f.outbox = append(f.outbox, outboxRow{kind, payload})
 		return nil
 	}
-	f.svc.ownerTransferred = NewOwnerTransferredHandler(f.fga, f.billing, false)
+	f.svc.ownerTransferred = NewOwnerTransferredHandler(f.fga, f.billing, false, OwnerOf(f.tenants))
 	f.svc.upsertAdminRow = func(_ context.Context, _ *gorm.DB, tenantID, email, uid, invitedBy string) error {
 		f.upserts = append(f.upserts, email+"|"+uid)
 		return nil
@@ -207,7 +207,7 @@ func TestOwnerTransferredHandler_SwapsTuplesOnBothKeys(t *testing.T) {
 	for _, k := range []string{"zid-new", "new@example.com"} {
 		_ = fga.WriteRole(ctx, k, authz.RoleAdmin, tid)
 	}
-	h := NewOwnerTransferredHandler(fga, &fakeBilling{}, true)
+	h := NewOwnerTransferredHandler(fga, &fakeBilling{}, true, ownerIs("zid-new"))
 	p := ownerTransferredPayload{TenantID: tid, FromUserID: "zid-old", FromEmail: "old@example.com", ToUserID: "zid-new", ToEmail: "new@example.com"}
 	if err := h(ctx, payloadJSON(t, p)); err != nil {
 		t.Fatal(err)
@@ -230,7 +230,7 @@ func TestOwnerTransferredHandler_Idempotent(t *testing.T) {
 	_ = fga.WriteOwnership(ctx, "uid-old", tid)
 	_ = fga.WriteRole(ctx, "uid-new", authz.RoleAdmin, tid)
 	b := &fakeBilling{}
-	h := NewOwnerTransferredHandler(fga, b, false)
+	h := NewOwnerTransferredHandler(fga, b, false, ownerIs("uid-new"))
 	raw := payloadJSON(t, ownerTransferredPayload{TenantID: tid, FromUserID: "uid-old", FromEmail: "old@example.com", ToUserID: "uid-new", ToEmail: "new@example.com"})
 	for i := 0; i < 2; i++ {
 		if err := h(ctx, raw); err != nil {
@@ -253,7 +253,7 @@ func TestOwnerTransferredHandler_Idempotent(t *testing.T) {
 }
 
 func TestOwnerTransferredHandler_ReturnsErrorOnBillingFailure(t *testing.T) {
-	h := NewOwnerTransferredHandler(authz.NewFake(), &fakeBilling{err: errors.New("down")}, false)
+	h := NewOwnerTransferredHandler(authz.NewFake(), &fakeBilling{err: errors.New("down")}, false, ownerIs("b"))
 	raw := payloadJSON(t, ownerTransferredPayload{TenantID: tid, FromUserID: "a", FromEmail: "a@x.io", ToUserID: "b", ToEmail: "b@x.io"})
 	if err := h(context.Background(), raw); err == nil {
 		t.Fatal("billing failure swallowed; the drainer would not retry")
@@ -261,3 +261,7 @@ func TestOwnerTransferredHandler_ReturnsErrorOnBillingFailure(t *testing.T) {
 }
 
 var _ = tenant.ErrOwnerChanged
+
+func ownerIs(uid string) func(context.Context, string) (string, error) {
+	return func(context.Context, string) (string, error) { return uid, nil }
+}

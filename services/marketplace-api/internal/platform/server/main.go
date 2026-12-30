@@ -449,7 +449,7 @@ func Setup(maint *maintenance.Reader) (http.Handler, func(context.Context), func
 	// need draining — e.g. rows enqueued before a config change rolls out.
 	drainer.Register(account.TenantDeletedOutboxKind, account.NewTenantDeletedHandler(vendorClient))
 	drainer.Register(account.TenantDeletedNoticeOutboxKind, deletedNotice)
-	drainer.Register(invitation.OwnerTransferredOutboxKind, invitation.NewOwnerTransferredHandler(fga, vendorClient, identityProvider != nil))
+	drainer.Register(invitation.OwnerTransferredOutboxKind, invitation.NewOwnerTransferredHandler(fga, vendorClient, identityProvider != nil, invitation.OwnerOf(tenantRepo)))
 
 	// ─── HTTP routes ───────────────────────────────────────────────────
 	r := httpserver.New(cfg.Env, log)

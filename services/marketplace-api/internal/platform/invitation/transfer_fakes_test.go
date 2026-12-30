@@ -23,6 +23,19 @@ type memTransferRepo struct {
 	mu   sync.Mutex
 	rows map[string]*OwnershipTransfer
 	seq  int
+	// afterRead, when set, runs once right after Active returns a row, to
+	// stand in for another request changing it before this one writes.
+	afterRead func(row *OwnershipTransfer)
+}
+
+func (m *memTransferRepo) fireAfterRead(id string) {
+	m.mu.Lock()
+	hook := m.afterRead
+	m.afterRead = nil
+	if hook != nil {
+		hook(m.rows[id])
+	}
+	m.mu.Unlock()
 }
 
 func newMemTransferRepo() *memTransferRepo {
@@ -46,14 +59,18 @@ func (m *memTransferRepo) Create(_ context.Context, t *OwnershipTransfer) error 
 
 func (m *memTransferRepo) Active(_ context.Context, tenantID string) (*OwnershipTransfer, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	var found *OwnershipTransfer
 	for _, r := range m.rows {
 		if r.TenantID == tenantID && (r.Status == TransferAwaitingCode || r.Status == TransferPending) {
 			cp := *r
-			return &cp, nil
+			found = &cp
 		}
 	}
-	return nil, nil
+	m.mu.Unlock()
+	if found != nil {
+		m.fireAfterRead(found.ID)
+	}
+	return found, nil
 }
 
 func (m *memTransferRepo) ByTokenHash(_ context.Context, hash string) (*OwnershipTransfer, error) {
@@ -68,9 +85,23 @@ func (m *memTransferRepo) ByTokenHash(_ context.Context, hash string) (*Ownershi
 	return nil, apperrors.NotFound("transfer_not_found", "no ownership transfer matches this link")
 }
 
-func (m *memTransferRepo) Save(_ context.Context, _ *gorm.DB, t *OwnershipTransfer) error {
+func (m *memTransferRepo) BumpAttempts(_ context.Context, id string) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	r := m.rows[id]
+	if r == nil || r.Status != TransferAwaitingCode {
+		return 0, errNoTransfer()
+	}
+	r.CodeAttempts++
+	return r.CodeAttempts, nil
+}
+
+func (m *memTransferRepo) Save(_ context.Context, _ *gorm.DB, t *OwnershipTransfer, from string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if r := m.rows[t.ID]; r == nil || r.Status != from {
+		return errNoTransfer()
+	}
 	cp := *t
 	m.rows[t.ID] = &cp
 	return nil

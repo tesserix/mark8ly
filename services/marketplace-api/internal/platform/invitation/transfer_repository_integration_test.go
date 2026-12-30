@@ -64,7 +64,7 @@ func TestIntegration_TransferRepo_FinishedDoesNotBlockNew(t *testing.T) {
 		t.Fatal(err)
 	}
 	first.Status = TransferCancelled
-	if err := repo.Save(ctx, nil, first); err != nil {
+	if err := repo.Save(ctx, nil, first, TransferAwaitingCode); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Create(ctx, newAwaitingTransfer(tid)); err != nil {
@@ -87,7 +87,7 @@ func TestIntegration_TransferRepo_ByTokenHash(t *testing.T) {
 	}
 	h := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
 	tr.Status, tr.TokenHash = TransferPending, &h
-	if err := repo.Save(ctx, nil, tr); err != nil {
+	if err := repo.Save(ctx, nil, tr, TransferAwaitingCode); err != nil {
 		t.Fatal(err)
 	}
 	got, err := repo.ByTokenHash(ctx, h)
@@ -112,7 +112,7 @@ func TestIntegration_TransferRepo_MarkAcceptedOnlyOnce(t *testing.T) {
 		t.Fatal("accepted a transfer that was still awaiting its code")
 	}
 	tr.Status = TransferPending
-	if err := repo.Save(ctx, tx, tr); err != nil {
+	if err := repo.Save(ctx, tx, tr, TransferAwaitingCode); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.MarkAccepted(ctx, tx, tr.ID, time.Now()); err != nil {
@@ -144,5 +144,55 @@ func TestIntegration_UpsertAcceptedAdmin(t *testing.T) {
 	rows, _ := repo.ListAcceptedByTenant(ctx, tid)
 	if len(rows) != 1 {
 		t.Fatalf("accepted rows = %d, want 1", len(rows))
+	}
+}
+
+func TestIntegration_TransferRepo_SaveRefusesWhenStatusMoved(t *testing.T) {
+	tx := testdb.NewTx(t)
+	repo := NewTransferRepository(tx)
+	tid := seedTransferTenant(t, tx, "uid-owner", "owner@test.local")
+	ctx := context.Background()
+	tr := newAwaitingTransfer(tid)
+	if err := repo.Create(ctx, tr); err != nil {
+		t.Fatal(err)
+	}
+	cancel := *tr
+	cancel.Status = TransferCancelled
+	if err := repo.Save(ctx, nil, &cancel, TransferAwaitingCode); err != nil {
+		t.Fatal(err)
+	}
+	tr.Status = TransferPending // a confirm that read before the cancel
+	if err := repo.Save(ctx, nil, tr, TransferAwaitingCode); err == nil {
+		t.Fatal("stale save overwrote a cancelled transfer")
+	}
+	if _, err := repo.Active(ctx, tid); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := repo.Active(ctx, tid); got != nil {
+		t.Fatalf("transfer active again: %+v", got)
+	}
+}
+
+func TestIntegration_TransferRepo_BumpAttemptsCountsEach(t *testing.T) {
+	tx := testdb.NewTx(t)
+	repo := NewTransferRepository(tx)
+	tid := seedTransferTenant(t, tx, "uid-owner", "owner@test.local")
+	ctx := context.Background()
+	tr := newAwaitingTransfer(tid)
+	if err := repo.Create(ctx, tr); err != nil {
+		t.Fatal(err)
+	}
+	for want := 1; want <= 3; want++ {
+		n, err := repo.BumpAttempts(ctx, tr.ID)
+		if err != nil || n != want {
+			t.Fatalf("bump %d = %d, %v", want, n, err)
+		}
+	}
+	tr.Status = TransferCancelled
+	if err := repo.Save(ctx, nil, tr, TransferAwaitingCode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.BumpAttempts(ctx, tr.ID); err == nil {
+		t.Fatal("counted an attempt on a cancelled transfer")
 	}
 }

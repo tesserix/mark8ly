@@ -224,3 +224,14 @@ func GetCustomerSummary(ctx context.Context, c *Client, customerID string) (Cust
 	}
 	return CustomerSummary{Currency: string(cu.Currency), Email: cu.Email, Name: cu.Name}, nil
 }
+
+// UpdateCustomerEmail changes only the email Stripe holds for a customer:
+// invoices and receipts go there. Used when store ownership moves (#1699).
+func UpdateCustomerEmail(ctx context.Context, c *Client, customerID, email string) error {
+	params := &sdk.CustomerUpdateParams{Email: sdk.String(email)}
+	params.Context = ctx
+	if _, err := c.sdk.V1Customers.Update(ctx, customerID, params); err != nil {
+		return toAPIError(err)
+	}
+	return nil
+}

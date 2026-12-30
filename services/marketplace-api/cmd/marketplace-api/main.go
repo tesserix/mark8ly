@@ -3580,6 +3580,7 @@ func main() {
 			return err
 		}).Register(r.Group("/internal"), cfg.InternalAuthSecret)
 		internalsvc.NewTenantCountHandler(tenantCounts(conn)).Register(r.Group("/internal"), cfg.InternalAuthSecret)
+		tenantBillingEmailHandler(conn, cfg.StripeBillingSecretKey, billingStripeClient).Register(r.Group("/internal"), cfg.InternalAuthSecret)
 		if shippitWebhook != nil {
 			r.POST("/webhooks/shippit/:connection", shippitWebhook)
 		}
@@ -3763,6 +3764,7 @@ func main() {
 				return err
 			}).Register(engine.Group("/internal"), cfg.InternalAuthSecret)
 			internalsvc.NewTenantCountHandler(tenantCounts(conn)).Register(engine.Group("/internal"), cfg.InternalAuthSecret)
+			tenantBillingEmailHandler(conn, cfg.StripeBillingSecretKey, billingStripeClient).Register(engine.Group("/internal"), cfg.InternalAuthSecret)
 			// Reverse custom-domain lookup (domain → slug). The admin
 			// middleware uses this to verify a custom-admin host
 			// (admin.<merchant>) before rendering. Originally only the
@@ -4003,4 +4005,22 @@ func (l *lateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	l.Handler.ServeHTTP(w, r)
+}
+
+// tenantBillingEmailHandler binds the ownership-transfer billing-email
+// endpoint (#1699) to the db and, when Stripe billing is configured, a
+// Stripe client. It builds its own client when this mode has not.
+func tenantBillingEmailHandler(conn *gorm.DB, stripeKey string, sc *billingstripe.Client) *internalsvc.BillingEmailHandler {
+	if sc == nil && stripeKey != "" {
+		sc = billingstripe.New(stripeKey)
+	}
+	var stripeUpdate func(ctx context.Context, customerID, email string) error
+	if sc != nil {
+		stripeUpdate = func(ctx context.Context, customerID, email string) error {
+			return billingstripe.UpdateCustomerEmail(ctx, sc, customerID, email)
+		}
+	}
+	return internalsvc.NewBillingEmailHandler(func(ctx context.Context, tenantID, email string) error {
+		return subscription.UpdateTenantBillingEmail(ctx, conn, stripeUpdate, tenantID, email)
+	})
 }

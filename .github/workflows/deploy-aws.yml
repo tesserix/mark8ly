@@ -65,6 +65,9 @@ jobs:
       DEV_ASSISTED_NOTICES: ${{ vars.DEV_ASSISTED_NOTICES }}
       # Opt-in: needs Secrets Manager /mark8ly/development/ai-gateway/client first.
       DEV_AI_SETUP: ${{ vars.DEV_AI_SETUP }}
+      # Production opt-in: a production-environment variable, set only after
+      # Secrets Manager /mark8ly/production/ai-gateway/client exists.
+      PROD_AI_SETUP: ${{ vars.PROD_AI_SETUP }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

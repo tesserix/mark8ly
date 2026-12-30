@@ -299,6 +299,18 @@ func applyPages(ctx context.Context, c onboard.Caller, st *assistedonboarding.Pa
 	update := map[string]any{}
 	var linked []onboardFooterItem
 	for i, p := range st.Pages {
+		if p.Status == assistedonboarding.PageDraft {
+			// Ticked with blanks left: saved unpublished for the seller to finish. The return policy
+			// has no draft state, and a page the store has is never overwritten by a draft.
+			if _, exists := have[p.Slug]; p.Slug != "returns" && !exists {
+				if _, err := c.Call(ctx, "POST", "pages", map[string]any{"slug": p.Slug, "title": p.Title, "body": p.Body, "published": false, "sort_order": i}); err != nil {
+					res.Failed = append(res.Failed, p.Title+": "+err.Error())
+				}
+			} else if exists {
+				res.Existing++
+			}
+			continue
+		}
 		if p.Status != assistedonboarding.PageApproved {
 			continue
 		}

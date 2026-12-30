@@ -45,11 +45,13 @@ type assistedRequestResponse struct {
 	Kind      string `json:"kind,omitempty"`
 	AIEnabled bool   `json:"ai_enabled"`
 	// AIRunsLeft is how many more AI runs the store can use (a run counts once it reaches Check).
-	AIRunsLeft  *int                        `json:"ai_runs_left,omitempty"`
-	AI          *assistedonboarding.AIState `json:"ai,omitempty"`
-	Note        string                      `json:"note"`
-	RequestedAt *time.Time                  `json:"requested_at,omitempty"`
-	CompletedAt *time.Time                  `json:"completed_at,omitempty"`
+	AIRunsLeft *int `json:"ai_runs_left,omitempty"`
+	// AIConsentedAt is when the seller agreed to AI reading on a finished run; a later run reuses it.
+	AIConsentedAt *time.Time                  `json:"ai_consented_at,omitempty"`
+	AI            *assistedonboarding.AIState `json:"ai,omitempty"`
+	Note          string                      `json:"note"`
+	RequestedAt   *time.Time                  `json:"requested_at,omitempty"`
+	CompletedAt   *time.Time                  `json:"completed_at,omitempty"`
 	// FilesRemovedAt is when the uploaded files will be deleted, once the request is completed.
 	FilesRemovedAt *time.Time             `json:"files_removed_at,omitempty"`
 	FilesArchived  bool                   `json:"files_archived"`
@@ -111,6 +113,10 @@ func (h *AssistedOnboardingHandler) Get(c *gin.Context) {
 			return
 		}
 		out.AIRunsLeft = &left
+		if out.AIConsentedAt, err = h.ai.ConsentedAt(c.Request.Context(), c.Param("storeId")); err != nil {
+			RespondErr(c, err, h.logger)
+			return
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"data": out})
 }

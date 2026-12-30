@@ -129,7 +129,14 @@ func (r *Runner) Start(ctx context.Context, tenantID, storeID, userID string, co
 		return nil, apperrors.New(apperrors.CodeForbidden, "AI setup is not available yet")
 	}
 	if !consent {
-		return nil, apperrors.ValidationFailed("consent", "confirm that your files may be read with AI")
+		// A later run reuses consent given on a finished run; the screen shows when it was given.
+		at, err := r.repo.AIConsentedAt(ctx, storeID)
+		if err != nil {
+			return nil, err
+		}
+		if at == nil {
+			return nil, apperrors.ValidationFailed("consent", "confirm that your files may be read with AI")
+		}
 	}
 	about, err := checkAbout(about)
 	if err != nil {
@@ -411,6 +418,11 @@ func (r *Runner) mailOwner(ctx context.Context, kind string, req *assistedonboar
 	if r.mail != nil {
 		r.mail.MailOwner(ctx, kind, *req)
 	}
+}
+
+// ConsentedAt is when the store agreed to AI reading on a finished run; nil if it never has.
+func (r *Runner) ConsentedAt(ctx context.Context, storeID string) (*time.Time, error) {
+	return r.repo.AIConsentedAt(ctx, storeID)
 }
 
 // RunsLeft is how many more AI runs the store can use; a run counts once it reaches Check.

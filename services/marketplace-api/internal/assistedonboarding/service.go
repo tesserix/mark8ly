@@ -197,7 +197,12 @@ func (s *Service) CompleteUpload(ctx context.Context, tenantID, storeID, fileID 
 	if err != nil {
 		return nil, err
 	}
-	if attrs.Size <= 0 || attrs.Size > maxBytes {
+	if attrs.Size <= 0 {
+		s.deleteBlob(ctx, f.StorageKey)
+		_ = s.repo.DeleteFile(ctx, req.ID, f.ID)
+		return nil, apperrors.ValidationFailed("file", f.RelativePath+" is empty or did not finish uploading; try it again")
+	}
+	if attrs.Size > maxBytes {
 		s.deleteBlob(ctx, f.StorageKey)
 		_ = s.repo.DeleteFile(ctx, req.ID, f.ID)
 		return nil, apperrors.PayloadTooLarge(f.RelativePath, attrs.Size)

@@ -509,9 +509,10 @@ export default $config({
     const mailEventsQueue = new sst.aws.Queue("MailEventsQueue", { dlq: mailEventsDlq.arn });
     mailEvents.subscribeQueue("MailEventsQueue", mailEventsQueue);
     // AI-assisted setup (internal/aisetup): the APIs queue each stage, AiSetupWorker runs it.
-    // Development opt-in until the gateway client exists; a missing client secret fails the deploy.
+    // Opt-in per stage (DEV_AI_SETUP / PROD_AI_SETUP): set it only once /mark8ly/<stage>/ai-gateway/client
+    // exists, because a missing client secret fails the deploy.
     // One receive: a redelivered create would import the products twice. Failures go to the DLQ (alarmed).
-    const aiSetup = !prod && process.env.DEV_AI_SETUP === "true"
+    const aiSetup = (prod ? process.env.PROD_AI_SETUP : process.env.DEV_AI_SETUP) === "true"
       ? (() => {
           const dlq = new sst.aws.Queue("AiSetupDlq");
           const queue = new sst.aws.Queue("AiSetupQueue", { visibilityTimeout: "15 minutes", dlq: { queue: dlq.arn, retry: 1 } });

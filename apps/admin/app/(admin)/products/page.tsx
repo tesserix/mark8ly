@@ -101,14 +101,21 @@ export default async function ProductsPage({
           >
             Categories
           </Link>
-          {/* Import had no inbound link anywhere in the app — the page
-              existed and was reachable only by typing the URL (#881). */}
+          {/* Importing goes through Set up from your files: it reads any spreadsheet, matches photos and only adds what is new. */}
           {canCreate ? (
             <Link
-              href="/products/import"
+              href="/support/assisted-setup"
               className="text-sm text-foreground-secondary underline-offset-4 transition-colors hover:text-[color:var(--moss-700)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
             >
-              Import CSV
+              Import from a spreadsheet
+            </Link>
+          ) : null}
+          {canCreate && !isEmpty ? (
+            <Link
+              href="/products/photos"
+              className="text-sm text-foreground-secondary underline-offset-4 transition-colors hover:text-[color:var(--moss-700)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]"
+            >
+              Add photos
             </Link>
           ) : null}
           {canCreate ? (

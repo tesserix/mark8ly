@@ -8,7 +8,7 @@ import { CONSENT_TEXT, MAX_NOTE_CHARS, type AssistedRequest, type SetupPlan } fr
 
 import { AISetupCheck } from "./AISetupCheck";
 import { blanks } from "@/lib/assistedOnboarding";
-import { AISetupPages, isPublished } from "./AISetupPages";
+import { AISetupPages, isAdded } from "./AISetupPages";
 
 export const AI_STEPS = ["Upload", "Check", "Done"] as const;
 
@@ -49,6 +49,8 @@ type Call = (path: string, init?: RequestInit) => Promise<{ ok: true; data: unkn
 interface Props {
   req: AssistedRequest;
   editable: boolean;
+  /** The store's currency, for money blanks on its pages. */
+  currency: string;
   call: Call;
   refresh: () => Promise<void>;
   /** Leaves a finished run for a fresh upload; the next run only adds what is missing. */
@@ -63,7 +65,7 @@ const STEP_LABELS: Record<string, string> = {
 };
 
 /** An AI run after upload: reading, check, create, done or failed. */
-export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
+export function AISetupFlow({ req, editable, currency, call, refresh, onAgain }: Props) {
   const ai = req.ai!;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -89,29 +91,35 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
     return r.ok;
   }
 
+  const left = req.ai_runs_left;
+  // A later run reuses the consent of a finished one; the same store's pages are then kept.
+  const later = !!req.ai_consented_at;
+
   async function startOver() {
-    const go = await confirm({ title: "Start over?", message: "This setup is closed and nothing is added to your store. You can upload your files again.", confirmLabel: "Start over" });
+    const runs = left === undefined ? "" : ` You have ${left === 1 ? "1 run" : `${left} runs`} left.`;
+    const go = await confirm({ title: "Start over with new files?", message: `Nothing is added to your store, and your files are cleared. Reading new files uses another run.${runs}`, confirmLabel: "Start over", cancelLabel: "Keep checking" });
     if (go) await post("/ai/start-over", {});
   }
 
-  const pageList = ai.pages?.pages ?? [];
-  const published = pageList.filter(isPublished);
-  // Ticked pages with [blanks] left would go live with them: Create waits for them.
-  const unfilled = published.filter((p) => blanks(p.body).length > 0);
-  // A page the store already has is only added when the seller ticks Replace.
-  const adding = published.filter((p) => !p.exists || p.replace).length;
+  const pageList = (ai.pages?.pages ?? []).filter((p) => !later || !p.exists);
+  const added = pageList.filter(isAdded);
+  // Ticked pages with [blanks] left go in as unpublished drafts; the rest are approved on Create.
+  const drafts = added.filter((p) => blanks(p.body).length > 0);
+  const finished = added.filter((p) => blanks(p.body).length === 0);
 
   async function create() {
     const products = ai.plan?.products?.length ?? 0;
+    const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
     const go = await confirm({
       title: "Create your store?",
-      message: `We add ${products} ${products === 1 ? "product" : "products"} with their categories, stock, warehouses and discounts (paused)${adding > 0 ? `, and ${adding} ${adding === 1 ? "page" : "pages"}` : ""}. Anything already in your store is kept, and nothing is added twice.`,
-      confirmLabel: "Create",
+      message: `We add ${n(products, "product", "products")} with their categories, stock, warehouses and discounts (paused)${finished.length > 0 ? `, and ${n(finished.length, "page", "pages")}` : ""}.${drafts.length > 0 ? ` ${n(drafts.length, "page with blanks is", "pages with blanks are")} saved as a draft for you to finish.` : ""} Anything already in your store is kept, and nothing is added twice.`,
+      confirmLabel: "Create my store",
+      cancelLabel: "Keep checking",
     });
     if (!go) return;
-    const drafts = published.filter((p) => p.status === "draft");
-    if (drafts.length > 0) {
-      const ok = await post("/ai/pages", { pages: drafts.map((p) => ({ slug: p.slug, status: "approved", replace: !!p.replace, title: p.title, body: p.body })) }, "PUT");
+    const approve = finished.filter((p) => p.status === "draft");
+    if (approve.length > 0) {
+      const ok = await post("/ai/pages", { pages: approve.map((p) => ({ slug: p.slug, status: "approved", replace: !!p.replace, title: p.title, body: p.body })) }, "PUT");
       if (!ok) return;
     }
     await post("/ai/create", {});
@@ -193,10 +201,15 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
     const kept = steps.filter((x) => x.already_there > 0).map((x) => `${x.already_there} ${label(x.step, x.already_there)}`);
     const notAdded = steps.flatMap((x) => x.skipped ?? []);
     const paused = steps.find((x) => x.step === "discounts")?.created ?? 0;
+    const draftsDone = (ai.pages?.pages ?? []).filter((p) => p.status === "draft" && !p.exists && p.slug !== "returns" && blanks(p.body).length > 0);
+    const noPhoto = (ai.plan?.products ?? []).filter((p) => !ai.photos?.[p.code]?.length).map((p) => p.title);
+    const newProducts = steps.find((x) => x.step === "products");
     return (
       <section className="space-y-4 rounded-lg border border-border-subtle p-5">
         <AIProgress current={3} />
-        <h2 className="font-serif text-lg font-medium text-foreground">Your store is set up</h2>
+        <h2 className="font-serif text-lg font-medium text-foreground">
+          {newProducts && newProducts.already_there > 0 ? `${newProducts.created} ${newProducts.created === 1 ? "product" : "products"} added` : "Your store is set up"}
+        </h2>
         <p className="text-sm text-foreground">
           {added.length > 0 ? `Added ${list(added)}.` : set > 0 ? "Nothing new to add." : "Nothing new to add: everything was already in your store."}
           {set > 0 && ` Set ${set} ${label("stock", set)} to the numbers in your file.`}
@@ -211,12 +224,18 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
             </ul>
           </div>
         )}
-        <p className="text-sm text-foreground-secondary">Next: <Link href="/products" className="text-[color:var(--moss-700)] underline">review your products</Link>, then set up <Link href="/settings/payments" className="text-[color:var(--moss-700)] underline">payments</Link> and <Link href="/settings/shipping" className="text-[color:var(--moss-700)] underline">shipping</Link>.</p>
-        {editable && onAgain && (
-          <button type="button" onClick={onAgain} className="rounded border border-border-subtle px-4 py-2 text-sm font-medium text-foreground">
-            Add more from files
-          </button>
+        {draftsDone.length > 0 && (
+          <p className="text-sm text-foreground">
+            {draftsDone.map((p) => p.title).join(", ")} {draftsDone.length === 1 ? "is a draft" : "are drafts"} with blanks to fill. Finish {draftsDone.length === 1 ? "it" : "them"} in <Link href="/settings/pages" className="text-[color:var(--moss-700)] underline">Settings › Pages</Link>.
+          </p>
         )}
+        {noPhoto.length > 0 && (
+          <p className="text-sm text-foreground">
+            {noPhoto[0]}{noPhoto.length > 1 ? ` and ${noPhoto.length - 1} more` : ""} {noPhoto.length === 1 ? "has" : "have"} no photo. <Link href="/products/photos" className="text-[color:var(--moss-700)] underline">Add their photos</Link>
+          </p>
+        )}
+        <p className="text-sm text-foreground-secondary">Next: <Link href="/products" className="text-[color:var(--moss-700)] underline">review your products</Link>, then set up <Link href="/settings/payments" className="text-[color:var(--moss-700)] underline">payments</Link> and <Link href="/settings/shipping" className="text-[color:var(--moss-700)] underline">shipping</Link>.</p>
+        <NextSteps runsLeft={left} onMore={editable ? onAgain : undefined} />
       </section>
     );
   }
@@ -227,7 +246,6 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
   const blocked = [
     issues > 0 ? `${issues} ${issues === 1 ? "item needs" : "items need"} you` : "",
     empty ? "No products to add" : "",
-    ...unfilled.map((p) => { const n = blanks(p.body).length; return `Fill in ${n} ${n === 1 ? "blank" : "blanks"} on ${p.title}`; }),
   ].filter(Boolean);
   return (
     <section className="space-y-5">
@@ -237,10 +255,12 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
         {ai.error && <p role="alert" className="text-sm text-[color:var(--danger)]">{ai.error}</p>}
         {ai.plan && <AISetupCheck ai={ai} editable={editable} saving={saving} onChange={(plan: SetupPlan) => void post("/ai/plan", plan, "PUT")} />}
       </div>
-      {ai.pages && (pageList.length > 0 || ai.pages.error) && (
+      {ai.pages && (
         <AISetupPages
           pages={ai.pages}
           productCount={ai.plan?.products?.length ?? 0}
+          currency={currency}
+          later={later}
           editable={editable}
           saving={saving}
           onSave={(page) => void post("/ai/pages", { pages: [page] }, "PUT")}
@@ -256,6 +276,48 @@ export function AISetupFlow({ req, editable, call, refresh, onAgain }: Props) {
       </div>
       {askPerson}
       {dialog}
+    </section>
+  );
+}
+
+/** What the seller can do after a run: photos (free), more products (a run), or the pages. */
+function NextSteps({ runsLeft, onMore }: { runsLeft?: number; onMore?: () => void }) {
+  const card = "flex flex-col items-start gap-2 rounded-lg border border-border-subtle p-4";
+  const pill = "rounded-full bg-[color:var(--moss-700)]/10 px-2 py-0.5 text-xs text-[color:var(--moss-700)]";
+  const btn = "rounded border border-[#8f8c80] px-3 py-1.5 text-sm text-foreground hover:bg-black/5";
+  return (
+    <section aria-labelledby="next-steps" className="space-y-3 border-t border-border-subtle pt-4">
+      <h2 id="next-steps" className="font-serif text-lg font-medium text-foreground">What next?</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className={card}>
+          <p className="font-medium text-foreground">Add photos</p>
+          <p className="text-sm text-foreground-secondary">Add photos to products you already have. We match them by name and you can change any match.</p>
+          <span className={pill}>Free</span>
+          <Link href="/products/photos" className={btn}>Add photos</Link>
+        </div>
+        <div className={card}>
+          <p className="font-medium text-foreground">Add more products</p>
+          {runsLeft === 0 ? (
+            <>
+              <p className="text-sm text-foreground-secondary">You have used your spreadsheet setups. You can still add products one by one, or <Link href="/support/tickets" className="underline">contact support</Link> for more.</p>
+              <span className={pill}>0 runs left</span>
+              <Link href="/products/new" className={btn}>Add a product</Link>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-foreground-secondary">Drop another spreadsheet. We only add what is new.</p>
+              {runsLeft !== undefined && <span className={pill}>{runsLeft === 1 ? "1 run left" : `${runsLeft} runs left`}</span>}
+              {onMore && <button type="button" onClick={onMore} className={btn}>Add from a spreadsheet</button>}
+            </>
+          )}
+        </div>
+        <div className={card}>
+          <p className="font-medium text-foreground">Edit your pages</p>
+          <p className="text-sm text-foreground-secondary">About, shipping, returns and policies.</p>
+          <span className={pill}>Free</span>
+          <Link href="/settings/pages" className={btn}>Go to Settings › Pages</Link>
+        </div>
+      </div>
     </section>
   );
 }

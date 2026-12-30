@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import type { AssistedStatus } from "@/lib/assistedOnboarding";
+import type { AssistedSummary } from "@/lib/assistedOnboarding";
 import { assistedSetupCopy as copy } from "@/lib/copy/assistedSetup";
 
 const AI_STATUSES = ["reading", "ready_to_check", "creating", "failed"] as const;
@@ -10,7 +10,8 @@ type AIStatus = (typeof AI_STATUSES)[number];
  * Offer to set the store up (from files when AI setup is on, else by our team),
  * or the status of the run or request once one exists.
  */
-export function AssistedSetupEntry({ status, aiEnabled = false }: { status: AssistedStatus; aiEnabled?: boolean }) {
+export function AssistedSetupEntry({ status, aiEnabled = false, ai = false, runsLeft }: AssistedSummary) {
+  if (ai && status === "completed") return <AfterAIRun runsLeft={runsLeft} />;
   const sent = status === "requested" || status === "in_progress" || status === "completed";
   const running = (AI_STATUSES as readonly string[]).includes(status);
   const text = sent
@@ -31,6 +32,28 @@ export function AssistedSetupEntry({ status, aiEnabled = false }: { status: Assi
       >
         {cta}
       </Link>
+    </section>
+  );
+}
+
+const linkClass = "text-sm font-medium text-[color:var(--moss-700)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--moss-700)]";
+
+/** After a finished AI run: photos are free, more products use a run, pages are edited in Settings. */
+function AfterAIRun({ runsLeft }: { runsLeft?: number }) {
+  const runs = runsLeft === undefined ? "" : ` (${runsLeft === 1 ? "1 run" : `${runsLeft} runs`} left)`;
+  return (
+    <section className="flex flex-col items-start gap-2 border-t border-border-subtle py-8" aria-label="Assisted setup">
+      <h2 className="font-serif text-xl font-medium text-foreground">{copy.afterAI.title}</h2>
+      <p className="max-w-prose text-sm text-foreground-secondary">{copy.afterAI.body}</p>
+      <ul className="flex flex-wrap gap-x-6 gap-y-2">
+        <li><Link href="/products/photos" className={linkClass}>Add photos</Link></li>
+        <li>
+          {runsLeft === 0
+            ? <Link href="/products/new" className={linkClass}>Add a product</Link>
+            : <Link href={copy.href} className={linkClass}>Add more from a spreadsheet{runs}</Link>}
+        </li>
+        <li><Link href="/settings/pages" className={linkClass}>Edit your pages</Link></li>
+      </ul>
     </section>
   );
 }

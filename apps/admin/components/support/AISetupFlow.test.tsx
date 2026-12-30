@@ -47,7 +47,9 @@ describe("AI setup", () => {
     expect(screen.getByRole("button", { name: "Read my files" })).toBeDisabled();
     expect(screen.getByText(/photos are matched by name and not sent to AI/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose files" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Choose a folder" })).toBeInTheDocument();
+    // No folder picker: it made Chrome ask "Upload N files to this site?". Dropping a folder still works.
+    expect(screen.queryByRole("button", { name: "Choose a folder" })).toBeNull();
+    expect(screen.getByText(/set up from a spreadsheet 3 times\. Adding photos and editing are always free/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Choose photos folder" })).toBeNull();
     expect(screen.getByRole("link", { name: "Download our simple sheet" })).toHaveAttribute("href", "/templates/assisted-onboarding/mark8ly-simple-sheet.xlsx");
     expect(screen.queryByRole("heading", { name: "1. Download the workbook" })).not.toBeInTheDocument();
@@ -58,14 +60,14 @@ describe("AI setup", () => {
   it("says how many AI setups the store has left", async () => {
     stub(base({ ai_runs_left: 2 }));
     render(<AssistedSetupClient storeId="s1" editable />);
-    expect(await screen.findByText("2 AI setups left for this store. A setup counts once we have read your files.")).toBeInTheDocument();
+    expect(await screen.findByText("Uses 1 of your 2 runs left. A run counts once we have read your files.")).toBeInTheDocument();
   });
 
   it("points to our team once the store has used its AI setups", async () => {
     const uploaded = { id: "f1", relative_path: "data/p.csv", content_type: "text/csv", size_bytes: 100, uploaded_at: "2026-12-28T00:00:00Z" };
     stub(base({ status: "draft", kind: "ai", files: [uploaded], ai_runs_left: 0 }));
     render(<AssistedSetupClient storeId="s1" editable />);
-    expect(await screen.findByText(/This store has used its AI setups/)).toBeInTheDocument();
+    expect(await screen.findByText(/This store has used its spreadsheet runs/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: /may read my files with AI/ }));
     expect(screen.getByRole("button", { name: "Read my files" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Ask our team instead" })).toBeInTheDocument();
@@ -109,7 +111,7 @@ describe("AI setup", () => {
     stub(base({}));
     const { container } = render(<AssistedSetupClient storeId="s1" editable />);
     await screen.findByRole("heading", { name: "Your files" });
-    await userEvent.upload(container.querySelector('input[type="file"]:not([webkitdirectory])') as HTMLInputElement, new File(["a,b"], "catalogue.csv", { type: "text/csv" }));
+    await userEvent.upload(container.querySelector('input[type="file"]') as HTMLInputElement, new File(["a,b"], "catalogue.csv", { type: "text/csv" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Nothing is read until you press Read my files.");
     expect(dialog).not.toHaveTextContent(/send your request/);
@@ -271,14 +273,6 @@ describe("AI setup", () => {
     expect(screen.getByRole("link", { name: "Coupons" })).toHaveAttribute("href", "/marketing/coupons");
   });
 
-  it("after a finished run the seller can add more from new files", async () => {
-    stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report: { Failed: 0, Steps: [{ step: "products", created: 2, already_there: 0 }] } } }));
-    render(<AssistedSetupClient storeId="s1" editable />);
-    await userEvent.click(await screen.findByRole("button", { name: "Add more from files" }));
-    expect(await screen.findByRole("button", { name: "Choose files" })).toBeInTheDocument();
-    expect(screen.getByText(/only adds what is missing/)).toBeInTheDocument();
-  });
-
   it("has three steps: upload, check, done", async () => {
     stub(base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan } }));
     render(<AssistedSetupClient storeId="s1" editable />);
@@ -299,55 +293,110 @@ describe("Pages on the check screen", () => {
   const clean: SetupPlan = { ...plan, products: [plan.products![0]], stock: [plan.stock![0]], issues: [] };
   const pages = {
     pages: [
-      { slug: "returns", title: "Returns", body: "Return within [number of days]. Email [email address].", status: "draft" as const, exists: true, source: "ai" as const },
+      { slug: "returns", title: "Returns", body: "Return within [number of days to return an item].", status: "draft" as const, exists: true, source: "ai" as const },
+      { slug: "shipping", title: "Shipping", body: "Orders arrive in [delivery time for domestic orders]. Shipping costs [shipping fee].", status: "draft" as const, source: "ai" as const },
       { slug: "faq", title: "FAQ", body: "## Shipping\nWe ship fast.", status: "draft" as const, source: "ai" as const },
     ],
     store_seo: { title: "Acme", description: "Hand-made bags from Sydney." },
     product_seo: { blue: { title: "Blue shirt", description: "Soft" } },
   };
-  const ready = (p = pages) => base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: clean, pages: p } });
+  const ready = (p = pages, over: Partial<AssistedRequest> = {}) => base({ status: "ready_to_check", kind: "ai", ai: { about: {}, plan: clean, pages: p }, ...over });
+  const show = () => render(<AssistedSetupClient storeId="s1" editable currency="AUD" />);
 
-  it("shows the pages under the products, ticked, with a field for each blank", async () => {
+  it("gives each page one status, and blanks as boxes with their unit; blanks do not block Create", async () => {
     stub(ready());
-    render(<AssistedSetupClient storeId="s1" editable />);
-    expect(await screen.findByRole("heading", { name: "Your store pages" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Next: pages and SEO" })).toBeNull();
+    show();
+    expect(await screen.findByRole("heading", { name: "Your pages" })).toBeInTheDocument();
     expect(screen.getByText(/not legal advice/)).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Publish Returns" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Publish FAQ" })).toBeChecked();
-    expect(screen.getByRole("textbox", { name: "number of days, in Returns" })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "email address, in Returns" })).toBeInTheDocument();
-    expect(screen.getByText(/Search descriptions written for 1 of 1 product/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Create my store" })).toBeDisabled();
-    expect(screen.getByText("Fill in 2 blanks on Returns")).toBeInTheDocument();
+    const row = (t: string) => screen.getByRole("group", { name: t });
+    expect(within(row("Returns")).getByText("Keeping your existing page")).toBeInTheDocument();
+    expect(within(row("Returns")).queryByRole("textbox")).toBeNull();
+    expect(within(row("Shipping")).getByText("Saved as draft · 2 blanks left")).toBeInTheDocument();
+    expect(within(row("FAQ")).getByText("Added")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Delivery time for domestic orders" })).toHaveAccessibleDescription(/business days/);
+    expect(screen.getByRole("textbox", { name: "Shipping fee" })).toHaveAccessibleDescription(/A\$/);
+    expect(screen.getByRole("checkbox", { name: "Free shipping" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Create my store" })).toBeEnabled();
   });
 
-  it("filling the blanks saves the page, approved, with every copy filled", async () => {
+  it("a suggestion fills the box and is marked; Save writes the units into the page", async () => {
     const calls = stub(ready());
-    render(<AssistedSetupClient storeId="s1" editable />);
-    await userEvent.type(await screen.findByRole("textbox", { name: "number of days, in Returns" }), "14");
-    await userEvent.type(screen.getByRole("textbox", { name: "email address, in Returns" }), "hi@shop.be");
-    await userEvent.click(screen.getByRole("button", { name: "Save Returns" }));
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Use 3-5 business days" }));
+    expect(screen.getByRole("textbox", { name: "Delivery time for domestic orders" })).toHaveValue("3-5");
+    expect(screen.getByText("Suggested. Check it fits your shop.")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: "Shipping fee" }), "10");
+    await userEvent.click(screen.getByRole("button", { name: "Save Shipping" }));
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/admin/stores/s1/assisted-onboarding/ai/pages" });
-    expect(JSON.parse(calls[0].body!).pages[0]).toMatchObject({ slug: "returns", status: "approved", body: "Return within 14. Email hi@shop.be." });
+    expect(JSON.parse(calls[0].body!).pages[0]).toMatchObject({ slug: "shipping", status: "approved", body: "Orders arrive in 3-5 business days. Shipping costs A$10.00." });
   });
 
-  it("unticking a page skips it, so it no longer blocks Create", async () => {
-    const calls = stub(ready(), ready({ ...pages, pages: [{ ...pages.pages[0], status: "skipped" as const }, pages.pages[1]] }));
-    render(<AssistedSetupClient storeId="s1" editable />);
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Publish Returns" }));
+  it("Free shipping writes free, with no amount invented", async () => {
+    const calls = stub(ready());
+    show();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Free shipping" }));
+    expect(screen.getByRole("textbox", { name: "Shipping fee" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Use A\$/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Save Shipping" }));
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(JSON.parse(calls[0].body!).pages[0]).toMatchObject({ slug: "returns", status: "skipped" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create my store" })).toBeEnabled());
+    expect(JSON.parse(calls[0].body!).pages[0].body).toContain("Shipping costs free.");
+  });
+
+  it("Replace on an existing page saves it, then shows its blanks", async () => {
+    const replaced = { ...pages, pages: [{ ...pages.pages[0], replace: true }, ...pages.pages.slice(1)] };
+    const calls = stub(ready(), ready(replaced));
+    show();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Replace my current returns page" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(JSON.parse(calls[0].body!).pages[0]).toMatchObject({ slug: "returns", replace: true, status: "draft" });
+    expect(await screen.findByRole("textbox", { name: "Number of days to return an item" })).toHaveAccessibleDescription(/days/);
+  });
+
+  it("unticking a page leaves it out", async () => {
+    const calls = stub(ready());
+    show();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Add FAQ" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(JSON.parse(calls[0].body!).pages[0]).toMatchObject({ slug: "faq", status: "skipped" });
+  });
+
+  it("Create approves only finished drafts; pages with blanks go in as drafts", async () => {
+    const calls = stub(ready());
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Create my store" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("1 page with blanks is saved as a draft");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create my store" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(JSON.parse(calls[0].body!).pages).toEqual([expect.objectContaining({ slug: "faq", status: "approved" })]);
+    expect(calls[1]).toMatchObject({ method: "POST", url: "/api/admin/stores/s1/assisted-onboarding/ai/create" });
+  });
+
+  it("a later run lists only pages the store does not have", async () => {
+    const later = { ...pages, pages: [pages.pages[0], { ...pages.pages[2], exists: true }] };
+    stub(ready(later, { ai_consented_at: "2026-12-30T04:00:00Z" }));
+    show();
+    expect(await screen.findByText(/Your pages are kept as they are/)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Returns" })).toBeNull();
+  });
+
+  it("Edit still saves the page", async () => {
+    const calls = stub(ready());
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit FAQ" }));
+    const body = screen.getByRole("textbox", { name: "Text of FAQ" });
+    await userEvent.clear(body);
+    await userEvent.type(body, "Ask us anything.");
+    await userEvent.click(screen.getByRole("button", { name: "Save FAQ" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(JSON.parse(calls[0].body!).pages[0]).toMatchObject({ slug: "faq", status: "approved", body: "Ask us anything." });
   });
 
   it("a rerun that only sets stock says so, without claiming nothing happened", async () => {
     const report = { Failed: 0, Steps: [{ step: "products", created: 0, already_there: 100 }, { step: "stock", created: 300, already_there: 0 }] };
     stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report } }));
-    render(<AssistedSetupClient storeId="s1" editable />);
+    show();
     expect(await screen.findByText("Nothing new to add. Set 300 stock levels to the numbers in your file.")).toBeInTheDocument();
-    expect(screen.queryByText(/everything was already in your store/)).toBeNull();
     expect(screen.getByText("Already in your store and kept as it was: 100 products.")).toBeInTheDocument();
   });
 
@@ -355,43 +404,53 @@ describe("Pages on the check screen", () => {
     const skipped = "Black Tee: already in your store and kept as it was, so TEE-M and their stock were not added; add them in Products";
     const report = { Failed: 0, Steps: [{ step: "products", created: 2, already_there: 1, skipped: [skipped] }, { step: "stock", created: 5, already_there: 0 }] };
     stub(base({ status: "completed", kind: "ai", ai: { about: {}, plan, report } }));
-    render(<AssistedSetupClient storeId="s1" editable />);
+    show();
     expect(await screen.findByText("Not added from your files:")).toBeInTheDocument();
     expect(screen.getByText(skipped)).toBeInTheDocument();
   });
+});
 
-  it("Create counts only the pages it will add", async () => {
-    stub(ready({ ...pages, pages: [{ ...pages.pages[0], body: "Return within 14 days.", status: "approved" as const }, pages.pages[1]] }));
-    render(<AssistedSetupClient storeId="s1" editable />);
-    await userEvent.click(await screen.findByRole("button", { name: "Create my store" }));
-    // Returns already exists and Replace is not ticked, so only the FAQ is added.
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent("and 1 page.");
+describe("After a run", () => {
+  const report = { Failed: 0, Steps: [{ step: "products", created: 2, already_there: 0 }] };
+  const done = (over: Partial<AssistedRequest> = {}) =>
+    base({ status: "completed", kind: "ai", ai_runs_left: 2, ai: { about: {}, plan, report, photos: { blue: ["images/blue.jpg"] } }, ...over });
+
+  it("offers the next steps: photos for free, more products for a run, and pages", async () => {
+    stub(done());
+    render(<AssistedSetupClient storeId="s1" editable currency="AUD" />);
+    expect(await screen.findByRole("heading", { name: "What next?" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add photos" })).toHaveAttribute("href", "/products/photos");
+    expect(screen.getByRole("button", { name: "Add from a spreadsheet" })).toBeEnabled();
+    expect(screen.getByText("2 runs left")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to Settings › Pages" })).toHaveAttribute("href", "/settings/pages");
+    expect(screen.getByText(/Red shirt has no photo/)).toBeInTheDocument();
   });
 
-  it("Create publishes the ticked drafts first, then creates", async () => {
-    const calls = stub(ready({ ...pages, pages: [{ ...pages.pages[0], status: "skipped" as const }, pages.pages[1]] }));
-    render(<AssistedSetupClient storeId="s1" editable />);
-    await userEvent.click(await screen.findByRole("button", { name: "Create my store" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Create" }));
-    await waitFor(() => expect(calls).toHaveLength(2));
-    expect(calls[0]).toMatchObject({ method: "PUT", url: "/api/admin/stores/s1/assisted-onboarding/ai/pages" });
-    expect(JSON.parse(calls[0].body!).pages).toEqual([expect.objectContaining({ slug: "faq", status: "approved" })]);
-    expect(calls[1]).toMatchObject({ method: "POST", url: "/api/admin/stores/s1/assisted-onboarding/ai/create" });
+  it("with no runs left, points to adding by hand or our team", async () => {
+    stub(done({ ai_runs_left: 0 }));
+    render(<AssistedSetupClient storeId="s1" editable currency="AUD" />);
+    expect(await screen.findByRole("link", { name: "Add a product" })).toHaveAttribute("href", "/products/new");
+    expect(screen.queryByRole("button", { name: "Add from a spreadsheet" })).toBeNull();
   });
 
-  it("Replace and Edit still save the page", async () => {
-    const calls = stub(ready());
-    render(<AssistedSetupClient storeId="s1" editable />);
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Replace my return policy" }));
-    await waitFor(() => expect(calls).toHaveLength(1));
-    expect(JSON.parse(calls[0].body!).pages[0]).toMatchObject({ slug: "returns", replace: true, status: "draft" });
-    await userEvent.click(screen.getByRole("button", { name: "Edit FAQ" }));
-    const body = screen.getByRole("textbox", { name: "Text of FAQ" });
-    await userEvent.clear(body);
-    await userEvent.type(body, "Ask us anything.");
-    await userEvent.click(screen.getByRole("button", { name: "Save FAQ" }));
-    await waitFor(() => expect(calls).toHaveLength(2));
-    expect(JSON.parse(calls[1].body!).pages[0]).toMatchObject({ slug: "faq", status: "approved", body: "Ask us anything." });
+  it("a later run's upload screen does not ask for consent or shop details again", async () => {
+    stub(done({ ai_consented_at: "2026-12-30T04:00:00Z" }));
+    render(<AssistedSetupClient storeId="s1" editable currency="AUD" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add from a spreadsheet" }));
+    expect(await screen.findByText(/You agreed on 30 Dec 2026/)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /allowed to share/ })).toBeNull();
+    expect(screen.queryByText(/Tell us about your shop/)).toBeNull();
+    expect(screen.getByText(/We only add what is new/)).toBeInTheDocument();
+  });
+
+  it("photos dropped on a later run go to Add photos instead of starting a run", async () => {
+    const calls = stub(done({ ai_consented_at: "2026-12-30T04:00:00Z" }));
+    const { container } = render(<AssistedSetupClient storeId="s1" editable currency="AUD" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add from a spreadsheet" }));
+    await userEvent.upload(container.querySelector('input[type="file"]') as HTMLInputElement, new File(["x"], "red-shirt.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByText(/No spreadsheet here/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add photos to your products" })).toHaveAttribute("href", "/products/photos");
+    expect(calls).toHaveLength(0);
   });
 });
 

@@ -234,3 +234,28 @@ func TestFillKnownBlanks(t *testing.T) {
 		t.Errorf("no categories: got %q", got)
 	}
 }
+
+// A ticked page with blanks left is saved unpublished, so Create need not wait for it; the return
+// policy has no draft state, so one with blanks is left out.
+func TestApplyPagesSavesBlankPagesAsDrafts(t *testing.T) {
+	s := &pagesStore{branding: map[string]any{"footer_sections": []any{}}, pages: map[string]string{"about": "a1"}}
+	st := &assistedonboarding.PagesState{Pages: []assistedonboarding.PageDraftItem{
+		{Slug: "shipping", Title: "Shipping", Body: "Arrives in [delivery time] days", Status: "draft"},
+		{Slug: "about", Title: "About", Body: "We are [shop story]", Status: "draft", Exists: true},
+		{Slug: "returns", Title: "Returns", Body: "Return within [number of days]", Status: "draft"},
+	}}
+	steps := applyPages(context.Background(), s, st)
+	all := strings.Join(s.calls, "\n")
+	if !strings.Contains(all, `POST pages {"body":"Arrives in [delivery time] days","published":false`) {
+		t.Errorf("a new page with blanks should be saved unpublished:\n%s", all)
+	}
+	if strings.Contains(all, "shop story") || strings.Contains(all, "number of days") {
+		t.Errorf("a draft must not overwrite a kept page or set the return policy:\n%s", all)
+	}
+	if strings.Contains(all, `"page_slug":"shipping"`) {
+		t.Errorf("an unpublished draft must not be linked in the footer:\n%s", all)
+	}
+	if steps[0].Created != 0 || steps[0].Existing != 1 {
+		t.Errorf("drafts are not counted as added: %+v", steps[0])
+	}
+}

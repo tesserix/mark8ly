@@ -301,3 +301,26 @@ func TestCreateLeavesReturnPolicyToPagesStep(t *testing.T) {
 		require.NotContains(t, b, "return_policy", "the catalogue step must not write the return policy; only an approved Returns page may")
 	}
 }
+
+// A later run reuses the consent the seller gave on a finished run, so the add-more screen need not ask again.
+func TestLaterRunReusesConsent(t *testing.T) {
+	ctx, req, repo, r, _, _ := setup(t)
+	withDataFile(t, ctx, repo, req.ID)
+	_, err := r.Start(ctx, req.TenantID, req.StoreID, "u", false, assistedonboarding.About{})
+	require.True(t, errors.Is(err, &apperrors.Error{Code: apperrors.CodeValidationFailed}), "a first run needs consent: %v", err)
+	at, err := r.ConsentedAt(ctx, req.StoreID)
+	require.NoError(t, err)
+	require.Nil(t, at)
+
+	require.NoError(t, repo.DeleteDraft(ctx, req.ID))
+	countedRun(t, ctx, repo, req.TenantID, req.StoreID)
+	at, err = r.ConsentedAt(ctx, req.StoreID)
+	require.NoError(t, err)
+	require.NotNil(t, at, "a finished run's consent is on record")
+
+	d, err := repo.GetOrCreateDraft(ctx, req.TenantID, req.StoreID, "u")
+	require.NoError(t, err)
+	withDataFile(t, ctx, repo, d.ID)
+	_, err = r.Start(ctx, req.TenantID, req.StoreID, "u", false, assistedonboarding.About{})
+	require.NoError(t, err, "a later run starts without the box ticked again")
+}

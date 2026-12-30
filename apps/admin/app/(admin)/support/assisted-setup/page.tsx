@@ -20,7 +20,7 @@ export default async function AssistedSetupPage() {
       readOnlyNotice={!editable && role ? <ReadOnlyNotice role={role} /> : undefined}
     >
       {currentStore ? (
-        <AssistedSetupClient storeId={currentStore.id} editable={editable} />
+        <AssistedSetupClient storeId={currentStore.id} editable={editable} currency={currentStore.currency_code} />
       ) : (
         <p className="text-sm text-foreground-secondary">Create a store first, then come back here.</p>
       )}

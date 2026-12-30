@@ -9,13 +9,13 @@ import Link from "next/link";
 import { SafeLink } from "@/components/SafeLink";
 import { WatchHowLink } from "@/components/support/WatchHowLink";
 import { AssistedSetupEntry } from "@/components/support/AssistedSetupEntry";
-import type { AssistedStatus } from "@/lib/assistedOnboarding";
+import type { AssistedSummary } from "@/lib/assistedOnboarding";
 
 export interface ProductsListEmptyProps {
   variant: "no-products" | "no-matches";
   clearFiltersHref?: string;
   /** Set only when this role can open Assisted setup and the state is known. */
-  assistedStatus?: { status: AssistedStatus; aiEnabled: boolean };
+  assistedStatus?: AssistedSummary;
 }
 
 export function ProductsListEmpty({
@@ -44,7 +44,7 @@ export function ProductsListEmpty({
           + New product
         </SafeLink>
         <WatchHowLink placement="empty-products" />
-        {assistedStatus && <AssistedSetupEntry status={assistedStatus.status} aiEnabled={assistedStatus.aiEnabled} />}
+        {assistedStatus && <AssistedSetupEntry {...assistedStatus} />}
       </div>
     );
   }

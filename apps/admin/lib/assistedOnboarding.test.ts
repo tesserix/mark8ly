@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AssistedRequest } from "./assistedOnboarding";
 
-import { blanks, fillBlanks, shownRequest, isAllowedProxyCall, planAIFiles, planDataFiles, planImageFiles, planPhotoFolder } from "./assistedOnboarding";
+import { blanks, fillBlanks, shownRequest, isAllowedProxyCall, planAIFiles, planDataFiles, planImageFiles, planPhotoFolder, blankField, blankValue, matchPhoto } from "./assistedOnboarding";
 
 const file = (name: string, size = 10, rel?: string) => {
   const f = new File([new Uint8Array(size)], name);
@@ -110,9 +110,10 @@ describe("planAIFiles", () => {
       file("prices.csv", 10, "Shop/prices.csv"),
       file("1.jpg", 10, "Shop/black-tee/1.jpg"),
       file("notes.pdf"),
+      file("logo.svg"),
     ]);
-    expect(r.ok.map((p) => p.path)).toEqual(["data/catalogue.xlsx", "data/prices.csv", "images/black-tee-1.jpg", "images/black-tee/1.jpg"]);
-    expect(r.rejected.map((x) => x.name)).toEqual(["notes.pdf"]);
+    expect(r.ok.map((p) => p.path)).toEqual(["data/catalogue.xlsx", "data/prices.csv", "docs/notes.pdf", "images/black-tee-1.jpg", "images/black-tee/1.jpg"]);
+    expect(r.rejected.map((x) => x.name)).toEqual(["logo.svg"]);
   });
 });
 
@@ -137,5 +138,61 @@ describe("shownRequest", () => {
   it("shows the next run's result, even after Add more", () => {
     expect(shownRequest(r("run-2", "completed"), "run-1").status).toBe("completed");
     expect(shownRequest(r("run-2", "reading"), "run-1").status).toBe("reading");
+  });
+});
+
+describe("planAIFiles documents", () => {
+  it("sends policy documents to docs/ so the pages step can read them", () => {
+    const md = new File(["# Returns"], "returns-policy.md", { type: "text/markdown" });
+    const pdf = new File(["%PDF"], "Terms.pdf", { type: "application/pdf" });
+    const { ok, rejected } = planAIFiles([md, pdf]);
+    expect(rejected).toEqual([]);
+    expect(ok.map((p) => [p.path, p.contentType])).toEqual([
+      ["docs/returns-policy.md", "text/markdown"],
+      ["docs/Terms.pdf", "application/pdf"],
+    ]);
+  });
+});
+
+describe("blankField", () => {
+  it("gives a delivery time business days and a suggestion", () => {
+    expect(blankField("[delivery time for domestic orders]", "AUD")).toEqual({ unit: "business days", suggest: "3-5", money: false });
+  });
+  it("gives a fee the store currency, a Free option and no invented amount", () => {
+    expect(blankField("[shipping fee]", "AUD")).toEqual({ prefix: "A$", money: true });
+  });
+  it("gives a return window days and a common value", () => {
+    expect(blankField("[number of days to return an item]", "AUD")).toEqual({ unit: "days", suggest: "30", money: false });
+  });
+  it("offers common return conditions", () => {
+    expect(blankField("[conditions for change-of-mind returns]", "AUD").suggest).toMatch(/^unused/);
+  });
+  it("leaves anything else a plain box", () => {
+    expect(blankField("[your shop story]", "AUD")).toEqual({ money: false });
+  });
+});
+
+describe("blankValue", () => {
+  it("writes the unit or currency into the page text", () => {
+    expect(blankValue("3-5", { unit: "business days", money: false })).toBe("3-5 business days");
+    expect(blankValue("10", { prefix: "A$", money: true })).toBe("A$10.00");
+    expect(blankValue("free", { prefix: "A$", money: true })).toBe("free");
+    expect(blankValue("unused, with tags", { money: false })).toBe("unused, with tags");
+  });
+});
+
+describe("matchPhoto", () => {
+  const products = [
+    { id: "p1", title: "Linen Apron", handle: "linen-apron" },
+    { id: "p2", title: "Canvas Tote", handle: "canvas-tote" },
+  ];
+  it("matches a photo to a product by file or folder name", () => {
+    expect(matchPhoto("linen-apron.jpg", products)).toBe("p1");
+    expect(matchPhoto("Linen Apron 2.JPG", products)).toBe("p1");
+    expect(matchPhoto("Canvas Tote/front.png", products)).toBe("p2");
+    expect(matchPhoto("canvas_tote-3.webp", products)).toBe("p2");
+  });
+  it("leaves a photo with no product name unmatched", () => {
+    expect(matchPhoto("random-banner.png", products)).toBeUndefined();
   });
 });

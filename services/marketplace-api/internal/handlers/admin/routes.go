@@ -322,7 +322,7 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 				assisted.POST("/ai/start", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.StartAI)
 				assisted.PUT("/ai/plan", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.SavePlan)
 				assisted.PUT("/ai/pages", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.SavePages)
-				assisted.POST("/ai/create", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.CreateAI)
+				assisted.POST("/ai/create", ratelimit.AssistedCreatePerTenant(), deps.AssistedOnboarding.CreateAI)
 				assisted.POST("/ai/ask-person", ratelimit.AssistedSubmitPerTenant(), deps.AssistedOnboarding.AskPerson)
 				assisted.POST("/ai/start-over", ratelimit.AssistedMutatePerTenant(), deps.AssistedOnboarding.StartOver)
 			}

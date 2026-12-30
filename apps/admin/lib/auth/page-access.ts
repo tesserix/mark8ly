@@ -43,6 +43,7 @@ export const PAGE_ACCESS: Record<string, PageAccess> = {
   // R products GET viewer; POST/PATCH admin, DELETE owner
   "/products": { title: "Products", view: "viewer", edit: "admin" },
   "/products/new": { title: "New product", view: "admin", edit: "admin" },
+  "/products/photos": { title: "Add photos", view: "admin", edit: "admin" },
   "/products/[id]": { title: "Products", view: "viewer", edit: "admin" },
   // R categories GET viewer; writes admin
   "/products/categories": { title: "Categories", view: "viewer", edit: "admin" },

@@ -15,7 +15,7 @@ import { LowStockAlerts } from "@/components/dashboard/LowStockAlerts";
 import { AnalyticsSection } from "@/components/dashboard/AnalyticsSection";
 import { AssistedSetupEntry } from "@/components/support/AssistedSetupEntry";
 import { canView } from "@/lib/auth/page-access";
-import { showDashboardAssistedCard, type AssistedStatus } from "@/lib/assistedOnboarding";
+import { showDashboardAssistedCard, type AssistedSummary } from "@/lib/assistedOnboarding";
 import { MobileAppPrompt } from "@/components/dashboard/MobileAppPrompt";
 import { WatchHowLink } from "@/components/support/WatchHowLink";
 import { videoFor } from "@repo/ui/howto";
@@ -161,7 +161,7 @@ function DashboardContent({
   storeId: string;
   shareAddress: string | null;
   tenantId: string;
-  assistedStatus: { status: AssistedStatus; aiEnabled: boolean } | null;
+  assistedStatus: AssistedSummary | null;
 }) {
   const { stats, setup_checklist, recent_orders, top_products, low_stock } =
     dashboard;
@@ -171,7 +171,7 @@ function DashboardContent({
     <>
       <SetupChecklist checklist={setup_checklist} storeId={storeId} />
 
-      {assistedStatus && <AssistedSetupEntry status={assistedStatus.status} aiEnabled={assistedStatus.aiEnabled} />}
+      {assistedStatus && <AssistedSetupEntry {...assistedStatus} />}
 
       {isNewStore ? (
         <section className="flex flex-col items-start gap-3 border-t border-border-subtle py-10">

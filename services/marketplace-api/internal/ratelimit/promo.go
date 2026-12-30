@@ -43,6 +43,11 @@ func AssistedMutatePerTenant() gin.HandlerFunc {
 	return assistedPerTenant("assisted:mutate:tenant:", 600, 50)
 }
 
+// AssistedCreatePerTenant bounds AI Create, on its own budget so reading files cannot use it up: a 5 burst, 20 an hour.
+func AssistedCreatePerTenant() gin.HandlerFunc {
+	return assistedPerTenant("assisted:create:tenant:", 20, 5)
+}
+
 // AssistedSubmitPerTenant bounds submits: a 3 burst, 6 an hour.
 func AssistedSubmitPerTenant() gin.HandlerFunc {
 	return assistedPerTenant("assisted:submit:tenant:", 6, 3)

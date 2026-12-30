@@ -2,6 +2,7 @@ package assistedonboarding
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,6 +50,8 @@ type Repository interface {
 	CountAIRuns(ctx context.Context, storeID string, since time.Time) (int64, error)
 	// AIRunsLeft is the store's runs for life plus staff grants, less runs that reached Check.
 	AIRunsLeft(ctx context.Context, storeID string) (int, error)
+	// AIConsentedAt is when the store last agreed, on a finished AI run, to the current AI consent; nil if never.
+	AIConsentedAt(ctx context.Context, storeID string) (*time.Time, error)
 	// GrantAIRuns gives a store more AI runs (staff only, from the console).
 	GrantAIRuns(ctx context.Context, tenantID, storeID string, runs int, by, note string) error
 	// CountTenantAIRuns is CountAIRuns across every store of the tenant.
@@ -418,6 +421,19 @@ func (r *gormRepository) CountAIRuns(ctx context.Context, storeID string, since 
 		return 0, fmt.Errorf("assistedonboarding: count ai runs: %w", err)
 	}
 	return n, nil
+}
+
+func (r *gormRepository) AIConsentedAt(ctx context.Context, storeID string) (*time.Time, error) {
+	var at sql.NullTime
+	err := r.db.WithContext(ctx).Raw(`SELECT MAX(consent_at) FROM assisted_onboarding_requests
+		WHERE store_id = ? AND kind = ? AND status = ? AND consent_version = ?`, storeID, KindAI, StatusCompleted, AIConsentVersion).Scan(&at).Error
+	if err != nil {
+		return nil, fmt.Errorf("assistedonboarding: ai consent: %w", err)
+	}
+	if !at.Valid {
+		return nil, nil
+	}
+	return &at.Time, nil
 }
 
 func (r *gormRepository) AIRunsLeft(ctx context.Context, storeID string) (int, error) {

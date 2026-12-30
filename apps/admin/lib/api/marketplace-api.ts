@@ -11,7 +11,7 @@
 // component) and passes them into the client functions. The client does
 // the header rename dance (x-session-user-id → X-User-Id).
 
-import type { AssistedStatus } from "@/lib/assistedOnboarding";
+import type { AssistedStatus, AssistedSummary } from "@/lib/assistedOnboarding";
 
 export const MARKETPLACE_API_URL =
   process.env.MARKETPLACE_API_URL ?? "http://localhost:8088";
@@ -3059,15 +3059,16 @@ export async function deletePersonalisationOption(
 export async function fetchAssistedStatus(
   storeId: string,
   session: SessionHeaders,
-): Promise<{ status: AssistedStatus; aiEnabled: boolean } | null> {
+): Promise<AssistedSummary | null> {
   try {
     const res = await fetch(
       `${MARKETPLACE_API_URL}/api/v1/admin/stores/${storeId}/assisted-onboarding`,
       { cache: "no-store", headers: readHeaders(session) },
     );
     if (!res.ok) return null;
-    const body = (await res.json()) as { data?: { status?: AssistedStatus; ai_enabled?: boolean } };
-    return body.data?.status ? { status: body.data.status, aiEnabled: !!body.data.ai_enabled } : null;
+    const body = (await res.json()) as { data?: { status?: AssistedStatus; ai_enabled?: boolean; kind?: string; ai_runs_left?: number } };
+    const d = body.data;
+    return d?.status ? { status: d.status, aiEnabled: !!d.ai_enabled, ai: d.kind === "ai", runsLeft: d.ai_runs_left } : null;
   } catch {
     return null;
   }

@@ -45,12 +45,15 @@ describe("csv import wiring", () => {
     ).toEqual([]);
   });
 
-  it("keeps the import page reachable from the products page", () => {
+  it("links importing from the products page, to Set up from your files", () => {
     const products = readFileSync(path.join(APP, "(admin)", "products", "page.tsx"), "utf8");
     expect(
-      products.includes('href="/products/import"'),
-      "the CSV import page must be linked from Products — it was reachable only by typing the URL (#881)",
+      products.includes('href="/support/assisted-setup"'),
+      "Products must link to an import — the CSV page was once reachable only by typing the URL (#881)",
     ).toBe(true);
+    // The CSV page itself stays reachable from search and points to Set up from your files.
+    const csv = readFileSync(path.join(APP, "(admin)", "products", "import", "page.tsx"), "utf8");
+    expect(csv.includes('href="/support/assisted-setup"')).toBe(true);
   });
 
   it("does not let the upload action take a caller-supplied store id", () => {

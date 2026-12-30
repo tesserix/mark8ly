@@ -543,6 +543,57 @@ export async function acceptInvitation(payload: {
   return body.data;
 }
 
+/** An in-flight ownership transfer (#1699). Hashes never leave the server. */
+export interface OwnershipTransfer {
+  id: string;
+  from_email: string;
+  to_email: string;
+  status: "awaiting_code" | "pending";
+  expires_at?: string;
+  created_at: string;
+}
+
+/** What the accept page shows before the new owner accepts. */
+export interface TransferView {
+  store_name: string;
+  from_email: string;
+  to_email: string;
+  expires_at: string;
+}
+
+async function transferCall<T>(
+  tenantId: string,
+  path: string,
+  method: string,
+  body?: Record<string, string>,
+): Promise<T> {
+  const res = await fetch(
+    `${PLATFORM_API_URL}/internal/tenants/${tenantId}/ownership-transfer${path}`,
+    internalInit(
+      body
+        ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+        : { method },
+    ),
+  );
+  if (!res.ok) {
+    throw await platformError(res);
+  }
+  return ((await res.json()) as { data: T }).data;
+}
+
+export const getOwnershipTransfer = (tenantId: string) =>
+  transferCall<OwnershipTransfer | null>(tenantId, "", "GET");
+export const startOwnershipTransfer = (tenantId: string, uid: string, toEmail: string) =>
+  transferCall<OwnershipTransfer>(tenantId, "", "POST", { uid, to_email: toEmail });
+export const confirmOwnershipTransfer = (tenantId: string, uid: string, code: string) =>
+  transferCall<OwnershipTransfer>(tenantId, "/confirm", "POST", { uid, code });
+export const cancelOwnershipTransfer = (tenantId: string, uid: string) =>
+  transferCall<unknown>(tenantId, "", "DELETE", { uid });
+export const verifyOwnershipTransfer = (tenantId: string, token: string) =>
+  transferCall<TransferView>(tenantId, `/verify?token=${encodeURIComponent(token)}`, "GET");
+export const acceptOwnershipTransfer = (tenantId: string, uid: string, token: string) =>
+  transferCall<unknown>(tenantId, "/accept", "POST", { uid, token });
+
 async function platformError(res: Response): Promise<PlatformApiError> {
   let body: { error?: string; message?: string } = {};
   try {

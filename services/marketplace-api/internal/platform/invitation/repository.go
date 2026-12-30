@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
@@ -22,6 +24,10 @@ type Repository interface {
 	MarkAccepted(ctx context.Context, id, acceptedByUserID string) error
 	UpdateRoleByEmail(ctx context.Context, tenantID, email, newRole string) error
 	MarkRevoked(ctx context.Context, id string) error
+	// UpsertAcceptedAdmin records email as an accepted tenant-wide admin
+	// inside tx, so a former owner (who has no invitation row) shows on
+	// the Team page and can be managed like any admin (#1699).
+	UpsertAcceptedAdmin(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error
 }
 
 type gormRepository struct {
@@ -173,4 +179,34 @@ func isUniqueViolation(err error) bool {
 		return pgErr.Code == "23505"
 	}
 	return false
+}
+
+func (r *gormRepository) UpsertAcceptedAdmin(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error {
+	db := r.db
+	if tx != nil {
+		db = tx
+	}
+	email = strings.ToLower(strings.TrimSpace(email))
+	res := db.WithContext(ctx).Model(&Invitation{}).
+		Where("tenant_id = ? AND lower(email) = ? AND status = ? AND store_id IS NULL", tenantID, email, StatusAccepted).
+		Updates(map[string]any{"role": "admin", "accepted_by_user_id": uid})
+	if res.Error != nil {
+		return fmt.Errorf("invitation: upsert admin: %w", res.Error)
+	}
+	if res.RowsAffected > 0 {
+		return nil
+	}
+	_, hash, err := newToken()
+	if err != nil {
+		return fmt.Errorf("invitation: upsert admin token: %w", err)
+	}
+	now := time.Now()
+	row := &Invitation{
+		TenantID: tenantID, Email: email, Role: "admin", TokenHash: hash, ExpiresAt: now,
+		Status: StatusAccepted, InvitedByUserID: invitedBy, AcceptedAt: &now, AcceptedByUserID: &uid,
+	}
+	if err := db.WithContext(ctx).Create(row).Error; err != nil {
+		return fmt.Errorf("invitation: upsert admin create: %w", err)
+	}
+	return nil
 }

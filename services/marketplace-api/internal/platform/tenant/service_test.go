@@ -342,3 +342,7 @@ func TestListMemberTenants_UIDIsNotCaseFolded(t *testing.T) {
 		t.Fatalf("memberships = %+v, want the uid membership preserved verbatim", got)
 	}
 }
+
+func (f *fakeRepo) SwapOwner(ctx context.Context, tx *gorm.DB, tenantID, fromUserID, toUserID, toEmail string) error {
+	return nil
+}

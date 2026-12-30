@@ -369,3 +369,30 @@ func (c *VendorClient) PurgeTenant(ctx context.Context, tenantID string, storeID
 	}
 	return nil
 }
+
+// UpdateBillingEmail asks marketplace-api to point the tenant's
+// subscriptions (and Stripe customers) at a new billing email. Called by
+// the ownership-transfer outbox handler; non-2xx is an error so it retries.
+func (c *VendorClient) UpdateBillingEmail(ctx context.Context, tenantID, email string) error {
+	body, err := json.Marshal(map[string]string{"email": email})
+	if err != nil {
+		return err
+	}
+	url := fmt.Sprintf("%s/internal/tenants/%s/billing-email", c.baseURL, tenantID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, url, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	c.addInternalAuth(req)
+	res, err := c.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("marketplace-api billing-email: %w", err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		raw, _ := io.ReadAll(res.Body)
+		return fmt.Errorf("marketplace-api billing-email %d: %s", res.StatusCode, string(raw))
+	}
+	return nil
+}

@@ -38,6 +38,18 @@ type InvitationVars struct {
 	SupportEmail string
 }
 
+// OwnershipTransferVars are the variables for the four ownership-transfer
+// emails (#1699). Each template uses a subset.
+type OwnershipTransferVars struct {
+	StoreName    string
+	FromEmail    string
+	ToEmail      string
+	Code         string
+	AcceptURL    string
+	ExpiresOn    string
+	SupportEmail string
+}
+
 // PasswordResetVars are the variables for the merchant password reset email.
 type PasswordResetVars struct {
 	ResetURL     string // full URL the user clicks to land on the admin reset page

@@ -6,6 +6,7 @@ import {
   getServerSessionContext,
 } from "@/lib/auth/serverSession";
 import {
+  getOwnershipTransfer,
   listPendingInvitations,
   listTeamMembers,
 } from "@/lib/api/platform-api";
@@ -28,9 +29,10 @@ export default async function TeamSettingsPage() {
   // Fetch members + pending invitations in parallel. Both endpoints
   // fail-soft to an empty array so a transient platform-api hiccup
   // degrades the page instead of 500-ing it.
-  const [members, invitations] = await Promise.all([
+  const [members, invitations, transfer] = await Promise.all([
     listTeamMembers(tenantId).catch(() => []),
     listPendingInvitations(tenantId).catch(() => []),
+    getOwnershipTransfer(tenantId).catch(() => null),
   ]);
 
   return (
@@ -49,6 +51,7 @@ export default async function TeamSettingsPage() {
           currentRole={role}
           currentUserEmail={email}
           stores={stores}
+          transfer={transfer}
         />
       </AdminPage>
   );

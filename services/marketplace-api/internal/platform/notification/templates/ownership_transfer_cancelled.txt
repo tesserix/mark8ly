@@ -1,0 +1,9 @@
+The transfer of {{.StoreName}} was cancelled
+
+The transfer of {{.StoreName}} to {{.ToEmail}} was cancelled.
+Nothing has changed.
+
+---
+Questions? Contact {{.SupportEmail}}
+
+mark8ly

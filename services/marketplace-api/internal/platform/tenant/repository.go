@@ -70,6 +70,12 @@ type Repository interface {
 	// automatically and are not touched here. Returns apperrors.NotFound if
 	// the tenant does not exist. Must run inside the caller's transaction.
 	DeleteInTx(ctx context.Context, tx *gorm.DB, tenantID string) error
+
+	// SwapOwner moves the tenant to a new owner inside the caller's
+	// transaction (#1699). It changes the row only while the owner is
+	// still fromUserID and returns ErrOwnerChanged otherwise, so a
+	// transfer accepted after ownership moved some other way is refused.
+	SwapOwner(ctx context.Context, tx *gorm.DB, tenantID, fromUserID, toUserID, toEmail string) error
 	// ListDirectory returns a page of the platform-wide tenant directory.
 	// NOT caller-scoped — this is the platform operator's view. See #277.
 	ListDirectory(ctx context.Context, f DirectoryFilter) (DirectoryResult, error)
@@ -131,6 +137,10 @@ type TeardownSnapshot struct {
 }
 
 // gormRepository is the GORM-backed implementation.
+// ErrOwnerChanged is returned by SwapOwner when the tenant is no longer
+// owned by the expected user.
+var ErrOwnerChanged = errors.New("tenant: owner changed")
+
 type gormRepository struct {
 	db *gorm.DB
 }
@@ -401,4 +411,20 @@ func isUniqueViolation(err error) bool {
 		return pgErr.Code == "23505" // unique_violation
 	}
 	return false
+}
+
+func (r *gormRepository) SwapOwner(ctx context.Context, tx *gorm.DB, tenantID, fromUserID, toUserID, toEmail string) error {
+	res := tx.WithContext(ctx).Model(&Tenant{}).
+		Where("id = ? AND owner_user_id = ?", tenantID, fromUserID).
+		Updates(map[string]any{
+			"owner_user_id": toUserID,
+			"owner_email":   strings.ToLower(strings.TrimSpace(toEmail)),
+		})
+	if res.Error != nil {
+		return fmt.Errorf("tenant: swap owner: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return ErrOwnerChanged
+	}
+	return nil
 }

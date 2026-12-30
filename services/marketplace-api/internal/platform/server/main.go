@@ -396,6 +396,14 @@ func Setup(maint *maintenance.Reader) (http.Handler, func(context.Context), func
 		Recorder:     invitationRec,
 		Audit:        auditClient,
 		Provisioner:  identityProvider,
+		// Ownership transfer (#1699).
+		TransferRepo: invitation.NewTransferRepository(conn),
+		TransferAcceptURL: func(slug, token string) string {
+			return strings.TrimSuffix(acceptURL(slug, token), "/accept-invite?token="+token) + "/accept-transfer?token=" + token
+		},
+		DB:      conn,
+		Outbox:  outbox.EnqueueAfter,
+		Billing: vendorClient,
 	})
 	invitationHandler := invitation.NewHandler(invitationSvc)
 
@@ -441,6 +449,7 @@ func Setup(maint *maintenance.Reader) (http.Handler, func(context.Context), func
 	// need draining — e.g. rows enqueued before a config change rolls out.
 	drainer.Register(account.TenantDeletedOutboxKind, account.NewTenantDeletedHandler(vendorClient))
 	drainer.Register(account.TenantDeletedNoticeOutboxKind, deletedNotice)
+	drainer.Register(invitation.OwnerTransferredOutboxKind, invitation.NewOwnerTransferredHandler(fga, vendorClient, identityProvider != nil, invitation.OwnerOf(tenantRepo)))
 
 	// ─── HTTP routes ───────────────────────────────────────────────────
 	r := httpserver.New(cfg.Env, log)

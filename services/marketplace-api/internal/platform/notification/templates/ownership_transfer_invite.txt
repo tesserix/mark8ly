@@ -1,0 +1,14 @@
+Become the owner of {{.StoreName}}
+
+{{.FromEmail}} wants to make you the owner of {{.StoreName}}.
+As the owner you look after billing, domains, app credentials and the
+account itself. {{.FromEmail}} will become an admin.
+
+Review and accept: {{.AcceptURL}}
+
+Accept by {{.ExpiresOn}}. Until you accept, nothing changes.
+
+---
+Questions? Contact {{.SupportEmail}}
+
+mark8ly

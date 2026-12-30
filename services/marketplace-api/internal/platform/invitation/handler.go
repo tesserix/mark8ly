@@ -44,6 +44,102 @@ func (h *Handler) Register(public *gin.RouterGroup, internal *gin.RouterGroup) {
 	}
 	internal.GET("/tenants/:id/members", h.listMembers)
 	internal.PATCH("/tenants/:id/members/role", h.updateMemberRole)
+
+	// Ownership transfer (#1699). uid is the signed-in caller, set by the
+	// admin BFF from its session; the service checks who may do what.
+	tr := internal.Group("/tenants/:id/ownership-transfer")
+	{
+		tr.GET("", h.getTransfer)
+		tr.POST("", h.startTransfer)
+		tr.DELETE("", h.cancelTransfer)
+		tr.POST("/confirm", h.confirmTransfer)
+		tr.GET("/verify", h.verifyTransfer)
+		tr.POST("/accept", h.acceptTransfer)
+	}
+}
+
+type transferRequest struct {
+	UID     string `json:"uid"`
+	ToEmail string `json:"to_email"`
+	Code    string `json:"code"`
+	Token   string `json:"token"`
+}
+
+func bindTransfer(c *gin.Context) (transferRequest, bool) {
+	var req transferRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_body", "message": "request body is not valid JSON"})
+		return req, false
+	}
+	return req, true
+}
+
+func (h *Handler) getTransfer(c *gin.Context) {
+	tr, err := h.svc.GetTransfer(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": tr})
+}
+
+func (h *Handler) startTransfer(c *gin.Context) {
+	req, ok := bindTransfer(c)
+	if !ok {
+		return
+	}
+	tr, err := h.svc.StartTransfer(c.Request.Context(), c.Param("id"), req.UID, req.ToEmail)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"data": tr})
+}
+
+func (h *Handler) confirmTransfer(c *gin.Context) {
+	req, ok := bindTransfer(c)
+	if !ok {
+		return
+	}
+	tr, err := h.svc.ConfirmTransfer(c.Request.Context(), c.Param("id"), req.UID, req.Code)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": tr})
+}
+
+func (h *Handler) cancelTransfer(c *gin.Context) {
+	req, ok := bindTransfer(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.CancelTransfer(c.Request.Context(), c.Param("id"), req.UID); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"cancelled": true}})
+}
+
+func (h *Handler) verifyTransfer(c *gin.Context) {
+	v, err := h.svc.VerifyTransfer(c.Request.Context(), c.Param("id"), c.Query("token"))
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": v})
+}
+
+func (h *Handler) acceptTransfer(c *gin.Context) {
+	req, ok := bindTransfer(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.AcceptTransfer(c.Request.Context(), c.Param("id"), req.Token, req.UID); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"accepted": true}})
 }
 
 func (h *Handler) listMembers(c *gin.Context) {

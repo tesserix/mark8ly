@@ -5,8 +5,11 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 
 	"github.com/mark8ly/marketplace-api/internal/platform/audit"
 	"github.com/mark8ly/marketplace-api/internal/platform/authz"
@@ -37,6 +40,16 @@ type Service struct {
 	recorder     TokenRecorder
 	audit        *audit.Client // optional — emits staff lifecycle events
 	provisioner  StaffProvisioner
+
+	// Ownership transfer (#1699). See transfer_service.go.
+	transferRepo      TransferRepository
+	transferAcceptURL func(slug, token string) string
+	now               func() time.Time
+	auditEmit         func(audit.Event)
+	runInTx           func(ctx context.Context, fn func(tx *gorm.DB) error) error
+	transferOutbox    func(tx *gorm.DB, kind string, payload any, delay time.Duration) error
+	ownerTransferred  func(ctx context.Context, payload json.RawMessage) error
+	upsertAdminRow    func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error
 }
 
 // StaffProvisioner makes an invited teammate a usable sign-in identity
@@ -97,6 +110,18 @@ type Config struct {
 	// project grant on accept. Nil on the GIP path — see
 	// StaffProvisioner's doc.
 	Provisioner StaffProvisioner
+	// TransferRepo stores ownership transfers (#1699). Nil disables the
+	// transfer endpoints.
+	TransferRepo TransferRepository
+	// TransferAcceptURL builds the accept link for an ownership transfer
+	// from the default-store slug and a plaintext token.
+	TransferAcceptURL func(slug, token string) string
+	// DB runs the accept transaction. Outbox enqueues the
+	// tenant.owner_transferred event inside it (outbox.EnqueueAfter).
+	DB     *gorm.DB
+	Outbox func(tx *gorm.DB, kind string, payload any, delay time.Duration) error
+	// Billing updates the billing contact on the marketplace side.
+	Billing BillingEmailUpdater
 }
 
 // NewService constructs a Service.
@@ -104,7 +129,7 @@ func NewService(cfg Config) *Service {
 	if cfg.Expiry == 0 {
 		cfg.Expiry = 72 * time.Hour
 	}
-	return &Service{
+	svc := &Service{
 		repo:         cfg.Repo,
 		tenantRepo:   cfg.TenantRepo,
 		storeRepo:    cfg.StoreRepo,
@@ -118,7 +143,24 @@ func NewService(cfg Config) *Service {
 		recorder:     cfg.Recorder,
 		audit:        cfg.Audit,
 		provisioner:  cfg.Provisioner,
+
+		transferRepo:      cfg.TransferRepo,
+		transferAcceptURL: cfg.TransferAcceptURL,
+		now:               time.Now,
+		auditEmit:         cfg.Audit.EmitAsync,
 	}
+	svc.runInTx = func(ctx context.Context, fn func(tx *gorm.DB) error) error {
+		if cfg.DB == nil || cfg.Outbox == nil {
+			return apperrors.New(503, "transfers_unavailable", "ownership transfer is not available")
+		}
+		return cfg.DB.WithContext(ctx).Transaction(fn)
+	}
+	svc.transferOutbox = cfg.Outbox
+	svc.ownerTransferred = NewOwnerTransferredHandler(cfg.FGA, cfg.Billing, cfg.Provisioner != nil, OwnerOf(cfg.TenantRepo))
+	svc.upsertAdminRow = func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error {
+		return svc.repo.UpsertAcceptedAdmin(ctx, tx, tenantID, email, uid, invitedBy)
+	}
+	return svc
 }
 
 // defaultStoreSlug returns the slug of the tenant's first store, or
@@ -900,3 +942,14 @@ func hashToken(plain string) string {
 // inviteEmailBody / inviteEmailText have been superseded by
 // notification.RenderInvitation, which renders the Paper · Ink · Moss
 // invitation HTML + text templates from embedded files.
+
+// OwnerOf reads a tenant's current owner uid for NewOwnerTransferredHandler.
+func OwnerOf(repo tenant.Repository) func(ctx context.Context, tenantID string) (string, error) {
+	return func(ctx context.Context, tenantID string) (string, error) {
+		t, err := repo.GetByID(ctx, tenantID)
+		if err != nil {
+			return "", err
+		}
+		return t.OwnerUserID, nil
+	}
+}

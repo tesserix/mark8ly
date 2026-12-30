@@ -16,9 +16,13 @@ import { RoleBadge } from "@repo/ui/role-badge";
 import type {
   Invitation,
   InviteRole,
+  OwnershipTransfer,
   Store,
   TeamMember,
 } from "@/lib/api/platform-api";
+import { cancelTransfer } from "@/app/(admin)/settings/team/transfer-actions";
+import { TransferOwnershipDialog } from "@/components/settings/TransferOwnershipDialog";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import {
   changeMemberRole,
   inviteTeammate,
@@ -41,6 +45,8 @@ interface TeamSettingsProps {
    *  their own row so they can't demote themselves by accident. */
   currentUserEmail?: string;
   stores: Store[];
+  /** The tenant's in-flight ownership transfer, if any (#1699). */
+  transfer?: OwnershipTransfer | null;
 }
 
 type Scope = "tenant" | "store";
@@ -66,8 +72,13 @@ export function TeamSettings({
   currentRole,
   currentUserEmail,
   stores,
+  transfer = null,
 }: TeamSettingsProps) {
   const router = useRouter();
+  const { confirm, dialog } = useConfirm();
+  const [transferTarget, setTransferTarget] = useState<string | null>(null);
+  const [resumeCode, setResumeCode] = useState(false);
+  const isOwner = currentRole === "owner";
   const [email, setEmail] = useState("");
   const [roleChangePending, setRoleChangePending] = useState<string | null>(
     null,
@@ -166,8 +177,80 @@ export function TeamSettings({
     return canEditMember(currentRole, m, currentUserEmail);
   }
 
+  async function handleCancelTransfer() {
+    const ok = await confirm({
+      title: "Cancel the transfer?",
+      message: transfer ? `${transfer.to_email} will not become the owner.` : "",
+      confirmLabel: "Cancel transfer",
+      cancelLabel: "Keep it",
+    });
+    if (!ok) return;
+    setError(null);
+    startTransition(async () => {
+      const r = await cancelTransfer();
+      if (!r.ok) {
+        setError(r.message);
+        return;
+      }
+      setSuccess("Transfer cancelled.");
+      router.refresh();
+    });
+  }
+
+  const transferExpiry = transfer?.expires_at
+    ? new Date(transfer.expires_at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
+    : null;
+
   return (
     <div className="space-y-16">
+      {dialog}
+      <TransferOwnershipDialog
+        open={transferTarget !== null}
+        targetEmail={transferTarget ?? ""}
+        startAtCode={resumeCode}
+        onClose={() => {
+          setTransferTarget(null);
+          router.refresh();
+        }}
+        onDone={() => {
+          setSuccess(`We emailed ${transferTarget} to accept. Nothing changes until they do.`);
+          setTransferTarget(null);
+          router.refresh();
+        }}
+      />
+      {transfer && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 border border-border-subtle bg-[color:var(--paper-200)] px-4 py-3 text-sm">
+          <p className="text-foreground-secondary">
+            {transfer.status === "pending"
+              ? `Waiting for ${transfer.to_email} to accept ownership${transferExpiry ? ` by ${transferExpiry}` : ""}.`
+              : `Transfer to ${transfer.to_email} is waiting for the code we emailed the owner.`}
+          </p>
+          {isOwner && (
+            <div className="flex gap-2">
+              {transfer.status === "awaiting_code" && (
+                <button
+                  type="button"
+                  className="text-sm font-medium text-moss-700 underline underline-offset-4"
+                  onClick={() => {
+                    setResumeCode(true);
+                    setTransferTarget(transfer.to_email);
+                  }}
+                >
+                  Enter code
+                </button>
+              )}
+              <button
+                type="button"
+                className="text-sm font-medium text-[color:var(--signal)] underline underline-offset-4"
+                onClick={handleCancelTransfer}
+                disabled={pending}
+              >
+                Cancel transfer
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {/* Members list */}
       <section>
         <div className="flex items-baseline justify-between border-b border-border-subtle pb-4">
@@ -203,12 +286,25 @@ export function TeamSettings({
                     </p>
                     <p className="mt-1 text-xs text-foreground-tertiary">
                       {m.kind === "owner"
-                        ? "Founder account — contact support to move ownership"
+                        ? "Owner"
                         : m.accepted_at
                           ? `Joined ${new Date(m.accepted_at).toLocaleDateString()}`
                           : "Joined via invitation"}
                     </p>
                   </div>
+                  {isOwner && !transfer && m.kind !== "owner" && m.role === "admin" && (
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs font-medium text-moss-700 underline underline-offset-4"
+                      onClick={() => {
+                        setResumeCode(false);
+                        setTransferTarget(m.email);
+                      }}
+                      aria-label={`Make owner: ${m.email}`}
+                    >
+                      Make owner
+                    </button>
+                  )}
                   {editable ? (
                     <div className="flex items-center gap-3">
                       {isPending && (

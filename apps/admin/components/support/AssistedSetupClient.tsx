@@ -29,14 +29,19 @@ import {
 interface Props {
   storeId: string;
   editable: boolean;
+  /** The store's currency (ISO code), for money blanks on its pages. */
+  currency?: string;
 }
+
+const MAX_AI_RUNS = 3; // aisetup.MaxAIRunsPerStore
+const consentDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 type Job = UploadJob;
 
 const CONCURRENCY = 6;
 
 /** Dropped files and folders, with each file's folder path kept for photo matching. */
-async function filesFromDrop(dt: DataTransfer): Promise<File[]> {
+export async function filesFromDrop(dt: DataTransfer): Promise<File[]> {
   const entries = Array.from(dt.items ?? []).map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e);
   if (entries.length === 0) return Array.from(dt.files);
   const out: File[] = [];
@@ -124,7 +129,7 @@ function unwrap<T>(r: ApiResult<T>): T {
   throw new UploadError(r.message, r.status, r.retryAfterMs);
 }
 
-export function AssistedSetupClient({ storeId, editable }: Props) {
+export function AssistedSetupClient({ storeId, editable, currency = "USD" }: Props) {
   const [req, setReq] = useState<AssistedRequest | null>(null);
   // Set by "Add more from files": a completed run is then history, like an abandoned one.
   const again = useRef<string | undefined>(undefined);
@@ -144,10 +149,10 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   const [preferPerson, setPreferPerson] = useState(false);
   const [aiDetails, setAiDetails] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [photosOnly, setPhotosOnly] = useState(false);
   const { confirm, dialog } = useConfirm();
   const dataInput = useRef<HTMLInputElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
-  const folderInput = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
     const r = await api<AssistedRequest>(storeId, "");
@@ -271,7 +276,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
   async function startAI() {
     setSubmitting(true);
     setError(null);
-    const r = await api<AssistedRequest>(storeId, "/ai/start", { method: "POST", body: JSON.stringify({ consent: aiConsent, about }) });
+    const r = await api<AssistedRequest>(storeId, "/ai/start", { method: "POST", body: JSON.stringify({ consent: aiConsent || !!req?.ai_consented_at, about }) });
     setSubmitting(false);
     if (!r.ok) return setError(r.message);
     setJobs([]);
@@ -305,7 +310,7 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
 
   if (req.kind === "ai" && ["reading", "ready_to_check", "creating", "failed", "completed"].includes(req.status) && req.ai) {
     return (
-      <AISetupFlow req={req} editable={editable} call={call} refresh={refresh}
+      <AISetupFlow req={req} editable={editable} currency={currency} call={call} refresh={refresh}
         onAgain={() => { again.current = req.id ?? ""; setReq({ ...req, status: "none", files: [], ai: undefined, kind: undefined }); }} />
     );
   }
@@ -389,32 +394,47 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
       }
       await refresh();
     };
-    const input = "mt-1 w-full rounded border border-border-subtle p-2";
+    const input = "mt-1 w-full rounded border border-border-subtle bg-white p-2";
+    const later = req.ai_consented_at;
+    // A later run with only photos has nothing to read: photos for existing products are added for free elsewhere.
+    const addFiles = (files: File[]) => {
+      const plan = planAIFiles(files);
+      const onlyPhotos = plan.ok.length > 0 && plan.ok.every((f) => f.path.startsWith("images/"));
+      if (later && onlyPhotos && !hasData) return setPhotosOnly(true);
+      setPhotosOnly(false);
+      void runUploads(plan);
+    };
     return (
       <div className="space-y-8">
         <AIProgress current={0} />
-        {again.current !== undefined && (
-          <p className="text-sm text-foreground-secondary">This run only adds what is missing. Products, pages and settings already in your store are kept as they are.</p>
+        {later ? (
+          <p className="text-sm text-foreground-secondary">We only add what is new. Products, pages and settings already in your store are kept as they are.</p>
+        ) : (
+          <p className="text-sm text-foreground-secondary">You can set up from a spreadsheet {MAX_AI_RUNS} times. Adding photos and editing are always free.</p>
         )}
         <section aria-labelledby="a1" className="space-y-4 rounded-lg border border-border-subtle p-5">
           <h2 id="a1" className="font-serif text-lg font-medium text-foreground">Your files</h2>
           <div
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
-            onDrop={(e) => { e.preventDefault(); setDragging(false); if (editable && !busy) void filesFromDrop(e.dataTransfer).then((f) => runUploads(planAIFiles(f))); }}
+            onDrop={(e) => { e.preventDefault(); setDragging(false); if (editable && !busy) void filesFromDrop(e.dataTransfer).then(addFiles); }}
             className={`rounded-lg border-2 border-dashed p-6 text-center ${dragging ? "border-[color:var(--moss-700)] bg-[color:var(--moss-700)]/5" : "border-border-subtle"}`}
           >
-            <p className="font-medium text-foreground">Drop your product files and photos here</p>
+            <p className="font-medium text-foreground">Drop your spreadsheet, photos and policy documents here</p>
             <p className="mt-1 text-sm text-foreground-secondary">
-              Spreadsheets (.csv or .xlsx, up to 10 MB) from Shopify, WooCommerce, Etsy, Square or your own. We read spreadsheets with AI; photos are matched by name and not sent to AI.
+              Spreadsheets (.csv or .xlsx, up to 10 MB) from Shopify, WooCommerce, Etsy, Square or your own. Documents (.pdf, .docx, .txt, .md) help us write your pages. We read spreadsheets and documents with AI; photos are matched by name and not sent to AI. You can drop a whole folder.
             </p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <button type="button" disabled={!editable || busy} onClick={() => dataInput.current?.click()} className="rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Choose files</button>
-              <button type="button" disabled={!editable || busy} onClick={() => folderInput.current?.click()} className="rounded border border-border-subtle px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Choose a folder</button>
+              <button type="button" disabled={!editable || busy} onClick={() => dataInput.current?.click()} className="rounded border border-border-subtle bg-white px-4 py-2 text-sm hover:bg-black/5 disabled:opacity-50">Choose files</button>
             </div>
-            <input ref={dataInput} type="file" multiple accept=".csv,.xlsx,.jpg,.jpeg,.png,.webp,.gif" hidden onChange={(e) => { void runUploads(planAIFiles(Array.from(e.target.files ?? []))); e.target.value = ""; }} />
-            <input ref={folderInput} type="file" multiple hidden {...({ webkitdirectory: "" } as Record<string, string>)} onChange={(e) => { void runUploads(planAIFiles(Array.from(e.target.files ?? []))); e.target.value = ""; }} />
+            <input ref={dataInput} type="file" multiple accept=".csv,.xlsx,.pdf,.docx,.txt,.md,.jpg,.jpeg,.png,.webp,.gif" hidden onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
           </div>
+          {photosOnly && (
+            <p role="status" className="rounded bg-[color:var(--moss-700)]/5 p-3 text-sm text-foreground">
+              No spreadsheet here, so there is nothing to read and no run is used.{" "}
+              <Link href="/products/photos" className="text-[color:var(--moss-700)] underline">Add photos to your products</Link> instead; it is free.
+            </p>
+          )}
           <p className="text-sm text-foreground-secondary">
             No spreadsheet yet? <a href="/templates/assisted-onboarding/mark8ly-simple-sheet.xlsx" download className="text-[color:var(--moss-700)] underline">Download our simple sheet</a>, add one row per size or colour, then drop it here.
           </p>
@@ -428,9 +448,9 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
 
           {uploaded.length > 0 && (
             <ul aria-label="Uploaded files" className="divide-y divide-border-subtle rounded-lg border border-border-subtle text-sm">
-              {uploaded.filter((f) => f.relative_path.startsWith("data/")).map((f) => (
+              {uploaded.filter((f) => /^(data|docs)\//.test(f.relative_path)).map((f) => (
                 <li key={f.id} className="flex items-center justify-between gap-3 px-4 py-2">
-                  <span className="truncate">{f.relative_path.replace(/^data\//, "")} <span className="text-foreground-tertiary">· {formatBytes(f.size_bytes)} · read by AI</span></span>
+                  <span className="truncate">{f.relative_path.replace(/^(data|docs)\//, "")} <span className="text-foreground-tertiary">· {formatBytes(f.size_bytes)} · read by AI</span></span>
                   <button type="button" onClick={() => void remove(f.id, f.relative_path)} className="text-[color:var(--danger)] underline" aria-label={`Remove ${f.relative_path}`}>Remove</button>
                 </li>
               ))}
@@ -443,6 +463,10 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
             </ul>
           )}
 
+          {later ? (
+            <p className="text-sm text-foreground-secondary">You agreed on {consentDate(later)} that Mark8ly may read your files with AI. <button type="button" aria-expanded={aiDetails} onClick={() => setAiDetails((v) => !v)} className="text-[color:var(--moss-700)] underline">What is sent</button></p>
+          ) : (
+            <>
           <details className="text-sm">
             <summary className="cursor-pointer text-foreground-secondary">Tell us about your shop (optional): helps us write your pages</summary>
             <div className="mt-3 space-y-3">
@@ -474,14 +498,17 @@ export function AssistedSetupClient({ storeId, editable }: Props) {
               </div>
             )}
           </div>
+            </>
+          )}
+          {later && aiDetails && <p className="text-sm text-foreground-secondary">{AI_CONSENT_TEXT}</p>}
           {error && <p role="alert" className="text-sm text-[color:var(--danger)]">{error}</p>}
           {req.ai_runs_left === 0 ? (
-            <p className="text-sm text-foreground">This store has used its AI setups. Ask our team instead below, or contact support if you need more.</p>
+            <p className="text-sm text-foreground">This store has used its spreadsheet runs. Add products one by one in <Link href="/products/new" className="text-[color:var(--moss-700)] underline">Products</Link>, or ask our team instead below.</p>
           ) : req.ai_runs_left !== undefined && (
-            <p className="text-xs text-foreground-tertiary">{req.ai_runs_left === 1 ? "1 AI setup" : `${req.ai_runs_left} AI setups`} left for this store. A setup counts once we have read your files.</p>
+            <p className="text-xs text-foreground-secondary">Uses 1 of your {req.ai_runs_left === 1 ? "1 run" : `${req.ai_runs_left} runs`} left. A run counts once we have read your files.</p>
           )}
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" disabled={!editable || !aiConsent || busy || submitting || !hasData || req.ai_runs_left === 0} onClick={() => void startAI()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
+            <button type="button" disabled={!editable || !(aiConsent || later) || busy || submitting || !hasData || req.ai_runs_left === 0} onClick={() => void startAI()} className="rounded bg-[color:var(--moss-700)] px-5 py-2 text-sm font-medium text-white disabled:opacity-50">
               {submitting ? "Starting…" : "Read my files"}
             </button>
             <span className="text-xs text-foreground-tertiary">{hasData ? "A minute or a few, depending on size. We email you when it is ready." : "Add at least one spreadsheet first."}</span>

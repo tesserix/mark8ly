@@ -58,6 +58,15 @@ export interface AIState {
 
 export type PageStatus = "draft" | "approved" | "skipped";
 
+/** What the dashboard and Products list show about a store's setup. */
+export interface AssistedSummary {
+  status: AssistedStatus;
+  aiEnabled?: boolean;
+  /** The latest run was an AI run (not a request to our team). */
+  ai?: boolean;
+  runsLeft?: number;
+}
+
 export interface PageDraft {
   slug: string;
   title: string;
@@ -91,6 +100,8 @@ export interface AssistedRequest {
   ai_enabled?: boolean;
   /** AI runs the store has left; a run counts once its files are read (it reaches Check). */
   ai_runs_left?: number;
+  /** When the seller agreed to AI reading on a finished run; a later run reuses it. */
+  ai_consented_at?: string;
   ai?: AIState;
   note: string;
   requested_at?: string;
@@ -112,6 +123,11 @@ const IMAGE_TYPES: Record<string, string> = {
 const DATA_TYPES: Record<string, string> = {
   csv: "text/csv",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+// Policy documents for the pages step (the server reads their text; they are never put on the site).
+const DOC_TYPES: Record<string, string> = {
+  md: "text/markdown", txt: "text/plain", pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
 const IMAGE_SECTIONS = ["products", "categories", "brand", "storefront", "other"];
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
@@ -225,9 +241,66 @@ export function showDashboardAssistedCard(a: { hasProduct: boolean; createdAt?: 
 /** AI setup: one picker for everything. Spreadsheets go to data/, everything else is treated as a photo. */
 export function planAIFiles(files: File[]): PlanResult {
   const isData = (f: File) => ext(f.name) in DATA_TYPES;
+  const isDoc = (f: File) => ext(f.name) in DOC_TYPES;
   const data = planDataFiles(files.filter(isData), { loose: true });
-  const photos = planPhotoFolder(files.filter((f) => !isData(f)));
-  return { ok: [...data.ok, ...photos.ok], rejected: [...data.rejected, ...photos.rejected] };
+  const photos = planPhotoFolder(files.filter((f) => !isData(f) && !isDoc(f)));
+  const docs: PlanResult = { ok: [], rejected: [] };
+  for (const file of files.filter(isDoc)) {
+    if (!looseOk(file.name)) docs.rejected.push({ name: file.name, reason: "Rename it using letters, digits, spaces and . _ ( ) - only" });
+    else if (file.size > MAX_DATA_BYTES) docs.rejected.push({ name: file.name, reason: "Larger than 10 MB" });
+    else if (file.size === 0) docs.rejected.push({ name: file.name, reason: "File is empty" });
+    else docs.ok.push({ file, path: `docs/${file.name}`, contentType: DOC_TYPES[ext(file.name)]! });
+  }
+  return { ok: [...data.ok, ...docs.ok, ...photos.ok], rejected: [...data.rejected, ...docs.rejected, ...photos.rejected] };
+}
+
+/** How a page blank is filled: a unit after it, the store currency before it, and a common value to offer. */
+export interface BlankField { unit?: string; prefix?: string; suggest?: string; money: boolean }
+
+export function currencySymbol(currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
+  } catch {
+    return currency;
+  }
+}
+
+// shortcut: reads the blank's own words (the drafter names them, e.g. [shipping fee]); a new kind of blank stays a plain box.
+export function blankField(blank: string, currency: string): BlankField {
+  const t = blank.slice(1, -1).toLowerCase();
+  if (/\b(fee|cost|price|charge)\b/.test(t)) return { prefix: currencySymbol(currency), money: true };
+  if (/return/.test(t) && /day/.test(t)) return { unit: "days", suggest: "30", money: false };
+  if (/(deliver|dispatch|ship|arriv)/.test(t) && /(time|days)/.test(t)) return { unit: "business days", suggest: "3-5", money: false };
+  if (/condition/.test(t)) return { suggest: "unused, in the original packaging, with tags attached", money: false };
+  return { money: false };
+}
+
+/** The text a filled blank becomes on the page: "3-5 business days", "A$10.00", or what the seller typed. */
+export function blankValue(value: string, f: BlankField): string {
+  const v = value.trim();
+  if (!v) return "";
+  if (f.money) {
+    if (/^free$/i.test(v)) return "free";
+    const n = Number(v.replace(/[^0-9.]/g, ""));
+    return /\d/.test(v) && Number.isFinite(n) ? `${f.prefix ?? ""}${n.toFixed(2)}` : v;
+  }
+  return f.unit && !/(day|hour|week)/i.test(v) ? `${v} ${f.unit}` : v;
+}
+
+const slug = (s: string) =>
+  s.toLowerCase().replace(/\.[a-z0-9]+$/, "").replace(/\s*\(\d+\)$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** The product a photo belongs to, by its folder or file name ("linen-apron-2.jpg", "Linen Apron/front.png"). */
+export function matchPhoto(path: string, products: { id: string; title: string; handle?: string }[]): string | undefined {
+  const parts = path.split("/").filter(Boolean);
+  const names = [parts.at(-2), parts.at(-1)].filter((x): x is string => !!x).map(slug);
+  for (const n of names) {
+    for (const cand of [n, n.replace(/-\d+$/, "")]) {
+      const hit = products.find((p) => (p.handle && slug(p.handle) === cand) || slug(p.title) === cand);
+      if (hit) return hit.id;
+    }
+  }
+  return undefined;
 }
 
 // Same rule as the server's (aisetup.placeholder): bracketed text with letters, not a markdown link or checkbox.

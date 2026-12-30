@@ -97,6 +97,10 @@ export default function ImportPage() {
         </h1>
       </div>
 
+      <p className="rounded-lg border border-border-subtle bg-[color:var(--moss-700)]/5 p-4 text-sm text-foreground">
+        Moving from another shop? <Link href="/support/assisted-setup" className="font-medium text-[color:var(--moss-700)] underline">Set up from your files</Link> reads any spreadsheet, adds photos and stock, and only adds what is new. This page imports a CSV in our own format.
+      </p>
+
       {/* Upload zone */}
       <section aria-label="Upload CSV">
         <CsvUploadDropzone

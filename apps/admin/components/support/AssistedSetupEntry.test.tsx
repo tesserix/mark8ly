@@ -37,4 +37,19 @@ describe("AssistedSetupEntry", () => {
     expect(screen.getByText(title)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Continue setup" })).toHaveAttribute("href", "/support/assisted-setup");
   });
+
+  it("after an AI run, offers the next steps instead of a team request", () => {
+    render(<AssistedSetupEntry status="completed" aiEnabled ai runsLeft={2} />);
+    expect(screen.getByText("Your store is set up")).toBeInTheDocument();
+    expect(screen.queryByText("Setup completed")).toBeNull();
+    expect(screen.getByRole("link", { name: "Add photos" })).toHaveAttribute("href", "/products/photos");
+    expect(screen.getByRole("link", { name: "Add more from a spreadsheet (2 runs left)" })).toHaveAttribute("href", "/support/assisted-setup");
+    expect(screen.getByRole("link", { name: "Edit your pages" })).toHaveAttribute("href", "/settings/pages");
+  });
+
+  it("after the last AI run, points to adding products by hand", () => {
+    render(<AssistedSetupEntry status="completed" aiEnabled ai runsLeft={0} />);
+    expect(screen.getByRole("link", { name: "Add a product" })).toHaveAttribute("href", "/products/new");
+    expect(screen.queryByRole("link", { name: /spreadsheet/ })).toBeNull();
+  });
 });

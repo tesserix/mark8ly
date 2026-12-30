@@ -18,6 +18,10 @@ export const assistedSetupCopy = {
     body: "Upload your product export or spreadsheet and your photos. We read them, you check what we found, then we create your store.",
     cta: "Set up from your files",
   },
+  afterAI: {
+    title: "Your store is set up",
+    body: "Adding photos and editing are free. Adding more products from a spreadsheet uses a run.",
+  },
   ai: {
     reading: { title: "Reading your files", body: "This usually takes under a minute." },
     ready_to_check: { title: "Your products are ready to check", body: "Nothing is added to your store until you press Create." },

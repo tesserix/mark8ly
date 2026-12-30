@@ -271,7 +271,7 @@ export function blankField(blank: string, currency: string): BlankField {
   if (/\b(fee|cost|price|charge)\b/.test(t)) return { prefix: currencySymbol(currency), money: true };
   if (/return/.test(t) && /day/.test(t)) return { unit: "days", suggest: "30", money: false };
   if (/(deliver|dispatch|ship|arriv)/.test(t) && /(time|days)/.test(t)) return { unit: "business days", suggest: "3-5", money: false };
-  if (/condition/.test(t)) return { suggest: "unused, in the original packaging, with tags attached", money: false };
+  if (/condition/.test(t) && /return/.test(t)) return { suggest: "unused, in the original packaging, with tags attached", money: false };
   return { money: false };
 }
 

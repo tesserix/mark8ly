@@ -207,7 +207,7 @@ func TestAIPagesRoute(t *testing.T) {
 			Pages: []assistedonboarding.PageDraftItem{{Slug: "faq", Title: "FAQ", Body: "AI faq", Status: "draft", Source: "ai"}}}}}}
 	r := aiRouter(repo, &noJobs{}, true)
 
-	require.Equal(t, http.StatusBadRequest, call(r, "POST", "/stores/s1/assisted-onboarding/ai/create", ``).Code, "a page is still a draft")
+	// A draft no longer blocks Create (it is saved unpublished); see TestCreateAcceptsDraftPages.
 	require.Equal(t, http.StatusBadRequest, call(r, "PUT", "/stores/s1/assisted-onboarding/ai/pages", `{"pages":[{"slug":"careers","status":"approved"}]}`).Code)
 
 	rec := call(r, "PUT", "/stores/s1/assisted-onboarding/ai/pages", `{"pages":[{"slug":"faq","status":"approved","title":"Questions","body":"Edited"}]}`)

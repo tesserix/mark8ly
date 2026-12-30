@@ -1,11 +1,13 @@
 import type { CouponUsageRow } from "@/lib/api/coupons-api";
+import { formatStoreDate } from "@/lib/format/date";
 
 interface CouponUsageTableProps {
   usages: CouponUsageRow[];
   total: number;
+  timeZone?: string | null;
 }
 
-export function CouponUsageTable({ usages, total }: CouponUsageTableProps) {
+export function CouponUsageTable({ usages, total, timeZone }: CouponUsageTableProps) {
   if (usages.length === 0) {
     return (
       <p className="py-6 text-sm text-ink-500">
@@ -40,7 +42,7 @@ export function CouponUsageTable({ usages, total }: CouponUsageTableProps) {
                   {u.order_id.slice(0, 8)}...
                 </td>
                 <td className="py-2 pr-4 text-ink-600">
-                  {new Date(u.created_at).toLocaleString()}
+                  {formatStoreDate(u.created_at, timeZone, true)}
                 </td>
               </tr>
             ))}

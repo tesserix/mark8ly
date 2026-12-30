@@ -3,9 +3,11 @@
 import { useCallback, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import type { AdminCoupon } from "@/lib/api/coupons-api";
+import { formatStoreDate } from "@/lib/format/date";
 
 interface CouponDetailSummaryProps {
   coupon: AdminCoupon;
+  timeZone?: string | null;
 }
 
 function formatType(type: AdminCoupon["type"]): string {
@@ -27,7 +29,7 @@ function formatValue(coupon: AdminCoupon): string {
   return `${coupon.currency_code ?? ""} ${coupon.value}`;
 }
 
-export function CouponDetailSummary({ coupon }: CouponDetailSummaryProps) {
+export function CouponDetailSummary({ coupon, timeZone }: CouponDetailSummaryProps) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -46,13 +48,13 @@ export function CouponDetailSummary({ coupon }: CouponDetailSummaryProps) {
         <DetailField label="Per customer" value={String(coupon.per_customer)} />
         <DetailField
           label="Starts"
-          value={new Date(coupon.starts_at).toLocaleString()}
+          value={formatStoreDate(coupon.starts_at, timeZone, true)}
         />
         <DetailField
           label="Expires"
           value={
             coupon.ends_at
-              ? new Date(coupon.ends_at).toLocaleString()
+              ? formatStoreDate(coupon.ends_at, timeZone, true)
               : "No expiry"
           }
         />

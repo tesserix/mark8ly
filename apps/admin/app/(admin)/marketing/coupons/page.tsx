@@ -58,7 +58,7 @@ export default async function CouponsPage({ searchParams }: CouponsPageProps) {
         {coupons.length === 0 ? (
           <CouponsListEmpty variant="no-coupons" />
         ) : (
-          <CouponsList coupons={coupons} />
+          <CouponsList coupons={coupons} timeZone={currentStore.timezone} />
         )}
       </main>
   );

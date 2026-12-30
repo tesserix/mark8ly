@@ -47,7 +47,7 @@ export default async function CouponDetailPage({
         </h1>
       </header>
 
-      <CouponDetailSummary coupon={response.data} />
+      <CouponDetailSummary coupon={response.data} timeZone={currentStore.timezone} />
 
       <section className="flex flex-col gap-4 border-t border-border-subtle pt-8">
         <h2 className="font-serif text-2xl font-medium text-foreground">
@@ -56,6 +56,7 @@ export default async function CouponDetailPage({
         <CouponUsageTable
           usages={response.usage ?? []}
           total={response.usage_total ?? 0}
+          timeZone={currentStore.timezone}
         />
       </section>
     </main>

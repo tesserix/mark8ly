@@ -36,6 +36,7 @@ export default async function NewCouponPage() {
         <CouponForm
           storeId={currentStore.id}
           storeCurrency={currentStore.currency_code ?? "USD"}
+          timeZone={currentStore.timezone}
           onSubmit={handleSubmit}
         />
       </main>

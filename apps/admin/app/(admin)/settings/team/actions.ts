@@ -14,6 +14,7 @@ import { revalidatePath } from "next/cache";
 
 import {
   createInvitation,
+  removeTeamMember,
   revokeInvitation,
   updateMemberRole,
   PlatformApiError,
@@ -146,6 +147,41 @@ export async function changeMemberRole(input: {
       new_role: input.newRole,
       uid,
     });
+    revalidatePath("/settings/team");
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+// The backend decides who may remove whom (owner: anyone but themselves;
+// admin: staff, viewers and cashiers); this only short-circuits the rest.
+export async function removeMember(targetEmail: string): Promise<Result> {
+  const { tenantId, uid, role } = await readAuth();
+  if (!tenantId || !uid) {
+    return {
+      ok: false,
+      code: "no_session",
+      message: "Your session has expired. Please sign in again.",
+    };
+  }
+  if (role !== "owner" && role !== "admin") {
+    return {
+      ok: false,
+      code: "forbidden",
+      message: "You do not have permission to remove teammates.",
+    };
+  }
+  const email = targetEmail.trim().toLowerCase();
+  if (!email.includes("@")) {
+    return {
+      ok: false,
+      code: "invalid_email",
+      message: "A valid email address is required.",
+    };
+  }
+  try {
+    await removeTeamMember(tenantId, { email, uid });
     revalidatePath("/settings/team");
     return { ok: true };
   } catch (err) {

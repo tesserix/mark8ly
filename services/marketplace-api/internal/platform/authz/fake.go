@@ -77,6 +77,19 @@ func (f *FakeClient) HasStoreRole(userID, relation, storeID string) bool {
 	return m[userID+"|"+storeID]
 }
 
+// DeleteRoleObject removes a role written by WriteRoleObject or WriteRole.
+func (f *FakeClient) DeleteRoleObject(ctx context.Context, userID, relation, objectType, objectID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	key := userID + "|" + objectID
+	if objectType == "store" {
+		delete(f.storeRoles[relation], key)
+	} else if m, ok := f.roles[Role(relation)]; ok {
+		delete(m, key)
+	}
+	return nil
+}
+
 // FailNextWrites makes the next n Write{Membership,Ownership} calls return
 // an error. Used to simulate FGA being down for outbox retry tests.
 func (f *FakeClient) FailNextWrites(n int) {

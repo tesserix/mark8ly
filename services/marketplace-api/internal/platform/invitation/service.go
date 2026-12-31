@@ -50,6 +50,8 @@ type Service struct {
 	transferOutbox    func(tx *gorm.DB, kind string, payload any, delay time.Duration) error
 	ownerTransferred  func(ctx context.Context, payload json.RawMessage) error
 	upsertAdminRow    func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error
+	// teamNotice posts to the admin bell; tx nil means use the service's db.
+	teamNotice func(ctx context.Context, tx *gorm.DB, tenantID string, n teamNotice) error
 }
 
 // StaffProvisioner makes an invited teammate a usable sign-in identity
@@ -159,6 +161,14 @@ func NewService(cfg Config) *Service {
 	svc.ownerTransferred = NewOwnerTransferredHandler(cfg.FGA, cfg.Billing, cfg.Provisioner != nil, OwnerOf(cfg.TenantRepo))
 	svc.upsertAdminRow = func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error {
 		return svc.repo.UpsertAcceptedAdmin(ctx, tx, tenantID, email, uid, invitedBy)
+	}
+	if cfg.DB != nil {
+		svc.teamNotice = func(ctx context.Context, tx *gorm.DB, tenantID string, n teamNotice) error {
+			if tx == nil {
+				tx = cfg.DB
+			}
+			return insertTeamNotice(ctx, tx, tenantID, n)
+		}
 	}
 	return svc
 }

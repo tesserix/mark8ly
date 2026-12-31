@@ -442,6 +442,14 @@ func embeddedSeed() []seedRow {
 			varsJSON: `[{"name":"StoreName","type":"string","required":true},{"name":"ToEmail","type":"string","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
 		},
 		{
+			key:      "team_member_removed",
+			subject:  "You no longer have access to {{.StoreName}}",
+			html:     read("templates/team_member_removed.html"),
+			text:     read("templates/team_member_removed.txt"),
+			varsJSON: `[{"name":"StoreName","type":"string","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
+		},
+
+		{
 			key:      "ownership_transfer_done",
 			subject:  "{{.ToEmail}} is now the owner of {{.StoreName}}",
 			html:     read("templates/ownership_transfer_done.html"),

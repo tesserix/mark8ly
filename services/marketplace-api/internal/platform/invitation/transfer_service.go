@@ -220,6 +220,7 @@ func (s *Service) CancelTransfer(ctx context.Context, tenantID, actorUID string)
 		s.sendTransferEmail(ctx, "ownership_transfer_cancelled", tr.ToEmail, tenantID, notification.OwnershipTransferVars{
 			StoreName: t.Name, ToEmail: tr.ToEmail,
 		})
+		s.transferNotice(ctx, nil, tenantID, noticeTransferCancelled)
 	}
 	s.emitTransfer(tr, "ownership.transfer_cancelled", actorUID, "owner_cancelled")
 	return nil
@@ -257,6 +258,7 @@ func (s *Service) expireIfLapsed(ctx context.Context, tr *OwnershipTransfer) boo
 		slog.WarnContext(ctx, "ownership transfer: save expiry failed", "transfer_id", tr.ID, "err", err)
 		return true
 	}
+	s.transferNotice(ctx, nil, tr.TenantID, noticeTransferExpired)
 	s.emitTransfer(tr, "ownership.transfer_expired", "", "")
 	return true
 }

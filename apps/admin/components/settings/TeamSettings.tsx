@@ -25,6 +25,7 @@ import { TransferOwnershipDialog } from "@/components/settings/TransferOwnership
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import {
   changeMemberRole,
+  removeMember,
   inviteTeammate,
   revokeInvite,
 } from "@/app/(admin)/settings/team/actions";
@@ -175,6 +176,28 @@ export function TeamSettings({
    */
   function canEditMemberRole(m: TeamMember): boolean {
     return canEditMember(currentRole, m, currentUserEmail);
+  }
+
+  async function handleRemove(targetEmail: string) {
+    const ok = await confirm({
+      title: `Remove ${targetEmail}?`,
+      message:
+        "They lose access to this store straight away and we email them. To bring them back, invite them again.",
+      confirmLabel: "Remove",
+      cancelLabel: "Keep them",
+    });
+    if (!ok) return;
+    setError(null);
+    setSuccess(null);
+    startTransition(async () => {
+      const r = await removeMember(targetEmail);
+      if (!r.ok) {
+        setError(r.message);
+        return;
+      }
+      setSuccess(`Removed ${targetEmail} from the team.`);
+      router.refresh();
+    });
   }
 
   async function handleCancelTransfer() {
@@ -332,6 +355,15 @@ export function TeamSettings({
                           </SelectContent>
                         </Select>
                       </div>
+                      <button
+                        type="button"
+                        className="shrink-0 text-xs font-medium text-danger underline underline-offset-4 disabled:opacity-50"
+                        onClick={() => handleRemove(m.email)}
+                        disabled={pending}
+                        aria-label={`Remove ${m.email}`}
+                      >
+                        Remove
+                      </button>
                     </div>
                   ) : (
                     <RoleBadge role={m.role} />

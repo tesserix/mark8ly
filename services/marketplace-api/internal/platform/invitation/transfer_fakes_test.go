@@ -150,6 +150,20 @@ type transferInviteRepo struct {
 	Repository
 	members map[string]*Invitation // by lower email
 	labels  map[string]string
+	removed map[string]bool
+}
+
+func (r *transferInviteRepo) MarkRemovedByEmail(_ context.Context, tenantID, email string) error {
+	k := strings.ToLower(email)
+	if inv, ok := r.members[k]; !ok || inv.TenantID != tenantID {
+		return nil
+	}
+	if r.removed == nil {
+		r.removed = map[string]bool{}
+	}
+	r.removed[k] = true
+	delete(r.members, k)
+	return nil
 }
 
 func (r *transferInviteRepo) FindAcceptedByEmail(_ context.Context, tenantID, email string) (*Invitation, error) {
@@ -224,6 +238,7 @@ type transferFixture struct {
 	invites *transferInviteRepo
 	sender  *captureSender
 	events  []string
+	notices []string // titles posted to the admin bell
 	now     time.Time
 }
 
@@ -257,6 +272,10 @@ func newTransferFixture(t *testing.T) *transferFixture {
 	})
 	f.svc.now = func() time.Time { return f.now }
 	f.svc.auditEmit = func(ev audit.Event) { f.events = append(f.events, ev.Action) }
+	f.svc.teamNotice = func(_ context.Context, _ *gorm.DB, tenantID string, n teamNotice) error {
+		f.notices = append(f.notices, n.title)
+		return nil
+	}
 	return f
 }
 

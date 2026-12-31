@@ -24,6 +24,9 @@ type Repository interface {
 	MarkAccepted(ctx context.Context, id, acceptedByUserID string) error
 	UpdateRoleByEmail(ctx context.Context, tenantID, email, newRole string) error
 	MarkRevoked(ctx context.Context, id string) error
+	// MarkRemovedByEmail revokes every accepted invitation for email on
+	// the tenant, so the member drops off the Team page.
+	MarkRemovedByEmail(ctx context.Context, tenantID, email string) error
 	// UpsertAcceptedAdmin records email as an accepted tenant-wide admin
 	// inside tx, so a former owner (who has no invitation row) shows on
 	// the Team page and can be managed like any admin (#1699).
@@ -152,6 +155,17 @@ func (r *gormRepository) UpdateRoleByEmail(ctx context.Context, tenantID, email,
 	}
 	if res.RowsAffected == 0 {
 		return apperrors.NotFound("member_not_found", "no accepted invitation matches this email")
+	}
+	return nil
+}
+
+func (r *gormRepository) MarkRemovedByEmail(ctx context.Context, tenantID, email string) error {
+	err := r.db.WithContext(ctx).
+		Model(&Invitation{}).
+		Where("tenant_id = ? AND LOWER(email) = LOWER(?) AND status = ?", tenantID, email, StatusAccepted).
+		Update("status", StatusRevoked).Error
+	if err != nil {
+		return fmt.Errorf("invitation: mark removed by email: %w", err)
 	}
 	return nil
 }

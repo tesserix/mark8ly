@@ -858,6 +858,8 @@ export default $config({
           CONSOLE_CATALOG_MODE: TESSERIX_PLATFORM_API.catalogMode,
         }
       : {};
+    // Promo ingest runs only with RUN_WORKERS (the ECS task); the 4 KB-limited Lambda never reads it.
+    const { CONSOLE_PROMO_CATALOG_URL: _workersOnly, ...lambdaCatalogEnv } = catalogEnv;
     // Maintenance mode (#1576): only the backend task polls platform-api (its role holds
     // read-maintenance) and stores the state for every other process. Unset in development: off.
     const maintenanceEnv: Record<string, string> = tesserixUrl ? { MAINTENANCE_URL: `${tesserixUrl}/v1/maintenance` } : {};
@@ -1140,7 +1142,7 @@ export default $config({
       {
         ...apiLambdaEnv,
         ...cssGrant,
-        ...catalogEnv, ...federationEnv, ...shippitSandbox.environment, ...provisionerEnvironment(process.env.MARK8LY_DEPLOY_PASS, stationWriter, shippitProvisioner), ...billingWritesEnv, MODE: "admin",
+        ...lambdaCatalogEnv, ...federationEnv, ...shippitSandbox.environment, ...provisionerEnvironment(process.env.MARK8LY_DEPLOY_PASS, stationWriter, shippitProvisioner), ...billingWritesEnv, MODE: "admin",
       },
       {
         ...marketplaceSecrets,

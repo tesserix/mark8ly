@@ -5,6 +5,7 @@
 package admin_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -47,6 +48,13 @@ func setupRefundTestEnv(t *testing.T) *testEnv {
 
 	fga := authz.NewFakeClient()
 	authzMW := authz.NewMiddleware(fga, nil)
+	// The tenant's only owner stands in as its main owner.
+	authzMW.SetPrimaryOwner(func(_ context.Context, tenantID string) (string, string, error) {
+		if o := fga.Owners(tenantID); len(o) == 1 {
+			return o[0], "", nil
+		}
+		return "", "", nil
+	})
 	storesRepo := stores.NewRepository(db)
 	storeMW := stores.StoreMiddleware(stores.MiddlewareConfig{
 		Repo:   storesRepo,

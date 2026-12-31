@@ -14,6 +14,12 @@ const ALLOWLIST = new Set([
   // fix is glob 15, a major that jest@7-era callers cannot take. Dev tooling
   // only, never in a shipped bundle. Remove once jest/expo move off glob 7.
   'GHSA-c6wh-w8c3-cv3g',
+  // glob <=15.0.4: an includeChildMatches:false ignore pattern built from an
+  // unescaped directory name leaks children (published 2026-12-30). glob 14 is
+  // pulled in only by jest, Expo, sucrase and the Sentry bundler plugin, all build
+  // or test tooling over our own paths; the fix is glob 15.0.5, a major they do
+  // not accept. Remove once they allow glob 15.
+  'GHSA-ph72-6qx5-m2gq',
   // css-what <8.1.0: stack exhaustion on deeply nested selectors, and delimiter
   // re-emission (published 2026-12-10). Only reached via css-select <- react-native-svg,
   // whose CSS module (SvgCss) we never import, and never on untrusted selectors.

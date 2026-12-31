@@ -95,6 +95,14 @@ type Service struct {
 	// enabled (Slack notices on); see EnableDeletedNotice.
 	counter tenantCounter
 	now     func() time.Time
+	// primaryOwner returns tenants.owner_user_id. When set, only that user's
+	// delete tears the tenant down; a co-owner is refused (#1565).
+	primaryOwner func(ctx context.Context, tenantID string) (string, error)
+}
+
+// SetPrimaryOwner wires the primary-owner lookup used to refuse co-owners.
+func (s *Service) SetPrimaryOwner(fn func(ctx context.Context, tenantID string) (string, error)) {
+	s.primaryOwner = fn
 }
 
 // NewService constructs a Service. db may be nil in unit tests: the
@@ -138,6 +146,16 @@ func (s *Service) DeleteAccountWithReason(ctx context.Context, tenantID, actorUI
 	}
 
 	if role == authz.RoleOwner {
+		if s.primaryOwner != nil {
+			primary, err := s.primaryOwner(ctx, tenantID)
+			if err != nil {
+				return fmt.Errorf("account: read primary owner: %w", err)
+			}
+			if primary != actorUID {
+				return apperrors.Forbidden("step_down_first",
+					"co-owners can't delete the store; step down on the Team page first")
+			}
+		}
 		return s.deleteOwnerAccount(ctx, tenantID, actorUID, exit)
 	}
 	return s.deleteStaffAccount(ctx, tenantID, actorUID, role)

@@ -611,6 +611,20 @@ export const verifyOwnershipTransfer = (tenantId: string, token: string) =>
 export const acceptOwnershipTransfer = (tenantId: string, uid: string, token: string) =>
   transferCall<unknown>(tenantId, "/accept", "POST", { uid, token });
 
+// Co-owners (#1565): start emails the acting owner a code; confirm applies.
+export type CoOwnerAction = "grant" | "revoke";
+async function coOwnerCall(url: string, body: Record<string, string>): Promise<void> {
+  const res = await fetch(
+    url,
+    internalInit({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  );
+  if (!res.ok) throw await platformError(res);
+}
+export const startCoOwnerChange = (tenantId: string, uid: string, action: CoOwnerAction, email: string) =>
+  coOwnerCall(`${PLATFORM_API_URL}/internal/tenants/${tenantId}/coowners`, { uid, action, email });
+export const confirmCoOwnerChange = (tenantId: string, uid: string, code: string) =>
+  coOwnerCall(`${PLATFORM_API_URL}/internal/tenants/${tenantId}/coowners/confirm`, { uid, code });
+
 async function platformError(res: Response): Promise<PlatformApiError> {
   let body: { error?: string; message?: string } = {};
   try {

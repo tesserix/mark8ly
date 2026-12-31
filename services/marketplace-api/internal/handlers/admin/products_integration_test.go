@@ -125,6 +125,13 @@ func setupTestRouter(t *testing.T) *testEnv {
 		Flight: &singleflight.Group{},
 	})
 	authzMW := authz.NewMiddleware(fga, nil)
+	// The tenant's only owner stands in as its main owner.
+	authzMW.SetPrimaryOwner(func(_ context.Context, tenantID string) (string, string, error) {
+		if o := fga.Owners(tenantID); len(o) == 1 {
+			return o[0], "", nil
+		}
+		return "", "", nil
+	})
 	handler := admin.NewProductHandler(svc, categoryRepo, nil)
 	catHandler := admin.NewCategoryHandler(catSvc, categoryRepo, nil)
 	variantHandler := admin.NewVariantHandler(svc, nil)

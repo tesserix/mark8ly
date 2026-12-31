@@ -44,8 +44,8 @@ func newAcceptFixture(t *testing.T) *acceptFixture {
 		return nil
 	}
 	f.svc.ownerTransferred = NewOwnerTransferredHandler(f.fga, f.billing, false, OwnerOf(f.tenants))
-	f.svc.upsertAdminRow = func(_ context.Context, _ *gorm.DB, tenantID, email, uid, invitedBy string) error {
-		f.upserts = append(f.upserts, email+"|"+uid)
+	f.svc.upsertAdminRow = func(_ context.Context, _ *gorm.DB, tenantID, email, uid, invitedBy, role string) error {
+		f.upserts = append(f.upserts, email+"|"+uid+"|"+role)
 		return nil
 	}
 	return f
@@ -156,7 +156,7 @@ func TestAcceptTransfer_SwapsOwnerAndEnqueuesOneEvent(t *testing.T) {
 	if len(f.outbox) != 1 || f.outbox[0].kind != OwnerTransferredOutboxKind {
 		t.Fatalf("outbox = %+v", f.outbox)
 	}
-	if len(f.upserts) != 1 || f.upserts[0] != ownerEmail+"|uid-owner" {
+	if len(f.upserts) != 1 || f.upserts[0] != ownerEmail+"|uid-owner|admin" {
 		t.Fatalf("old owner admin row = %v", f.upserts)
 	}
 	// The inline run of the handler already swapped the roles.
@@ -264,4 +264,31 @@ var _ = tenant.ErrOwnerChanged
 
 func ownerIs(uid string) func(context.Context, string) (string, error) {
 	return func(context.Context, string) (string, error) { return uid, nil }
+}
+
+// Transferring to a co-owner moves only the primary flag: the old primary
+// stays a co-owner instead of dropping to admin (#1565).
+func TestAcceptTransfer_ToCoOwner_OldPrimaryStaysCoOwner(t *testing.T) {
+	f := newAcceptFixture(t)
+	ctx := context.Background()
+	f.invites.members[adminEmail].Role = "owner"
+	if err := f.fga.WriteOwnership(ctx, "uid-admin", tid); err != nil {
+		t.Fatal(err)
+	}
+	tok := f.pendingToken(t)
+	if err := f.svc.AcceptTransfer(ctx, tid, tok, "uid-admin"); err != nil {
+		t.Fatalf("accept by a co-owner: %v", err)
+	}
+	if len(f.upserts) != 1 || f.upserts[0] != ownerEmail+"|uid-owner|owner" {
+		t.Fatalf("old primary row: %v", f.upserts)
+	}
+	if !f.fga.HasRole("uid-owner", authz.RoleOwner, tid) || !f.fga.HasRole("uid-admin", authz.RoleOwner, tid) {
+		t.Fatal("both stay owners")
+	}
+	if f.fga.HasRole("uid-owner", authz.RoleAdmin, tid) {
+		t.Fatal("the old primary is not demoted")
+	}
+	if f.tenants.t.OwnerUserID != "uid-admin" {
+		t.Fatal("primary flag moved")
+	}
 }

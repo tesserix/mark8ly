@@ -266,15 +266,15 @@ func RegisterAPIKeys(storeRoute gin.IRouter, h *APIKeysHandler, fgaMw *authz.Mid
 			plangate.RequireFeature(h.resolver, plangate.FeatureReadAPI, logger),
 			h.List)
 		keys.POST("",
-			fgaMw.RequireTenantRelation(authz.SubscriptionEditRole),
+			fgaMw.RequireTenantRelation(authz.APIKeysEditRole),
 			plangate.RequireFeature(h.resolver, plangate.FeatureFullAPI, logger),
 			h.Create)
 		keys.POST("/:keyId/rotate",
-			fgaMw.RequireTenantRelation(authz.SubscriptionEditRole),
+			fgaMw.RequireTenantRelation(authz.APIKeysEditRole),
 			plangate.RequireFeature(h.resolver, plangate.FeatureFullAPI, logger),
 			h.Rotate)
 		keys.DELETE("/:keyId",
-			fgaMw.RequireTenantRelation(authz.SubscriptionEditRole),
+			fgaMw.RequireTenantRelation(authz.APIKeysEditRole),
 			plangate.RequireFeature(h.resolver, plangate.FeatureFullAPI, logger),
 			h.Revoke)
 	}

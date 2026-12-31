@@ -38,7 +38,10 @@ vi.mock("@/app/(admin)/settings/team/transfer-actions", () => ({
   startTransfer: vi.fn(),
   confirmTransfer: vi.fn(),
   cancelTransfer: () => cancelTransfer(),
+  startCoOwner: (action: string, email: string) => startCoOwner(action, email),
+  confirmCoOwner: vi.fn(),
 }));
+const startCoOwner = vi.fn();
 
 import { TeamSettings } from "./TeamSettings";
 import type { OwnershipTransfer, TeamMember } from "@/lib/api/platform-api";
@@ -151,5 +154,67 @@ describe("TeamSettings remove from team", () => {
     expect(removeMember).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Yes, cancel it" }));
     expect(removeMember).toHaveBeenCalledWith("staff@example.com");
+  });
+});
+
+describe("TeamSettings co-owners (#1565)", () => {
+  const withCoOwner: TeamMember[] = [
+    { email: "owner@example.com", role: "owner", kind: "owner" },
+    { email: "co@example.com", role: "owner", kind: "invited" },
+    { email: "admin@example.com", role: "admin", kind: "invited" },
+    { email: "staff@example.com", role: "staff", kind: "invited" },
+  ];
+  function renderTeam(members: TeamMember[], role: string, email: string) {
+    return render(
+      <TeamSettings members={members} invitations={[]} canInvite currentRole={role} currentUserEmail={email} stores={[]} />,
+    );
+  }
+
+  it("labels the main owner and co-owners", () => {
+    renderTeam(withCoOwner, "owner", "owner@example.com");
+    expect(row("owner@example.com").textContent).toMatch(/main owner/i);
+    expect(row("co@example.com").textContent).toMatch(/co-owner/i);
+  });
+
+  it("any owner can make an admin a co-owner, through the code dialog", async () => {
+    startCoOwner.mockResolvedValue({ ok: true });
+    renderTeam(withCoOwner, "owner", "co@example.com");
+    expect(within(row("staff@example.com")).queryByRole("button", { name: /make co-owner/i })).toBeNull();
+    await userEvent.click(within(row("admin@example.com")).getByRole("button", { name: /make co-owner/i }));
+    await userEvent.click(screen.getByRole("button", { name: /email me a code/i }));
+    expect(startCoOwner).toHaveBeenCalledWith("grant", "admin@example.com");
+    expect(screen.getByLabelText(/code/i)).toBeTruthy();
+  });
+
+  it("an admin sees no co-owner controls", () => {
+    renderTeam(withCoOwner, "admin", "admin@example.com");
+    expect(screen.queryByRole("button", { name: /co-owner|step down/i })).toBeNull();
+  });
+
+  it("a co-owner row has Remove co-owner, not Remove or a role picker", () => {
+    renderTeam(withCoOwner, "owner", "owner@example.com");
+    const co = row("co@example.com");
+    expect(within(co).getByRole("button", { name: /remove co-owner/i })).toBeTruthy();
+    expect(within(co).queryByRole("button", { name: /^remove co@example.com/i })).toBeNull();
+  });
+
+  it("a co-owner can step down but can't transfer ownership", () => {
+    renderTeam(withCoOwner, "owner", "co@example.com");
+    expect(within(row("co@example.com")).getByRole("button", { name: /step down/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /make owner/i })).toBeNull();
+  });
+
+  it("the main owner can hand ownership to a co-owner", () => {
+    renderTeam(withCoOwner, "owner", "owner@example.com");
+    expect(within(row("co@example.com")).getByRole("button", { name: /make owner/i })).toBeTruthy();
+  });
+
+  it("offers no more co-owners once there are three owners", () => {
+    renderTeam(
+      [...withCoOwner, { email: "co2@example.com", role: "owner", kind: "invited" }],
+      "owner",
+      "owner@example.com",
+    );
+    expect(screen.queryByRole("button", { name: /make co-owner/i })).toBeNull();
   });
 });

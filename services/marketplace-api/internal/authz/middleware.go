@@ -1,8 +1,10 @@
 package authz
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -14,6 +16,19 @@ import (
 type Middleware struct {
 	client Client
 	logger *slog.Logger
+	// primary returns the tenant's owner_user_id and owner_email; nil fails
+	// every RolePrimaryOwner check closed.
+	primary func(ctx context.Context, tenantID string) (uid, email string, err error)
+}
+
+// RolePrimaryOwner is not a stored relation: it means the owner role plus
+// being the tenant's primary owner (tenants.owner_user_id). Co-owners hold
+// the owner role but not this (#1565).
+const RolePrimaryOwner Role = "primary_owner"
+
+// SetPrimaryOwner wires the lookup RolePrimaryOwner checks use.
+func (m *Middleware) SetPrimaryOwner(fn func(ctx context.Context, tenantID string) (uid, email string, err error)) {
+	m.primary = fn
 }
 
 // NewMiddleware constructs a Middleware. logger may be nil.
@@ -39,7 +54,11 @@ func (m *Middleware) RequireTenantRelation(role Role) gin.HandlerFunc {
 			respondNotFound(c)
 			return
 		}
-		ok, err := m.client.Check(c.Request.Context(), userID, string(role), tenantID)
+		check := role
+		if role == RolePrimaryOwner {
+			check = RoleOwner
+		}
+		ok, err := m.client.Check(c.Request.Context(), userID, string(check), tenantID)
 		if err != nil {
 			if m.logger != nil {
 				m.logger.Error("authz check failed",
@@ -51,6 +70,25 @@ func (m *Middleware) RequireTenantRelation(role Role) gin.HandlerFunc {
 		if !ok {
 			respondNotFound(c)
 			return
+		}
+		if role == RolePrimaryOwner {
+			if m.primary == nil {
+				respondNotFound(c)
+				return
+			}
+			uid, email, err := m.primary(c.Request.Context(), tenantID)
+			if err != nil {
+				if m.logger != nil {
+					m.logger.Error("authz primary owner lookup failed", "tenant_id", tenantID, "err", err)
+				}
+				respondInternal(c)
+				return
+			}
+			callerEmail := c.GetString("user_email")
+			if userID != uid && (callerEmail == "" || !strings.EqualFold(callerEmail, email)) {
+				respondNotFound(c)
+				return
+			}
 		}
 		c.Next()
 	}

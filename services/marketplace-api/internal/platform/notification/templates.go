@@ -50,6 +50,16 @@ type OwnershipTransferVars struct {
 	SupportEmail string
 }
 
+// CoOwnerVars are the variables for the co-owner code and change emails (#1565).
+type CoOwnerVars struct {
+	StoreName    string
+	TargetEmail  string
+	ActorEmail   string
+	Added        bool
+	Code         string
+	SupportEmail string
+}
+
 // TeamMemberRemovedVars are the variables for the email to someone
 // removed from a store's team.
 type TeamMemberRemovedVars struct {

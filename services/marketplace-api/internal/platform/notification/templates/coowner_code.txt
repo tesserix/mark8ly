@@ -1,0 +1,13 @@
+Your code to change the owners of {{.StoreName}}
+
+You asked to {{if .Added}}make {{.TargetEmail}} a co-owner of{{else}}remove {{.TargetEmail}} as a co-owner of{{end}} {{.StoreName}}.
+Enter this code to confirm. It expires in 10 minutes.
+
+   {{.Code}}
+
+If you did not ask for this, ignore this email and nothing changes.
+
+---
+Questions? Contact {{.SupportEmail}}
+
+mark8ly

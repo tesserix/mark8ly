@@ -1,0 +1,7 @@
+{{if .Added}}New co-owner{{else}}Co-owner removed{{end}} for {{.StoreName}}
+
+{{.ActorEmail}} {{if .Added}}made {{.TargetEmail}} a co-owner of {{.StoreName}}. Co-owners can manage the team, custom domains and app signing keys. Billing and deleting the store stay with the main owner.{{else}}removed {{.TargetEmail}} as a co-owner of {{.StoreName}}. They stay on the team as an admin.{{end}}
+
+If this is unexpected, contact {{.SupportEmail}}.
+
+mark8ly

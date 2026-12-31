@@ -130,7 +130,7 @@ func TestIntegration_UpsertAcceptedAdmin(t *testing.T) {
 	ctx := context.Background()
 
 	// A founder has no row: one is created and lists as an accepted admin.
-	if err := repo.UpsertAcceptedAdmin(ctx, tx, tid, "Old@Test.local", "uid-old", "uid-new"); err != nil {
+	if err := repo.UpsertAcceptedAdmin(ctx, tx, tid, "Old@Test.local", "uid-old", "uid-new", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	inv, err := repo.FindAcceptedByEmail(ctx, tid, "old@test.local")
@@ -138,7 +138,7 @@ func TestIntegration_UpsertAcceptedAdmin(t *testing.T) {
 		t.Fatalf("row = %+v, %v", inv, err)
 	}
 	// Running it again updates the same row rather than adding another.
-	if err := repo.UpsertAcceptedAdmin(ctx, tx, tid, "old@test.local", "uid-old", "uid-new"); err != nil {
+	if err := repo.UpsertAcceptedAdmin(ctx, tx, tid, "old@test.local", "uid-old", "uid-new", "admin"); err != nil {
 		t.Fatal(err)
 	}
 	rows, _ := repo.ListAcceptedByTenant(ctx, tid)

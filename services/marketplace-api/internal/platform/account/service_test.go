@@ -270,3 +270,46 @@ func TestDeleteAccount_OwnerEnqueuesTenantDeletedWithNoDelay(t *testing.T) {
 		t.Errorf("delays = %v, want [0]: the merchant path has no inline purge, so its event must drain at once", ob.delays)
 	}
 }
+
+// A co-owner holds the owner role but must not tear the tenant down (#1565).
+func TestDeleteAccount_CoOwner_RefusedAndNothingDeleted(t *testing.T) {
+	ctx := context.Background()
+	fga := authz.NewFake()
+	if err := fga.WriteRole(ctx, "co-1", authz.RoleOwner, "t1"); err != nil {
+		t.Fatalf("seed role: %v", err)
+	}
+	gip := &fakeGIP{}
+	repo := &fakeTenantRepo{stores: map[string][]string{"t1": {"s1"}}}
+	ob := &fakeOutbox{}
+	svc := NewService(nil, repo, fga, gip, ob.Enqueue, testLogger())
+	svc.SetPrimaryOwner(func(context.Context, string) (string, error) { return "primary-1", nil })
+
+	err := svc.DeleteAccount(ctx, "t1", "co-1")
+	if ae, ok := apperrors.As(err); !ok || ae.Status != 403 || ae.Code != "step_down_first" {
+		t.Fatalf("co-owner delete: got %v, want 403 step_down_first", err)
+	}
+	if repo.deleted["t1"] || gip.deleted["co-1"] || ob.has("tenant.deleted") {
+		t.Fatal("a refused co-owner delete must change nothing")
+	}
+	if !fga.HasRole("co-1", authz.RoleOwner, "t1") {
+		t.Fatal("co-owner keeps their role")
+	}
+}
+
+func TestDeleteAccount_PrimaryOwner_StillTearsDown(t *testing.T) {
+	ctx := context.Background()
+	fga := authz.NewFake()
+	if err := fga.WriteRole(ctx, "primary-1", authz.RoleOwner, "t1"); err != nil {
+		t.Fatalf("seed role: %v", err)
+	}
+	repo := &fakeTenantRepo{stores: map[string][]string{"t1": {"s1"}}}
+	ob := &fakeOutbox{}
+	svc := NewService(nil, repo, fga, &fakeGIP{}, ob.Enqueue, testLogger())
+	svc.SetPrimaryOwner(func(context.Context, string) (string, error) { return "primary-1", nil })
+	if err := svc.DeleteAccount(ctx, "t1", "primary-1"); err != nil {
+		t.Fatalf("primary delete: %v", err)
+	}
+	if !repo.deleted["t1"] {
+		t.Fatal("primary owner delete tears the tenant down")
+	}
+}

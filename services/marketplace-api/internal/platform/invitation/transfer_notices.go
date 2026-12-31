@@ -16,6 +16,8 @@ var (
 	noticeTransferAccepted  = teamNotice{"Store ownership changed", "This store has a new owner. See Settings → Team."}
 	noticeTransferCancelled = teamNotice{"Ownership transfer cancelled", "The pending ownership transfer was cancelled. Nothing changed."}
 	noticeTransferExpired   = teamNotice{"Ownership transfer expired", "The new owner didn't accept in time. Nothing changed."}
+	noticeCoOwnerAdded      = teamNotice{"New co-owner", "This store has a new co-owner. See Settings → Team."}
+	noticeCoOwnerRemoved    = teamNotice{"Co-owner removed", "A co-owner is now an admin. See Settings → Team."}
 )
 
 // insertTeamNotice adds n to the admin bell of every store in the tenant.

@@ -21,6 +21,10 @@ describe("team roles", () => {
     expect(canEditMember("admin", { kind: "invited", email: "a@x.test", role: "admin" }, "me@x.test")).toBe(false);
   });
 
+  it("a co-owner row has no role picker, even for an owner", () => {
+    expect(canEditMember("owner", { kind: "invited", email: "co@x.test", role: "owner" }, "me@x.test")).toBe(false);
+  });
+
   it("says what a cashier can do", () => {
     expect(roleLabel("cashier")).toBe("Cashier (in-store sales only)");
     expect(roleLabel("staff")).toBe("Staff");

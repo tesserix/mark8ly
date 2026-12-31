@@ -42,6 +42,19 @@ func (f *FakeClient) Grant(userID string, role Role, tenantID string) {
 	}
 }
 
+// Owners lists the users holding owner on the tenant.
+func (f *FakeClient) Owners(tenantID string) []string {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	var out []string
+	for uid, m := range f.granted {
+		if m[tenantID] == RoleOwner {
+			out = append(out, uid)
+		}
+	}
+	return out
+}
+
 // Revoke removes any role the user holds on the tenant.
 func (f *FakeClient) Revoke(userID, tenantID string) {
 	f.mu.Lock()

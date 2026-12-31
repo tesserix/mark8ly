@@ -397,7 +397,8 @@ func Setup(maint *maintenance.Reader) (http.Handler, func(context.Context), func
 		Audit:        auditClient,
 		Provisioner:  identityProvider,
 		// Ownership transfer (#1699).
-		TransferRepo: invitation.NewTransferRepository(conn),
+		TransferRepo:    invitation.NewTransferRepository(conn),
+		OwnerChangeRepo: invitation.NewOwnerChangeRepository(conn),
 		TransferAcceptURL: func(slug, token string) string {
 			return strings.TrimSuffix(acceptURL(slug, token), "/accept-invite?token="+token) + "/accept-transfer?token=" + token
 		},
@@ -421,6 +422,7 @@ func Setup(maint *maintenance.Reader) (http.Handler, func(context.Context), func
 	// that function's doc and newAccountService's doc for the trap this
 	// avoids.
 	accountSvc := newAccountService(conn, tenantRepo, fga, identityProvider, outbox.EnqueueAfter, log)
+	accountSvc.SetPrimaryOwner(invitation.OwnerOf(tenantRepo)) // co-owners can't tear the store down (#1565)
 	if cfg.SlackNoticesEnabled {
 		accountSvc.EnableDeletedNotice(vendorClient)
 	}

@@ -450,6 +450,20 @@ func embeddedSeed() []seedRow {
 		},
 
 		{
+			key:      "coowner_code",
+			subject:  "Your code to change the owners of {{.StoreName}}",
+			html:     read("templates/coowner_code.html"),
+			text:     read("templates/coowner_code.txt"),
+			varsJSON: `[{"name":"StoreName","type":"string","required":true},{"name":"TargetEmail","type":"string","required":true},{"name":"Added","type":"bool","required":true},{"name":"Code","type":"string","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
+		},
+		{
+			key:      "coowner_changed",
+			subject:  "{{if .Added}}{{.TargetEmail}} is now a co-owner of {{.StoreName}}{{else}}{{.TargetEmail}} is no longer a co-owner of {{.StoreName}}{{end}}",
+			html:     read("templates/coowner_changed.html"),
+			text:     read("templates/coowner_changed.txt"),
+			varsJSON: `[{"name":"StoreName","type":"string","required":true},{"name":"TargetEmail","type":"string","required":true},{"name":"ActorEmail","type":"string","required":true},{"name":"Added","type":"bool","required":true},{"name":"SupportEmail","type":"string","required":true}]`,
+		},
+		{
 			key:      "ownership_transfer_done",
 			subject:  "{{.ToEmail}} is now the owner of {{.StoreName}}",
 			html:     read("templates/ownership_transfer_done.html"),

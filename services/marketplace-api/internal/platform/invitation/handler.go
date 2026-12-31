@@ -1,6 +1,7 @@
 package invitation
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -289,6 +290,7 @@ func respondError(c *gin.Context, err error) {
 		c.JSON(ae.Status, gin.H{"error": ae.Code, "message": ae.Message})
 		return
 	}
+	slog.ErrorContext(c.Request.Context(), "invitation: unexpected error", "path", c.FullPath(), "err", err)
 	c.JSON(http.StatusInternalServerError, gin.H{
 		"error":   "internal_error",
 		"message": "an unexpected error occurred",

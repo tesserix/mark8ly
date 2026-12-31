@@ -20,6 +20,10 @@ const ALLOWLIST = new Set([
   // or test tooling over our own paths; the fix is glob 15.0.5, a major they do
   // not accept. Remove once they allow glob 15.
   'GHSA-ph72-6qx5-m2gq',
+  // glob <15.0.14: literal path prefixes bypass childrenIgnored() (low, published
+  // 2026-12-31). Same paths as above: glob 14 only via @sentry/bundler-plugins,
+  // jest and Expo, build/test tooling; the fix is glob 15. Remove with the one above.
+  'GHSA-w4g8-mp59-hhc3',
   // css-what <8.1.0: stack exhaustion on deeply nested selectors, and delimiter
   // re-emission (published 2026-12-10). Only reached via css-select <- react-native-svg,
   // whose CSS module (SvgCss) we never import, and never on untrusted selectors.

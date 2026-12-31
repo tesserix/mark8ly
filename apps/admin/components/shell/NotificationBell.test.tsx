@@ -20,6 +20,8 @@ beforeEach(() => {
             : {
                 notifications: [
                   { id: "n1", type: "new_order", title: "New order", message: null, is_read: false, created_at: "2026-12-01T00:00:00Z" },
+                  { id: "n2", type: "system_alert", title: "Store ownership changed", message: null, is_read: false, created_at: "2026-12-01T00:00:00Z", resource_type: "team" },
+                  { id: "n3", type: "system_alert", title: "Stripe settings saved", message: null, is_read: false, created_at: "2026-12-01T00:00:00Z" },
                 ],
               },
         ),
@@ -46,5 +48,12 @@ describe("NotificationBell", () => {
   it("hides mark all read from a viewer", async () => {
     await openBell(false);
     expect(screen.queryByRole("button", { name: /mark all read/i })).toBeNull();
+  });
+
+  // Ownership notices say "See Settings → Team"; they open it.
+  it("links a team notice to Settings › Team and leaves other alerts unlinked", async () => {
+    await openBell(true);
+    expect(screen.getByText("Store ownership changed").closest("a")?.getAttribute("href")).toBe("/settings/team");
+    expect(screen.getByText("Stripe settings saved").closest("a")).toBeNull();
   });
 });

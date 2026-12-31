@@ -22,6 +22,7 @@ import type {
 } from "@/lib/api/platform-api";
 import { cancelTransfer } from "@/app/(admin)/settings/team/transfer-actions";
 import { TransferOwnershipDialog } from "@/components/settings/TransferOwnershipDialog";
+import { CoOwnerDialog } from "@/components/settings/CoOwnerDialog";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import {
   changeMemberRole,
@@ -80,6 +81,13 @@ export function TeamSettings({
   const [transferTarget, setTransferTarget] = useState<string | null>(null);
   const [resumeCode, setResumeCode] = useState(false);
   const isOwner = currentRole === "owner";
+  // Co-owners (#1565): every owner holds the owner role; the main owner is
+  // the tenant's owner row and alone keeps billing and transfer.
+  const me = currentUserEmail?.toLowerCase();
+  const isPrimary = !!me && members.some((m) => m.kind === "owner" && m.email.toLowerCase() === me);
+  const isCoOwnerRow = (m: TeamMember) => m.kind !== "owner" && m.role === "owner";
+  const ownerCount = members.filter((m) => m.kind === "owner" || isCoOwnerRow(m)).length;
+  const [coOwner, setCoOwner] = useState<{ action: "grant" | "revoke"; email: string } | null>(null);
   const [email, setEmail] = useState("");
   const [roleChangePending, setRoleChangePending] = useState<string | null>(
     null,
@@ -241,6 +249,22 @@ export function TeamSettings({
           router.refresh();
         }}
       />
+      <CoOwnerDialog
+        open={coOwner !== null}
+        action={coOwner?.action ?? "grant"}
+        targetEmail={coOwner?.email ?? ""}
+        self={!!me && coOwner?.email.toLowerCase() === me}
+        onClose={() => setCoOwner(null)}
+        onDone={() => {
+          setSuccess(
+            coOwner?.action === "grant"
+              ? `${coOwner.email} is now a co-owner.`
+              : `${coOwner?.email} is now an admin.`,
+          );
+          setCoOwner(null);
+          router.refresh();
+        }}
+      />
       {transfer && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 border border-border-subtle bg-[color:var(--paper-200)] px-4 py-3 text-sm">
           <p className="text-foreground-secondary">
@@ -248,7 +272,7 @@ export function TeamSettings({
               ? `Waiting for ${transfer.to_email} to accept ownership${transferExpiry ? ` by ${transferExpiry}` : ""}.`
               : `Transfer to ${transfer.to_email} is waiting for the code we emailed the owner.`}
           </p>
-          {isOwner && (
+          {isPrimary && (
             <div className="flex gap-2">
               {transfer.status === "awaiting_code" && (
                 <button
@@ -309,13 +333,37 @@ export function TeamSettings({
                     </p>
                     <p className="mt-1 text-xs text-foreground-tertiary">
                       {m.kind === "owner"
-                        ? "Owner"
-                        : m.accepted_at
+                        ? "Main owner · billing"
+                        : isCoOwnerRow(m)
+                          ? "Co-owner"
+                          : m.accepted_at
                           ? `Joined ${new Date(m.accepted_at).toLocaleDateString()}`
                           : "Joined via invitation"}
                     </p>
                   </div>
-                  {isOwner && !transfer && m.kind !== "owner" && m.role === "admin" && (
+                  {isOwner && m.role === "admin" && ownerCount < 3 && (
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs font-medium text-moss-700 underline underline-offset-4"
+                      onClick={() => setCoOwner({ action: "grant", email: m.email })}
+                      aria-label={`Make co-owner: ${m.email}`}
+                    >
+                      Make co-owner
+                    </button>
+                  )}
+                  {isOwner && isCoOwnerRow(m) && (
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs font-medium text-danger underline underline-offset-4"
+                      onClick={() => setCoOwner({ action: "revoke", email: m.email })}
+                      aria-label={
+                        m.email.toLowerCase() === me ? "Step down as co-owner" : `Remove co-owner: ${m.email}`
+                      }
+                    >
+                      {m.email.toLowerCase() === me ? "Step down" : "Remove co-owner"}
+                    </button>
+                  )}
+                  {isPrimary && !transfer && m.kind !== "owner" && (m.role === "admin" || m.role === "owner") && (
                     <button
                       type="button"
                       className="shrink-0 text-xs font-medium text-moss-700 underline underline-offset-4"

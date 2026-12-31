@@ -20,8 +20,10 @@ type RemoveMemberInput struct {
 }
 
 // removableRoles are every tenant role a member can hold. A role change
-// leaves the old tuple in place, so removal clears all of them.
-var removableRoles = []authz.Role{authz.RoleAdmin, authz.RoleStaff, authz.RoleViewer, authz.RoleCashier}
+// leaves the old tuple in place, so removal clears all of them. Owner is
+// included for a co-owner grant that lands after the label was read; the
+// main owner is refused before this runs (#1565).
+var removableRoles = []authz.Role{authz.RoleOwner, authz.RoleAdmin, authz.RoleStaff, authz.RoleViewer, authz.RoleCashier}
 
 // RemoveMember takes a teammate off the tenant: their roles go, their
 // member row is revoked, and they are emailed. The owner can remove anyone
@@ -61,7 +63,12 @@ func (s *Service) RemoveMember(ctx context.Context, in RemoveMemberInput) error 
 		return apperrors.New(http.StatusForbidden, "forbidden", "you can't remove yourself")
 	}
 	role := strings.ToLower(inv.Role)
-	if actorRole == authz.RoleAdmin && (role == "admin" || role == "owner") {
+	// Removal clears removableRoles only; a co-owner's owner grant goes
+	// through the co-owner flow first (#1565).
+	if role == "owner" {
+		return apperrors.New(http.StatusForbidden, "target_is_coowner", "remove them as a co-owner first")
+	}
+	if actorRole == authz.RoleAdmin && role == "admin" {
 		return apperrors.New(http.StatusForbidden, "forbidden", "only the owner can remove an admin")
 	}
 

@@ -5,6 +5,7 @@ import { AdminPage, ReadOnlyNotice } from "@/components/layout";
 import {
   canEditSettings,
   getServerSessionContext,
+  isPrimaryOwner,
 } from "@/lib/auth/serverSession";
 import {
   getAccountProfile,
@@ -19,7 +20,9 @@ export default async function AccountSettingsPage() {
   const denied = await noAccess("/settings/account");
   if (denied) return denied;
 
-  const { email, role, tenantId, userId } = await getServerSessionContext();
+  const { email, role, tenantId, userId, tenant } = await getServerSessionContext();
+  // #1565: an owner who isn't the tenant's owner is a co-owner.
+  const coOwner = role === "owner" && !!tenant && !isPrimaryOwner(tenant, userId, email);
 
   const editable = canEditSettings(role);
 
@@ -36,6 +39,7 @@ export default async function AccountSettingsPage() {
           sessionEmail={email}
           editable={editable}
           isOwner={role === "owner"}
+          coOwner={coOwner}
         />
 
         {/* Permanent, quiet entry point — the mobile app is a personal tool,
@@ -62,12 +66,14 @@ async function AccountSettingsContent({
   sessionEmail,
   editable,
   isOwner,
+  coOwner,
 }: {
   userId: string;
   tenantId: string;
   sessionEmail: string;
   editable: boolean;
   isOwner: boolean;
+  coOwner: boolean;
 }) {
   const session = { userId, tenantId };
   const [profile, sessions] = await Promise.all([
@@ -82,6 +88,7 @@ async function AccountSettingsContent({
       sessions={sessions}
       editable={editable}
       isOwner={isOwner}
+      coOwner={coOwner}
     />
   );
 }

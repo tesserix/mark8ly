@@ -11,9 +11,13 @@ var AccountDeleteRole = RoleOwner
 var DomainsViewRole = RoleAdmin
 var DomainsEditRole = RoleOwner
 
-// Subscription — admin can view, owner manages billing.
+// Subscription — admin can view; only the primary owner manages billing.
+// Co-owners hold RoleOwner too, so this needs the tenant's owner_user_id (#1565).
 var SubscriptionViewRole = RoleAdmin
-var SubscriptionEditRole = RoleOwner
+var SubscriptionEditRole = RolePrimaryOwner
+
+// API keys — every owner, co-owners included.
+var APIKeysEditRole = RoleOwner
 
 // Audit logs — staff can view (read-only feature).
 var AuditLogsViewRole = RoleStaff

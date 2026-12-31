@@ -59,6 +59,44 @@ func (h *Handler) Register(public *gin.RouterGroup, internal *gin.RouterGroup) {
 		tr.GET("/verify", h.verifyTransfer)
 		tr.POST("/accept", h.acceptTransfer)
 	}
+
+	// Co-owners (#1565): start emails the acting owner a code; confirm applies.
+	internal.POST("/tenants/:id/coowners", h.startOwnerChange)
+	internal.POST("/tenants/:id/coowners/confirm", h.confirmOwnerChange)
+}
+
+type ownerChangeRequest struct {
+	UID    string `json:"uid"`
+	Email  string `json:"email"`
+	Action string `json:"action"`
+	Code   string `json:"code"`
+}
+
+func (h *Handler) startOwnerChange(c *gin.Context) {
+	var req ownerChangeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_body", "message": "request body is not valid JSON"})
+		return
+	}
+	if err := h.svc.StartOwnerChange(c.Request.Context(), c.Param("id"), req.UID, req.Action, req.Email); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusAccepted, gin.H{"data": gin.H{"sent": true}})
+}
+
+func (h *Handler) confirmOwnerChange(c *gin.Context) {
+	var req ownerChangeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_body", "message": "request body is not valid JSON"})
+		return
+	}
+	oc, err := h.svc.ConfirmOwnerChange(c.Request.Context(), c.Param("id"), req.UID, req.Code)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"action": oc.Action, "email": oc.TargetEmail}})
 }
 
 type transferRequest struct {

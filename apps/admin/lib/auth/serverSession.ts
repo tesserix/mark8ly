@@ -217,3 +217,16 @@ export function canViewSettings(role: TenantRole): boolean {
     role === "viewer"
   );
 }
+
+/**
+ * The main owner (#1565), matched like the API's primary-owner gate: by
+ * user id, or by email for sign-ins whose id differs from the stored one.
+ */
+export function isPrimaryOwner(
+  tenant: Pick<Tenant, "owner_user_id" | "owner_email">,
+  userId: string,
+  email: string,
+): boolean {
+  if (userId && tenant.owner_user_id === userId) return true;
+  return !!email && tenant.owner_email?.toLowerCase() === email.toLowerCase();
+}

@@ -9,8 +9,11 @@ import { userMessage } from "@repo/ui/user-message";
 
 import {
   PlatformApiError,
+  type CoOwnerAction,
   cancelOwnershipTransfer,
+  confirmCoOwnerChange,
   confirmOwnershipTransfer,
+  startCoOwnerChange,
   startOwnershipTransfer,
 } from "@/lib/api/platform-api";
 
@@ -46,4 +49,12 @@ export async function confirmTransfer(code: string): Promise<TransferResult> {
 
 export async function cancelTransfer(): Promise<TransferResult> {
   return run((t, u) => cancelOwnershipTransfer(t, u));
+}
+
+export async function startCoOwner(action: CoOwnerAction, email: string): Promise<TransferResult> {
+  return run((t, u) => startCoOwnerChange(t, u, action, email.trim().toLowerCase()));
+}
+
+export async function confirmCoOwner(code: string): Promise<TransferResult> {
+  return run((t, u) => confirmCoOwnerChange(t, u, code.trim()));
 }

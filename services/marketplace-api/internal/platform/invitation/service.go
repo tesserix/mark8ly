@@ -49,9 +49,11 @@ type Service struct {
 	runInTx           func(ctx context.Context, fn func(tx *gorm.DB) error) error
 	transferOutbox    func(tx *gorm.DB, kind string, payload any, delay time.Duration) error
 	ownerTransferred  func(ctx context.Context, payload json.RawMessage) error
-	upsertAdminRow    func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error
+	upsertAdminRow    func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy, role string) error
 	// teamNotice posts to the admin bell; tx nil means use the service's db.
 	teamNotice func(ctx context.Context, tx *gorm.DB, tenantID string, n teamNotice) error
+	// Co-owners (#1565). See coowner.go. Nil disables the endpoints.
+	ownerChangeRepo OwnerChangeRepository
 }
 
 // StaffProvisioner makes an invited teammate a usable sign-in identity
@@ -122,6 +124,9 @@ type Config struct {
 	// tenant.owner_transferred event inside it (outbox.EnqueueAfter).
 	DB     *gorm.DB
 	Outbox func(tx *gorm.DB, kind string, payload any, delay time.Duration) error
+	// OwnerChangeRepo stores co-owner changes awaiting a code (#1565).
+	// Nil disables the co-owner endpoints.
+	OwnerChangeRepo OwnerChangeRepository
 	// Billing updates the billing contact on the marketplace side.
 	Billing BillingEmailUpdater
 }
@@ -148,6 +153,7 @@ func NewService(cfg Config) *Service {
 
 		transferRepo:      cfg.TransferRepo,
 		transferAcceptURL: cfg.TransferAcceptURL,
+		ownerChangeRepo:   cfg.OwnerChangeRepo,
 		now:               time.Now,
 		auditEmit:         cfg.Audit.EmitAsync,
 	}
@@ -159,8 +165,8 @@ func NewService(cfg Config) *Service {
 	}
 	svc.transferOutbox = cfg.Outbox
 	svc.ownerTransferred = NewOwnerTransferredHandler(cfg.FGA, cfg.Billing, cfg.Provisioner != nil, OwnerOf(cfg.TenantRepo))
-	svc.upsertAdminRow = func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy string) error {
-		return svc.repo.UpsertAcceptedAdmin(ctx, tx, tenantID, email, uid, invitedBy)
+	svc.upsertAdminRow = func(ctx context.Context, tx *gorm.DB, tenantID, email, uid, invitedBy, role string) error {
+		return svc.repo.UpsertAcceptedAdmin(ctx, tx, tenantID, email, uid, invitedBy, role)
 	}
 	if cfg.DB != nil {
 		svc.teamNotice = func(ctx context.Context, tx *gorm.DB, tenantID string, n teamNotice) error {
@@ -659,6 +665,11 @@ func (s *Service) UpdateMemberRole(ctx context.Context, in UpdateMemberRoleInput
 		)
 	}
 	targetUID := *inv.AcceptedByUserID
+	// A co-owner's role is changed only through the co-owner flow, which
+	// removes the owner grant; a plain role write would leave it in place.
+	if strings.EqualFold(inv.Role, string(authz.RoleOwner)) {
+		return nil, apperrors.New(403, "target_is_coowner", "remove them as a co-owner first")
+	}
 
 	// Self-change guard: actors can never change their own role. Keeps
 	// the "admin accidentally demotes themselves to viewer" scenario
@@ -699,6 +710,14 @@ func (s *Service) UpdateMemberRole(ctx context.Context, in UpdateMemberRoleInput
 		if s.provisioner != nil {
 			if err := s.fga.WriteRole(ctx, targetEmail, authz.Role(newRole), tenantID); err != nil {
 				return nil, apperrors.Wrap(err, 500, "authz_write_failed", "failed to write new role")
+			}
+		}
+		// A co-owner grant may have landed after the label was read; owner
+		// would outrank the new role, so clear it (#1565). The main owner
+		// is refused above.
+		for _, k := range []string{targetUID, targetEmail} {
+			if err := s.fga.DeleteTuple(ctx, k, string(authz.RoleOwner), tenantID); err != nil {
+				return nil, apperrors.Wrap(err, 500, "authz_write_failed", "failed to clear the owner role")
 			}
 		}
 	}

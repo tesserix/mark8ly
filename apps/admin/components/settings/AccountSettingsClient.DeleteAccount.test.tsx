@@ -261,4 +261,11 @@ describe("DeleteAccountSection", () => {
       expect(window.location.href).toBe("/logout");
     });
   });
+
+  // #1565: only the main owner can delete the store; a co-owner steps down first.
+  it("a co-owner is sent to the Team page instead of a delete button", () => {
+    render(<DeleteAccountSection isOwner coOwner />);
+    expect(screen.queryByRole("button", { name: /delete store|remove my access/i })).toBeNull();
+    expect(screen.getByRole("link", { name: /team/i })).toHaveAttribute("href", "/settings/team");
+  });
 });

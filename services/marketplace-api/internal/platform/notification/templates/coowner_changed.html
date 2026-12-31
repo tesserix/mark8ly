@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{if .Added}}New co-owner{{else}}Co-owner removed{{end}} for {{.StoreName}}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F7F6F2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Source Sans 3',Helvetica,Arial,sans-serif;color:#0E0E0C;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
+    {{if .Added}}{{.TargetEmail}} is now a co-owner.{{else}}{{.TargetEmail}} is no longer a co-owner.{{end}}
+  </div>
+  <table width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F7F6F2;padding:48px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #ECEAE3;">
+          <tr>
+            <td style="padding:36px 40px 20px 40px;border-bottom:1px solid #ECEAE3;">
+              <span style="font-family:Georgia,'Source Serif 4','Times New Roman',serif;font-size:22px;font-weight:500;letter-spacing:-0.025em;color:#0E0E0C;">mark8ly</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:40px 40px 24px 40px;">
+              <p style="margin:0 0 14px 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#7A766E;font-weight:600;">
+                Co-owners
+              </p>
+              <h1 style="margin:0 0 20px 0;font-family:Georgia,'Source Serif 4','Times New Roman',serif;font-size:36px;font-weight:500;letter-spacing:-0.025em;line-height:1.05;color:#0E0E0C;">
+                {{if .Added}}New co-owner{{else}}Co-owner removed{{end}}
+              </h1>
+              <p style="margin:0 0 24px 0;font-size:16px;line-height:1.7;color:#45433E;">{{.ActorEmail}} {{if .Added}}made {{.TargetEmail}} a co-owner of {{.StoreName}}. Co-owners can manage the team, custom domains and app signing keys. Billing and deleting the store stay with the main owner.{{else}}removed {{.TargetEmail}} as a co-owner of {{.StoreName}}. They stay on the team as an admin.{{end}}</p>
+              <p style="margin:0;font-size:14px;line-height:1.7;color:#7A766E;">If this is unexpected, contact {{.SupportEmail}}.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 40px 36px 40px;border-top:1px solid #ECEAE3;">
+              <p style="margin:0;font-size:12px;line-height:1.7;color:#7A766E;">
+                Questions? Reply here or reach
+                <a href="mailto:{{.SupportEmail}}" style="color:#2D4A2B;text-decoration:underline;text-decoration-color:#2D4A2B;text-underline-offset:3px;">{{.SupportEmail}}</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:20px 0 0 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#A09C92;">
+          Mark8ly · A Tesserix product
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { Shield, Monitor, Trash2, Upload, User as UserIcon } from "lucide-react";
 
@@ -26,6 +27,8 @@ interface AccountSettingsClientProps {
   sessions: AccountSession[];
   editable: boolean;
   isOwner: boolean;
+  /** Owner role but not the main owner (#1565). */
+  coOwner?: boolean;
 }
 
 export function AccountSettingsClient({
@@ -34,6 +37,7 @@ export function AccountSettingsClient({
   sessions,
   editable,
   isOwner,
+  coOwner = false,
 }: AccountSettingsClientProps) {
   return (
     <div className="space-y-10">
@@ -49,7 +53,7 @@ export function AccountSettingsClient({
       <hr className="border-border" />
       <DangerZone editable={editable} />
       <hr className="border-border" />
-      <DeleteAccountSection isOwner={isOwner} />
+      <DeleteAccountSection isOwner={isOwner} coOwner={coOwner} />
     </div>
   );
 }
@@ -642,7 +646,7 @@ const EXIT_REASONS = [
   { code: "other", label: "Other" },
 ] as const;
 
-export function DeleteAccountSection({ isOwner }: { isOwner: boolean }) {
+export function DeleteAccountSection({ isOwner, coOwner = false }: { isOwner: boolean; coOwner?: boolean }) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const [reason, setReason] = useState("");
@@ -670,6 +674,23 @@ export function DeleteAccountSection({ isOwner }: { isOwner: boolean }) {
   }
 
   const actionLabel = isOwner ? "Delete store" : "Remove my access";
+
+  if (coOwner) {
+    return (
+      <section className="space-y-4">
+        <h2 className="font-serif text-2xl font-medium tracking-tight text-[color:var(--danger)]">
+          Delete account
+        </h2>
+        <p className="text-sm text-foreground-secondary">
+          Only the main owner can delete this store. To leave it, step down as co-owner on the{" "}
+          <Link href="/settings/team" className="font-medium text-moss-700 underline underline-offset-4">
+            Team page
+          </Link>
+          , then an owner can remove you.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-4">

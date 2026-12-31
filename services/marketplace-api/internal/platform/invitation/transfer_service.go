@@ -58,6 +58,19 @@ func (s *Service) requireOwner(ctx context.Context, tenantID, actorUID string) (
 	return s.tenantRepo.GetByID(ctx, tenantID)
 }
 
+// requirePrimary is requireOwner for the main owner only: a transfer moves
+// billing, which co-owners don't hold (#1565).
+func (s *Service) requirePrimary(ctx context.Context, tenantID, actorUID string) (*tenant.Tenant, error) {
+	t, err := s.requireOwner(ctx, tenantID, actorUID)
+	if err != nil {
+		return nil, err
+	}
+	if t.OwnerUserID != actorUID {
+		return nil, apperrors.New(http.StatusForbidden, "not_primary_owner", "only the main owner can transfer ownership")
+	}
+	return t, nil
+}
+
 // StartTransfer begins handing tenantID to the admin with toEmail and
 // emails the owner a code to confirm it.
 func (s *Service) StartTransfer(ctx context.Context, tenantID, actorUID, toEmail string) (*OwnershipTransfer, error) {
@@ -69,7 +82,7 @@ func (s *Service) StartTransfer(ctx context.Context, tenantID, actorUID, toEmail
 	if tenantID == "" || actorUID == "" || !strings.Contains(toEmail, "@") {
 		return nil, apperrors.BadRequest("invalid_input", "tenant id, uid and a valid email are required")
 	}
-	t, err := s.requireOwner(ctx, tenantID, actorUID)
+	t, err := s.requirePrimary(ctx, tenantID, actorUID)
 	if err != nil {
 		return nil, err
 	}
@@ -86,12 +99,13 @@ func (s *Service) StartTransfer(ctx context.Context, tenantID, actorUID, toEmail
 		}
 		return nil, err
 	}
-	if inv.StoreID != nil || !strings.EqualFold(inv.Role, string(authz.RoleAdmin)) ||
+	// An admin or a co-owner (#1565) can become the primary owner.
+	if inv.StoreID != nil || (!strings.EqualFold(inv.Role, string(authz.RoleAdmin)) && !strings.EqualFold(inv.Role, string(authz.RoleOwner))) ||
 		inv.AcceptedByUserID == nil || *inv.AcceptedByUserID == "" {
 		return nil, notAdmin
 	}
 	// The invitation label can lag the role grant; trust the grant.
-	if role, err := s.fga.GetRole(ctx, *inv.AcceptedByUserID, tenantID); err != nil || role != authz.RoleAdmin {
+	if role, err := s.fga.GetRole(ctx, *inv.AcceptedByUserID, tenantID); err != nil || (role != authz.RoleAdmin && role != authz.RoleOwner) {
 		return nil, notAdmin
 	}
 	if *inv.AcceptedByUserID == actorUID {
@@ -133,7 +147,7 @@ func (s *Service) ConfirmTransfer(ctx context.Context, tenantID, actorUID, code 
 	if err := s.requireTransfers(); err != nil {
 		return nil, err
 	}
-	t, err := s.requireOwner(ctx, tenantID, actorUID)
+	t, err := s.requirePrimary(ctx, tenantID, actorUID)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +212,7 @@ func (s *Service) CancelTransfer(ctx context.Context, tenantID, actorUID string)
 	if err := s.requireTransfers(); err != nil {
 		return err
 	}
-	t, err := s.requireOwner(ctx, tenantID, actorUID)
+	t, err := s.requirePrimary(ctx, tenantID, actorUID)
 	if err != nil {
 		return err
 	}

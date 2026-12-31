@@ -737,6 +737,15 @@ func main() {
 		}
 	}
 	authzMW := authz.NewMiddleware(fgaClient, log)
+	if conn != nil {
+		// Billing writes need the primary owner, not just the owner role (#1565).
+		authzMW.SetPrimaryOwner(func(ctx context.Context, tenantID string) (string, string, error) {
+			var row struct{ OwnerUserID, OwnerEmail string }
+			err := conn.WithContext(ctx).Raw(
+				"SELECT owner_user_id, owner_email FROM platform.tenants WHERE id = ?", tenantID).Scan(&row).Error
+			return row.OwnerUserID, row.OwnerEmail, err
+		})
+	}
 
 	// Coupon wiring — shared between admin and storefront (amendment FIX 9:
 	// gormRepository is stateless and Service is read-safe, so one instance

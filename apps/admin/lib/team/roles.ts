@@ -18,7 +18,9 @@ export function canEditMember(
   m: Pick<TeamMember, "kind" | "email" | "role">,
   currentUserEmail: string | undefined,
 ): boolean {
-  if (m.kind === "owner") return false;
+  // The main owner, and co-owners (role owner), change only through the
+  // transfer and co-owner flows.
+  if (m.kind === "owner" || m.role === "owner") return false;
   if (currentUserEmail && m.email.toLowerCase() === currentUserEmail.toLowerCase()) return false;
   if (currentRole === "owner") return true;
   if (currentRole === "admin") return m.role === "staff" || m.role === "viewer" || m.role === "cashier";

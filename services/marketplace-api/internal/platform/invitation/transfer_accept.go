@@ -33,6 +33,9 @@ type ownerTransferredPayload struct {
 	FromEmail  string `json:"from_email"`
 	ToUserID   string `json:"to_user_id"`
 	ToEmail    string `json:"to_email"`
+	// FromStaysOwner: the recipient was a co-owner, so only the primary flag
+	// moves and the old primary keeps the owner role (#1565).
+	FromStaysOwner bool `json:"from_stays_owner,omitempty"`
 }
 
 // TransferView is what the accept page shows before the new owner accepts.
@@ -94,14 +97,20 @@ func (s *Service) AcceptTransfer(ctx context.Context, tenantID, token, actorUID 
 	if actorUID == "" || actorUID != tr.ToUserID {
 		return apperrors.New(http.StatusForbidden, "transfer_not_for_you", "sign in as "+tr.ToEmail+" to accept this transfer")
 	}
-	// The recipient must still be an admin: the owner may have demoted them
-	// in the seven days since the link went out.
-	if role, rerr := s.fga.GetRole(ctx, actorUID, tenantID); rerr != nil || role != authz.RoleAdmin {
+	// The recipient must still be an admin or co-owner: the owner may have
+	// demoted them in the seven days since the link went out.
+	role, rerr := s.fga.GetRole(ctx, actorUID, tenantID)
+	if rerr != nil || (role != authz.RoleAdmin && role != authz.RoleOwner) {
 		return apperrors.New(http.StatusForbidden, "target_not_admin", "only an admin of this store can become its owner")
+	}
+	fromRole := "admin"
+	if role == authz.RoleOwner {
+		fromRole = "owner"
 	}
 	now := s.now()
 	payload := ownerTransferredPayload{
 		TenantID: tenantID, FromUserID: tr.FromUserID, FromEmail: tr.FromEmail, ToUserID: tr.ToUserID, ToEmail: tr.ToEmail,
+		FromStaysOwner: fromRole == "owner",
 	}
 	err = s.runInTx(ctx, func(tx *gorm.DB) error {
 		if err := s.transferRepo.MarkAccepted(ctx, tx, tr.ID, now); err != nil {
@@ -110,7 +119,7 @@ func (s *Service) AcceptTransfer(ctx context.Context, tenantID, token, actorUID 
 		if err := s.tenantRepo.SwapOwner(ctx, tx, tenantID, tr.FromUserID, tr.ToUserID, tr.ToEmail); err != nil {
 			return err
 		}
-		if err := s.upsertAdminRow(ctx, tx, tenantID, tr.FromEmail, tr.FromUserID, tr.ToUserID); err != nil {
+		if err := s.upsertAdminRow(ctx, tx, tenantID, tr.FromEmail, tr.FromUserID, tr.ToUserID, fromRole); err != nil {
 			return err
 		}
 		if err := s.transferNotice(ctx, tx, tenantID, noticeTransferAccepted); err != nil {
@@ -182,13 +191,20 @@ func NewOwnerTransferredHandler(fga authz.Client, billing BillingEmailUpdater, d
 					return fmt.Errorf("owner transferred: grant owner: %w", err)
 				}
 			}
+			// A co-owner recipient leaves the old primary a co-owner.
 			for _, k := range from {
+				if p.FromStaysOwner {
+					break
+				}
 				if err := fga.WriteRole(ctx, k, authz.RoleAdmin, p.TenantID); err != nil {
 					return fmt.Errorf("owner transferred: grant admin: %w", err)
 				}
 			}
 			// The old owner may hold owner under either key whatever the path.
 			for _, k := range []string{p.FromUserID, p.FromEmail} {
+				if p.FromStaysOwner {
+					break
+				}
 				if err := fga.DeleteTuple(ctx, k, string(authz.RoleOwner), p.TenantID); err != nil {
 					return fmt.Errorf("owner transferred: revoke owner: %w", err)
 				}

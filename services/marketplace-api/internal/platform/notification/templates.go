@@ -50,6 +50,13 @@ type OwnershipTransferVars struct {
 	SupportEmail string
 }
 
+// TeamMemberRemovedVars are the variables for the email to someone
+// removed from a store's team.
+type TeamMemberRemovedVars struct {
+	StoreName    string
+	SupportEmail string
+}
+
 // PasswordResetVars are the variables for the merchant password reset email.
 type PasswordResetVars struct {
 	ResetURL     string // full URL the user clicks to land on the admin reset page

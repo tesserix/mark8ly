@@ -199,6 +199,27 @@ func (r *Roles) WriteStoreParent(context.Context, string, string) error { return
 // DeleteStoreParent is a no-op: a store's parent is stores.tenant_id.
 func (r *Roles) DeleteStoreParent(context.Context, string, string) error { return nil }
 
+// DeleteRoleObject revokes one direct role on a tenant or store. Idempotent.
+func (r *Roles) DeleteRoleObject(ctx context.Context, userID, relation, objectType, objectID string) error {
+	var query string
+	switch objectType {
+	case "tenant":
+		query = `DELETE FROM public.tenant_members WHERE tenant_id = $1 AND user_id = $2 AND role = $3`
+	case "store":
+		query = `DELETE FROM public.store_members WHERE store_id = $1 AND user_id = $2 AND role = $3`
+	default:
+		return fmt.Errorf("authz: unknown object type %q", objectType)
+	}
+	id, err := uuid.Parse(objectID)
+	if err != nil {
+		return nil // no such object, so nothing to delete
+	}
+	if _, err := r.db.ExecContext(ctx, query, id, userID, relation); err != nil {
+		return fmt.Errorf("authz: delete %s %s: %w", objectType, relation, err)
+	}
+	return nil
+}
+
 // DeleteTuple revokes one direct tenant role. Idempotent.
 func (r *Roles) DeleteTuple(ctx context.Context, userID, relation, tenantID string) error {
 	id, err := uuid.Parse(tenantID)

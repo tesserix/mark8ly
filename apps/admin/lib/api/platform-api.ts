@@ -404,6 +404,23 @@ export async function listTeamMembers(
  * guard (owner/admin only, cannot demote self, admin cannot touch
  * other admins or the owner).
  */
+export async function removeTeamMember(
+  tenantId: string,
+  payload: { email: string; uid: string },
+): Promise<void> {
+  const res = await fetch(
+    `${PLATFORM_API_URL}/internal/tenants/${tenantId}/members/remove`,
+    internalInit({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  );
+  if (!res.ok) {
+    throw await platformError(res);
+  }
+}
+
 export async function updateMemberRole(
   tenantId: string,
   payload: {

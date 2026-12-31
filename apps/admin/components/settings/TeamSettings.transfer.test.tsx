@@ -26,10 +26,12 @@ vi.mock("@tesserix/web", () => ({
       </div>
     ) : null,
 }));
+const removeMember = vi.fn();
 vi.mock("@/app/(admin)/settings/team/actions", () => ({
   changeMemberRole: vi.fn(),
   inviteTeammate: vi.fn(),
   revokeInvite: vi.fn(),
+  removeMember: (email: string) => removeMember(email),
 }));
 const cancelTransfer = vi.fn();
 vi.mock("@/app/(admin)/settings/team/transfer-actions", () => ({
@@ -122,5 +124,32 @@ describe("TeamSettings ownership transfer", () => {
       status: "pending", expires_at: "2027-01-07T10:00:00Z", created_at: "2026-12-31T10:00:00Z",
     });
     expect(within(screen.getByRole("status")).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("TeamSettings remove from team", () => {
+  beforeEach(() => removeMember.mockReset());
+
+  it("offers Remove on every row the viewer may manage, never the owner or themselves", () => {
+    renderAs("owner", "owner@example.com");
+    expect(within(row("admin@example.com")).getByRole("button", { name: /remove admin@example.com/i })).toBeTruthy();
+    expect(within(row("staff@example.com")).getByRole("button", { name: /remove staff@example.com/i })).toBeTruthy();
+    expect(within(row("owner@example.com")).queryByRole("button", { name: /remove/i })).toBeNull();
+  });
+
+  it("lets an admin remove staff but not another admin", () => {
+    renderAs("admin", "admin@example.com");
+    expect(within(row("staff@example.com")).getByRole("button", { name: /remove staff@example.com/i })).toBeTruthy();
+    expect(within(row("admin@example.com")).queryByRole("button", { name: /remove/i })).toBeNull();
+  });
+
+  it("asks before removing and removes only on yes", async () => {
+    removeMember.mockResolvedValue({ ok: true });
+    renderAs("owner", "owner@example.com");
+    await userEvent.click(within(row("staff@example.com")).getByRole("button", { name: /remove staff@example.com/i }));
+    expect(screen.getByRole("alertdialog").textContent).toMatch(/remove staff@example.com/i);
+    expect(removeMember).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Yes, cancel it" }));
+    expect(removeMember).toHaveBeenCalledWith("staff@example.com");
   });
 });

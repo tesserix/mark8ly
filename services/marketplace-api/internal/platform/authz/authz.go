@@ -133,6 +133,9 @@ type Client interface {
 	DeleteTuple(ctx context.Context, userID, relation, tenantID string) error
 	// DeleteStoreParent removes tenant:<tenantID> parent store:<storeID>. Idempotent.
 	DeleteStoreParent(ctx context.Context, storeID, tenantID string) error
+	// DeleteRoleObject removes user:<userID> <relation> <objectType>:<objectID>,
+	// the inverse of WriteRoleObject. Idempotent.
+	DeleteRoleObject(ctx context.Context, userID, relation, objectType, objectID string) error
 
 	// ListTenantMembers returns every user holding a direct role tuple
 	// on the tenant, along with which relation each holds. Used by
@@ -429,6 +432,25 @@ func (c *fgaClient) DeleteTuple(ctx context.Context, userID, relation, tenantID 
 			return nil
 		}
 		return fmt.Errorf("authz: delete %s tuple: %w", relation, err)
+	}
+	return nil
+}
+
+// DeleteRoleObject removes the tuple `user:<userID> <relation> <objectType>:<objectID>`.
+// Idempotent: deleting an already-absent tuple returns nil.
+func (c *fgaClient) DeleteRoleObject(ctx context.Context, userID, relation, objectType, objectID string) error {
+	body := client.ClientWriteRequest{
+		Deletes: []client.ClientTupleKeyWithoutCondition{{
+			User:     "user:" + userID,
+			Relation: relation,
+			Object:   objectType + ":" + objectID,
+		}},
+	}
+	if _, err := c.api.Write(ctx).Body(body).Execute(); err != nil {
+		if isAlreadyExistsError(err) {
+			return nil
+		}
+		return fmt.Errorf("authz: delete %s %s tuple: %w", objectType, relation, err)
 	}
 	return nil
 }

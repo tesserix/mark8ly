@@ -1,0 +1,9 @@
+You no longer have access to {{.StoreName}}
+
+You were removed from the team of {{.StoreName}}, so you can no longer sign in to its admin.
+If you think this is a mistake, ask the store's owner to invite you again.
+
+---
+Questions? Contact {{.SupportEmail}}
+
+mark8ly

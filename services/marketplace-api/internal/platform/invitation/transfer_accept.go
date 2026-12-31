@@ -113,6 +113,9 @@ func (s *Service) AcceptTransfer(ctx context.Context, tenantID, token, actorUID 
 		if err := s.upsertAdminRow(ctx, tx, tenantID, tr.FromEmail, tr.FromUserID, tr.ToUserID); err != nil {
 			return err
 		}
+		if err := s.transferNotice(ctx, tx, tenantID, noticeTransferAccepted); err != nil {
+			return err
+		}
 		return s.transferOutbox(tx, OwnerTransferredOutboxKind, payload, 0)
 	})
 	if errors.Is(err, tenant.ErrOwnerChanged) {
@@ -120,6 +123,7 @@ func (s *Service) AcceptTransfer(ctx context.Context, tenantID, token, actorUID 
 		if serr := s.transferRepo.Save(ctx, nil, tr, TransferPending); serr != nil {
 			slog.WarnContext(ctx, "ownership transfer: cancel after owner change failed", "transfer_id", tr.ID, "err", serr)
 		}
+		s.transferNotice(ctx, nil, tenantID, noticeTransferCancelled)
 		s.emitTransfer(tr, "ownership.transfer_cancelled", "", "owner_changed")
 		return apperrors.New(http.StatusConflict, "owner_changed", "the store's owner changed since this transfer was sent")
 	}

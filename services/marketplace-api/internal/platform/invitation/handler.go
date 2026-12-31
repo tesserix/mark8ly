@@ -30,6 +30,7 @@ func NewHandler(svc *Service) *Handler {
 //   - GET    /internal/tenants/:id/invitations
 //   - DELETE /internal/tenants/:id/invitations/:inv_id
 //   - GET    /internal/tenants/:id/members
+//   - POST   /internal/tenants/:id/members/remove
 func (h *Handler) Register(public *gin.RouterGroup, internal *gin.RouterGroup) {
 	pub := public.Group("/invitations")
 	{
@@ -45,6 +46,7 @@ func (h *Handler) Register(public *gin.RouterGroup, internal *gin.RouterGroup) {
 	}
 	internal.GET("/tenants/:id/members", h.listMembers)
 	internal.PATCH("/tenants/:id/members/role", h.updateMemberRole)
+	internal.POST("/tenants/:id/members/remove", h.removeMember)
 
 	// Ownership transfer (#1699). uid is the signed-in caller, set by the
 	// admin BFF from its session; the service checks who may do what.
@@ -178,6 +180,33 @@ func (h *Handler) updateMemberRole(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": result})
+}
+
+type removeMemberRequest struct {
+	Email string `json:"email"`
+	UID   string `json:"uid"`
+}
+
+// removeMember takes a teammate off the store. uid is the signed-in
+// caller; the service checks who may remove whom.
+func (h *Handler) removeMember(c *gin.Context) {
+	var req removeMemberRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error":   "invalid_body",
+			"message": "request body is not valid JSON",
+		})
+		return
+	}
+	if err := h.svc.RemoveMember(c.Request.Context(), RemoveMemberInput{
+		TenantID:    c.Param("id"),
+		TargetEmail: req.Email,
+		ActorUID:    req.UID,
+	}); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 type createRequest struct {

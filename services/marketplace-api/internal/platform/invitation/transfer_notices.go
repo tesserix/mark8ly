@@ -24,8 +24,8 @@ var (
 // platform one, the source of truth for which stores a tenant has.
 func insertTeamNotice(ctx context.Context, db *gorm.DB, tenantID string, n teamNotice) error {
 	return db.WithContext(ctx).Exec(`
-		INSERT INTO public.notifications (tenant_id, store_id, type, title, message)
-		SELECT tenant_id, id, 'system_alert', ?, ? FROM stores WHERE tenant_id = ?`,
+		INSERT INTO public.notifications (tenant_id, store_id, type, title, message, resource_type)
+		SELECT tenant_id, id, 'system_alert', ?, ?, 'team' FROM stores WHERE tenant_id = ?`,
 		n.title, n.message, tenantID).Error
 }
 

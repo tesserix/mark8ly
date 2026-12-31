@@ -65,6 +65,8 @@ interface NotificationItem {
 // the notification has no natural landing page.
 function hrefFor(n: NotificationItem): string | null {
   const id = n.resource_id ?? "";
+  // Ownership and team notices (system_alert) point at the Team page.
+  if (n.resource_type === "team") return "/settings/team";
   switch (n.type) {
     case "new_order":
     case "order_cancelled":

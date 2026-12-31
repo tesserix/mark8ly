@@ -18,3 +18,14 @@ test("MarketplaceAdmin reads the fingerprints from SSM, not its 4 KB environment
   assert.doesNotMatch(lambdaEnv, /WEBAUTHN_ANDROID_CERT_SHA256/);
   assert.match(config, /WEBAUTHN_ANDROID_CERT_SHA256: "webauthn\/android-certs"/);
 });
+
+// MarketplaceAdmin sat 7 bytes under AWS's 4096; turning on AI setup in prod put it at 4125.
+// Promo ingest runs only with RUN_WORKERS (the ECS task), so the Lambda never reads the promo URL.
+test("MarketplaceAdmin Lambda leaves out the promo catalog URL only the workers task uses", () => {
+  const config = readFileSync(new URL("../sst.config.ts", import.meta.url), "utf8");
+  const start = config.indexOf('"MarketplaceAdmin",');
+  const adminLambda = config.slice(start, config.indexOf('MODE: "admin"', start));
+  assert.doesNotMatch(adminLambda, /\.\.\.catalogEnv\b/);
+  assert.match(adminLambda, /\.\.\.lambdaCatalogEnv\b/);
+  assert.match(config, /CONSOLE_PROMO_CATALOG_URL: _workersOnly, \.\.\.lambdaCatalogEnv \} = catalogEnv/);
+});

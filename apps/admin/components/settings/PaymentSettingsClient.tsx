@@ -90,7 +90,13 @@ export function PaymentSettingsClient({
                 initialIsActive={cfg?.is_active ?? false}
                 hasWebhookSecret={Boolean(cfg?.webhook_secret)}
                 configured={configured}
-                webhookUrl={provider === "razorpay" ? razorpayWebhookUrl : undefined}
+                webhookUrl={
+                  provider === "razorpay"
+                    ? razorpayWebhookUrl
+                    : provider === "paypal"
+                      ? razorpayWebhookUrl?.replace(/\/razorpay$/, "/paypal") // same route, provider last
+                      : undefined
+                }
               />
             );
             const returned = guided && editable && (outcome === "connected" || outcome === "failed");

@@ -194,6 +194,7 @@ type PaymentSettingsHandler struct {
 	publicAPIBase      string
 	// razorpayBaseURL overrides Razorpay's API host for the key check (tests).
 	razorpayBaseURL string
+	paypalBaseURL   string
 	// connect configures Stripe Connect (stripe_connect.go); zero is off.
 	connect StripeConnectConfig
 	// ownerMail and adminURL back alertOwner (payment_owner_alert.go).
@@ -206,6 +207,18 @@ func (h *PaymentSettingsHandler) WithRazorpayBaseURL(u string) *PaymentSettingsH
 	h.razorpayBaseURL = u
 	return h
 }
+
+// WithPayPalBaseURL points the PayPal key check at another host (tests).
+func (h *PaymentSettingsHandler) WithPayPalBaseURL(u string) *PaymentSettingsHandler {
+	h.paypalBaseURL = u
+	return h
+}
+
+// Seller-facing copy for the PayPal key check.
+const (
+	msgPayPalRejected    = "PayPal rejected this client ID and secret. Check you copied them from the app for the mode you chose (sandbox or live)."
+	msgPayPalUnavailable = "We couldn't reach PayPal to check your keys. Nothing was saved. Try again in a minute."
+)
 
 // Seller-facing copy for the Razorpay key check.
 const (
@@ -466,6 +479,27 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 				c.AbortWithStatusJSON(http.StatusBadGateway, gin.H{"error": "provider_unavailable", "message": msgRazorpayUnavailable})
 				return
 			}
+		}
+	}
+
+	// New PayPal keys are proved with PayPal before they are stored. A blank
+	// secret keeps the stored pair, which was checked when it was saved.
+	if provider == "paypal" && req.APIKey != "" && req.SecretKey != "" {
+		gw, err := payment.NewGateway(provider, req.APIKey, req.SecretKey, req.Mode)
+		if err == nil {
+			pg := gw.(*payment.PayPalGateway)
+			if h.paypalBaseURL != "" {
+				pg.WithBaseURL(h.paypalBaseURL)
+			}
+			err = pg.CheckKeys(c.Request.Context())
+		}
+		switch {
+		case errors.Is(err, payment.ErrKeysRejected):
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "keys_rejected", "message": msgPayPalRejected})
+			return
+		case err != nil:
+			c.AbortWithStatusJSON(http.StatusBadGateway, gin.H{"error": "provider_unavailable", "message": msgPayPalUnavailable})
+			return
 		}
 	}
 

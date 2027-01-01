@@ -88,6 +88,21 @@ type WebhookHandler struct {
 	// so inline-mode deployments and tests keep working.
 	secretStore carriersecrets.Store
 	logger      *slog.Logger
+	// paypalBaseURL, when set, points PayPal calls at another host (tests).
+	paypalBaseURL string
+}
+
+// WithPayPalBaseURL points PayPal API calls at another host (tests).
+func (h *WebhookHandler) WithPayPalBaseURL(u string) *WebhookHandler {
+	h.paypalBaseURL = u
+	return h
+}
+
+// pointPayPal applies the test host override to a PayPal gateway.
+func (h *WebhookHandler) pointPayPal(gw payment.Gateway) {
+	if pg, ok := gw.(*payment.PayPalGateway); ok && h.paypalBaseURL != "" {
+		pg.WithBaseURL(h.paypalBaseURL)
+	}
 }
 
 // NewWebhookHandler constructs a WebhookHandler.
@@ -403,14 +418,20 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 		signingSecret = cfg.signingOverride
 	}
 
-	// Instantiate the gateway for verification.
-	gateway, err := payment.NewGateway(provider, apiKey, signingSecret, cfg.Mode)
+	// Instantiate the gateway for verification. PayPal checks an event by
+	// reading the order back from its API, which needs the client secret.
+	gatewaySecret := signingSecret
+	if provider == "paypal" {
+		gatewaySecret = secretKey
+	}
+	gateway, err := payment.NewGateway(provider, apiKey, gatewaySecret, cfg.Mode)
 	if err != nil {
 		h.logError("webhook: gateway instantiation failed",
 			"provider", provider, "err", err)
 		c.JSON(http.StatusOK, gin.H{"status": "error"})
 		return
 	}
+	h.pointPayPal(gateway)
 
 	signature := extractWebhookSignature(c, provider)
 
@@ -418,6 +439,14 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 	if err != nil {
 		h.logError("webhook: signature verification failed",
 			"provider", provider, "err", err)
+		// PayPal events are checked by asking PayPal, and the check may
+		// capture the money. A failed check asks PayPal to retry, since
+		// nothing else would record that payment; a forged event just
+		// fails again.
+		if provider == "paypal" {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "retry"})
+			return
+		}
 		c.JSON(http.StatusOK, gin.H{"status": "rejected"})
 		return
 	}
@@ -502,6 +531,8 @@ func (h *WebhookHandler) processEvent(ctx context.Context, provider string, evt 
 		h.handlePaymentFailed(ctx, provider, evt)
 	case "refund.succeeded":
 		h.handleRefundSucceeded(ctx, provider, evt)
+	case "payment.pending":
+		// Not paid yet (a PayPal capture still clearing); the completion event follows.
 	default:
 		h.logError("webhook: unhandled event type",
 			"provider", provider,

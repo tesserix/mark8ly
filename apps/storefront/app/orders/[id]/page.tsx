@@ -15,7 +15,7 @@ import { headers } from "next/headers";
 
 import { resolveStoreSlug } from "@/lib/slug";
 import { fetchStoreBySlug } from "@/lib/api/platform-api";
-import { fetchOrder, type Order, type OrderItem } from "@/lib/api/checkout-api";
+import { confirmOrderPayment, fetchOrder, type Order, type OrderItem } from "@/lib/api/checkout-api";
 import { taxRowLabel } from "@/lib/tax-label";
 import { StorefrontNav } from "@/components/StorefrontNav";
 import { PaymentPrompt } from "@/components/PaymentPrompt";
@@ -45,6 +45,12 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
 
   if (!slug || !id) {
     notFound();
+  }
+
+  // Back from a hosted payment page: have the provider confirm (PayPal
+  // captures here) before reading the order, so it shows as paid.
+  if (query.payment === "success") {
+    await confirmOrderPayment(slug, id);
   }
 
   const [order, store] = await Promise.all([

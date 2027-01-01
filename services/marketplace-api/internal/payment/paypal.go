@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -50,145 +51,108 @@ func NewPayPalGateway(apiKey, secretKey, mode string) *PayPalGateway {
 
 func (p *PayPalGateway) ProviderName() string { return "paypal" }
 
-func (p *PayPalGateway) SupportedCountries() []string {
-	return []string{
-		"US", "CA", "GB", "DE", "FR", "IT", "ES", "NL", "AU",
-		"SG", "MY", "TH", "PH", "ID", "IN",
-	}
+// WithBaseURL points the gateway at another PayPal host (tests).
+func (p *PayPalGateway) WithBaseURL(u string) *PayPalGateway {
+	p.baseURL = u
+	return p
 }
 
-// CreateIntent creates a PayPal order via POST /v2/checkout/orders.
-func (p *PayPalGateway) CreateIntent(ctx context.Context, in CreateIntentInput) (*Intent, error) {
-	token, err := p.ensureAccessToken(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("paypal: create intent: auth: %w", err)
-	}
+// SupportedCountries lists the store countries PayPal is offered in. India is
+// left out on purpose: PayPal stopped domestic payments for Indian merchants in
+// 2021. Keep in step with the payment_providers column (migration 000227).
+func (p *PayPalGateway) SupportedCountries() []string {
+	return []string{"AU", "CA", "DE", "ES", "FR", "GB", "IE", "IT", "NL", "NZ", "US"}
+}
 
-	orderBody := paypalOrderRequest{
-		Intent: "CAPTURE",
-		PurchaseUnits: []paypalPurchaseUnit{
-			{
-				ReferenceID: in.OrderID,
-				Description: in.Description,
-				Amount: paypalAmount{
-					CurrencyCode: strings.ToUpper(in.CurrencyCode),
-					Value:        in.Amount.StringFixed(2),
-				},
+// CreateIntent is not supported: a PayPal buyer approves on PayPal's own page,
+// which needs the return URLs only CreateCheckoutSession carries. Checkout
+// takes that path for every CheckoutGateway (checkout_ext.createPaymentIntent).
+func (p *PayPalGateway) CreateIntent(context.Context, CreateIntentInput) (*Intent, error) {
+	return nil, fmt.Errorf("paypal: checkout needs return URLs; use CreateCheckoutSession")
+}
+
+// CreateCheckoutSession creates a PayPal order the buyer approves on PayPal,
+// returning the approval URL. PayPal sends the buyer back to SuccessURL; the
+// order page then calls FetchOrderPayment, which captures the money.
+// custom_id carries our order id so every later lookup maps back to it.
+func (p *PayPalGateway) CreateCheckoutSession(ctx context.Context, in CreateCheckoutSessionInput) (*CheckoutSession, error) {
+	currency := strings.ToUpper(in.CurrencyCode)
+	experience := map[string]any{
+		"return_url":          in.SuccessURL,
+		"cancel_url":          in.CancelURL,
+		"user_action":         "PAY_NOW",
+		"shipping_preference": "NO_SHIPPING", // the address was taken at our checkout
+	}
+	source := map[string]any{"experience_context": experience}
+	if in.CustomerEmail != "" {
+		source["email_address"] = in.CustomerEmail
+	}
+	body := map[string]any{
+		"intent": "CAPTURE",
+		"purchase_units": []any{map[string]any{
+			"reference_id": in.ReferenceID,
+			"custom_id":    in.ReferenceID,
+			"description":  in.Description,
+			"amount": map[string]string{
+				"currency_code": currency,
+				"value":         in.Amount.StringFixed(currencyExponent(currency)),
 			},
-		},
-		Payer: &paypalPayer{
-			EmailAddress: in.CustomerEmail,
-		},
+		}},
+		"payment_source": map[string]any{"paypal": source},
 	}
-
-	payload, err := json.Marshal(orderBody)
-	if err != nil {
-		return nil, fmt.Errorf("paypal: create intent: marshal: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.baseURL+"/v2/checkout/orders", bytes.NewReader(payload))
-	if err != nil {
-		return nil, fmt.Errorf("paypal: create intent: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := p.client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("paypal: create intent: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("paypal: create intent: read body: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusCreated {
-		return nil, fmt.Errorf("paypal: create intent: status %d: %s", resp.StatusCode, body)
-	}
-
-	var result struct {
-		ID     string `json:"id"`
-		Status string `json:"status"`
-		Links  []struct {
+	var out struct {
+		ID    string `json:"id"`
+		Links []struct {
 			Href string `json:"href"`
 			Rel  string `json:"rel"`
 		} `json:"links"`
 	}
-	if err := json.Unmarshal(body, &result); err != nil {
-		return nil, fmt.Errorf("paypal: create intent: decode: %w", err)
+	if _, err := p.call(ctx, http.MethodPost, "/v2/checkout/orders", body, "order-"+in.ReferenceID, &out); err != nil {
+		return nil, fmt.Errorf("paypal: create order: %w", err)
 	}
-
-	// Extract the approval URL as the client token.
-	var approvalURL string
-	for _, link := range result.Links {
-		if link.Rel == "approve" {
-			approvalURL = link.Href
-			break
+	for _, l := range out.Links {
+		if l.Rel == "payer-action" || l.Rel == "approve" {
+			return &CheckoutSession{ID: out.ID, URL: l.Href}, nil
 		}
 	}
-
-	return &Intent{
-		ProviderIntentID: result.ID,
-		ClientToken:      approvalURL,
-		Status:           result.Status,
-	}, nil
+	return nil, fmt.Errorf("paypal: create order %s: no approval link", out.ID)
 }
 
-// CapturePayment captures a PayPal order via POST /v2/checkout/orders/:id/capture.
-func (p *PayPalGateway) CapturePayment(ctx context.Context, captureID string) (*Capture, error) {
-	token, err := p.ensureAccessToken(ctx)
+// FetchOrderPayment reads a PayPal order and, when the buyer has approved it,
+// captures it. It returns nil, nil while nothing has been captured. Capturing
+// is idempotent (PayPal-Request-Id), and a capture that lost a race with
+// another caller is resolved by reading the order back.
+func (p *PayPalGateway) FetchOrderPayment(ctx context.Context, paypalOrderID string) (*OrderPayment, error) {
+	path := "/v2/checkout/orders/" + url.PathEscape(paypalOrderID)
+	var ord paypalOrder
+	if _, err := p.call(ctx, http.MethodGet, path, nil, "", &ord); err != nil {
+		return nil, fmt.Errorf("paypal: get order: %w", err)
+	}
+	if ord.Status == "APPROVED" {
+		status, err := p.call(ctx, http.MethodPost, path+"/capture", nil, "capture-"+paypalOrderID, &ord)
+		// 422: another caller captured first. A success without the capture in
+		// it: PayPal sent its minimal reply. Either way, read the order back.
+		if status == http.StatusUnprocessableEntity || (err == nil && ord.payment() == nil) {
+			ord = paypalOrder{}
+			_, err = p.call(ctx, http.MethodGet, path, nil, "", &ord)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("paypal: capture order: %w", err)
+		}
+	}
+	return ord.payment(), nil
+}
+
+// CapturePayment captures an approved PayPal order by its order id.
+func (p *PayPalGateway) CapturePayment(ctx context.Context, paypalOrderID string) (*Capture, error) {
+	op, err := p.FetchOrderPayment(ctx, paypalOrderID)
 	if err != nil {
-		return nil, fmt.Errorf("paypal: capture payment: auth: %w", err)
+		return nil, err
 	}
-
-	endpoint := fmt.Sprintf("%s/v2/checkout/orders/%s/capture", p.baseURL, captureID)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, nil)
-	if err != nil {
-		return nil, fmt.Errorf("paypal: capture payment: %w", err)
+	if op == nil {
+		return nil, fmt.Errorf("paypal: order %s is not approved", paypalOrderID)
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := p.client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("paypal: capture payment: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("paypal: capture payment: read body: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusCreated {
-		return nil, fmt.Errorf("paypal: capture payment: status %d: %s", resp.StatusCode, body)
-	}
-
-	var result struct {
-		ID            string `json:"id"`
-		Status        string `json:"status"`
-		PurchaseUnits []struct {
-			Payments struct {
-				Captures []struct {
-					ID string `json:"id"`
-				} `json:"captures"`
-			} `json:"payments"`
-		} `json:"purchase_units"`
-		Payer struct {
-			PayerID string `json:"payer_id"`
-		} `json:"payer"`
-	}
-	if err := json.Unmarshal(body, &result); err != nil {
-		return nil, fmt.Errorf("paypal: capture payment: decode: %w", err)
-	}
-
-	return &Capture{
-		ProviderPaymentID: result.ID,
-		Status:            result.Status,
-		PaymentMethod:     "paypal",
-	}, nil
+	return &Capture{ProviderPaymentID: op.ProviderPaymentID, Status: op.Status, PaymentMethod: "paypal"}, nil
 }
 
 // RefundPayment refunds a captured payment via POST /v2/payments/captures/:id/refund.
@@ -265,122 +229,126 @@ func (p *PayPalGateway) RefundPayment(ctx context.Context, in RefundInput) (*Ref
 	}, nil
 }
 
-// VerifyWebhook verifies a PayPal webhook by calling the PayPal webhook
-// verification API endpoint. PayPal does not use a simple HMAC; instead
-// it requires calling POST /v1/notifications/verify-webhook-signature.
-func (p *PayPalGateway) VerifyWebhook(ctx context.Context, payload []byte, signature string) (*WebhookEvent, error) {
+// paypalOrderEvents are the webhook events that concern a payment, and where
+// each one keeps the PayPal order id.
+var paypalOrderEvents = map[string]bool{
+	"CHECKOUT.ORDER.APPROVED":   true, // resource is the order
+	"CHECKOUT.ORDER.COMPLETED":  true,
+	"PAYMENT.CAPTURE.COMPLETED": false, // resource is a capture
+	"PAYMENT.CAPTURE.PENDING":   false,
+	"PAYMENT.CAPTURE.DENIED":    false,
+	"PAYMENT.CAPTURE.DECLINED":  false,
+}
+
+// VerifyWebhook trusts nothing in the body but the event and order ids: it
+// reads the order back from PayPal with the store's own credentials (capturing
+// it if the buyer approved and nobody has yet) and builds the event from that.
+// A forged event can at worst make us ask PayPal about an order. This needs no
+// webhook id from the seller, so signature is unused.
+func (p *PayPalGateway) VerifyWebhook(ctx context.Context, payload []byte, _ string) (*WebhookEvent, error) {
+	var ev struct {
+		ID        string `json:"id"`
+		EventType string `json:"event_type"`
+		Resource  struct {
+			ID                string `json:"id"`
+			SupplementaryData struct {
+				RelatedIDs struct {
+					OrderID string `json:"order_id"`
+				} `json:"related_ids"`
+			} `json:"supplementary_data"`
+		} `json:"resource"`
+	}
+	if err := json.Unmarshal(payload, &ev); err != nil {
+		return nil, fmt.Errorf("paypal: webhook: decode: %w", err)
+	}
+	if ev.ID == "" {
+		return nil, fmt.Errorf("paypal: webhook: no event id")
+	}
+	isOrder, ok := paypalOrderEvents[ev.EventType]
+	if !ok {
+		// Refunds are recorded from the refund API's own reply.
+		return &WebhookEvent{ProviderEventID: ev.ID, EventType: ev.EventType, PaymentMethod: "paypal"}, nil
+	}
+	orderID := ev.Resource.SupplementaryData.RelatedIDs.OrderID
+	if isOrder {
+		orderID = ev.Resource.ID
+	}
+	if orderID == "" {
+		return nil, fmt.Errorf("paypal: webhook %s: no order id", ev.ID)
+	}
+	op, err := p.FetchOrderPayment(ctx, orderID)
+	if err != nil {
+		return nil, fmt.Errorf("paypal: webhook %s: %w", ev.ID, err)
+	}
+	if op == nil {
+		return &WebhookEvent{ProviderEventID: ev.ID, EventType: "payment.pending", PaymentMethod: "paypal"}, nil
+	}
+	return &WebhookEvent{
+		ProviderEventID:   ev.ID,
+		EventType:         op.Status,
+		OrderID:           op.ReferenceID,
+		ProviderPaymentID: op.ProviderPaymentID,
+		Amount:            op.Amount,
+		CurrencyCode:      op.CurrencyCode,
+		PaymentMethod:     "paypal",
+		RawPayload:        payload,
+	}, nil
+}
+
+// call sends a JSON request and decodes a 2xx reply into out. It returns the
+// HTTP status so callers can act on a specific refusal.
+func (p *PayPalGateway) call(ctx context.Context, method, path string, body any, requestID string, out any) (int, error) {
 	token, err := p.ensureAccessToken(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("paypal: verify webhook: auth: %w", err)
+		return 0, fmt.Errorf("auth: %w", err)
 	}
-
-	// Parse the raw event first to extract the webhook_id.
-	var rawEvent struct {
-		ID        string          `json:"id"`
-		EventType string          `json:"event_type"`
-		Resource  json.RawMessage `json:"resource"`
+	var reader io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return 0, err
+		}
+		reader = bytes.NewReader(b)
 	}
-	if err := json.Unmarshal(payload, &rawEvent); err != nil {
-		return nil, fmt.Errorf("paypal: verify webhook: decode event: %w", err)
-	}
-
-	// Build the verification request.
-	// The signature parameter is expected to be a JSON-encoded object with
-	// the header fields PayPal sent: transmission_id, transmission_time,
-	// cert_url, auth_algo, transmission_sig, and the webhook_id.
-	var sigHeaders paypalSignatureHeaders
-	if err := json.Unmarshal([]byte(signature), &sigHeaders); err != nil {
-		return nil, fmt.Errorf("paypal: verify webhook: decode signature headers: %w", err)
-	}
-
-	verifyBody := map[string]any{
-		"auth_algo":         sigHeaders.AuthAlgo,
-		"cert_url":          sigHeaders.CertURL,
-		"transmission_id":   sigHeaders.TransmissionID,
-		"transmission_sig":  sigHeaders.TransmissionSig,
-		"transmission_time": sigHeaders.TransmissionTime,
-		"webhook_id":        sigHeaders.WebhookID,
-		"webhook_event":     json.RawMessage(payload),
-	}
-
-	verifyPayload, err := json.Marshal(verifyBody)
+	req, err := http.NewRequestWithContext(ctx, method, p.baseURL+path, reader)
 	if err != nil {
-		return nil, fmt.Errorf("paypal: verify webhook: marshal verify: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		p.baseURL+"/v1/notifications/verify-webhook-signature",
-		bytes.NewReader(verifyPayload))
-	if err != nil {
-		return nil, fmt.Errorf("paypal: verify webhook: %w", err)
+		return 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
-
+	if requestID != "" {
+		req.Header.Set("PayPal-Request-Id", requestID)
+	}
+	req.Header.Set("Prefer", "return=representation")
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("paypal: verify webhook: %w", err)
+		return 0, err
 	}
 	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
+	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("paypal: verify webhook: read body: %w", err)
+		return resp.StatusCode, err
 	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("paypal: verify webhook: status %d: %s", resp.StatusCode, body)
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return resp.StatusCode, &GatewayError{Provider: "paypal", StatusCode: resp.StatusCode, Body: string(respBody)}
 	}
-
-	var verifyResult struct {
-		VerificationStatus string `json:"verification_status"`
+	if out != nil {
+		if err := json.Unmarshal(respBody, out); err != nil {
+			return resp.StatusCode, fmt.Errorf("decode: %w", err)
+		}
 	}
-	if err := json.Unmarshal(body, &verifyResult); err != nil {
-		return nil, fmt.Errorf("paypal: verify webhook: decode verify: %w", err)
+	return resp.StatusCode, nil
+}
+
+// CheckKeys asks PayPal for a token with the client id and secret. A 401
+// (wrong keys, or sandbox keys in live mode and vice versa) is ErrKeysRejected.
+func (p *PayPalGateway) CheckKeys(ctx context.Context) error {
+	_, err := p.ensureAccessToken(ctx)
+	var ge *GatewayError
+	if errors.As(err, &ge) && ge.StatusCode == http.StatusUnauthorized {
+		return ErrKeysRejected
 	}
-
-	if verifyResult.VerificationStatus != "SUCCESS" {
-		return nil, fmt.Errorf("paypal: verify webhook: verification failed: %s", verifyResult.VerificationStatus)
-	}
-
-	// Extract resource details.
-	var resource struct {
-		ID            string        `json:"id"`
-		Amount        *paypalAmount `json:"amount"`
-		PurchaseUnits []struct {
-			ReferenceID string       `json:"reference_id"`
-			Amount      paypalAmount `json:"amount"`
-		} `json:"purchase_units"`
-	}
-	_ = json.Unmarshal(rawEvent.Resource, &resource)
-
-	// WebhookEvent.Refund is deliberately left nil. A PayPal refund resource
-	// reports its own value but not the captured total it was taken from, so
-	// this parser cannot tell a partial refund from a full one. Nil means
-	// UNKNOWN — consumers that void value on a full refund must refuse to
-	// act rather than treat this as full. See RefundDetail's doc comment.
-	evt := &WebhookEvent{
-		ProviderEventID: rawEvent.ID,
-		EventType:       normalizePayPalEvent(rawEvent.EventType),
-		PaymentMethod:   "paypal",
-		RawPayload:      payload,
-	}
-
-	evt.ProviderPaymentID = resource.ID
-
-	if len(resource.PurchaseUnits) > 0 {
-		pu := resource.PurchaseUnits[0]
-		evt.OrderID = pu.ReferenceID
-		evt.CurrencyCode = pu.Amount.CurrencyCode
-		amt, _ := decimal.NewFromString(pu.Amount.Value)
-		evt.Amount = amt
-	} else if resource.Amount != nil {
-		evt.CurrencyCode = resource.Amount.CurrencyCode
-		amt, _ := decimal.NewFromString(resource.Amount.Value)
-		evt.Amount = amt
-	}
-
-	return evt, nil
+	return err
 }
 
 // ensureAccessToken returns a valid OAuth2 access token, refreshing if needed.
@@ -416,7 +384,7 @@ func (p *PayPalGateway) ensureAccessToken(ctx context.Context) (string, error) {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("paypal: get token: status %d: %s", resp.StatusCode, body)
+		return "", fmt.Errorf("paypal: get token: %w", &GatewayError{Provider: "paypal", StatusCode: resp.StatusCode, Body: string(body)})
 	}
 
 	var tokenResp struct {
@@ -434,50 +402,53 @@ func (p *PayPalGateway) ensureAccessToken(ctx context.Context) (string, error) {
 	return p.accessToken, nil
 }
 
-func normalizePayPalEvent(eventType string) string {
-	switch eventType {
-	case "CHECKOUT.ORDER.APPROVED", "PAYMENT.CAPTURE.COMPLETED":
-		return "payment.succeeded"
-	case "PAYMENT.CAPTURE.DENIED":
-		return "payment.failed"
-	case "PAYMENT.CAPTURE.REFUNDED":
-		return "refund.succeeded"
-	default:
-		return eventType
+// paypalOrder is the part of an Orders v2 order we read.
+type paypalOrder struct {
+	ID            string `json:"id"`
+	Status        string `json:"status"`
+	PurchaseUnits []struct {
+		ReferenceID string `json:"reference_id"`
+		CustomID    string `json:"custom_id"`
+		Payments    struct {
+			Captures []struct {
+				ID     string       `json:"id"`
+				Status string       `json:"status"`
+				Amount paypalAmount `json:"amount"`
+			} `json:"captures"`
+		} `json:"payments"`
+	} `json:"purchase_units"`
+}
+
+// payment reports the order's capture, or nil when there is none yet.
+func (o paypalOrder) payment() *OrderPayment {
+	if len(o.PurchaseUnits) == 0 || len(o.PurchaseUnits[0].Payments.Captures) == 0 {
+		return nil
 	}
-}
-
-// PayPal request/response types.
-
-type paypalOrderRequest struct {
-	Intent        string               `json:"intent"`
-	PurchaseUnits []paypalPurchaseUnit `json:"purchase_units"`
-	Payer         *paypalPayer         `json:"payer,omitempty"`
-}
-
-type paypalPurchaseUnit struct {
-	ReferenceID string       `json:"reference_id"`
-	Description string       `json:"description"`
-	Amount      paypalAmount `json:"amount"`
+	pu := o.PurchaseUnits[0]
+	c := pu.Payments.Captures[0]
+	status := "payment.failed"
+	switch c.Status {
+	case "COMPLETED":
+		status = "payment.succeeded"
+	case "PENDING":
+		status = "payment.pending"
+	}
+	ref := pu.CustomID
+	if ref == "" {
+		ref = pu.ReferenceID
+	}
+	amt, _ := decimal.NewFromString(c.Amount.Value)
+	return &OrderPayment{
+		ProviderPaymentID: c.ID,
+		ReferenceID:       ref,
+		Status:            status,
+		PaymentMethod:     "paypal",
+		Amount:            amt,
+		CurrencyCode:      c.Amount.CurrencyCode,
+	}
 }
 
 type paypalAmount struct {
 	CurrencyCode string `json:"currency_code"`
 	Value        string `json:"value"`
-}
-
-type paypalPayer struct {
-	EmailAddress string `json:"email_address"`
-}
-
-// paypalSignatureHeaders contains the header fields PayPal sends with webhooks
-// that are needed for verification. The caller is expected to JSON-encode these
-// and pass them as the signature string.
-type paypalSignatureHeaders struct {
-	AuthAlgo         string `json:"auth_algo"`
-	CertURL          string `json:"cert_url"`
-	TransmissionID   string `json:"transmission_id"`
-	TransmissionSig  string `json:"transmission_sig"`
-	TransmissionTime string `json:"transmission_time"`
-	WebhookID        string `json:"webhook_id"`
 }

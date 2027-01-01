@@ -598,6 +598,25 @@ export async function fetchOrder(
   }
 }
 
+/**
+ * Server only. Asks marketplace-api to confirm an order's payment after the
+ * buyer returns from a hosted payment page: for PayPal this captures the
+ * approved payment. Best effort — the webhook is the backstop — so it never
+ * throws and the order page renders either way.
+ */
+export async function confirmOrderPayment(storeSlug: string, orderId: string): Promise<void> {
+  try {
+    await fetch(`${storeUrl(storeSlug)}/orders/${encodeURIComponent(orderId)}/confirm-payment`, {
+      method: "POST",
+      headers: commonHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000), // the page waits on this; PayPal can be slow
+    });
+  } catch {
+    // The webhook records the payment if this call does not.
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────
 // Marketing M2: Gift Card balance check
 // ─────────────────────────────────────────────────────────────────────────

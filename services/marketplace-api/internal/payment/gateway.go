@@ -53,10 +53,13 @@ type OrderStatusGateway interface {
 // uses, so a confirm handler and a webhook handler can share one code path.
 type OrderPayment struct {
 	ProviderPaymentID string
-	Status            string // "payment.succeeded" | "payment.failed" | "payment.pending"
-	PaymentMethod     string
-	Amount            decimal.Decimal
-	CurrencyCode      string
+	// ReferenceID is our own order id as the provider stored it, for a
+	// provider whose order id is its own (PayPal's custom_id).
+	ReferenceID   string
+	Status        string // "payment.succeeded" | "payment.failed" | "payment.pending"
+	PaymentMethod string
+	Amount        decimal.Decimal
+	CurrencyCode  string
 }
 
 // CreateCheckoutSessionInput describes a hosted checkout session.

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchOrderingStatus, isAccountBlocked, isNotAcceptingOrders, isOutOfStock, submitCheckout } from "./checkout-api";
+import { confirmOrderPayment, fetchOrderingStatus, isAccountBlocked, isNotAcceptingOrders, isOutOfStock, submitCheckout } from "./checkout-api";
 
 // #232 — a sold-out line must be distinguishable from a site fault.
 //
@@ -121,5 +121,20 @@ describe("fetchOrderingStatus", () => {
   it("fails open when the request itself fails", async () => {
     globalThis.fetch = vi.fn().mockRejectedValue(new Error("offline")) as unknown as typeof fetch;
     expect(await fetchOrderingStatus("store")).toBe(true);
+  });
+});
+
+describe("confirmOrderPayment", () => {
+  it("asks the API to confirm the order's payment", async () => {
+    mockFetch(200, { status: "payment.succeeded" });
+    await confirmOrderPayment("aus-store", "ord-1");
+    const [url, init] = vi.mocked(globalThis.fetch).mock.calls[0]!;
+    expect(url).toMatch(/\/api\/v1\/storefront\/stores\/aus-store\/orders\/ord-1\/confirm-payment$/);
+    expect(init?.method).toBe("POST");
+  });
+
+  it("never throws, so the order page still renders", async () => {
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error("down")) as unknown as typeof fetch;
+    await expect(confirmOrderPayment("aus-store", "ord-1")).resolves.toBeUndefined();
   });
 });

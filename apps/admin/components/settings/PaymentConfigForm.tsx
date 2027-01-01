@@ -59,6 +59,7 @@ export function PaymentConfigForm({
   const [pending, startTransition] = useTransition();
 
   const isRazorpay = provider.toLowerCase() === "razorpay";
+  const isPayPal = provider.toLowerCase() === "paypal";
   // Shown as the seller types; the server re-checks and also asks Razorpay.
   const keyIdProblem = isRazorpay && apiKey.trim() ? checkRazorpayKeyId(apiKey, mode) : null;
   const keySecretProblem = isRazorpay ? checkRazorpayKeySecret(secretKey) : null;
@@ -125,7 +126,7 @@ export function PaymentConfigForm({
         </FieldGroup>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2">
-          <FieldGroup label={isRazorpay ? "Key ID" : "API key"} htmlFor={`${provider}-api-key`}>
+          <FieldGroup label={isRazorpay ? "Key ID" : isPayPal ? "Client ID" : "API key"} htmlFor={`${provider}-api-key`}>
             <input
               id={`${provider}-api-key`}
               type="password"
@@ -146,7 +147,7 @@ export function PaymentConfigForm({
             )}
           </FieldGroup>
 
-          <FieldGroup label={isRazorpay ? "Key Secret" : "Secret key"} htmlFor={`${provider}-secret-key`}>
+          <FieldGroup label={isRazorpay ? "Key Secret" : isPayPal ? "Client secret" : "Secret key"} htmlFor={`${provider}-secret-key`}>
             <input
               id={`${provider}-secret-key`}
               type="password"
@@ -184,6 +185,9 @@ export function PaymentConfigForm({
       </PanelSection>
       <PanelSection title="Webhook" hint="So paid orders are recorded even if the shopper closes the page.">
         {isRazorpay && webhookUrl && <RazorpayGuide webhookUrl={webhookUrl} part="webhook" />}
+      {isPayPal ? (
+        <PayPalWebhookSteps webhookUrl={webhookUrl} />
+      ) : (
       <FieldGroup
         label="Webhook signing secret"
         htmlFor={`${provider}-webhook-secret`}
@@ -206,6 +210,7 @@ export function PaymentConfigForm({
           {webhookSecretHelpText(provider, hasWebhookSecret)}
         </p>
       </FieldGroup>
+      )}
 
       </PanelSection>
       <PanelSection title="At checkout" hint="What shoppers see.">
@@ -298,8 +303,6 @@ function webhookSecretPlaceholder(provider: string): string {
       return "whsec_...";
     case "razorpay":
       return "Razorpay webhook secret";
-    case "paypal":
-      return "PayPal webhook ID / secret";
     default:
       return "Webhook signing secret";
   }
@@ -322,4 +325,23 @@ function webhookSecretHelpText(
     return "Paste the secret you chose when you added the webhook in Razorpay (step 5 above).";
   }
   return "Optional. When set, this secret is used for webhook signature verification instead of the API secret.";
+}
+
+// PayPal needs no webhook secret: mark8ly checks every event by asking PayPal
+// about the order, so the seller only adds the URL.
+function PayPalWebhookSteps({ webhookUrl }: { webhookUrl?: string }) {
+  return (
+    <div className="space-y-2 text-sm text-[color:var(--ink-900)]/70">
+      <p>
+        In the PayPal developer dashboard, open this app, go to Webhooks and add this URL with
+        the events <code className="font-mono text-xs">Checkout order approved</code> and{" "}
+        <code className="font-mono text-xs">Payment capture completed</code>. There is no secret to copy.
+      </p>
+      {webhookUrl && (
+        <code className="block break-all rounded bg-[color:var(--ink-900)]/5 px-2 py-1 font-mono text-xs text-[color:var(--ink-900)]">
+          {webhookUrl}
+        </code>
+      )}
+    </div>
+  );
 }

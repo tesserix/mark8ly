@@ -435,3 +435,54 @@ func TestIntegration_TaxJarUpsert_FirstSaveStoresRow(t *testing.T) {
 		t.Fatalf("row = %+v, want one active live row", row)
 	}
 }
+
+func fakePayPalToken(t *testing.T, status int) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"access_token":"t","expires_in":3600}`))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+const goodPayPalBody = `{"api_key":"client-id","secret_key":"client-secret","mode":"test","is_active":true}`
+
+func TestIntegration_PaymentUpsert_PayPalKeysCheckedBeforeSaving(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		code   int
+		error  string
+		rows   int64
+	}{
+		{"accepted", http.StatusOK, http.StatusOK, "", 1},
+		{"rejected", http.StatusUnauthorized, http.StatusBadRequest, "keys_rejected", 0},
+		{"unreachable", http.StatusServiceUnavailable, http.StatusBadGateway, "provider_unavailable", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := testdb.NewDB(t, "payment_gateway_configs", "stores")
+			h := newPaymentHandler(t, db, carriersecrets.NewFakeStore(crypto.NewNoopEncryptor())).WithPayPalBaseURL(fakePayPalToken(t, tc.status).URL)
+			e, storeID, _ := paymentRouterIn(t, db, h, "AU", "AUD")
+
+			w := doPaymentJSON(t, e, http.MethodPut, "/admin/stores/"+storeID+"/settings/payments/paypal", goodPayPalBody)
+			if w.Code != tc.code || (tc.error != "" && !strings.Contains(w.Body.String(), `"error":"`+tc.error+`"`)) {
+				t.Fatalf("got %d %s, want %d %s", w.Code, w.Body, tc.code, tc.error)
+			}
+			if n := countPaymentRows(t, db, storeID); n != tc.rows {
+				t.Fatalf("%d rows stored, want %d", n, tc.rows)
+			}
+		})
+	}
+}
+
+// India is left out of PayPal: it stopped domestic payments there in 2021.
+func TestIntegration_PaymentUpsert_PayPalNotOfferedInIndia(t *testing.T) {
+	db := testdb.NewDB(t, "payment_gateway_configs", "stores")
+	h := newPaymentHandler(t, db, carriersecrets.NewFakeStore(crypto.NewNoopEncryptor())).WithPayPalBaseURL(fakePayPalToken(t, http.StatusOK).URL)
+	e, storeID, _ := paymentRouter(t, db, h)
+
+	if w := doPaymentJSON(t, e, http.MethodPut, "/admin/stores/"+storeID+"/settings/payments/paypal", goodPayPalBody); w.Code != http.StatusBadRequest {
+		t.Fatalf("got %d %s, want 400", w.Code, w.Body)
+	}
+}

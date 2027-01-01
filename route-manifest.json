@@ -550,6 +550,7 @@
         "POST /api/v1/storefront/stores/:storeSlug/loyalty/enroll",
         "POST /api/v1/storefront/stores/:storeSlug/loyalty/redeem",
         "POST /api/v1/storefront/stores/:storeSlug/orders/:id/cancel",
+        "POST /api/v1/storefront/stores/:storeSlug/orders/:id/confirm-payment",
         "POST /api/v1/storefront/stores/:storeSlug/orders/:id/returns",
         "POST /api/v1/storefront/stores/:storeSlug/orders/:id/verify-payment",
         "POST /api/v1/storefront/stores/:storeSlug/personalisation/previews",

@@ -199,6 +199,10 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 		if deps.WebhookHandler != nil {
 			group.POST("/orders/:id/verify-payment",
 				deps.WebhookHandler.HandleVerifyPayment)
+			// Buyer back from a hosted page (PayPal): ask the provider whether
+			// the order is paid, capturing it if approved.
+			group.POST("/orders/:id/confirm-payment",
+				deps.WebhookHandler.HandleConfirmPayment)
 		}
 
 		// Coupon validation — Marketing M1.

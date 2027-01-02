@@ -27,6 +27,8 @@ type fakeSquare struct {
 	lastLink  map[string]any
 	lastRef   map[string]any
 	refundErr int
+	badEmail  bool // reject any pre-filled buyer email, as Square does for reserved domains
+	links     int
 }
 
 func newFakeSquare(t *testing.T) (*fakeSquare, *httptest.Server) {
@@ -58,6 +60,12 @@ func (f *fakeSquare) serve(w http.ResponseWriter, r *http.Request) {
 		}})
 	case r.Method == http.MethodPost && r.URL.Path == "/v2/online-checkout/payment-links":
 		f.lastLink = body
+		f.links++
+		if _, ok := body["pre_populated_data"]; ok && f.badEmail {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"errors":[{"category":"INVALID_REQUEST_ERROR","code":"INVALID_EMAIL_ADDRESS","field":"pre_populated_data.buyer_email"}]}`)
+			return
+		}
 		reply(map[string]any{"payment_link": map[string]any{
 			"id": "PL1", "url": "https://sandbox.square.link/u/abc", "order_id": "SQORDER1",
 		}})
@@ -129,6 +137,27 @@ func TestSquareCheckout_PaymentLinkCarriesOrderRefAndReturnURL(t *testing.T) {
 	}
 	if f.lastLink["idempotency_key"] != "order-11111111-1111-1111-1111-111111111111" {
 		t.Errorf("idempotency_key = %v", f.lastLink["idempotency_key"])
+	}
+}
+
+func TestSquareCheckout_RejectedEmailRetriesWithoutPrefill(t *testing.T) {
+	f, srv := newFakeSquare(t)
+	f.badEmail = true
+	s, err := squareFor(srv).CreateCheckoutSession(context.Background(), CreateCheckoutSessionInput{
+		ReferenceID: "22222222-2222-2222-2222-222222222222", Amount: decimal.RequireFromString("10"),
+		CurrencyCode: "AUD", CustomerEmail: "buyer@example.com", SuccessURL: "https://shop.example.test/done",
+	})
+	if err != nil {
+		t.Fatalf("checkout failed on a rejected pre-fill email: %v", err)
+	}
+	if s.ID != "SQORDER1" || f.links != 2 {
+		t.Fatalf("session = %+v after %d link calls, want a link on the 2nd call", s, f.links)
+	}
+	if _, ok := f.lastLink["pre_populated_data"]; ok {
+		t.Errorf("retry still pre-fills the email: %v", f.lastLink["pre_populated_data"])
+	}
+	if f.lastLink["idempotency_key"] == "order-22222222-2222-2222-2222-222222222222" {
+		t.Errorf("retry reused the first request's idempotency key with a different body")
 	}
 }
 

@@ -360,7 +360,9 @@ func (h *PaymentSettingsHandler) revokeSquare(ctx context.Context, storeID, merc
 // tenant and overwritten in place; a fresh one per write means a write that
 // loses a race, or a connect that fails, never touches the tokens in use, and
 // the row's reference changes on every write, so a compare-and-swap on it works.
-func squareSlot(field, storeID string) string { return field + "_" + storeID + "_" + uuid.NewString()[:8] }
+func squareSlot(field, storeID string) string {
+	return field + "_" + storeID + "_" + uuid.NewString()[:8]
+}
 
 // destroyReplaced deletes each old reference that the row no longer uses. A
 // store may hand back the same reference for a rewritten slot; that one stays.

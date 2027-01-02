@@ -245,6 +245,22 @@ func TestSquareVerifyWebhook_ReadsPaymentBack(t *testing.T) {
 	}
 }
 
+// A payment still clearing must carry our order id, so the unpaid-order sweep
+// can see it is processing and leave the order alone.
+func TestSquareVerifyWebhook_ClearingPaymentKeepsOrder(t *testing.T) {
+	f, srv := newFakeSquare(t)
+	f.paidOrder("SQ3", "our-3", "PAY3", "APPROVED", 4250, "AUD")
+	body := `{"event_id":"EV3","type":"payment.updated","merchant_id":"M1",
+	  "data":{"type":"payment","id":"PAY3","object":{"payment":{"id":"PAY3","order_id":"SQ3"}}}}`
+	evt, err := squareFor(srv).VerifyWebhook(context.Background(), []byte(body), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if evt.EventType != "payment.pending" || evt.OrderID != "our-3" {
+		t.Errorf("event = %+v, want payment.pending for our-3", evt)
+	}
+}
+
 func TestSquareMainLocation_RejectedToken(t *testing.T) {
 	_, srv := newFakeSquare(t)
 	_, err := NewSquareGateway("wrong", "test").WithBaseURL(srv.URL).MainLocation(context.Background())

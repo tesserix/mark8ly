@@ -299,7 +299,7 @@ func (s *SquareGateway) VerifyWebhook(ctx context.Context, payload []byte, _ str
 	if err != nil {
 		return nil, fmt.Errorf("square: webhook %s: %w", ev.EventID, err)
 	}
-	if op == nil || op.Status == "payment.pending" {
+	if op == nil {
 		return &WebhookEvent{ProviderEventID: ev.EventID, EventType: "payment.pending", PaymentMethod: "square"}, nil
 	}
 	return &WebhookEvent{

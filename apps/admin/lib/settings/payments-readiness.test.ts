@@ -28,6 +28,11 @@ describe("paymentReadinessFor", () => {
     expect(codes({ ...healthy, webhook_secret: "", connection: "connect" })).toEqual([]);
   });
 
+  // PayPal events are checked by asking PayPal about the order; there is no secret.
+  it("does not ask PayPal for a webhook secret", () => {
+    expect(codes({ ...healthy, provider: "paypal", webhook_secret: "" })).toEqual([]);
+  });
+
   it("reports an inactive gateway", () => {
     expect(codes({ ...healthy, is_active: false })).toEqual(["inactive"]);
   });

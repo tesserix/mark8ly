@@ -56,8 +56,9 @@ export function paymentReadinessFor(
     });
   }
 
-  // One-click Stripe is notified through the platform's Connect webhook.
-  if (cfg.connection !== "connect" && !cfg.webhook_secret?.trim()) {
+  // One-click Stripe is notified through the platform's Connect webhook; PayPal
+  // events are checked by asking PayPal about the order, so neither has a secret.
+  if (cfg.connection !== "connect" && cfg.provider !== "paypal" && !cfg.webhook_secret?.trim()) {
     blockers.push({
       code: "no_webhook_secret",
       message:

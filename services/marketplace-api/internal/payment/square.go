@@ -149,7 +149,16 @@ func (s *SquareGateway) CreateCheckoutSession(ctx context.Context, in CreateChec
 			OrderID string `json:"order_id"`
 		} `json:"payment_link"`
 	}
-	if _, err := s.call(ctx, http.MethodPost, "/v2/online-checkout/payment-links", body, &out); err != nil {
+	_, err = s.call(ctx, http.MethodPost, "/v2/online-checkout/payment-links", body, &out)
+	var ge *GatewayError
+	if errors.As(err, &ge) && ge.StatusCode == http.StatusBadRequest && strings.Contains(ge.Body, "INVALID_EMAIL_ADDRESS") && body["pre_populated_data"] != nil {
+		// The email only pre-fills Square's page; Square refuses some valid ones
+		// (reserved domains), so the buyer types it there instead. New key: new body.
+		delete(body, "pre_populated_data")
+		body["idempotency_key"] = "order-" + in.ReferenceID + "-noemail"
+		_, err = s.call(ctx, http.MethodPost, "/v2/online-checkout/payment-links", body, &out)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("square: create payment link: %w", err)
 	}
 	if out.PaymentLink.URL == "" || out.PaymentLink.OrderID == "" {

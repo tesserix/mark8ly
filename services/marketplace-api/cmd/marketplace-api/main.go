@@ -2872,6 +2872,16 @@ func main() {
 				return err
 			})
 		}
+		// Online orders left unpaid (buyer abandoned the payment page) give
+		// their stock back; see order.UnpaidCancelAfter for the window.
+		unpaidOrders := order.NewService(conn, order.NewRepository(), outbox.NewRepository(conn))
+		addSweep("*/15 * * * *", "unpaid order sweep", func(ctx context.Context) error {
+			n, err := unpaidOrders.CancelUnpaid(ctx, order.UnpaidCancelAfter, 200)
+			if n > 0 {
+				log.Info("unpaid order sweep done", "cancelled", n)
+			}
+			return err
+		})
 		addSweep("17 * * * *", "stock-hold sweep", func(ctx context.Context) error {
 			_, err := stockhold.NewRepository().Sweep(ctx, conn, 500)
 			return err

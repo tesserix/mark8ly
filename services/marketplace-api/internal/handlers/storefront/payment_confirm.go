@@ -120,6 +120,8 @@ func (h *WebhookHandler) confirmWith(c *gin.Context, gw payment.Gateway, orderID
 		h.handlePaymentSucceeded(ctx, provider, evt)
 	case "payment.failed":
 		h.handlePaymentFailed(ctx, provider, evt)
+	case "payment.pending":
+		h.handlePaymentProcessing(ctx, provider, evt)
 	}
 	c.JSON(http.StatusOK, gin.H{"status": op.Status})
 }

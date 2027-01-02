@@ -17,3 +17,19 @@ func TestStripeConnectEnabledNeedsAllThree(t *testing.T) {
 		}
 	}
 }
+
+func TestSquareConnectEnabledNeedsAllThree(t *testing.T) {
+	full := Config{SquareAppID: "sandbox-sq0idb-x", SquareAppSecret: "s", SquareWebhookSignatureKey: "k"}
+	if !full.SquareConnectEnabled() {
+		t.Fatal("all three set: want enabled")
+	}
+	for _, c := range []Config{
+		{SquareAppSecret: "s", SquareWebhookSignatureKey: "k"},
+		{SquareAppID: "a", SquareWebhookSignatureKey: "k"},
+		{SquareAppID: "a", SquareAppSecret: "s"},
+	} {
+		if c.SquareConnectEnabled() {
+			t.Errorf("%+v: want disabled", c)
+		}
+	}
+}

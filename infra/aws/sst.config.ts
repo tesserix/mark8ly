@@ -34,6 +34,10 @@ const ALERTS_FALLBACK_EMAIL = "alerts@mark8ly.com";
 // Turn on only after /mark8ly/<stage>/stripe/connect-{secret-key,client-id,
 // webhook-secret} exist in that account's SSM, or the API cannot start.
 const STRIPE_CONNECT: Record<string, boolean> = { development: true, production: true };
+// Connect with Square per stage: sellers connect their own Square account by OAuth.
+// Turn on only after /mark8ly/<stage>/square/{app-id,app-secret,webhook-signature-key}
+// exist in that account's SSM, or the API cannot start. A sandbox app on development.
+const SQUARE_CONNECT: Record<string, boolean> = { development: true, production: false };
 // Sentry error reporting per stage. Turn on only after the owner creates, in that account's
 // Secrets Manager, /mark8ly/<stage>/sentry/marketplace-api-dsn and /mark8ly/<stage>/sentry/web-dsn
 // (docs/runbooks/sentry.md): a missing secret fails the deploy. Off, nothing reports.
@@ -359,6 +363,13 @@ export default $config({
             STRIPE_CONNECT_SECRET_KEY: "stripe/connect-secret-key",
             STRIPE_CONNECT_CLIENT_ID: "stripe/connect-client-id",
             STRIPE_CONNECT_WEBHOOK_SECRET: "stripe/connect-webhook-secret",
+          }
+        : {}),
+      ...(SQUARE_CONNECT[stage]
+        ? {
+            SQUARE_APP_ID: "square/app-id",
+            SQUARE_APP_SECRET: "square/app-secret",
+            SQUARE_WEBHOOK_SIGNATURE_KEY: "square/webhook-signature-key",
           }
         : {}),
       // Copied unchanged from OpenBao (homechef/homechef-api/fe3dr-resend-api-key, shared).
@@ -1445,6 +1456,7 @@ export default $config({
             // Shows "Connect with Stripe" in Settings → Payments (read at request time).
             ...(station ? { STRIPE_KEY_MODE: station.stripe.mode } : {}),
             STRIPE_CONNECT_ENABLED: STRIPE_CONNECT[stage] ? "true" : "false",
+            SQUARE_CONNECT_ENABLED: SQUARE_CONNECT[stage] ? "true" : "false",
             // admin.<base>/.well-known/assetlinks.json: verifies the app's Android App Links.
             ANDROID_ADMIN_CERT_SHA256: androidAdminCerts.join(","),
             ...sessionCookie,

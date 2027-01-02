@@ -35,6 +35,8 @@ export interface PaymentConfig {
   connection?: "connect" | "keys";
   /** The connected Stripe account (acct_…), when connection is "connect". */
   stripe_account_id?: string;
+  /** The connected Square account (merchant id), when connection is "connect". */
+  square_merchant_id?: string;
   mode: "test" | "live";
   is_active: boolean;
   created_at: string;
@@ -496,6 +498,53 @@ export async function disconnectStripe(
   session: SessionHeaders,
 ): Promise<MutationResult<true>> {
   const res = await fetch(settingsUrl(storeId, "stripe-connect"), {
+    method: "DELETE",
+    cache: "no-store",
+    headers: commonHeaders(session),
+  });
+  if (res.status === 204 || res.ok) return { ok: true, data: true };
+  return { ok: false, error: await parseMutationError(res) };
+}
+
+/** Starts Connect with Square: returns the Square URL to send the seller to. */
+export async function startSquareConnect(
+  storeId: string,
+  session: SessionHeaders,
+): Promise<MutationResult<string>> {
+  const res = await fetch(settingsUrl(storeId, "square-connect"), {
+    method: "POST",
+    cache: "no-store",
+    headers: commonHeaders(session),
+  });
+  if (!res.ok) return { ok: false, error: await parseMutationError(res) };
+  const body = (await res.json()) as { url: string };
+  return { ok: true, data: body.url };
+}
+
+/** Finishes Connect with Square with the code and state Square returned. */
+export async function completeSquareConnect(
+  storeId: string,
+  code: string,
+  state: string,
+  session: SessionHeaders,
+): Promise<MutationResult<PaymentConfig>> {
+  const res = await fetch(settingsUrl(storeId, "square-connect/complete"), {
+    method: "POST",
+    cache: "no-store",
+    headers: commonHeaders(session),
+    body: JSON.stringify({ code, state }),
+  });
+  if (!res.ok) return { ok: false, error: await parseMutationError(res) };
+  const body = (await res.json()) as { data: PaymentConfig };
+  return { ok: true, data: body.data };
+}
+
+/** Disconnects Square, revoking Mark8ly's access in Square too. */
+export async function disconnectSquare(
+  storeId: string,
+  session: SessionHeaders,
+): Promise<MutationResult<true>> {
+  const res = await fetch(settingsUrl(storeId, "square-connect"), {
     method: "DELETE",
     cache: "no-store",
     headers: commonHeaders(session),

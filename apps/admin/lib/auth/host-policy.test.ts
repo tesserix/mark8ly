@@ -108,6 +108,7 @@ describe("isCanonicalAllowedPath", () => {
     expect(isCanonicalAllowedPath("/webhooks/stripe-billing")).toBe(true);
     // Stripe Connect sends sellers back here; it needs one fixed redirect URI.
     expect(isCanonicalAllowedPath("/payments/stripe/callback")).toBe(true);
+    expect(isCanonicalAllowedPath("/payments/square/callback")).toBe(true);
     expect(isCanonicalAllowedPath("/payments")).toBe(false);
     expect(isCanonicalAllowedPath("/api/health")).toBe(true);
     expect(isCanonicalAllowedPath("/_next/static/chunks/main.js")).toBe(true);

@@ -101,6 +101,7 @@ const CANONICAL_ALLOWED_PREFIXES: string[] = [
   "/pricing",
   "/webhooks",
   "/payments/stripe/callback",
+  "/payments/square/callback",
   "/api/health",
   "/_next",
   "/favicon",

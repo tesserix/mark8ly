@@ -162,11 +162,15 @@ type PaymentGatewayConfig struct {
 	WebhookSecretEncrypted string    `gorm:"column:webhook_secret_encrypted;type:text"`
 	// StripeAccountID is the seller's connected Stripe account (Connect);
 	// such a row has no keys of its own.
-	StripeAccountID *string   `gorm:"column:stripe_account_id;type:varchar(64)"`
-	Mode            string    `gorm:"column:mode;type:varchar(10);not null;default:test"`
-	IsActive        bool      `gorm:"column:is_active;type:boolean;not null;default:false"`
-	CreatedAt       time.Time `gorm:"column:created_at;not null;default:now()"`
-	UpdatedAt       time.Time `gorm:"column:updated_at;not null;default:now()"`
+	StripeAccountID *string `gorm:"column:stripe_account_id;type:varchar(64)"`
+	// SquareMerchantID is the seller's Square account (Connect with Square);
+	// the row keeps that seller's OAuth access and refresh tokens as its keys.
+	SquareMerchantID *string    `gorm:"column:square_merchant_id;type:varchar(64)"`
+	TokenRefreshedAt *time.Time `gorm:"column:token_refreshed_at"`
+	Mode             string     `gorm:"column:mode;type:varchar(10);not null;default:test"`
+	IsActive         bool       `gorm:"column:is_active;type:boolean;not null;default:false"`
+	CreatedAt        time.Time  `gorm:"column:created_at;not null;default:now()"`
+	UpdatedAt        time.Time  `gorm:"column:updated_at;not null;default:now()"`
 }
 
 func (PaymentGatewayConfig) TableName() string { return "payment_gateway_configs" }
@@ -197,6 +201,8 @@ type PaymentSettingsHandler struct {
 	paypalBaseURL   string
 	// connect configures Stripe Connect (stripe_connect.go); zero is off.
 	connect StripeConnectConfig
+	// square configures Connect with Square (square_connect.go); zero is off.
+	square SquareConnectConfig
 	// ownerMail and adminURL back alertOwner (payment_owner_alert.go).
 	ownerMail email.Client
 	adminURL  string
@@ -303,10 +309,12 @@ type paymentConfigResponse struct {
 	Connection string `json:"connection"`
 	// StripeAccountID is the connected account (acct_…); not secret.
 	StripeAccountID string `json:"stripe_account_id,omitempty"`
-	Mode            string `json:"mode"`
-	IsActive        bool   `json:"is_active"`
-	CreatedAt       string `json:"created_at"`
-	UpdatedAt       string `json:"updated_at"`
+	// SquareMerchantID is the connected Square account; not secret.
+	SquareMerchantID string `json:"square_merchant_id,omitempty"`
+	Mode             string `json:"mode"`
+	IsActive         bool   `json:"is_active"`
+	CreatedAt        string `json:"created_at"`
+	UpdatedAt        string `json:"updated_at"`
 }
 
 // toPaymentResponse serializes a row for the wire. When the handler
@@ -315,17 +323,18 @@ type paymentConfigResponse struct {
 // fall back to the Encryptor-based masker.
 func (h *PaymentSettingsHandler) toPaymentResponse(ctx context.Context, cfg PaymentGatewayConfig) paymentConfigResponse {
 	return paymentConfigResponse{
-		ID:              cfg.ID.String(),
-		Provider:        cfg.Provider,
-		APIKey:          h.maskKeyField(ctx, cfg.APIKeyEncrypted),
-		SecretKey:       h.maskKeyField(ctx, cfg.SecretKeyEncrypted),
-		WebhookSecret:   h.maskKeyField(ctx, cfg.WebhookSecretEncrypted),
-		Connection:      connectionOf(cfg),
-		StripeAccountID: derefStringPtr(cfg.StripeAccountID),
-		Mode:            cfg.Mode,
-		IsActive:        cfg.IsActive,
-		CreatedAt:       cfg.CreatedAt.Format(time.RFC3339),
-		UpdatedAt:       cfg.UpdatedAt.Format(time.RFC3339),
+		ID:               cfg.ID.String(),
+		Provider:         cfg.Provider,
+		APIKey:           h.maskKeyField(ctx, cfg.APIKeyEncrypted),
+		SecretKey:        h.maskKeyField(ctx, cfg.SecretKeyEncrypted),
+		WebhookSecret:    h.maskKeyField(ctx, cfg.WebhookSecretEncrypted),
+		Connection:       connectionOf(cfg),
+		StripeAccountID:  derefStringPtr(cfg.StripeAccountID),
+		SquareMerchantID: derefStringPtr(cfg.SquareMerchantID),
+		Mode:             cfg.Mode,
+		IsActive:         cfg.IsActive,
+		CreatedAt:        cfg.CreatedAt.Format(time.RFC3339),
+		UpdatedAt:        cfg.UpdatedAt.Format(time.RFC3339),
 	}
 }
 
@@ -423,6 +432,11 @@ func (h *PaymentSettingsHandler) Upsert(c *gin.Context) {
 			"error":   "validation_failed",
 			"message": "provider " + provider + " is not supported for country " + store.CountryCode,
 		})
+		return
+	}
+
+	if provider == "square" {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "validation_failed", "message": "Square is connected by signing in to Square. Use Connect with Square on the Square card."})
 		return
 	}
 
@@ -827,6 +841,11 @@ func (h *PaymentSettingsHandler) TestConnection(c *gin.Context) {
 
 	if provider == "razorpay" {
 		c.JSON(http.StatusOK, gin.H{"data": h.testRazorpay(c.Request.Context(), cfg)})
+		return
+	}
+
+	if provider == "square" {
+		c.JSON(http.StatusOK, gin.H{"data": h.testSquare(c.Request.Context(), cfg)})
 		return
 	}
 
@@ -2018,7 +2037,7 @@ func (h *PaymentSettingsHandler) testRazorpay(ctx context.Context, cfg PaymentGa
 }
 
 func connectionOf(cfg PaymentGatewayConfig) string {
-	if cfg.StripeAccountID != nil && *cfg.StripeAccountID != "" {
+	if (cfg.StripeAccountID != nil && *cfg.StripeAccountID != "") || (cfg.SquareMerchantID != nil && *cfg.SquareMerchantID != "") {
 		return "connect"
 	}
 	return "keys"

@@ -55,6 +55,7 @@ export default async function PaymentSettingsPage() {
               currentStore.slug,
             )}
             stripeConnectEnabled={process.env.STRIPE_CONNECT_ENABLED === "true"}
+            squareConnectEnabled={process.env.SQUARE_CONNECT_ENABLED === "true"}
           />
         ) : (
           <p className="text-sm text-danger">
@@ -72,6 +73,7 @@ async function PaymentSettingsContent({
   editable,
   razorpayWebhookUrl,
   stripeConnectEnabled,
+  squareConnectEnabled,
 }: {
   storeId: string;
   userId: string;
@@ -79,6 +81,7 @@ async function PaymentSettingsContent({
   editable: boolean;
   razorpayWebhookUrl: string;
   stripeConnectEnabled: boolean;
+  squareConnectEnabled: boolean;
 }) {
   const session = { userId, tenantId };
   const [supported, configs, taxConfig] = await Promise.all([
@@ -107,6 +110,7 @@ async function PaymentSettingsContent({
         razorpayWebhookUrl={razorpayWebhookUrl}
         stripeKeyMode={process.env.STRIPE_KEY_MODE === "live" ? "live" : process.env.STRIPE_KEY_MODE === "test" ? "test" : undefined}
         stripeConnectEnabled={stripeConnectEnabled}
+        squareConnectEnabled={squareConnectEnabled}
       />
     </>
   );

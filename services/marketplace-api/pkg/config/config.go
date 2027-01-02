@@ -146,6 +146,13 @@ type Config struct {
 	StripeConnectClientID      string `envconfig:"STRIPE_CONNECT_CLIENT_ID" default:""`
 	StripeConnectWebhookSecret string `envconfig:"STRIPE_CONNECT_WEBHOOK_SECRET" default:""`
 
+	// Connect with Square: the platform Square application's id and secret
+	// and its webhook subscription's signature key, all from SSM. A sandbox
+	// application id (sandbox-…) means Square's sandbox. Off until all three are set.
+	SquareAppID               string `envconfig:"SQUARE_APP_ID" default:""`
+	SquareAppSecret           string `envconfig:"SQUARE_APP_SECRET" default:""`
+	SquareWebhookSignatureKey string `envconfig:"SQUARE_WEBHOOK_SIGNATURE_KEY" default:""`
+
 	// Plan-catalog read from Tesserix platform-api (#304). The console
 	// publishes the catalog and platform-api serves it; these configure the
 	// parallel run that compares it against the one compiled into
@@ -1001,6 +1008,17 @@ func trimList(in []string) []string {
 // StripeConnectEnabled reports whether sellers can connect Stripe by OAuth.
 func (c Config) StripeConnectEnabled() bool {
 	return c.StripeConnectSecretKey != "" && c.StripeConnectClientID != "" && c.StripeConnectWebhookSecret != ""
+}
+
+// SquareConnectEnabled reports whether sellers can connect Square by OAuth.
+func (c Config) SquareConnectEnabled() bool {
+	return c.SquareAppID != "" && c.SquareAppSecret != "" && c.SquareWebhookSignatureKey != ""
+}
+
+// SquareWebhookURL is the notification URL registered in the Square app; Square
+// signs it with each event, so it must match exactly.
+func (c Config) SquareWebhookURL() string {
+	return strings.TrimRight(c.PublicAPIBaseURL, "/") + "/api/v1/connect-webhooks/square"
 }
 
 // ValidateStripeBillingMode refuses a billing key whose Stripe mode differs

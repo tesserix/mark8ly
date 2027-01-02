@@ -591,6 +591,19 @@ func RegisterAdmin(router *gin.RouterGroup, deps Deps) {
 					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
 					deps.PaymentSettingsHandler.DisconnectStripe)
 			}
+			// Connect with Square: the seller signs in to their own Square account.
+			sq := storeRoute.Group("/settings/square-connect")
+			{
+				sq.POST("",
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
+					deps.PaymentSettingsHandler.StartSquareConnect)
+				sq.POST("/complete",
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
+					deps.PaymentSettingsHandler.CompleteSquareConnect)
+				sq.DELETE("",
+					deps.AuthzMiddleware.RequireTenantRelation(authz.RoleAdmin),
+					deps.PaymentSettingsHandler.DisconnectSquare)
+			}
 		}
 		if deps.ShippingSettingsHandler != nil {
 			ss := storeRoute.Group("/settings/shipping")

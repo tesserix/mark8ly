@@ -417,6 +417,8 @@ func RegisterStorefront(router *gin.RouterGroup, deps Deps) {
 		router.POST("/legacy-webhooks/:provider", deps.WebhookHandler.HandleWebhook)
 		// One endpoint for events from every seller's connected Stripe account.
 		router.POST("/connect-webhooks/stripe", deps.WebhookHandler.HandleStripeConnectWebhook)
+		// One endpoint for events from every seller's connected Square account.
+		router.POST("/connect-webhooks/square", deps.WebhookHandler.HandleSquareConnectWebhook)
 	}
 
 	// Public reference data — no auth, no store context.

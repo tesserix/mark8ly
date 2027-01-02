@@ -896,6 +896,8 @@ func main() {
 	// (IN_PROCESS_SWEEPS, AWS only). Set in the admin wiring, run by the scheduler.
 	var trackingSync func(context.Context) admin.SyncSummary
 	var refundSweep func(context.Context) (int, error)
+	// Renews Connect with Square tokens; set in the admin wiring when Square is on.
+	var squareTokenSweep func(context.Context) (int, error)
 
 	// tenantDiscountSvc is hoisted for the same reason and one more: it is
 	// used at two different depths — the trial subscription-creation path
@@ -1393,6 +1395,15 @@ func main() {
 				StateKey:    admin.ConnectStateKey([]byte(cfg.SessionEncryptKey)),
 				RedirectURL: "https://admin." + cfg.WebAuthnRPID + "/payments/stripe/callback",
 			})
+		}
+		// Connect with Square. The redirect URL is registered in the Square app
+		// (https://admin.<base>/payments/square/callback), not sent.
+		if cfg.SquareConnectEnabled() {
+			paymentSettingsHandler.WithSquareConnect(admin.SquareConnectConfig{
+				OAuth:    payment.SquareOAuth{AppID: cfg.SquareAppID, AppSecret: cfg.SquareAppSecret},
+				StateKey: admin.ConnectStateKey([]byte(cfg.SessionEncryptKey)),
+			})
+			squareTokenSweep = func(ctx context.Context) (int, error) { return paymentSettingsHandler.RefreshSquareTokens(ctx, 200) }
 		}
 		shippingSettingsHandler := admin.NewShippingSettingsHandler(conn, countryRepoAdmin, apiKeyEncryptor, log).
 			WithShippitSandbox(shippitSandbox).
@@ -2351,6 +2362,7 @@ func main() {
 			WithDelivery(delivery.NewService(conn).WithManualDelivery(cfg.ManualDelivery))
 		webhookHandler := storefront.NewWebhookHandler(conn, orderSvcSF, log).
 			WithStripeConnectWebhookSecret(cfg.StripeConnectWebhookSecret).
+			WithSquareConnect(cfg.SquareWebhookSignatureKey, cfg.SquareWebhookURL()).
 			WithEncryptor(apiKeyEncryptor).
 			WithSecretStore(carrierSecretStore).
 			WithGiftCardService(giftCardSvcSF).
@@ -2882,6 +2894,15 @@ func main() {
 			}
 			return err
 		})
+		if squareTokenSweep != nil {
+			addSweep("29 * * * *", "square token renewal", func(ctx context.Context) error {
+				n, err := squareTokenSweep(ctx)
+				if err == nil && n > 0 {
+					log.Info("square token renewal done", "renewed", n)
+				}
+				return err
+			})
+		}
 		addSweep("17 * * * *", "stock-hold sweep", func(ctx context.Context) error {
 			_, err := stockhold.NewRepository().Sweep(ctx, conn, 500)
 			return err

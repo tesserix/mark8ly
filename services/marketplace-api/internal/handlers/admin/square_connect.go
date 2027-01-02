@@ -106,13 +106,13 @@ func (h *PaymentSettingsHandler) CompleteSquareConnect(c *gin.Context) {
 	// Checkout charges at the main location, in its currency only.
 	loc, err := h.squareGateway(tokens.AccessToken).MainLocation(ctx)
 	if err != nil {
-		h.revokeSquare(ctx, store.ID, tokens.MerchantID)
+		h.revokeUnusedSquare(ctx, store.ID, tokens.MerchantID)
 		h.logger.Warn("square connect: location check failed", "store_id", store.ID, "err", err)
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "connect_failed", "message": msgSquareFailed})
 		return
 	}
 	if !strings.EqualFold(loc.Currency, store.CurrencyCode) || !loc.CanCharge || loc.Status != "ACTIVE" {
-		h.revokeSquare(ctx, store.ID, tokens.MerchantID)
+		h.revokeUnusedSquare(ctx, store.ID, tokens.MerchantID)
 		msg := "Your main Square location charges in " + loc.Currency + ", but this store sells in " + store.CurrencyCode + ". Connect a Square account whose main location is in the store's country."
 		if strings.EqualFold(loc.Currency, store.CurrencyCode) {
 			msg = "Square can't take card payments at your main location yet. Finish setting up payments in Square, then connect again."
@@ -123,7 +123,7 @@ func (h *PaymentSettingsHandler) CompleteSquareConnect(c *gin.Context) {
 	cfg, err := h.saveSquareAccount(ctx, store.ID, store.TenantID, tokens)
 	switch {
 	case errors.Is(err, errSquareAccountInUse):
-		h.revokeSquare(ctx, store.ID, tokens.MerchantID)
+		// No revoke: Square revokes by merchant, which would cut off the store using it.
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": "account_in_use", "message": "That Square account is already connected to another store."})
 		return
 	case err != nil:
@@ -226,18 +226,20 @@ func (h *PaymentSettingsHandler) refreshSquareRow(ctx context.Context, row Payme
 	refreshRef := row.SecretKeyEncrypted
 	if tokens.RefreshToken != "" && tokens.RefreshToken != refresh {
 		if refreshRef, err = h.putCredential(ctx, tenant, "square", squareSlot("refresh_token", store), tokens.RefreshToken); err != nil {
+			h.destroyRefs(ctx, store, accessRef)
 			return err
 		}
 	}
 	now := time.Now()
-	res := h.db.WithContext(ctx).Model(&PaymentGatewayConfig{}).Where("id = ? AND api_key_encrypted = ?", row.ID, row.APIKeyEncrypted).
+	res := h.db.WithContext(ctx).Model(&PaymentGatewayConfig{}).
+		Where("id = ? AND api_key_encrypted = ? AND square_merchant_id = ?", row.ID, row.APIKeyEncrypted, derefStringPtr(row.SquareMerchantID)).
 		Updates(map[string]any{"api_key_encrypted": accessRef, "secret_key_encrypted": refreshRef, "token_refreshed_at": now, "updated_at": now})
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected != 1 {
-		// Lost to a reconnect or disconnect, which wrote its own tokens; the
-		// next run renews whatever the row holds then.
+	if res.Error != nil || res.RowsAffected != 1 {
+		// Lost to a reconnect or disconnect: keep theirs, drop what we wrote.
+		h.destroyReplaced(ctx, store, [][2]string{{accessRef, ""}, {refreshRef, row.SecretKeyEncrypted}})
+		if res.Error != nil {
+			return res.Error
+		}
 		return errors.New("square token renewal: row changed during renewal")
 	}
 	h.destroyReplaced(ctx, store, [][2]string{{row.APIKeyEncrypted, accessRef}, {row.SecretKeyEncrypted, refreshRef}})
@@ -288,6 +290,7 @@ func (h *PaymentSettingsHandler) saveSquareAccount(ctx context.Context, storeID,
 	}
 	refreshRef, err := h.putCredential(ctx, tenantID, "square", squareSlot("refresh_token", storeID), t.RefreshToken)
 	if err != nil {
+		h.destroyRefs(ctx, storeID, accessRef)
 		return PaymentGatewayConfig{}, err
 	}
 	merchant, now := t.MerchantID, time.Now()
@@ -316,7 +319,7 @@ func (h *PaymentSettingsHandler) saveSquareAccount(ctx context.Context, storeID,
 		return h.notices.write(ctx, tx, cfg.TenantID, cfg.StoreID, "Square", true, true)
 	})
 	if err != nil {
-		// The tokens stay in this store's own slots; the next connect overwrites them.
+		h.destroyRefs(ctx, storeID, accessRef, refreshRef)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "payment_gateway_configs_square_merchant_uniq" {
 			return PaymentGatewayConfig{}, errSquareAccountInUse
@@ -331,6 +334,16 @@ func (h *PaymentSettingsHandler) saveSquareAccount(ctx context.Context, storeID,
 	return cfg, nil
 }
 
+// revokeUnusedSquare hands back a grant no store uses. Square revokes every
+// token for the merchant, so a merchant any store holds is left alone.
+func (h *PaymentSettingsHandler) revokeUnusedSquare(ctx context.Context, storeID, merchantID string) {
+	var held int64
+	if err := h.db.WithContext(ctx).Model(&PaymentGatewayConfig{}).Where("square_merchant_id = ?", merchantID).Count(&held).Error; err != nil || held > 0 {
+		return
+	}
+	h.revokeSquare(ctx, storeID, merchantID)
+}
+
 // revokeSquare removes Mark8ly's access to a Square account. Best effort.
 func (h *PaymentSettingsHandler) revokeSquare(ctx context.Context, storeID, merchantID string) {
 	if !h.squareEnabled() || merchantID == "" {
@@ -343,9 +356,11 @@ func (h *PaymentSettingsHandler) revokeSquare(ctx context.Context, storeID, merc
 	}
 }
 
-// squareSlot names a Square token's secret slot per store: slots are otherwise
-// per tenant, and two stores of one tenant connect different Square accounts.
-func squareSlot(field, storeID string) string { return field + "_" + storeID }
+// squareSlot names a new secret for each token write. Slots are otherwise per
+// tenant and overwritten in place; a fresh one per write means a write that
+// loses a race, or a connect that fails, never touches the tokens in use, and
+// the row's reference changes on every write, so a compare-and-swap on it works.
+func squareSlot(field, storeID string) string { return field + "_" + storeID + "_" + uuid.NewString()[:8] }
 
 // destroyReplaced deletes each old reference that the row no longer uses. A
 // store may hand back the same reference for a rewritten slot; that one stays.

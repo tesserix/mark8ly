@@ -277,3 +277,22 @@ func TestNewGateway_Square(t *testing.T) {
 		t.Errorf("test mode base = %s", sg.baseURL)
 	}
 }
+
+func TestSquareFetchOrderPayment_SplitTenders(t *testing.T) {
+	f, srv := newFakeSquare(t)
+	f.orders["SQ1"] = map[string]any{"id": "SQ1", "reference_id": "our-1",
+		"tenders": []any{map[string]any{"payment_id": "GC"}, map[string]any{"payment_id": "CARD"}}}
+	f.payments["GC"] = map[string]any{"id": "GC", "status": "COMPLETED", "amount_money": map[string]any{"amount": 3000, "currency": "AUD"}}
+	f.payments["CARD"] = map[string]any{"id": "CARD", "status": "COMPLETED", "amount_money": map[string]any{"amount": 1250, "currency": "AUD"}}
+	op, err := squareFor(srv).FetchOrderPayment(context.Background(), "SQ1")
+	if err != nil || op == nil || op.Status != "payment.succeeded" || !op.Amount.Equal(decimal.RequireFromString("42.50")) {
+		t.Fatalf("split payment = %+v %v, want succeeded for the 42.50 total", op, err)
+	}
+	if op.ProviderPaymentID != "GC" {
+		t.Errorf("refund target = %s, want the largest payment", op.ProviderPaymentID)
+	}
+	f.payments["CARD"]["status"] = "APPROVED"
+	if op, _ := squareFor(srv).FetchOrderPayment(context.Background(), "SQ1"); op == nil || op.Status != "payment.pending" {
+		t.Errorf("one tender still pending = %+v, want pending", op)
+	}
+}

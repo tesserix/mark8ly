@@ -470,6 +470,15 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 		return
 	}
 
+	// Read-back providers: a payment must cover the order before it counts.
+	if (provider == "square" || provider == "paypal") && evt.EventType == "payment.succeeded" &&
+		!h.readBackCoversOrder(ctx, provider, cfg.StoreID, evt) {
+		h.logError("webhook: provider payment does not match the order",
+			"provider", provider, "order_id", evt.OrderID, "amount", evt.Amount.String(), "currency", evt.CurrencyCode)
+		c.JSON(http.StatusOK, gin.H{"status": "mismatch"})
+		return
+	}
+
 	// Keep the verified event envelope and local correlation only. Raw
 	// bodies may contain cardholder details, client secrets and free text.
 	summary := map[string]string{"store_id": cfg.StoreID.String()}

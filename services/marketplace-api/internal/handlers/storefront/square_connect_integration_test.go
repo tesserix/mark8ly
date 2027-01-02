@@ -82,7 +82,7 @@ func newSquareFixture(t *testing.T) *squareFixture {
 	seedCaptureTestOrder(t, db, orderID, storeID, tenantID)
 	seedCaptureTestPaymentTxn(t, db, tenantID, storeID, orderID, "square")
 	if err := db.Exec(`INSERT INTO payment_gateway_configs (id, tenant_id, store_id, provider, api_key_encrypted, secret_key_encrypted, square_merchant_id, mode, is_active)
-		VALUES (gen_random_uuid(), ?, ?, 'square', 'sq-access', 'sq-refresh', 'MERCHANT-1', 'test', true)`, tenantID, storeID).Error; err != nil {
+		VALUES (gen_random_uuid(), ?, ?, 'square', 'sq-access', 'sq-refresh', 'SF-MERCHANT-1', 'test', true)`, tenantID, storeID).Error; err != nil {
 		t.Fatal(err)
 	}
 	stub := &squareStub{orderID: "intent_" + orderID.String(), reference: orderID.String(), paid: true, amount: 10000}
@@ -93,7 +93,7 @@ func newSquareFixture(t *testing.T) *squareFixture {
 }
 
 func (f *squareFixture) paymentEvent(eventID string) string {
-	return `{"merchant_id":"MERCHANT-1","type":"payment.updated","event_id":"` + eventID + `",
+	return `{"merchant_id":"SF-MERCHANT-1","type":"payment.updated","event_id":"` + eventID + `",
 	  "data":{"type":"payment","id":"PAY-1","object":{"payment":{"id":"PAY-1","order_id":"` + f.stub.orderID + `","status":"COMPLETED"}}}}`
 }
 
@@ -143,7 +143,7 @@ func TestSquareWebhook_BadSignatureChangesNothing(t *testing.T) {
 
 func TestSquareWebhook_UnknownMerchantIgnored(t *testing.T) {
 	f := newSquareFixture(t)
-	body := strings.Replace(f.paymentEvent("EV-3"), "MERCHANT-1", "SOMEONE-ELSE", 1)
+	body := strings.Replace(f.paymentEvent("EV-3"), "SF-MERCHANT-1", "SOMEONE-ELSE", 1)
 	if code, resp := f.post(t, body, sign(body)); code != http.StatusOK || !strings.Contains(resp, "ignored") {
 		t.Fatalf("unknown merchant = %d %s, want 200 ignored", code, resp)
 	}
@@ -154,7 +154,7 @@ func TestSquareWebhook_UnknownMerchantIgnored(t *testing.T) {
 
 func TestSquareWebhook_RevokedSwitchesSquareOff(t *testing.T) {
 	f := newSquareFixture(t)
-	body := `{"merchant_id":"MERCHANT-1","type":"oauth.authorization.revoked","event_id":"EV-4","data":{"type":"revocation","object":{}}}`
+	body := `{"merchant_id":"SF-MERCHANT-1","type":"oauth.authorization.revoked","event_id":"EV-4","data":{"type":"revocation","object":{}}}`
 	if code, _ := f.post(t, body, sign(body)); code != http.StatusOK {
 		t.Fatalf("revoked = %d", code)
 	}
@@ -216,5 +216,18 @@ func TestConfirmPayment_SquareWrongAmountNotRecorded(t *testing.T) {
 	}
 	if status, _ := fetchCaptureTestRow(t, f.db, f.orderID); status != "pending" {
 		t.Fatalf("transaction = %s, want pending", status)
+	}
+}
+
+// A read-back payment that does not cover the order is never recorded.
+func TestSquareWebhook_WrongAmountNotRecorded(t *testing.T) {
+	f := newSquareFixture(t)
+	f.stub.amount = 100 // 1.00 EUR against a 100.00 order
+	body := f.paymentEvent("EV-7")
+	if code, _ := f.post(t, body, sign(body)); code != http.StatusOK {
+		t.Fatalf("webhook = %d", code)
+	}
+	if status, _ := fetchCaptureTestRow(t, f.db, f.orderID); status != "pending" {
+		t.Fatalf("transaction = %s after an underpayment, want pending", status)
 	}
 }

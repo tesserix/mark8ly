@@ -212,6 +212,9 @@ func TestIntegration_SquareConnect_AccountUsedByAnotherStore(t *testing.T) {
 	if _, ok := loadSquareRow(t, db, second); ok {
 		t.Fatal("second store saved an account already connected elsewhere")
 	}
+	if len(f.revoked) != 0 {
+		t.Fatalf("revoked %v: refusing the second store cut off the first store's Square", f.revoked)
+	}
 	if row, ok := loadSquareRow(t, db, first); !ok || !row.IsActive {
 		t.Fatal("the first store's connection was disturbed")
 	}
@@ -314,5 +317,63 @@ func TestIntegration_SquareTest_ChecksAccess(t *testing.T) {
 	w := doPaymentJSON(t, e, http.MethodPost, "/admin/stores/"+storeID+"/settings/payments/square/test", ``)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"success":true`) {
 		t.Fatalf("test connection: %d %s", w.Code, w.Body)
+	}
+}
+
+// Refusing a location for a merchant another store already uses must not
+// revoke: Square revokes by merchant, which would cut that store off.
+func TestIntegration_SquareConnect_LocationRefusalKeepsOtherStoresGrant(t *testing.T) {
+	db := testdb.NewDB(t, "payment_gateway_configs", "stores")
+	f := newFakeSquareOAuth(t)
+	h, _ := squareHandler(t, db, f)
+	e, first, _ := paymentRouterIn(t, db, h, "AU", "AUD")
+	completeSquare(t, e, first, "sq_good", startSquare(t, e, first))
+	e2, second, _ := paymentRouterIn(t, db, h, "CA", "CAD") // AUD location, CAD store
+	if w := completeSquare(t, e2, second, "sq_good", startSquare(t, e2, second)); w.Code != http.StatusBadRequest {
+		t.Fatalf("second: %d %s", w.Code, w.Body)
+	}
+	if len(f.revoked) != 0 {
+		t.Fatalf("revoked %v: the first store's grant was revoked", f.revoked)
+	}
+}
+
+// Each write of a token goes to a new secret, so a reconnect that fails
+// never touches the tokens checkout is using, and old ones are destroyed.
+func TestIntegration_SquareConnect_ReconnectUsesNewSecrets(t *testing.T) {
+	db := testdb.NewDB(t, "payment_gateway_configs", "stores")
+	f := newFakeSquareOAuth(t)
+	h, secrets := squareHandler(t, db, f)
+	e, storeID, _ := paymentRouterIn(t, db, h, "AU", "AUD")
+	completeSquare(t, e, storeID, "sq_good", startSquare(t, e, storeID))
+	before, _ := loadSquareRow(t, db, storeID)
+	completeSquare(t, e, storeID, "sq_good", startSquare(t, e, storeID))
+	after, _ := loadSquareRow(t, db, storeID)
+	if after.APIKeyEncrypted == before.APIKeyEncrypted || after.SecretKeyEncrypted == before.SecretKeyEncrypted {
+		t.Fatal("reconnect rewrote the live secrets in place")
+	}
+	if v, err := secrets.Get(context.Background(), before.APIKeyEncrypted); err == nil && v != "" {
+		t.Fatal("old access token still stored after reconnect")
+	}
+}
+
+// A renewal that loaded the row before a reconnect must not write the old
+// account's token over the new one.
+func TestIntegration_SquareTokens_StaleRenewalLosesToReconnect(t *testing.T) {
+	db := testdb.NewDB(t, "payment_gateway_configs", "stores")
+	f := newFakeSquareOAuth(t)
+	h, secrets := squareHandler(t, db, f)
+	e, storeID, _ := paymentRouterIn(t, db, h, "AU", "AUD")
+	completeSquare(t, e, storeID, "sq_good", startSquare(t, e, storeID))
+	var stale admin.PaymentGatewayConfig
+	db.Where("store_id = ? AND provider = 'square'", storeID).First(&stale)
+
+	f.merchant = "MERCHANT-2" // the seller reconnects another Square account
+	completeSquare(t, e, storeID, "sq_good", startSquare(t, e, storeID))
+	if err := h.RenewSquareRowForTest(context.Background(), stale); err == nil {
+		t.Fatal("stale renewal reported success")
+	}
+	row, _ := loadSquareRow(t, db, storeID)
+	if access, _ := secrets.Get(context.Background(), row.APIKeyEncrypted); row.SquareMerchantID != "MERCHANT-2" || access != "acc-1" {
+		t.Fatalf("after stale renewal: merchant %s, token %q; want MERCHANT-2 with its own token acc-1", row.SquareMerchantID, access)
 	}
 }

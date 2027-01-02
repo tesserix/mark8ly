@@ -173,34 +173,61 @@ func (s *SquareGateway) FetchOrderPayment(ctx context.Context, squareOrderID str
 	if _, err := s.call(ctx, http.MethodGet, "/v2/orders/"+url.PathEscape(squareOrderID), nil, &ord); err != nil {
 		return nil, fmt.Errorf("square: get order: %w", err)
 	}
-	tenders := ord.Order.Tenders
-	if len(tenders) == 0 || tenders[len(tenders)-1].PaymentID == "" {
-		return nil, nil
+	// A buyer may split the total across tenders (a Square gift card plus a
+	// card); the order is paid when every tender's payment has completed.
+	var (
+		total    decimal.Decimal
+		currency string
+		largest  squareMoneyJSON
+		refundID string
+		pending  bool
+		settled  int
+	)
+	for _, t := range ord.Order.Tenders {
+		if t.PaymentID == "" {
+			continue
+		}
+		var pay struct {
+			Payment struct {
+				ID          string          `json:"id"`
+				Status      string          `json:"status"`
+				AmountMoney squareMoneyJSON `json:"amount_money"`
+			} `json:"payment"`
+		}
+		if _, err := s.call(ctx, http.MethodGet, "/v2/payments/"+url.PathEscape(t.PaymentID), nil, &pay); err != nil {
+			return nil, fmt.Errorf("square: get payment: %w", err)
+		}
+		switch pay.Payment.Status {
+		case "COMPLETED":
+			total = total.Add(pay.Payment.AmountMoney.decimal())
+			currency = pay.Payment.AmountMoney.Currency
+			settled++
+			// shortcut: a refund targets the largest payment only, so a split
+			// order refunds at most that payment's amount; refund per tender if needed.
+			if pay.Payment.AmountMoney.Amount > largest.Amount {
+				largest, refundID = pay.Payment.AmountMoney, pay.Payment.ID
+			}
+		case "APPROVED", "PENDING":
+			pending = true
+		}
 	}
-	var pay struct {
-		Payment struct {
-			ID          string          `json:"id"`
-			Status      string          `json:"status"`
-			AmountMoney squareMoneyJSON `json:"amount_money"`
-		} `json:"payment"`
+	if settled == 0 && !pending {
+		if len(ord.Order.Tenders) == 0 {
+			return nil, nil
+		}
+		return &OrderPayment{ReferenceID: ord.Order.ReferenceID, Status: "payment.failed", PaymentMethod: "square"}, nil
 	}
-	if _, err := s.call(ctx, http.MethodGet, "/v2/payments/"+url.PathEscape(tenders[len(tenders)-1].PaymentID), nil, &pay); err != nil {
-		return nil, fmt.Errorf("square: get payment: %w", err)
-	}
-	status := "payment.failed"
-	switch pay.Payment.Status {
-	case "COMPLETED":
-		status = "payment.succeeded"
-	case "APPROVED", "PENDING":
+	status := "payment.succeeded"
+	if pending {
 		status = "payment.pending"
 	}
 	return &OrderPayment{
-		ProviderPaymentID: pay.Payment.ID,
+		ProviderPaymentID: refundID,
 		ReferenceID:       ord.Order.ReferenceID,
 		Status:            status,
 		PaymentMethod:     "square",
-		Amount:            pay.Payment.AmountMoney.decimal(),
-		CurrencyCode:      pay.Payment.AmountMoney.Currency,
+		Amount:            total,
+		CurrencyCode:      currency,
 	}, nil
 }
 

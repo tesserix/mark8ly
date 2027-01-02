@@ -117,7 +117,7 @@ export function PaymentSettingsClient({
                   cfg
                     ? cfg.connection === "connect"
                       ? cfg.stripe_account_id
-                      : [cfg.api_key, cfg.webhook_secret ? "Webhook set" : "No webhook secret"].filter(Boolean).join(" · ")
+                      : [cfg.api_key, provider === "paypal" ? "" : cfg.webhook_secret ? "Webhook set" : "No webhook secret"].filter(Boolean).join(" · ")
                     : PROVIDER_LINES[provider]
                 }
                 status={

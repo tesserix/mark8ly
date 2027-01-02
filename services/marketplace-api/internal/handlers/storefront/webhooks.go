@@ -533,6 +533,7 @@ func (h *WebhookHandler) processEvent(ctx context.Context, provider string, evt 
 		h.handleRefundSucceeded(ctx, provider, evt)
 	case "payment.pending":
 		// Not paid yet (a PayPal capture still clearing); the completion event follows.
+		h.handlePaymentProcessing(ctx, provider, evt)
 	default:
 		h.logError("webhook: unhandled event type",
 			"provider", provider,
@@ -850,6 +851,24 @@ func (h *WebhookHandler) handlePaymentFailed(ctx context.Context, provider strin
 		evt.OrderID, provider,
 	).Error; err != nil {
 		h.logError("webhook: failed to update payment transaction on failure",
+			"order_id", evt.OrderID,
+			"err", err)
+	}
+}
+
+// handlePaymentProcessing marks an approved payment that is still clearing, so
+// the unpaid-order sweep leaves its order alone. No order id means the buyer
+// has not approved yet, which is not clearing.
+func (h *WebhookHandler) handlePaymentProcessing(ctx context.Context, provider string, evt *payment.WebhookEvent) {
+	if evt.OrderID == "" {
+		return
+	}
+	if err := h.db.WithContext(ctx).Exec(
+		`UPDATE payment_transactions SET status = 'processing', updated_at = now()
+		 WHERE order_id = ?::uuid AND provider = ? AND status NOT IN ('captured', 'failed')`,
+		evt.OrderID, provider,
+	).Error; err != nil {
+		h.logError("webhook: failed to mark payment processing",
 			"order_id", evt.OrderID,
 			"err", err)
 	}

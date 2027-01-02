@@ -29,6 +29,7 @@ type paypalStub struct {
 	captured  bool
 	badSecret bool
 	down      bool
+	clearing  bool // capture comes back PENDING (e.g. an eCheck)
 }
 
 func (s *paypalStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -38,7 +39,7 @@ func (s *paypalStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		pu := map[string]any{"custom_id": s.customID, "amount": map[string]string{"currency_code": "EUR", "value": s.value}}
 		if s.captured {
 			pu["payments"] = map[string]any{"captures": []any{map[string]any{
-				"id": "CAP-1", "status": "COMPLETED", "amount": map[string]string{"currency_code": "EUR", "value": s.value},
+				"id": "CAP-1", "status": map[bool]string{false: "COMPLETED", true: "PENDING"}[s.clearing], "amount": map[string]string{"currency_code": "EUR", "value": s.value},
 			}}}
 		}
 		return map[string]any{"id": s.orderID, "status": s.status, "purchase_units": []any{pu}}
@@ -135,6 +136,20 @@ func TestConfirmPayment_PayPalNotApprovedLeavesOrderPending(t *testing.T) {
 	}
 	if status, _ := fetchCaptureTestRow(t, f.db, f.orderID); status != "pending" {
 		t.Fatalf("transaction = %s, want pending", status)
+	}
+}
+
+func TestConfirmPayment_PayPalClearingCaptureMarkedProcessing(t *testing.T) {
+	f := newPayPalFixture(t, "paypal")
+	f.stub.clearing = true
+
+	code, body := f.confirm(t)
+	if code != http.StatusOK || !strings.Contains(body, "payment.pending") {
+		t.Fatalf("confirm = %d %s", code, body)
+	}
+	// The unpaid-order sweep skips processing, so a slow eCheck is not cancelled.
+	if status, _ := fetchCaptureTestRow(t, f.db, f.orderID); status != "processing" {
+		t.Fatalf("transaction = %s, want processing", status)
 	}
 }
 

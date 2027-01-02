@@ -175,7 +175,10 @@ func (p *PayPalGateway) RefundPayment(ctx context.Context, in RefundInput) (*Ref
 			// zero-decimal currencies.
 			"value": in.Amount.StringFixed(currencyExponent(currency)),
 		},
-		"note_to_payer": in.Reason,
+	}
+	// PayPal rejects an empty note_to_payer (INVALID_STRING_LENGTH).
+	if in.Reason != "" {
+		refundBody["note_to_payer"] = in.Reason
 	}
 
 	payload, err := json.Marshal(refundBody)

@@ -514,8 +514,8 @@ function CancelForm({
     startTransition(async () => {
       const r = await cancelOrderAction(storeId, orderId, { reason });
       if (!r.ok) {
+        // Stay on review: the error renders there, beside "Go back".
         setError(r.error);
-        setStep("form");
         return;
       }
       onDone(`${customerEmail} has been notified.`);
@@ -636,8 +636,8 @@ function RefundForm({
         refundRequestId,
       });
       if (!r.ok) {
+        // Stay on review: the error renders there, beside "Go back".
         setError(r.error);
-        setStep("form");
         return;
       }
       onDone(

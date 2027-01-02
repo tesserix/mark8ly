@@ -61,6 +61,9 @@ func paymentRouterIn(t *testing.T, db *gorm.DB, h *admin.PaymentSettingsHandler,
 	g.POST("/settings/stripe-connect", h.StartStripeConnect)
 	g.POST("/settings/stripe-connect/complete", h.CompleteStripeConnect)
 	g.DELETE("/settings/stripe-connect", h.DisconnectStripe)
+	g.POST("/settings/square-connect", h.StartSquareConnect)
+	g.POST("/settings/square-connect/complete", h.CompleteSquareConnect)
+	g.DELETE("/settings/square-connect", h.DisconnectSquare)
 	return e, storeID, tid
 }
 

@@ -15,7 +15,7 @@ import {
   testPaymentConnection,
 } from "@/lib/api/settings-api";
 import type { PaymentConfigUpsertInput } from "@/lib/api/settings-api";
-import { disconnectStripe, startStripeConnect } from "@/lib/api/settings-api";
+import { disconnectSquare, disconnectStripe, startSquareConnect, startStripeConnect } from "@/lib/api/settings-api";
 import { resolveStoreId } from "@/lib/auth/serverSession";
 import { canEdit } from "@/lib/auth/page-access";
 import type { TenantRole } from "@/lib/api/platform-api";
@@ -107,6 +107,35 @@ export async function startStripeConnectAction(): Promise<
   const result = await startStripeConnect(storeId, { userId, tenantId });
   if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message };
   return { ok: true, url: result.data };
+}
+
+export async function startSquareConnectAction(): Promise<
+  { ok: true; url: string } | { ok: false; code: string; message: string }
+> {
+  const { userId, tenantId, role, storeId } = await getSession();
+  if (!userId || !tenantId || !storeId) {
+    return { ok: false, code: "no_session", message: "Session expired. Please sign in again." };
+  }
+  if (!canEdit(role, "/settings/payments")) {
+    return { ok: false, code: "forbidden", message: "You do not have permission to edit settings." };
+  }
+  const result = await startSquareConnect(storeId, { userId, tenantId });
+  if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message };
+  return { ok: true, url: result.data };
+}
+
+export async function disconnectSquareAction(): Promise<ActionResult> {
+  const { userId, tenantId, role, storeId } = await getSession();
+  if (!userId || !tenantId || !storeId) {
+    return { ok: false, code: "no_session", message: "Session expired. Please sign in again." };
+  }
+  if (!canEdit(role, "/settings/payments")) {
+    return { ok: false, code: "forbidden", message: "You do not have permission to edit settings." };
+  }
+  const result = await disconnectSquare(storeId, { userId, tenantId });
+  if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message };
+  revalidatePath("/settings/payments");
+  return { ok: true };
 }
 
 export async function disconnectStripeAction(): Promise<ActionResult> {

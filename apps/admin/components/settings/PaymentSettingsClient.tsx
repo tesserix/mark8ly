@@ -22,12 +22,15 @@ const PROVIDER_LINES: Record<string, string> = {
   stripe: "Cards, Apple Pay and Google Pay, paid into your Stripe account.",
   razorpay: "UPI, cards and netbanking across India.",
   paypal: "PayPal balance and cards, paid into your PayPal account.",
+  square: "Cards, Apple Pay and Google Pay, paid into your Square account.",
 };
 import { PaymentConfigForm } from "./PaymentConfigForm";
 import { StripeConnectPanel } from "./StripeConnectPanel";
+import { SquareConnectPanel } from "./SquareConnectPanel";
 import { paymentReadinessFor } from "@/lib/settings/payments-readiness";
 import { TaxJarConfigForm } from "./TaxJarConfigForm";
 import {
+  disconnectSquareAction,
   disconnectStripeAction,
   removePaymentConfig,
   testPayment,
@@ -42,6 +45,8 @@ interface PaymentSettingsClientProps {
   razorpayWebhookUrl?: string;
   /** Stripe Connect is on for this stage (sellers connect by signing in). */
   stripeConnectEnabled?: boolean;
+  /** Connect with Square is on for this stage (the only way to set Square up). */
+  squareConnectEnabled?: boolean;
   stripeKeyMode?: "test" | "live";
   taxConfig: TaxConfig | null;
 }
@@ -53,10 +58,13 @@ export function PaymentSettingsClient({
   taxConfig,
   razorpayWebhookUrl,
   stripeConnectEnabled = false,
+  squareConnectEnabled = false,
   stripeKeyMode,
 }: PaymentSettingsClientProps) {
   const router = useRouter();
-  const outcome = useSearchParams().get("stripe");
+  const search = useSearchParams();
+  const outcome = search.get("stripe");
+  const squareOutcome = search.get("square");
 
   // Index existing configs by provider so each supported provider card
   // can look up its own state in O(1).
@@ -81,6 +89,8 @@ export function PaymentSettingsClient({
           supported.payment_providers.map((provider) => {
             const cfg = configByProvider.get(provider);
             const configured = Boolean(cfg);
+            // Square has no key form: without Connect with Square it can't be set up here.
+            if (provider === "square" && !squareConnectEnabled && !configured) return null;
             const guided = provider === "stripe" && (stripeConnectEnabled || cfg?.connection === "connect");
             const form = (
               <PaymentConfigForm
@@ -99,7 +109,10 @@ export function PaymentSettingsClient({
                 }
               />
             );
-            const returned = guided && editable && (outcome === "connected" || outcome === "failed");
+            const returned =
+              editable &&
+              ((guided && (outcome === "connected" || outcome === "failed")) ||
+                (provider === "square" && (squareOutcome === "connected" || squareOutcome === "failed")));
             // Everything between this gateway and a recorded payment. Only
             // shown once credentials exist — "no gateway" is already plain
             // from the card's own Add-credentials state.
@@ -107,7 +120,7 @@ export function PaymentSettingsClient({
 
             return (
               <ProviderCard
-                key={returned ? provider + outcome : provider}
+                key={returned ? provider + (provider === "square" ? squareOutcome : outcome) : provider}
                 initiallyExpanded={returned}
                 setupLabel="Set up"
                 providerName={provider}
@@ -116,7 +129,7 @@ export function PaymentSettingsClient({
                 description={
                   cfg
                     ? cfg.connection === "connect"
-                      ? cfg.stripe_account_id
+                      ? (cfg.stripe_account_id ?? cfg.square_merchant_id)
                       : [cfg.api_key, provider === "paypal" ? "" : cfg.webhook_secret ? "Webhook set" : "No webhook secret"].filter(Boolean).join(" · ")
                     : PROVIDER_LINES[provider]
                 }
@@ -144,9 +157,11 @@ export function PaymentSettingsClient({
                         // this DELETE was 401 for months and looked like a no-op.
                         // One-click Stripe: disconnect, which also revokes Mark8ly's access in Stripe.
                         const result =
-                          cfg?.connection === "connect"
-                            ? await disconnectStripeAction()
-                            : await removePaymentConfig(provider);
+                          provider === "square"
+                            ? await disconnectSquareAction()
+                            : cfg?.connection === "connect"
+                              ? await disconnectStripeAction()
+                              : await removePaymentConfig(provider);
                         if (!result.ok) {
                           return { ok: false, message: result.message };
                         }
@@ -196,7 +211,9 @@ export function PaymentSettingsClient({
               >
                 {editable ? (
                   <>
-                  {guided ? (
+                  {provider === "square" ? (
+                    <SquareConnectPanel key={cfg?.square_merchant_id} config={cfg} />
+                  ) : guided ? (
                     <StripeConnectPanel
                       key={cfg?.stripe_account_id}
                       config={cfg}

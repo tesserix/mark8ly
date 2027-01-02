@@ -1687,6 +1687,7 @@ function providerLabel(provider: string): string {
     case "stripe": return "Credit / Debit card";
     case "razorpay": return "Card, UPI, or Netbanking";
     case "paypal": return "PayPal";
+    case "square": return "Card, Apple Pay or Google Pay (Square)";
     default: return provider.charAt(0).toUpperCase() + provider.slice(1);
   }
 }

@@ -1,6 +1,7 @@
 package storefront
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -99,7 +100,7 @@ func (h *WebhookHandler) confirmWith(c *gin.Context, gw payment.Gateway, orderID
 	// total is whole anyway), so compare at that precision.
 	// The provider order was created by us with the store's credentials, so a
 	// mismatch means a bug or a swapped order, never a payment to record.
-	if op.ReferenceID != orderID.String() || !op.Amount.Equal(amount.Round(2)) || !strings.EqualFold(op.CurrencyCode, currency) {
+	if !paidInFull(op.ReferenceID, op.Amount, op.CurrencyCode, orderID.String(), amount, currency) {
 		h.logError("confirm-payment: provider payment does not match the order",
 			"order_id", orderID.String(), "provider", provider, "reference", op.ReferenceID,
 			"amount", op.Amount.String(), "want_amount", amount.String(), "currency", op.CurrencyCode)
@@ -124,4 +125,29 @@ func (h *WebhookHandler) confirmWith(c *gin.Context, gw payment.Gateway, orderID
 		h.handlePaymentProcessing(ctx, provider, evt)
 	}
 	c.JSON(http.StatusOK, gin.H{"status": op.Status})
+}
+
+// paidInFull reports whether a payment read back from the provider is for this
+// order, in its currency, for its total. PayPal and Square are sent the total at
+// two decimals (zero for JPY, where the stored total is whole anyway).
+func paidInFull(ref string, paid decimal.Decimal, paidCurrency, orderID string, total decimal.Decimal, currency string) bool {
+	return ref == orderID && paid.Equal(total.Round(2)) && strings.EqualFold(paidCurrency, currency)
+}
+
+// readBackCoversOrder checks a read-back webhook payment against the order's
+// own transaction, as the confirm path does: the webhook body is untrusted and
+// the read-back only proves Square or PayPal saw some payment on that order.
+func (h *WebhookHandler) readBackCoversOrder(ctx context.Context, provider string, storeID uuid.UUID, evt *payment.WebhookEvent) bool {
+	var tx struct {
+		Amount       decimal.Decimal
+		CurrencyCode string
+	}
+	res := h.db.WithContext(ctx).Raw(
+		`SELECT pt.amount, pt.currency_code
+		   FROM payment_transactions pt
+		   JOIN orders o ON o.id = pt.order_id
+		  WHERE pt.order_id::text = ? AND o.store_id = ? AND pt.provider = ?
+		  ORDER BY pt.created_at DESC LIMIT 1`, evt.OrderID, storeID, provider).Scan(&tx)
+	return res.Error == nil && res.RowsAffected == 1 &&
+		paidInFull(evt.OrderID, evt.Amount, evt.CurrencyCode, evt.OrderID, tx.Amount, tx.CurrencyCode)
 }

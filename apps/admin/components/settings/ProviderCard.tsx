@@ -303,6 +303,7 @@ function formatProviderName(provider: string): string {
     stripe: "Stripe",
     razorpay: "Razorpay",
     paypal: "PayPal",
+    square: "Square",
     // Shipping — carriers for the supported countries
     delhivery: "Delhivery",
     shipengine: "ShipStation",

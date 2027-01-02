@@ -28,6 +28,9 @@ func NewGateway(provider, apiKey, secretKey, mode string) (Gateway, error) {
 		return NewRazorpayGateway(apiKey, secretKey, m), nil
 	case "paypal":
 		return NewPayPalGateway(apiKey, secretKey, m), nil
+	case "square":
+		// apiKey is the seller's OAuth access token; the refresh token is not needed here.
+		return NewSquareGateway(apiKey, m), nil
 	default:
 		return nil, fmt.Errorf("unsupported payment provider: %s", provider)
 	}

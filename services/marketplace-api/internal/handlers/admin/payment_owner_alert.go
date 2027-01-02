@@ -24,10 +24,19 @@ func (h *PaymentSettingsHandler) WithOwnerAlerts(mail email.Client, adminURLTemp
 // logged, never returned. change is fixed text, never provider output.
 func (h *PaymentSettingsHandler) alertOwner(c *gin.Context, change string) {
 	store := storeFromCtx(c)
-	if h.ownerMail == nil || store == nil {
+	if store == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 5*time.Second)
+	h.alertStoreOwner(c.Request.Context(), store.ID, store.TenantID, change, strings.TrimSpace(c.GetString("user_email")))
+}
+
+// alertStoreOwner is alertOwner without a request (background jobs pass no changedBy).
+func (h *PaymentSettingsHandler) alertStoreOwner(parent context.Context, storeID, tenantID, change, changedBy string) {
+	if h.ownerMail == nil {
+		return
+	}
+	store := struct{ ID, TenantID string }{storeID, tenantID}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 5*time.Second)
 	defer cancel()
 	var row struct {
 		Email     *string
@@ -49,7 +58,7 @@ func (h *PaymentSettingsHandler) alertOwner(c *gin.Context, change string) {
 		"tenant_id":    store.TenantID,
 		"store_name":   row.StoreName,
 		"change":       change,
-		"changed_by":   strings.TrimSpace(c.GetString("user_email")),
+		"changed_by":   changedBy,
 		"settings_url": "",
 	}
 	if h.adminURL != "" && row.Slug != "" {

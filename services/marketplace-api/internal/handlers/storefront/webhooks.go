@@ -90,6 +90,11 @@ type WebhookHandler struct {
 	logger      *slog.Logger
 	// paypalBaseURL, when set, points PayPal calls at another host (tests).
 	paypalBaseURL string
+	// squareBaseURL, when set, points Square calls at another host (tests).
+	squareBaseURL string
+	// Connect with Square: the platform subscription's signature key and the
+	// exact notification URL Square signs.
+	squareSignatureKey, squareNotificationURL string
 }
 
 // WithPayPalBaseURL points PayPal API calls at another host (tests).
@@ -102,6 +107,9 @@ func (h *WebhookHandler) WithPayPalBaseURL(u string) *WebhookHandler {
 func (h *WebhookHandler) pointPayPal(gw payment.Gateway) {
 	if pg, ok := gw.(*payment.PayPalGateway); ok && h.paypalBaseURL != "" {
 		pg.WithBaseURL(h.paypalBaseURL)
+	}
+	if sg, ok := gw.(*payment.SquareGateway); ok && h.squareBaseURL != "" {
+		sg.WithBaseURL(h.squareBaseURL)
 	}
 }
 
@@ -420,8 +428,10 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 
 	// Instantiate the gateway for verification. PayPal checks an event by
 	// reading the order back from its API, which needs the client secret.
+	// Square events arrive on the platform endpoint, already signature-checked,
+	// and are read back with the seller's token; its row has no signing secret.
 	gatewaySecret := signingSecret
-	if provider == "paypal" {
+	if provider == "paypal" || provider == "square" {
 		gatewaySecret = secretKey
 	}
 	gateway, err := payment.NewGateway(provider, apiKey, gatewaySecret, cfg.Mode)
@@ -443,7 +453,7 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 		// capture the money. A failed check asks PayPal to retry, since
 		// nothing else would record that payment; a forged event just
 		// fails again.
-		if provider == "paypal" {
+		if provider == "paypal" || provider == "square" {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "retry"})
 			return
 		}
@@ -457,6 +467,15 @@ func (h *WebhookHandler) processWithConfig(c *gin.Context, ctx context.Context, 
 		h.logError("webhook: order is not this store's; ignored",
 			"provider", provider, "store_id", cfg.StoreID.String(), "event_id", evt.ProviderEventID)
 		c.JSON(http.StatusOK, gin.H{"status": "ignored"})
+		return
+	}
+
+	// Read-back providers: a payment must cover the order before it counts.
+	if (provider == "square" || provider == "paypal") && evt.EventType == "payment.succeeded" &&
+		!h.readBackCoversOrder(ctx, provider, cfg.StoreID, evt) {
+		h.logError("webhook: provider payment does not match the order",
+			"provider", provider, "order_id", evt.OrderID, "amount", evt.Amount.String(), "currency", evt.CurrencyCode)
+		c.JSON(http.StatusOK, gin.H{"status": "mismatch"})
 		return
 	}
 

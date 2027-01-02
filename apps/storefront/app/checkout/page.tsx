@@ -1653,7 +1653,18 @@ function AddressForm({ address, onChange, shipsToCountries, showErrors = false }
 // Supported countries (matches migration 000008 seed)
 // ---------------------------------------------------------------------------
 
-const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+const displayNames = new Intl.DisplayNames(["en"], { type: "region" });
+// DisplayNames throws on an empty or malformed code (the country is "" until
+// the single-destination effect fills it in), which took the page down.
+const countryNames = {
+  of(code: string): string | undefined {
+    try {
+      return code ? displayNames.of(code) : undefined;
+    } catch {
+      return undefined;
+    }
+  },
+};
 const SUPPORTED_COUNTRIES = [
   { code: "AU", name: "Australia" },
   { code: "CA", name: "Canada" },

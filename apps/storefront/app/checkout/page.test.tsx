@@ -46,3 +46,13 @@ it("shows a single delivery rate without a radio choice",async()=>{
  expect(view.queryByText("Choose a delivery option")).toBeNull();
  cart.items=[];
 });
+it("opens checkout for a store that ships to one country",async()=>{
+ cart.items=[{id:"i1",product_id:"p1",variant_id:"v1",name:"Dish",price:22,quantity:1}];
+ vi.stubGlobal("fetch",vi.fn(async()=>Response.json({data:[]})));
+ vi.mocked(fetchShippingOptions).mockResolvedValueOnce([{carrier:"auspost",services:["standard"],supported_countries:["AU"]}] as never);
+ let view!: ReturnType<typeof render>;
+ await act(async()=>{ view=render(<CheckoutPage/>); });
+ await waitFor(()=>expect(view.getByText("Only destination served")).toBeTruthy());
+ expect(view.getByText("Australia")).toBeTruthy();
+ cart.items=[];
+});
